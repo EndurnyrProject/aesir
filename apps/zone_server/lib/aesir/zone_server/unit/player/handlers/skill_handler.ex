@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.Net.SystemNotice
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.ElementModifiers
@@ -33,6 +34,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Mmo.Skill.Cooldown
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
+  alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
   alias Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
@@ -51,12 +53,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.Inventory.Ammo
   alias Aesir.ZoneServer.Unit.Movement
-  alias Aesir.ZoneServer.Unit.Pet.Handlers.MovementHandler, as: PetMovementHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryStaging
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillTextInputHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SpiritExchangeHandler
@@ -2041,22 +2043,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   end
 
   defp publish_cast_commit(state, skill_id, level, postdelay?, sphere_cost_plan) do
-    %{connection_pid: connection_pid, game_state: game_state} = state
-
-    CharacterPersistence.update_character(
-      game_state.character_id,
-      %{
-        hp: game_state.stats.current_state.hp,
-        sp: game_state.stats.current_state.sp,
-        zeny: game_state.zeny
-      },
-      async: true
-    )
-
-    StatusSync.send_stat_updates(connection_pid, game_state.stats)
-    StatusSync.send_param(connection_pid, StatusParams.zeny(), game_state.zeny)
-
-    if postdelay?, do: maybe_send_postdelay(connection_pid, skill_id, level)
+    state = send_vitals(state)
+    if postdelay?, do: maybe_send_postdelay(state.connection_pid, skill_id, level)
 
     state
     |> SpiritSphereHandler.apply_skill_cost_effects(sphere_cost_plan)
@@ -2067,6 +2055,45 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     |> drain_interaction()
     |> drain_menu_offer()
     |> drain_vending_setup()
+  end
+
+  defp send_vitals(
+         %{connection_pid: connection_pid, game_state: game_state} = state,
+         previous_stats \\ nil
+       ) do
+    if is_nil(previous_stats) or Stats.changed?(game_state.stats, previous_stats),
+      do: StatusSync.send_stat_updates(connection_pid, game_state.stats)
+
+    StatusSync.send_param(connection_pid, StatusParams.zeny(), game_state.zeny)
+    state
+  end
+
+  # One write per cast, of its final vitals: asynchronous writes are not
+  # ordered, so a second one could lose to the first.
+  defp persist_vitals(%{game_state: game_state} = state, opts \\ [async: true]) do
+    CharacterPersistence.update_character(
+      game_state.character_id,
+      %{
+        hp: game_state.stats.current_state.hp,
+        sp: game_state.stats.current_state.sp,
+        zeny: game_state.zeny
+      },
+      opts
+    )
+
+    state
+  end
+
+  @doc """
+  Saves the vitals of a cast whose move still waits for the script its touch
+  started (`NpcInteractionHandler.continuation_pending?/1`), for a session
+  that ends first: the cast's spend is kept, its remaining steps never run.
+  """
+  @spec save_waiting_movement(SessionState.t()) :: SessionState.t()
+  def save_waiting_movement(state) do
+    if NpcInteractionHandler.continuation_pending?(state),
+      do: persist_vitals(state, []),
+      else: state
   end
 
   # A failed Create Deadly Poison's passive HP loss: it can kill, cancels no cast
@@ -2085,46 +2112,131 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
       | game_state: SkillMenuHandler.drain_production_result(connection_pid, game_state)
     }
 
-  @doc false
-  @spec drain_forced_movement(map(), integer()) :: map()
+  # The instant self-move a cast staged: stop walking and attacking, face the
+  # destination, leave the old cell's ground units (the same footprint
+  # included), end the statuses a move ends (the same cell included), move,
+  # run the cell's ground units (the same cell included), land, then run the
+  # directive's steps in order. A landing warp drops every step. The cast's
+  # vitals are saved once, after the steps.
   defp drain_forced_movement(%{game_state: game_state} = state, skill_id) do
-    {directive, clean_game_state} = PlayerState.take_pending_forced_movement(game_state)
+    case PlayerState.take_pending_forced_movement(game_state) do
+      {nil, clean_game_state} ->
+        persist_vitals(%{state | game_state: clean_game_state})
 
-    case directive do
-      nil ->
-        %{state | game_state: clean_game_state}
+      {%ForcedMovement{} = directive, clean_game_state} ->
+        state = %{state | game_state: clean_game_state}
 
-      %ForcedMovement{map_name: map_name, x: x, y: y} ->
-        moved_state =
-          clean_game_state
-          |> PlayerState.update_position(x, y)
-          |> PlayerState.stop_walking()
-
-        :ok = Movement.set_position(:player, moved_state.character_id, moved_state, map_name)
-
-        blocked_cooldowns =
-          if skill_id == 264 do
-            blocked_until =
-              max(
-                Map.get(moved_state.skill_cooldowns, 271, 0),
-                System.monotonic_time(:millisecond) + 2_000
-              )
-
-            Cooldown.put(
-              moved_state.skill_cooldowns,
-              271,
-              blocked_until
-            )
-          else
-            moved_state.skill_cooldowns
-          end
-
-        # Every staged self-move is a path-checked `unit_movepos`.
-        PetMovementHandler.slide_to_owner(
-          %{state | game_state: %{moved_state | skill_cooldowns: blocked_cooldowns}},
-          true
-        )
+        # A raise or exit in the tail still keeps the cast's spend.
+        try do
+          movepos(state, directive, skill_id)
+        catch
+          kind, reason ->
+            persist_vitals(state, [])
+            :erlang.raise(kind, reason, __STACKTRACE__)
+        end
     end
+  end
+
+  defp movepos(%{game_state: from} = state, %ForcedMovement{x: x, y: y} = directive, skill_id) do
+    %ForcedMovement{map_name: map_name, checkpath: checkpath, then: steps} = directive
+    same_cell? = {from.x, from.y} == {x, y}
+
+    stopped = %{
+      PlayerState.stop_attack(PlayerState.stop_walking(from))
+      | dir: Geometry.facing({from.x, from.y}, {x, y})
+    }
+
+    :ok = Trigger.on_movepos_leave({:player, from.character_id}, map_name, from.x, from.y, x, y)
+    if same_cell?, do: StatusInterpreter.remove_on_move(:player, from.character_id)
+    moved = PlayerState.update_position(stopped, x, y)
+    :ok = Movement.set_position(:player, moved.character_id, moved, map_name)
+
+    if same_cell?,
+      do: Trigger.on_step({:player, moved.character_id}, map_name, x, y, map_name, x, y)
+
+    MovementHandler.land(
+      %{state | game_state: moved},
+      checkpath,
+      fn
+        {:landed, landed} ->
+          landed = %{landed | game_state: block_asura_after_snap(landed.game_state, skill_id)}
+          run_movement_steps(landed, steps, skill_id)
+
+        {:warped, warped} ->
+          if directive.fail_on_warp,
+            do:
+              report_cast_failure(skill_id, warped.game_state.character_id, :invalid_destination)
+
+          persist_vitals(warped)
+
+        {:stale, stale} ->
+          persist_vitals(stale)
+      end,
+      owner: :cast
+    )
+  end
+
+  defp block_asura_after_snap(game_state, 264) do
+    blocked_until =
+      max(
+        Map.get(game_state.skill_cooldowns, 271, 0),
+        System.monotonic_time(:millisecond) + 2_000
+      )
+
+    %{game_state | skill_cooldowns: Cooldown.put(game_state.skill_cooldowns, 271, blocked_until)}
+  end
+
+  defp block_asura_after_snap(game_state, _skill_id), do: game_state
+
+  # Ending a status (Hiding) refreshes the stats it changed, then re-runs the
+  # cell's warp and NPC touch check here, in place of the queued recheck an
+  # OnTouch status end sends; a warp it fires relocates the lander before the
+  # later steps run, a death or another move while its script runs drops the
+  # rest. A status the lander does not hold ends nothing and touches nothing.
+  defp run_movement_steps(state, [], _skill_id), do: persist_vitals(state)
+
+  defp run_movement_steps(state, [{:end_status, status_id} | rest], skill_id) do
+    {:ok, events} =
+      StatusInterpreter.remove_status_with_events(
+        :player,
+        state.game_state.character_id,
+        status_id,
+        owner_refresh: :defer,
+        touch_recheck: false
+      )
+
+    retouch_after_end(state, events, &run_movement_steps(&1, rest, skill_id))
+  end
+
+  defp run_movement_steps(state, [{:call, module, payload} | rest], skill_id) do
+    previous_stats = state.game_state.stats
+    {:ok, stepped} = module.movement_step(payload, state.game_state, %{skill_id: skill_id})
+    {state, sphere_cost_plan} = prepare_cast_commit(state, stepped)
+
+    state =
+      state
+      |> send_vitals(previous_stats)
+      |> SpiritSphereHandler.apply_skill_cost_effects(sphere_cost_plan)
+
+    run_movement_steps(state, rest, skill_id)
+  end
+
+  defp retouch_after_end(state, [], continue), do: continue.(state)
+
+  defp retouch_after_end(state, events, continue) do
+    source_map = state.game_state.map_name
+
+    state
+    |> StatusManager.refresh_events(events)
+    |> MovementHandler.retouch(
+      fn
+        {:stale, stale} -> persist_vitals(stale)
+        {:warped, warped} -> continue.(StatusManager.refresh_after_warp(warped, source_map))
+        {:landed, landed} -> continue.(landed)
+      end,
+      warp: :now,
+      owner: :cast
+    )
   end
 
   defp stamp_vending_cost(previous, %{pending_vending_setup: offer} = current)

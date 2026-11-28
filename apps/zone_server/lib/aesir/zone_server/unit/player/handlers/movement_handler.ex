@@ -51,10 +51,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   alias Aesir.ZoneServer.Unit.Pet.Handlers.MovementHandler, as: PetMovementHandler
   alias Aesir.ZoneServer.Unit.Pet.SpawnView, as: PetSpawnView
   alias Aesir.ZoneServer.Unit.Player.Handlers.NavigationHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
@@ -187,8 +189,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
     state = TouchHandler.leave_areas(%{state | game_state: updated_game_state})
 
     case maybe_trigger_warp(state.game_state) do
-      {:warp_fired, marked_state} ->
-        {:noreply, %{state | game_state: marked_state}}
+      {:warp_fired, marked_state, warp} ->
+        {:noreply, fire_warp(%{state | game_state: marked_state}, warp, :queue)}
 
       :no_warp ->
         touched_state =
@@ -296,19 +298,78 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   @spec recheck_touch(map(), {String.t(), integer(), integer()}) :: {:noreply, map()}
   def recheck_touch(%{game_state: %{map_name: map, x: x, y: y} = game_state} = state, {map, x, y})
       when game_state.action_state != :dead and is_nil(game_state.pending_map_load) do
-    case maybe_trigger_warp(game_state) do
-      {:warp_fired, marked_state} -> {:noreply, %{state | game_state: marked_state}}
-      :no_warp -> {:noreply, TouchHandler.scan(state)}
-    end
+    {:noreply, retouch(state, &elem(&1, 1))}
   end
 
   def recheck_touch(state, _position), do: {:noreply, state}
 
+  @typedoc """
+  What runs once a touch check is over: `{:warped, state}` when the check
+  fired a warp or the script it started warped the player, `{:stale, state}`
+  when the player died or moved while that script ran, else
+  `{:landed, state}`.
+  """
+  @type continuation :: ({:landed | :warped | :stale, SessionState.t()} -> SessionState.t())
+
+  @doc """
+  The touch check of the cell the player stands on: the warp underfoot fires,
+  or else the NPC trigger areas are touched. No area is left and no pet is
+  checked, as when an OnTouch status ends. A warp fired here is queued on the
+  session, or with `warp: :now` relocates the player before `continue` runs.
+  `continue` runs at once unless the touch started a script. That script runs
+  in its own process, so `continue` then waits until it first waits for the
+  player, detaches them or ends (`NpcInteractionHandler.after_script/3`, as
+  `owner`, default `:touch`), and
+  gets `:stale` if the player died (even if revived) or moved by other means
+  meanwhile, `:warped` if only a warp advanced the epoch.
+  """
+  @spec retouch(SessionState.t(), continuation(), [
+          {:warp, :queue | :now} | {:owner, NpcInteractionHandler.owner()}
+        ]) :: SessionState.t()
+  def retouch(%{game_state: game_state} = state, continue, opts \\ []) do
+    case maybe_trigger_warp(game_state) do
+      {:warp_fired, marked_state, warp} ->
+        warped = fire_warp(%{state | game_state: marked_state}, warp, opts[:warp] || :queue)
+        continue.({:warped, warped})
+
+      :no_warp ->
+        scanned = TouchHandler.scan(state)
+
+        if scanned.interaction_lock == state.interaction_lock do
+          continue.({:landed, scanned})
+        else
+          token = landing_token(scanned.game_state)
+
+          NpcInteractionHandler.after_script(
+            scanned,
+            &continue_if_still(&1, token, continue),
+            opts[:owner] || :touch
+          )
+        end
+    end
+  end
+
+  defp landing_token(game_state), do: {game_state.deferred_epoch, game_state.move_count}
+
+  defp continue_if_still(%{game_state: game_state} = state, {epoch, moves}, continue) do
+    cond do
+      game_state.last_death_epoch > epoch or not Unit.living?(game_state) or
+          game_state.move_count != moves ->
+        continue.({:stale, state})
+
+      game_state.deferred_epoch != epoch ->
+        continue.({:warped, state})
+
+      true ->
+        continue.({:landed, state})
+    end
+  end
+
   # Fires when the player's cell sits inside a warp's area: cancel the
-  # remaining walk and call `PlayerSession.warp/4` on the session. The
-  # per-player re-trigger cooldown guards the same-map-destination instant
-  # re-fire loop; within the cooldown this is a no-op and the walk continues.
-  @spec maybe_trigger_warp(PlayerState.t()) :: {:warp_fired, PlayerState.t()} | :no_warp
+  # remaining walk and mark the warp for `fire_warp/3`. The per-player
+  # re-trigger cooldown guards the same-map-destination instant re-fire loop;
+  # within the cooldown this is a no-op and the walk continues.
+  @spec maybe_trigger_warp(PlayerState.t()) :: {:warp_fired, PlayerState.t(), Warp.t()} | :no_warp
   defp maybe_trigger_warp(game_state) do
     case TouchHandler.warp_underfoot(game_state) do
       %Warp{} = warp ->
@@ -322,14 +383,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
 
           Movement.set_position(:player, marked.character_id, marked, marked.map_name)
 
-          PlayerSession.warp(self(), warp.to_map, warp.to_x, warp.to_y)
-
-          {:warp_fired, marked}
+          {:warp_fired, marked, warp}
         end
 
       nil ->
         :no_warp
     end
+  end
+
+  defp fire_warp(state, %Warp{} = warp, :queue) do
+    PlayerSession.warp(self(), warp.to_map, warp.to_x, warp.to_y)
+    state
+  end
+
+  defp fire_warp(state, %Warp{} = warp, :now) do
+    {:noreply, warped} = WarpHandler.handle_warp(warp.to_map, warp.to_x, warp.to_y, state)
+    warped
   end
 
   defp handle_blocked_player(state, game_state, {dest_x, dest_y} = destination) do
@@ -757,19 +826,38 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
       Movement.set_position(:player, game_state.character_id, game_state, map_name)
       broadcast_displacement(game_state.character_id, map_name, x, y)
 
-      state = TouchHandler.leave_areas(%{state | game_state: game_state})
-
-      case maybe_trigger_warp(state.game_state) do
-        {:warp_fired, marked_state} -> {:noreply, %{state | game_state: marked_state}}
-        :no_warp -> {:noreply, state |> TouchHandler.scan() |> slide_pet(movepos?)}
-      end
+      state = %{state | game_state: game_state}
+      {:noreply, if(movepos?, do: land(state, false, &elem(&1, 1)), else: touch_landing(state))}
     else
       {:noreply, state}
     end
   end
 
-  defp slide_pet(state, true), do: PetMovementHandler.slide_to_owner(state, false)
-  defp slide_pet(state, false), do: state
+  @doc """
+  The landing of an instant move on the cell the player now stands on: the
+  trigger areas left are dropped, then the touch check runs (`retouch/2`),
+  then, unless the player is leaving the map, the pet check (`checkpath`
+  false slides a pet that cannot path to the owner) and `continue`. `opts`
+  go to `retouch/3`.
+  """
+  @spec land(SessionState.t(), boolean(), continuation(), keyword()) :: SessionState.t()
+  def land(%SessionState{} = state, checkpath, continue, opts \\ []) do
+    state
+    |> TouchHandler.leave_areas()
+    |> retouch(
+      fn
+        {:landed, landed} ->
+          continue.({:landed, PetMovementHandler.slide_to_owner(landed, checkpath)})
+
+        warped ->
+          continue.(warped)
+      end,
+      opts
+    )
+  end
+
+  defp touch_landing(state),
+    do: state |> TouchHandler.leave_areas() |> retouch(&elem(&1, 1))
 
   defp broadcast_displacement(unit_id, map_name, x, y) do
     packet = %Knockback{unit_id: unit_id, dst_x: x, dst_y: y}

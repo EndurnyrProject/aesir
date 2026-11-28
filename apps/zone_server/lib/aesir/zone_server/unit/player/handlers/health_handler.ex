@@ -341,9 +341,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   `:max` fills the resource; omitted values remain unchanged. HP is floored at
   one and SP at zero, with both capped by their current maxima. The vitals are
   persisted with `persistence` (`CharacterPersistence.update_stats/3` options;
-  asynchronous by default, `[]` writes before returning).
+  asynchronous by default, `[]` writes before returning), or not at all with
+  `:unsaved`.
   """
-  @spec set_vitals(keyword(), SessionState.t(), keyword()) :: {:noreply, SessionState.t()}
+  @spec set_vitals(keyword(), SessionState.t(), keyword() | :unsaved) ::
+          {:noreply, SessionState.t()}
   def set_vitals(opts, state, persistence \\ [async: true])
 
   def set_vitals(_opts, %{game_state: %{action_state: :dead}} = state, _persistence),
@@ -372,7 +374,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
     StatusSync.send_param(state.connection_pid, StatusParams.hp(), hp)
     StatusSync.send_param(state.connection_pid, StatusParams.sp(), sp)
-    CharacterPersistence.update_stats(game_state.character_id, %{hp: hp, sp: sp}, persistence)
+
+    unless persistence == :unsaved,
+      do:
+        CharacterPersistence.update_stats(game_state.character_id, %{hp: hp, sp: sp}, persistence)
 
     {:noreply, state}
   end

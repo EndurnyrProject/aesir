@@ -19,7 +19,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Notifications do
   @type status_event() :: {atom(), :apply | :removed}
 
   @typedoc "The owner-refresh policy of a status mutation."
-  @type remove_option :: {:owner_refresh, StatusEntry.owner_refresh()}
+  @type remove_option ::
+          {:owner_refresh, StatusEntry.owner_refresh()} | {:touch_recheck, boolean()}
 
   @doc """
   Applies the `:owner_refresh` policy of `opts` to a player's committed events.

@@ -276,6 +276,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     # Flood-control timestamp for emotes (monotonic ms); nil until the first emote.
     field :last_emote_at, integer()
     field :deferred_epoch, non_neg_integer(), default: 0
+    field :last_death_epoch, non_neg_integer(), default: 0
+    # Moves within the map so far (`update_position/3`; a warp advances
+    # `deferred_epoch` instead): work waiting on the player tells a move from
+    # a stay by it, even when the player came back to the same cell.
+    field :move_count, non_neg_integer(), default: 0
     field :last_song, %{skill_id: integer(), level: pos_integer()}
     # Character id of the partner found by the last ensemble cast begin; the
     # attempt's completion locks or fatigues that partner without searching again.
@@ -403,10 +408,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
   end
 
   @doc """
-  Updates position in the game state.
+  Updates position in the game state and counts the move (`move_count`),
+  even onto the same cell.
   """
-  def update_position(%__MODULE__{} = state, x, y) do
-    %{state | x: x, y: y}
+  @spec update_position(t(), integer(), integer()) :: t()
+  def update_position(%__MODULE__{move_count: moves} = state, x, y) do
+    %{state | x: x, y: y, move_count: moves + 1}
   end
 
   @doc """
@@ -631,9 +638,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
       }
 
       updated_state =
-        if current != :dead and new_state == :dead,
-          do: advance_deferred_epoch(updated_state),
-          else: updated_state
+        if current != :dead and new_state == :dead do
+          dead = advance_deferred_epoch(updated_state)
+          %{dead | last_death_epoch: dead.deferred_epoch}
+        else
+          updated_state
+        end
 
       # Handle state-specific setup
       updated_state = handle_state_entry(updated_state, new_state)

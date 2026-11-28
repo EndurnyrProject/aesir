@@ -83,6 +83,16 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Ground.Trigger do
     do: Manager.step(mover, {old_map, old_x, old_y}, {new_map, new_x, new_y})
 
   @doc """
+  Runs the leave pass a skill's self-move adds before its step, while the
+  mover still stands on `(old_x, old_y)`: every ground unit there whose
+  footprint also covers `(new_x, new_y)` runs `on_out/2`, so the step's
+  placement grants its status again (`Manager.movepos_leave/3`). Returns `:ok`.
+  """
+  @spec on_movepos_leave(mover(), String.t(), integer(), integer(), integer(), integer()) :: :ok
+  def on_movepos_leave(mover, map_name, old_x, old_y, new_x, new_y),
+    do: Manager.movepos_leave(mover, {map_name, old_x, old_y}, {map_name, new_x, new_y})
+
+  @doc """
   Whether a ground unit acts only on its own timer: an interval and no
   DualMode (Lullaby aside), and every armed or spent trap. Such a unit never
   acts on a unit's appearance or removal.

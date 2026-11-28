@@ -1907,7 +1907,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     end
 
     StatusInterpreter.end_unsaved_statuses(:player, game_state.character_id)
-    state = apply_pending_vitals(state)
+    state = apply_pending_vitals(state, NpcInteractionHandler.continuation_pending?(state))
+    state = SkillHandler.save_waiting_movement(state)
     game_state = WaitingRoomHandler.leave_if_in_room(state.game_state)
     TouchHandler.leave_all(game_state)
     WarpHandler.leave_current_map(game_state, DespawnReason.logged_out())
@@ -1966,12 +1967,15 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   # End logic run during a logout (Berserk's HP penalty) sets this session's
-  # vitals by a cast it would never handle; they are written before the save.
-  defp apply_pending_vitals(state) do
+  # vitals by a cast it would never handle; they are written before the save,
+  # or left to the waiting cast move's one save.
+  defp apply_pending_vitals(state, move_waiting?) do
     receive do
       {:"$gen_cast", {:unit, {:set_vitals, opts}}} ->
-        {:noreply, state} = HealthHandler.set_vitals(opts, state, [])
-        apply_pending_vitals(state)
+        {:noreply, state} =
+          HealthHandler.set_vitals(opts, state, if(move_waiting?, do: :unsaved, else: []))
+
+        apply_pending_vitals(state, move_waiting?)
     after
       0 -> state
     end

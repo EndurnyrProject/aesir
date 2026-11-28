@@ -18,8 +18,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
   alias Aesir.Net.SkillInfo
   alias Aesir.Net.SkillList
   alias Aesir.Net.SystemNotice
+  alias Aesir.TestEtsSetup
   alias Aesir.ZoneServer.CharacterPersistence
+  alias Aesir.ZoneServer.EtsTable
+  alias Aesir.ZoneServer.Map.Cell, as: MapCell
   alias Aesir.ZoneServer.Map.MapCache
+  alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Homunculus.Stats, as: HomunculusStats
@@ -31,19 +35,34 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: UnitManager
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage, as: UnitStorage
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
   alias Aesir.ZoneServer.Mmo.Skills.Sage.SaCastcancel
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusEntry
+  alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Npc.Warp
+  alias Aesir.ZoneServer.Npc.Warps
   alias Aesir.ZoneServer.Party.Manager
   alias Aesir.ZoneServer.Party.Member
   alias Aesir.ZoneServer.Pathfinding
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Homunculus.Handlers.CastlingHandler
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
+  alias Aesir.ZoneServer.Unit.Pet.PetState
+  alias Aesir.ZoneServer.Unit.Pet.Runtime, as: PetRuntime
+  alias Aesir.ZoneServer.Unit.Pet.StateCommit, as: PetStateCommit
   alias Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillTextInputHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
+  alias Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler
   alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -194,6 +213,874 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       job_level: 1,
       class: 0
     }
+  end
+
+  defmodule MoveposProbe do
+    @moduledoc false
+
+    alias Aesir.ZoneServer.Mmo.StatusStorage
+
+    def movement_step(:report_sp, caster, _context) do
+      send(self(), {:strike_sp, caster.stats.current_state.sp})
+      {:ok, caster}
+    end
+
+    def movement_step(:report_hit, caster, _context) do
+      send(self(), {:strike_hit, caster.stats.combat_stats.hit})
+      {:ok, caster}
+    end
+
+    def movement_step(:report_flee, caster, _context) do
+      send(self(), {:strike_flee, caster.map_name, caster.stats.combat_stats.flee})
+      {:ok, caster}
+    end
+
+    def movement_step(test_pid, caster, context) do
+      hidden? = StatusStorage.has_status?(:player, caster.character_id, :sc_hiding)
+      send(test_pid, {:movement_step, {caster.x, caster.y}, hidden?, context})
+      {:ok, %{caster | zeny: 7}}
+    end
+  end
+
+  defmodule RaisingStep do
+    @moduledoc false
+
+    def movement_step({:exit, reason}, _caster, _context), do: exit(reason)
+    def movement_step(_payload, _caster, _context), do: raise("step failed")
+  end
+
+  describe "movepos tail" do
+    setup do
+      stub(Calculator, :calculate_stats, fn stats, _id, _equipped -> stats end)
+      stub(CharacterPersistence, :update_character, fn _id, _attrs, _opts -> {:ok, %{}} end)
+      stub(StatusSync, :send_stat_updates, fn _connection, _stats -> :ok end)
+      stub(StatusSync, :send_param, fn _connection, _param, _value -> :ok end)
+      stub(Broadcast, :to_player, fn _id, _packet -> :ok end)
+      stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet, _opts -> :ok end)
+      stub(UnitRegistry, :update_unit_state, fn :player, _id, _state -> :ok end)
+
+      stub(Aesir.ZoneServer.Unit.Movement, :set_position, fn :player, _id, _state, _map -> :ok end)
+
+      id = 900_000 + System.unique_integer([:positive])
+      on_exit(fn -> StatusStorage.clear_unit_statuses(:player, id) end)
+      %{id: id}
+    end
+
+    test "a movepos stops the attack and faces the destination", %{id: id} do
+      state = movepos_state(id, combat_target_id: 77, dir: 4)
+      directive = %ForcedMovement{map_name: "prontera", x: 148, y: 152}
+
+      assert %{game_state: moved} = run_movepos(state, directive)
+
+      assert {moved.x, moved.y} == {148, 152}
+      assert moved.combat_target_id == nil
+      assert moved.dir == 1
+    end
+
+    test "a call step after ending Hiding sees the new cell, unhidden, and commits", %{id: id} do
+      :ok = StatusStorage.apply_status(:player, id, :sc_hiding)
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:end_status, :sc_hiding}, {:call, MoveposProbe, self()}]
+      }
+
+      assert %{game_state: moved} = run_movepos(movepos_state(id), directive)
+
+      assert_received {:movement_step, {148, 152}, false, %{skill_id: 264}}
+      assert moved.zeny == 7
+    end
+
+    test "a warp hidden from the lander relocates it once Hiding ends, before the later steps",
+         %{id: id} do
+      warp =
+        struct!(Warp,
+          id: "movepos_warp",
+          map: "prontera",
+          to_map: "izlude",
+          x: 148,
+          y: 152,
+          to_x: 150,
+          to_y: 190,
+          trigger_on_hidden: false
+        )
+
+      stub(Warps, :for_map, fn
+        "prontera" -> {:ok, [warp]}
+        _map -> :error
+      end)
+
+      :ok = StatusStorage.apply_status(:player, id, :sc_hiding)
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:end_status, :sc_hiding}, {:call, MoveposProbe, self()}]
+      }
+
+      hidden = run_movepos(movepos_state(id), %{directive | then: []})
+      refute PlayerState.within_warp_cooldown?(hidden.game_state)
+
+      assert %{game_state: moved} = run_movepos(movepos_state(id), directive)
+
+      assert PlayerState.within_warp_cooldown?(moved)
+      assert moved.map_name == "izlude"
+      assert_received {:movement_step, {150, 190}, false, %{skill_id: 264}}
+      refute_received {:"$gen_cast", {:movement, {:warp, _map, _x, _y}}}
+    end
+
+    test "ending a status the lander does not hold re-runs no touch", %{id: id} do
+      test_pid = self()
+
+      stub(TouchHandler, :scan, fn state ->
+        send(test_pid, :scanned)
+        state
+      end)
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:end_status, :sc_hiding}, {:call, MoveposProbe, self()}]
+      }
+
+      run_movepos(movepos_state(id), directive)
+
+      assert_received :scanned
+      refute_received :scanned
+      assert_received {:movement_step, {148, 152}, false, %{skill_id: 264}}
+    end
+
+    test "a landing warp drops every step and fails a move that must land", %{id: id} do
+      warp =
+        struct!(Warp,
+          id: "landing_warp",
+          map: "prontera",
+          to_map: "izlude",
+          x: 148,
+          y: 152,
+          to_x: 150,
+          to_y: 190,
+          trigger_on_hidden: true
+        )
+
+      stub(Warps, :for_map, fn
+        "prontera" -> {:ok, [warp]}
+        _map -> :error
+      end)
+
+      test_pid = self()
+
+      stub(Broadcast, :to_player, fn to, packet ->
+        send(test_pid, {:sent, to, packet})
+        :ok
+      end)
+
+      :ok = StatusStorage.apply_status(:player, id, :sc_hiding)
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:end_status, :sc_hiding}, {:call, MoveposProbe, self()}]
+      }
+
+      warped = run_movepos(movepos_state(id), directive)
+      assert PlayerState.within_warp_cooldown?(warped.game_state)
+      refute_received {:sent, _to, %SkillCastFailed{}}
+
+      run_movepos(movepos_state(id), %{directive | fail_on_warp: true})
+
+      assert_received {:sent, ^id, %SkillCastFailed{skill_id: 264}}
+      refute_received {:movement_step, _cell, _hidden?, _context}
+      assert StatusStorage.has_status?(:player, id, :sc_hiding)
+    end
+
+    test "a movepos with a call step saves the vitals once, after the steps", %{id: id} do
+      test_pid = self()
+
+      stub(CharacterPersistence, :update_character, fn ^id, attrs, _opts ->
+        send(test_pid, {:saved, attrs})
+        {:ok, %{}}
+      end)
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:call, MoveposProbe, self()}]
+      }
+
+      run_movepos(movepos_state(id), directive)
+
+      assert_received {:saved, %{zeny: 7}}
+      refute_received {:saved, _attrs}
+    end
+
+    test "an OnTouch script that warps the lander drops the later steps once it yields",
+         %{id: id} do
+      script = spawn(fn -> Process.sleep(:infinity) end)
+      on_exit(fn -> Process.exit(script, :kill) end)
+
+      stub(TouchHandler, :scan, fn state ->
+        SessionState.hold_npc_dialog(state, {script, make_ref(), 1})
+      end)
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:call, MoveposProbe, self()}]
+      }
+
+      touched = run_movepos(movepos_state(id), directive)
+      refute_received {:movement_step, _cell, _hidden?, _context}
+
+      warped = PlayerState.relocate(touched.game_state, "prontera", 148, 152)
+      NpcInteractionHandler.script_paused(script, %{touched | game_state: warped})
+      refute_received {:movement_step, _cell, _hidden?, _context}
+
+      NpcInteractionHandler.script_paused(script, touched)
+      assert_received {:movement_step, {148, 152}, false, %{skill_id: 264}}
+    end
+
+    test "a touch that starts no script continues at once, even under a running script",
+         %{id: id} do
+      script = spawn(fn -> Process.sleep(:infinity) end)
+      on_exit(fn -> Process.exit(script, :kill) end)
+      stub(TouchHandler, :scan, fn state -> state end)
+      test_pid = self()
+
+      held = SessionState.hold_npc_dialog(movepos_state(id), {script, make_ref(), 1})
+      held = %{held | dialog_attaches: [{:start, fn -> {:error, :no_handler} end, 2}]}
+
+      MovementHandler.retouch(held, fn {outcome, state} ->
+        send(test_pid, {:continued, outcome})
+        state
+      end)
+
+      assert_received {:continued, :landed}
+    end
+
+    test "a tail whose lander warped, moved or died before the script yields never runs",
+         %{id: id} do
+      script = spawn(fn -> Process.sleep(:infinity) end)
+      on_exit(fn -> Process.exit(script, :kill) end)
+
+      stub(TouchHandler, :scan, fn state ->
+        SessionState.hold_npc_dialog(state, {script, make_ref(), 1})
+      end)
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:call, MoveposProbe, self()}]
+      }
+
+      %{game_state: landed} = touched = run_movepos(movepos_state(id), directive)
+      {:ok, dead} = PlayerState.transition_to(landed, :dead)
+
+      for later <- [
+            PlayerState.relocate(landed, "prontera", 148, 152),
+            PlayerState.update_position(landed, 149, 152),
+            dead
+          ] do
+        NpcInteractionHandler.script_paused(script, %{touched | game_state: later})
+        refute_received {:movement_step, _cell, _hidden?, _context}
+      end
+    end
+
+    test "a tail drops after a move away and back, and runs after a map-load acknowledgement",
+         %{id: id} do
+      script = spawn(fn -> Process.sleep(:infinity) end)
+      on_exit(fn -> Process.exit(script, :kill) end)
+
+      stub(TouchHandler, :scan, fn state ->
+        SessionState.hold_npc_dialog(state, {script, make_ref(), 1})
+      end)
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:call, MoveposProbe, self()}]
+      }
+
+      touched = run_movepos(movepos_state(id, pending_map_load: :warp), directive)
+
+      back =
+        touched.game_state
+        |> PlayerState.update_position(149, 152)
+        |> PlayerState.update_position(148, 152)
+
+      NpcInteractionHandler.script_paused(script, %{touched | game_state: back})
+      refute_received {:movement_step, _cell, _hidden?, _context}
+
+      touched = run_movepos(movepos_state(id, pending_map_load: :warp), directive)
+
+      NpcInteractionHandler.script_paused(
+        script,
+        put_in(touched.game_state.pending_map_load, nil)
+      )
+
+      assert_received {:movement_step, {148, 152}, false, _context}
+    end
+
+    test "after a status-end touch script, a warp keeps the later steps; a death or a move drops them",
+         %{id: id} do
+      script = spawn(fn -> Process.sleep(:infinity) end)
+      on_exit(fn -> Process.exit(script, :kill) end)
+
+      stub(TouchHandler, :scan, fn state ->
+        if Process.put(:landing_scanned, true),
+          do: SessionState.hold_npc_dialog(state, {script, make_ref(), 1}),
+          else: state
+      end)
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:end_status, :sc_hiding}, {:call, MoveposProbe, self()}]
+      }
+
+      for {later, runs?} <- [
+            {&PlayerState.relocate(&1, "prontera", 160, 160), true},
+            {&elem(PlayerState.transition_to(&1, :dead), 1), false},
+            {fn landed ->
+               {:ok, dead} = PlayerState.transition_to(landed, :dead)
+               {:ok, revived} = PlayerState.transition_to(dead, :idle)
+               revived
+             end, false},
+            {&PlayerState.update_position(&1, 149, 152), false}
+          ] do
+        Process.delete(:landing_scanned)
+        :ok = StatusStorage.apply_status(:player, id, :sc_hiding)
+        touched = run_movepos(movepos_state(id), directive)
+        refute_received {:movement_step, _cell, _hidden?, _context}
+
+        NpcInteractionHandler.script_paused(script, update_in(touched.game_state, later))
+
+        if runs?,
+          do: assert_received({:movement_step, {160, 160}, false, _context}),
+          else: refute_received({:movement_step, _cell, _hidden?, _context})
+      end
+    end
+
+    test "a tail that exits keeps the cast's vitals; a waiting touch outside a cast does not",
+         %{id: id} do
+      test_pid = self()
+
+      stub(CharacterPersistence, :update_character, fn ^id, attrs, opts ->
+        send(test_pid, {:saved, attrs, opts})
+        {:ok, %{}}
+      end)
+
+      exiting = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:call, RaisingStep, {:exit, :timeout}}]
+      }
+
+      assert catch_exit(run_movepos(movepos_state(id), exiting)) == :timeout
+      assert_received {:saved, %{sp: _, hp: _, zeny: _}, []}
+
+      script = spawn(fn -> Process.sleep(:infinity) end)
+      on_exit(fn -> Process.exit(script, :kill) end)
+
+      stub(TouchHandler, :scan, fn state ->
+        SessionState.hold_npc_dialog(state, {script, make_ref(), 1})
+      end)
+
+      movepos_state(id)
+      |> MovementHandler.retouch(&elem(&1, 1))
+      |> SkillHandler.save_waiting_movement()
+
+      refute_received {:saved, _attrs, _opts}
+    end
+
+    test "a tail that raises or is still waiting when the session ends keeps the cast's vitals",
+         %{id: id} do
+      test_pid = self()
+
+      stub(CharacterPersistence, :update_character, fn ^id, attrs, opts ->
+        send(test_pid, {:saved, attrs, opts})
+        {:ok, %{}}
+      end)
+
+      raising = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:call, RaisingStep, nil}]
+      }
+
+      assert_raise RuntimeError, fn -> run_movepos(movepos_state(id), raising) end
+      assert_received {:saved, %{sp: _, hp: _, zeny: _}, []}
+
+      script = spawn(fn -> Process.sleep(:infinity) end)
+      on_exit(fn -> Process.exit(script, :kill) end)
+
+      stub(TouchHandler, :scan, fn state ->
+        SessionState.hold_npc_dialog(state, {script, make_ref(), 1})
+      end)
+
+      directive = %{raising | then: [{:call, MoveposProbe, self()}]}
+      touched = run_movepos(movepos_state(id), directive)
+      refute_received {:saved, _attrs, _opts}
+
+      SkillHandler.save_waiting_movement(touched)
+      assert_received {:saved, %{zeny: _}, []}
+      refute_received {:movement_step, _cell, _hidden?, _context}
+    end
+
+    test "a Snap that lands on a portal does not block Asura", %{id: id} do
+      warp =
+        struct!(Warp,
+          id: "snap_portal",
+          map: "prontera",
+          to_map: "izlude",
+          x: 148,
+          y: 152,
+          to_x: 150,
+          to_y: 190
+        )
+
+      stub(Warps, :for_map, fn
+        "prontera" -> {:ok, [warp]}
+        _map -> :error
+      end)
+
+      directive = %ForcedMovement{map_name: "prontera", x: 148, y: 152}
+
+      assert %{game_state: moved} = run_movepos(movepos_state(id), directive)
+
+      assert PlayerState.within_warp_cooldown?(moved)
+      refute Map.has_key?(moved.skill_cooldowns, 271)
+    end
+
+    test "a movepos onto the caster's own cell ends Magic Rod", %{id: id} do
+      :ok = StatusStorage.apply_status(:player, id, :sc_magicrod)
+      directive = %ForcedMovement{map_name: "prontera", x: 150, y: 150}
+
+      run_movepos(movepos_state(id), directive)
+
+      refute StatusStorage.has_status?(:player, id, :sc_magicrod)
+    end
+  end
+
+  describe "movepos tail landing" do
+    setup {TestEtsSetup, :setup_ets_tables}
+
+    setup do
+      stub(Calculator, :calculate_stats, fn stats, _id, _equipped -> stats end)
+      stub(CharacterPersistence, :update_character, fn _id, _attrs, _opts -> {:ok, %{}} end)
+      stub(StatusSync, :send_stat_updates, fn _connection, _stats -> :ok end)
+      stub(StatusSync, :send_param, fn _connection, _param, _value -> :ok end)
+      stub(Broadcast, :to_player, fn _id, _packet -> :ok end)
+      stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet, _opts -> :ok end)
+      :ok
+    end
+
+    test "Castling invalidates a touch still waiting on the owner's original cell" do
+      state = place_lander(900_000 + System.unique_integer([:positive]))
+      owner = state.game_state
+      gid = owner.character_id + 1
+
+      hom =
+        build(:homunculus_state,
+          owner_character_id: owner.character_id,
+          owner_session_pid: self(),
+          world_gid: gid,
+          map_name: owner.map_name,
+          x: owner.x + 1,
+          y: owner.y,
+          lifecycle: :active,
+          action_state: :idle,
+          hp: 10
+        )
+
+      :ok = UnitRegistry.register_unit(:homunculus, gid, HomunculusState, hom, self())
+      :ok = SpatialIndex.add_unit(:homunculus, gid, hom.x, hom.y, hom.map_name)
+      stub(TouchHandler, :scan, &SessionState.hold_npc_dialog(&1, {self(), make_ref(), 1}))
+
+      waiting =
+        MovementHandler.retouch(%{state | homunculus: hom}, fn {outcome, touched} ->
+          send(self(), {:touch_finished, outcome})
+          touched
+        end)
+
+      assert {:noreply, swapped} = CastlingHandler.swap(waiting, gid)
+      NpcInteractionHandler.script_paused(self(), swapped)
+
+      assert_received {:touch_finished, :stale}
+    end
+
+    test "a hidden lander on a Pneuma cell gets no Pneuma, even once Hiding ends" do
+      manager =
+        start_supervised!({UnitManager, name: nil, schedule_tick: fn _pid, _interval -> :ok end})
+
+      Process.put({UnitManager, :server}, manager)
+
+      :ok =
+        UnitStorage.insert(
+          build(:skill_unit_group,
+            skill_id: 25,
+            skill_name: :al_pneuma,
+            level: 1,
+            caster_id: 1,
+            caster_type: :player,
+            map_name: "prontera",
+            center: {148, 152},
+            cells: Layout.square({148, 152}, 1),
+            interval: 1_000,
+            state: %{}
+          )
+        )
+
+      [hidden, seen] =
+        for _ <- 1..2, do: place_lander(900_000 + System.unique_integer([:positive]))
+
+      :ok = StatusStorage.apply_status(:player, hidden.game_state.character_id, :sc_hiding)
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:end_status, :sc_hiding}]
+      }
+
+      run_movepos(hidden, directive)
+      run_movepos(seen, %{directive | then: []})
+
+      refute StatusStorage.has_status?(:player, hidden.game_state.character_id, :sc_hiding)
+      refute StatusStorage.has_status?(:player, hidden.game_state.character_id, :sc_pneuma)
+      assert StatusStorage.has_status?(:player, seen.game_state.character_id, :sc_pneuma)
+    end
+
+    test "a same-map portal after Hiding ends removes Marionette's HIT gain before the strike" do
+      same_map_portal()
+
+      stub(StatusSync, :send_stat_updates, fn _conn, stats ->
+        send(self(), {:published_hit, stats.combat_stats.hit})
+      end)
+
+      id = 900_000 + System.unique_integer([:positive])
+      state = place_lander(id)
+      unbuffed_hit = Calculator.calculate_stats(state.game_state.stats, id).combat_stats.hit
+      :ok = StatusStorage.apply_status(:player, id, :sc_marionette2, state: %{gains: %{dex: 20}})
+      :ok = StatusStorage.apply_status(:player, id, :sc_hiding)
+
+      assert Calculator.calculate_stats(state.game_state.stats, id).combat_stats.hit ==
+               unbuffed_hit + 20
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:end_status, :sc_hiding}, {:call, MoveposProbe, :report_hit}]
+      }
+
+      %{game_state: moved} = run_movepos(state, directive)
+
+      assert {moved.x, moved.y} == {150, 190}
+      refute StatusStorage.has_status?(:player, id, :sc_marionette2)
+      assert_received {:strike_hit, ^unbuffed_hit}
+      assert_received {:published_hit, ^unbuffed_hit}
+      refute_received {:published_hit, ^unbuffed_hit}
+    end
+
+    test "a status-end portal to another map keeps the source map's context for the strike" do
+      bg_map = "movepos_bg_map"
+      :ets.insert(EtsTable.table_for(:map_cache), {bg_map, MapData.new(bg_map, 60, 60)})
+
+      warp =
+        struct!(Warp,
+          id: "to_bg",
+          map: "prontera",
+          to_map: bg_map,
+          x: 148,
+          y: 152,
+          to_x: 20,
+          to_y: 20,
+          trigger_on_hidden: false
+        )
+
+      stub(Warps, :for_map, fn
+        "prontera" -> {:ok, [warp]}
+        _map -> {:ok, []}
+      end)
+
+      stub(Calculator, :calculate_stats, fn stats, id, equipped ->
+        Mimic.call_original(Calculator, :calculate_stats, [stats, id, equipped])
+      end)
+
+      stub(MapFlags, :get, fn
+        ^bg_map, :battleground -> true
+        map, flag -> Mimic.call_original(MapFlags, :get, [map, flag])
+      end)
+
+      id = 900_000 + System.unique_integer([:positive])
+      %{game_state: lander} = state = place_lander(id)
+      stats = %{lander.stats | base_stats: %{lander.stats.base_stats | agi: 90}}
+      state = %{state | game_state: %{lander | stats: stats}}
+      field_flee = Calculator.calculate_stats(stats, id, nil, "prontera").combat_stats.flee
+      assert Calculator.calculate_stats(stats, id, nil, bg_map).combat_stats.flee < field_flee
+
+      :ok = StatusStorage.apply_status(:player, id, :sc_hiding)
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:end_status, :sc_hiding}, {:call, MoveposProbe, :report_flee}]
+      }
+
+      %{game_state: moved} = run_movepos(state, directive)
+
+      assert moved.map_name == bg_map
+      assert_received {:strike_flee, ^bg_map, ^field_flee}
+    end
+
+    @tag game_mode: :renewal
+    test "a status-end portal does not spend a second Rudo Card proc before the strike" do
+      same_map_portal()
+      stub(CharacterPersistence, :update_stats, fn _, _, _ -> :ok end)
+      id = System.unique_integer([:positive])
+
+      shoes = %InventoryItem{
+        id: 1,
+        nameid: 2404,
+        equip: EquipLocation.location_bit(:shoes),
+        card0: 4581
+      }
+
+      state = place_lander(id, inventory: %{0 => shoes})
+
+      stats =
+        state.game_state.stats
+        |> put_in([Access.key!(:progression), Access.key!(:base_level)], 99)
+        |> Calculator.calculate_stats(id, [shoes])
+
+      [key] = Map.keys(stats.equip_autobonuses)
+
+      stats = %{
+        stats
+        | active_autobonuses: %{key => 1},
+          current_state: %{stats.current_state | sp: 100}
+      }
+
+      state = put_in(state.game_state.stats, stats)
+      :ok = StatusStorage.apply_status(:player, id, :sc_hiding)
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:end_status, :sc_hiding}, {:call, MoveposProbe, :report_sp}]
+      }
+
+      %{game_state: moved} = run_movepos(state, directive)
+
+      assert {moved.x, moved.y} == {150, 190}
+      # The cast commit spends 40; refreshing the strike inputs spends nothing.
+      assert_received {:strike_sp, 60}
+    end
+
+    test "ending Hiding in a step drops the hidden stats" do
+      %{game_state: %{character_id: id}} =
+        state = place_lander(900_000 + System.unique_integer([:positive]))
+
+      :ok = StatusStorage.apply_status(:player, id, :sc_hiding)
+      hidden = StatusManager.refresh_status(state, :sc_hiding, :apply)
+      assert hidden.game_state.stats.modifiers.status_effects[:hiding]
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:end_status, :sc_hiding}]
+      }
+
+      assert %{game_state: moved} = run_movepos(hidden, directive)
+
+      refute moved.stats.modifiers.status_effects[:hiding]
+    end
+
+    test "ending Hiding in a step leaves the touch recheck to the step itself" do
+      %{game_state: %{character_id: id}} =
+        state = place_lander(900_000 + System.unique_integer([:positive]))
+
+      :ok = StatusStorage.apply_status(:player, id, :sc_hiding)
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        then: [{:end_status, :sc_hiding}]
+      }
+
+      run_movepos(state, directive)
+
+      refute StatusStorage.has_status?(:player, id, :sc_hiding)
+      refute_received {:"$gen_cast", {:movement, {:recheck_touch, _position}}}
+    end
+
+    test "a same-cell movepos runs the cell's ground units" do
+      manager =
+        start_supervised!({UnitManager, name: nil, schedule_tick: fn _pid, _interval -> :ok end})
+
+      Process.put({UnitManager, :server}, manager)
+
+      :ok =
+        UnitStorage.insert(
+          build(:skill_unit_group,
+            skill_id: 25,
+            skill_name: :al_pneuma,
+            level: 1,
+            caster_id: 1,
+            caster_type: :player,
+            map_name: "prontera",
+            center: {148, 152},
+            cells: Layout.square({148, 152}, 1),
+            interval: 1_000,
+            state: %{}
+          )
+        )
+
+      id = 900_000 + System.unique_integer([:positive])
+      state = place_lander(id, x: 148, y: 152)
+
+      run_movepos(state, %ForcedMovement{map_name: "prontera", x: 148, y: 152})
+
+      assert StatusStorage.has_status?(:player, id, :sc_pneuma)
+    end
+
+    test "a movepos inside a Pneuma ends the held Pneuma and grants it again" do
+      manager =
+        start_supervised!({UnitManager, name: nil, schedule_tick: fn _pid, _interval -> :ok end})
+
+      Process.put({UnitManager, :server}, manager)
+
+      %{group_id: group_id} =
+        group =
+        build(:skill_unit_group,
+          skill_id: 25,
+          skill_name: :al_pneuma,
+          level: 1,
+          caster_id: 1,
+          caster_type: :player,
+          map_name: "prontera",
+          center: {148, 152},
+          cells: Layout.square({148, 152}, 1),
+          interval: 1_000,
+          state: %{}
+        )
+
+      :ok = UnitStorage.insert(group)
+
+      ids =
+        for {x, y} <- [{148, 152}, {147, 151}] do
+          id = 900_000 + System.unique_integer([:positive])
+          state = place_lander(id, x: x, y: y)
+          :ok = StatusStorage.apply_status(:player, id, :sc_pneuma, val1: 1, val2: 0)
+          run_movepos(state, %ForcedMovement{map_name: "prontera", x: 148, y: 152})
+          id
+        end
+
+      for id <- ids,
+          do:
+            assert(
+              %StatusEntry{val2: ^group_id} = StatusStorage.get_status(:player, id, :sc_pneuma)
+            )
+    end
+
+    test "a pet that cannot path to its owner slides only after an unchecked move" do
+      map = "movepos_pet_map"
+      :ets.insert(EtsTable.table_for(:map_cache), {map, MapData.new(map, 60, 60)})
+
+      for x <- 19..21,
+          y <- 9..11,
+          {x, y} != {20, 10},
+          do: :ok = MapCell.put(map, x, y, :barrier, x * 1_000 + y, blocks_movement: true)
+
+      [checked, unchecked] =
+        for checkpath <- [true, false] do
+          id = 900_000 + System.unique_integer([:positive])
+          state = place_lander(id, map_name: map, x: 10, y: 10)
+          {:ok, state} = PetStateCommit.spawn(%{state | pet_runtime: %PetRuntime{}}, pet(id, map))
+          run_movepos(state, %ForcedMovement{map_name: map, x: 12, y: 10, checkpath: checkpath})
+        end
+
+      assert %PetState{x: 20, y: 10} = checked.pet
+      assert %PetState{x: 12, y: 10} = unchecked.pet
+    end
+  end
+
+  defp place_lander(id, fields \\ []) do
+    %{game_state: player} = state = movepos_state(id, fields)
+    UnitRegistry.register_unit(:player, id, PlayerState, player, self())
+    :ok = SpatialIndex.add_unit(:player, id, player.x, player.y, player.map_name)
+    state
+  end
+
+  defp same_map_portal do
+    warp =
+      struct!(Warp,
+        id: "same_map",
+        map: "prontera",
+        to_map: "prontera",
+        x: 148,
+        y: 152,
+        to_x: 150,
+        to_y: 190,
+        trigger_on_hidden: false
+      )
+
+    stub(Warps, :for_map, fn "prontera" -> {:ok, [warp]} end)
+
+    stub(Calculator, :calculate_stats, fn stats, id, equipped ->
+      Mimic.call_original(Calculator, :calculate_stats, [stats, id, equipped])
+    end)
+  end
+
+  defp pet(owner_id, map) do
+    %PetState{
+      pet_id: owner_id,
+      owner_char_id: owner_id,
+      owner_account_id: 1,
+      class_id: 1_002,
+      mob_db_id: 1_002,
+      name: "Poring",
+      level: 5,
+      egg_id: 9_001,
+      intimate: 250,
+      hungry: 80,
+      map_name: map,
+      x: 20,
+      y: 10
+    }
+  end
+
+  defp movepos_state(id, fields \\ []) do
+    %{game_state: game_state} = state = snap_state()
+    %{state | game_state: struct!(game_state, [character_id: id] ++ fields)}
+  end
+
+  defp run_movepos(state, directive) do
+    stub(Interpreter, :begin_cast, fn game_state, 264, 1, {:ground, _x, _y} ->
+      {:instant, PlayerState.put_pending_forced_movement(game_state, directive)}
+    end)
+
+    {:noreply, state} =
+      SkillHandler.handle_use_skill_ground(state, 264, 1, directive.x, directive.y)
+
+    state
   end
 
   describe "instant cast" do

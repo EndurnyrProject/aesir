@@ -58,14 +58,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocation do
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
   def cast(caster, {:ground, x, y}, _level, _definition) do
-    # A destination the move refuses is a no-op: the reference leaves the
-    # caster where they stand and the cast keeps its requirement.
+    # A refused destination leaves the caster where they stand and the cast
+    # keeps its requirement.
     case ForcedMovement.plan(caster, x, y, path: :line) do
       {:ok, directive} ->
         {:ok, PlayerState.put_pending_forced_movement(caster, directive)}
 
-      {:error, _reason} ->
-        {:ok, caster}
+      {:error, reason} ->
+        {:ok, ForcedMovement.refused(caster, reason)}
     end
   end
 

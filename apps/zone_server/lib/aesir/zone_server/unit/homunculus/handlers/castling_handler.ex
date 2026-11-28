@@ -90,12 +90,11 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CastlingHandler do
       |> PlayerState.clear_combat_intent()
       |> PlayerState.clear_pickup_intent()
       |> PlayerState.clear_pending_forced_movement()
+      |> PlayerState.update_position(homunculus.x, homunculus.y)
 
     owner = if is_nil(casting), do: PlayerState.clear_skill_intent(owner), else: owner
 
     Map.merge(owner, %{
-      x: homunculus.x,
-      y: homunculus.y,
       action_state: if(is_nil(casting), do: :idle, else: owner.action_state),
       casting: casting
     })

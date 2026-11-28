@@ -68,11 +68,13 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
   A script waiting to attach to the player while the script holding them is
   between two waits (rAthena only ever attaches over a script that waits):
   a timer label to start, or a running script asking through
-  `PlayerSession.attach_script/4`, answered once it attaches.
+  `PlayerSession.attach_script/4`, answered once it attaches; or the rest of a
+  move to run once that script yields.
   """
   @type dialog_attach ::
           {:start, (-> {:ok, pid()} | {:error, term()}), non_neg_integer()}
           | {:reply, GenServer.from(), pid(), non_neg_integer()}
+          | {:continue, :cast | :touch, (map() -> map())}
 
   # Synthetic gid stamped on skill-triggered dialogs (AC_MAKINGARROW's crafting
   # menu). Outside every real unit-id range (warps 0x4000_0000.., NPCs

@@ -4,8 +4,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
 
   Both modes deal 300 plus 40 per level percent (a bow halves the part above
   the base 100) for 16 SP with a 0.5 s delay. Renewal: no rear requirement,
-  the caster first slips to the cell behind the target (a cell it cannot reach
-  fails the skill), the hit is rolled normally, a
+  the caster first slips to the cell behind the target (a cell it cannot reach,
+  or a warp fired by the landing, fails the skill), then Hiding ends and the
+  strike comes from the landed cell (a player runs both as the move's landing
+  steps, `movement_step/3`), the hit is rolled normally, a
   dagger repeats the one calculated damage over two hits, a 5 plus 2 per level
   percent 4.5 s stun lands on hit, and a
   0.5 s cooldown applies. Pre-renewal: the caster must already stand behind the
@@ -71,40 +73,64 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
   @impl Active
   def cast(caster, {:unit, target_ref}, level, definition) do
     with {:ok, _pid, target, target_type} <- TargetResolver.resolve(target_ref) do
+      payload = {target_type, target_ref, level, strike_opts(caster, definition, level)}
+
       case approach(caster, target) do
+        {:ok, nil} ->
+          strike_in_place(caster, payload)
+
         {:ok, destination} ->
-          break_hiding(caster)
-          {attacker, moved} = slip(caster, destination)
-
-          opts =
-            mode_opts() ++
-              [
-                skill_id: definition.id,
-                skill_level: level,
-                skill_ratio: backstab_ratio(caster, level),
-                hit_divisions: hit_divisions(caster, definition, level),
-                skip_range: true,
-                report_hit: true
-              ]
-
-          strike(attacker, moved, target_type, target_ref, level, opts)
+          slip(caster, destination, payload)
 
         # The reference reports a failed reposition from inside the
         # implementation, after the requirement is paid.
         {:error, reason} ->
-          {:failed, caster, reason}
+          {:failed, refused(caster, reason), reason}
       end
     end
   end
 
-  defp strike(attacker, moved, target_type, target_ref, level, opts) do
+  @doc """
+  Strikes from the cell a renewal player landed on, once its Hiding ended. A
+  strike that finds no target leaves the caster as it is.
+  """
+  @impl Active
+  def movement_step(payload, caster, _context) do
+    _ = strike(caster, payload)
+    {:ok, caster}
+  end
+
+  # An unreachable slip cell still stops a player's walk and attack.
+  defp refused(%PlayerState{} = caster, :invalid_destination),
+    do: ForcedMovement.refused(caster, :unreachable)
+
+  defp refused(caster, _reason), do: caster
+
+  defp strike_in_place(caster, payload) do
+    break_hiding(caster)
+    with :ok <- strike(caster, payload), do: {:ok, caster}
+  end
+
+  defp strike_opts(caster, definition, level) do
+    mode_opts() ++
+      [
+        skill_id: definition.id,
+        skill_level: level,
+        skill_ratio: backstab_ratio(caster, level),
+        hit_divisions: hit_divisions(caster, definition, level),
+        skip_range: true,
+        report_hit: true
+      ]
+  end
+
+  defp strike(attacker, {target_type, target_ref, level, opts}) do
     case Combat.execute_skill_attack(attacker, target_ref, opts) do
       {:ok, %{hit?: true}} ->
         if GameMode.mode() == :renewal, do: apply_stun(attacker, target_type, target_ref, level)
-        {:ok, moved}
+        :ok
 
       {:ok, _no_effect} ->
-        {:ok, moved}
+        :ok
 
       {:error, _reason} = error ->
         error
@@ -155,18 +181,24 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
 
   defp slip_destination(_caster, _target), do: {:error, :invalid_destination}
 
-  # The attack comes from the slipped cell. A player moves when the cast
-  # commits; a monster requests its own relocation.
-  defp slip(caster, nil), do: {caster, caster}
+  # A player moves when the cast commits, then ends Hiding and strikes from
+  # the landed cell; a monster requests its own relocation and strikes from
+  # the slipped cell at once.
+  defp slip(%PlayerState{} = caster, {x, y}, payload) do
+    directive = %ForcedMovement{
+      map_name: caster.map_name,
+      x: x,
+      y: y,
+      then: [{:end_status, :sc_hiding}, {:call, __MODULE__, payload}],
+      fail_on_warp: true
+    }
 
-  defp slip(%PlayerState{} = caster, {x, y}) do
-    directive = %ForcedMovement{map_name: caster.map_name, x: x, y: y}
-    {%{caster | x: x, y: y}, PlayerState.put_pending_forced_movement(caster, directive)}
+    {:ok, PlayerState.put_pending_forced_movement(caster, directive)}
   end
 
-  defp slip(%MobState{instance_id: id} = caster, {x, y}) do
+  defp slip(%MobState{instance_id: id} = caster, {x, y}, payload) do
     _ = Knockback.relocate(:mob, id, x, y)
-    {%{caster | x: x, y: y}, caster}
+    with :ok <- strike(%{caster | x: x, y: y}, payload), do: {:ok, caster}
   end
 
   # The unit step of the 8-way direction of `{dx, dy}`, quadrant by quadrant:

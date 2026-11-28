@@ -195,7 +195,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnChargeatk do
   defp stage_movement(%PlayerState{} = caster, dest_x, dest_y) do
     case ForcedMovement.plan(caster, dest_x, dest_y, path: :hard, gate: :siege) do
       {:ok, directive} -> PlayerState.put_pending_forced_movement(caster, directive)
-      {:error, _refused} -> caster
+      {:error, reason} -> ForcedMovement.refused(caster, reason)
     end
   end
 

@@ -96,4 +96,23 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ForcedMovementTest do
   end
 
   defp block(x, y), do: :ok = Cell.put(@map, x, y, :barrier, x * 1_000 + y, blocks_movement: true)
+
+  describe "refused/2" do
+    test "an unreachable destination stops the walk and the attack; a restricted move does not" do
+      caster = %PlayerState{
+        map_name: "prontera",
+        x: 10,
+        y: 13,
+        movement_state: :moving,
+        walk_path: [{11, 13}],
+        combat_target_id: 5
+      }
+
+      assert caster == ForcedMovement.refused(caster, :restricted)
+
+      stopped = ForcedMovement.refused(caster, :unreachable)
+      assert {stopped.movement_state, stopped.walk_path} == {:standing, []}
+      assert stopped.combat_target_id == nil
+    end
+  end
 end

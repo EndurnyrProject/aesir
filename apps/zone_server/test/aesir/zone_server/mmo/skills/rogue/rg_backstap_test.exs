@@ -73,6 +73,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
     |> Aesir.TestMob.publish(max_hp: 100, max_sp: 100)
   end
 
+  defp staged_strike(caster, level) do
+    {:ok, staged} = RgBackstap.cast(caster, {:unit, @target_id}, level, definition())
+    [{:end_status, :sc_hiding}, {:call, RgBackstap, strike}] = staged.pending_forced_movement.then
+    strike
+  end
+
+  defp assert_refused_in_place(refused, position) do
+    assert {refused.x, refused.y} == position
+    assert refused.pending_forced_movement == nil
+    assert {refused.movement_state, refused.walk_path} == {:standing, []}
+    assert refused.combat_target_id == nil
+  end
+
   test "ratio is 300 plus 40 per level and bows halve the part above the base 100" do
     assert RgBackstap.backstab_ratio(player(@katar_id, 10, 11), 1) == 340
     assert RgBackstap.backstab_ratio(player(@katar_id, 10, 11), 10) == 700
@@ -82,13 +95,32 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
   end
 
   @tag game_mode: :renewal
-  test "a rear attack rolls its hit and applies its stun chance on hit" do
+  test "a player moves first, then ends Hiding and strikes as landing steps" do
     caster = player(@katar_id, 10, 11)
-    attacker = %{caster | y: 9}
     target = mob(@target_id, 10, 10, 0)
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
+    reject(&Combat.execute_skill_attack/3)
+    reject(&StatusInterpreter.remove_status/3)
 
-    expect(Combat, :execute_skill_attack, fn ^attacker, @target_id, opts ->
+    assert {:ok, updated} = RgBackstap.cast(caster, {:unit, @target_id}, 3, definition())
+
+    assert %ForcedMovement{
+             x: 10,
+             y: 9,
+             fail_on_warp: true,
+             then: [{:end_status, :sc_hiding}, {:call, RgBackstap, _strike}]
+           } = updated.pending_forced_movement
+  end
+
+  @tag game_mode: :renewal
+  test "the landing step rolls its hit from the landed cell and applies its stun chance on hit" do
+    caster = player(@katar_id, 10, 11)
+    landed = %{caster | y: 9}
+    target = mob(@target_id, 10, 10, 0)
+    stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
+    strike = staged_strike(caster, 3)
+
+    expect(Combat, :execute_skill_attack, fn ^landed, @target_id, opts ->
       assert opts[:skill_id] == 212
       assert opts[:skill_level] == 3
       assert opts[:skill_ratio] == 420
@@ -105,8 +137,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
       :ok
     end)
 
-    assert {:ok, updated} = RgBackstap.cast(caster, {:unit, @target_id}, 3, definition())
-    assert %ForcedMovement{x: 10, y: 9} = updated.pending_forced_movement
+    assert {:ok, ^landed} = RgBackstap.movement_step(strike, landed, %{skill_id: 212})
   end
 
   @tag game_mode: :pre_renewal
@@ -146,13 +177,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
   end
 
   @tag game_mode: :renewal
-  test "a front attack is allowed and the caster slips behind the target" do
+  test "a front attack is allowed: the caster slips behind the target and strikes from there" do
     caster = player(@katar_id, 10, 9)
-    attacker = %{caster | y: 11}
+    landed = %{caster | y: 11}
     target = mob(@target_id, 10, 10, 0)
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
 
-    expect(Combat, :execute_skill_attack, fn ^attacker, @target_id, opts ->
+    assert {:ok, updated} = RgBackstap.cast(caster, {:unit, @target_id}, 1, definition())
+    assert %ForcedMovement{map_name: "backstab", x: 10, y: 11} = updated.pending_forced_movement
+
+    [{:end_status, :sc_hiding}, {:call, RgBackstap, strike}] =
+      updated.pending_forced_movement.then
+
+    expect(Combat, :execute_skill_attack, fn ^landed, @target_id, opts ->
       assert opts[:skill_ratio] == 340
       assert opts[:hit_divisions] == 1
       {:ok, %{hit?: true, damage: 0, target_survives?: true}}
@@ -160,30 +197,31 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
 
     stub(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, _opts -> :ok end)
 
-    assert {:ok, updated} = RgBackstap.cast(caster, {:unit, @target_id}, 1, definition())
-    assert %ForcedMovement{map_name: "backstab", x: 10, y: 11} = updated.pending_forced_movement
+    assert {:ok, ^landed} = RgBackstap.movement_step(strike, landed, %{skill_id: 212})
   end
 
   @tag game_mode: :renewal
-  test "the caster slips behind the target before the attack, even one that misses" do
+  test "a landing step that misses or finds no target applies no stun" do
     caster = player(@katar_id, 10, 9)
+    landed = %{caster | y: 11}
     target = mob(@target_id, 10, 10, 0)
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
+    strike = staged_strike(caster, 1)
+    reject(&StatusInterpreter.apply_status/4)
 
     stub(Combat, :execute_skill_attack, fn _caster, @target_id, _opts -> {:ok, %{hit?: false}} end)
 
-    reject(&StatusInterpreter.apply_status/4)
+    assert {:ok, ^landed} = RgBackstap.movement_step(strike, landed, %{skill_id: 212})
 
-    assert {:ok, updated} = RgBackstap.cast(caster, {:unit, @target_id}, 1, definition())
-    assert %ForcedMovement{map_name: "backstab", x: 10, y: 11} = updated.pending_forced_movement
+    stub(Combat, :execute_skill_attack, fn _caster, @target_id, _opts -> {:error, :dead} end)
+    assert {:ok, ^landed} = RgBackstap.movement_step(strike, landed, %{skill_id: 212})
   end
 
   @tag game_mode: :renewal
   test "the slip cell follows the 8-way direction from the caster to the target" do
     target = mob(@target_id, 10, 10, 0)
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
-
-    stub(Combat, :execute_skill_attack, fn _caster, @target_id, _opts -> {:ok, %{hit?: false}} end)
+    reject(&Combat.execute_skill_attack/3)
 
     # {caster cell, slip cell}: an axis three times the other is straight.
     # Toward the east an exact 3:1 is straight horizontally; toward the west it
@@ -211,8 +249,31 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
     stub(Cell, :traversable?, fn "backstab", x, y -> {x, y} != {8, 10} end)
     reject(&Combat.execute_skill_attack/3)
 
-    assert {:failed, ^caster, :invalid_destination} =
+    assert {:failed, refused, :invalid_destination} =
              RgBackstap.cast(caster, {:unit, @target_id}, 1, definition())
+
+    assert_refused_in_place(refused, {7, 10})
+  end
+
+  @tag game_mode: :renewal
+  test "an unreachable slip cell still stops the walk and the attack" do
+    caster = %{
+      player(@katar_id, 7, 10)
+      | movement_state: :moving,
+        walk_path: [{8, 10}],
+        combat_target_id: @target_id
+    }
+
+    target = mob(@target_id, 10, 10, 0)
+    stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
+    stub(Cell, :traversable?, fn "backstab", x, y -> {x, y} != {8, 10} end)
+    reject(&Combat.execute_skill_attack/3)
+
+    assert {:failed, stopped, :invalid_destination} =
+             RgBackstap.cast(caster, {:unit, @target_id}, 1, definition())
+
+    assert {stopped.movement_state, stopped.walk_path} == {:standing, []}
+    assert stopped.combat_target_id == nil
   end
 
   @tag game_mode: :renewal
@@ -223,24 +284,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
     stub(Cell, :traversable?, fn "backstab", x, y -> {x, y} != {10, 11} end)
     reject(&Combat.execute_skill_attack/3)
 
-    assert {:failed, ^caster, :invalid_destination} =
+    assert {:failed, refused, :invalid_destination} =
              RgBackstap.cast(caster, {:unit, @target_id}, 1, definition())
+
+    assert_refused_in_place(refused, {10, 9})
   end
 
   @tag game_mode: :renewal
   test "a dagger repeats the one calculated damage over two hits without touching the ratio" do
     caster = player(@dagger_id, 10, 11)
-    attacker = %{caster | y: 9}
+    landed = %{caster | y: 9}
     target = mob(@target_id, 10, 10, 0)
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
+    strike = staged_strike(caster, 1)
 
-    expect(Combat, :execute_skill_attack, fn ^attacker, @target_id, opts ->
+    expect(Combat, :execute_skill_attack, fn ^landed, @target_id, opts ->
       assert opts[:hit_divisions] == 2
       assert opts[:skill_ratio] == 340
       {:ok, %{hit?: false}}
     end)
 
-    assert {:ok, _moved} = RgBackstap.cast(caster, {:unit, @target_id}, 1, definition())
+    assert {:ok, ^landed} = RgBackstap.movement_step(strike, landed, %{skill_id: 212})
   end
 
   @tag game_mode: :pre_renewal

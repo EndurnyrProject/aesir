@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
   alias Aesir.ZoneServer.Unit.Lifecycle
   alias Aesir.ZoneServer.Unit.Lifecycle.Event
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -1258,6 +1259,29 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       assert {:messages, messages} = Process.info(self(), :messages)
       refute Enum.any?(messages, &match?({:persisted, _, _}, &1))
       assert_received {:saved, %StatusEntry{val1: 10, val4: 3}}
+    end
+
+    test "a logout while a cast's move waits writes its vitals once, queued vitals included", %{
+      character: character
+    } do
+      {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
+      test_pid = self()
+
+      for function <- [:update_stats, :update_character] do
+        stub(CharacterPersistence, function, fn 1, fields, opts ->
+          send(test_pid, {:persisted, fields, opts})
+          {:ok, %Character{}}
+        end)
+      end
+
+      stub(StatusPersistence, :save_statuses, fn 1 -> :ok end)
+      waiting = NpcInteractionHandler.after_script(state, & &1, :cast)
+      :ok = PlayerSession.set_vitals(self(), sp: 0)
+
+      assert :ok = PlayerSession.terminate(:normal, waiting)
+
+      assert_received {:persisted, %{hp: _, sp: 0, zeny: _}, []}
+      refute_received {:persisted, _fields, _opts}
     end
 
     test "a logout ends infinite statuses the save skips, keeping a refused infinite Endure", %{

@@ -130,7 +130,34 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
   """
   @spec recalculate_after_status_change(map()) :: map()
   def recalculate_after_status_change(%{game_state: game_state} = state) do
-    updated_stats = Calculator.calculate_stats(game_state.stats, game_state.character_id)
+    commit_recalculated_stats(
+      state,
+      Calculator.calculate_stats(game_state.stats, game_state.character_id)
+    )
+  end
+
+  @doc """
+  Refreshes the stats a warp changed by ending the statuses a move ends, for
+  a movement step that runs before the warp's queued full recalculation.
+
+  Those statuses end on the source map, so the refresh keeps the worn
+  equipment bonuses already folded and computes the map-dependent values for
+  `source_map`. HP and SP clamp to the maximum computed here; the queued full
+  recalculation later applies the destination's bonuses without restoring
+  what was clamped.
+  """
+  @spec refresh_after_warp(SessionState.t(), String.t()) :: SessionState.t()
+  def refresh_after_warp(%{game_state: game_state} = state, source_map) do
+    stats =
+      game_state.stats
+      |> Calculator.apply_status_effects(game_state.character_id)
+      |> Calculator.calculate_derived_stats()
+      |> Calculator.calculate_combat_stats(source_map)
+
+    commit_recalculated_stats(state, stats)
+  end
+
+  defp commit_recalculated_stats(%{game_state: game_state} = state, updated_stats) do
     updated_walk_speed = walk_speed_for(updated_stats)
 
     if Stats.changed?(updated_stats, game_state.stats) do

@@ -4,7 +4,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ForcedMovement do
   reference's siege gate and path check.
 
   `checkpath` is false for an unchecked move (`path: :none`), and `then` lists
-  the steps the session runs, in order, after the caster lands.
+  the steps the session runs, in order, after the caster lands. A warp fired
+  by the landing drops every step and, with `fail_on_warp`, reports the skill
+  as failed to the caster; a warp fired by a later status end drops nothing.
   """
 
   use TypedStruct
@@ -37,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ForcedMovement do
     field :y, integer()
     field :checkpath, boolean(), default: true
     field :then, [step()], default: []
+    field :fail_on_warp, boolean(), default: false
   end
 
   @doc """
@@ -57,6 +60,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ForcedMovement do
       {:ok, %__MODULE__{map_name: map, x: x, y: y, checkpath: path != :none}}
     end
   end
+
+  @doc """
+  The caster after a refused plan: an unreachable destination still stops its
+  walk and its attack, as the move does before checking the path; a restricted
+  move is refused before that and leaves the caster as it is.
+  """
+  @spec refused(PlayerState.t(), :restricted | :unreachable) :: PlayerState.t()
+  def refused(%PlayerState{} = caster, :unreachable),
+    do: caster |> PlayerState.stop_walking() |> PlayerState.stop_attack()
+
+  def refused(%PlayerState{} = caster, :restricted), do: caster
 
   defp gate(_caster, :none), do: :ok
 

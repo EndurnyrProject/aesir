@@ -309,6 +309,29 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
     end
   end
 
+  @typedoc "Who waits on a script: a cast's move (saved at logout) or a plain touch."
+  @type owner :: :cast | :touch
+
+  @doc """
+  Runs `continue` once the script the caller just started first waits for
+  the player, detaches them or ends, ahead of the scripts waiting to attach:
+  the rest of a move whose touch started that script, which the reference
+  runs only once it yields.
+  """
+  @spec after_script(SessionState.t(), (SessionState.t() -> SessionState.t()), owner()) ::
+          SessionState.t()
+  def after_script(state, continue, owner) do
+    entry = {:continue, owner, continue}
+    Map.update(state, :dialog_attaches, [entry], &[entry | &1])
+  end
+
+  @doc "Whether the rest of a cast's move waits for a script to yield (`after_script/3`)."
+  @spec continuation_pending?(SessionState.t()) :: boolean()
+  def continuation_pending?(state),
+    do: Enum.any?(Map.get(state, :dialog_attaches, []), &match?({:continue, :cast, _}, &1))
+
+  defp grant(state, {:continue, _owner, continue}), do: continue.(state)
+
   defp grant(state, {:start, start, gid}) do
     case start.() do
       {:ok, pid} -> SessionState.take_over_npc_dialog(state, {pid, Process.monitor(pid), gid})

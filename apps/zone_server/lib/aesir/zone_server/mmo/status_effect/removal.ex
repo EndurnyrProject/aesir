@@ -39,7 +39,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
   real removal. `owner_refresh: :defer` is for an owning session that will
   synchronously recalculate and commit the state in the same handler. The
   default `:auto` defers when the caller is the owning player process and
-  notifies otherwise.
+  notifies otherwise. `touch_recheck: false` skips the queued touch recheck an
+  OnTouch status end sends its player, for an owning session that re-runs the
+  touch check itself right after.
   """
   @spec remove_status(unit_type(), integer(), atom(), [remove_option()]) :: :ok
   def remove_status(unit_type, unit_id, status_id, opts \\ []) do
@@ -51,7 +53,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
   @spec remove_status_with_events(unit_type(), integer(), atom(), [remove_option()]) ::
           {:ok, [status_event()]}
   def remove_status_with_events(unit_type, unit_id, status_id, opts) do
-    events = remove_status_events(unit_type, unit_id, status_id)
+    events = remove_status_events(unit_type, unit_id, status_id, opts)
     Notifications.maybe_refresh_owner(unit_type, unit_id, events, opts)
     {:ok, events}
   end
@@ -94,23 +96,23 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
   def remove_status_without_refresh(unit_type, unit_id, status_id),
     do: remove_status_events(unit_type, unit_id, status_id) != []
 
-  defp remove_status_events(unit_type, unit_id, status_id) do
+  defp remove_status_events(unit_type, unit_id, status_id, opts \\ []) do
     if MapSet.member?(Registry.statuses_implementing(:on_end_request), status_id),
-      do: request_end_events(unit_type, unit_id, status_id),
-      else: end_status_events(unit_type, unit_id, status_id)
+      do: request_end_events(unit_type, unit_id, status_id, opts),
+      else: end_status_events(unit_type, unit_id, status_id, opts)
   end
 
-  defp end_status_events(unit_type, unit_id, status_id) do
+  defp end_status_events(unit_type, unit_id, status_id, opts) do
     case {Registry.get_definition(status_id),
           StatusStorage.get_status(unit_type, unit_id, status_id)} do
       {%{module: module}, %StatusEntry{} = instance} ->
         context = end_context(unit_type, unit_id, instance)
         module.on_expire({unit_type, unit_id}, instance, context)
         StatusStorage.remove_status(unit_type, unit_id, status_id)
-        chained = end_on_end_events(unit_type, unit_id, status_id)
+        chained = end_on_end_events(unit_type, unit_id, status_id, opts)
         StatusDisplay.on_removed(unit_type, unit_id, status_id, instance)
         Notifications.notify_unit_status_removed(unit_type, unit_id, status_id)
-        recheck_touch_on_end(unit_type, unit_id, status_id)
+        maybe_recheck_touch(unit_type, unit_id, status_id, opts)
         [{status_id, :removed} | chained]
 
       _absent ->
@@ -150,17 +152,17 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
     end
   end
 
-  defp end_on_end_events(unit_type, unit_id, status_id) do
+  defp end_on_end_events(unit_type, unit_id, status_id, opts \\ []) do
     %{end_on_end: chained} = Registry.get_definition(status_id)
 
     chained
     |> Enum.reject(&infinite_endure?(StatusStorage.get_status(unit_type, unit_id, &1)))
-    |> Enum.flat_map(&remove_status_events(unit_type, unit_id, &1))
+    |> Enum.flat_map(&remove_status_events(unit_type, unit_id, &1, opts))
   end
 
   # A status deciding how it ends (`on_end_request/3`): its outcome is stored
   # only over the entry it was asked about, asking again after a lost race.
-  defp request_end_events(unit_type, unit_id, status_id) do
+  defp request_end_events(unit_type, unit_id, status_id, opts) do
     %{module: module} = Registry.get_definition(status_id)
 
     case StatusStorage.get_status(unit_type, unit_id, status_id) do
@@ -172,9 +174,14 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
         outcome = module.on_end_request({unit_type, unit_id}, instance, context)
 
         case store_end_outcome(outcome, unit_type, unit_id, status_id, instance) do
-          :lost_race -> request_end_events(unit_type, unit_id, status_id)
-          :kept -> []
-          :ended -> finish_requested_end(module, unit_type, unit_id, instance, context, outcome)
+          :lost_race ->
+            request_end_events(unit_type, unit_id, status_id, opts)
+
+          :kept ->
+            []
+
+          :ended ->
+            finish_requested_end(module, {unit_type, unit_id}, instance, context, outcome, opts)
         end
     end
   end
@@ -194,12 +201,19 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
       else: :lost_race
   end
 
-  defp finish_requested_end(module, unit_type, unit_id, instance, context, {:end, after_end}) do
+  defp finish_requested_end(
+         module,
+         {unit_type, unit_id},
+         instance,
+         context,
+         {:end, after_end},
+         opts
+       ) do
     module.on_expire({unit_type, unit_id}, instance, context)
-    chained = end_on_end_events(unit_type, unit_id, instance.type)
+    chained = end_on_end_events(unit_type, unit_id, instance.type, opts)
     StatusDisplay.on_removed(unit_type, unit_id, instance.type, instance)
     Notifications.notify_unit_status_removed(unit_type, unit_id, instance.type)
-    recheck_touch_on_end(unit_type, unit_id, instance.type)
+    maybe_recheck_touch(unit_type, unit_id, instance.type, opts)
     after_end.()
     [{instance.type, :removed} | chained]
   end
@@ -251,6 +265,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
   end
 
   defp recheck_touch_on_end(_unit_type, _unit_id, _status_id), do: :ok
+
+  defp maybe_recheck_touch(unit_type, unit_id, status_id, opts) do
+    if Keyword.get(opts, :touch_recheck, true),
+      do: recheck_touch_on_end(unit_type, unit_id, status_id),
+      else: :ok
+  end
 
   @doc """
   Ends the entry of `generation` through the expiration lifecycle, retrying

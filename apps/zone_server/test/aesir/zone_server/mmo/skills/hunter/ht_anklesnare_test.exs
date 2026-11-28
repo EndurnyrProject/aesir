@@ -234,6 +234,25 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtAnklesnareTest do
     end
   end
 
+  describe "hidden lander" do
+    test "an armed snare's timer pass catches a hidden player" do
+      register_mob(@mob_id, level: 80, agi: 30)
+      register_player(@player_id, base_level: 50, agi: 100)
+      :ok = StatusStorage.apply_status(:player, @player_id, :sc_hiding)
+      stub(Knockback, :pull_to, fn _type, _id, _x, _y, _opts -> :ok end)
+      mob_group = group(:mob, @mob_id, level: 1)
+
+      assert [{:player, @player_id}] ==
+               HtAnklesnare.unit_targets(mob_group, @cell, [{:player, @player_id}])
+
+      assert {:ok, captured} =
+               HtAnklesnare.on_unit_hit(mob_group, @cell, {:player, @player_id}, 10_000)
+
+      assert captured.state.caught == {:player, @player_id}
+      assert StatusStorage.has_status?(:player, @player_id, :sc_ankle)
+    end
+  end
+
   defp setup_runtime_tables(context) do
     apply(Elixir.Aesir.TestEtsSetup, :setup_ets_tables, [context])
   end

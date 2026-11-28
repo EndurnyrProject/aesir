@@ -312,7 +312,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfist do
   defp stage_movement(caster, target_x, target_y) do
     case destination(caster, target_x, target_y) do
       {:ok, directive} -> PlayerState.put_pending_forced_movement(caster, directive)
-      {:error, _reason} -> caster
+      {:error, reason} -> ForcedMovement.refused(caster, reason)
     end
   end
 

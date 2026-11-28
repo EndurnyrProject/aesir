@@ -186,6 +186,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Active do
   @callback deferred(payload :: term(), caster :: caster()) :: :ok | {:error, atom()}
 
   @doc """
+  Optional post-landing step of a staged `ForcedMovement`, run by the caster's
+  session for a `{:call, module, payload}` step once the caster stands on the
+  new cell and every earlier step ran. `context` carries the staging cast's
+  `:skill_id`. The returned player is committed like a cast result.
+  """
+  @callback movement_step(payload :: term(), caster :: PlayerState.t(), context :: map()) ::
+              {:ok, PlayerState.t()}
+
+  @doc """
   Optional mob-cast entry point, preferred by the mob executor over `cast/4`
   when a skill exports it.
 
@@ -279,6 +288,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Active do
                       skilluse_check: 4,
                       after_range_check: 4,
                       deferred: 2,
+                      movement_step: 3,
                       mob_cast: 5,
                       dynamic_cost: 4,
                       effective_range: 4,

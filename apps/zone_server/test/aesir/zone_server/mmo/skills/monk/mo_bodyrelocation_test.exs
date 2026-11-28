@@ -78,7 +78,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocationTest do
     caster = %PlayerState{map_name: "prontera", x: 10, y: 13}
     {:ok, definition} = Catalog.by_id(264)
 
-    assert {:ok, ^caster} = MoBodyrelocation.cast(caster, {:ground, 14, 17}, 1, definition)
+    assert {:ok, refused} = MoBodyrelocation.cast(caster, {:ground, 14, 17}, 1, definition)
+    assert_refused_in_place(refused)
   end
 
   test "an invalid destination stages nothing and keeps the cast paid" do
@@ -88,7 +89,34 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocationTest do
 
     assert :ok = MoBodyrelocation.validate(caster, {:ground, 14, 17}, 1, definition)
 
-    assert {:ok, ^caster} = MoBodyrelocation.cast(caster, {:ground, 14, 17}, 1, definition)
-    assert caster.pending_forced_movement == nil
+    assert {:ok, refused} = MoBodyrelocation.cast(caster, {:ground, 14, 17}, 1, definition)
+    assert_refused_in_place(refused)
+  end
+
+  test "an unreachable Snap still stops the walk and the attack" do
+    stub(Cell, :traversable?, fn "prontera", 14, 17 -> false end)
+
+    caster = %PlayerState{
+      map_name: "prontera",
+      x: 10,
+      y: 13,
+      movement_state: :moving,
+      walk_path: [{11, 13}],
+      combat_target_id: 5
+    }
+
+    {:ok, definition} = Catalog.by_id(264)
+
+    assert {:ok, stopped} = MoBodyrelocation.cast(caster, {:ground, 14, 17}, 1, definition)
+    assert {stopped.movement_state, stopped.walk_path} == {:standing, []}
+    assert stopped.combat_target_id == nil
+    assert stopped.pending_forced_movement == nil
+  end
+
+  defp assert_refused_in_place(refused) do
+    assert {refused.x, refused.y} == {10, 13}
+    assert refused.pending_forced_movement == nil
+    assert {refused.movement_state, refused.walk_path} == {:standing, []}
+    assert refused.combat_target_id == nil
   end
 end

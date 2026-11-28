@@ -314,6 +314,22 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
   @spec step(server(), mover(), step_cell(), step_cell()) :: :ok
   def step(server, mover, old, new), do: GenServer.call(server, {:step, mover, old, new})
 
+  @doc """
+  The leave pass a skill's self-move adds to its step from `old` to `new`,
+  run while the mover still stands on `old`: every group there whose
+  footprint also covers `new` runs the handler's `on_out`, which the step
+  skips because the mover never leaves that footprint. The step's placement
+  then grants the field's status again. Dissonant song cells and timer units
+  take no part, as in a step.
+  """
+  @spec movepos_leave(mover(), step_cell(), step_cell()) :: :ok
+  def movepos_leave(mover, old, new), do: movepos_leave(default_server(), mover, old, new)
+
+  @doc false
+  @spec movepos_leave(server(), mover(), step_cell(), step_cell()) :: :ok
+  def movepos_leave(server, mover, old, new),
+    do: GenServer.call(server, {:movepos_leave, mover, old, new})
+
   @doc "Processes one cadence tick using the configured clock."
   @spec tick(server()) :: :ok
   def tick(server \\ default_server()), do: GenServer.call(server, :tick)
@@ -486,6 +502,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
 
   def handle_call({:step, mover, old, new}, _from, state) do
     run_step(mover, old, new)
+    {:reply, :ok, state}
+  end
+
+  def handle_call({:movepos_leave, mover, {old_map, old_x, old_y}, new}, _from, state) do
+    old_map
+    |> step_groups(old_x, old_y)
+    |> Enum.each(&leave_kept(&1, mover, {old_x, old_y}, new))
+
     {:reply, :ok, state}
   end
 
@@ -887,7 +911,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
   # mover is off the whole footprint) and is remembered unless it performs the
   # song; a non-target is remembered only for its own ensemble. A timer unit
   # takes no part.
-  defp step_out(%Group{} = group, mover, cell, {new_map, new_x, new_y}) do
+  defp step_out(%Group{} = group, mover, cell, new) do
     cond do
       FieldSupport.dissonant?(group, cell) ->
         FieldSupport.dissonance_step(group, mover)
@@ -897,7 +921,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
         []
 
       FieldSupport.target?(group, mover) ->
-        if new_map != group.map_name or {new_x, new_y} not in group.cells,
+        if not covers?(group, new),
           do: GroupLifecycle.run_out_callback(group, Handler.or_nil(group), mover)
 
         if FieldSupport.onout(group, mover) == :left, do: [{group.skill_id, group}], else: []
@@ -909,6 +933,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
         []
     end
   end
+
+  defp leave_kept(%Group{} = group, mover, cell, new) do
+    if covers?(group, new) and not FieldSupport.dissonant?(group, cell) and
+         not Trigger.timer_unit?(group) and FieldSupport.target?(group, mover),
+       do: GroupLifecycle.run_out_callback(group, Handler.or_nil(group), mover)
+
+    :ok
+  end
+
+  defp covers?(%Group{map_name: map_name, cells: cells}, {map_name, x, y}), do: {x, y} in cells
+  defp covers?(%Group{}, _cell), do: false
 
   # Stepping onto a cell: a placement that ran to its end forgets one
   # remembered entry of the skill, so the mover never leaves a field it is
