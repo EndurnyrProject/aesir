@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsEnchantpoison do
     status: :sc_encpoison,
     display_name: "Enchant Poison",
     max_level: 10,
+    duration2: [10_000, 20_000, 30_000, 40_000, 50_000, 60_000, 70_000, 80_000, 90_000, 100_000],
     target_type: :target_ally,
     damage_type: :no_damage,
     element: :poison,

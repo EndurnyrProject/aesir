@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcWidebleeding do
     damage_splash: true,
     splash_radius: [2, 5, 8, 11, 14],
     duration: [renewal: List.duplicate(108_000, 5), pre_renewal: List.duplicate(120_000, 5)],
+    duration2: [renewal: List.duplicate(108_000, 5), pre_renewal: List.duplicate(120_000, 5)],
     status: :sc_bleeding
 
   alias Aesir.ZoneServer.Mmo.Skill.Active

@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkHeadcrush do
     name: :lk_headcrush,
     display_name: "Head Crush",
     max_level: 5,
+    duration2: [renewal: List.duplicate(108_000, 5), pre_renewal: List.duplicate(120_000, 5)],
     target_type: :target_enemy,
     damage_type: :damage,
     range: 4,

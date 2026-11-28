@@ -41,6 +41,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBladestop do
     status: :sc_bladestop_wait,
     display_name: "Root",
     max_level: 5,
+    duration2: [
+      renewal: List.duplicate(10_000, 5),
+      pre_renewal: [20_000, 30_000, 40_000, 50_000, 60_000]
+    ],
     target_type: :self,
     damage_type: :no_damage,
     sp_cost: List.duplicate(@profile.sp_cost, 5),

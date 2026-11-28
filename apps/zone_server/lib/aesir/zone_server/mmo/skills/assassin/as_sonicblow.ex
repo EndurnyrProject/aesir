@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow do
     after_cast_delay: [renewal: [], pre_renewal: List.duplicate(2_000, 10)],
     cooldown: [renewal: List.duplicate(1_000, 10), pre_renewal: []],
     duration: [renewal: List.duplicate(4_500, 10), pre_renewal: List.duplicate(5_000, 10)],
+    duration2: [renewal: List.duplicate(4500, 10), pre_renewal: List.duplicate(5000, 10)],
     require_weapon: [:katar]
 
   alias Aesir.Commons.GameMode

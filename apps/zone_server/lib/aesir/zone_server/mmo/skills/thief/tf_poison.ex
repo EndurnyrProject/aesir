@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfPoison do
     requires: [],
     display_name: "Envenom",
     max_level: 10,
+    duration2: [renewal: List.duplicate(18_000, 10), pre_renewal: List.duplicate(60_000, 10)],
     target_type: :target_enemy,
     damage_type: :damage,
     element: :poison,

@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcWidecurse do
     damage_splash: true,
     splash_radius: [2, 5, 8, 11, 14],
     duration: [renewal: List.duplicate(18_000, 5), pre_renewal: List.duplicate(30_000, 5)],
+    duration2: [renewal: List.duplicate(18_000, 5), pre_renewal: List.duplicate(30_000, 5)],
     status: :sc_curse
 
   alias Aesir.ZoneServer.Mmo.Skill.Active

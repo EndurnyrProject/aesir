@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomknife do
     range: 9,
     sp_cost: [renewal: [35], pre_renewal: [15]],
     duration: [renewal: [18_000], pre_renewal: [60_000]],
+    duration2: [renewal: [18_000], pre_renewal: [60_000]],
     require_ammo: [:dagger],
     ammo_qty: [1],
     quest_skill: true,

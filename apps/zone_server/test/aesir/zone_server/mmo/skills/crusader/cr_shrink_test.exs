@@ -3,6 +3,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShrinkTest do
   use Mimic
 
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.Factory, only: [build: 2]
 
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.ZoneServer.Mmo.Combat
@@ -12,12 +13,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShrinkTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Autoguard
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Shrink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.SpecialEffect
+  alias Aesir.ZoneServer.Unit.Stats.CombatStats
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
@@ -92,34 +96,59 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShrinkTest do
     end
   end
 
-  describe "maybe_stun_attacker/3 proc" do
-    @tag game_mode: :renewal
-    test "requests stun while the guarder holds Shrink" do
-      :ok = StatusStorage.apply_status(:player, 3000, :sc_shrink, val1: 1)
+  describe "renewal Guard blocking with Shrink" do
+    @describetag game_mode: :renewal
 
-      expect(StatusInterpreter, :apply_status, fn :mob, 7000, :sc_stun, params ->
-        assert Keyword.fetch!(params, :duration) == 5_000
-        assert Keyword.fetch!(params, :success_rate) == 50
-        assert Keyword.fetch!(params, :caster_id) == 3000
-        assert Keyword.fetch!(params, :source_type) == :player
-        :ok
-      end)
+    setup do
+      stats = %{progression: %{base_level: 10}, combat_stats: %CombatStats{}}
+      guarder = build(:player_state, stats: stats)
+      attacker = build(:player_state, stats: Map.put(stats, :base_stats, %{vit: 0}))
 
-      assert :ok = Shrink.maybe_stun_attacker({:player, 3000}, {:mob, 7000}, 10)
+      guarder_id = guarder.character_id
+      attacker_id = attacker.character_id
+      :ok = UnitRegistry.register_player(guarder, self())
+      :ok = UnitRegistry.register_player(attacker, self())
+      :ok = StatusInterpreter.apply_status(:player, guarder_id, :sc_autoguard, val1: 10)
+      :ok = StatusInterpreter.apply_status(:player, guarder_id, :sc_shrink, val1: 1)
+      stub(SpecialEffect, :play, fn _unit, _effect, _target -> :ok end)
+      seed_for_roll(1)
+
+      %{guarder_id: guarder_id, attacker_id: attacker_id}
     end
 
-    @tag game_mode: :renewal
-    test "forwards the 50 percent stun chance to the status defense" do
-      :ok = StatusStorage.apply_status(:player, 3001, :sc_shrink, val1: 1)
+    for {attack, hit, level, duration} <- [
+          {"Bash Lv10", %{dmg_type: :physical, skill_id: 5, skill_level: 10}, 10, 5_000},
+          {"Throw Stone Lv1",
+           %{dmg_type: :misc, weapon_flag?: true, skill_id: 152, skill_level: 1}, 1, 20_500},
+          {"a normal swing", %{dmg_type: :physical}, 0, 500}
+        ] do
+      test "stores a #{duration} ms stun after blocking #{attack}", context do
+        %{guarder_id: guarder_id, attacker_id: attacker_id} = context
+        hit = Map.put(unquote(Macro.escape(hit)), :attacker, {:player, attacker_id})
+        stub(Resistance, :roll_rate, fn rate -> 5_000 <= rate end)
 
-      expect(StatusInterpreter, :apply_status, fn :mob, 7001, :sc_stun, params ->
-        assert params[:success_rate] == 50
-        :ok
-      end)
+        before_ms = System.monotonic_time(:millisecond)
+        assert {0, :miss} = StatusInterpreter.absorb_hit(:player, guarder_id, 40, hit)
+        after_ms = System.monotonic_time(:millisecond)
 
-      assert :ok = Shrink.maybe_stun_attacker({:player, 3001}, {:mob, 7001}, 10)
+        assert %{val1: unquote(level), source_id: ^guarder_id, expires_at: deadline} =
+                 StatusStorage.get_status(:player, attacker_id, :sc_stun)
+
+        assert deadline in (before_ms + unquote(duration))..(after_ms + unquote(duration))
+      end
     end
 
+    test "stores no stun when the roll is resisted", context do
+      %{guarder_id: guarder_id, attacker_id: attacker_id} = context
+      hit = %{dmg_type: :physical, attacker: {:player, attacker_id}, skill_id: 5, skill_level: 10}
+      stub(Resistance, :roll_rate, fn rate -> 5_001 <= rate end)
+
+      assert {0, :miss} = StatusInterpreter.absorb_hit(:player, guarder_id, 40, hit)
+      refute StatusStorage.get_status(:player, attacker_id, :sc_stun)
+    end
+  end
+
+  describe "maybe_stun_attacker/4 proc" do
     @tag game_mode: :pre_renewal
     test "classic pushes the attacker two cells away 5 percent per Guard level of the time" do
       :ok = StatusStorage.apply_status(:player, 3003, :sc_shrink, val1: 1)
@@ -132,11 +161,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShrinkTest do
 
       expect(Combat, :knockback, fn :mob, 7003, 100, 100, 2 -> :ok end)
 
-      assert :ok = Shrink.maybe_stun_attacker({:player, 3003}, {:mob, 7003}, 10)
+      assert :ok = Shrink.maybe_stun_attacker({:player, 3003}, {:mob, 7003}, 10, {nil, nil})
 
       seed_for_roll(51)
       reject(&Combat.knockback/5)
-      assert :ok = Shrink.maybe_stun_attacker({:player, 3003}, {:mob, 7003}, 10)
+      assert :ok = Shrink.maybe_stun_attacker({:player, 3003}, {:mob, 7003}, 10, {nil, nil})
     end
 
     @tag game_mode: :pre_renewal
@@ -149,7 +178,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShrinkTest do
       seed_for_roll(1)
       reject(&StatusInterpreter.apply_status/4)
 
-      assert :ok = Shrink.maybe_stun_attacker({:player, 3002}, {:mob, 7002}, 10)
+      assert :ok = Shrink.maybe_stun_attacker({:player, 3002}, {:mob, 7002}, 10, {nil, nil})
     end
   end
 

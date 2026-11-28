@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
     status: :sc_blind,
     display_name: "Status Recovery",
     max_level: 1,
+    duration2: [renewal: [18_000], pre_renewal: [30_000]],
     target_type: :target_ally,
     damage_kind: :magic,
     range: 9,

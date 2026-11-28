@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwNapalmvulcan do
     requires: [],
     display_name: "Napalm Vulcan",
     max_level: 5,
+    duration2: [renewal: List.duplicate(18_000, 5), pre_renewal: List.duplicate(30_000, 5)],
     target_type: :target_enemy,
     target_trap: true,
     damage_type: :damage,

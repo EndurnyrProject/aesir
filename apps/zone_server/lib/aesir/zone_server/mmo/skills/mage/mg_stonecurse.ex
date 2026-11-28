@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
     requires: [:inventory],
     display_name: "Stone Curse",
     max_level: 10,
+    duration2: [renewal: List.duplicate(17_000, 10), pre_renewal: List.duplicate(20_000, 10)],
     target_type: :target_enemy,
     damage_type: :no_damage,
     damage_kind: :magic,

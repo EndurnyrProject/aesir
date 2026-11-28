@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcUglydance do
     damage_type: :no_damage,
     splash_radius: 4,
     duration: [renewal: [], pre_renewal: List.duplicate(30_000, 5)],
+    duration2: List.duplicate(3000, 5),
     sp_cost: [23, 26, 29, 32, 35],
     cast_time: [renewal: List.duplicate(1_000, 5), pre_renewal: []],
     fixed_cast_time: [renewal: List.duplicate(300, 5), pre_renewal: []],

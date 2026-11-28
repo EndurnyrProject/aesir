@@ -28,6 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilion do
     hit_count: [renewal: -20, pre_renewal: -10],
     unit_duration: [renewal: List.duplicate(1_000, 10), pre_renewal: List.duplicate(4_000, 10)],
     duration: [renewal: List.duplicate(18_000, 10), pre_renewal: List.duplicate(30_000, 10)],
+    duration2: [renewal: List.duplicate(18_000, 10), pre_renewal: List.duplicate(30_000, 10)],
     sp_cost: [60, 64, 68, 72, 76, 80, 84, 88, 92, 96],
     cast_time: [
       renewal: [6300, 6100, 5900, 5700, 5500, 5300, 5100, 4900, 4700, 4500],

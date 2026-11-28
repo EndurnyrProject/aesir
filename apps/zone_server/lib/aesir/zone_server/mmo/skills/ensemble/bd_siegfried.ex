@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdSiegfried do
     hit_count: 1,
     sp_cost: [renewal: [40, 44, 48, 52, 56], pre_renewal: List.duplicate(20, 5)],
     duration: [renewal: List.duplicate(180_000, 5), pre_renewal: List.duplicate(60_000, 5)],
+    duration2: List.duplicate(60_000, 5),
     cast_time: [renewal: List.duplicate(1_000, 5), pre_renewal: []],
     fixed_cast_time: [renewal: List.duplicate(500, 5), pre_renewal: []],
     after_cast_delay: [renewal: List.duplicate(300, 5), pre_renewal: []],

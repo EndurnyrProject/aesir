@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfFogwall do
     requires: [],
     display_name: "Blinding Mist",
     max_level: 5,
+    duration2: List.duplicate(10_000, 5),
     target_type: :ground,
     damage_type: :no_damage,
     damage_kind: :magic,

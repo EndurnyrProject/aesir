@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfSpiderweb do
     requires: [],
     display_name: "Fiber Lock",
     max_level: 1,
+    duration2: [8000],
     target_type: :target_enemy,
     damage_type: :no_damage,
     damage_kind: :magic,

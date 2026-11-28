@@ -27,6 +27,32 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassault do
     requires: [],
     display_name: "Meteor Assault",
     max_level: 10,
+    duration2: [
+      renewal: [
+        20_000,
+        5000,
+        120_000,
+        120_000,
+        120_000,
+        120_000,
+        120_000,
+        120_000,
+        120_000,
+        120_000
+      ],
+      pre_renewal: [
+        30_000,
+        5000,
+        120_000,
+        120_000,
+        120_000,
+        120_000,
+        120_000,
+        120_000,
+        120_000,
+        120_000
+      ]
+    ],
     target_type: :self,
     target_trap: true,
     damage_type: :damage,

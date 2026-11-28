@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaPressure do
     requires: [],
     display_name: "Gloria Domini",
     max_level: 5,
+    duration2: [2000, 3000, 4000, 5000, 6000],
     target_type: :target_enemy,
     damage_type: :damage,
     ignore_def_card: [renewal: false, pre_renewal: true],

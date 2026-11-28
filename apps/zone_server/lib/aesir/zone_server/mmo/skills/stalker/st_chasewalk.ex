@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StChasewalk do
     toggleable: true,
     display_name: "Chase Walk",
     max_level: 5,
+    duration2: List.duplicate(30_000, 5),
     target_type: :self,
     damage_type: :no_damage,
     damage_kind: :none,

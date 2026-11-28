@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdEternalchaos do
     splash_radius: 4,
     sp_cost: [renewal: [120], pre_renewal: [30]],
     duration: [60_000],
+    duration2: [60_000],
     cast_time: [renewal: [1_000], pre_renewal: []],
     fixed_cast_time: [renewal: [500], pre_renewal: []],
     after_cast_delay: [renewal: [300], pre_renewal: []],

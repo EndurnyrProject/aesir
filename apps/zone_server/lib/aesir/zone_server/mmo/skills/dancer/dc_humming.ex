@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcHumming do
     range: 15,
     sp_cost: [renewal: Enum.to_list(33..60//3), pre_renewal: Enum.to_list(22..40//2)],
     duration: [renewal: List.duplicate(180_000, 10), pre_renewal: List.duplicate(60_000, 10)],
+    duration2: List.duplicate(20_000, 10),
     cast_time: [renewal: List.duplicate(1_000, 10), pre_renewal: []],
     fixed_cast_time: [renewal: List.duplicate(300, 10), pre_renewal: []],
     after_cast_delay: [renewal: List.duplicate(300, 10), pre_renewal: []],

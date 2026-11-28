@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFlasher do
     requires: [],
     display_name: "Flasher",
     max_level: 5,
+    duration2: [renewal: List.duplicate(18_000, 5), pre_renewal: List.duplicate(30_000, 5)],
     target_type: :ground,
     range: 3,
     hit_interval: 1_000,

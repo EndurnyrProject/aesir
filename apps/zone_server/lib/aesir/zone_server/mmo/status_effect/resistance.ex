@@ -7,11 +7,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Resistance do
   target's equipment resistance share, rounds the rate up to a multiple of 10
   and rolls it. A surviving duration is lowered by its `tick_def` share (the
   `sc_def` share unless the recipe sets one), in renewal by the equipment
-  resistance share too, and then by the flat `tick_def2`, never below 1 ms. A
-  duration of 0 is a field-held status with no expiry and is never reduced.
+  resistance share too, and then by the flat `tick_def2`, never below 1 ms, the
+  minimum duration of every defended status. A duration of 0 is reduced like
+  any other, so a renewal Stun of 0 that lands lasts 500 ms.
 
   `no_rate_def` (`SCSTART_NORATEDEF`) skips the rate reductions and the
-  rounding; `no_tick_def` (`SCSTART_NOTICKDEF`) keeps the duration as given.
+  rounding; `no_tick_def` (`SCSTART_NOTICKDEF`) keeps the duration as given,
+  still at least 1 ms.
 
   Both shares are capped at 100% before the holder's status resistance adds to
   `sc_def`: Status Resistance first, otherwise Siegfried (in renewal only for
@@ -265,7 +267,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Resistance do
 
     cond do
       not lands?(rate, input.roll) -> :resisted
-      Map.get(input, :no_tick_def, false) -> {:ok, defense.tick}
+      Map.get(input, :no_tick_def, false) -> {:ok, max(defense.tick, 1)}
       true -> {:ok, duration(defense.tick, tick_def, defense.tick_def2, input.res_eff, mode)}
     end
   end
@@ -289,8 +291,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Resistance do
 
   defp aegis_round(rate) when rate > 0 and rem(rate, 10) != 0, do: rate + 10 - rem(rate, 10)
   defp aegis_round(rate), do: rate
-
-  defp duration(0, _tick_def, _tick_def2, _res_eff, _mode), do: 0
 
   defp duration(tick, tick_def, tick_def2, res_eff, mode) do
     tick = tick - div(tick * tick_def, @max_def)

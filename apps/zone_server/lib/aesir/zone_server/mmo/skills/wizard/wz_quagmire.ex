@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzQuagmire do
     element: :earth,
     unit_duration: [5_000, 10_000, 15_000, 20_000, 25_000],
     duration: [5_000, 10_000, 15_000, 20_000, 25_000],
+    duration2: [5000, 10_000, 15_000, 20_000, 25_000],
     sp_cost: [5, 10, 15, 20, 25],
     after_cast_delay: List.duplicate(1_000, 5),
     status: :sc_quagmire,

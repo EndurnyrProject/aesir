@@ -31,6 +31,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteor do
     hit_interval: 1_000,
     unit_duration: [renewal: List.duplicate(4_500, 10), pre_renewal: List.duplicate(5_000, 10)],
     duration: [2_000, 3_000, 3_000, 4_000, 4_000, 5_000, 5_000, 6_000, 6_000, 7_000],
+    duration2: [renewal: List.duplicate(4500, 10), pre_renewal: List.duplicate(5000, 10)],
     sp_cost: [20, 24, 30, 34, 40, 44, 50, 54, 60, 64],
     cast_time: [renewal: List.duplicate(6_300, 10), pre_renewal: List.duplicate(15_000, 10)],
     fixed_cast_time: [renewal: List.duplicate(1_500, 10), pre_renewal: []],

@@ -116,8 +116,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Autoguard do
   defp ignores_auto_guard?(_skill_id), do: false
 
   @spec maybe_shrink_stun({Unit.unit_type(), integer()}, map(), integer()) :: :ok
-  defp maybe_shrink_stun(guarder, %{attacker: {_type, _id} = attacker}, level),
-    do: Shrink.maybe_stun_attacker(guarder, attacker, level)
+  defp maybe_shrink_stun(guarder, %{attacker: {_type, _id} = attacker} = hit_info, level) do
+    skill = {Map.get(hit_info, :skill_id), Map.get(hit_info, :skill_level)}
+    Shrink.maybe_stun_attacker(guarder, attacker, level, skill)
+  end
 
   defp maybe_shrink_stun(_guarder, _hit_info, _level), do: :ok
 

@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlCure do
     requires: [],
     display_name: "Cure",
     max_level: 1,
+    duration2: [6000],
     target_type: :target_ally,
     damage_kind: :magic,
     range: 9,

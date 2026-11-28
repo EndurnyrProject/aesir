@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdRingnibelungen do
     splash_radius: 15,
     sp_cost: [renewal: [64, 60, 56, 52, 48], pre_renewal: Enum.to_list(38..50//3)],
     duration: List.duplicate(60_000, 5),
+    duration2: List.duplicate(60_000, 5),
     cast_time: [renewal: List.duplicate(3_000, 5), pre_renewal: []],
     fixed_cast_time: [renewal: List.duplicate(500, 5), pre_renewal: []],
     after_cast_delay: [renewal: List.duplicate(300, 5), pre_renewal: []],

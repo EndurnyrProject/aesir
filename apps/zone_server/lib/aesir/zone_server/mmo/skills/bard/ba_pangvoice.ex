@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaPangvoice do
     name: :ba_pangvoice,
     display_name: "Pang Voice",
     max_level: 1,
+    duration2: [renewal: [10_000], pre_renewal: [0]],
     target_type: :target_enemy,
     damage_type: :no_damage,
     range: 9,

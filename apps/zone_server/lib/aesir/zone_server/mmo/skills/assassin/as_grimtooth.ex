@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtooth do
     requires: [],
     display_name: "Grimtooth",
     max_level: 5,
+    duration2: List.duplicate(1000, 5),
     target_type: :target_enemy,
     target_trap: true,
     no_trap_primary: true,

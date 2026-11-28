@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaFrostjoker do
     requires: [],
     display_name: "Frost Joker",
     max_level: 5,
+    duration2: [renewal: List.duplicate(27_000, 5), pre_renewal: List.duplicate(12_000, 5)],
     target_type: :self,
     damage_type: :no_damage,
     range: 0,

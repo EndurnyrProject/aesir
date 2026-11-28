@@ -233,8 +233,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ResistanceTest do
       assert {:ok, 1} = defend(:sc_stun, :pre_renewal, target: view(vit: 50, luk: 99), tick: 100)
     end
 
-    test "a field-held duration of 0 is never reduced" do
-      assert {:ok, 0} = defend(:sc_stun, :renewal, target: view(vit: 50), tick: 0)
+    test "a duration of 0 is reduced like any other and floors at 1 ms" do
+      assert {:ok, 500} = defend(:sc_stun, :renewal, target: view(vit: 50), tick: 0)
+      assert {:ok, 1} = defend(:sc_stun, :pre_renewal, target: view(vit: 50), tick: 0)
+      assert {:ok, 1} = defend(:sc_stun, :renewal, tick: 0, no_tick_def: true)
     end
   end
 

@@ -56,6 +56,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnum do
     ],
     cooldown: [renewal: List.duplicate(2_000, 10), pre_renewal: List.duplicate(0, 10)],
     duration: List.duplicate(10_000, 10),
+    duration2: List.duplicate(10_000, 10),
     damage_splash: true
 
   alias Aesir.Commons.GameMode

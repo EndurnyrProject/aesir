@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldcharge do
     requires: [],
     display_name: "Shield Charge",
     max_level: 5,
+    duration2: [renewal: List.duplicate(4500, 5), pre_renewal: List.duplicate(5000, 5)],
     target_type: :target_enemy,
     damage_type: :damage,
     range: 3,

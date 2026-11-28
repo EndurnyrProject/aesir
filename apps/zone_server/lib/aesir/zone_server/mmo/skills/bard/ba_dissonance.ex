@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaDissonance do
     hit_count: 1,
     splash_radius: 4,
     duration: [renewal: [], pre_renewal: List.duplicate(30_000, 5)],
+    duration2: List.duplicate(3000, 5),
     sp_cost: [renewal: [35, 38, 41, 44, 47], pre_renewal: [18, 21, 24, 27, 30]],
     cast_time: [renewal: List.duplicate(1_000, 5), pre_renewal: []],
     fixed_cast_time: [renewal: List.duplicate(300, 5), pre_renewal: []],

@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFrostdiver do
     requires: [],
     display_name: "Frost Diver",
     max_level: 10,
+    duration2: [3000, 6000, 9000, 12_000, 15_000, 18_000, 21_000, 24_000, 27_000, 30_000, 30_000],
     target_type: :target_enemy,
     damage_type: :damage,
     damage_kind: :magic,
@@ -35,6 +36,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFrostdiver do
 
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -47,7 +49,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFrostdiver do
       skill_ratio: 100 + 10 * level,
       element: definition.element,
       skip_range: true,
-      additional_effect: &freeze(&1, &2, level)
+      additional_effect: &freeze(&1, &2, level, definition)
     ]
 
     case Combat.execute_magic_attack(caster, target, opts) do
@@ -59,9 +61,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFrostdiver do
   # The freeze is the hit's additional effect: it rolls only for a hit that
   # dealt damage to a surviving target, on the caster when the spell was
   # reflected, sourced from the reflector.
-  defp freeze(source, {unit_type, unit_id}, level) do
+  defp freeze(source, {unit_type, unit_id}, level, definition) do
     StatusInterpreter.apply_status(unit_type, unit_id, :sc_freeze,
-      duration: 3000 * level,
+      duration: Definition.duration2_at_level(definition, level),
       success_rate: freeze_chance(level),
       caster_id: source.unit_id,
       source_type: source.unit_type

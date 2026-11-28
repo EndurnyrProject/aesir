@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycross do
     requires: [],
     display_name: "Holy Cross",
     max_level: 10,
+    duration2: [renewal: List.duplicate(18_000, 10), pre_renewal: List.duplicate(30_000, 10)],
     target_type: :target_enemy,
     target_trap: true,
     damage_type: :damage,

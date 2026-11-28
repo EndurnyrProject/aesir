@@ -3,7 +3,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Blind do
   Blind (SC_BLIND).
 
   Reduces HIT and FLEE by 25% in both game modes, after ordinary accuracy
-  bonuses and rates. Each reduction truncates its own contribution.
+  bonuses and rates. Each reduction truncates its own contribution. A held
+  Blind keeps its original source and deadline.
   """
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
     id: :sc_blind,
@@ -12,7 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Blind do
     no_clear_buff: false,
     properties: [:debuff],
     calc_flags: [:hit, :flee],
-    prevented_by: [:sc_refresh, :sc_inspiration, :sc_protection],
+    prevented_by: [:sc_refresh, :sc_inspiration, :sc_blind, :sc_protection],
     opt2: :blind
 
   alias Aesir.ZoneServer.Mmo.StatusEffect.Definition

@@ -26,6 +26,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsGrounddrift do
     name: :gs_grounddrift,
     display_name: "Ground Drift",
     max_level: 10,
+    duration2: [
+      renewal: [5000, 20_000, 20_000, 30_000, 30_000, 30_000, 30_000, 30_000, 30_000, 30_000],
+      pre_renewal: [5000, 30_000, 60_000, 12_000, 12_000, 12_000, 12_000, 12_000, 12_000, 12_000]
+    ],
     requires: [],
     target_type: :ground,
     damage_type: :damage,

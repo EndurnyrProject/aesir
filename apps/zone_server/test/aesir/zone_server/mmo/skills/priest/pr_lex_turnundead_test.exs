@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexTurnundeadTest do
   use ExUnit.Case, async: true
   use Mimic
 
+  alias Aesir.ZoneServer.Factory
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -267,5 +268,23 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexTurnundeadTest do
     end)
 
     assert :ok = PrTurnundead.validate(%{}, {:unit, target_id}, 1, %{})
+  end
+
+  for {mode, duration} <- [renewal: 18_000, pre_renewal: 30_000] do
+    @tag game_mode: mode
+    test "a monster's Lex Divina silences for Silence Attack's level 1 Duration2 (#{mode})" do
+      {:ok, definition} = Catalog.by_id(76)
+      caster = Factory.build(:mob_state, instance_id: 77)
+      target_id = 2_000
+
+      stub(Combat, :resolve_combatant, fn ^target_id -> {:ok, %{unit_type: :player}} end)
+      stub(StatusStorage, :has_status?, fn :player, ^target_id, :sc_silence -> false end)
+
+      assert {:ok, ^caster} = PrLexdivina.cast(caster, {:unit, target_id}, 10, definition)
+
+      assert_receive {:skill,
+                      {:deferred, PrLexdivina, %{duration: unquote(duration), caster_id: 77}}},
+                     1_100
+    end
   end
 end

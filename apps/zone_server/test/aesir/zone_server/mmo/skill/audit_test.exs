@@ -442,4 +442,26 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AuditTest do
     entries = [%{"Level" => 2, "Time" => 1_000}, %{"Level" => 4, "Time" => 3_000}]
     assert Audit.expand_levels(entries, "Time", 4) == [0, 1_000, 0, 3_000]
   end
+
+  test "Duration2 compares through level 13, past MaxLevel, as the runtime reads it" do
+    listed = for level <- 1..10, do: %{"Level" => level, "Time" => 3_000 * level}
+    row = %{"MaxLevel" => 10, "Duration2" => listed ++ [%{"Level" => 11, "Time" => 30_000}]}
+    declared = Enum.map(1..10, &(3_000 * &1))
+
+    assert [%{field: :duration2}] =
+             Enum.filter(
+               Audit.compare(%Definition{@definition | duration2: declared}, row, :renewal),
+               &(&1.field == :duration2)
+             )
+
+    assert [] =
+             Enum.filter(
+               Audit.compare(
+                 %Definition{@definition | duration2: declared ++ [30_000]},
+                 row,
+                 :renewal
+               ),
+               &(&1.field == :duration2)
+             )
+  end
 end

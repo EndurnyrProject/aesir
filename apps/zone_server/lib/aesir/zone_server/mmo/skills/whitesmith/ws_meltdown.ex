@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WsMeltdown do
     target_type: :self,
     sp_cost: [50, 50, 60, 60, 70, 70, 80, 80, 90, 90],
     duration: [15_000, 20_000, 25_000, 30_000, 35_000, 40_000, 45_000, 50_000, 55_000, 60_000],
+    duration2: List.duplicate(5000, 10),
     cast_time: [
       renewal: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       pre_renewal: [500, 500, 600, 600, 700, 700, 800, 800, 900, 1_000]

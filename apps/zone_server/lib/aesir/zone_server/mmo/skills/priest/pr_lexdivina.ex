@@ -12,22 +12,24 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexdivina do
     requires: [],
     display_name: "Lex Divina",
     max_level: 10,
+    duration2: [30_000, 35_000, 40_000, 45_000, 50_000, 60_000, 60_000, 60_000, 60_000, 60_000],
     target_type: :target_enemy,
     damage_type: :no_damage,
     damage_kind: :magic,
     range: 5,
     after_cast_delay: List.duplicate(3_000, 10),
-    sp_cost: [20, 20, 20, 20, 20, 18, 16, 14, 12, 10],
-    duration: [30_000, 35_000, 40_000, 45_000, 50_000, 60_000, 60_000, 60_000, 60_000, 60_000]
+    sp_cost: [20, 20, 20, 20, 20, 18, 16, 14, 12, 10]
 
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit
+  alias Aesir.ZoneServer.Unit.Mob.MobState
 
   @behaviour Active
 
@@ -43,7 +45,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexdivina do
       if StatusStorage.has_status?(unit_type, target_id, :sc_silence) do
         StatusInterpreter.remove_status(unit_type, target_id, :sc_silence)
       else
-        duration = Enum.at(definition.duration, level - 1)
+        duration = silence_duration(caster, level, definition)
 
         payload = %{
           unit_type: unit_type,
@@ -58,6 +60,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexdivina do
       {:ok, caster}
     end
   end
+
+  # A monster's Lex Divina lasts Silence's own default: Silence Attack's level 1 Duration2.
+  defp silence_duration(%MobState{}, _level, _definition) do
+    {:ok, silence_attack} = Catalog.by_name(:npc_silenceattack)
+    Definition.duration2_at_level(silence_attack, 1)
+  end
+
+  defp silence_duration(_caster, level, definition),
+    do: Definition.duration2_at_level(definition, level)
 
   @doc "Applies the scheduled Silence toggle. Ignores the caster state - it acts on the target."
   @impl Active

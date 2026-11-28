@@ -33,6 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzStormgust do
     hit_interval: 450,
     unit_duration: [renewal: List.duplicate(4_500, 10), pre_renewal: List.duplicate(4_600, 10)],
     duration: [renewal: List.duplicate(27_000, 10), pre_renewal: List.duplicate(12_000, 10)],
+    duration2: [renewal: List.duplicate(27_000, 10), pre_renewal: List.duplicate(12_000, 10)],
     sp_cost: List.duplicate(78, 10),
     cast_time: [
       renewal: [4500, 4700, 4900, 5100, 5300, 5500, 5700, 5900, 6100, 6300],

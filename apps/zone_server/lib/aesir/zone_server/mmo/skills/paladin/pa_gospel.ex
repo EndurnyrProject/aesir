@@ -34,6 +34,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel do
     target_type: :self,
     sp_cost: [80, 80, 80, 80, 80, 100, 100, 100, 100, 100],
     duration: List.duplicate(60_000, 10),
+    duration2: List.duplicate(60_000, 10),
     damage_kind: :misc
 
   alias Aesir.ZoneServer.Mmo.Skill.Active

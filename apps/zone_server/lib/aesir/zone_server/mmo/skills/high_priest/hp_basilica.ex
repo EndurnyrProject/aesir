@@ -37,6 +37,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpBasilica do
     requires: [],
     display_name: "Basilica",
     max_level: 5,
+    duration2: [renewal: [], pre_renewal: [20_000, 25_000, 30_000, 35_000, 40_000]],
     target_type: :self,
     damage_type: :no_damage,
     damage_kind: :magic,

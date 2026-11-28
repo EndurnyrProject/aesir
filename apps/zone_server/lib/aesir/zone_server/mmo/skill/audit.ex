@@ -47,6 +47,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
     {["FixedCastTime"], "Time", :fixed_cast_time, false},
     {["AfterCastActDelay"], "Time", :after_cast_delay, false},
     {["Cooldown"], "Time", :cooldown, false},
+    {["Duration2"], "Time", :duration2, false},
     {["Requires", "SpCost"], "Amount", :sp_cost, true},
     {["Requires", "HpCost"], "Amount", :hp_cost, false},
     {["Requires", "HpRateCost"], "Amount", :hp_cost_rate, false},
@@ -102,7 +103,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
 
     1..highest
     |> Enum.map(&Map.get(by_level, &1, 0))
-    |> extend_to(max_level)
+    |> Definition.fill_levels(max_level)
   end
 
   @doc """
@@ -227,6 +228,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
        )
        when target_type in [:self, :passive] do
     []
+  end
+
+  defp compare_numeric_field({path, subkey, :duration2, _sp_cost?}, definition, source_row, _max) do
+    source_sequence = source_row |> fetch_path(path, 0) |> expand_levels(subkey, 13)
+    aesir_sequence = Enum.map(1..13, &Definition.duration2_at_level(definition, &1))
+
+    if source_sequence == aesir_sequence,
+      do: [],
+      else: [%{field: :duration2, aesir: definition.duration2, source: source_sequence}]
   end
 
   defp compare_numeric_field({path, subkey, field, sp_cost?}, definition, source_row, max_level) do
@@ -446,23 +456,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
     end)
   end
 
-  @spec extend_to([integer()], pos_integer()) :: [integer()]
-  defp extend_to(values, max_level) do
-    n = length(values)
-
-    cond do
-      max_level <= n ->
-        Enum.take(values, max_level)
-
-      step_trend = find_step(values, n) ->
-        {step, diff} = step_trend
-        fill_with_step(values, n, max_level, step, diff)
-
-      true ->
-        extend_last(values, max_level)
-    end
-  end
-
   @spec extend_last([term()], pos_integer()) :: [term()]
   defp extend_last(values, max_level) do
     n = length(values)
@@ -470,43 +463,5 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
     if max_level <= n,
       do: Enum.take(values, max_level),
       else: values ++ List.duplicate(List.last(values), max_level - n)
-  end
-
-  @spec find_step([integer()], pos_integer()) :: {pos_integer(), integer()} | nil
-  defp find_step(values, n) do
-    Enum.find_value(1..div(n, 2)//1, fn step ->
-      diff = Enum.at(values, n - 1) - Enum.at(values, n - step - 1)
-      if trend_holds?(values, n, step, diff), do: {step, diff}
-    end)
-  end
-
-  @spec trend_holds?([integer()], pos_integer(), pos_integer(), integer()) :: boolean()
-  defp trend_holds?(values, n, step, diff) do
-    Enum.all?(step..(n - 1), fn j -> Enum.at(values, j) - Enum.at(values, j - step) == diff end)
-  end
-
-  @spec fill_with_step([integer()], pos_integer(), pos_integer(), pos_integer(), integer()) :: [
-          integer()
-        ]
-  defp fill_with_step(values, n, max_level, step, diff) do
-    {result, _capped?} =
-      Enum.reduce(n..(max_level - 1), {values, false}, &step_fill(&1, &2, step, diff))
-
-    result
-  end
-
-  @spec step_fill(non_neg_integer(), {[integer()], boolean()}, pos_integer(), integer()) ::
-          {[integer()], boolean()}
-  defp step_fill(_i, {acc, true}, _step, _diff), do: {acc ++ [1], true}
-
-  defp step_fill(i, {acc, false}, step, diff) do
-    prev = Enum.at(acc, i - step)
-    candidate = prev + diff
-
-    if candidate < 1 and prev >= 0 do
-      {acc ++ [1], true}
-    else
-      {acc ++ [candidate], false}
-    end
   end
 end

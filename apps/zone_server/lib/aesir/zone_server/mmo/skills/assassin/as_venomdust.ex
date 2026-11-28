@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomdust do
     unit_duration: Enum.to_list(5_000..50_000//5_000),
     sp_cost: List.duplicate(20, 10),
     duration: [renewal: List.duplicate(18_000, 10), pre_renewal: List.duplicate(60_000, 10)],
+    duration2: [renewal: List.duplicate(18_000, 10), pre_renewal: List.duplicate(60_000, 10)],
     item_cost: [%{id: 716, amount: 1}]
 
   alias Aesir.ZoneServer.Mmo.Combat

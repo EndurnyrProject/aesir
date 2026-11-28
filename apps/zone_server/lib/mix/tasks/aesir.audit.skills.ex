@@ -13,7 +13,7 @@ defmodule Mix.Tasks.Aesir.Audit.Skills do
 
   Compared per level up to the source skill's max level: `max_level`,
   `range`, `hit_count`, `element`, `splash_radius`, `knockback`, `cast_time`,
-  `fixed_cast_time` (renewal only), `after_cast_delay`, `cooldown`,
+  `fixed_cast_time` (renewal only), `after_cast_delay`, `cooldown`, `duration2`,
   `sp_cost`, `hp_cost`, `hp_cost_rate`, `zeny_cost`, `sphere_cost`,
   `item_cost`, `require_ammo`, `ammo_qty`, `require_weapon`, `vulture_range`.
   A skill present in the job's tree but absent from the source database is a
@@ -24,7 +24,7 @@ defmodule Mix.Tasks.Aesir.Audit.Skills do
 
   ## Informational fields
 
-  Printed for context only, never compared: `Duration1`, `Duration2`,
+  Printed for context only, never compared: `Duration1`,
   `Type`, `TargetType`, `Flags`, `Unit`.
 
   ## Exit status

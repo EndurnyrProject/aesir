@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsFullbuster do
     name: :gs_fullbuster,
     display_name: "Full Buster",
     max_level: 10,
+    duration2: List.duplicate(10_000, 10),
     requires: [],
     target_type: :target_enemy,
     damage_type: :damage,

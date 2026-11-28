@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmEndure do
     status: :sc_endure,
     display_name: "Endure",
     max_level: 10,
+    duration2: List.duplicate(10_000, 10),
     target_type: :self,
     sp_cost: List.duplicate(10, 10),
     cooldown: List.duplicate(10_000, 10),

@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcPoison do
     display_name: "Poison",
     max_level: 10,
     duration: [renewal: List.duplicate(18_000, 10), pre_renewal: List.duplicate(60_000, 10)],
+    duration2: [renewal: List.duplicate(18_000, 5), pre_renewal: List.duplicate(60_000, 5)],
     target_type: :target_enemy,
     damage_type: :damage,
     damage_kind: :weapon,

@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSplasher do
       pre_renewal: Enum.to_list(7_500..12_000//500)
     ],
     duration: [renewal: List.duplicate(18_000, 10), pre_renewal: List.duplicate(60_000, 10)],
+    duration2: [renewal: List.duplicate(18_000, 10), pre_renewal: List.duplicate(60_000, 10)],
     item_cost: [renewal: [], pre_renewal: [%{id: 716, amount: 1}]]
 
   alias Aesir.Commons.GameMode

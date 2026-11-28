@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcCriticalwound do
     range: -7,
     is_npc: true,
     duration: List.duplicate(30_000, 5),
+    duration2: List.duplicate(30_000, 5),
     status: :sc_criticalwound
 
   alias Aesir.ZoneServer.Mmo.Combat

@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsPoisonreact do
     status: :sc_poisonreact,
     display_name: "Poison React",
     max_level: 10,
+    duration2: List.duplicate(60_000, 10),
     target_type: :self,
     damage_type: :damage,
     sp_cost: [25, 30, 35, 40, 45, 50, 55, 60, 45, 45],

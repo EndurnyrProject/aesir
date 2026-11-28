@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdEmergencycall do
     name: :gd_emergencycall,
     display_name: "Urgent Call",
     max_level: 1,
+    duration2: [renewal: [0], pre_renewal: [300_000]],
     ignore_dex: true,
     ignore_status_cast: true,
     ignore_item_cast: true,

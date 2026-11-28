@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgHermode do
     damage_type: :no_damage,
     splash_radius: [renewal: 3, pre_renewal: 1],
     duration: [10_000, 15_000, 20_000, 25_000, 30_000],
+    duration2: [10_000, 15_000, 20_000, 25_000, 30_000],
     sp_cost: [20, 30, 40, 50, 60],
     require_weapon: [:musical, :whip],
     status: :sc_hermode,

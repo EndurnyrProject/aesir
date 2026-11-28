@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmBash do
     requires: [],
     display_name: "Bash",
     max_level: 10,
+    duration2: [renewal: List.duplicate(4_500, 10), pre_renewal: List.duplicate(5_000, 10)],
     target_type: :target_enemy,
     damage_type: :damage,
     range: 1,

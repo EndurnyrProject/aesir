@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtSkidtrap do
     requires: [],
     display_name: "Skid Trap",
     max_level: 5,
+    duration2: [renewal: List.duplicate(3000, 5), pre_renewal: []],
     target_type: :ground,
     range: 3,
     hit_interval: 1_000,

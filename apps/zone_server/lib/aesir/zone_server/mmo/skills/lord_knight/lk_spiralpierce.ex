@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierce do
     requires: [],
     display_name: "Spiral Pierce",
     max_level: 5,
+    duration2: List.duplicate(1000, 5),
     target_type: :target_enemy,
     target_trap: true,
     damage_type: :damage,

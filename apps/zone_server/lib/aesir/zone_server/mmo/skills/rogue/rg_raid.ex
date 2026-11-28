@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
     requires: [],
     display_name: "Sightless Mind",
     max_level: 5,
+    duration2: [renewal: List.duplicate(20_000, 5), pre_renewal: List.duplicate(30_000, 5)],
     target_type: :self,
     target_trap: true,
     damage_type: :damage,

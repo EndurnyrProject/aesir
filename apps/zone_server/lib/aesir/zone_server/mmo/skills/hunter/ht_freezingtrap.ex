@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFreezingtrap do
     requires: [],
     display_name: "Freezing Trap",
     max_level: 5,
+    duration2: [3000, 6000, 9000, 12_000, 15_000],
     target_type: :ground,
     damage_type: :damage,
     ignore_flee: [renewal: true, pre_renewal: false],

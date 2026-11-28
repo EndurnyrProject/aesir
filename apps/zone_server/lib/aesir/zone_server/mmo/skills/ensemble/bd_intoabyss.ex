@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdIntoabyss do
     splash_radius: 15,
     sp_cost: [renewal: [70], pre_renewal: [10]],
     duration: [renewal: [180_000], pre_renewal: [60_000]],
+    duration2: [60_000],
     cast_time: [renewal: [1_000], pre_renewal: []],
     fixed_cast_time: [renewal: [500], pre_renewal: []],
     after_cast_delay: [renewal: [300], pre_renewal: []],

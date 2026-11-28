@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkJointbeat do
     name: :lk_jointbeat,
     display_name: "Vital Strike",
     max_level: 10,
+    duration2: List.duplicate(30_000, 10),
     target_type: :target_enemy,
     damage_type: :damage,
     range: 4,

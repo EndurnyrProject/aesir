@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsPiercingshot do
     name: :gs_piercingshot,
     display_name: "Piercing Shot",
     max_level: 5,
+    duration2: [renewal: List.duplicate(108_000, 5), pre_renewal: List.duplicate(120_000, 5)],
     requires: [],
     target_type: :target_enemy,
     damage_type: :damage,

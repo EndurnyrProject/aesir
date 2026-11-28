@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcStunattack do
     display_name: "Stun Attack",
     max_level: 10,
     duration: [renewal: List.duplicate(4500, 10), pre_renewal: List.duplicate(5000, 10)],
+    duration2: [renewal: List.duplicate(4500, 5), pre_renewal: List.duplicate(5000, 5)],
     target_type: :target_enemy,
     damage_type: :damage,
     damage_kind: :weapon,

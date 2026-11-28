@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgTarotcard do
     name: :cg_tarotcard,
     display_name: "Tarot Card of Fate",
     max_level: 5,
+    duration2: List.duplicate(30_000, 5),
     requires: [],
     target_type: :target_enemy,
     damage_type: :no_damage,

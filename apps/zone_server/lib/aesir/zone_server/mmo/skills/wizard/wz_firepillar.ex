@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFirepillar do
     requires: [:inventory],
     display_name: "Fire Pillar",
     max_level: 10,
+    duration2: [600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2400],
     target_type: :ground,
     damage_type: :damage,
     damage_kind: :magic,

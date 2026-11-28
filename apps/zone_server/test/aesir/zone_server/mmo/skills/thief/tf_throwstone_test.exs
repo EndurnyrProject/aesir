@@ -1,13 +1,20 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstoneTest do
   use ExUnit.Case, async: true
-  import Mimic
+  use Mimic
+
+  import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.Factory, only: [build: 2]
 
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstone
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
+  alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @target_id 2000
@@ -176,5 +183,67 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstoneTest do
 
     assert {:error, :target_out_of_range} =
              TfThrowstone.cast(caster, {:unit, @target_id}, 1, definition())
+  end
+
+  describe "a target already holding Blind" do
+    setup :setup_ets_tables
+
+    test "a level-one cast preserves its source and deadline" do
+      stats = %{progression: %{base_level: 10}, combat_stats: %CombatStats{}}
+      caster = build(:player_state, stats: stats)
+      source = build(:player_state, stats: stats)
+      target = build(:player_state, stats: Map.put(stats, :base_stats, %{vit: 0, int: 0, luk: 0}))
+
+      target_id = target.character_id
+      source_id = source.character_id
+
+      for player <- [caster, source, target],
+          do: :ok = UnitRegistry.register_player(player, self())
+
+      assert :ok =
+               StatusInterpreter.apply_status(:player, target_id, :sc_blind,
+                 val1: 1,
+                 caster_id: source_id,
+                 duration: 45_000,
+                 bypass_resistance: true
+               )
+
+      assert %{source_id: ^source_id, expires_at: deadline} =
+               StatusStorage.get_status(:player, target_id, :sc_blind)
+
+      stub(Combat, :execute_misc_attack, fn ^caster, {:player, ^target_id}, _opts ->
+        {:ok, %{hit?: true}}
+      end)
+
+      stub(Resistance, :roll_rate, fn _blind_chance -> true end)
+      expect(Resistance, :roll_rate, fn 300 -> false end)
+
+      assert {:ok, ^caster} =
+               TfThrowstone.cast(caster, {:unit, {:player, target_id}}, 1, definition())
+
+      refute StatusStorage.get_status(:player, target_id, :sc_stun)
+
+      assert %{val1: 1, source_id: ^source_id, expires_at: ^deadline} =
+               StatusStorage.get_status(:player, target_id, :sc_blind)
+    end
+  end
+
+  test "stun and blind carry the cast level" do
+    caster = caster()
+
+    stub(Combat, :execute_misc_attack, fn ^caster, @target_id, _opts -> {:ok, %{hit?: true}} end)
+    stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
+
+    expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, params ->
+      assert params[:val1] == 1
+      {:error, :resisted}
+    end)
+
+    expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_blind, params ->
+      assert params[:val1] == 1
+      :ok
+    end)
+
+    assert {:ok, ^caster} = TfThrowstone.cast(caster, {:unit, @target_id}, 1, definition())
   end
 end

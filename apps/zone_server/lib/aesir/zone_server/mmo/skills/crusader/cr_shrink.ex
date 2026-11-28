@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShrink do
     toggleable: true,
     display_name: "Shrink",
     max_level: 1,
+    duration2: [renewal: [5_000], pre_renewal: []],
     target_type: :self,
     sp_cost: [renewal: [100], pre_renewal: [15]],
     knockback: [renewal: 0, pre_renewal: 2],

@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkBerserk do
     name: :lk_berserk,
     display_name: "Berserk",
     max_level: 1,
+    duration2: [10_000],
     target_type: :self,
     status: :sc_berserk,
     sp_cost: [200],

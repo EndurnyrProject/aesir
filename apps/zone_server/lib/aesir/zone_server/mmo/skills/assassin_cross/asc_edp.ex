@@ -15,6 +15,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscEdp do
     status: :sc_edp,
     display_name: "Enchant Deadly Poison",
     max_level: 5,
+    duration2: [
+      renewal: [20_000, 30_000, 40_000, 50_000, 60_000],
+      pre_renewal: List.duplicate(60_000, 5)
+    ],
     target_type: :self,
     damage_type: :no_damage,
     damage_kind: :weapon,

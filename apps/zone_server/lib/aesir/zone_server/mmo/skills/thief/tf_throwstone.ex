@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstone do
     requires: [],
     display_name: "Stone Fling",
     max_level: 1,
+    duration2: [renewal: [20_000], pre_renewal: [30_000]],
     ignore_noncrit_atk_bonus: [renewal: true, pre_renewal: false],
     target_type: :target_enemy,
     damage_type: :damage,
@@ -37,6 +38,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstone do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -61,7 +63,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstone do
 
     case Combat.execute_misc_attack(caster, target, opts) do
       {:ok, %{hit?: true}} ->
-        maybe_stun_or_blind(caster, target)
+        maybe_stun_or_blind(caster, target, level, definition)
         {:ok, caster}
 
       {:ok, %{hit?: false}} ->
@@ -72,11 +74,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstone do
     end
   end
 
-  defp maybe_stun_or_blind(caster, target) do
+  defp maybe_stun_or_blind(caster, target, level, definition) do
     {unit_type, unit_id} = target_ref(target)
     {source_type, source_id} = source_ref(caster)
 
     status_opts = [
+      val1: level,
       duration: stun_duration_ms(),
       success_rate: stun_chance(caster),
       caster_id: source_id,
@@ -85,8 +88,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstone do
 
     stunned = StatusInterpreter.apply_status(unit_type, unit_id, :sc_stun, status_opts)
 
-    if stunned != :ok and player?(caster),
-      do: blind(unit_type, unit_id, {source_type, source_id})
+    if stunned != :ok and player?(caster) do
+      duration = Definition.duration2_at_level(definition, level)
+      blind(unit_type, unit_id, {source_type, source_id}, level, duration)
+    end
 
     :ok
   end
@@ -97,9 +102,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstone do
   defp base_damage(%{character_id: _}), do: @player_damage
   defp base_damage(_non_player), do: @mob_damage
 
-  defp blind(unit_type, unit_id, {source_type, source_id}) do
+  defp blind(unit_type, unit_id, {source_type, source_id}, level, duration) do
     StatusInterpreter.apply_status(unit_type, unit_id, :sc_blind,
-      duration: blind_duration_ms(),
+      val1: level,
+      duration: duration,
       success_rate: @blind_chance,
       caster_id: source_id,
       source_type: source_type
@@ -113,13 +119,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstone do
     case GameMode.mode() do
       :renewal -> 4_500
       :pre_renewal -> 5_000
-    end
-  end
-
-  defp blind_duration_ms do
-    case GameMode.mode() do
-      :renewal -> 20_000
-      :pre_renewal -> 30_000
     end
   end
 

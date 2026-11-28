@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBalkyoung do
     hp_cost: [renewal: [200], pre_renewal: [10]],
     sp_cost: [renewal: [40], pre_renewal: [20]],
     duration: [renewal: [4_500], pre_renewal: [5_000]],
+    duration2: [renewal: [4500], pre_renewal: [5000]],
     after_cast_delay: [2_000],
     quest_skill: true,
     quest_owner_job: :monk,

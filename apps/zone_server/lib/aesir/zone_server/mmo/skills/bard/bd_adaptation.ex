@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BdAdaptation do
     range: 0,
     sp_cost: [renewal: [10], pre_renewal: [1]],
     duration: [300_000],
+    duration2: [renewal: [0], pre_renewal: [5000]],
     cast_time: [0],
     fixed_cast_time: [0],
     after_cast_delay: [renewal: [300], pre_renewal: []],

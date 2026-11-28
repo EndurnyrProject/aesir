@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfSprinklesand do
     requires: [],
     display_name: "Sand Attack",
     max_level: 1,
+    duration2: [renewal: [18_000], pre_renewal: [30_000]],
     target_type: :target_enemy,
     damage_type: :damage,
     element: :earth,

@@ -35,6 +35,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   `equip_lock_after_cast: :duration1` holds a player's equipment changes for
   the level's `duration` after the cast (`canequip_tick`, Desperado).
 
+  `duration2` is the skill DB's per-level `Duration2` (an empty list means 0),
+  mode-keyable; read it through `duration2_at_level/2`.
+
   `fixed_cast_time` is additional to variable `cast_time`. An absent entry is
   zero; a negative sentinel requests the configured fixed/variable split.
 
@@ -218,6 +221,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :sphere_cost, [non_neg_integer() | :all], default: []
     field :zeny_cost, [non_neg_integer()], default: []
     field :duration, [non_neg_integer()], default: []
+    field :duration2, [non_neg_integer()], default: []
     field :cast_time, [non_neg_integer()], default: []
     field :fixed_cast_time, [integer()], default: []
     field :ignore_dex, boolean(), default: false
@@ -306,6 +310,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     sphere_cost: {:list, {:oneof, [{:integer, {:gte, 0}}, {:literal, :all}]}},
     zeny_cost: {:list, :integer},
     duration: {:list, :integer},
+    duration2: {:list, {:integer, {:gte, 0}}},
     cast_time: {:list, :integer},
     fixed_cast_time: {:list, :integer},
     ignore_dex: :boolean,
@@ -361,6 +366,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     quest_owner_job: :atom
   }
 
+  @max_skill_level 13
+
   @mode_keyable [
     :target_type,
     :range,
@@ -378,6 +385,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     :sphere_cost,
     :zeny_cost,
     :duration,
+    :duration2,
     :cast_time,
     :fixed_cast_time,
     :ignore_item_cast,
@@ -548,6 +556,66 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
       qty when is_integer(qty) and qty > 0 -> qty
       _none -> 0
     end
+  end
+
+  @doc """
+  The skill's `Duration2` at `level`, 0 when it declares none.
+
+  A level past the declared list reads it the way the skill DB fills its
+  tables: up to level 13 the list continues its linear trend (the first step
+  size whose difference repeats over the whole list, a fall below 1 held at 1)
+  or repeats its last value, and above level 13 the last three entries project
+  the growth.
+  """
+  @spec duration2_at_level(t(), pos_integer()) :: non_neg_integer()
+  def duration2_at_level(%__MODULE__{duration2: []}, _level), do: 0
+
+  def duration2_at_level(%__MODULE__{duration2: durations}, level) do
+    table = fill_levels(durations, @max_skill_level)
+    [a, b, c] = Enum.slice(table, (@max_skill_level - 3)..(@max_skill_level - 1))
+
+    if level > @max_skill_level and c > 1,
+      do:
+        c + div((level - @max_skill_level + 1) * (b - a), 2) +
+          div((level - @max_skill_level) * (c - b), 2),
+      else: Enum.at(table, min(level, @max_skill_level) - 1)
+  end
+
+  @doc "Fills a nonempty per-level list up to the requested level, continuing its trend or repeating its last value."
+  @spec fill_levels(nonempty_list(integer()), pos_integer()) :: [integer()]
+  def fill_levels(values, max_level) when length(values) >= max_level,
+    do: Enum.take(values, max_level)
+
+  def fill_levels(values, max_level) do
+    n = length(values)
+
+    case Enum.find(1..div(n, 2)//1, &trend?(values, n, &1)) do
+      nil ->
+        values ++ List.duplicate(List.last(values), max_level - n)
+
+      step ->
+        trend_fill(
+          values,
+          max_level,
+          step,
+          Enum.at(values, n - 1) - Enum.at(values, n - step - 1)
+        )
+    end
+  end
+
+  defp trend?(values, n, step) do
+    diff = Enum.at(values, n - 1) - Enum.at(values, n - step - 1)
+    Enum.all?(step..(n - 1), &(Enum.at(values, &1) - Enum.at(values, &1 - step) == diff))
+  end
+
+  defp trend_fill(values, max_level, _step, _diff) when length(values) >= max_level, do: values
+
+  defp trend_fill(values, max_level, step, diff) do
+    next = Enum.at(values, length(values) - step) + diff
+
+    if next < 1 and List.last(values) >= 0,
+      do: values ++ List.duplicate(1, max_level - length(values)),
+      else: trend_fill(values ++ [next], max_level, step, diff)
   end
 
   @doc """

@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsCracker do
     name: :gs_cracker,
     display_name: "Cracker",
     max_level: 1,
+    duration2: [renewal: [4500], pre_renewal: [5000]],
     requires: [],
     target_type: :target_enemy,
     damage_type: :no_damage,

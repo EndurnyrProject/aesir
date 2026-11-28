@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdRokisweil do
     splash_radius: 4,
     sp_cost: [renewal: [180], pre_renewal: [15]],
     duration: [renewal: [30_000], pre_renewal: [60_000]],
+    duration2: [60_000],
     cast_time: [renewal: [3_000], pre_renewal: []],
     fixed_cast_time: [renewal: [1_000], pre_renewal: []],
     after_cast_delay: [renewal: [300], pre_renewal: []],

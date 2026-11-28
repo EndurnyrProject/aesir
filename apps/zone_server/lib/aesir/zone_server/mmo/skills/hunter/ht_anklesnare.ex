@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtAnklesnare do
     requires: [],
     display_name: "Ankle Snare",
     max_level: 5,
+    duration2: [4000, 8000, 12_000, 16_000, 20_000],
     target_type: :ground,
     damage_type: :no_damage,
     range: 3,
