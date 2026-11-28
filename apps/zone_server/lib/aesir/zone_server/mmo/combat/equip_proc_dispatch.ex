@@ -402,7 +402,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
   # a weapon hit that left a living, status-immune-free monster can change its
   # form to a random entry of the shared pool.
   defp polymorph_target?(%Combatant{unit_type: :mob, status_immune: false}, event) do
-    event.attack_effects? and event.hit_class != :miss and
+    event.attack_effects? and event.hit_class == :hit and
       BattleFlags.weapon?(event.attack_flag)
   end
 

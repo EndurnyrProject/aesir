@@ -449,6 +449,20 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatchTest do
       assert_received {:polymorph, _pid, 1001}
     end
 
+    test "only landed hits can polymorph" do
+      stub(PolymorphPool, :pick, fn -> 1001 end)
+      attacker = wearer_with_class_change(10_000)
+      target = polymorph_target()
+
+      for hit_class <- [:block, :miss] do
+        assert :ok = EquipProcDispatch.dispatch(attacker, target, hit(hit_class: hit_class))
+        refute_received {:polymorph, _, _}
+      end
+
+      assert :ok = EquipProcDispatch.dispatch(attacker, target, hit())
+      assert_received {:polymorph, _pid, 1001}
+    end
+
     test "a zero class change never rolls the pool" do
       reject(PolymorphPool, :pick, 0)
 
