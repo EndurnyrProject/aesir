@@ -4,7 +4,8 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
   Run in separate boot-selected Renewal and pre-renewal VMs.
 
   The unarmed classic contact has 199 status ATK and no weapon variance;
-  40 hard DEF and 80 soft DEF leave 39, then castle ground retains 31.
+  40 hard DEF leaves 119, the minimum VIT DEF roll of 80 leaves 39,
+  and castle ground retains 80%, rounded down to 31.
   """
 
   use Aesir.ZoneServer.IntegrationCase
@@ -41,6 +42,8 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
 
   @castle_id 0
   @approval_skill_id 10_000
+
+  setup :set_mimic_from_context
 
   setup do
     on_exit(&ClusterTestHelper.clear_all/0)
@@ -90,6 +93,15 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
       :rand.seed(:exsss, {17, 19, 23})
       state
     end)
+
+    if GameMode.mode() == :pre_renewal do
+      attacker_pid = attacker.pid
+
+      stub(:rand, :uniform, fn
+        16 when self() == attacker_pid -> 1
+        bound -> call_original(:rand, :uniform, [bound])
+      end)
+    end
 
     simulate_incoming_message(attacker.pid, %ActionRequest{target_id: unit_id, action: 0})
     assert_receive {:packet_sent, %DamageDealt{} = packet, _}, 1000

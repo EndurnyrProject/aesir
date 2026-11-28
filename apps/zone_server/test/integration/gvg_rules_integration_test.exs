@@ -317,6 +317,16 @@ defmodule Aesir.ZoneServer.Integration.GvgRulesIntegrationTest do
 
       :ok = MapFlags.set_runtime(@field_map, @versus_flag, true)
       assert :ok = FieldManager.trigger(quagmire.group_id, {:player, friendly_id}, :on_touch)
+      refute StatusStorage.has_status?(:player, friendly_id, :sc_quagmire)
+      assert :ok = FieldManager.destroy(quagmire.group_id)
+
+      assert_eventually(fn ->
+        PlayerState.act_ready?(get_player_state(caster.pid), System.monotonic_time(:millisecond))
+      end)
+
+      cast_ground(caster, 92, {x + 1, y})
+      quagmire = field(92)
+      assert :ok = FieldManager.trigger(quagmire.group_id, {:player, friendly_id}, :on_touch)
       assert StatusStorage.has_status?(:player, friendly_id, :sc_quagmire)
       assert :ok = FieldManager.destroy(quagmire.group_id)
       refute StatusStorage.has_status?(:player, friendly_id, :sc_quagmire)
