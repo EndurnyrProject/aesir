@@ -799,10 +799,15 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
   # before the blockers: Add ATK Damage on a weapon hit and Add MATK Damage on a
   # magic hit each add `val1` percent of the running damage.
   defp attacker_damage(damage, %{attacker: {unit_type, unit_id}} = hit_info) do
-    case Map.get(hit_info, :dmg_type) do
-      :physical -> add_attacker_percent(damage, unit_type, unit_id, :sc_add_atk_damage)
-      :magic -> add_attacker_percent(damage, unit_type, unit_id, :sc_add_matk_damage)
-      _other -> damage
+    cond do
+      DamageShared.weapon_hit?(hit_info) ->
+        add_attacker_percent(damage, unit_type, unit_id, :sc_add_atk_damage)
+
+      Map.get(hit_info, :dmg_type) == :magic ->
+        add_attacker_percent(damage, unit_type, unit_id, :sc_add_matk_damage)
+
+      true ->
+        damage
     end
   end
 

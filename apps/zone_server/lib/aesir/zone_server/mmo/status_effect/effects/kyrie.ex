@@ -24,6 +24,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Kyrie do
 
   import Aesir.ZoneServer.Mmo.StatusEffect.Helpers
 
+  alias Aesir.ZoneServer.Mmo.Combat.DamageShared
+
   @throw_stone 152
   @holy_light 156
   @gloria_domini 367
@@ -38,7 +40,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Kyrie do
     shield_hp = instance.state.shield_hp - damage
     hits = instance.state.hits_remaining - 1
     skill_id = Map.get(hit, :skill_id)
-    left = if absorbed?(hit, skill_id), do: max(-shield_hp, 0), else: damage
+
+    left =
+      if DamageShared.weapon_hit?(hit) or skill_id == @throw_stone,
+        do: max(-shield_hp, 0),
+        else: damage
 
     if hits <= 0 or shield_hp <= 0 or skill_id in [@holy_light, @gloria_domini] do
       {:remove, left}
@@ -46,7 +52,4 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Kyrie do
       {:ok, left, put_state(instance, shield_hp: shield_hp, hits_remaining: hits)}
     end
   end
-
-  defp absorbed?(%{dmg_type: :physical}, _skill_id), do: true
-  defp absorbed?(_hit, skill_id), do: skill_id == @throw_stone
 end

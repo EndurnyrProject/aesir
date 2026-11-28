@@ -1300,6 +1300,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       }
 
       hit_info =
+        if BattleFlags.weapon?(attack_flag),
+          do: Map.put(hit_info, :weapon_flag?, true),
+          else: hit_info
+
+      hit_info =
         if Map.get(misc_opts, :fix_damage?, false),
           do: Map.merge(hit_info, %{walk_delay?: false, div: 0}),
           else:

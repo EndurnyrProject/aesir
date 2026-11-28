@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.AbsorbDamageTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.Combat.HandedAttack
@@ -45,6 +46,151 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.AbsorbDamageTest do
       setup_player_mock(target_id)
 
       assert 77 = Interpreter.absorb_damage(:player, target_id, 77, %{dmg_type: :magic})
+    end
+  end
+
+  describe "weapon-flagged misc" do
+    test "Defending Aura reduces a long-range weapon-flagged hit" do
+      target_id = 101
+      setup_player_mock(target_id)
+      :ok = Interpreter.apply_status(:player, target_id, :sc_defender, val1: 5)
+
+      assert 10 =
+               Interpreter.absorb_damage(:player, target_id, 50, %{
+                 dmg_type: :misc,
+                 weapon_flag?: true,
+                 is_short: false,
+                 skill_id: 152
+               })
+    end
+  end
+
+  describe "weapon-flagged misc interactions" do
+    test "Adjustment and Defending Aura reduce in sequence, but plain misc and magic pass" do
+      target_id = 102
+      setup_player_mock(target_id)
+      hit = %{dmg_type: :misc, weapon_flag?: true, is_short: false, skill_id: 152}
+      :ok = Interpreter.apply_status(:player, target_id, :sc_adjustment)
+      assert 40 = Interpreter.absorb_damage(:player, target_id, 50, hit)
+      :ok = Interpreter.apply_status(:player, target_id, :sc_defender, val1: 5)
+      assert 8 = Interpreter.absorb_damage(:player, target_id, 50, hit)
+
+      assert 50 =
+               Interpreter.absorb_damage(:player, target_id, 50, %{
+                 dmg_type: :misc,
+                 is_short: false,
+                 skill_id: 526
+               })
+
+      assert 50 =
+               Interpreter.absorb_damage(:player, target_id, 50, %{
+                 dmg_type: :magic,
+                 is_short: false,
+                 skill_id: 19
+               })
+    end
+
+    test "throw_zeny_shape_under_defender_test" do
+      target_id = 108
+      setup_player_mock(target_id)
+      :ok = Interpreter.apply_status(:player, target_id, :sc_defender, val1: 5)
+
+      assert 50 =
+               Interpreter.absorb_damage(:player, target_id, 50, %{
+                 dmg_type: :misc,
+                 is_short: false,
+                 skill_id: 526
+               })
+    end
+
+    test "Guard and Parrying can stop a weapon-flagged hit, not plain misc or magic" do
+      target_id = 103
+      setup_player_mock(target_id)
+      stub(SpecialEffect, :play, fn _, _, _ -> :ok end)
+      hit = %{dmg_type: :misc, weapon_flag?: true, is_short: false, skill_id: 152}
+
+      for status <- [:sc_autoguard, :sc_parrying] do
+        :ok = Interpreter.apply_status(:player, target_id, status, val1: 10)
+        :rand.seed(:exsss, {1, 1, 1})
+        assert 0 = Interpreter.absorb_damage(:player, target_id, 50, hit)
+
+        assert 50 =
+                 Interpreter.absorb_damage(:player, target_id, 50, %{
+                   dmg_type: :misc,
+                   skill_id: 526
+                 })
+
+        assert 50 =
+                 Interpreter.absorb_damage(:player, target_id, 50, %{
+                   dmg_type: :magic,
+                   skill_id: 19
+                 })
+
+        StatusStorage.remove_status(:player, target_id, status)
+      end
+    end
+
+    test "Kyrie absorbs a weapon-flagged misc hit but not other misc or magic" do
+      target_id = 104
+      setup_player_mock(target_id)
+      :ok = Interpreter.apply_status(:player, target_id, :sc_kyrie, val2: 1_000, val3: 5)
+
+      assert 0 =
+               Interpreter.absorb_damage(:player, target_id, 50, %{
+                 dmg_type: :misc,
+                 weapon_flag?: true,
+                 skill_id: 526
+               })
+
+      assert 50 =
+               Interpreter.absorb_damage(:player, target_id, 50, %{dmg_type: :misc, skill_id: 526})
+
+      assert 50 =
+               Interpreter.absorb_damage(:player, target_id, 50, %{dmg_type: :magic, skill_id: 19})
+    end
+
+    test "Energy Coat covers weapon-flagged misc in both modes and magic only in renewal" do
+      target_id = 105
+      pid = setup_player_mock(target_id, 100)
+      stub(PlayerSession, :consume_sp, fn ^pid, _ -> :ok end)
+      :ok = Interpreter.apply_status(:player, target_id, :sc_energycoat)
+
+      assert 35 =
+               Interpreter.absorb_damage(:player, target_id, 50, %{
+                 dmg_type: :misc,
+                 weapon_flag?: true,
+                 skill_id: 152
+               })
+
+      assert 50 =
+               Interpreter.absorb_damage(:player, target_id, 50, %{dmg_type: :misc, skill_id: 526})
+
+      expected = if GameMode.mode() == :renewal, do: 35, else: 50
+
+      assert ^expected =
+               Interpreter.absorb_damage(:player, target_id, 50, %{dmg_type: :magic, skill_id: 19})
+    end
+
+    test "Add ATK Damage raises only weapon hits" do
+      target_id = 106
+      setup_player_mock(target_id)
+      :ok = StatusStorage.apply_status(:mob, 107, :sc_add_atk_damage, val1: 50)
+      hit = %{dmg_type: :misc, weapon_flag?: true, skill_id: 152, attacker: {:mob, 107}}
+      assert 75 = Interpreter.absorb_damage(:player, target_id, 50, hit)
+
+      assert 50 =
+               Interpreter.absorb_damage(:player, target_id, 50, %{
+                 dmg_type: :misc,
+                 skill_id: 526,
+                 attacker: {:mob, 107}
+               })
+
+      assert 50 =
+               Interpreter.absorb_damage(:player, target_id, 50, %{
+                 dmg_type: :magic,
+                 skill_id: 19,
+                 attacker: {:mob, 107}
+               })
     end
   end
 

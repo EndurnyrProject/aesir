@@ -16,14 +16,21 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Adjustment do
     duration: 30_000,
     icon: :gs_adjustment
 
+  alias Aesir.ZoneServer.Mmo.Combat.DamageShared
+
   @impl true
   def modifiers(_instance, _context), do: %{hit: -30, flee: 30}
 
   @impl true
   def absorb_damage(_target, instance, %{damage: damage} = hit, _context) do
     case hit do
-      %{dmg_type: :physical, is_short: false} -> {:ok, damage - div(damage * 20, 100), instance}
-      _other -> {:ok, damage, instance}
+      %{is_short: false} ->
+        if DamageShared.weapon_hit?(hit),
+          do: {:ok, damage - div(damage * 20, 100), instance},
+          else: {:ok, damage, instance}
+
+      _other ->
+        {:ok, damage, instance}
     end
   end
 end

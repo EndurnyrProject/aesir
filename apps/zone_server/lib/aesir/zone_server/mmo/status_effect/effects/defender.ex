@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Defender do
     duration: 180_000
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.StatusEffect.DevotionMirror
   alias Aesir.ZoneServer.Mmo.StatusEntry
 
@@ -61,8 +62,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Defender do
   @impl true
   def absorb_damage(_target, %StatusEntry{state: state} = instance, hit, _context) do
     case hit do
-      %{damage: damage, dmg_type: :physical, is_short: false} ->
-        {:ok, damage - div(damage * Map.get(state, :reduction, 0), 100), instance}
+      %{damage: damage, is_short: false} ->
+        if DamageShared.weapon_hit?(hit),
+          do: {:ok, damage - div(damage * Map.get(state, :reduction, 0), 100), instance},
+          else: {:ok, damage, instance}
 
       %{damage: damage} ->
         {:ok, damage, instance}

@@ -36,6 +36,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat do
   import Aesir.ZoneServer.Mmo.StatusEffect.Helpers, only: [consume_sp: 2, put_state: 3]
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.Combat.DamageShared
 
   @doc """
   Whether a hit of `dmg_type` is covered by the coat in `mode`.
@@ -53,7 +54,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat do
   def absorb_damage(target, instance, %{damage: damage, dmg_type: dmg_type} = hit, %{
         target: stats
       }) do
-    if absorbs?(GameMode.mode(), dmg_type) and Map.get(hit, :skill_id) != @cart_termination do
+    if (DamageShared.weapon_hit?(hit) or (dmg_type == :magic and GameMode.mode() == :renewal)) and
+         Map.get(hit, :skill_id) != @cart_termination do
       soak(target, instance, damage, stats, Map.get(hit, :swing))
     else
       {:ok, damage, instance}

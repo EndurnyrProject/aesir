@@ -5,8 +5,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Parrying do
   wielding a two-handed sword. It rolls in `absorb_damage/4` as the last
   blocker of the damage stage, after Guard, so the hit roll, the damage
   calculation and the earlier blockers run first and a missed swing never
-  rolls a parry. Magic and miscellaneous hits pass through, as does Cart
-  Termination. `ignore_auto_guard` bypasses Guard only; Parrying still rolls.
+  rolls a parry. Magic and non-weapon miscellaneous hits pass through, as does
+  Cart Termination. `ignore_auto_guard` bypasses Guard only; Parrying still rolls.
 
   A parried hit deals nothing and gives the holder the delays of its own
   attack (`Helpers.parry_delay/1`): its next attack waits a full attack delay,
@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Parrying do
     target_types: [:player],
     icon: :parrying
 
+  alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Unit.SpecialEffect
@@ -31,8 +32,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Parrying do
   @cart_termination 485
 
   @impl true
-  def absorb_damage(target, %StatusEntry{val1: level} = entry, %{dmg_type: :physical} = hit, _ctx) do
-    if Map.get(hit, :skill_id) != @cart_termination and
+  def absorb_damage(target, %StatusEntry{val1: level} = entry, %{damage: _} = hit, _ctx) do
+    if DamageShared.weapon_hit?(hit) and Map.get(hit, :skill_id) != @cart_termination and
          :rand.uniform(100) <= 20 + 3 * min(max(level, 1), 10) do
       SpecialEffect.play(target, :guard, :area)
       Helpers.parry_delay(target)
@@ -41,6 +42,4 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Parrying do
       {:ok, hit.damage, entry}
     end
   end
-
-  def absorb_damage(_target, entry, %{damage: damage}, _context), do: {:ok, damage, entry}
 end

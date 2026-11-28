@@ -17,8 +17,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Autoguard do
   Unlike Auto Counter this is not a single-use stance: a successful block leaves
   the status in place, so it keeps guarding every subsequent weapon hit until the
   skill is re-cast to toggle it off. Only weapon-class hits reach the roll -
-  basic attacks and weapon skills - so magic and misc damage is never blocked,
-  nor is a skill whose definition sets `ignore_auto_guard`.
+  basic attacks, weapon skills and weapon-flagged misc hits. Magic and other misc
+  damage are never blocked, nor is a skill whose definition sets `ignore_auto_guard`.
 
   The block chance is fixed when the status starts on its own (5 to 30 percent
   by level, kept in `state.block_chance`); a Devotion copy carries its
@@ -41,6 +41,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Autoguard do
     flags: [:remove_on_unequip_shield],
     icon: :autoguard
 
+  alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.StatusEffect.DevotionMirror
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Devotion
@@ -67,16 +68,14 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Autoguard do
   @impl true
   @spec absorb_damage({Unit.unit_type(), integer()}, StatusEntry.t(), map(), map()) ::
           {:ok, non_neg_integer(), StatusEntry.t()}
-  def absorb_damage(target, %StatusEntry{} = entry, %{dmg_type: :physical} = hit_info, _context) do
-    if guards?(entry, hit_info) do
+  def absorb_damage(target, %StatusEntry{} = entry, %{damage: _} = hit_info, _context) do
+    if DamageShared.weapon_hit?(hit_info) and guards?(entry, hit_info) do
       blocked(target, entry, hit_info)
       {:ok, 0, entry}
     else
       {:ok, hit_info.damage, entry}
     end
   end
-
-  def absorb_damage(_target, entry, %{damage: damage}, _context), do: {:ok, damage, entry}
 
   defp guards?(entry, hit_info) do
     not ignores_auto_guard?(Map.get(hit_info, :skill_id)) and

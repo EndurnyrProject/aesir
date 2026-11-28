@@ -79,6 +79,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageShared do
 
   def active_damage?(_info), do: true
 
+  @doc "Whether the hit carries the weapon attack classification."
+  @spec weapon_hit?(map()) :: boolean()
+  def weapon_hit?(%{dmg_type: :physical}), do: true
+  def weapon_hit?(%{dmg_type: :misc, weapon_flag?: true}), do: true
+  def weapon_hit?(_hit), do: false
+
   @doc """
   Whether delivering `damage` with `hit_info` stops a walking target that does
   not endure it: a battle hit (an attack, or damage reflected back at its

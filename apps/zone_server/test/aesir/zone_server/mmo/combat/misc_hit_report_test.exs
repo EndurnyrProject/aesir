@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MiscHitReportTest do
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -83,6 +84,48 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MiscHitReportTest do
                  report_hit: true
                )
     end
+  end
+
+  test "misc delivery preserves only the weapon bit when present", %{caster: caster, mob: mob} do
+    target = %{mob | hp: 1000}
+    :ok = UnitRegistry.register_unit(:mob, 42, MobState, target, self())
+    stub(TargetResolver, :resolve, fn {:mob, 42} -> {:ok, self(), target, :mob} end)
+    test_pid = self()
+
+    stub(DamageApplication, :prepare_unit_damage, fn :mob, 42, damage, hit, _source ->
+      send(test_pid, {:hit, hit})
+      {damage, Map.put(hit, :pre_delivery_prepared?, true)}
+    end)
+
+    for {weapon?, skill} <- [{true, 152}, {false, 489}] do
+      assert {:ok, _} =
+               SkillAttack.execute_misc_attack(caster, {:mob, 42},
+                 skill_id: skill,
+                 skill_level: 1,
+                 base_damage: 50,
+                 weapon_flag: weapon?,
+                 report_hit: true
+               )
+
+      assert_received {:hit, hit}
+      assert Map.get(hit, :weapon_flag?) == if(weapon?, do: true, else: nil)
+    end
+  end
+
+  test "a player's weapon-flagged stone is reduced by Defending Aura", %{caster: caster, mob: mob} do
+    target = %{mob | hp: 1000}
+    :ok = UnitRegistry.register_unit(:mob, 42, MobState, target, self())
+    stub(TargetResolver, :resolve, fn {:mob, 42} -> {:ok, self(), target, :mob} end)
+    :ok = StatusStorage.apply_status(:mob, 42, :sc_defender, val1: 5, state: %{reduction: 80})
+
+    assert {:ok, %{damage: 10}} =
+             SkillAttack.execute_misc_attack(caster, {:mob, 42},
+               skill_id: 152,
+               skill_level: 1,
+               base_damage: 50,
+               weapon_flag: true,
+               report_hit: true
+             )
   end
 
   test "survival uses settled rather than raw damage", %{caster: caster, mob: mob} do

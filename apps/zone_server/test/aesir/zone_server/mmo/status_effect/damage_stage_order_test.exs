@@ -196,8 +196,14 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DamageStageOrderTest do
                :player,
                @target,
                100,
-               %{dmg_type: :misc, is_short: false, skill_id: 152, attacker: @attacker}
-             ) == 100
+               %{
+                 dmg_type: :misc,
+                 is_short: false,
+                 skill_id: 152,
+                 attacker: @attacker,
+                 weapon_flag?: true
+               }
+             ) == 150
     end
 
     test "the raised hit is what Kyrie Eleison absorbs, and nothing is raised from zero" do

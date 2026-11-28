@@ -434,6 +434,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
 
     * `:damage` - the running damage, injected by the interpreter;
     * `:dmg_type` - `:physical`, `:magic` or `:misc` (rAthena's `BF_*` flag);
+    * `:weapon_flag?` - true for a misc hit also classified as a weapon hit;
     * `:is_short` - whether the hit is melee-ranged;
     * `:element` - the hit's attack element;
     * `:skill_id` / `:skill_level` - the incoming skill, `nil` for a basic attack;
