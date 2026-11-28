@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnsembleStatusesTest do
   import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.Mmo.Skills.Ensemble.BdSiegfried
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Defense
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.DrumBattle
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.EternalChaos
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.IntoAbyss
@@ -52,13 +53,18 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnsembleStatusesTest do
 
   @tag game_mode: :pre_renewal
   test "classic Eternal Chaos zeroes only soft DEF" do
-    assert EternalChaos.modifiers(entry(:sc_eternalchaos, []), %{}) == %{def2_rate: -100}
+    context = %{unit_type: :player, vit: 7, mode: :pre_renewal}
+    entries = %{sc_eternalchaos: entry(:sc_eternalchaos, [])}
+    assert Defense.calculate(:def, 7, entries, context) == 7
+    assert Defense.calculate(:def2, 7, entries, context) == 0
   end
 
   @tag game_mode: :renewal
   test "renewal Eternal Chaos zeroes DEF and soft DEF" do
-    assert EternalChaos.modifiers(entry(:sc_eternalchaos, []), %{}) ==
-             %{def_rate: -100, def2_rate: -100}
+    context = %{unit_type: :player, vit: 7, mode: :renewal}
+    entries = %{sc_eternalchaos: entry(:sc_eternalchaos, [])}
+    assert Defense.calculate(:def, 7, entries, context) == 0
+    assert Defense.calculate(:def2, 7, entries, context) == 0
   end
 
   @tag game_mode: :pre_renewal

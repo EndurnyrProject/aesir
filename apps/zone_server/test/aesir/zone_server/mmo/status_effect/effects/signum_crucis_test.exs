@@ -18,15 +18,15 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SignumCrucisTest do
     end
   end
 
-  describe "modifiers/2" do
+  describe "hard defense" do
     test "reduces DEF by val2 percent" do
       instance = %{val1: 5, val2: 30}
-      assert %{def_rate: -30} = SignumCrucis.modifiers(instance, %{})
+      assert SignumCrucis.defense_step(:def, instance, 101, %{}) == 71
     end
 
     test "level 10 debuff — val2=50 gives -50% DEF" do
       instance = %{val1: 10, val2: 50}
-      assert %{def_rate: -50} = SignumCrucis.modifiers(instance, %{})
+      assert SignumCrucis.defense_step(:def, instance, 101, %{}) == 51
     end
   end
 end

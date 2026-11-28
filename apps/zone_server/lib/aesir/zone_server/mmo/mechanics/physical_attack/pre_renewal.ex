@@ -60,6 +60,13 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
   """
   @spec pre_element(PhysicalAttack.parts(), PhysicalAttack.context()) :: integer()
   def pre_element(parts, context) do
+    skilled = before_defense(parts, context)
+    after_defense(skilled, parts, context, skilled != 0)
+  end
+
+  @doc "One hand's damage at the shared defense gate, including any earlier shield or base subtraction."
+  @spec before_defense(PhysicalAttack.parts(), PhysicalAttack.context()) :: integer()
+  def before_defense(parts, context) do
     base = attack_bonus(base(parts, context), parts, context)
 
     base =
@@ -71,20 +78,23 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
     skilled =
       div(base * PhysicalAttack.skill_ratio(context), 100) + Map.get(context, :bonus_atk, 0)
 
-    skilled =
-      skilled
-      |> PhysicalAttack.add_rate(Map.get(context, :skill_atk_rate, 0))
-      |> PhysicalAttack.add_rate(-Map.get(context, :skill_taken_rate, 0))
-      |> PhysicalAttack.status_damage(context)
+    skilled
+    |> PhysicalAttack.add_rate(Map.get(context, :skill_atk_rate, 0))
+    |> PhysicalAttack.add_rate(-Map.get(context, :skill_taken_rate, 0))
+    |> PhysicalAttack.status_damage(context)
+  end
 
-    if (parts.source == :shield or Map.get(context, :defense_mode) == :soft_only) and
-         trunc(skilled) == 0 do
-      0
-    else
+  @doc "Applies the shared defense decision, then the hand's refine, minimum and masteries."
+  @spec after_defense(integer(), PhysicalAttack.parts(), PhysicalAttack.context(), boolean()) ::
+          integer()
+  def after_defense(skilled, parts, context, reduce?) do
+    if reduce? do
       defended = if parts.source == :shield, do: skilled, else: defend(skilled, context)
 
       max(trunc(defended) + parts.refine_atk, minimum(parts)) + parts.mastery_atk +
         Map.get(context, :post_defense_atk, 0)
+    else
+      0
     end
   end
 

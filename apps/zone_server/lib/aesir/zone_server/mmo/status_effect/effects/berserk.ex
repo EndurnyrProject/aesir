@@ -36,6 +36,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Berserk do
   @regen_sp 0x02
 
   @impl true
+  def defense_step(_channel, _entry, _value, _context), do: {:set, 0}
+
+  @impl true
   def modifiers(_instance, _context) do
     shared = %{
       max_hp_rate: 200,
@@ -43,7 +46,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Berserk do
       flee_rate: -50,
       def_override: 0,
       mdef_override: 0,
-      def2_rate: -100,
       mdef2_rate: -100,
       haste_rate: 25,
       no_regen: true

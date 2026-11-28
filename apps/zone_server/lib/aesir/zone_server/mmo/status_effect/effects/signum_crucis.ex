@@ -18,5 +18,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SignumCrucis do
     icon: :crucis
 
   @impl true
-  def modifiers(instance, _context), do: %{def_rate: -instance.val2}
+  def defense_step(:def, entry, value, _context), do: value - div(value * entry.val2, 100)
+  def defense_step(_channel, _entry, value, _context), do: value
 end

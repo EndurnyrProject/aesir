@@ -27,10 +27,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DeadlyPoisonTest do
       context = %{unit_type: :player, target_id: 41}
 
       stub(StatusStorage, :has_status?, fn :player, 41, :sc_slowpoison -> false end)
-      assert DeadlyPoison.modifiers(@instance, context) == %{no_regen: true, def_rate: -25}
+      assert DeadlyPoison.modifiers(@instance, context) == %{no_regen: true}
 
       stub(StatusStorage, :has_status?, fn :player, 41, :sc_slowpoison -> true end)
-      assert DeadlyPoison.modifiers(@instance, context) == %{def_rate: -25}
+      assert DeadlyPoison.modifiers(@instance, context) == %{}
+      assert DeadlyPoison.defense_step(:def2, @instance, 7, context) == 5
+      assert DeadlyPoison.defense_step(:def, @instance, 7, context) == 7
     end
   end
 

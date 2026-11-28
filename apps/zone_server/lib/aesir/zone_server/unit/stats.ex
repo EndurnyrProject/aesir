@@ -71,6 +71,8 @@ defmodule Aesir.ZoneServer.Unit.Stats do
       field :heal_matk_max, non_neg_integer()
       field :def, non_neg_integer()
       field :soft_def, non_neg_integer()
+      # The share of `def` a Homunculus gains from status VIT, added after the status DEF steps.
+      field :def_vit_share, integer(), default: 0
       field :mdef, non_neg_integer()
       field :soft_mdef, non_neg_integer()
       field :hit, non_neg_integer()

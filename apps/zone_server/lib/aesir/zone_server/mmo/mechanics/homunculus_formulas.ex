@@ -55,6 +55,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas do
           atk_min: integer(),
           atk_max: integer(),
           def: integer(),
+          def_vit_share: integer(),
           soft_def: integer(),
           mdef: integer(),
           soft_mdef: integer(),
@@ -74,6 +75,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas do
           atk_min: integer(),
           atk_max: integer(),
           def: integer(),
+          def_vit_share: integer(),
           soft_def: integer(),
           mdef: integer(),
           soft_mdef: integer(),
@@ -96,6 +98,15 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas do
   def status_def(base_def, modifiers) do
     value = base_def + Map.get(modifiers, :def, 0)
     value - div(value * Map.get(modifiers, :def_cut_rate, 0), 100)
+  end
+
+  @doc "The hard DEF share uses the stored signed VIT, after capping status-adjusted VIT."
+  @spec def_vit_share(integer(), integer()) :: integer()
+  def def_vit_share(vit, vit), do: 0
+
+  def def_vit_share(base_vit, effective_vit) do
+    <<base::signed-16, effective::signed-16>> = <<base_vit::16, clamp_ushort(effective_vit)::16>>
+    div(effective, 5) - div(base, 5)
   end
 
   @doc "A weapon bound plus the flat status weapon ATK, held to `0..65_535`."

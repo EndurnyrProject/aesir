@@ -107,7 +107,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross.DamageTest do
     }
 
     assert calc(:renewal, data) == 330
-    assert calc(:pre_renewal, data) == 440
+    assert calc(:pre_renewal, data) == 442
 
     for mode <- [:renewal, :pre_renewal] do
       immune = %{data | magic: %{data.magic | element_modifier: 0}}
@@ -122,7 +122,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross.DamageTest do
     assert calc(:renewal, Map.put(renewal, :physical_ignore_rate, 50)) == 281
     assert calc(:pre_renewal, Map.put(classic, :physical_ignore_rate, 50)) == 535
     assert calc(:renewal, Map.put(renewal, :physical_ignore_rate, 100)) == 303
-    assert calc(:pre_renewal, Map.put(classic, :physical_ignore_rate, 100)) == 577
+    assert calc(:pre_renewal, Map.put(classic, :physical_ignore_rate, 100)) == 582
   end
 
   test "classic player physical base takes the positive non-critical rate before DEF" do

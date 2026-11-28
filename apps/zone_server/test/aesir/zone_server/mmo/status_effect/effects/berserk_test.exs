@@ -2,6 +2,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BerserkTest do
   use ExUnit.Case, async: true
   use Mimic
 
+  alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Defense
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Berserk
   alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
@@ -20,12 +22,24 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BerserkTest do
 
   @tag game_mode: :renewal
   test "Renewal uses +200% ATK and +15 ASPD alongside the full Berserk modifier set" do
+    assert Defense.calculate(:def2, 37, %{sc_berserk: %StatusEntry{}}, %{
+             unit_type: :player,
+             mode: GameMode.mode(),
+             vit: 1
+           }) == 0
+
     assert Berserk.modifiers(%StatusEntry{}, %{}) ==
              Map.merge(shared_modifiers(), %{skill_ratio: 200, aspd_rate_strongest: 15})
   end
 
   @tag game_mode: :pre_renewal
   test "classic uses +100% ATK and +30% ASPD rate alongside the same defenses" do
+    assert Defense.calculate(:def2, 37, %{sc_berserk: %StatusEntry{}}, %{
+             unit_type: :player,
+             mode: GameMode.mode(),
+             vit: 1
+           }) == 0
+
     assert Berserk.modifiers(%StatusEntry{}, %{}) ==
              Map.merge(shared_modifiers(), %{skill_ratio: 100, aspd_rate_strongest: 30})
   end
@@ -136,7 +150,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BerserkTest do
       flee_rate: -50,
       def_override: 0,
       mdef_override: 0,
-      def2_rate: -100,
       mdef2_rate: -100,
       haste_rate: 25,
       no_regen: true

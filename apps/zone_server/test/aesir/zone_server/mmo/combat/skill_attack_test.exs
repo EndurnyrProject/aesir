@@ -41,6 +41,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
 
     def to_combatant(%__MODULE__{combatant: combatant}), do: combatant
     def living?(%__MODULE__{hp: hp}), do: hp > 0
+
+    # Unit requires this callback name.
+    # credo:disable-for-next-line Credo.Check.Readability.PredicateFunctionNames
     def is_boss?(%__MODULE__{}), do: false
   end
 
@@ -49,6 +52,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
 
     def to_combatant(%__MODULE__{combatant: combatant}), do: combatant
     def living?(%__MODULE__{}), do: true
+
+    # Unit requires this callback name.
+    # credo:disable-for-next-line Credo.Check.Readability.PredicateFunctionNames
     def is_boss?(%__MODULE__{}), do: false
   end
 
@@ -1806,8 +1812,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
 
     # ATK +50% gives 1500. No attacker card applies; renewal adds the long-attack
     # rate (+25%) and then the skill rate (+20%) after DEF, classic the skill rate
-    # before its minimum one-point soft DEF. A mob target has no cards.
-    expected_damage = if GameMode.mode() == :renewal, do: 2_250, else: 1_799
+    # before DEF. Full equipment ignore removes both defenses.
+    expected_damage = if GameMode.mode() == :renewal, do: 2_250, else: 1_800
 
     expect(StatusInterpreter, :absorb_hit, fn :mob, 2001, ^expected_damage, hit_info ->
       assert hit_info.is_short == false

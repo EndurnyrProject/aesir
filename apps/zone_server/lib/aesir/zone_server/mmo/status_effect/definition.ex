@@ -17,7 +17,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
           tick_interval: 1_000
 
         @impl true
-        def modifiers(_instance, _context), do: %{def2_rate: -25}
+        def defense_step(:def, _entry, value, %{unit_type: :player}), do: value
+        def defense_step(_channel, _entry, value, _context), do: div(value * 75, 100)
 
         @impl true
         def on_tick(target, instance, context) do
@@ -122,6 +123,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
   alias Aesir.ZoneServer.Mmo.DefinitionValidation
   alias Aesir.ZoneServer.Mmo.Skill.CastTime
   alias Aesir.ZoneServer.Mmo.Skill.Definition, as: SkillDefinition
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Defense
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Ref
@@ -478,6 +480,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
   """
   @callback after_cast_delay_reduction(StatusEntry.t(), SkillDefinition.t()) :: integer()
 
+  @doc "Changes the running physical defense, or sets it and stops later changes."
+  @callback defense_step(:def | :def2, StatusEntry.t(), integer(), Defense.context()) ::
+              integer() | {:set, integer()}
+
   @known_target_types [:player, :mob, :homunculus]
 
   @known_properties [
@@ -653,7 +659,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
       def overlap(_target, held, incoming),
         do: Definition.level_overlap(metadata(), held, incoming)
 
-      defoverridable modifiers: 2,
+      @impl true
+      def defense_step(_channel, _entry, value, _context), do: value
+
+      defoverridable defense_step: 4,
+                     modifiers: 2,
                      before_overlap: 3,
                      on_apply: 3,
                      on_expire: 3,

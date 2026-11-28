@@ -151,19 +151,34 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
   defp hit(caster, unit_type, target_id, level) do
     with {:ok, prepared} <-
            Combat.prepare_skill_unit_hit(caster, {unit_type, target_id}, definition().id),
-         {:ok, physical} <- physical_input(caster) do
-      target = prepared.target
+         {:ok, amount} <- amount(caster, prepared.target, level) do
+      :ok =
+        Combat.deliver_skill_unit_hit(prepared, amount,
+          skill_level: level,
+          element: :holy,
+          additional_effect: fn _source, {type, id} -> maybe_blind(caster, type, id, level) end
+        )
+    end
+
+    :ok
+  end
+
+  # An infinite-defense target takes 1 before any attack, MATK or DEF roll.
+  defp amount(caster, target, level) do
+    attack_flag =
+      BattleFlags.build(:magic, SkillRange.classify(caster, target, definition().id, level), true)
+
+    if Combatant.infinite_defense?(target, attack_flag),
+      do: {:ok, 1},
+      else: formula_amount(caster, target, level, attack_flag)
+  end
+
+  defp formula_amount(caster, target, level, attack_flag) do
+    with {:ok, physical} <- physical_input(caster) do
       modifiers = ModifierCalculator.get_battle_modifiers(caster.unit_type, caster.unit_id)
 
       defender_modifiers =
         ModifierCalculator.get_battle_modifiers(target.unit_type, target.unit_id)
-
-      attack_flag =
-        BattleFlags.build(
-          :magic,
-          SkillRange.classify(caster, target, definition().id, level),
-          true
-        )
 
       magic =
         DamageInputs.magic_context(
@@ -186,10 +201,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
             target,
             caster,
             :apply_status_def,
-            :omit_equipment_def_ignore,
-            defender_modifiers
+            :apply_equipment_def_ignore
           ),
-        physical_ignore_rate: EquipmentBonuses.ignore_def_rate(caster, target),
+        physical_ignore_rate: 0,
         size_rate: size_rate(caster, target),
         element_step:
           &DamageShared.apply_element_step(&1, &2, caster, target, attacker_modifiers: modifiers),
@@ -197,20 +211,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
         non_crit_atk_rate: EquipmentBonuses.non_crit_atk_rate(caster)
       }
 
-      amount =
-        if Combatant.infinite_defense?(target, attack_flag),
-          do: 1,
-          else: Damage.calculate(GameMode.mode(), inputs)
-
-      :ok =
-        Combat.deliver_skill_unit_hit(prepared, amount,
-          skill_level: level,
-          element: :holy,
-          additional_effect: fn _source, {type, id} -> maybe_blind(caster, type, id, level) end
-        )
+      {:ok, Damage.calculate(GameMode.mode(), inputs)}
     end
-
-    :ok
   end
 
   defp physical_input(%{unit_type: :player} = caster),

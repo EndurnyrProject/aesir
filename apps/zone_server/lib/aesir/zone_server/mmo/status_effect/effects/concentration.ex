@@ -23,9 +23,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Concentration do
   alias Aesir.ZoneServer.Mmo.StatusStorage
 
   @impl true
+  def defense_step(:def2, _entry, value, %{mode: :renewal}), do: value
+  def defense_step(_channel, entry, value, _context), do: value - div(value * entry.val4, 100)
+
+  @impl true
   def modifiers(instance, _context) do
-    pct = if GameMode.mode() == :renewal, do: 5 + 2 * instance.val1, else: 5 * instance.val1
-    %{atk_rate: pct, def_rate: -pct, def2_rate: -pct, hit: 10 * instance.val1}
+    %{atk_rate: rate(instance.val1), hit: 10 * instance.val1}
   end
 
   @impl true
@@ -36,7 +39,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Concentration do
     {:ok, instance}
   end
 
-  def on_apply(target, instance, _context) do
+  def on_apply(target, instance, context) do
+    instance =
+      if Map.get(context, :loaded, false),
+        do: instance,
+        else: %{instance | val4: rate(instance.val1)}
+
     duration =
       if instance.expires_at,
         do: max(instance.expires_at - System.monotonic_time(:millisecond), 1),
@@ -45,6 +53,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Concentration do
     start_endure(target, instance, duration)
     {:ok, instance}
   end
+
+  defp rate(level), do: if(GameMode.mode() == :renewal, do: 5 + 2 * level, else: 5 * level)
 
   defp start_endure({unit_type, unit_id}, instance, duration) do
     case StatusStorage.get_status(unit_type, unit_id, :sc_endure) do

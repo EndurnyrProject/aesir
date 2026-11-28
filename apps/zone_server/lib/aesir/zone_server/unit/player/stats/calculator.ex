@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
   alias Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsHiltbinding
   alias Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsWeaponresearch
   alias Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Defense
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.DieCounter
@@ -318,16 +319,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
         weapon_type: equipped_weapon_type(stats)
       })
 
-    statuses_active? = StatusStorage.count_unit_statuses(:player, player_id) > 0
+    active? = StatusStorage.count_unit_statuses(:player, player_id) > 0
+    entries = if active?, do: StatusStorage.get_unit_statuses(:player, player_id), else: []
 
-    %{
-      stats
-      | modifiers: %{
-          stats.modifiers
-          | status_effects: status_modifiers,
-            statuses_active?: statuses_active?
-        }
-    }
+    modifiers =
+      Map.merge(stats.modifiers, %{
+        status_effects: status_modifiers,
+        defense_statuses: Defense.index(entries),
+        statuses_active?: active?
+      })
+
+    %{stats | modifiers: modifiers}
   end
 
   # When player_id is nil or invalid

@@ -20,14 +20,14 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas.PreRenewal do
     weapon_max = HomunculusFormulas.status_watk(base.str + level, mods)
     hard_def = (div(level, 10) + div(raw.vit, 5)) |> max(0) |> min(99)
     hard_mdef = (div(level, 10) + div(raw.int, 5)) |> max(0) |> min(99)
+    vit_share = HomunculusFormulas.def_vit_share(base.vit, stats.vit)
 
     combat = %{
       atk: StatusAttack.modify(stats.str + div(stats.str, 10) * div(stats.str, 10), mods),
       atk_min: min(weapon_min, weapon_max),
       atk_max: weapon_max,
-      def:
-        HomunculusFormulas.status_def(hard_def + 4 * input.skin_rank, mods) +
-          div(stats.vit, 5) - div(base.vit, 5),
+      def: HomunculusFormulas.status_def(hard_def + 4 * input.skin_rank, mods) + vit_share,
+      def_vit_share: vit_share,
       soft_def: max(stats.vit, 1),
       mdef: hard_mdef + div(stats.int, 5) - div(base.int, 5) + Map.get(mods, :mdef, 0),
       soft_mdef:

@@ -50,14 +50,14 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.DefenseTest do
     end
   end
 
-  test "pre-renewal physical mitigation uses capped percentage DEF then raw soft DEF" do
+  test "pre-renewal physical mitigation uses capped percentage DEF then rolled VIT defense" do
     cases = [
       {250, 40, 30, 1, false, 120},
-      {101, 33, 0, 50, false, 66},
-      {101.9, 33, 0, 99, false, 66},
-      {250, 150, 0, 150, false, -1},
-      {250, -20, -5, nil, false, 299},
-      {100, 0, 0, 75, false, 99},
+      {101, 33, 0, 50, false, 67},
+      {101.9, 33, 0, 99, false, 67},
+      {250, 150, 0, 150, false, 0},
+      {250, -20, 0, nil, false, 300},
+      {100, 0, 0, 75, false, 100},
       {100, 0, 0, 75, true, 100},
       {100, 0, 50, 75, true, 100}
     ]
@@ -72,6 +72,19 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.DefenseTest do
 
       assert PreRenewal.apply_def(damage, context) == expected
     end
+  end
+
+  test "pre-renewal VIT defense rolls each target's full range" do
+    low = fn _ -> 1 end
+    high = fn upper -> upper end
+    no_roll = fn _ -> flunk("unexpected VIT defense roll") end
+    assert PreRenewal.vit_def(80, :player, false, low) == 64
+    assert PreRenewal.vit_def(80, :player, false, high) == 81
+    assert PreRenewal.vit_def(80, :mob, false, low) == 80
+    assert PreRenewal.vit_def(80, :mob, false, high) == 95
+    assert PreRenewal.vit_def(19, :mob, false, no_roll) == 19
+    assert PreRenewal.vit_def(19, :mob, true, high) == 108
+    assert Renewal.vit_def(80, :player, false, no_roll) == 80
   end
 
   test "pre-renewal magic mitigation uses integer percentage MDEF before soft MDEF" do

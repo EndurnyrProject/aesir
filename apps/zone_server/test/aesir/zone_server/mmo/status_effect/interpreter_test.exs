@@ -5,6 +5,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
   import Aesir.TestEtsSetup
   import ExUnit.CaptureLog
 
+  alias Aesir.ZoneServer.Factory
+  alias Aesir.ZoneServer.Mmo.Combat.DamageInputs
   alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
@@ -1987,7 +1989,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
 
       modifiers = Interpreter.get_all_modifiers(:player, target_id)
 
-      assert modifiers == %{atk_rate: 32, def_rate: 0, def2_rate: -55}
+      assert modifiers == %{atk_rate: 32}
+      defender = Factory.build(:player_combatant, unit_id: target_id)
+      defender = %{defender | combat_stats: %{defender.combat_stats | def: 101, soft_def: 101}}
+      assert DamageInputs.status_defense(defender) == {101, 46}
       refute Map.has_key?(modifiers, :hit)
     end
   end

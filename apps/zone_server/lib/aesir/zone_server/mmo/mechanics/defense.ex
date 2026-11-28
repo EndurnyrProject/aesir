@@ -17,6 +17,9 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.Defense do
           soft_mdef: integer()
         }
 
+  @doc "Resolves soft defense for one physical hit. The roller draws uniformly from 1 to its bound."
+  @callback vit_def(integer(), atom(), boolean(), (pos_integer() -> pos_integer())) :: integer()
+
   @callback apply_def(number(), physical_context()) :: number()
   @callback apply_mdef(number(), magic_context()) :: number()
 end

@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Unit.Player.StatusSyncTest do
   use ExUnit.Case, async: true
 
   alias Aesir.Commons.StatusParams
+  alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.StatusSync
   alias Aesir.ZoneServer.Unit.Stats, as: UnitStats
@@ -120,7 +121,13 @@ defmodule Aesir.ZoneServer.Unit.Player.StatusSyncTest do
 
   test "a defense replacement status sets both window DEF parts" do
     replaced =
-      stats(%{modifiers: %Stats.Modifiers{equipment: %{}, status_effects: %{def_set: 30}}})
+      stats(%{
+        modifiers: %Stats.Modifiers{
+          equipment: %{},
+          status_effects: %{},
+          defense_statuses: %{sc_defset: %StatusEntry{type: :sc_defset, val1: 30, state: %{}}}
+        }
+      })
 
     StatusSync.send_stat_updates(self(), replaced)
 

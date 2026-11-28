@@ -18,14 +18,15 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas.Renewal do
   @spec derive(HomunculusFormulas.input()) :: HomunculusFormulas.result()
   def derive(%{level: level, base: base, effective: stats, modifiers: mods} = input) do
     w = div(level, 10)
+    hard_def = (base.vit + w + div(level, 2) + 4 * input.skin_rank) |> max(0) |> min(32_767)
+    vit_share = HomunculusFormulas.def_vit_share(base.vit, stats.vit)
 
     combat = %{
       atk: StatusAttack.modify(2 * level + stats.str + w, mods),
       atk_min: div(base.str + base.dex + 2 * w, 5),
       atk_max: div(base.luk + base.str + base.dex + 3 * w, 3),
-      def:
-        HomunculusFormulas.status_def(base.vit + w + div(level, 2) + 4 * input.skin_rank, mods) +
-          div(stats.vit, 5) - div(base.vit, 5),
+      def: HomunculusFormulas.status_def(hard_def, mods) + vit_share,
+      def_vit_share: vit_share,
       soft_def:
         base.vit + w + div(base.agi + w, 2) +
           div(5 * (stats.vit - base.vit) + 2 * (stats.agi - base.agi), 10),

@@ -398,7 +398,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
         hit.defender,
         hit.opts,
         :primary,
-        :normal,
+        {:normal, %{}},
         %{source: :weapon},
         hit.critical
       )
@@ -485,14 +485,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
            ),
          total_atk = modified_atk + scalar_banes(attacker, defender, classic_player?),
          total_atk = apply_res_reduction(total_atk, defender),
-         {:ok, defended} <-
+         {:ok, defended, defense} <-
            scalar_defense_stage(total_atk, defender, attacker, attack_path, defense_mode) do
       hit = %{
         attacker: attacker,
         defender: defender,
         opts: opts,
         modifiers: modifiers,
-        critical?: critical?
+        critical?: critical?,
+        defense: defense
       }
 
       taken =
@@ -546,8 +547,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     do: demon_bane_bonus(attacker, defender) + beast_bane_bonus(attacker, defender)
 
   # DEF and the post-defense stage run only for an attack with damage before
-  # them; one with nothing stays at 0.
-  defp scalar_defense_stage(0, _defender, _attacker, _attack_path, _mode), do: {:ok, 0}
+  # them; one with nothing stays at 0 and prepares no defense.
+  defp scalar_defense_stage(0, _defender, _attacker, _attack_path, _mode), do: {:ok, 0, %{}}
 
   defp scalar_defense_stage(total_atk, defender, attacker, attack_path, mode),
     do: scalar_defense(total_atk, defender, attacker, attack_path, mode)
@@ -675,52 +676,53 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     }
 
     parts = player_parts(%{player_hit | opts: []}, hit.attacker, :primary)
-    context = hand_context(player_hit, hit.attacker, :primary, parts)
-    normal_attack = {parts, normal_attack_context(context, hit.attacker, hit.defender)}
+
+    context = fn defense ->
+      hand_context(player_hit, hit.attacker, :primary, parts, defense)
+      |> normal_attack_context(hit.attacker, hit.defender)
+    end
 
     %{
-      left: fn -> classic_damage2(player_hit, nil, elem(normal_attack, 1)) end,
-      base: fn -> classic_watk_base(player_hit, normal_attack) end
+      left: fn -> classic_damage2(player_hit, nil, context.(%{})) end,
+      base: fn -> classic_watk_base(player_hit, {parts, context.(hit.defense)}) end
     }
   end
 
   # The soft-only mode takes the target's status soft DEF off the base; no
   # attacker-dependent bonus joins it.
-  defp base_soft_def(defender, :soft_only) do
-    {unit_type, unit_id} = get_unit_type_and_id(defender)
-    modifiers = ModifierCalculator.get_battle_modifiers(unit_type, unit_id)
-
-    {_hard_def, soft_def} =
-      DamageInputs.physical_defense(
-        defender,
-        nil,
-        :apply_status_def,
-        :omit_equipment_def_ignore,
-        modifiers
-      )
-
-    soft_def
-  end
+  defp base_soft_def(defender, :soft_only), do: elem(DamageInputs.status_defense(defender), 1)
 
   defp base_soft_def(_defender, _defense_mode), do: 0
 
   # The modifier pipeline yields a float; every defense path truncates it on the
   # way out, so the DEF-ignoring paths must too or a float reaches the HP pools.
-  defp scalar_defense(damage, _defender, _attacker, _path, mode)
-       when mode in [:ignore, :soft_only],
-       do: {:ok, trunc(damage)}
+  # Each path also returns the defense it prepared, whose single VIT draw the
+  # classic Magnum Break share reuses.
+  defp scalar_defense(damage, defender, attacker, path, mode)
+       when mode in [:ignore, :soft_only] do
+    defense =
+      if classic?(), do: player_defense_context(defender, attacker, path, :normal), else: %{}
 
-  defp scalar_defense(damage, defender, attacker, _path, :ignore_status),
-    do: apply_defense_formula_ignoring_status_def(damage, defender, attacker)
+    {:ok, damage, defense}
+  end
 
-  defp scalar_defense(damage, defender, attacker, _path, :simple),
-    do: apply_defense_formula_simple(damage, defender, attacker)
+  defp scalar_defense(damage, defender, attacker, path, mode) do
+    {status_mode, ignore_mode, formula} = scalar_defense_modes(path, mode)
+    defense = defense_context(defender, attacker, status_mode, ignore_mode)
+    {:ok, defense_damage(damage, defense, formula), defense}
+  end
 
-  defp scalar_defense(damage, defender, attacker, :secondary, :normal),
-    do: apply_defense_formula_without_equipment_def_ignore(damage, defender, attacker)
+  defp scalar_defense_modes(_path, :ignore_status),
+    do: {:ignore_status_def, :apply_equipment_def_ignore, :renewal}
 
-  defp scalar_defense(damage, defender, attacker, _path, :normal),
-    do: defended_damage(damage, defender, attacker)
+  defp scalar_defense_modes(_path, :simple),
+    do: {:apply_status_def, :apply_equipment_def_ignore, :simple}
+
+  defp scalar_defense_modes(:secondary, :normal),
+    do: {:apply_status_def, :omit_equipment_def_ignore, :renewal}
+
+  defp scalar_defense_modes(_path, :normal),
+    do: {:apply_status_def, :apply_equipment_def_ignore, :renewal}
 
   defp calculate_player_pipeline_damage(attacker, defender, opts, attack_path, defense_mode) do
     hit = %{
@@ -797,13 +799,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     }
   end
 
-  defp hand_context(hit, attacker, attack_path, parts) do
+  defp hand_context(hit, attacker, attack_path, parts, defense \\ nil) do
     player_damage_context(
       attacker,
       hit.defender,
       hit.opts,
       attack_path,
-      hit.defense_mode,
+      {hit.defense_mode,
+       defense || player_defense_context(hit.defender, attacker, attack_path, hit.defense_mode)},
       parts,
       hit.critical
     )
@@ -814,13 +817,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   # hand's step and before the Magnum Break share, and hands the result to the
   # second hand's call.
   defp classic_player_damage(%{attack_path: :secondary} = hit) do
-    parts = player_parts(hit, hit.attacker, :secondary)
-    context = hand_context(hit, hit.attacker, :secondary, parts)
-
-    staged =
+    {staged, context} =
       case Keyword.fetch(hit.opts, :left_components) do
-        {:ok, staged} -> staged
-        :error -> parts |> classic_hand_stage(context, hit, hit.attacker) |> max(0)
+        {:ok, staged} ->
+          {staged, hand_context(hit, hit.attacker, :secondary, %{source: :weapon}, %{})}
+
+        :error ->
+          hand = classic_hand(hit, hit.attacker, :secondary)
+          reduce? = hand.skilled != 0
+          hand = prepare_classic_defense(hand, hit, reduce?)
+          {max(classic_hand_stage(hand, hit, reduce?), 0), hand.context}
       end
 
     damage = PreRenewalAttack.post_element(staged + classic_late_atk(hit), context)
@@ -828,14 +834,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   end
 
   defp classic_player_damage(hit) do
-    parts = player_parts(hit, hit.attacker, hit.attack_path)
-    context = hand_context(hit, hit.attacker, hit.attack_path, parts)
-
-    {stave_parts, stave_context} =
-      classic_stave_base(parts, context, Keyword.get(hit.opts, :stave_matk))
-
-    right = classic_hand_stage(stave_parts, stave_context, hit, hit.attacker)
-    left = classic_left_stage(hit)
+    right_hand = classic_hand(hit, hit.attacker, hit.attack_path)
+    left_hand = classic_left_hand(hit)
+    reduce? = right_hand.skilled + if(left_hand, do: left_hand.skilled, else: 0) != 0
+    right_hand = prepare_classic_defense(right_hand, hit, reduce?)
+    %{context: context, parts: parts} = right_hand
+    right = classic_hand_stage(right_hand, hit, reduce?)
+    left = classic_left_stage(left_hand, hit, context.defense, reduce?)
 
     watk_input = %{
       left: fn -> classic_damage2(hit, left, context) end,
@@ -861,13 +866,41 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   # One classic hand up to its attribute steps and the bonuses that follow them,
   # before the 0 cap.
-  defp classic_hand_stage(parts, context, hit, attacker) do
-    element = hit_element(attacker, hit.modifiers, hit.opts)
+  defp classic_hand(hit, attacker, path) do
+    parts = player_parts(hit, attacker, path)
+    early = parts.source == :shield or hit.defense_mode == :soft_only
+    context = hand_context(hit, attacker, path, parts, if(early, do: nil, else: %{}))
 
-    parts
-    |> PreRenewalAttack.pre_element(context)
+    {base_parts, base_context} =
+      classic_stave_base(parts, context, Keyword.get(hit.opts, :stave_matk))
+
+    %{
+      attacker: attacker,
+      parts: parts,
+      context: context,
+      skilled: PreRenewalAttack.before_defense(base_parts, base_context)
+    }
+  end
+
+  defp prepare_classic_defense(%{parts: %{source: :shield}} = hand, _hit, _reduce?), do: hand
+  defp prepare_classic_defense(hand, _hit, false), do: hand
+
+  defp prepare_classic_defense(hand, hit, true) do
+    mode = if hit.defense_mode == :soft_only, do: :normal, else: hit.defense_mode
+
+    put_in(
+      hand.context.defense,
+      player_defense_context(hit.defender, hand.attacker, hit.attack_path, mode)
+    )
+  end
+
+  defp classic_hand_stage(hand, hit, reduce?) do
+    element = hit_element(hand.attacker, hit.modifiers, hit.opts)
+
+    hand.skilled
+    |> PreRenewalAttack.after_defense(hand.parts, hand.context, reduce?)
     |> attribute_steps(hit, element, true)
-    |> classic_after_element(hit, element, parts.hand)
+    |> classic_after_element(hit, element, hand.parts.hand)
   end
 
   # Classic adds a player's Star Crumb and spirit sphere ATK after the attribute
@@ -917,10 +950,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   # A classic normal attack's left hand reaches the attribute step too: a
   # dual-wield left weapon, or a katar's empty left hand (no weapon ATK). Skills
   # never use it.
-  defp classic_left_stage(hit) do
+  defp classic_left_hand(hit) do
     with nil <- Keyword.get(hit.opts, :skill_id),
          %{} = attacker <- left_hand_attacker(hit.attacker) do
-      classic_left_hand_stage(hit, attacker)
+      classic_hand(hit, select_weapon_hand(attacker, :secondary), :secondary)
     else
       _no_left_hand -> nil
     end
@@ -936,11 +969,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     end
   end
 
-  defp classic_left_hand_stage(hit, attacker) do
-    secondary = select_weapon_hand(attacker, :secondary)
-    parts = player_parts(hit, secondary, :secondary)
-    context = hand_context(hit, secondary, :secondary, parts)
-    classic_hand_stage(parts, context, hit, secondary)
+  defp classic_left_stage(nil, _hit, _defense, _reduce?), do: nil
+
+  defp classic_left_stage(hand, hit, defense, reduce?) do
+    defense =
+      if reduce? and EquipmentBonuses.ignore_def_rate(hit.attacker, hit.defender) != 0 do
+        %{defense | hard_def: elem(DamageInputs.status_defense(hit.defender), 0)}
+      else
+        defense
+      end
+
+    classic_hand_stage(put_in(hand.context.defense, defense), hit, reduce?)
   end
 
   # Renewal's weapon element property rate, which Meteor Assault never takes.
@@ -1083,6 +1122,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       {player_parts(%{hit | opts: []}, hit.attacker, :primary),
        normal_attack_context(context, hit.attacker, hit.defender)}
     end
+  end
+
+  defp classic_watk_base(_hit, {parts, %{defense: defense} = context})
+       when map_size(defense) == 0 do
+    parts |> PreRenewalAttack.normal_base(context) |> PhysicalAttack.status_damage(context)
   end
 
   defp classic_watk_base(hit, {parts, context}) do
@@ -1329,11 +1373,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     ModifierCalculator.get_battle_modifiers(unit_type, unit_id)
   end
 
-  defp player_damage_context(attacker, defender, opts, attack_path, defense_mode, parts, critical) do
+  defp player_damage_context(
+         attacker,
+         defender,
+         opts,
+         attack_path,
+         {defense_mode, defense},
+         parts,
+         critical
+       ) do
     {attacker_type, attacker_id} = get_unit_type_and_id(attacker)
-    {defender_type, defender_id} = get_unit_type_and_id(defender)
     attacker_modifiers = ModifierCalculator.get_battle_modifiers(attacker_type, attacker_id)
-    defender_modifiers = ModifierCalculator.get_battle_modifiers(defender_type, defender_id)
     element = hit_element(attacker, attacker_modifiers, opts)
     skill_id = Keyword.get(opts, :skill_id)
 
@@ -1356,8 +1406,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
         ),
       attacker_cards: attacker_cards(attacker, defender, opts, attack_path, attacker_modifiers),
       defender_cards: defender_cards(defender, attacker, opts, elements),
-      defense:
-        player_defense_context(defender, attacker, attack_path, defense_mode, defender_modifiers),
+      defense: defense,
       defense_mode:
         if(defense_mode in [:simple, :ignore, :soft_only], do: defense_mode, else: :normal),
       skill_id: skill_id,
@@ -1487,7 +1536,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   defp right_weapon_element(_attacker), do: :neutral
 
-  defp player_defense_context(defender, attacker, attack_path, defense_mode, modifiers) do
+  defp player_defense_context(defender, attacker, _attack_path, :soft_only) do
+    {hard, soft} = DamageInputs.status_defense(defender)
+
+    %{
+      hard_def: hard,
+      soft_def: soft,
+      attacker_level: attacker_level(attacker),
+      ignore_soft_def?: false
+    }
+  end
+
+  defp player_defense_context(defender, attacker, attack_path, defense_mode) do
     status_mode =
       if defense_mode == :ignore_status, do: :ignore_status_def, else: :apply_status_def
 
@@ -1496,15 +1556,28 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
         do: :omit_equipment_def_ignore,
         else: :apply_equipment_def_ignore
 
+    defense_context(defender, attacker, status_mode, ignore_mode)
+  end
+
+  # The hit's prepared defense: status DEF, equipment ignore and the VIT draw.
+  defp defense_context(defender, attacker, status_def_mode, def_ignore_mode) do
     {hard, soft} =
-      DamageInputs.physical_defense(defender, attacker, status_mode, ignore_mode, modifiers)
+      DamageInputs.physical_defense(defender, attacker, status_def_mode, def_ignore_mode)
 
     %{
       hard_def: hard,
       soft_def: soft,
       attacker_level: attacker_level(attacker),
-      ignore_soft_def?: defense_mode == :ignore_status
+      ignore_soft_def?: status_def_mode == :ignore_status_def
     }
+  end
+
+  defp defense_damage(total_atk, defense, :renewal),
+    do: trunc(Mechanics.defense().apply_def(total_atk, defense))
+
+  defp defense_damage(total_atk, %{hard_def: hard, soft_def: soft}, :simple) do
+    hard = if hard == -400, do: -399, else: hard
+    trunc(total_atk - (hard + soft))
   end
 
   defp infinite_defense_hit?(attacker, defender, opts) do
@@ -1670,7 +1743,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
           {:ok, integer()}
   def apply_modifier_pipeline(base_damage, attacker, defender, opts \\ []) do
     modifiers = attacker_status_modifiers(attacker)
-    hit = %{attacker: attacker, defender: defender, opts: opts, modifiers: modifiers}
+
+    hit = %{
+      attacker: attacker,
+      defender: defender,
+      opts: opts,
+      modifiers: modifiers,
+      defense: nil
+    }
+
     classic_player? = classic?() and attacker.unit_type == :player
 
     atk_percent =
@@ -1781,107 +1862,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   # DEF leaves the damage as it lands, at or below zero included; the
   # post-defense stage applies the minimum.
-  defp defended_damage(total_atk, defender, attacker),
-    do: apply_defense_formula(total_atk, defender, attacker, :apply_status_def)
-
-  defp apply_defense_formula_ignoring_status_def(total_atk, defender, attacker),
-    do:
-      apply_defense_formula(
-        total_atk,
-        defender,
-        attacker,
-        :ignore_status_def,
-        :apply_equipment_def_ignore
-      )
-
-  defp apply_defense_formula_without_equipment_def_ignore(total_atk, defender, attacker),
-    do:
-      apply_defense_formula(
-        total_atk,
-        defender,
-        attacker,
-        :apply_status_def,
-        :omit_equipment_def_ignore
-      )
-
-  defp apply_defense_formula_simple(total_atk, defender, attacker),
-    do:
-      apply_defense_formula(
-        total_atk,
-        defender,
-        attacker,
-        :apply_status_def,
-        :apply_equipment_def_ignore,
-        :simple
-      )
-
-  defp apply_defense_formula(total_atk, defender, attacker, status_def_mode),
-    do:
-      apply_defense_formula(
-        total_atk,
-        defender,
-        attacker,
-        status_def_mode,
-        :apply_equipment_def_ignore
-      )
-
-  defp apply_defense_formula(total_atk, defender, attacker, status_def_mode, def_ignore_mode),
-    do:
-      apply_defense_formula(
-        total_atk,
-        defender,
-        attacker,
-        status_def_mode,
-        def_ignore_mode,
-        :renewal
-      )
-
-  defp apply_defense_formula(
-         total_atk,
-         defender,
-         attacker,
-         status_def_mode,
-         def_ignore_mode,
-         def_formula
-       ) do
-    {unit_type, unit_id} = get_unit_type_and_id(defender)
-    modifiers = ModifierCalculator.get_battle_modifiers(unit_type, unit_id)
-
-    {modified_hard_def, modified_soft_def} =
-      DamageInputs.physical_defense(
-        defender,
-        attacker,
-        status_def_mode,
-        def_ignore_mode,
-        modifiers
-      )
-
-    base_damage =
-      case def_formula do
-        :renewal ->
-          Mechanics.defense().apply_def(total_atk, %{
-            hard_def: modified_hard_def,
-            soft_def: modified_soft_def,
-            attacker_level: attacker_level(attacker),
-            ignore_soft_def?: status_def_mode == :ignore_status_def
-          })
-
-        :simple ->
-          effective_hard_def = if modified_hard_def == -400, do: -399, else: modified_hard_def
-          defense_base_damage(:simple, total_atk, effective_hard_def, modified_soft_def)
-      end
-
-    final_damage = trunc(base_damage)
+  defp defended_damage(total_atk, defender, attacker) do
+    defense = defense_context(defender, attacker, :apply_status_def, :apply_equipment_def_ignore)
+    final_damage = defense_damage(total_atk, defense, :renewal)
 
     Logger.debug(
-      "Defense calculation: total_atk=#{trunc(total_atk)}, hard_def=#{modified_hard_def}, soft_def=#{modified_soft_def}, final_damage=#{final_damage}"
+      "Defense calculation: total_atk=#{trunc(total_atk)}, hard_def=#{defense.hard_def}, soft_def=#{defense.soft_def}, final_damage=#{final_damage}"
     )
 
     {:ok, final_damage}
   end
-
-  defp defense_base_damage(:simple, total_atk, hard_def, soft_def),
-    do: total_atk - (hard_def + soft_def)
 
   defp attacker_level(nil), do: nil
   defp attacker_level(%{progression: %{base_level: base_level}}), do: base_level

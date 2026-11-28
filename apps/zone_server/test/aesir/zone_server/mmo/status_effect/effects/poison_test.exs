@@ -21,10 +21,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.PoisonTest do
     test "stops all regeneration unless Slow Poison holds it" do
       context = %{unit_type: :player, target_id: 41}
 
-      assert Poison.modifiers(@instance, context) == %{def2_rate: -25, no_regen: true}
+      assert Poison.modifiers(@instance, context) == %{no_regen: true}
 
       stub(StatusStorage, :has_status?, fn :player, 41, :sc_slowpoison -> true end)
-      assert Poison.modifiers(@instance, context) == %{def2_rate: -25}
+      assert Poison.modifiers(@instance, context) == %{}
+      assert Poison.defense_step(:def2, @instance, 7, context) == 5
+      assert Poison.defense_step(:def, @instance, 7, context) == 7
     end
   end
 

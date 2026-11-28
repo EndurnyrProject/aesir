@@ -42,7 +42,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.IncRateBuffsTest do
     @buffs [
       {IncMhpRate, :sc_incmhprate, :max_hp_rate},
       {IncMspRate, :sc_incmsprate, :max_sp_rate},
-      {IncDefRate, :sc_incdefrate, :def_rate},
       {IncHit, :sc_inchit, :hit},
       {IncFlee, :sc_incflee, :flee},
       {IncFleeRate, :sc_incfleerate, :flee_rate}
@@ -61,8 +60,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.IncRateBuffsTest do
     end
 
     test "sc_incdefrate carries negative rates for Gospel's DEF curse" do
-      assert IncDefRate.modifiers(%StatusEntry{type: :sc_incdefrate, val1: -100}, %{}) ==
-               %{def_rate: -100}
+      assert IncDefRate.defense_step(:def, %StatusEntry{val1: -100}, 101, %{}) == 0
+      assert IncDefRate.defense_step(:def, %StatusEntry{val1: 25}, 101, %{}) == 126
     end
   end
 end

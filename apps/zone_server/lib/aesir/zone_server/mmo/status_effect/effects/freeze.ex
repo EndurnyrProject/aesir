@@ -46,7 +46,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Freeze do
     opt1: :freeze
 
   @impl true
+  def defense_step(:def, _entry, value, _context), do: div(value, 2)
+  def defense_step(_channel, _entry, value, _context), do: value
+
+  @impl true
   def modifiers(_instance, _context) do
-    %{element_override: {:water, 1}, def_rate: -50, mdef_rate: 25}
+    %{element_override: {:water, 1}, mdef_rate: 25}
   end
 end

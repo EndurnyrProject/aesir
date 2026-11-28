@@ -38,11 +38,18 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Jointbeat do
   def broken?(_wounds, _part), do: false
 
   @impl true
+  def defense_step(:def2, %{val2: wounds}, value, _context) do
+    value - div(value * part(wounds, :shoulder, 50), 100) -
+      div(value * part(wounds, :waist, 25), 100)
+  end
+
+  def defense_step(_channel, _entry, value, _context), do: value
+
+  @impl true
   def modifiers(%StatusEntry{val2: wounds}, _context) do
     %{
       movement_speed: part(wounds, :ankle, 50) + part(wounds, :knee, 30),
       aspd_rate: -(part(wounds, :wrist, 25) + part(wounds, :knee, 10)),
-      def2_rate: -(part(wounds, :shoulder, 50) + part(wounds, :waist, 25)),
       atk_rate: -part(wounds, :waist, 25)
     }
     |> Map.reject(fn {_key, value} -> value == 0 end)

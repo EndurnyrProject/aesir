@@ -248,7 +248,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcrossTest do
         assert opts[:element] == :holy
 
         case target.unit_type do
-          :player -> assert damage == 255
+          :player -> assert damage == 258
           :mob -> assert damage == 766
         end
 
@@ -282,6 +282,34 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcrossTest do
       expect(Combat, :deliver_skill_unit_hit, fn _prepared, 1, _opts -> :ok end)
 
       assert {:ok, _group} = strike(group([]), {:mob, @mob_id})
+    end
+
+    test "an infinite-defense target takes 1 before any attack, MATK or VIT draw" do
+      caster = combatant(:player, @caster_id)
+      caster = %{caster | combat_stats: %{caster.combat_stats | matk_min: 100, matk_max: 111}}
+      target = combatant(:mob, @mob_id)
+
+      target = %{
+        target
+        | ignore_modes: [:ignore_magic],
+          combat_stats: %{target.combat_stats | soft_def: 80}
+      }
+
+      stub(Combat, :resolve_combatant, fn
+        :player, @caster_id -> {:ok, caster}
+        :mob, @mob_id -> {:ok, plant_mob()}
+      end)
+
+      stub(Combat, :prepare_skill_unit_hit, fn _caster, {:mob, @mob_id}, 254 ->
+        {:ok, %{target: target}}
+      end)
+
+      expect(Combat, :deliver_skill_unit_hit, fn _prepared, 1, _opts -> :ok end)
+
+      :rand.seed(:exsss, {11, 22, 33})
+      state = :rand.export_seed()
+      assert {:ok, _group} = strike(group([]), {:mob, @mob_id})
+      assert :rand.export_seed() == state
     end
 
     @tag game_mode: :pre_renewal
@@ -479,14 +507,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcrossTest do
     end)
 
     assert {:ok, _} = strike(group([]), {:player, @mob_id})
-    enemy_damage = mode_value(165, 217)
+    enemy_damage = mode_value(165, 219)
     assert_received {:packet, @mob_id, ^enemy_damage}
     assert_received {:hp_damage, ^enemy_damage}
 
     if GameMode.mode() == :pre_renewal do
       assert {:ok, _} = strike(group([]), {:player, @caster_id})
-      assert_received {:packet, @caster_id, 108}
-      assert_received {:hp_damage, 108}
+      assert_received {:packet, @caster_id, 109}
+      assert_received {:hp_damage, 109}
     end
   end
 

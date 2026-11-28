@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas.Combat do
   import Aesir.ZoneServer.Mmo.Mechanics.MobFormulas, only: [fixed: 3, value: 3]
 
   alias Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Defense
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Unit.Mob.Calculated
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -177,34 +178,15 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas.Combat do
     )
   end
 
-  defp defense(:def, base, _calculated, entries, mode) do
-    cond do
-      mode == :renewal and Map.has_key?(entries, :sc_eternalchaos) -> 0
-      mode == :pre_renewal and Map.has_key?(entries, :sc_steelbody) -> 90
-      true -> hard_defense(base.def, entries, mode)
-    end
-  end
+  defp defense(channel, base, calculated, entries, mode) when channel in [:def, :def2] do
+    initial =
+      if channel == :def2, do: base.def2 + defense_delta(base, calculated, mode), else: base.def
 
-  defp defense(:def2, base, calculated, entries, mode) do
-    if Map.has_key?(entries, :sc_eternalchaos) do
-      0
-    else
-      defense = base.def2 + defense_delta(base, calculated, mode)
-      angelus_base = if mode == :renewal, do: div(calculated.vit, 2), else: defense
-      defense = defense + div(angelus_base * value(entries, :sc_angelus, :val2), 100)
-
-      defense =
-        if mode == :pre_renewal,
-          do: defense - div(defense * value(entries, :sc_concentration, :val4), 100),
-          else: defense
-
-      defense = poison_defense(defense, entries)
-      defense = defense - div(defense * value(entries, :sc_provoke, :val3), 100)
-      wounds = value(entries, :sc_jointbeat, :val2)
-      shoulder = if Bitwise.band(wounds, 0x08) != 0, do: div(defense * 50, 100), else: 0
-      waist = if Bitwise.band(wounds, 0x10) != 0, do: div(defense * 25, 100), else: 0
-      clamp_soft(defense - shoulder - waist, mode)
-    end
+    Defense.calculate(channel, initial, entries, %{
+      unit_type: :mob,
+      mode: mode,
+      vit: calculated.vit
+    })
   end
 
   defp defense(:mdef, base, _calculated, entries, mode) do
@@ -226,29 +208,6 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas.Combat do
     defense = base.mdef2 + calculated.int - base.int + magic_defense_delta(base, calculated, mode)
     defense = defense - div(defense * value(entries, :sc_mindbreaker, :val3), 100)
     clamp_soft(defense, mode)
-  end
-
-  defp hard_defense(base, entries, mode) do
-    defense = base + value(entries, :sc_drumbattle, :val3)
-
-    defense =
-      if mode == :renewal, do: defense + value(entries, :sc_assumptio, :val1) * 50, else: defense
-
-    defense = defense + div(defense * value(entries, :sc_incdefrate, :val1), 100)
-    defense = if Map.has_key?(entries, :sc_stone), do: div(defense, 2), else: defense
-    defense = if Map.has_key?(entries, :sc_freeze), do: div(defense, 2), else: defense
-    defense = poison_defense(defense, entries)
-    defense = defense - div(defense * value(entries, :sc_signumcrucis, :val2), 100)
-    defense = defense - div(defense * value(entries, :sc_concentration, :val4), 100)
-    defense = defense - div(defense * value(entries, :sc_provoke, :val3), 100)
-    defense = defense - div(defense * value(entries, :sc_stripshield, :val2), 100)
-    clamp_hard(defense, mode)
-  end
-
-  defp poison_defense(defense, entries) do
-    if Map.has_key?(entries, :sc_poison) or Map.has_key?(entries, :sc_dpoison),
-      do: div(defense * 75, 100),
-      else: defense
   end
 
   defp defense_delta(base, calculated, :renewal) do

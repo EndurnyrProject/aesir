@@ -1,5 +1,7 @@
 alias Aesir.GameModeTestSupport
 
+:code.unstick_mod(:rand)
+Mimic.copy(:rand)
 Mimic.copy(Application)
 Mimic.copy(DateTime)
 Mimic.copy(Aesir.Commons.GameMode)

@@ -28,13 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EternalChaos do
     remove_on_map_change: false,
     icon: :eternalchaos
 
-  alias Aesir.Commons.GameMode
-
   @impl true
-  def modifiers(_instance, _context) do
-    case GameMode.mode() do
-      :renewal -> %{def_rate: -100, def2_rate: -100}
-      :pre_renewal -> %{def2_rate: -100}
-    end
-  end
+  def defense_step(:def, _entry, value, %{mode: :pre_renewal}), do: value
+  def defense_step(_channel, _entry, _value, _context), do: {:set, 0}
 end

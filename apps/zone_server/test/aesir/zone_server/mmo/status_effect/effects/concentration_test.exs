@@ -15,18 +15,24 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ConcentrationTest do
 
   @tag game_mode: :renewal
   test "renewal level five gains 15 percent ATK, loses 15 percent DEF, and gains 50 HIT" do
-    instance = %StatusEntry{type: :sc_concentration, val1: 5}
+    instance = %StatusEntry{type: :sc_concentration, val1: 5, val4: 15}
 
     assert Concentration.modifiers(instance, %{}) ==
-             %{atk_rate: 15, def_rate: -15, def2_rate: -15, hit: 50}
+             %{atk_rate: 15, hit: 50}
+
+    assert Concentration.defense_step(:def, instance, 101, %{mode: :renewal}) == 86
+    assert Concentration.defense_step(:def2, instance, 101, %{mode: :renewal}) == 101
   end
 
   @tag game_mode: :pre_renewal
   test "classic level five gains 25 percent ATK, loses 25 percent DEF, and gains 50 HIT" do
-    instance = %StatusEntry{type: :sc_concentration, val1: 5}
+    instance = %StatusEntry{type: :sc_concentration, val1: 5, val4: 25}
 
     assert Concentration.modifiers(instance, %{}) ==
-             %{atk_rate: 25, def_rate: -25, def2_rate: -25, hit: 50}
+             %{atk_rate: 25, hit: 50}
+
+    assert Concentration.defense_step(:def, instance, 101, %{mode: :pre_renewal}) == 76
+    assert Concentration.defense_step(:def2, instance, 101, %{mode: :pre_renewal}) == 76
   end
 
   test "applying Concentration grants Endure; expiry clears only finite Endure" do

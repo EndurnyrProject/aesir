@@ -21,6 +21,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
+  alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Mob.Stats, as: MobStats
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -390,9 +392,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
 
       opts = [base_damage: 400, skill_ratio: 200, element: :fire, skip_crit: true]
       # A Homunculus basic attack takes no attribute step (attack_attr_none).
-      baseline = if GameMode.mode() == :renewal, do: 739, else: 600
+      baseline = if GameMode.mode() == :renewal, do: 739, else: 608
       # Renewal adds Fleet's 25 to the 200 ratio (225%); classic multiplies after it.
-      boosted = if GameMode.mode() == :renewal, do: 835, else: 760
+      boosted = if GameMode.mode() == :renewal, do: 835, else: 768
 
       assert {:ok, %{damage: ^baseline, is_critical: false}} =
                DamageCalculator.calculate_damage(attacker, defender, opts)
@@ -631,6 +633,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
     end
 
     test "equipment def2_rate scales player soft DEF" do
+      stub(:rand, :uniform, fn _sides -> 1 end)
       stub(ModifierCalculator, :get_battle_modifiers, fn _, _ -> %{} end)
 
       player = build(:player_combatant, vit: 40)
@@ -639,7 +642,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
 
       assert {:ok, base_damage} = DamageCalculator.apply_defense_formula(200, player)
       assert {:ok, boosted_damage} = DamageCalculator.apply_defense_formula(200, boosted)
-      assert base_damage - boosted_damage == if(GameMode.mode() == :renewal, do: 13, else: 20)
+      assert base_damage - boosted_damage == if(GameMode.mode() == :renewal, do: 13, else: 16)
     end
 
     test "applies renewal defense formula to mob" do
@@ -880,6 +883,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
     end
   end
 
+  defp recalculated_target(mob, entries) do
+    calculated = MobStats.recalculate(mob, entries, ["Def", "Def2"])
+    MobState.to_combatant(%{mob | calculated: calculated})
+  end
+
   describe "mob status modifier lookup key" do
     setup do
       CombatTestHelper.stub_element_coefficient(fn _, _, _, _ -> 1.0 end)
@@ -890,21 +898,22 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
     end
 
     test "sc_provoke on mob lowers effective DEF in damage calculation" do
-      mob = build(:mob_combatant, unit_id: 5003, def: 50)
+      mob = build(:mob_state, instance_id: 5003)
+      mob = %{mob | base: %{mob.base | def: 50}}
       player = build(:player_combatant, flat_atk: 100)
+      provoke = build(:status_entry, type: :sc_provoke, val3: 50)
 
-      stub(ModifierCalculator, :get_battle_modifiers, fn
-        :mob, 5003 -> %{def_bonus: -25}
-        _, _ -> %{}
-      end)
+      {:ok, result_with_provoke} =
+        DamageCalculator.calculate_damage(player, recalculated_target(mob, [provoke]),
+          base_damage: 500,
+          skip_crit: true
+        )
 
-      :rand.seed(:exsss, {1, 2, 3})
-      assert {:ok, result_with_provoke} = DamageCalculator.calculate_damage(player, mob)
-
-      stub(ModifierCalculator, :get_battle_modifiers, fn _, _ -> %{} end)
-
-      :rand.seed(:exsss, {1, 2, 3})
-      assert {:ok, result_without_provoke} = DamageCalculator.calculate_damage(player, mob)
+      {:ok, result_without_provoke} =
+        DamageCalculator.calculate_damage(player, recalculated_target(mob, []),
+          base_damage: 500,
+          skip_crit: true
+        )
 
       assert result_with_provoke.damage > result_without_provoke.damage
     end
@@ -1274,7 +1283,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
              end)
     end
 
-    test "max weapon damage retains hand-local overrefine and the final minimum-one floor" do
+    test "max weapon damage retains hand-local overrefine and the mode-specific zero result" do
       maximized =
         player_with_weapon(100)
         |> put_in([Access.key(:combat_stats), Access.key(:max_weapon_damage)], true)
@@ -1286,7 +1295,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
       zero = put_in(player_with_weapon(0).combat_stats.max_weapon_damage, true)
       assert DamageCalculator.calculate_base_attack(zero) == {:ok, 0}
 
-      assert {:ok, %{damage: 1}} =
+      expected = mode_value(1, 0)
+
+      assert {:ok, %{damage: ^expected}} =
                DamageCalculator.calculate_damage(
                  zero,
                  build(:mob_combatant, def: 0),
@@ -1573,22 +1584,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
       assert damage == mode_value(275, 311)
     end
 
-    test "def_rate lowers the defender's hard DEF and raises damage" do
-      # Freeze's def_rate: -50 halves eDEF, so damage through the renewal formula rises.
+    test "Freeze halves the defender's hard DEF and raises damage" do
       attacker = build(:player_combatant)
-      defender = build(:mob_combatant, unit_id: 2001, def: 100)
+      mob = build(:mob_state, instance_id: 2001)
+      mob = %{mob | base: %{mob.base | def: 100}}
+      freeze = build(:status_entry, type: :sc_freeze)
+      opts = [base_damage: 500, skip_crit: true]
 
-      stub(ModifierCalculator, :get_battle_modifiers, fn _, _ -> %{} end)
-      :rand.seed(:exsss, {1, 2, 3})
-      {:ok, base} = DamageCalculator.calculate_damage(attacker, defender, skip_crit: true)
+      {:ok, base} =
+        DamageCalculator.calculate_damage(attacker, recalculated_target(mob, []), opts)
 
-      stub(ModifierCalculator, :get_battle_modifiers, fn
-        :mob, 2001 -> %{def_rate: -50}
-        _, _ -> %{}
-      end)
-
-      :rand.seed(:exsss, {1, 2, 3})
-      {:ok, reduced_def} = DamageCalculator.calculate_damage(attacker, defender, skip_crit: true)
+      {:ok, reduced_def} =
+        DamageCalculator.calculate_damage(attacker, recalculated_target(mob, [freeze]), opts)
 
       assert reduced_def.damage > base.damage
     end
@@ -1893,16 +1900,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
 
     test "100% ignore-def drops the defender's hard DEF contribution to nothing" do
       brute_defender = build(:mob_combatant, race: :brute, def: 100)
-      no_def_defender = build(:mob_combatant, race: :brute, def: 0)
 
       attacker = build(:player_combatant, equip_modifiers: %{{:ignore_def_race, :brute} => 100})
 
       {:ok, fully_ignored} =
         DamageCalculator.apply_defense_formula(200, brute_defender, attacker)
 
-      {:ok, no_def_baseline} = DamageCalculator.apply_defense_formula(200, no_def_defender)
-
-      assert fully_ignored == no_def_baseline
+      assert fully_ignored == 200
     end
 
     test "0% ignore-def is bit-identical to the no-equipment baseline" do
@@ -1982,8 +1986,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
 
       defender = build(:mob_combatant, race: :brute, def: 100)
       opts = [base_damage: 1_000, skip_crit: true]
-      primary = mode_value(2_000, 1_998)
-      without_cards = mode_value(1_000, 999)
+      primary = 2_000
+      without_cards = 1_000
       secondary = mode_value(820, 1)
 
       assert {:ok, %{damage: ^primary}} =
@@ -2021,8 +2025,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
       }
 
       defender = build(:mob_combatant, race: :brute, def: 50, soft_def: 10)
-      primary = mode_value(307, 264)
-      without_cards = mode_value(172, 132)
+      primary = mode_value(317, 284)
+      without_cards = mode_value(182, 142)
       secondary = mode_value(135, 64)
 
       assert {:ok, %{damage: ^primary}} =

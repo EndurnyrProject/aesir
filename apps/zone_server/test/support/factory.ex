@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Factory do
 
   use ExMachina
 
+  alias Aesir.Commons.GameMode
   alias Aesir.TestMob
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Guild.Member
@@ -45,6 +46,7 @@ defmodule Aesir.ZoneServer.Factory do
   alias Aesir.ZoneServer.Mmo.Skill.Definition, as: SkillDefinition
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell, as: SkillUnitCell
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group, as: SkillUnitGroup
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Defense
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.WeaponTypes
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb.Castle
@@ -557,7 +559,7 @@ defmodule Aesir.ZoneServer.Factory do
 
   Besides any `Combatant` field, takes the inputs its combat stats derive from:
   `base_level`, the six base stats, the database `atk` (50) and classic `atk2`
-  (defaults to `atk`), and `def` (10) / `soft_def` (0). Status ATK and the weapon
+  (defaults to `atk`), and `def` (10) / raw `soft_def` (0, capped as a calculated stat). Status ATK and the weapon
   roll bounds are the booted mode's raw monster base (`MobState.new/6`) with no
   status modifiers; HIT (`base_level + dex + 5`), FLEE (`base_level + agi + 3`)
   and perfect dodge (`luk / 10 + 1`) are arranged values. Built through
@@ -590,7 +592,12 @@ defmodule Aesir.ZoneServer.Factory do
             atk_min: min(atk_min, atk_max),
             atk_max: atk_max,
             def: inputs.def,
-            soft_def: inputs.soft_def,
+            soft_def:
+              Defense.calculate(:def2, inputs.soft_def, %{}, %{
+                unit_type: :mob,
+                mode: GameMode.mode(),
+                vit: inputs.vit
+              }),
             hit: inputs.base_level + inputs.dex + 5,
             flee: inputs.base_level + inputs.agi + 3,
             perfect_dodge: trunc(inputs.luk / 10) + 1

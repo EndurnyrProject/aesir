@@ -9,6 +9,9 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.Defense.Renewal do
   alias Aesir.ZoneServer.Mmo.Mechanics.Defense
 
   @impl true
+  def vit_def(def2, _unit_type, _eska?, _roll), do: def2
+
+  @impl true
   @spec apply_def(number(), Defense.physical_context()) :: number()
   def apply_def(damage, %{hard_def: hard_def, soft_def: soft_def}) do
     effective_hard_def = if hard_def == -400, do: -399, else: hard_def

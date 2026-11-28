@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Modifiers do
     field :status_effects, map(), default: %{}
     field :job_bonuses, map(), default: %{}
     field :passive, map(), default: %{}
+    field :defense_statuses, map(), default: %{}
     field :statuses_active?, boolean(), default: false
   end
 end

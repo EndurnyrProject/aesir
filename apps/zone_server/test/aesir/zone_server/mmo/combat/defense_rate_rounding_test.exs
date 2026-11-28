@@ -1,49 +1,30 @@
 defmodule Aesir.ZoneServer.Mmo.Combat.DefenseRateRoundingTest do
-  @moduledoc """
-  Status rate reductions scale DEF the reference's way: `def -= def * rate / 100`
-  (`status_calc_def`), so the product truncates and an odd defense loses a point
-  fewer than the `def * (100 + rate) / 100` grouping would.
-
-  Provoke (`val3`), Fling (`val2`/`val3`), Freeze, Concentration and Signum
-  Crucis all ride this channel.
-  """
-
   use ExUnit.Case, async: true
-
-  import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.Mmo.Combat.DamageInputs
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Modifiers
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
 
-  defp defense(def, soft_def, modifiers) do
-    defender = build(:mob_combatant, def: def, soft_def: soft_def)
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Defense
 
-    DamageInputs.physical_defense(
-      defender,
-      nil,
-      :apply_status_def,
-      :omit_equipment_def_ignore,
-      modifiers
-    )
+  test "stone and freeze each halve odd hard defense, rounding down" do
+    for mode <- [:pre_renewal, :renewal], status <- [:sc_stone, :sc_freeze] do
+      assert Defense.calculate(:def, 101, %{status => %{type: status}}, %{
+               unit_type: :player,
+               mode: mode,
+               vit: 1
+             }) == 50
+    end
   end
 
-  test "a quarter off 101 DEF leaves 76, not 75" do
-    assert defense(101, 101, %{def_rate: -25, def2_rate: -25}) == {76, 76}
-  end
-
-  test "a quarter on top of 101 DEF leaves 126" do
-    assert defense(101, 101, %{def_rate: 25, def2_rate: 25}) == {126, 126}
-  end
-
-  test "a full reduction still reaches zero and a bonus joins before the rate" do
-    assert defense(101, 101, %{def_rate: -100, def2_rate: -100}) == {0, 0}
-    assert defense(100, 100, %{def_bonus: 1, def_rate: -25}) == {76, 100}
-  end
-
-  test "the multiplier channel keeps its own rounding before the rate" do
-    assert defense(10, 10, %{defense_multiplier: 0.2, def_bonus: 50}) == {72, 12}
+  test "steel body and berserk set defense before later rates" do
+    entries = %{sc_steelbody: %{}, sc_incdefrate: %{val1: 25}}
+    context = %{unit_type: :player, mode: :pre_renewal, vit: 1}
+    assert Defense.calculate(:def, 101, entries, context) == 90
+    entries = Map.put(entries, :sc_berserk, %{})
+    assert Defense.calculate(:def, 101, entries, context) == 0
+    assert Defense.calculate(:def2, 101, entries, context) == 0
   end
 
   test "MDEF's rate uses the same shape" do

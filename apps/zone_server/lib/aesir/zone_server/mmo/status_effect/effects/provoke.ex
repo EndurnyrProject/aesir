@@ -26,13 +26,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Provoke do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @impl true
-  def modifiers(instance, context) do
-    %{
-      atk_rate: instance.val2,
-      def_rate: if(Map.get(context, :unit_type) == :player, do: 0, else: -instance.val3),
-      def2_rate: -instance.val3
-    }
-  end
+  def defense_step(:def, _entry, value, %{unit_type: :player}), do: value
+  def defense_step(_channel, entry, value, _context), do: value - div(value * entry.val3, 100)
+
+  @impl true
+  def modifiers(instance, _context), do: %{atk_rate: instance.val2}
 
   @impl true
   def on_apply(_target, instance, context) do

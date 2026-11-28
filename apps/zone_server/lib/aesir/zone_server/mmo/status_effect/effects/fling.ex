@@ -14,7 +14,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Fling do
     calc_flags: [:def, :def2]
 
   @impl true
-  def modifiers(instance, _context), do: %{def_rate: -instance.val2, def2_rate: -instance.val3}
+  def defense_step(:def, entry, value, _context), do: value - div(value * entry.val2, 100)
+  def defense_step(:def2, entry, value, _context), do: value - div(value * entry.val3, 100)
 
   @impl true
   def on_apply(_target, instance, %{loaded: true}), do: {:ok, instance}

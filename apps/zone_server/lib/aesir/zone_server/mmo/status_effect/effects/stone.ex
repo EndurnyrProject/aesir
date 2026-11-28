@@ -61,8 +61,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Stone do
   @interval_ms 5_000
 
   @impl true
+  def defense_step(:def, _entry, value, _context), do: div(value, 2)
+  def defense_step(_channel, _entry, value, _context), do: value
+
+  @impl true
   def modifiers(_instance, _context),
-    do: %{element_override: {:earth, 1}, def_rate: -50, mdef_rate: 25}
+    do: %{element_override: {:earth, 1}, mdef_rate: 25}
 
   @impl true
   def resolve_duration(instance, duration) do

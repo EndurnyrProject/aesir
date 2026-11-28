@@ -44,12 +44,18 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AngelusTest do
     @tag game_mode: :renewal
     test "renewal adds soft defense off half the recipient's VIT and flat max HP" do
       # 60 / 2 * 50 / 100 = 15 soft defense; 50 * 10 = 500 max HP.
-      assert Angelus.modifiers(@instance, context()) == %{vit_bonus: 15, max_hp: 500}
+      assert Angelus.modifiers(@instance, context()) == %{max_hp: 500}
+
+      assert Angelus.defense_step(:def2, @instance, 101, %{
+               mode: :renewal,
+               vit: context().target.total_stats.vit
+             }) == 116
     end
 
     @tag game_mode: :pre_renewal
     test "pre-renewal raises existing soft defense by a percentage and adds no max HP" do
-      assert Angelus.modifiers(@instance, context()) == %{def2_rate: 50}
+      assert Angelus.modifiers(@instance, context()) == %{}
+      assert Angelus.defense_step(:def2, @instance, 101, %{mode: :pre_renewal}) == 151
     end
   end
 end

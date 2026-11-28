@@ -136,10 +136,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.OverlapTest do
     test "stacked breaks add their penalties" do
       wounds = Jointbeat.flag(:ankle) + Jointbeat.flag(:knee) + Jointbeat.flag(:waist)
 
+      assert Jointbeat.defense_step(:def2, %StatusEntry{val2: wounds}, 101, %{}) == 76
+
       assert Jointbeat.modifiers(%StatusEntry{val2: wounds}, %{}) == %{
                movement_speed: 80,
                aspd_rate: -10,
-               def2_rate: -25,
                atk_rate: -25
              }
     end

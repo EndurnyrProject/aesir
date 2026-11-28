@@ -507,7 +507,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses do
   end
 
   @doc """
-  Percent of the defender's hard DEF ignored by the attacker's equipment,
+  Percent of the defender's hard and soft DEF ignored by the attacker's equipment,
   capped at 100. Sums the by-race (`bIgnoreDefRace`/`bIgnoreDefRaceRate`) and
   by-class (`bIgnoreDefClass`/`bIgnoreDefClassRate`) contributions against the
   defender's race and class.

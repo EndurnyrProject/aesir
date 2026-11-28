@@ -29,15 +29,14 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Angelus do
   alias Aesir.Commons.GameMode
 
   @impl true
-  def modifiers(instance, context) do
-    case GameMode.mode() do
-      :renewal ->
-        vit = context.target.total_stats.vit
+  def defense_step(:def2, entry, value, %{mode: :renewal, vit: vit}),
+    do: value + div(div(vit, 2) * entry.val2, 100)
 
-        %{vit_bonus: div(div(vit, 2) * instance.val2, 100), max_hp: 50 * instance.val1}
+  def defense_step(:def2, entry, value, _context), do: value + div(value * entry.val2, 100)
+  def defense_step(_channel, _entry, value, _context), do: value
 
-      :pre_renewal ->
-        %{def2_rate: instance.val2}
-    end
+  @impl true
+  def modifiers(instance, _context) do
+    if GameMode.mode() == :renewal, do: %{max_hp: 50 * instance.val1}, else: %{}
   end
 end

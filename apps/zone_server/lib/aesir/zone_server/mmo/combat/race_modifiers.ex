@@ -62,11 +62,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.RaceModifiers do
   """
   @spec divine_protection_def(Combatant.t(), Combatant.t()) :: non_neg_integer()
   def divine_protection_def(
-        %{divine_protection_level: level, progression: %{base_level: base_level}},
-        attacker
+        %{
+          unit_type: :player,
+          divine_protection_level: level,
+          progression: %{base_level: base_level}
+        },
+        %{unit_type: :mob} = attacker
       )
       when level > 0 do
-    if bane_target?(attacker), do: trunc((base_level / 25.0 + 3.0) * level + 0.5), else: 0
+    if undead_or_demon?(attacker), do: trunc((base_level / 25.0 + 3.0) * level + 0.5), else: 0
   end
 
   def divine_protection_def(_defender, _attacker), do: 0

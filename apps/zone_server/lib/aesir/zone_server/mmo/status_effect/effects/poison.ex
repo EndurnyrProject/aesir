@@ -24,12 +24,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Poison do
   alias Aesir.ZoneServer.Mmo.StatusStorage
 
   @impl true
+  def defense_step(:def, _entry, value, %{unit_type: :player}), do: value
+  def defense_step(_channel, _entry, value, _context), do: div(value * 75, 100)
+
+  @impl true
   def modifiers(_instance, %{unit_type: unit_type, target_id: target_id}) do
-    if slow_poison?(unit_type, target_id) do
-      %{def2_rate: -25}
-    else
-      %{def2_rate: -25, no_regen: true}
-    end
+    if slow_poison?(unit_type, target_id), do: %{}, else: %{no_regen: true}
   end
 
   @impl true

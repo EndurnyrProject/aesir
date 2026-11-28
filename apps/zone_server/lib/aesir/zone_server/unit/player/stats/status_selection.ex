@@ -98,16 +98,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.StatusSelection do
   def project(_previous, calculated, %{full?: true}), do: calculated
 
   def project(previous, calculated, selection) do
-    modifiers = %{
-      previous.modifiers
-      | status_effects:
+    modifiers =
+      Map.merge(previous.modifiers, %{
+        status_effects:
           project_primary_modifiers(
             previous.modifiers.status_effects,
             calculated.modifiers.status_effects,
             selection.primary
           ),
+        defense_statuses: calculated.modifiers.defense_statuses,
         statuses_active?: calculated.modifiers.statuses_active?
-    }
+      })
 
     %{
       previous

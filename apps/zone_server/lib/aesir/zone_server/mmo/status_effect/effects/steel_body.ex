@@ -23,6 +23,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SteelBody do
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Formulas
 
   @impl true
+  def defense_step(:def, _entry, _value, %{mode: :pre_renewal}), do: {:set, 90}
+  def defense_step(_channel, _entry, value, _context), do: value
+
+  @impl true
   def modifiers(_instance, _context) do
     shared = %{
       walk_speed_override: Formulas.mental_strength_walk_speed(),

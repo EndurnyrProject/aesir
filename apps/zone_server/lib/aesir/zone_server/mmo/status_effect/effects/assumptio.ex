@@ -34,6 +34,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Assumptio do
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
   @impl true
+  def defense_step(:def, entry, value, %{unit_type: :mob, mode: :renewal}),
+    do: value + 50 * entry.val1
+
+  def defense_step(_channel, _entry, value, _context), do: value
+
+  @impl true
   def modifiers(instance, _context) do
     case GameMode.mode() do
       :renewal -> %{def: 50 * instance.val1}

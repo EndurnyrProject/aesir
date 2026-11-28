@@ -85,7 +85,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttackTest do
       |> Map.merge(%{patk: 100, equipment_atk_rate: 50})
 
     assert renewal(parts(), context) == 677
-    assert classic(parts(), context) == 308
+    assert classic(parts(), context) == 310
   end
 
   test "Renewal EDP scales cardfixed weapon and equipment, not status mastery or percent ATK" do
@@ -172,10 +172,10 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttackTest do
     # Renewal: status 40 and mastery 7 take only the 25% rate (50, 8); weapon
     # 103 and equipment 19 take the card (154, 28) then the rate (192, 35);
     # 277 + 8, then the long rate: 342. Classic: 142 at 125% is 177, the
-    # minimum soft DEF leaves 176, refine 10 and mastery 7 make 193, then the
-    # card and the range rate as one product: 347.
+    # zero rolled soft DEF leaves 177, refine 10 and mastery 7 make 194, then the
+    # card and the range rate as one product: 349.
     assert renewal(parts(), context) == 342
-    assert classic(parts(), %{context | attacker_cards: [50, 20]}) == 347
+    assert classic(parts(), %{context | attacker_cards: [50, 20]}) == 349
   end
 
   test "the ATK percent starts the renewal skill ratio and multiplies the classic one after it" do
@@ -184,14 +184,14 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttackTest do
       |> Map.merge(%{skill_ratio: 200, status_skill_ratio: 50, atk_rate: 25})
 
     # Renewal: 165 at (200 + 50 + 25)% = 453. Classic: 138 at 250% = 345, then
-    # at 125% = 431, the minimum soft DEF leaves 430, refine 10 and mastery 7.
+    # at 125% = 431, zero rolled soft DEF leaves 431, refine 10 and mastery 7.
     assert renewal(parts(), context) == 453
-    assert classic(parts(), context) == 447
+    assert classic(parts(), context) == 448
 
     # Without the status adds the classic percent is the same product; renewal
     # loses the 50 ratio points.
     assert renewal(parts(), Map.delete(context, :status_skill_ratio)) == 371
-    assert classic(parts(), Map.delete(context, :status_skill_ratio)) == 361
+    assert classic(parts(), Map.delete(context, :status_skill_ratio)) == 362
   end
 
   test "simple defense subtracts both DEF buckets and does not apply Renewal Res" do
@@ -234,7 +234,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttackTest do
       Map.put(neutral_context(), :defender_cards, %{weapon: [0], status: [0]})
 
     assert renewal(penalized, context) == 135
-    assert classic(penalized, context) == 124
+    assert classic(penalized, context) == 125
   end
 
   test "non-critical rate adds its truncated share before the ratio, signed only in Renewal" do

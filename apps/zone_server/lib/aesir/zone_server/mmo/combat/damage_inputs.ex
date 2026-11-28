@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
   alias Aesir.ZoneServer.Mmo.Mechanics.MagicDamage
   alias Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Defense
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.WeaponTypes
@@ -280,25 +281,20 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
   """
   @spec status_window_defense(PlayerStats.t()) :: {integer(), integer()}
   def status_window_defense(%PlayerStats{} = stats) do
-    modifiers = stats.modifiers.status_effects
+    defender = %{
+      unit_type: :player,
+      combat_stats: stats.combat_stats,
+      equip_modifiers: stats.modifiers.equipment
+    }
 
-    case Map.get(modifiers, :def_set) do
-      nil ->
-        defender = %{
-          unit_type: :player,
-          combat_stats: stats.combat_stats,
-          equip_modifiers: stats.modifiers.equipment
-        }
+    entries = stats.modifiers.defense_statuses
 
-        apply_status_effect_defense_modifiers(
-          stats.combat_stats.def,
-          calculate_soft_defense(defender),
-          modifiers
-        )
+    vit =
+      if Map.has_key?(entries, :sc_angelus),
+        do: PlayerStats.get_effective_stat(stats, :vit),
+        else: 0
 
-      value ->
-        {value, value}
-    end
+    folded_defense(defender, entries, vit)
   end
 
   @doc """
@@ -315,53 +311,62 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
     end
   end
 
-  @doc "Resolves physical DEF using the existing status and equipment omission modes."
-  @spec physical_defense(Combatant.t(), Combatant.t() | nil, atom(), atom(), map()) ::
-          {integer(), integer()}
-  def physical_defense(defender, attacker, status_def_mode, def_ignore_mode, modifiers) do
-    {unit_type, unit_id} = get_unit_type_and_id(defender)
+  @doc "Returns status-adjusted physical DEF before attack-specific ignore, variance or passives."
+  @spec status_defense(Combatant.t()) :: {integer(), integer()}
+  def status_defense(%{unit_type: type} = defender) when type in [:mob, :skill_unit],
+    do: {defender.combat_stats.def, defender.combat_stats.soft_def}
 
-    case StatusStorage.get_status(unit_type, unit_id, :sc_defset) do
-      %{val1: value} when is_integer(value) ->
-        hard_def = ignore_hard_def(value, attacker, defender, def_ignore_mode)
-        soft_def = if status_def_mode == :ignore_status_def, do: 0, else: value
-        {hard_def, soft_def}
+  def status_defense(defender) do
+    entries =
+      defender.unit_type |> StatusStorage.get_unit_statuses(defender.unit_id) |> Defense.index()
 
-      _missing ->
-        ordinary_defense_values(
-          defender,
-          attacker,
-          status_def_mode,
-          def_ignore_mode,
-          modifiers
-        )
-    end
+    vit = if Map.has_key?(entries, :sc_angelus), do: effective_stat(defender, :vit), else: 0
+    folded_defense(defender, entries, vit)
   end
 
-  defp ordinary_defense_values(
-         defender,
-         attacker,
-         status_def_mode,
-         def_ignore_mode,
-         modifiers
-       ) do
-    hard_def = ignore_hard_def(defender.combat_stats.def, attacker, defender, def_ignore_mode)
+  defp folded_defense(defender, entries, vit) do
+    context = %{unit_type: defender.unit_type, mode: GameMode.mode(), vit: vit}
 
-    soft_def =
-      if status_def_mode == :ignore_status_def do
-        0
-      else
-        calculate_soft_defense(defender) + divine_protection_bonus(attacker, defender)
-      end
+    {folded_hard_defense(defender.combat_stats, entries, context),
+     Defense.calculate(:def2, calculate_soft_defense(defender), entries, context)}
+  end
 
-    {modified_hard_def, modified_soft_def} =
-      apply_status_effect_defense_modifiers(hard_def, soft_def, modifiers)
+  defp folded_hard_defense(combat_stats, entries, %{unit_type: :homunculus} = context) do
+    share = combat_stats.def_vit_share
+    value = Defense.calculate(:def, combat_stats.def - share, entries, context) + share
 
-    if status_def_mode == :ignore_status_def do
-      {modified_hard_def, 0}
-    else
-      {modified_hard_def, modified_soft_def}
-    end
+    # The VIT addition writes to the signed DEF field without another cap.
+    bits = if context.mode == :pre_renewal, do: 8, else: 16
+    <<stored::signed-size(^bits)>> = <<value::size(bits)>>
+    stored
+  end
+
+  defp folded_hard_defense(combat_stats, entries, context),
+    do: Defense.calculate(:def, combat_stats.def, entries, context)
+
+  @doc "Prepares physical DEF for one hit: equipment ignore, soft defense variance, then passives."
+  @spec physical_defense(Combatant.t(), Combatant.t() | nil, atom(), atom()) ::
+          {integer(), integer()}
+  def physical_defense(defender, attacker, status_def_mode, def_ignore_mode) do
+    {hard, soft} = status_defense(defender)
+
+    rate =
+      if attacker && def_ignore_mode == :apply_equipment_def_ignore,
+        do: EquipmentBonuses.ignore_def_rate(attacker, defender),
+        else: 0
+
+    soft = soft - div(soft * rate, 100)
+    soft = if defender.unit_type == :player, do: max(soft, 1), else: soft
+    soft = if status_def_mode == :ignore_status_def, do: 0, else: soft
+
+    eska? =
+      GameMode.mode() == :pre_renewal and defender.unit_type != :player and
+        StatusStorage.has_status?(defender.unit_type, defender.unit_id, :sc_ska)
+
+    vit_def = Mechanics.defense().vit_def(soft, defender.unit_type, eska?, &:rand.uniform/1)
+
+    {hard - div(hard * rate, 100),
+     vit_def + RaceModifiers.divine_protection_def(defender, attacker)}
   end
 
   defp calculate_soft_defense(%{unit_type: :player} = defender) do
@@ -378,59 +383,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
     div(soft_def * rate, 100)
   end
 
-  defp calculate_soft_defense(%{unit_type: :homunculus} = defender) do
-    defender.combat_stats.soft_def
-  end
-
-  defp calculate_soft_defense(%{unit_type: :mob} = defender) do
-    defender.combat_stats.soft_def
-  end
-
-  defp calculate_soft_defense(%{unit_type: :skill_unit} = defender) do
-    defender.combat_stats.soft_def
-  end
-
-  defp ignore_hard_def(hard_def, _attacker, _defender, :omit_equipment_def_ignore),
-    do: hard_def
-
-  defp ignore_hard_def(hard_def, nil, _defender, :apply_equipment_def_ignore), do: hard_def
-
-  defp ignore_hard_def(hard_def, attacker, defender, :apply_equipment_def_ignore) do
-    rate = EquipmentBonuses.ignore_def_rate(attacker, defender)
-    div(hard_def * (100 - rate), 100)
-  end
-
-  defp divine_protection_bonus(nil, _defender), do: 0
-
-  defp divine_protection_bonus(attacker, defender) do
-    RaceModifiers.divine_protection_def(defender, attacker)
-  end
-
-  defp apply_status_effect_defense_modifiers(hard_def, soft_def, modifiers) do
-    hard_def_bonus = Map.get(modifiers, :def_bonus, 0)
-    soft_def_bonus = Map.get(modifiers, :vit_bonus, 0)
-    def_rate = Map.get(modifiers, :def_rate, 0)
-    def2_rate = Map.get(modifiers, :def2_rate, 0)
-
-    defense_multiplier = 1.0 + Map.get(modifiers, :defense_multiplier, 0.0)
-
-    {
-      rate_scaled_defense(hard_def + hard_def_bonus, defense_multiplier, def_rate),
-      rate_scaled_defense(soft_def + soft_def_bonus, defense_multiplier, def2_rate)
-    }
-  end
-
-  # The reference applies a defense rate as `def -= def * rate / 100`
-  # (`status_calc_def`: Provoke, Fling, Signum Crucis), i.e. the signed rate
-  # scales the already-modified defense and the division truncates toward zero,
-  # so a 25% cut off 101 DEF leaves 76, not 75.
-  defp rate_scaled_defense(defense, multiplier, rate) when rate == 0,
-    do: trunc(defense * multiplier)
-
-  defp rate_scaled_defense(defense, multiplier, rate) do
-    scaled = trunc(defense * multiplier)
-    scaled + div(scaled * rate, 100)
-  end
+  defp calculate_soft_defense(defender), do: defender.combat_stats.soft_def
 
   @doc """
   Captures magic channels using status maps already read by the caller.
@@ -567,7 +520,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
 
   defp ordinary_mdef_values(combat_stats, modifiers) do
     mdef_rate = Map.get(modifiers, :mdef_rate, 0)
-    {rate_scaled_defense(combat_stats.mdef, 1.0, mdef_rate), combat_stats.soft_mdef}
+    {combat_stats.mdef + div(combat_stats.mdef * mdef_rate, 100), combat_stats.soft_mdef}
   end
 
   defp equipment_rates(
@@ -606,9 +559,4 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
     do: {type, id}
 
   defp magic_unit_ref(%{unit_id: id}), do: {:unknown, id}
-
-  defp get_unit_type_and_id(%{unit_type: type, unit_id: id})
-       when type in [:player, :mob, :homunculus], do: {type, id}
-
-  defp get_unit_type_and_id(%{unit_id: id}), do: {:unknown, id}
 end

@@ -67,19 +67,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SelfprovokeParityTest do
     assert held.val3 == 10
     modifiers = Interpreter.get_all_modifiers(:player, player.character_id)
     assert Map.get(modifiers, :hit, 0) == 0
-    assert Map.get(modifiers, :def_rate, 0) == 0
 
     defender = PlayerState.to_combatant(player)
     defender = %{defender | combat_stats: %{defender.combat_stats | def: 100, soft_def: 100}}
 
-    assert {100, 90} =
-             DamageInputs.physical_defense(
-               defender,
-               nil,
-               :normal,
-               :omit_equipment_def_ignore,
-               modifiers
-             )
+    assert DamageInputs.status_defense(defender) == {100, 90}
   end
 
   test "self provoke applies through status defense without the enemy chance roll", %{
@@ -236,6 +228,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SelfprovokeParityTest do
              Provoke.on_apply({:player, player.character_id}, instance, %{loaded: false})
 
     assert {initialized.val2, initialized.val3} == {0, 100}
-    assert Provoke.modifiers(initialized, %{unit_type: :mob}).def_rate == -100
+    assert Provoke.defense_step(:def, initialized, 101, %{unit_type: :mob}) == 0
   end
 end

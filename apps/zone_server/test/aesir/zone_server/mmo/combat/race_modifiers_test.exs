@@ -1,6 +1,8 @@
 defmodule Aesir.ZoneServer.Mmo.Combat.RaceModifiersTest do
   use ExUnit.Case, async: true
 
+  import Aesir.ZoneServer.Factory
+
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
 
@@ -93,61 +95,82 @@ defmodule Aesir.ZoneServer.Mmo.Combat.RaceModifiersTest do
 
   describe "divine_protection_def/2" do
     test "adds (base_level/25 + 3) * level + 0.5 soft-DEF vs undead and demon attackers" do
-      defender = %{divine_protection_level: 5, progression: %{base_level: 50}}
+      defender = build(:player_combatant, divine_protection_level: 5, base_level: 50)
       # (50/25 + 3) * 5 + 0.5 = 5 * 5 + 0.5 = 25.5 -> 25
-      assert RaceModifiers.divine_protection_def(defender, %{element: {:undead, 1}}) == 25
-      assert RaceModifiers.divine_protection_def(defender, %{race: :demon}) == 25
+      assert RaceModifiers.divine_protection_def(
+               defender,
+               build(:mob_combatant, element: {:undead, 1})
+             ) == 25
+
+      assert RaceModifiers.divine_protection_def(defender, build(:mob_combatant, race: :demon)) ==
+               25
     end
 
     test "an undead race without an undead element does not count" do
-      defender = %{divine_protection_level: 5, progression: %{base_level: 50}}
-      attacker = %{race: :undead, element: {:ghost, 1}}
+      defender = build(:player_combatant, divine_protection_level: 5, base_level: 50)
+      attacker = build(:mob_combatant, race: :undead, element: {:ghost, 1})
 
       assert RaceModifiers.divine_protection_def(defender, attacker) == 0
     end
 
     test "never applies against a player attacker" do
-      defender = %{divine_protection_level: 5, progression: %{base_level: 50}}
-      attacker = %{race: :demon, element: {:undead, 1}, unit_type: :player}
+      defender = build(:player_combatant, divine_protection_level: 5, base_level: 50)
+      attacker = build(:player_combatant, race: :demon, element: {:undead, 1})
 
       assert RaceModifiers.divine_protection_def(defender, attacker) == 0
     end
 
     test "counts an attacker whose defense element is undead, whatever its race" do
-      defender = %{divine_protection_level: 5, progression: %{base_level: 50}}
+      defender = build(:player_combatant, divine_protection_level: 5, base_level: 50)
 
-      assert RaceModifiers.divine_protection_def(defender, %{
-               race: :demi_human,
-               element: {:undead, 1}
-             }) == 25
+      assert RaceModifiers.divine_protection_def(
+               defender,
+               build(:mob_combatant,
+                 race: :demi_human,
+                 element: {:undead, 1}
+               )
+             ) == 25
     end
 
     test "is zero vs non-undead/demon attackers" do
-      defender = %{divine_protection_level: 5, progression: %{base_level: 50}}
-      assert RaceModifiers.divine_protection_def(defender, %{race: :brute}) == 0
+      defender = build(:player_combatant, divine_protection_level: 5, base_level: 50)
 
-      assert RaceModifiers.divine_protection_def(defender, %{
-               race: :demi_human,
-               element: {:fire, 1}
-             }) == 0
+      assert RaceModifiers.divine_protection_def(defender, build(:mob_combatant, race: :brute)) ==
+               0
+
+      assert RaceModifiers.divine_protection_def(
+               defender,
+               build(:mob_combatant,
+                 race: :demi_human,
+                 element: {:fire, 1}
+               )
+             ) == 0
     end
 
     test "is zero when the defender has no Divine Protection level" do
-      defender = %{divine_protection_level: 0, progression: %{base_level: 50}}
-      assert RaceModifiers.divine_protection_def(defender, %{element: {:undead, 1}}) == 0
+      defender = build(:player_combatant, divine_protection_level: 0, base_level: 50)
+
+      assert RaceModifiers.divine_protection_def(
+               defender,
+               build(:mob_combatant, element: {:undead, 1})
+             ) == 0
     end
 
     test "truncates with the +0.5 round (level 10, base 75 -> 60)" do
-      defender = %{divine_protection_level: 10, progression: %{base_level: 75}}
+      defender = build(:player_combatant, divine_protection_level: 10, base_level: 75)
       # (75/25 + 3) * 10 + 0.5 = 6 * 10 + 0.5 = 60.5 -> 60
-      assert RaceModifiers.divine_protection_def(defender, %{race: :demon}) == 60
+      assert RaceModifiers.divine_protection_def(defender, build(:mob_combatant, race: :demon)) ==
+               60
     end
 
     test "uses float division across the whole expression, not a floored base_level/25" do
-      defender = %{divine_protection_level: 5, progression: %{base_level: 60}}
+      defender = build(:player_combatant, divine_protection_level: 5, base_level: 60)
       # trunc((60/25.0 + 3.0) * 5 + 0.5) = trunc(5.4 * 5 + 0.5) = trunc(27.5) = 27
       # a floored base_level/25 would give (2 + 3) * 5 + 0.5 = 25.5 -> 25
-      assert RaceModifiers.divine_protection_def(defender, %{element: :undead}) == 27
+      assert RaceModifiers.divine_protection_def(
+               defender,
+               build(:mob_combatant, element: :undead)
+             ) == 27
     end
   end
 

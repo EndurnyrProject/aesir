@@ -38,6 +38,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DrumBattle do
   alias Aesir.Commons.GameMode
 
   @impl true
+  def defense_step(:def, entry, value, %{unit_type: :mob}), do: value + entry.val3
+  def defense_step(_channel, _entry, value, _context), do: value
+
+  @impl true
   def on_apply(_target, instance, %{loaded: false}) do
     case GameMode.mode() do
       :renewal -> {:ok, %{instance | val2: 15 + 5 * instance.val1, val3: 15 * instance.val1}}

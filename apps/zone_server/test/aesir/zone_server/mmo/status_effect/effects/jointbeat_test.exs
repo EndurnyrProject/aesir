@@ -60,10 +60,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.JointbeatTest do
       ankle: %{movement_speed: 50},
       wrist: %{aspd_rate: -25},
       knee: %{movement_speed: 30, aspd_rate: -10},
-      shoulder: %{def2_rate: -50},
-      waist: %{def2_rate: -25, atk_rate: -25},
+      shoulder: %{},
+      waist: %{atk_rate: -25},
       neck: %{}
     }
+
+    assert Jointbeat.defense_step(:def2, %{val2: 0x18}, 7, %{}) == 3
 
     for {break, modifiers} <- expected do
       assert Jointbeat.modifiers(%StatusEntry{val2: Jointbeat.flag(break)}, %{}) == modifiers

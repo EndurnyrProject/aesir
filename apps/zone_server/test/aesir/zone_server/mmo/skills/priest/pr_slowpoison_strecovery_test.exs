@@ -202,12 +202,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoisonStrecoveryTest do
 
     stub(StatusStorage, :has_status?, fn :player, 2_000, :sc_slowpoison -> true end)
 
-    assert Poison.modifiers(instance, %{unit_type: :player, target_id: 2_000}) == %{
-             def2_rate: -25
-           }
+    assert Poison.modifiers(instance, %{unit_type: :player, target_id: 2_000}) == %{}
 
-    assert DeadlyPoison.modifiers(instance, %{unit_type: :player, target_id: 2_000}) == %{
-             def_rate: -25
-           }
+    assert DeadlyPoison.modifiers(instance, %{unit_type: :player, target_id: 2_000}) == %{}
   end
 end

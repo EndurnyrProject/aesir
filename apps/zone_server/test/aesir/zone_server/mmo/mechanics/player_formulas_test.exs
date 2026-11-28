@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
   alias Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulas.Renewal
   alias Aesir.ZoneServer.Mmo.Skill.Passives
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.CombatCalculations
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -166,6 +167,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
   test "physical defense consumes effective soft stats separately from equipment hard DEF" do
     stub(ModifierCalculator, :get_battle_modifiers, fn _, _ -> %{} end)
 
+    stub(:rand, :uniform, fn _sides -> 1 end)
+
     stats =
       %{
         stats_fixture()
@@ -177,7 +180,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
       |> Calculator.calculate_combat_stats()
 
     expected_soft = if GameMode.mode() == :renewal, do: 58, else: 40
-    expected_damage = if GameMode.mode() == :renewal, do: 879, else: 660
+    expected_damage = if GameMode.mode() == :renewal, do: 879, else: 668
 
     assert stats.combat_stats.def == 30
     assert Map.fetch!(stats.combat_stats, :soft_def) == expected_soft
@@ -194,15 +197,13 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
 
     boosted = %{defender | equip_modifiers: Map.put(defender.equip_modifiers, :def2_rate, 50)}
     boosted = put_in(boosted.combat_stats.res, 0)
-    expected_boosted = if GameMode.mode() == :renewal, do: 850, else: 640
+    expected_boosted = if GameMode.mode() == :renewal, do: 850, else: 652
     assert {:ok, ^expected_boosted} = DamageCalculator.apply_defense_formula(1_000, boosted)
 
-    stub(ModifierCalculator, :get_battle_modifiers, fn
-      :player, 1001 -> %{def2_rate: 20}
-      _, _ -> %{}
-    end)
+    poison = build(:status_entry, type: :sc_poison)
+    stub(StatusStorage, :get_unit_statuses, fn :player, 1001 -> [poison] end)
 
-    expected_status = if GameMode.mode() == :renewal, do: 833, else: 628
+    expected_status = if GameMode.mode() == :renewal, do: 872, else: 665
     assert {:ok, ^expected_status} = DamageCalculator.apply_defense_formula(1_000, boosted)
 
     attacker = build(:mob_combatant)
@@ -212,8 +213,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
     assert {:ok, %{damage: ^expected_ignore_status}} =
              DamageCalculator.calculate_damage_ignoring_status_def(attacker, boosted, opts)
 
-    ignore_hard = %{attacker | equip_modifiers: %{{:ignore_def_race, :all} => 100}}
-    expected_ignore_hard = if GameMode.mode() == :renewal, do: 896, else: 928
+    ignore_hard = build(:player_combatant, equip_modifiers: %{{:ignore_def_race, :all} => 100})
+    expected_ignore_hard = if GameMode.mode() == :renewal, do: 999, else: 1_000
 
     assert {:ok, ^expected_ignore_hard} =
              DamageCalculator.apply_defense_formula(1_000, boosted, ignore_hard)
@@ -223,11 +224,12 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
     stub(ModifierCalculator, :get_battle_modifiers, fn _, _ -> %{} end)
     defender = build(:player_combatant, vit: 30, agi: 4, base_level: 7)
     defender = put_in(defender.combat_stats.def, 0)
-    expected = if GameMode.mode() == :renewal, do: 981, else: 970
+    expected = if GameMode.mode() == :renewal, do: 981, else: 976
     assert {:ok, ^expected} = DamageCalculator.apply_defense_formula(1_000, defender)
 
     supplied = put_in(defender.combat_stats.soft_def, 10)
-    assert {:ok, 990} = DamageCalculator.apply_defense_formula(1_000, supplied)
+    expected_supplied = if GameMode.mode() == :renewal, do: 990, else: 992
+    assert {:ok, ^expected_supplied} = DamageCalculator.apply_defense_formula(1_000, supplied)
   end
 
   test "Renewal soft MDEF truncates after combining fractional level and stat terms" do
