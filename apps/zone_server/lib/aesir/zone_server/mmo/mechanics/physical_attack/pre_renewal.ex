@@ -5,8 +5,9 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
   A hit is split at its single post-defense attribute step, which the
   coordinator owns: `pre_element/2` runs the base, its critical or positive
   non-critical equipment bonus, the target's critical reduction on a normal
-  attack, skill ratio (with the status ratio adds), the
-  equipment skill rates, the ATK percent, defense, refine and mastery stages;
+  attack, the soft-only mode's soft DEF, skill ratio (with the status ratio
+  adds), the equipment skill rates, the ATK percent, defense, refine and
+  mastery stages;
   `post_element/2` runs the cards and final reduction. The non-critical bonus
   belongs to the weapon base only, never to the shield replacement. After
   defense the right hand keeps at least 1 damage and the left hand at least 0.
@@ -54,8 +55,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
   Calculates one classic hit up to its post-defense attribute step.
 
   The post-defense stage (refine, minimum, masteries, post-defense status ATK)
-  runs only for damage before it: a shield attack, which has no second hand
-  and takes its DEF before the ratio, that has nothing left stays at 0.
+  runs only for damage before it: a shield attack or soft-only attack that
+  has nothing left stays at 0.
   """
   @spec pre_element(PhysicalAttack.parts(), PhysicalAttack.context()) :: integer()
   def pre_element(parts, context) do
@@ -64,6 +65,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
     base =
       if is_nil(Map.get(context, :skill_id)), do: critical_defense(base, context), else: base
 
+    base = base - base_soft_def(context)
     base = if parts.source == :shield, do: defend(base, context), else: base
 
     skilled =
@@ -75,7 +77,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
       |> PhysicalAttack.add_rate(-Map.get(context, :skill_taken_rate, 0))
       |> PhysicalAttack.status_damage(context)
 
-    if parts.source == :shield and trunc(skilled) == 0 do
+    if (parts.source == :shield or Map.get(context, :defense_mode) == :soft_only) and
+         trunc(skilled) == 0 do
       0
     else
       defended = if parts.source == :shield, do: skilled, else: defend(skilled, context)
@@ -84,6 +87,11 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
         Map.get(context, :post_defense_atk, 0)
     end
   end
+
+  # The soft-only mode takes the soft DEF off the base before the skill ratio and
+  # applies no DEF afterwards.
+  defp base_soft_def(%{defense_mode: :soft_only, defense: defense}), do: defense.soft_def
+  defp base_soft_def(_context), do: 0
 
   # After its refine bonus the right hand keeps at least 1 damage, the left hand
   # only 0.

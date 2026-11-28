@@ -410,15 +410,45 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttackTest do
     }
   end
 
-  test "apply_defense/3 subtracts the ratio-scaled soft DEF for the soft-only mode" do
+  test "classic soft-only hit subtracts soft DEF from the base before the ratio" do
+    plain = %{parts() | weapon_atk: 1_000, status_atk: 0, flat_atk: 0, overrefine_atk: 0}
+    plain = %{plain | refine_atk: 0, mastery_atk: 0}
+
     context = %{
+      size_rate: 100,
       defense_mode: :soft_only,
-      defense: %{hard_def: 50, soft_def: 20},
+      defense: %{hard_def: 50, soft_def: 7, ignore_soft_def?: false},
+      skill_id: 230,
+      skill_ratio: 300,
+      status_skill_ratio: 5,
+      atk_rate: -25
+    }
+
+    # (1000 - 7) at 305% = 3028, at the 75% ATK percent = 2271; hard DEF is ignored.
+    assert PreRenewal.pre_element(plain, context) == 2_271
+    assert PhysicalAttack.apply_defense(1_000, %{defense_mode: :ignore}, nil) == 1_000
+  end
+
+  test "classic soft-only player hit stays zero when soft DEF cancels its base" do
+    hit = %{
+      parts()
+      | weapon_atk: 7,
+        status_atk: 0,
+        flat_atk: 0,
+        overrefine_atk: 0,
+        refine_atk: 0,
+        mastery_atk: 0
+    }
+
+    context = %{
+      size_rate: 100,
+      defense_mode: :soft_only,
+      defense: %{hard_def: 0, soft_def: 7, ignore_soft_def?: false},
+      skill_id: 230,
       skill_ratio: 300
     }
 
-    assert PhysicalAttack.apply_defense(1_000, context, nil) == 940
-    assert PhysicalAttack.apply_defense(1_000, %{defense_mode: :ignore}, nil) == 1_000
+    assert PreRenewal.pre_element(hit, context) == 0
   end
 
   describe "classic normal-attack base for Magnum Break" do

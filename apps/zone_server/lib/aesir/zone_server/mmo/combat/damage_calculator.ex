@@ -79,6 +79,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   """
   @type combatant :: Combatant.t()
 
+  @typedoc """
+  A physical skill's `:skill_ratio`: a percent the status ratio adds join, or
+  `{:running, fun}` transforming the whole running ratio.
+  """
+  @type skill_ratio :: integer() | {:running, (integer() -> integer())}
+
   @doc """
   Calculates physical damage using the booted ruleset.
 
@@ -118,7 +124,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   Options:
     - `:skill_ratio` - percent of base attack the skill deals (default `100`).
-      A Bash at level 10 passes `400` for 400% weapon damage.
+      A Bash at level 10 passes `400` for 400% weapon damage. `{:running, fun}`
+      instead transforms the whole running ratio: `fun` receives 100 plus the
+      status ratio adds (plus the ATK percent points in renewal) and returns the
+      ratio, so a skill that multiplies also multiplies the adds.
     - `:force_crit` - the hit is a critical. The critical is decided by the
       attack before its hit roll (it always hits), so the calculator never
       rolls one; without `:force_crit` the hit is not critical.
@@ -244,8 +253,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   @doc """
   Calculates physical skill damage subtracting only the defender's soft DEF.
 
-  Used by skills the classic ruleset declares as ignoring hard DEF while still
-  losing the VIT-based soft DEF (e.g. classic Acid Terror).
+  Used by skills the classic ruleset declares as ignoring DEF while still
+  losing the target's soft DEF (classic Acid Terror): the status soft DEF,
+  without any attacker-dependent bonus, comes off the base attack before the
+  skill ratio, so the ratio and every later rate scale the remainder.
   """
   @spec calculate_damage_soft_defense_only(combatant(), combatant(), keyword()) ::
           {:ok, damage_result()} | {:error, atom()}
@@ -449,6 +460,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
          defense_mode
        ) do
     critical? = critical_decision(opts)
+    base_soft_def = base_soft_def(defender, defense_mode)
     defense_mode = if critical? and classic?(), do: :ignore, else: defense_mode
     skill_ratio = Keyword.get(opts, :skill_ratio, 100)
     bonus_atk = Keyword.get(opts, :bonus_atk, 0)
@@ -458,6 +470,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
     with {:ok, base_atk} <- calculate_base_attack(attacker, opts),
          base_atk = classic_scalar_critical_defense(base_atk, defender, opts, critical?),
+         base_atk = base_atk - base_soft_def,
          patk_atk = apply_patk_multiplier(base_atk, attacker),
          skilled_atk = div(patk_atk * ratio, 100) + bonus_atk,
          modified_atk =
@@ -473,13 +486,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
          total_atk = modified_atk + scalar_banes(attacker, defender, classic_player?),
          total_atk = apply_res_reduction(total_atk, defender),
          {:ok, defended} <-
-           scalar_defense_stage(
-             total_atk,
-             defender,
-             attacker,
-             attack_path,
-             ratio_scaled_mode(defense_mode, skill_ratio)
-           ) do
+           scalar_defense_stage(total_atk, defender, attacker, attack_path, defense_mode) do
       hit = %{
         attacker: attacker,
         defender: defender,
@@ -511,9 +518,25 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     delta = atk_percent_delta(attacker.unit_type, skill_id, modifiers)
 
     if classic?(),
-      do: {skill_ratio + adds, 100 + delta},
-      else: {skill_ratio + adds + delta, 100}
+      do: {resolve_ratio(skill_ratio, adds), 100 + delta},
+      else: {resolve_ratio(skill_ratio, adds + delta), 100}
   end
+
+  # A running ratio transforms the whole value the status stages built from 100;
+  # a plain percent only adds to them.
+  defp resolve_ratio({:running, fun}, addends), do: fun.(100 + addends)
+  defp resolve_ratio(ratio, addends), do: ratio + addends
+
+  # The player context's ratio fields: a running ratio is resolved into
+  # `skill_ratio` with nothing left to add, keeping the classic ATK percent apart.
+  defp context_ratio({:running, fun}, adds, delta) do
+    if classic?(),
+      do: %{skill_ratio: fun.(100 + adds), status_skill_ratio: 0, atk_rate: delta},
+      else: %{skill_ratio: fun.(100 + adds + delta), status_skill_ratio: 0, atk_rate: 0}
+  end
+
+  defp context_ratio(ratio, adds, delta),
+    do: %{skill_ratio: ratio, status_skill_ratio: adds, atk_rate: delta}
 
   # The banes are a classic player's post-defense masteries; every other hit adds
   # them before DEF.
@@ -661,24 +684,31 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     }
   end
 
-  defp ratio_scaled_mode(:soft_only, skill_ratio), do: {:soft_only, skill_ratio}
-  defp ratio_scaled_mode(mode, _skill_ratio), do: mode
+  # The soft-only mode takes the target's status soft DEF off the base; no
+  # attacker-dependent bonus joins it.
+  defp base_soft_def(defender, :soft_only) do
+    {unit_type, unit_id} = get_unit_type_and_id(defender)
+    modifiers = ModifierCalculator.get_battle_modifiers(unit_type, unit_id)
+
+    {_hard_def, soft_def} =
+      DamageInputs.physical_defense(
+        defender,
+        nil,
+        :apply_status_def,
+        :omit_equipment_def_ignore,
+        modifiers
+      )
+
+    soft_def
+  end
+
+  defp base_soft_def(_defender, _defense_mode), do: 0
 
   # The modifier pipeline yields a float; every defense path truncates it on the
-  # way out, so the DEF-ignoring path must too or a float reaches the HP pools.
-  defp scalar_defense(damage, _defender, _attacker, _path, :ignore),
-    do: {:ok, trunc(damage)}
-
-  defp scalar_defense(damage, defender, attacker, _path, {:soft_only, ratio}),
-    do:
-      apply_defense_formula(
-        damage,
-        defender,
-        attacker,
-        :apply_status_def,
-        :apply_equipment_def_ignore,
-        {:soft_only, ratio}
-      )
+  # way out, so the DEF-ignoring paths must too or a float reaches the HP pools.
+  defp scalar_defense(damage, _defender, _attacker, _path, mode)
+       when mode in [:ignore, :soft_only],
+       do: {:ok, trunc(damage)}
 
   defp scalar_defense(damage, defender, attacker, _path, :ignore_status),
     do: apply_defense_formula_ignoring_status_def(damage, defender, attacker)
@@ -1312,7 +1342,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
         do: Enum.uniq([right_attack_element(attacker, attacker_modifiers, opts), element]),
         else: [element]
 
-    %{
+    opts
+    |> Keyword.get(:skill_ratio, 100)
+    |> context_ratio(
+      status_skill_ratio(attacker_modifiers, skill_id),
+      atk_percent_delta(attacker_type, skill_id, attacker_modifiers)
+    )
+    |> Map.merge(%{
       size_rate:
         if(parts.source == :shield,
           do: 100,
@@ -1325,7 +1361,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       defense_mode:
         if(defense_mode in [:simple, :ignore, :soft_only], do: defense_mode, else: :normal),
       skill_id: skill_id,
-      skill_ratio: Keyword.get(opts, :skill_ratio, 100),
       base_atk_rate: Keyword.get(opts, :base_atk_rate, 100),
       bonus_atk: Keyword.get(opts, :bonus_atk, 0),
       post_defense_atk: post_defense_atk(attacker_modifiers, skill_id),
@@ -1334,8 +1369,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       flat_bonus:
         Map.get(attacker_modifiers, :damage_bonus, 0) + Map.get(attacker_modifiers, :atk_bonus, 0),
       post_card_equip_atk: Map.get(attacker_modifiers, :post_card_equip_atk, 0),
-      atk_rate: atk_percent_delta(attacker_type, skill_id, attacker_modifiers),
-      status_skill_ratio: status_skill_ratio(attacker_modifiers, skill_id),
       damage_multiplier: Map.get(attacker_modifiers, :damage_multiplier, 0),
       equipment_atk_rate: EquipmentBonuses.percent_atk_rate(attacker, attacker_modifiers),
       katar_atk_rate: katar_atk_rate(attacker),
@@ -1357,7 +1390,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
           Map.get(attacker_modifiers, :crit_atk_rate, 0),
       non_crit_atk_rate: EquipmentBonuses.non_crit_atk_rate(attacker),
       ignore_noncrit_atk_bonus: ignore_noncrit_atk_bonus?(skill_id)
-    }
+    })
     |> Map.merge(range_rates(attacker, opts))
   end
 
@@ -1836,9 +1869,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
         :simple ->
           effective_hard_def = if modified_hard_def == -400, do: -399, else: modified_hard_def
           defense_base_damage(:simple, total_atk, effective_hard_def, modified_soft_def)
-
-        {:soft_only, ratio} ->
-          total_atk - div(modified_soft_def * ratio, 100)
       end
 
     final_damage = trunc(base_damage)

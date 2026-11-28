@@ -2,7 +2,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDesperado do
   @moduledoc """
   Desperado (GS_DESPERADO). Plants a 7x7 field centred on the caster for
   1000 ms. Every 100 ms each enemy standing on it is struck by one weapon hit
-  of `100 + 50 * (level - 1)` percent, doubled while the caster holds Fallen
+  of `100 + 50 * (level - 1)` percent on the running ratio, doubled with its
+  status adds while the caster holds Fallen
   Angel, with the chance of the cell it stands on (`cell_chance/2`). A target
   is rolled once per tick; the field lives its full duration and a hit never
   ends it.
@@ -38,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDesperado do
     duration: List.duplicate(1_000, 10)
 
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
@@ -128,14 +130,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDesperado do
 
   def cell_chance(dx, dy), do: max(28 - 4 * dx - 4 * dy, 1)
 
-  @doc "The hit's ratio in percent, doubled while the caster holds Fallen Angel."
-  @spec skill_ratio(atom(), integer(), pos_integer()) :: pos_integer()
+  @doc """
+  The hit's running ratio: the level's `50 * (level - 1)` joins the running
+  value, and the whole of it doubles while the caster holds Fallen Angel.
+  """
+  @spec skill_ratio(atom(), integer(), pos_integer()) :: DamageCalculator.skill_ratio()
   def skill_ratio(caster_type, caster_id, level) do
-    ratio = 100 + 50 * (level - 1)
+    fallen_angel? = StatusStorage.has_status?(caster_type, caster_id, :sc_fallen_angel)
 
-    if StatusStorage.has_status?(caster_type, caster_id, :sc_fallen_angel),
-      do: ratio * 2,
-      else: ratio
+    {:running,
+     fn running ->
+       ratio = running + 50 * (level - 1)
+       if fallen_angel?, do: ratio * 2, else: ratio
+     end}
   end
 
   defp hold_walk(%PlayerState{} = caster),

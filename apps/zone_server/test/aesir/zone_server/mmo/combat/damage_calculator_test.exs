@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
   alias Aesir.ZoneServer.Mmo.Combat.MagicDamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
   alias Aesir.ZoneServer.Mmo.Combat.SizeModifiers
+  alias Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDesperado
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
@@ -2729,6 +2730,110 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
             }
         }
     }
+  end
+
+  describe "running ratio" do
+    setup do
+      CombatTestHelper.stub_element_coefficient(fn _, _, _, _ -> 1.0 end)
+      stub(SizeModifiers, :get_modifier, fn _, _, _ -> 100 end)
+      stub(RaceModifiers, :player_race, fn -> :human end)
+
+      stub(StatusStorage, :has_status?, fn
+        :mob, 2002, :sc_fallen_angel -> true
+        _, _, _ -> false
+      end)
+
+      %{
+        mob: build(:mob_combatant, unit_id: 2002),
+        defender: build(:mob_combatant, unit_id: 2001, def: 0, soft_def: 0)
+      }
+    end
+
+    @tag game_mode: :renewal
+    test "renewal multiplies the ATK percent and the status adds with the skill", ctx do
+      holding(:mob, 2002, %{atk_rate: -25})
+      opts = [base_damage: 1_000, skip_crit: true]
+      tatami = [skill_id: 486, skill_ratio: {:running, &((&1 + 50) * 2)}]
+      desperado = [skill_id: 516, skill_ratio: GsDesperado.skill_ratio(:mob, 2002, 10)]
+
+      # Curse leaves a running 75: (75 + 50) * 2 = 250 and (75 + 450) * 2 = 1050.
+      assert hit_damage(ctx.mob, ctx.defender, opts ++ tatami) == 2_500
+      assert hit_damage(ctx.mob, ctx.defender, opts ++ desperado) == 10_500
+    end
+
+    @tag game_mode: :pre_renewal
+    test "classic Fallen Angel doubles a party Over Thrust with Desperado", ctx do
+      holding(:mob, 2002, %{skill_ratio: 5})
+
+      opts = [
+        base_damage: 1_000,
+        skip_crit: true,
+        skill_id: 516,
+        skill_ratio: GsDesperado.skill_ratio(:mob, 2002, 10)
+      ]
+
+      # (100 + 5 + 450) * 2 = 1110% of 1000, less the minimum soft DEF of 1.
+      assert hit_damage(ctx.mob, ctx.defender, opts) == 11_099
+    end
+
+    test "a player hit resolves the running ratio over the same adds", ctx do
+      attacker =
+        put_in(
+          player_with_weapon(100),
+          [Access.key(:combat_stats), Access.key(:max_weapon_damage)],
+          true
+        )
+
+      holding(:player, 1001, %{skill_ratio: 5, atk_rate: -25})
+      bash = [skip_crit: true, skill_id: 5]
+
+      doubled =
+        hit_damage(attacker, ctx.defender, [{:skill_ratio, {:running, &(&1 * 2)}} | bash])
+
+      # Renewal (100 + 5 - 25) * 2 = 160 is a plain 180 with the adds; classic
+      # (100 + 5) * 2 = 210 is a plain 205, and the ATK percent follows.
+      plain = hit_damage(attacker, ctx.defender, [{:skill_ratio, mode_value(180, 205)} | bash])
+
+      assert doubled == plain
+      assert doubled == mode_value(192, 156)
+    end
+
+    @tag game_mode: :pre_renewal
+    test "classic Acid Terror subtracts def2 from the base before the ratio", ctx do
+      holding(:mob, 2002, %{skill_ratio: 5, atk_rate: -25})
+      defender = build(:mob_combatant, unit_id: 2001, def: 50, soft_def: 7)
+      opts = [base_damage: 1_000, skill_ratio: 300, skip_crit: true, skill_id: 230]
+
+      # (1000 - 7) at 305% = 3028, at the 75% ATK percent = 2271; hard DEF is ignored.
+      assert {:ok, %{damage: 2_271}} =
+               DamageCalculator.calculate_damage_soft_defense_only(ctx.mob, defender, opts)
+    end
+
+    @tag game_mode: :pre_renewal
+    test "classic Acid Terror takes the target's def2 without Divine Protection", ctx do
+      demon = %{ctx.mob | race: :demon}
+      defender = build(:player_combatant, base_level: 50, vit: 7)
+      with_dp = %{defender | divine_protection_level: 5}
+      opts = [base_damage: 1_000, skill_ratio: 300, skip_crit: true, skill_id: 230]
+
+      assert {:ok, %{damage: plain}} =
+               DamageCalculator.calculate_damage_soft_defense_only(demon, defender, opts)
+
+      assert {:ok, %{damage: ^plain}} =
+               DamageCalculator.calculate_damage_soft_defense_only(demon, with_dp, opts)
+    end
+
+    defp holding(unit_type, unit_id, modifiers) do
+      stub(ModifierCalculator, :get_battle_modifiers, fn
+        ^unit_type, ^unit_id -> modifiers
+        _, _ -> %{}
+      end)
+    end
+
+    defp hit_damage(attacker, defender, opts) do
+      {:ok, %{damage: damage}} = DamageCalculator.calculate_damage(attacker, defender, opts)
+      damage
+    end
   end
 
   defp mode_value(renewal, classic),

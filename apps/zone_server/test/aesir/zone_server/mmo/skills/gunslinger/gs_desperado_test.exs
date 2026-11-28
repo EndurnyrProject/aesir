@@ -95,16 +95,22 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDesperadoTest do
   end
 
   describe "desperado_fallen_angel_test" do
-    test "Fallen Angel doubles the ratio" do
+    test "Fallen Angel doubles the running ratio" do
       stub(StatusStorage, :has_status?, fn :player, 101, :sc_fallen_angel -> true end)
-      assert GsDesperado.skill_ratio(:player, 101, 1) == 200
-      assert GsDesperado.skill_ratio(:player, 101, 10) == 1_100
+      assert {:running, level1} = GsDesperado.skill_ratio(:player, 101, 1)
+      assert {:running, level10} = GsDesperado.skill_ratio(:player, 101, 10)
+      assert level1.(100) == 200
+      assert level10.(100) == 1_100
+      assert level10.(105) == 1_110
     end
 
-    test "without Fallen Angel the base ratio applies" do
+    test "without Fallen Angel the level adds to the running ratio" do
       stub(StatusStorage, :has_status?, fn :player, 101, :sc_fallen_angel -> false end)
-      assert GsDesperado.skill_ratio(:player, 101, 1) == 100
-      assert GsDesperado.skill_ratio(:player, 101, 10) == 550
+      assert {:running, level1} = GsDesperado.skill_ratio(:player, 101, 1)
+      assert {:running, level10} = GsDesperado.skill_ratio(:player, 101, 10)
+      assert level1.(100) == 100
+      assert level10.(100) == 550
+      assert level10.(75) == 525
     end
   end
 

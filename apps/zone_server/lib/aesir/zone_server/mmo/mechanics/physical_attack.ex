@@ -176,16 +176,18 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack do
     |> add_rate(Map.get(context, :long_atk_rate, 0))
   end
 
-  @doc "Applies the selected existing DEF formula or the restricted flat-defense recipe."
+  @doc """
+  Applies the selected existing DEF formula or the restricted flat-defense recipe.
+  The soft-only mode applies none: its soft DEF already left the base.
+  """
   @spec apply_defense(number(), context(), module()) :: number()
   def apply_defense(damage, %{defense_mode: :simple, defense: defense}, _implementation) do
     damage - defense.hard_def - defense.soft_def
   end
 
-  def apply_defense(damage, %{defense_mode: :ignore}, _implementation), do: damage
-
-  def apply_defense(damage, %{defense_mode: :soft_only, defense: defense} = context, _impl),
-    do: damage - div(defense.soft_def * Map.get(context, :skill_ratio, 100), 100)
+  def apply_defense(damage, %{defense_mode: mode}, _implementation)
+      when mode in [:ignore, :soft_only],
+      do: damage
 
   def apply_defense(damage, context, implementation) do
     implementation.apply_def(damage, context.defense)

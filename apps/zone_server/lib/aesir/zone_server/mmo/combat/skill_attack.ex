@@ -477,10 +477,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   defp prepared_delivery_result(_delivery, false), do: :ok
 
   @doc """
-  Executes Acid Terror through the weapon-damage path while ignoring status DEF.
+  Executes Acid Terror through the weapon-damage path with its own defense.
 
   All ordinary skill-attack validation, hit delivery, and on-hit handling remain
-  active. Only the damage calculator's status-DEF term is omitted.
+  active. Renewal omits only the status-DEF term; classic ignores DEF and takes
+  the target's soft DEF off the base attack before the skill ratio.
   """
   @spec execute_acid_terror_attack(struct(), integer() | Ref.t(), keyword()) ::
           :ok
