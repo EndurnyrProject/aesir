@@ -4,12 +4,15 @@ defmodule Aesir.ZoneServer.Mmo.StatusInterpreterTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.ZoneServer.Factory
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.DamageInputs
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.PropertyChecker
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   defmodule BlockedSkill do
@@ -108,7 +111,14 @@ defmodule Aesir.ZoneServer.Mmo.StatusInterpreterTest do
       # Check for expected modifiers
       # Water element level 1
       assert modifiers[:element_override] == {:water, 1}
-      assert modifiers[:def_rate] == -50
+
+      assert DamageInputs.status_defense(
+               Factory.build(:player_combatant,
+                 unit_id: player_id,
+                 combat_stats: %CombatStats{def: 100, soft_def: 100}
+               )
+             ) == {50, 100}
+
       assert modifiers[:mdef_rate] == 25
     end
 
@@ -118,9 +128,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusInterpreterTest do
       status = StatusStorage.get_status(:player, player_id, :sc_poison)
       assert status != nil
 
-      # Check modifiers
-      modifiers = Interpreter.get_all_modifiers(:player, player_id)
-      assert modifiers[:def2_rate] == -25
+      assert DamageInputs.status_defense(
+               Factory.build(:player_combatant,
+                 unit_id: player_id,
+                 combat_stats: %CombatStats{def: 100, soft_def: 100}
+               )
+             ) == {100, 75}
     end
 
     test "applies curse status with stat penalties", %{player_id: player_id} do
@@ -434,7 +447,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusInterpreterTest do
 
       modifiers = Interpreter.get_all_modifiers(:player, player_id)
       assert modifiers[:no_regen] == true
-      assert modifiers[:def_rate] == -25
+
+      assert DamageInputs.status_defense(
+               Factory.build(:player_combatant,
+                 unit_id: player_id,
+                 combat_stats: %CombatStats{def: 100, soft_def: 100}
+               )
+             ) == {100, 75}
     end
   end
 end

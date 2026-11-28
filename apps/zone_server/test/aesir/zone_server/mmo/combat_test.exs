@@ -1382,6 +1382,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
       end)
 
       stub(MapFlags, :gvg?, fn map_name -> map_name == "prontera" end)
+      stub(MapFlags, :gvg2?, fn map_name -> map_name == "prontera" end)
 
       stub(UnitRegistry, :get_unit, fn
         :mob, 3001 -> {:error, :not_found}
