@@ -70,8 +70,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcShower do
       skip_crit: true,
       base_distance: definition.knockback,
       origin: {x, y},
-      native_target_types: [:mob],
       target_skill_units: true,
+      hits_ice_wall: true,
+      area_los: true,
       delivery: {:splash, nil}
     ]
 

@@ -244,6 +244,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.GroupLifecycle do
   @doc """
   Applies `amount` damage to a cell. A destroyed cell is removed and, when it
   was the group's last, the group is torn down at once.
+
+  Only a player source or no source (decay) lowers a cell's HP; a hit from any
+  other source lands on the cell and leaves it unchanged.
   """
   @spec damage_cell(non_neg_integer(), term(), term(), :damage | :decay) ::
           {:ok, Cell.t()} | {:destroyed, Cell.t()} | {:error, term()}
@@ -254,10 +257,18 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.GroupLifecycle do
   def damage_cell(cell_id, amount, nil, reason),
     do: damage_valid_cell(cell_id, amount, nil, reason)
 
-  def damage_cell(cell_id, amount, {source_type, source_id} = source, reason)
-      when source_type in [:player, :mob, :homunculus, :npc] and is_integer(source_id) and
-             source_id >= 0 do
+  def damage_cell(cell_id, amount, {:player, source_id} = source, reason)
+      when is_integer(source_id) and source_id >= 0 do
     damage_valid_cell(cell_id, amount, source, reason)
+  end
+
+  def damage_cell(cell_id, _amount, {source_type, source_id}, _reason)
+      when source_type in [:mob, :homunculus, :npc] and is_integer(source_id) and
+             source_id >= 0 do
+    case Storage.get_cell(cell_id) do
+      nil -> {:error, :not_found}
+      %Cell{} = cell -> {:ok, cell}
+    end
   end
 
   def damage_cell(_cell_id, _amount, _source, _reason), do: {:error, :invalid_source}

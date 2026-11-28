@@ -46,6 +46,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SplasherTest do
                skill_level: 10,
                skill_ratio: 1_600,
                typed_results: true,
+               shoot_range_los: true,
+               hits_ice_wall: true,
                delivery: {:splash, {:mob, 2_000}}
              ]
 

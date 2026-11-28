@@ -1,12 +1,17 @@
 defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargetsTest do
   use ExUnit.Case, async: true
   import Mimic
+  import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
 
   alias Aesir.TestMob
+  alias Aesir.ZoneServer.EtsTable
+  alias Aesir.ZoneServer.Map.GatType
+  alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.Combat.MiscDamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
+  alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -179,5 +184,81 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargetsTest do
     assert SplashTargets.select(@map_name, @center, 2, @caster_id, false,
              authorize: fn _caster, _target -> true end
            ) == [{:mob, 2001}]
+  end
+
+  describe "wall check" do
+    setup :setup_ets_tables
+
+    setup do
+      map = MapData.new("splash_wall", 40, 40) |> MapData.set_cell(11, 10, GatType.wall())
+      true = :ets.insert(EtsTable.table_for(:map_cache), {"splash_wall", map})
+      {:ok, mob_data} = Mobs.by_id(1002)
+
+      for {id, x} <- [{3001, 12}, {3002, 9}] do
+        mob =
+          build(:mob_state,
+            instance_id: id,
+            mob_data: mob_data,
+            map_name: "splash_wall",
+            x: x,
+            y: 10
+          )
+
+        :ok = UnitRegistry.register_unit(:mob, id, MobState, mob, self())
+        :ok = SpatialIndex.add_unit(:mob, id, x, 10, "splash_wall")
+      end
+
+      caster =
+        build(:player_state,
+          character_id: 4001,
+          account_id: 4001,
+          x: 10,
+          y: 10,
+          map_name: "splash_wall"
+        )
+
+      %{caster: PlayerState.to_combatant(caster)}
+    end
+
+    test "a target behind a wall from the centre is skipped only by a range search", %{
+      caster: caster
+    } do
+      walled = &SplashTargets.select("splash_wall", {10, 10}, 2, caster, false, &1)
+
+      assert walled.(shoot_range_los: true) == [{:mob, 3002}]
+      assert Enum.sort(walled.([])) == [{:mob, 3001}, {:mob, 3002}]
+    end
+
+    test "an area search checks walls from the middle of its map-clipped square", %{
+      caster: caster
+    } do
+      map =
+        MapData.new("splash_edge", 40, 40)
+        |> MapData.set_cell(1, 5, GatType.wall())
+        |> MapData.set_cell(1, 6, GatType.wall())
+
+      true = :ets.insert(EtsTable.table_for(:map_cache), {"splash_edge", map})
+      {:ok, mob_data} = Mobs.by_id(1002)
+
+      for {id, x, y} <- [{3003, 2, 5}, {3004, 1, 7}] do
+        mob =
+          build(:mob_state,
+            instance_id: id,
+            mob_data: mob_data,
+            map_name: "splash_edge",
+            x: x,
+            y: y
+          )
+
+        :ok = UnitRegistry.register_unit(:mob, id, MobState, mob, self())
+        :ok = SpatialIndex.add_unit(:mob, id, x, y, "splash_edge")
+      end
+
+      caster = %{caster | map_name: "splash_edge", position: {0, 5}}
+      edge = &SplashTargets.select("splash_edge", {0, 5}, 2, caster, false, &1)
+
+      assert Enum.sort(edge.([])) == [{:mob, 3003}, {:mob, 3004}]
+      assert edge.(area_los: true) == [{:mob, 3003}]
+    end
   end
 end

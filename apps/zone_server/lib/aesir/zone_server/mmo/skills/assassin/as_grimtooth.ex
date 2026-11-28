@@ -70,6 +70,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtooth do
           skip_crit: true,
           typed_results: true,
           target_skill_units: true,
+          shoot_range_los: true,
+          hits_ice_wall: true,
           delivery: {:splash, primary_ref(target_type, target_id)}
         )
 

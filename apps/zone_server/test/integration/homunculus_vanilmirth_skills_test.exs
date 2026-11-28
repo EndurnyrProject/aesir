@@ -528,6 +528,35 @@ defmodule Aesir.ZoneServer.Integration.HomunculusVanilmirthSkillsTest do
     Process.cancel_timer(settled.homunculus_runtime.bio_explosion_timer_ref)
   end
 
+  test "Bio Explosion strikes an Ice Wall without wearing its durability" do
+    {session, _row} = explosion_session()
+    gid = session.homunculus.world_gid
+
+    manager =
+      start_supervised!(
+        {Manager,
+         name: nil, schedule_tick: fn _, _ -> :ok end, unit_available?: fn _, _, _ -> true end}
+      )
+
+    group = explosion_group(1, :player, 1, {11, 10}, false)
+    group = put_in(group.state.cell_attrs[{11, 10}].flags, [:targetable, :icewall])
+    :ok = Manager.register(manager, group)
+    [cell] = Storage.get_cells_by_group(group.group_id)
+    test_pid = self()
+
+    stub(Manager, :damage_targetable_cell, fn pid, id, damage, source ->
+      send(test_pid, {:ice_wall_hit, id, damage, source})
+      call_original(Manager, :damage_targetable_cell, [pid, id, damage, source])
+    end)
+
+    assert {:ok, settled} = CastingHandler.begin(session, 8_016, 1, :self)
+    assert_received {:ice_wall_hit, cell_id, damage, {:homunculus, ^gid}}
+    assert cell_id == cell.cell_id
+    assert damage > 0
+    assert Storage.get_cell(cell.cell_id).hp == cell.hp
+    Process.cancel_timer(settled.homunculus_runtime.bio_explosion_timer_ref)
+  end
+
   test "Bio Explosion persistence failure leaves a hostile target and session unchanged" do
     {session, row} = explosion_session()
 

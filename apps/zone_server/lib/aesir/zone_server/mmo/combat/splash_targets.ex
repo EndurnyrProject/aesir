@@ -8,6 +8,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargets do
   """
 
   alias Aesir.ZoneServer.Map.LineOfSight
+  alias Aesir.ZoneServer.Map.MapCache
+  alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
@@ -28,7 +30,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargets do
   `hits_caster` (default `false`) is the Grand Cross exception: when `true`
   the caster is not excluded from its own selection on the caster-identity
   check alone. `target_skill_units: true` additionally admits only live,
-  targetable trap cells; all skill units remain excluded by default.
+  targetable trap cells; `hits_ice_wall: true` admits live Ice Wall cells as
+  enemies of any caster, whoever placed them. All other skill units remain
+  excluded.
+  `shoot_range_los: true` skips a target behind a wall from `{cx, cy}`, as a
+  range search does; `area_los: true` skips one behind a wall from the middle
+  of the square clipped to the map's bounds, as an area search does.
   `authorize: fun` replaces the living-enemy relation with `fun.(caster,
   target)` for a skill whose reference target set is not just the caster's
   enemies (Self Destruction); geometry, liveness and line of sight still apply.
@@ -63,7 +70,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargets do
   @doc """
   Keeps the `refs` that `select/6` would accept regardless of where they stand:
   living enemies of the caster (living targetable trap cells too with
-  `target_skill_units: true`), excluding the caster itself. Order is kept.
+  `target_skill_units: true`, and Ice Wall cells with `hits_ice_wall: true`), excluding the caster itself. Order is kept.
 
   `field: group` authorizes as `select_field/4` does instead, including its
   own caster when the field's target category permits it.
@@ -80,7 +87,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargets do
         not CombatTarget.own_caster?(target_ref, caster_ref, not is_nil(field)) and
         match?(
           {:ok, _target},
-          authorized_target(caster, target_ref, caster_ref, opts, authorized?)
+          authorized_target(caster, target_ref, caster_ref, authorized?)
         )
     end)
   end
@@ -132,37 +139,58 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargets do
     caster = resolve_splash_caster(caster)
     caster_ref = {caster.unit_type, caster.unit_id}
 
-    map_name
-    |> SpatialIndex.get_all_units_in_range(cx, cy, radius)
-    |> Enum.filter(fn target_ref ->
-      selectable_target?(target_ref, opts) and
-        not CombatTarget.own_caster?(target_ref, caster_ref, hits_caster) and
-        offensive_target?(caster, target_ref, caster_ref, {cx, cy}, opts, target_authorized?)
-    end)
+    case wall_check_origin(map_name, {cx, cy}, radius, opts) do
+      {:ok, wall_origin} ->
+        map_name
+        |> SpatialIndex.get_all_units_in_range(cx, cy, radius)
+        |> Enum.filter(fn target_ref ->
+          selectable_target?(target_ref, opts) and
+            not CombatTarget.own_caster?(target_ref, caster_ref, hits_caster) and
+            offensive_target?(caster, target_ref, caster_ref, wall_origin, target_authorized?)
+        end)
+
+      {:error, :not_found} ->
+        []
+    end
+  end
+
+  defp wall_check_origin(map_name, center, radius, opts) do
+    cond do
+      Keyword.get(opts, :area_los, false) -> area_midpoint(map_name, center, radius)
+      Keyword.get(opts, :shoot_range_los, false) -> {:ok, center}
+      true -> {:ok, nil}
+    end
+  end
+
+  defp area_midpoint(map_name, {cx, cy}, radius) do
+    with {:ok, %MapData{xs: xs, ys: ys}} <- MapCache.get(map_name) do
+      {:ok, {clipped_midpoint(cx, radius, xs), clipped_midpoint(cy, radius, ys)}}
+    end
+  end
+
+  defp clipped_midpoint(center, radius, size) do
+    low = max(center - radius, 0)
+    high = min(center + radius, size - 1)
+    low + div(high - low, 2)
   end
 
   defp selectable_target?(target_ref, opts) do
     CombatTarget.combat_unit?(target_ref) or
-      (Keyword.get(opts, :target_skill_units, false) and TrapCombatTarget.targetable?(target_ref))
+      (Keyword.get(opts, :target_skill_units, false) and TrapCombatTarget.targetable?(target_ref)) or
+      (Keyword.get(opts, :hits_ice_wall, false) and CombatTarget.ice_wall?(target_ref))
   end
 
-  defp offensive_target?(caster, target_ref, caster_ref, center, opts, target_authorized?) do
-    case authorized_target(caster, target_ref, caster_ref, opts, target_authorized?) do
-      {:ok, target} -> splash_visible?(caster.map_name, center, target.position, opts)
+  defp offensive_target?(caster, target_ref, caster_ref, wall_origin, target_authorized?) do
+    case authorized_target(caster, target_ref, caster_ref, target_authorized?) do
+      {:ok, target} -> splash_visible?(caster.map_name, wall_origin, target.position)
       :error -> false
     end
   end
 
-  defp authorized_target(
-         caster,
-         {unit_type, target_id} = target_ref,
-         caster_ref,
-         opts,
-         authorized?
-       ) do
+  defp authorized_target(caster, {unit_type, target_id} = target_ref, caster_ref, authorized?) do
     with {:ok, _pid, target_state, _target_type} <-
            TargetResolver.resolve(unit_type, target_id),
-         {:ok, target} <- splash_target_combatant(target_state, opts),
+         {:ok, target} <- splash_target_combatant(target_state),
          true <- target_living?(target_ref, target_state),
          true <- authorized?.(caster, target, target_ref, caster_ref) do
       {:ok, target}
@@ -171,19 +199,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargets do
     end
   end
 
-  defp splash_target_combatant(%SkillUnitCell{} = cell, opts) do
-    if Keyword.get(opts, :target_skill_units, false),
-      do: TrapCombatTarget.to_combatant(cell),
-      else: {:ok, CombatTarget.to_combatant(cell)}
+  defp splash_target_combatant(%SkillUnitCell{} = cell) do
+    if SkillUnitCell.flag?(cell, :icewall),
+      do: {:ok, CombatTarget.to_combatant(cell)},
+      else: TrapCombatTarget.to_combatant(cell)
   end
 
-  defp splash_target_combatant(target_state, _opts),
+  defp splash_target_combatant(target_state),
     do: {:ok, target_state.__struct__.to_combatant(target_state)}
 
-  defp splash_visible?(map_name, center, target, opts) do
-    not Keyword.get(opts, :shoot_range_los, false) or
-      LineOfSight.clear?(map_name, center, target)
-  end
+  defp splash_visible?(_map_name, nil, _target), do: true
+  defp splash_visible?(map_name, origin, target), do: LineOfSight.clear?(map_name, origin, target)
 
   defp target_living?({:skill_unit, _cell_id}, _target_state), do: true
   defp target_living?(_target_ref, target_state), do: Unit.living?(target_state)

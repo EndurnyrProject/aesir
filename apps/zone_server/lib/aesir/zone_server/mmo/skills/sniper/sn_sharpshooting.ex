@@ -78,6 +78,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnSharpshooting do
                 skill_ratio: ratio(caster, level, false),
                 critical_max_weapon: false,
                 target_skill_units: true,
+                shoot_range_los: true,
+                hits_ice_wall: true,
                 delivery: {:splash, {primary.unit_type, primary.unit_id}}
               ]
           )

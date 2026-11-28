@@ -1,16 +1,28 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnumTest do
   use ExUnit.Case, async: true
   import Mimic
+  import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.Factory
 
+  alias Aesir.Commons.Models.Character
+  alias Aesir.ZoneServer.EtsTable
+  alias Aesir.ZoneServer.Map.GatType
+  alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
+  alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Cost
+  alias Aesir.ZoneServer.Mmo.Skills.Archer.AcShower
   alias Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnum
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry, as: StatusRegistry
+  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Modifiers
+  alias Aesir.ZoneServer.Unit.SpatialIndex
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :verify_on_exit!
 
@@ -39,7 +51,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnumTest do
       assert opts[:skip_crit] == true
       assert opts[:base_distance] == 2
       assert opts[:origin] == {10, 20}
-      assert opts[:native_target_types] == [:mob]
+      refute Keyword.has_key?(opts, :native_target_types)
       send(self(), :combined_blow_requested)
       [101, 102]
     end)
@@ -143,6 +155,24 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnumTest do
     end
   end
 
+  test "a monster's level 25 blast reaches four cells at the uncapped inner ratio" do
+    {:ok, mob_data} = Mobs.by_id(1002)
+    mob = build(:mob_state, instance_id: 77, mob_data: mob_data, x: 10, y: 20)
+
+    expect(Combat, :execute_splash_attack, fn ^mob, {10, 20}, 4, opts ->
+      assert opts[:skill_ratio] == 600
+      assert opts[:hit_rate_bonus_pct] == 250
+      []
+    end)
+
+    expect(StatusInterpreter, :apply_status, fn :mob, 77, _status, params ->
+      assert params[:duration] == 10_000
+      :ok
+    end)
+
+    assert {:ok, ^mob} = SmMagnum.cast(mob, {:unit, 77}, 25, definition())
+  end
+
   @tag game_mode: :renewal
   test "renewal raises the aura in its own slot, so an endow survives the cast" do
     caster = %PlayerState{character_id: 42, x: 10, y: 20}
@@ -182,5 +212,96 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnumTest do
     # The aura replaces only an earlier aura, and no endow names it.
     assert StatusRegistry.get_definition(:sc_watk_element).end_on_start == [:sc_watk_element]
     refute :sc_watk_element in StatusRegistry.get_definition(:sc_aspersio).end_on_start
+  end
+
+  describe "magnum_wall_test" do
+    setup :setup_ets_tables
+
+    setup do
+      map = MapData.new("magnum_wall", 40, 40) |> MapData.set_cell(11, 10, GatType.wall())
+      true = :ets.insert(EtsTable.table_for(:map_cache), {"magnum_wall", map})
+      {:ok, mob_data} = Mobs.by_id(1002)
+
+      for {id, x} <- [{3001, 12}, {3002, 9}] do
+        mob =
+          build(:mob_state,
+            instance_id: id,
+            mob_data: mob_data,
+            map_name: "magnum_wall",
+            x: x,
+            y: 10
+          )
+
+        :ok = UnitRegistry.register_unit(:mob, id, MobState, mob, self())
+        :ok = SpatialIndex.add_unit(:mob, id, x, 10, "magnum_wall")
+      end
+
+      caster =
+        PlayerState.new(%Character{
+          id: 4001,
+          account_id: 4001,
+          name: "Breaker",
+          last_map: "magnum_wall",
+          last_x: 10,
+          last_y: 10,
+          class: 1,
+          sex: "M",
+          base_level: 20,
+          job_level: 20,
+          hp: 100,
+          sp: 100,
+          str: 20,
+          dex: 20,
+          vit: 10,
+          agi: 10,
+          int: 10,
+          luk: 0
+        })
+
+      test_pid = self()
+      stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
+      stub(StatusInterpreter, :apply_status, fn _, _, _, _ -> :ok end)
+
+      stub(Combat, :execute_splash_attack, fn caster, center, radius, opts ->
+        struck = call_original(Combat, :execute_splash_attack, [caster, center, radius, opts])
+        send(test_pid, {:struck, Enum.sort(struck)})
+        struck
+      end)
+
+      %{caster: caster}
+    end
+
+    test "Magnum Break does not strike an enemy behind a wall from the caster", %{caster: caster} do
+      assert {:ok, _caster} = SmMagnum.cast(caster, :self, 1, definition())
+      assert_received {:struck, [3002]}
+    end
+
+    test "a monster's blast knocks back a player it hits", %{caster: caster} do
+      {:ok, mob_data} = Mobs.by_id(1002)
+
+      mob =
+        build(:mob_state,
+          instance_id: 3003,
+          mob_data: mob_data,
+          map_name: "magnum_wall",
+          x: 10,
+          y: 10
+        )
+
+      player = %{caster | character_id: 4002, y: 12}
+      :ok = UnitRegistry.register_unit(:player, 4002, PlayerState, player, self())
+      :ok = SpatialIndex.add_unit(:player, 4002, 10, 12, "magnum_wall")
+
+      assert {:ok, ^mob} = SmMagnum.cast(mob, {:unit, 3003}, 1, definition())
+      assert_received {:struck, [4002]}
+      assert_received {:"$gen_cast", {:movement, {:knockback, 10, 12, "magnum_wall", 10, 14}}}
+    end
+
+    test "Arrow Shower does not strike an enemy behind a wall from the blast centre", %{
+      caster: caster
+    } do
+      assert {:ok, _caster} = AcShower.cast(caster, {:ground, 10, 10}, 10, AcShower.definition())
+      assert_received {:struck, [3002]}
+    end
   end
 end

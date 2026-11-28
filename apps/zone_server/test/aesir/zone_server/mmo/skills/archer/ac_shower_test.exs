@@ -61,7 +61,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcShowerTest do
       assert opts[:skip_crit] == true
       assert opts[:base_distance] == 2
       assert opts[:origin] == {15, 25}
-      assert opts[:native_target_types] == [:mob]
+      refute Keyword.has_key?(opts, :native_target_types)
       assert opts[:target_skill_units]
       [101, 102]
     end)
@@ -82,7 +82,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcShowerTest do
       assert opts[:skip_crit] == true
       assert opts[:base_distance] == 2
       assert opts[:origin] == {15, 25}
-      assert opts[:native_target_types] == [:mob]
+      refute Keyword.has_key?(opts, :native_target_types)
       [101, 102]
     end)
 

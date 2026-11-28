@@ -1647,7 +1647,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     do: {unit_type, unit_id}
 
   defp damage_source(%{unit_type: unit_type, unit_id: unit_id}, target_type)
-       when unit_type == :homunculus or target_type == :homunculus,
+       when unit_type == :homunculus or target_type in [:homunculus, :skill_unit],
        do: {unit_type, unit_id}
 
   defp damage_source(%{unit_id: unit_id}, _target_type), do: unit_id

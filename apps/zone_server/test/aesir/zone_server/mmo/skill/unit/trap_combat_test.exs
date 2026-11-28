@@ -3,6 +3,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTest do
   use Mimic
 
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.Factory
 
   alias Aesir.Commons.Models.Character
   alias Aesir.ZoneServer.EtsTable
@@ -15,10 +16,16 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTest do
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
+  alias Aesir.ZoneServer.Mmo.MobSkill.Executor
+  alias Aesir.ZoneServer.Mmo.MobSkill.Importer
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
+  alias Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbash
+  alias Aesir.ZoneServer.Mmo.Skills.Merchant.McCartrevolution
+  alias Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction
   alias Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid
+  alias Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnum
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -161,8 +168,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTest do
     assert Storage.get(group.group_id) == nil
   end
 
-  test "Raid and opt-in physical splashes hit traps regardless of their owner", %{player: player} do
-    Mimic.copy(HitCalculations)
+  test "a mob's Raid and splash hit a trap without wearing its durability", %{player: player} do
     stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
     assert {:ok, group} = Unit.place(player, :ht_landmine, 1, {9, 8})
     [cell] = Storage.get_cells_by_group(group.group_id)
@@ -170,27 +176,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTest do
     caster = PlayerState.to_combatant(player)
     assert SplashTargets.select(@map, {9, 8}, 1, caster, false, target_skill_units: true) == [ref]
 
-    {:ok, data} = Mobs.by_id(1002)
-
-    mob =
-      %MobState{
-        instance_id: 3,
-        mob_id: 1002,
-        mob_data: data,
-        spawn_ref: nil,
-        x: 8,
-        y: 8,
-        map_name: @map,
-        hp: 55,
-        sp: 1,
-        spawned_at: 0
-      }
-      |> Aesir.TestMob.publish(max_hp: 55, max_sp: 1)
-
-    UnitRegistry.register_unit(:mob, 3, MobState, mob, self())
+    mob = register_mob(3, {8, 8})
     assert {:ok, ^mob} = RgRaid.cast(mob, :self, 1, RgRaid.definition())
-    first_hp = Storage.get_cell(cell.cell_id).hp
-    assert first_hp < 3_500
 
     assert Combat.execute_splash_attack(mob, {9, 8}, 1,
              skill_id: 137,
@@ -201,7 +188,119 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTest do
              typed_results: true
            ) == [ref]
 
-    assert Storage.get_cell(cell.cell_id).hp < first_hp
+    assert Storage.get_cell(cell.cell_id).hp == 3_500
+  end
+
+  test "Magnum Break strikes an Ice Wall for any caster; only a player wears it down", %{
+    player: player
+  } do
+    stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
+    stub(Interpreter, :apply_status, fn _, _, _, _ -> :ok end)
+    assert {:ok, group} = Unit.place(player, :wz_icewall, 1, {9, 8})
+    cells = Storage.get_cells_by_group(group.group_id)
+    in_reach = for cell <- cells, abs(cell.y - 8) <= 2, do: cell.cell_id
+
+    assert {:ok, ^player} = SmMagnum.cast(player, :self, 1, SmMagnum.definition())
+    worn = Map.new(cells, &{&1.cell_id, Storage.get_cell(&1.cell_id).hp})
+    assert Enum.all?(in_reach, &(worn[&1] < 400))
+
+    mob = register_mob(4, {8, 8})
+    test_pid = self()
+
+    stub(Combat, :execute_splash_attack, fn caster, center, radius, opts ->
+      struck = call_original(Combat, :execute_splash_attack, [caster, center, radius, opts])
+      send(test_pid, {:magnum, opts[:skill_ratio], struck})
+      struck
+    end)
+
+    assert Importer.classify(7) == :castable
+    row = build(:mob_skill_row, skill: "SM_MAGNUM", skill_id: 7, level: 1, target: :self)
+    refute match?({:error, _}, Executor.execute(mob, row, :cast_end))
+
+    assert_received {:magnum, 120, struck}
+    assert Enum.all?(in_reach, &(&1 in struck))
+    assert Map.new(cells, &{&1.cell_id, Storage.get_cell(&1.cell_id).hp}) == worn
+  end
+
+  test "a summon's Self Destruction strikes a trap without wearing its durability", %{
+    player: player
+  } do
+    assert {:ok, group} = Unit.place(player, :ht_landmine, 1, {9, 8})
+    [cell] = Storage.get_cells_by_group(group.group_id)
+    summon = %{register_mob(5, {8, 8}) | owner_player_id: 1}
+
+    assert {:ok, ^summon} =
+             NpcSelfdestruction.cast(summon, :self, 1, NpcSelfdestruction.definition())
+
+    assert Storage.get_cell(cell.cell_id).hp == 3_500
+  end
+
+  test "Magnum Break wears down a trap in reach", %{player: player} do
+    stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
+    stub(Interpreter, :apply_status, fn _, _, _, _ -> :ok end)
+    assert {:ok, group} = Unit.place(player, :ht_landmine, 1, {9, 8})
+    [cell] = Storage.get_cells_by_group(group.group_id)
+
+    assert {:ok, _player} = SmMagnum.cast(player, :self, 1, SmMagnum.definition())
+    assert Storage.get_cell(cell.cell_id).hp < 3_500
+  end
+
+  test "Cart Revolution wears down a trap beside its target", %{player: player} do
+    stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
+    register_mob(7, {9, 8})
+    assert {:ok, group} = Unit.place(player, :ht_landmine, 1, {10, 8})
+    [cell] = Storage.get_cells_by_group(group.group_id)
+
+    assert {:ok, _player} =
+             McCartrevolution.cast(player, {:unit, {:mob, 7}}, 1, McCartrevolution.definition())
+
+    assert Storage.get_cell(cell.cell_id).hp < 3_500
+  end
+
+  @tag game_mode: :renewal
+  test "renewal Bowling Bash wears down a trap beside its target", %{player: player} do
+    stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
+    register_mob(7, {9, 8})
+    assert {:ok, group} = Unit.place(player, :ht_landmine, 1, {10, 8})
+    [cell] = Storage.get_cells_by_group(group.group_id)
+
+    assert {:ok, _player} =
+             KnBowlingbash.cast(player, {:unit, {:mob, 7}}, 1, KnBowlingbash.definition())
+
+    assert Storage.get_cell(cell.cell_id).hp < 3_500
+  end
+
+  test "Self Destruction strikes an Ice Wall in reach", %{player: player} do
+    assert {:ok, group} = Unit.place(player, :wz_icewall, 1, {9, 8})
+    cells = Storage.get_cells_by_group(group.group_id)
+    full = Map.new(cells, &{&1.cell_id, &1.hp})
+
+    assert {:ok, _player} =
+             NpcSelfdestruction.cast(player, :self, 1, NpcSelfdestruction.definition())
+
+    assert Enum.all?(cells, &(Storage.get_cell(&1.cell_id).hp < full[&1.cell_id]))
+  end
+
+  defp register_mob(id, {x, y}) do
+    {:ok, data} = Mobs.by_id(1002)
+
+    mob =
+      %MobState{
+        instance_id: id,
+        mob_id: 1002,
+        mob_data: data,
+        spawn_ref: nil,
+        x: x,
+        y: y,
+        map_name: @map,
+        hp: 55,
+        sp: 1,
+        spawned_at: 0
+      }
+      |> Aesir.TestMob.publish(max_hp: 55, max_sp: 1)
+
+    UnitRegistry.register_unit(:mob, id, MobState, mob, self())
+    mob
   end
 
   test "exhausting a captured Ankle Snare ends the hold on the next timer pass", %{

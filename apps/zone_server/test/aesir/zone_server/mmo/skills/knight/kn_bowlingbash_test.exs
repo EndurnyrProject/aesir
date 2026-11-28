@@ -148,7 +148,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbashTest do
         assert opts[:skip_crit] == true
         assert opts[:base_distance] == 2
         assert opts[:origin] == {10, 20}
-        assert opts[:native_target_types] == [:mob]
+        refute Keyword.has_key?(opts, :native_target_types)
         [101, 102]
       end)
 
@@ -252,7 +252,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbashTest do
 
       expect(Combat, :execute_splash_attack, fn ^caster, {15, 25}, 2, opts ->
         assert opts[:hit_divisions] == 2
-        assert opts[:native_target_types] == [:mob]
+        refute Keyword.has_key?(opts, :native_target_types)
         []
       end)
 

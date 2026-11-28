@@ -41,6 +41,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McCartrevolution do
 
   @base_ratio 150
 
+  # Every target is pushed west, whichever side of the centre it stands on.
+  @west 2
+
   @doc "The cast begins only with a cart mounted; without one the reply names the cart."
   @impl Active
   def begin_attempt(%{cart_type: 0}, _target, _level, _definition), do: {:error, :cart}
@@ -55,8 +58,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McCartrevolution do
         skill_ratio: caster_ratio(caster),
         skip_crit: true,
         base_distance: definition.knockback,
-        origin: {x, y},
-        native_target_types: [:mob],
+        knockback_direction: @west,
+        target_skill_units: true,
+        shoot_range_los: true,
+        hits_ice_wall: true,
         delivery: {:splash, {primary.unit_type, primary.unit_id}}
       ]
 

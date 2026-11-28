@@ -64,6 +64,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction do
       base_damage: hp,
       element: definition.element,
       target_skill_units: true,
+      hits_ice_wall: true,
       shoot_range_los: true,
       authorize: target_rule(caster),
       damage_source: damage_source(caster),
@@ -145,10 +146,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction do
   end
 
   # The caster is gone by the time its victims log the damage, so a monster
-  # names itself (or, as a summon, its owner) explicitly.
-  defp damage_source(%MobState{owner_player_id: owner_id}) when is_integer(owner_id) do
+  # names itself (or, as a summon, its owner) explicitly. A trap only ever
+  # sees the monster itself, which never wears down its durability.
+  defp damage_source(%MobState{instance_id: id, owner_player_id: owner_id})
+       when is_integer(owner_id) do
     fn
       :player -> {:player, owner_id}
+      :skill_unit -> {:mob, id}
       _target_type -> owner_id
     end
   end

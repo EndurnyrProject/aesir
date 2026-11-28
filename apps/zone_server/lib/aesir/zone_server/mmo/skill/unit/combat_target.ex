@@ -49,6 +49,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget do
   def combat_unit?({:skill_unit, _cell_id}), do: false
   def combat_unit?(target_ref), do: Ref.valid?(target_ref)
 
+  @doc "True when `target_ref` is a currently targetable Ice Wall cell."
+  @spec ice_wall?(Ref.t()) :: boolean()
+  def ice_wall?({:skill_unit, _cell_id} = target_ref) do
+    case resolve(target_ref) do
+      {:ok, _pid, cell, :skill_unit} -> Cell.flag?(cell, :icewall)
+      {:error, :target_not_found} -> false
+    end
+  end
+
+  def ice_wall?(_target_ref), do: false
+
   @doc """
   True when `target_ref` should be excluded from an offensive selection
   because it is the acting caster's own unit.

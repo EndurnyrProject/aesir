@@ -63,6 +63,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSpreadattack do
           skill_ratio: ratio,
           skip_crit: true,
           target_skill_units: true,
+          shoot_range_los: true,
+          hits_ice_wall: true,
           delivery: {:splash, {primary.unit_type, primary.unit_id}}
         )
 

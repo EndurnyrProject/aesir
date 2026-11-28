@@ -54,6 +54,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HvanExplosion do
       required_intimacy: @required_intimacy,
       reset_intimacy: @reset_intimacy,
       target_skill_units: true,
+      hits_ice_wall: true,
       shoot_range_los: true
     }
 

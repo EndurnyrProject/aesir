@@ -38,7 +38,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
           native_enabled: boolean(),
           native_target_types: [target_type()],
           native_requires_survival: boolean(),
-          equipment_blow: boolean()
+          equipment_blow: boolean(),
+          knockback_direction: 0..7
         ]
 
   @doc """
@@ -70,6 +71,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   the unit stands on when the caller already requested an earlier push of it in
   the same synchronous sequence that has not landed yet (the target session
   applies queued pushes in order, each validated against its expected cell).
+  `opts[:direction]` fixes the 0..7 direction the unit moves toward, whichever
+  side of `{from_x, from_y}` it stands on.
   """
   @spec knockback(atom(), integer(), integer(), integer(), non_neg_integer(), keyword()) ::
           result()
@@ -83,7 +86,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
       if blown_immune?({unit_type, unit_id}, map_name, module, state, opts) do
         {:ok, {x, y}}
       else
-        {dx, dy} = push_direction({x, y}, {from_x, from_y})
+        {dx, dy} = push_step(opts, {x, y}, {from_x, from_y})
         destination = blow_path(map_name, x, y, dx, dy, distance)
         request_knockback(unit_type, unit_id, pid, {x, y, map_name}, destination)
       end
@@ -220,8 +223,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
        when distance > 0 do
     {from_x, from_y} = displacement_origin(attacker, opts)
 
-    knockback(target.unit_type, target.unit_id, from_x, from_y, distance,
-      source_boss?: attacker.class == :boss
+    knockback(
+      target.unit_type,
+      target.unit_id,
+      from_x,
+      from_y,
+      distance,
+      [source_boss?: attacker.class == :boss] ++
+        Enum.map(Keyword.take(opts, [:knockback_direction]), fn {_, dir} -> {:direction, dir} end)
     )
   end
 
@@ -285,6 +294,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   defp request_displacement(_unit_type, _unit_id, pid, {x, y, map_name}, {dst_x, dst_y}, _kind) do
     GenServer.cast(pid, {:movement, {:displace, x, y, map_name, dst_x, dst_y}})
     {:ok, {dst_x, dst_y}}
+  end
+
+  defp push_step(opts, position, from) do
+    case Keyword.fetch(opts, :direction) do
+      {:ok, direction} -> Geometry.facing_delta(direction)
+      :error -> push_direction(position, from)
+    end
   end
 
   # The step away from the source: the eight-sector direction from the target

@@ -152,7 +152,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsGrounddrift do
       typed_results: true
     ]
 
-    execute_splash(caster, center, definition.splash_radius, group, opts)
+    execute_splash(
+      caster,
+      center,
+      definition.splash_radius,
+      group,
+      Keyword.put(opts, :shoot_range_los, true)
+    )
   end
 
   defp ratio(level) do

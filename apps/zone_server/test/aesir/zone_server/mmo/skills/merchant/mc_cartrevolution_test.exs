@@ -1,16 +1,26 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McCartrevolutionTest do
   use ExUnit.Case, async: true
   import Mimic
+  import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.Factory
 
+  alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.InventoryItem
+  alias Aesir.ZoneServer.EtsTable
+  alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Mmo.ItemManagement
+  alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Merchant.McCartrevolution
   alias Aesir.ZoneServer.Unit.Cart.Weight
+  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Modifiers
+  alias Aesir.ZoneServer.Unit.SpatialIndex
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :verify_on_exit!
 
@@ -105,8 +115,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McCartrevolutionTest do
         assert opts[:skip_crit] == true
         refute Keyword.has_key?(opts, :element)
         assert opts[:base_distance] == 2
-        assert opts[:origin] == {15, 25}
-        assert opts[:native_target_types] == [:mob]
+        assert opts[:knockback_direction] == 2
+        refute Keyword.has_key?(opts, :native_target_types)
         [101, 102]
       end)
 
@@ -151,6 +161,50 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McCartrevolutionTest do
 
       assert {:error, :target_not_found} =
                McCartrevolution.cast(caster, {:unit, @target_id}, 1, definition())
+    end
+  end
+
+  describe "knockback" do
+    setup :setup_ets_tables
+
+    test "pushes every target west, whichever side of the centre it stands on" do
+      map = "cart_revo_west"
+      true = :ets.insert(EtsTable.table_for(:map_cache), {map, MapData.new(map, 40, 40)})
+      {:ok, mob_data} = Mobs.by_id(1002)
+
+      for {id, x} <- [{3001, 15}, {3002, 16}] do
+        mob = build(:mob_state, instance_id: id, mob_data: mob_data, map_name: map, x: x, y: 10)
+        :ok = UnitRegistry.register_unit(:mob, id, MobState, mob, self())
+        :ok = SpatialIndex.add_unit(:mob, id, x, 10, map)
+      end
+
+      caster =
+        PlayerState.new(%Character{
+          id: 4001,
+          account_id: 4001,
+          name: "Pusher",
+          last_map: map,
+          last_x: 15,
+          last_y: 9,
+          class: 5,
+          sex: "M",
+          base_level: 20,
+          job_level: 20,
+          hp: 100,
+          sp: 100,
+          str: 20,
+          dex: 20,
+          vit: 10,
+          agi: 10,
+          int: 10,
+          luk: 0
+        })
+
+      stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
+
+      assert {:ok, _caster} = McCartrevolution.cast(caster, {:unit, 3001}, 1, definition())
+      assert_received {:"$gen_cast", {:movement, {:knockback, 15, 10, ^map, 13, 10}}}
+      assert_received {:"$gen_cast", {:movement, {:knockback, 16, 10, ^map, 14, 10}}}
     end
   end
 end

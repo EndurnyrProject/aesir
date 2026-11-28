@@ -73,6 +73,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Splasher do
         skill_level: instance.val1,
         skill_ratio: damage_ratio(source, instance.val1),
         typed_results: true,
+        shoot_range_los: true,
+        hits_ice_wall: true,
         delivery: {:splash, target}
       )
       |> Enum.each(&apply_poison(&1, instance))

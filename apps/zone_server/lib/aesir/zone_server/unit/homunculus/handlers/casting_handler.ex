@@ -411,6 +411,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CastingHandler do
       base_damage: descriptor.base_damage,
       element: :neutral,
       target_skill_units: descriptor.target_skill_units,
+      hits_ice_wall: descriptor.hits_ice_wall,
       shoot_range_los: descriptor.shoot_range_los
     )
 

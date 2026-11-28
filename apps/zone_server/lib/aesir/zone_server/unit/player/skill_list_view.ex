@@ -130,7 +130,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListView do
       requires: Enum.map(view_entry.requires, &to_requirement/1),
       req_base_level: view_entry.base_level,
       req_job_level: view_entry.job_level,
-      splash_radius: definition.splash_radius,
+      splash_radius: Definition.splash_radius_at_level(definition, view_entry.level),
       cast_time: per_level(view_entry.max_level, &base_cast_time(definition, &1)),
       cooldown: per_level(view_entry.max_level, &Cooldown.duration(definition, &1))
     }

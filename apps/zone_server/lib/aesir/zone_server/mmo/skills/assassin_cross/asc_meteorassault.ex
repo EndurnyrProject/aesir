@@ -67,6 +67,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassault do
       skip_crit: true,
       target_skill_units: true,
       typed_results: true,
+      shoot_range_los: true,
+      hits_ice_wall: true,
       delivery: {:splash, nil}
     )
     |> Enum.each(&inflict(caster, &1, level))

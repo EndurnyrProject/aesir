@@ -29,22 +29,24 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnum do
   ends; a caster above it pays nothing but SP. The declared HP requirement is
   checked at cast end, but must not be consumed when the cast succeeds.
 
-  In both modes the blast falls off with distance: victims within one cell of
-  the caster take 100% + 20% per level, everyone further out 100% + 10% per
-  level. Every victim is also 10% per level more likely to be hit, a relative
+  In both modes a player's blast falls off with distance: victims within one
+  cell of the caster take 100% + 20% per level, everyone further out 100% + 10%
+  per level. A monster's blast hits every victim at the inner 100% + 20% per
+  level. The blast reaches two cells up to level 10 and four from level 11, a
+  reach only monster rows use. Every victim is also 10% per level more likely to be hit, a relative
   bonus on the already-clamped hit rate rather than a flat accuracy addition.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     id: 7,
     name: :sm_magnum,
-    requires: [:player_state],
+    requires: [],
     display_name: "Magnum Break",
     max_level: 10,
     target_type: :self,
     damage_type: :damage,
     element: :fire,
     knockback: 2,
-    splash_radius: 2,
+    splash_radius: List.duplicate(2, 10) ++ [4],
     sp_cost: List.duplicate(30, 10),
     hp_cost: [renewal: [], pre_renewal: [20, 20, 19, 19, 18, 18, 17, 17, 16, 16]],
     after_cast_delay: [
@@ -61,6 +63,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnum do
   alias Aesir.ZoneServer.Mmo.Skill.Cost
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   # Fire, in the element ordering the weapon-property buff carries as val1.
   @fire_element 3
@@ -91,23 +95,32 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnum do
   end
 
   @impl Active
-  def cast(%{character_id: caster_id, x: x, y: y} = caster, :self, level, definition) do
+  def cast(%PlayerState{character_id: caster_id} = caster, :self, level, definition),
+    do: blast(caster, {:player, caster_id}, &ring_ratio(&1, level), level, definition)
+
+  def cast(%MobState{instance_id: caster_id} = caster, {:unit, caster_id}, level, definition),
+    do: blast(caster, {:mob, caster_id}, 100 + 20 * level, level, definition)
+
+  defp blast(%{x: x, y: y} = caster, {caster_type, caster_id}, ratio, level, definition) do
     opts = [
       skill_id: definition.id,
       skill_level: level,
-      skill_ratio: &ring_ratio(&1, level),
+      skill_ratio: ratio,
       hit_rate_bonus_pct: 10 * level,
       element: definition.element,
       skip_crit: true,
       base_distance: definition.knockback,
       origin: {x, y},
-      native_target_types: [:mob],
+      target_skill_units: true,
+      shoot_range_los: true,
+      hits_ice_wall: true,
       delivery: {:splash, nil}
     ]
 
-    _ = Combat.execute_splash_attack(caster, {x, y}, definition.splash_radius, opts)
+    radius = Definition.splash_radius_at_level(definition, level)
+    _ = Combat.execute_splash_attack(caster, {x, y}, radius, opts)
 
-    duration = Enum.at(definition.duration, level - 1)
+    duration = Enum.at(definition.duration, level - 1, List.last(definition.duration))
 
     params = [
       val1: @fire_element,
@@ -116,7 +129,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnum do
       duration: duration
     ]
 
-    StatusInterpreter.apply_status(:player, caster_id, fire_aura_status(), params)
+    StatusInterpreter.apply_status(caster_type, caster_id, fire_aura_status(), params)
     {:ok, caster}
   end
 

@@ -8,12 +8,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSpreadattackTrapTest do
   alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
-  alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSpreadattack
-  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -62,30 +60,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSpreadattackTrapTest do
     assert {:ok, group} = Unit.place(player, :ht_landmine, 1, {9, 8})
     [cell] = Storage.get_cells_by_group(group.group_id)
 
-    {:ok, data} = Mobs.by_id(1002)
-
-    mob =
-      %MobState{
-        instance_id: 3,
-        mob_id: 1002,
-        mob_data: data,
-        spawn_ref: nil,
-        x: 8,
-        y: 8,
-        map_name: map,
-        hp: 55,
-        sp: 1,
-        spawned_at: 0
-      }
-      |> Aesir.TestMob.publish(max_hp: 55, max_sp: 1)
-
-    UnitRegistry.register_unit(:mob, 3, MobState, mob, self())
+    caster = %{player | character_id: 3}
+    UnitRegistry.register_unit(:player, 3, PlayerState, caster, self())
     Mimic.copy(HitCalculations)
     stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
 
-    assert {:ok, ^mob} =
+    assert {:ok, ^caster} =
              GsSpreadattack.cast(
-               mob,
+               caster,
                {:unit, {:skill_unit, cell.cell_id}},
                1,
                GsSpreadattack.definition()

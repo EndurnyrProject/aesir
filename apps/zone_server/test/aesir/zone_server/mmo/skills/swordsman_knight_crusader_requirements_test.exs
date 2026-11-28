@@ -6,7 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.SwordsmanKnightCrusaderRequirementsTest do
   @requirements [
     {Aesir.ZoneServer.Mmo.Skills.Swordsman.SmBash, 5, []},
     {Aesir.ZoneServer.Mmo.Skills.Swordsman.SmEndure, 8, []},
-    {Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnum, 7, [:player_state]},
+    {Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnum, 7, []},
     {Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvoke, 6, []},
     {Aesir.ZoneServer.Mmo.Skills.Knight.KnAutocounter, 61, []},
     {Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbash, 62, []},

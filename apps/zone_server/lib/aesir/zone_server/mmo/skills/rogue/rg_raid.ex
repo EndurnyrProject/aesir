@@ -22,14 +22,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat
-  alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
+  alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Skill.Active
-  alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
-  alias Aesir.ZoneServer.Unit.SpatialIndex
 
   @behaviour Active
 
@@ -43,22 +41,40 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
 
   def begin_attempt(%MobState{} = caster, _target, _level, _definition), do: {:ok, caster}
 
-  # Mobs cast RG_RAID via the mob-skill executor, which resolves the row target
-  # to a concrete unit (`{:unit, id}`) rather than the `:self` atom the player
-  # interpreter passes. Raid is a self-centered AoE, so the specific unit is
-  # irrelevant - delegate to the self path.
+  # A monster row names the unit the strike centres on; its position is read
+  # from the spatial index, so the caster's own ref never calls its session.
   @impl Active
-  def cast(caster, {:unit, _target_ref}, level, definition),
-    do: cast(caster, :self, level, definition)
+  def cast(caster, {:unit, target_ref}, level, definition) do
+    case Combat.resolve_target_position(target_ref) do
+      {:ok, _type, {x, y, map}} when map == caster.map_name ->
+        raid(caster, {x, y}, level, definition)
 
-  def cast(%{map_name: map_name, x: x, y: y} = caster, :self, level, definition) do
+      {:ok, _type, _position} ->
+        {:error, :different_map}
+
+      {:error, _reason} = error ->
+        error
+    end
+  end
+
+  def cast(%{x: x, y: y} = caster, :self, level, definition),
+    do: raid(caster, {x, y}, level, definition)
+
+  @impl Active
+  def mob_cast(%MobState{} = caster, {:unit, type, id}, level, definition, _row),
+    do: cast(caster, {:unit, {type, id}}, level, definition)
+
+  defp raid(%{map_name: map_name} = caster, {x, y}, level, definition) do
     {source_type, source_id} = source = caster_ref(caster)
     StatusInterpreter.remove_status(source_type, source_id, :sc_hiding)
 
     result =
       map_name
-      |> SpatialIndex.get_all_units_in_range(x, y, definition.splash_radius)
-      |> Enum.filter(&enemy?(caster, &1))
+      |> SplashTargets.select({x, y}, definition.splash_radius, caster_combatant(caster), false,
+        target_skill_units: true,
+        hits_ice_wall: true,
+        shoot_range_los: true
+      )
       |> Enum.reduce_while(:ok, fn target_ref, :ok ->
         case Combat.execute_skill_attack(caster, target_ref, attack_opts(definition, level)) do
           {:ok, %{hit?: true}} ->
@@ -91,13 +107,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
     ]
   end
 
-  defp enemy?(caster, target_ref) do
-    case TargetResolver.resolve(target_ref) do
-      {:ok, _pid, _cell, :skill_unit} -> true
-      {:ok, _pid, target, _unit_type} -> Targeting.validate_enemy(caster, target) == :ok
-      _ -> false
-    end
-  end
+  defp caster_combatant(caster), do: caster.__struct__.to_combatant(caster)
 
   defp apply_riders(_source, {:skill_unit, _cell_id}, _level), do: :ok
 

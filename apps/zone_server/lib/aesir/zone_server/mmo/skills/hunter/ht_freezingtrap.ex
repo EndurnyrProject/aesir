@@ -89,7 +89,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFreezingtrap do
         element: :water,
         ignore_flee: GameMode.mode() == :renewal,
         skip_crit: true,
-        typed_results: true
+        typed_results: true,
+        shoot_range_los: true
       )
       |> Enum.each(&freeze(group, &1, caster))
 

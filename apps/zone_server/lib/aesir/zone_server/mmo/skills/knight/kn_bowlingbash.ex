@@ -88,7 +88,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbash do
       skip_crit: true,
       base_distance: knockback_distance(level),
       origin: {caster.x, caster.y},
-      native_target_types: [:mob],
+      target_skill_units: true,
+      shoot_range_los: true,
+      hits_ice_wall: true,
       delivery: {:splash, {primary.unit_type, primary.unit_id}}
     ]
 

@@ -200,6 +200,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       named landed skill participates independently.
     - `:equipment_blow` - `false` drops the equipment knockback distance too,
       for a hit that carries no knockback at all (default `true`)
+    - `:knockback_direction` - a fixed 0..7 direction every pushed target moves
+      toward, instead of away from `:origin` (default `nil`)
     - `:delivery` - how the hit reached the target (`t:Targeting.delivery/0`,
       default `:direct`); a recipient refused by
       `Targeting.validate_delivery/4` is neither calculated nor struck
@@ -635,6 +637,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       from the same execution (default `false`)
     - `:target_skill_units` - additionally admits targetable enemy trap cells
       reached by the splash (default `false`)
+    - `:hits_ice_wall` - admits Ice Wall cells as enemies of any caster, for a
+      search that reaches skill units (default `false`)
+    - `:shoot_range_los` - skip targets behind a wall from the splash center
+    - `:area_los` - skip targets behind a wall from the middle of the splash
+      square clipped to the map, for a search over an area rather than a range
     - `:delivery` - how the splash reached each target (default `:direct`, see
       `execute_skill_attack/3`)
     - `:base_distance`, `:origin`, `:native_enabled`, `:native_target_types`, and
@@ -674,7 +681,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         {skill_id, skill_level, calc_opts} = multi_target_opts(opts)
 
         group
-        |> SplashTargets.select_field(center, radius, attacker)
+        |> SplashTargets.select_field(
+          center,
+          radius,
+          attacker,
+          Keyword.take(opts, [:shoot_range_los])
+        )
         |> hit_targets(
           attacker,
           skill_id,
@@ -734,7 +746,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       delivery: Keyword.get(opts, :delivery, :direct)
     }
 
-    selection_opts = Keyword.take(opts, [:target_skill_units])
+    selection_opts =
+      Keyword.take(opts, [:target_skill_units, :hits_ice_wall, :shoot_range_los, :area_los])
 
     attacker.map_name
     |> SplashTargets.select(center, radius, attacker, false, selection_opts)
@@ -1119,6 +1132,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     - `:split` - divide one supplied base by the selected living-enemy count
       before target-specific damage processing (default `false`)
     - `:target_skill_units` - include only live targetable traps (default `false`)
+    - `:hits_ice_wall` - also include Ice Wall cells (default `false`)
     - `:shoot_range_los` - require projectile line of sight from the splash center
     - `:authorize` - `(attacker, target -> boolean)` replacing the living-enemy
       relation for selection and for each hit (default: enemies, and traps)
@@ -1147,6 +1161,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     targets =
       SplashTargets.select(attacker.map_name, center, radius, attacker, false,
         target_skill_units: target_skill_units?,
+        hits_ice_wall: Keyword.get(opts, :hits_ice_wall, false),
         shoot_range_los: Keyword.get(opts, :shoot_range_los, false),
         authorize: authorize
       )
@@ -1478,8 +1493,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       else: mark_skill_attack(misc_opts.delivery)
   end
 
-  defp misc_target_combatant(%SkillUnitCell{} = cell, true),
-    do: TrapCombatTarget.to_combatant(cell)
+  defp misc_target_combatant(%SkillUnitCell{} = cell, true) do
+    if SkillUnitCell.flag?(cell, :icewall),
+      do: {:ok, CombatTarget.to_combatant(cell)},
+      else: TrapCombatTarget.to_combatant(cell)
+  end
 
   defp misc_target_combatant(%SkillUnitCell{} = cell, false),
     do: {:ok, CombatTarget.to_combatant(cell)}
@@ -1816,7 +1834,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     do: {unit_type, unit_id}
 
   defp damage_source(%{unit_type: unit_type, unit_id: unit_id}, target_type)
-       when unit_type == :homunculus or target_type == :homunculus,
+       when unit_type == :homunculus or target_type in [:homunculus, :skill_unit],
        do: {unit_type, unit_id}
 
   defp damage_source(%{unit_id: unit_id}, _target_type), do: unit_id
@@ -2035,7 +2053,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       :native_enabled,
       :native_target_types,
       :native_requires_survival,
-      :equipment_blow
+      :equipment_blow,
+      :knockback_direction
     ])
   end
 
