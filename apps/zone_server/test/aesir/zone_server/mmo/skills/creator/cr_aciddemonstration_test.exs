@@ -40,8 +40,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstrationTest do
       opts = attack(:execute_skill_attack, player(@caster_id, int: 30), definition, 10)
 
       assert {:target, ratio} = opts[:skill_ratio]
-      assert ratio.(MobState.to_combatant(mob)) == 2_000 + 30 + 42
-      assert ratio.(PlayerState.to_combatant(victim)) == div(2_000 + 30 + 20, 2)
+      assert {:running, on_mob} = ratio.(MobState.to_combatant(mob))
+      assert on_mob.(100) == 2_000 + 30 + 42
+      assert {:running, on_player} = ratio.(PlayerState.to_combatant(victim))
+      assert on_player.(100) == div(2_000 + 30 + 20, 2)
+      # the halving takes the status adds with it
+      assert on_mob.(151) == 151 - 100 + 2_000 + 30 + 42
+      assert on_player.(151) == div(151 - 100 + 2_000 + 30 + 20, 2)
       assert opts[:hit_divisions] == 10
       refute Keyword.has_key?(opts, :element)
     end
@@ -51,7 +56,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstrationTest do
       opts = attack(:execute_skill_attack, caster, definition, 1)
 
       {:target, ratio} = opts[:skill_ratio]
-      assert ratio.(MobState.to_combatant(mob)) == 200 + caster.calculated.int + 42
+      assert {:running, on_mob} = ratio.(MobState.to_combatant(mob))
+      assert on_mob.(100) == 200 + caster.calculated.int + 42
     end
   end
 

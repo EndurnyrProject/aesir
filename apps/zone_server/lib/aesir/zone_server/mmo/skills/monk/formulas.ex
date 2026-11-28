@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.Formulas do
   """
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
 
   @spec trifecta_activation_rate(pos_integer()) :: pos_integer()
   def trifecta_activation_rate(level) do
@@ -24,12 +25,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.Formulas do
   @spec trifecta_hit_count() :: -3
   def trifecta_hit_count, do: -3
 
-  @spec quadruple_ratio(pos_integer(), boolean()) :: pos_integer()
+  @doc """
+  Raging Quadruple Blow's ratio. Renewal adds `150 + 50 * level` to the running
+  ratio and doubles the whole of it, status ratio adds included, with a knuckle.
+  """
+  @spec quadruple_ratio(pos_integer(), boolean()) :: DamageCalculator.skill_ratio()
   def quadruple_ratio(level, knuckle?) do
     case GameMode.mode() do
       :renewal ->
-        ratio = 250 + 50 * level
-        if knuckle?, do: ratio * 2, else: ratio
+        multiplier = if knuckle?, do: 2, else: 1
+        {:running, &((&1 + 150 + 50 * level) * multiplier)}
 
       :pre_renewal ->
         150 + 50 * level
@@ -149,19 +154,26 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.Formulas do
     end
   end
 
-  @type asura_damage_components :: %{skill_ratio: pos_integer(), bonus_atk: pos_integer()}
+  @type asura_damage_components :: %{
+          skill_ratio: DamageCalculator.skill_ratio(),
+          bonus_atk: pos_integer()
+        }
 
   @doc """
-  Asura Strike's ratio and flat ATK from the SP left after its cost. Renewal
-  doubles the ratio when the cast began with more than five spheres; the ratio
-  is capped after that.
+  Asura Strike's ratio and flat ATK from the SP left after its cost. The ratio
+  adds `700 + 10 * sp` to the running ratio; renewal doubles the whole of it,
+  status ratio adds included, when the cast began with more than five spheres.
+  Both modes cap the running ratio at 500_000 after that.
   """
   @spec asura_damage_components(pos_integer(), non_neg_integer(), non_neg_integer()) ::
           asura_damage_components()
   def asura_damage_components(level, current_sp, spheres_old \\ 0) do
-    ratio = 800 + current_sp * 10
-    ratio = if GameMode.mode() == :renewal and spheres_old > 5, do: ratio * 2, else: ratio
-    %{skill_ratio: min(ratio, 500_000), bonus_atk: 250 + 150 * level}
+    multiplier = if GameMode.mode() == :renewal and spheres_old > 5, do: 2, else: 1
+
+    %{
+      skill_ratio: {:running, &min((&1 + 700 + current_sp * 10) * multiplier, 500_000)},
+      bonus_atk: 250 + 150 * level
+    }
   end
 
   @spec asura_recovery_duration() :: pos_integer()

@@ -97,7 +97,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierce do
     with {:ok, target} <- Combat.resolve_combatant(target_id) do
       mode_opts =
         if GameMode.mode() == :renewal,
-          do: [skill_ratio: LevelModifier.skill_ratio(150 + 50 * level, caster.mob_data.level)],
+          do: [
+            skill_ratio: LevelModifier.running_ratio(50 + 50 * level, MobState.get_level(caster))
+          ],
           else: classic_mob_opts(caster, target.size)
 
       opts =
@@ -130,7 +132,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierce do
         weight_atk: div(weight, 10),
         base_atk_rate: div(70 * size_rate, 100),
         skill_ratio:
-          LevelModifier.skill_ratio(150 + 50 * level, caster.stats.progression.base_level)
+          LevelModifier.running_ratio(50 + 50 * level, caster.stats.progression.base_level)
       ]
   end
 

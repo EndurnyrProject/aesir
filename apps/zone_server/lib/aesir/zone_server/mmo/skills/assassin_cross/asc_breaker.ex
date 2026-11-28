@@ -4,9 +4,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscBreaker do
   and INT.
 
   Renewal: a range-4 weapon hit of 150 percent per level plus the caster's STR
-  and INT, scaled by base level above 99. It can be critical, at half the
-  caster's critical chance. 20 SP; a quarter-second cast plus a quarter-second
-  fixed cast, a one-second after-cast delay and a quarter-second cooldown.
+  and INT, its status ratio bonuses included, scaled by base level above 99.
+  It can be critical, at half the caster's critical chance. 20 SP; a
+  quarter-second cast plus a quarter-second fixed cast, a one-second after-cast delay and a quarter-second cooldown.
 
   Classic: a range-9 hit in two parts dealt as one. The weapon part is 100
   percent per level and ignores attack cards, so Enchant Deadly Poison and
@@ -45,6 +45,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscBreaker do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.LevelModifier
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
@@ -71,10 +72,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscBreaker do
   end
 
   @doc "The weapon ratio at `level` for a caster with `str_int` STR plus INT at `base_level`."
-  @spec skill_ratio(pos_integer(), non_neg_integer(), non_neg_integer()) :: pos_integer()
+  @spec skill_ratio(pos_integer(), non_neg_integer(), non_neg_integer()) ::
+          DamageCalculator.skill_ratio()
   def skill_ratio(level, str_int, base_level) do
     case GameMode.mode() do
-      :renewal -> LevelModifier.skill_ratio(150 * level + str_int, base_level)
+      :renewal -> LevelModifier.running_ratio(150 * level + str_int - 100, base_level)
       :pre_renewal -> 100 * level
     end
   end
@@ -95,7 +97,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscBreaker do
   defp stat(%MobState{calculated: calculated}, name), do: Map.fetch!(calculated, name)
 
   defp base_level(%PlayerState{stats: %{progression: %{base_level: level}}}), do: level
-  defp base_level(%MobState{mob_data: %{level: level}}), do: level
+  defp base_level(%MobState{} = mob), do: MobState.get_level(mob)
 
   defp rng, do: Application.get_env(:zone_server, :soul_destroyer_rng, @default_rng)
 end

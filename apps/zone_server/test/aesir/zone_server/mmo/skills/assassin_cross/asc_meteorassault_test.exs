@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassaultTest do
   use ExUnit.Case, async: false
   import Mimic
 
+  alias Aesir.ZoneServer.Factory
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassault
@@ -28,9 +29,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassaultTest do
   describe "skill_ratio/2" do
     @tag game_mode: :renewal
     test "renewal is 200 + 120 per level, scaled above base level 99" do
-      assert AscMeteorassault.skill_ratio(10, 99) == 1400
+      assert {:running, ratio} = AscMeteorassault.skill_ratio(10, 99)
+      assert ratio.(100) == 1400
       # 1400 * 150 / 100
-      assert AscMeteorassault.skill_ratio(10, 150) == 2100
+      assert {:running, ratio} = AscMeteorassault.skill_ratio(10, 150)
+      assert ratio.(100) == 2100
+    end
+
+    @tag game_mode: :renewal
+    test "renewal level modifier scales the status adds too" do
+      assert {:running, ratio} = AscMeteorassault.skill_ratio(10, 150)
+      # (130 + 100 + 120 * 10) * 150 / 100
+      assert ratio.(130) == 2145
     end
 
     @tag game_mode: :pre_renewal
@@ -96,6 +106,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassaultTest do
   test "classic rider durations" do
     assert Enum.map([:sc_blind, :sc_stun, :sc_bleeding], &AscMeteorassault.rider_duration/1) ==
              [30_000, 5_000, 120_000]
+  end
+
+  @tag game_mode: :renewal
+  test "a monster's ratio uses its live level after a form change", %{definition: definition} do
+    mob = Factory.build(:mob_state, level: 150)
+    mob = put_in(mob.mob_data.level, 10)
+
+    expect(Combat, :execute_splash_attack, fn ^mob, _, 2, opts ->
+      assert {:running, ratio} = opts[:skill_ratio]
+      assert ratio.(100) == 2100
+      []
+    end)
+
+    assert {:ok, ^mob} = AscMeteorassault.cast(mob, :self, 10, definition)
   end
 
   test "a monster centres it on itself and rides as itself", %{definition: definition} do

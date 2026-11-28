@@ -45,7 +45,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkJointbeatTest do
     expect(Combat, :execute_skill_attack, 2, fn ^caster, 6_150, opts ->
       strike = Process.get(:jointbeat_strike, 0) + 1
       Process.put(:jointbeat_strike, strike)
-      assert opts[:skill_ratio] == if(strike == 1, do: 150, else: 300)
+      assert {:running, ratio} = opts[:skill_ratio]
+      assert ratio.(100) == if(strike == 1, do: 150, else: 300)
+      # (130 + 10 * 10 - 50), doubled on the neck
+      assert ratio.(130) == if(strike == 1, do: 180, else: 360)
       assert opts[:skip_crit] == true
       assert opts[:skip_range] == true
       assert opts[:report_hit] == true

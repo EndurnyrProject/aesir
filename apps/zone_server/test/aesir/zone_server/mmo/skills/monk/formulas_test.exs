@@ -16,9 +16,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.FormulasTest do
     assert Formulas.trifecta_ratio(5) == 200
     assert Formulas.trifecta_ratio(10) == 300
 
-    assert Formulas.quadruple_ratio(1, false) == 300
-    assert Formulas.quadruple_ratio(3, true) == 800
-    assert Formulas.quadruple_ratio(5, false) == 500
+    assert {:running, level_one} = Formulas.quadruple_ratio(1, false)
+    assert level_one.(100) == 300
+    assert {:running, knuckle} = Formulas.quadruple_ratio(3, true)
+    assert knuckle.(100) == 800
+    assert {:running, level_five} = Formulas.quadruple_ratio(5, false)
+    assert level_five.(100) == 500
 
     assert Formulas.thrust_ratio(1, 0) == 600
     assert Formulas.thrust_ratio(3, 47) == 747
@@ -87,13 +90,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.FormulasTest do
     assert Formulas.asura_sphere_cost(:combo, 1) == 1
     assert Formulas.asura_sphere_cost(:combo, 5) == 5
 
-    assert Formulas.asura_damage_components(1, 0) == %{skill_ratio: 800, bonus_atk: 400}
-    assert Formulas.asura_damage_components(3, 123) == %{skill_ratio: 2_030, bonus_atk: 700}
+    assert %{skill_ratio: {:running, empty}, bonus_atk: 400} =
+             Formulas.asura_damage_components(1, 0)
 
-    assert Formulas.asura_damage_components(5, 60_000) == %{
-             skill_ratio: 500_000,
-             bonus_atk: 1_000
-           }
+    assert empty.(100) == 800
+
+    assert %{skill_ratio: {:running, partial}, bonus_atk: 700} =
+             Formulas.asura_damage_components(3, 123)
+
+    assert partial.(100) == 2_030
+
+    assert %{skill_ratio: {:running, capped}, bonus_atk: 1_000} =
+             Formulas.asura_damage_components(5, 60_000)
+
+    assert capped.(100) == 500_000
 
     assert Formulas.asura_recovery_duration() == 3_000
   end
@@ -178,7 +188,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.FormulasTest do
     assert Formulas.asura_sphere_cost(:combo, 0) == 4
     assert Formulas.asura_sphere_cost(:combo, 5) == 4
     assert Formulas.asura_recovery_duration() == 300_000
-    assert Formulas.asura_damage_components(3, 123) == %{skill_ratio: 2_030, bonus_atk: 700}
+
+    assert %{skill_ratio: {:running, ratio}, bonus_atk: 700} =
+             Formulas.asura_damage_components(3, 123)
+
+    assert ratio.(100) == 2_030
   end
 
   @tag game_mode: :pre_renewal
@@ -197,11 +211,41 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.FormulasTest do
 
   test "Asura doubles its ratio before the cap only in renewal and above five recorded spheres" do
     doubled = mode_value(2_030 * 2, 2_030)
-    assert Formulas.asura_damage_components(3, 123, 6) == %{skill_ratio: doubled, bonus_atk: 700}
-    assert Formulas.asura_damage_components(3, 123, 5) == %{skill_ratio: 2_030, bonus_atk: 700}
 
-    assert Formulas.asura_damage_components(5, 30_000, 6).skill_ratio ==
-             mode_value(500_000, 300_800)
+    assert %{skill_ratio: {:running, six}, bonus_atk: 700} =
+             Formulas.asura_damage_components(3, 123, 6)
+
+    assert six.(100) == doubled
+
+    assert %{skill_ratio: {:running, five}, bonus_atk: 700} =
+             Formulas.asura_damage_components(3, 123, 5)
+
+    assert five.(100) == 2_030
+
+    assert {:running, capped} = Formulas.asura_damage_components(5, 30_000, 6).skill_ratio
+    assert capped.(100) == mode_value(500_000, 300_800)
+  end
+
+  @tag game_mode: :renewal
+  test "renewal Quadruple Blow doubles the status ratio adds with a knuckle" do
+    # (130 + 150 + 50 * 3), doubled with a knuckle
+    assert {:running, knuckle} = Formulas.quadruple_ratio(3, true)
+    assert knuckle.(130) == 860
+    assert {:running, bare} = Formulas.quadruple_ratio(3, false)
+    assert bare.(130) == 430
+  end
+
+  test "Asura doubles the status ratio adds in renewal above five spheres" do
+    # (150 + 700 + 10 * 123), doubled only in renewal
+    assert {:running, ratio} = Formulas.asura_damage_components(3, 123, 6).skill_ratio
+    assert ratio.(150) == mode_value(4_160, 2_080)
+  end
+
+  test "Asura caps the running ratio after the status ratio adds join" do
+    # 100 + 700 + 499_000 stays under the cap; 400 + 700 + 499_000 is capped
+    assert {:running, ratio} = Formulas.asura_damage_components(5, 49_900).skill_ratio
+    assert ratio.(100) == 499_800
+    assert ratio.(400) == 500_000
   end
 
   defp mode_value(renewal, pre_renewal),

@@ -2,7 +2,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkJointbeat do
   @moduledoc """
   Vital Strike (LK_JOINTBEAT) strikes with a spear and applies one of six
   Joint Beat wounds on a connecting hit. Renewal and pre-renewal share the
-  wound chances and ratios; their after-cast delay differs at level five.
+  wound chances and ratios; their after-cast delay differs at level five. A
+  broken neck doubles the whole ratio, its status ratio bonuses included.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     id: 399,
@@ -36,12 +37,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkJointbeat do
   def cast(caster, {:unit, target_id}, level, definition) do
     with {:ok, target} <- Combat.resolve_combatant(target_id) do
       break = choose_break({target.unit_type, target.unit_id})
-      ratio = 50 + 10 * level
 
       case Combat.execute_skill_attack(caster, target_id,
              skill_id: definition.id,
              skill_level: level,
-             skill_ratio: if(break == Jointbeat.flag(:neck), do: 2 * ratio, else: ratio),
+             skill_ratio: skill_ratio(level, break == Jointbeat.flag(:neck)),
              skip_crit: true,
              skip_range: true,
              report_hit: true
@@ -59,8 +59,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkJointbeat do
     end
   end
 
+  defp skill_ratio(level, neck?) do
+    {:running,
+     fn running ->
+       ratio = running + 10 * level - 50
+       if neck?, do: ratio * 2, else: ratio
+     end}
+  end
+
   defp maybe_apply_break(caster, target, break, level) do
-    # Per mille: `status_change_start` gets ten times this per 10000.
+    # Per mille: the status roll takes ten times this per 10000.
     chance = 50 * (level + 1) - div(270 * DamageInputs.effective_stat(target, :str), 100)
 
     _ =

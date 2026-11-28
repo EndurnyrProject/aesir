@@ -2,14 +2,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.Formulas do
   @moduledoc "Deterministic calculations shared by renewal and pre-renewal Sniper skills."
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.LevelModifier
   alias Aesir.ZoneServer.Mmo.Skills.Hunter.Formulas, as: HunterFormulas
 
   @doc "Player Sharpshooting ratio, base-level scaled in renewal and flat in pre-renewal."
-  @spec sharpshooting_ratio(pos_integer(), pos_integer()) :: pos_integer()
+  @spec sharpshooting_ratio(pos_integer(), pos_integer()) :: DamageCalculator.skill_ratio()
   def sharpshooting_ratio(level, base_level) do
     case GameMode.mode() do
-      :renewal -> LevelModifier.skill_ratio(300 + 300 * level, base_level)
+      :renewal -> LevelModifier.running_ratio(200 + 300 * level, base_level)
       :pre_renewal -> 200 + 50 * level
     end
   end

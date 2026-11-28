@@ -3,6 +3,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgArrowvulcanTest do
   import Mimic
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Factory
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
@@ -18,7 +19,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgArrowvulcanTest do
       PlayerStateFixture.build(%{character_id: 17, stats: %{progression: %{base_level: 99}}})
 
     expect(Combat, :execute_skill_attack, fn ^caster, 18, opts ->
-      assert opts[:skill_ratio] == if(GameMode.mode() == :renewal, do: 1500, else: 1200)
+      assert ratio_at_100(opts[:skill_ratio]) ==
+               if(GameMode.mode() == :renewal, do: 1500, else: 1200)
+
       assert opts[:skill_id] == 394
       assert opts[:skill_level] == 10
       assert opts[:hit_divisions] == -9
@@ -44,8 +47,31 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgArrowvulcanTest do
     caster = MobState.new(19, %{definition | level: 50}, spawn, "prontera", 100, 100)
 
     expect(Combat, :execute_skill_attack, fn ^caster, {:player, 18}, opts ->
-      assert opts[:skill_ratio] == if(GameMode.mode() == :renewal, do: 1500, else: 1200)
+      assert ratio_at_100(opts[:skill_ratio]) ==
+               if(GameMode.mode() == :renewal, do: 1500, else: 1200)
+
       assert opts[:hit_divisions] == -9
+      :ok
+    end)
+
+    assert :ok =
+             CgArrowvulcan.mob_cast(
+               caster,
+               {:unit, :player, 18},
+               10,
+               CgArrowvulcan.definition(),
+               %{}
+             )
+  end
+
+  @tag game_mode: :renewal
+  test "a monster's ratio uses its live level after a form change" do
+    caster = Factory.build(:mob_state, level: 150)
+    caster = put_in(caster.mob_data.level, 10)
+
+    expect(Combat, :execute_skill_attack, fn ^caster, {:player, 18}, opts ->
+      assert {:running, ratio} = opts[:skill_ratio]
+      assert ratio.(100) == 2250
       :ok
     end)
 
@@ -67,5 +93,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgArrowvulcanTest do
 
     assert {:error, :target_not_found} =
              CgArrowvulcan.cast(caster, {:unit, 18}, 10, CgArrowvulcan.definition())
+  end
+
+  defp ratio_at_100({:running, ratio}) do
+    assert GameMode.mode() == :renewal
+    ratio.(100)
+  end
+
+  defp ratio_at_100(ratio) do
+    assert GameMode.mode() == :pre_renewal
+    ratio
   end
 end

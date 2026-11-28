@@ -70,7 +70,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoChaincomboTest do
     expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
       assert opts[:skill_id] == 272
       assert opts[:skill_level] == 3
-      assert opts[:skill_ratio] == 800
+      assert {:running, ratio} = opts[:skill_ratio]
+      assert ratio.(100) == 800
       assert opts[:hit_divisions] == -6
       assert opts[:skip_crit]
       :ok
@@ -90,7 +91,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoChaincomboTest do
     stub(Combat, :resolve_target_position, fn @target_id -> {:ok, :mob, {10, 10, "prontera"}} end)
 
     expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
-      assert opts[:skill_ratio] == 400
+      assert {:running, ratio} = opts[:skill_ratio]
+      assert ratio.(100) == 400
       assert opts[:hit_divisions] == -4
       :ok
     end)

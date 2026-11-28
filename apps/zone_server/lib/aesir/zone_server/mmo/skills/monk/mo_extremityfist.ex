@@ -40,8 +40,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfist do
   per level, the strike ignores DEF entirely, a follow-up after Raging Thrust spends four
   spheres, and SP regeneration stops for 5 minutes. Both drain all SP and deal
   800 plus ten times the SP left after the cost percent plus 250 plus 150 per
-  level ATK; renewal doubles the percent when the cast began with more than
-  five spheres.
+  level ATK; renewal doubles the percent, its status ratio bonuses included,
+  when the cast began with more than five spheres, and the percent is capped at
+  500_000 in both modes.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,

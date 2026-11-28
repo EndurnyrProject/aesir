@@ -2,9 +2,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoChaincombo do
   @moduledoc """
   Raging Quadruple Blow (MO_CHAINCOMBO).
 
-  Renewal: 250 plus 50 per level percent, doubled and split into six hits with
-  a knuckle instead of four, for 4 plus level SP. Pre-renewal: 150 plus 50 per
-  level percent split into four hits for 10 plus level SP.
+  Renewal: 250 plus 50 per level percent, doubled with its status ratio bonuses
+  and split into six hits with a knuckle instead of four, for 4 plus level SP.
+  Pre-renewal: 150 plus 50 per level percent split into four hits for 10 plus
+  level SP.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,

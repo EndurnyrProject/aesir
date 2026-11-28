@@ -74,5 +74,5 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgArrowvulcan do
   end
 
   defp base_level(%PlayerState{stats: %{progression: %{base_level: level}}}), do: level
-  defp base_level(%MobState{mob_data: %{level: level}}), do: level
+  defp base_level(%MobState{} = mob), do: MobState.get_level(mob)
 end

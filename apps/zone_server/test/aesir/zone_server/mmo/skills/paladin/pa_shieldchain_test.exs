@@ -50,10 +50,33 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaShieldchainTest do
   @tag game_mode: :renewal
   test "renewal ratio folds shield weight, refine and base level into the ratio" do
     stub_guard(300)
-    # 300 + 200 * 3 + 300 / 10 + 4 * 7 = 958, unscaled at base level 99
-    assert PaShieldchain.skill_ratio(shield_caster(refine: 7, base_level: 99), 3) == 958
-    # a level 120 mob has no shield: (300 + 200 * 3) * 120 / 100
-    assert PaShieldchain.skill_ratio(mob_caster(), 3) == 1_080
+    # 200 + 200 * 3 + 300 / 10 + 4 * 7 = 858, unscaled at base level 99
+    assert {:running, ratio} =
+             PaShieldchain.skill_ratio(shield_caster(refine: 7, base_level: 99), 3)
+
+    assert ratio.(100) == 858
+    # a level 120 mob has no shield: (200 + 200 * 3) * 120 / 100
+    assert {:running, ratio} = PaShieldchain.skill_ratio(mob_caster(), 3)
+    assert ratio.(100) == 960
+  end
+
+  @tag game_mode: :renewal
+  test "renewal ratio replaces the running ratio, discarding the status adds" do
+    stub_guard(300)
+
+    assert {:running, ratio} =
+             PaShieldchain.skill_ratio(shield_caster(refine: 7, base_level: 99), 3)
+
+    assert ratio.(250) == 858
+    assert {:running, ratio} = PaShieldchain.skill_ratio(mob_caster(), 3)
+    assert ratio.(250) == 960
+  end
+
+  @tag game_mode: :renewal
+  test "a monster's ratio uses its live level after a form change" do
+    caster = %{mob_caster() | level: 150}
+    assert {:running, ratio} = PaShieldchain.skill_ratio(caster, 3)
+    assert ratio.(100) == 1200
   end
 
   @tag game_mode: :pre_renewal

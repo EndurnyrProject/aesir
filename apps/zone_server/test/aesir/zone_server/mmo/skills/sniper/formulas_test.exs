@@ -7,12 +7,22 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.FormulasTest do
 
   @tag game_mode: :renewal
   test "renewal Sharpshooting scales players above base level 99 but not mobs" do
-    assert Formulas.sharpshooting_ratio(5, 99) == 1800
-    assert Formulas.sharpshooting_ratio(5, 150) == 2700
-    assert Formulas.sharpshooting_ratio(1, 50) == 600
+    assert {:running, ratio} = Formulas.sharpshooting_ratio(5, 99)
+    assert ratio.(100) == 1800
+    assert {:running, ratio} = Formulas.sharpshooting_ratio(5, 150)
+    assert ratio.(100) == 2700
+    assert {:running, ratio} = Formulas.sharpshooting_ratio(1, 50)
+    assert ratio.(100) == 600
     assert Formulas.sharpshooting_mob_ratio(3, true) == 350
     assert Formulas.sharpshooting_mob_ratio(3, false) == 350
     assert Formulas.sharpshooting_crit_bonus() == 30
+  end
+
+  @tag game_mode: :renewal
+  test "renewal player Sharpshooting's level modifier scales the status adds too" do
+    assert {:running, ratio} = Formulas.sharpshooting_ratio(5, 150)
+    # (130 + 200 + 300 * 5) * 150 / 100
+    assert ratio.(130) == 2745
   end
 
   @tag game_mode: :pre_renewal

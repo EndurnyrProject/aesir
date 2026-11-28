@@ -4,15 +4,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.Formulas do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapData
+  alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.LevelModifier
 
   @primary_stats [:str, :agi, :vit, :int, :dex, :luk]
 
   @doc "Arrow Vulcan's weapon ratio: base-level-scaled in renewal, flat in pre-renewal."
-  @spec arrow_vulcan_ratio(pos_integer(), pos_integer()) :: pos_integer()
+  @spec arrow_vulcan_ratio(pos_integer(), pos_integer()) :: DamageCalculator.skill_ratio()
   def arrow_vulcan_ratio(level, base_level) do
     case GameMode.mode() do
-      :renewal -> LevelModifier.skill_ratio(500 + 100 * level, base_level)
+      :renewal -> LevelModifier.running_ratio(400 + 100 * level, base_level)
       :pre_renewal -> 200 + 100 * level
     end
   end

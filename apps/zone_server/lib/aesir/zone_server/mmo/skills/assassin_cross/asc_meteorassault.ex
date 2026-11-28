@@ -8,9 +8,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassault do
   level against the target's resistance. Bleeding carries the caster as its
   source. Cicada Skin Shed would not dodge it.
 
-  Renewal: 200 percent plus 120 percent per level, scaled by the caster's base
-  level above 99; a quarter-second cast plus a quarter-second fixed cast and a
-  half-second cooldown; blindness lasts 20 seconds. Enchant Deadly Poison and the
+  Renewal: 200 percent plus 120 percent per level, its status ratio bonuses
+  included, scaled by the caster's base level above 99; a quarter-second cast
+  plus a quarter-second fixed cast and a half-second cooldown; blindness lasts 20 seconds. Enchant Deadly Poison and the
   weapon element property never raise it.
 
   Classic: 40 percent plus 40 percent per level, ignoring attack cards (so
@@ -42,6 +42,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassault do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.LevelModifier
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
@@ -74,10 +75,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassault do
   end
 
   @doc "The weapon ratio at `level` for a caster of `base_level`."
-  @spec skill_ratio(pos_integer(), non_neg_integer()) :: pos_integer()
+  @spec skill_ratio(pos_integer(), non_neg_integer()) :: DamageCalculator.skill_ratio()
   def skill_ratio(level, base_level) do
     case GameMode.mode() do
-      :renewal -> LevelModifier.skill_ratio(200 + 120 * level, base_level)
+      :renewal -> LevelModifier.running_ratio(100 + 120 * level, base_level)
       :pre_renewal -> 40 + 40 * level
     end
   end
@@ -110,7 +111,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassault do
   end
 
   defp base_level(%PlayerState{stats: %{progression: %{base_level: level}}}), do: level
-  defp base_level(%MobState{mob_data: %{level: level}}), do: level
+  defp base_level(%MobState{} = mob), do: MobState.get_level(mob)
   defp base_level(_caster), do: 0
 
   defp caster_ref(%PlayerState{character_id: id}), do: {:player, id}

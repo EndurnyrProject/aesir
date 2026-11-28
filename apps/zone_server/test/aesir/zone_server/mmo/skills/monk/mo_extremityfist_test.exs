@@ -233,7 +233,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfistTest do
       expect(Combat, :execute_skill_attack, fn _caster, @target_id, opts ->
         assert opts[:skill_id] == 271
         assert opts[:skill_level] == 5
-        assert opts[:skill_ratio] == 3_300
+        assert {:running, ratio} = opts[:skill_ratio]
+        assert ratio.(100) == 3_300
         assert opts[:bonus_atk] == 1_000
         assert opts[:element] == :neutral
         assert opts[:skip_crit]
@@ -443,7 +444,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfistTest do
     end)
 
     expect(Combat, :execute_skill_attack, fn _caster, @target_id, opts ->
-      assert opts[:skill_ratio] == 3_300
+      assert {:running, ratio} = opts[:skill_ratio]
+      assert ratio.(100) == 3_300
       assert opts[:bonus_atk] == 1_000
       assert opts[:element] == :neutral
       refute Keyword.has_key?(opts, :simple_defense)
@@ -484,7 +486,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfistTest do
       end)
 
       expect(Combat, :execute_skill_attack, fn _caster, @target_id, opts ->
-        assert opts[:skill_ratio] == 800 + 249 * 10
+        assert {:running, ratio} = opts[:skill_ratio]
+        assert ratio.(100) == 800 + 249 * 10
         assert opts[:spirit_spheres] == 5
         :ok
       end)

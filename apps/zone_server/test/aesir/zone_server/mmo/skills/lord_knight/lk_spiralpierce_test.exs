@@ -43,6 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierceTest do
   test "Renewal level five uses spear weight, medium size, and base level" do
     {:ok, definition} = Catalog.by_name(:lk_spiralpierce)
     caster = caster(1401)
+    caster = put_in(caster.stats.progression.base_level, 150)
     stub_weapon(1401, :one_handed_spear)
     assert :ok = PlayerCaster.check_weapon(caster, definition)
 
@@ -53,7 +54,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierceTest do
     expect(Combat, :execute_skill_attack, fn ^caster, 6_160, opts ->
       assert opts[:weight_atk] == 150
       assert opts[:base_atk_rate] == 80
-      assert opts[:skill_ratio] == 400
+      assert {:running, ratio} = opts[:skill_ratio]
+      assert ratio.(100) == 600
+      assert ratio.(130) == 645
       assert opts[:hit_divisions] == 5
       assert opts[:skip_crit] == true
       {:ok, %{hit?: false}}
@@ -189,6 +192,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierceTest do
   @tag game_mode: :renewal
   test "a renewal mob row keeps the ordinary base at the level ratio with the misc flag" do
     caster = mob([])
+    caster = %{caster | level: 150}
     {:ok, definition} = Catalog.by_name(:lk_spiralpierce)
 
     stub(Combat, :resolve_combatant, fn {:player, 6_161} ->
@@ -196,7 +200,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierceTest do
     end)
 
     expect(Combat, :execute_skill_attack, fn ^caster, {:player, 6_161}, opts ->
-      assert opts[:skill_ratio] == 400
+      assert {:running, ratio} = opts[:skill_ratio]
+      assert ratio.(100) == 600
+      assert ratio.(130) == 645
       assert opts[:dmg_type] == :misc
       assert opts[:element] == :neutral
       refute Keyword.has_key?(opts, :base_damage)

@@ -9,9 +9,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstration do
   (the ordinary break protections apply). Monsters' equipment never breaks.
 
   Renewal: a weapon skill with the weapon's element whose ratio is `200 * level`
-  plus the caster's INT and the target's VIT, halved against a player; it rolls
-  hit and flee and never crits. 50 SP, a 1 s fixed cast, a 1 s delay and a
-  0.15 s cooldown. Monsters cast it with their own INT.
+  plus the caster's INT and the target's VIT, its status ratio bonuses included,
+  halved against a player; it rolls hit and flee and never crits. 50 SP, a 1 s
+  fixed cast, a 1 s delay and a 0.15 s cooldown. Monsters cast it with their own INT.
 
   Pre-renewal: a neutral misc attack that never misses, with a base of
   `7 * VIT * INT^2 / (10 * (VIT + INT))` from the target's VIT and the caster's
@@ -98,8 +98,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstration do
     )
   end
 
-  defp renewal_ratio(level, int, %Combatant{} = target),
-    do: halved_on_player(200 * level + int + DamageInputs.effective_stat(target, :vit), target)
+  defp renewal_ratio(level, int, %Combatant{} = target) do
+    vit = DamageInputs.effective_stat(target, :vit)
+    {:running, &halved_on_player(&1 - 100 + 200 * level + int + vit, target)}
+  end
 
   defp classic_base(int, %Combatant{} = target) do
     case DamageInputs.effective_stat(target, :vit) do

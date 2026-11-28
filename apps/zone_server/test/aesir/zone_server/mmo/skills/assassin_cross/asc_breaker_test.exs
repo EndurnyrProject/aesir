@@ -3,6 +3,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscBreakerTest do
   import Mimic
 
   alias Aesir.Commons.Models.Character
+  alias Aesir.ZoneServer.Factory
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscBreaker
@@ -27,9 +28,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscBreakerTest do
 
   @tag game_mode: :renewal
   test "renewal ratio is 150 per level plus STR and INT, scaled above base level 99" do
-    assert AscBreaker.skill_ratio(10, 100, 99) == 1600
+    assert {:running, ratio} = AscBreaker.skill_ratio(10, 100, 99)
+    assert ratio.(100) == 1600
     # 1600 * 150 / 100
-    assert AscBreaker.skill_ratio(10, 100, 150) == 2400
+    assert {:running, ratio} = AscBreaker.skill_ratio(10, 100, 150)
+    assert ratio.(100) == 2400
+  end
+
+  @tag game_mode: :renewal
+  test "renewal level modifier scales the status adds too" do
+    assert {:running, ratio} = AscBreaker.skill_ratio(10, 100, 150)
+    # (130 - 100 + 150 * 10 + 100) * 150 / 100
+    assert ratio.(130) == 2445
   end
 
   @tag game_mode: :pre_renewal
@@ -49,7 +59,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscBreakerTest do
       assert opts[:critical_divisor] == 2
       assert opts[:skip_range] == true
       # (150 * 10 + 60 + 40) * 150 / 100
-      assert opts[:skill_ratio] == 2400
+      assert {:running, ratio} = opts[:skill_ratio]
+      assert ratio.(100) == 2400
       refute Keyword.has_key?(opts, :misc_part)
       :ok
     end)
@@ -94,7 +105,23 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscBreakerTest do
 
     expect(Combat, :execute_skill_attack, fn ^mob, {:player, 1}, opts ->
       # (150 * 10 + 80 + 20) * 120 / 100
-      assert opts[:skill_ratio] == 1920
+      assert {:running, ratio} = opts[:skill_ratio]
+      assert ratio.(100) == 1920
+      :ok
+    end)
+
+    assert {:ok, ^mob} = AscBreaker.cast(mob, {:unit, {:player, 1}}, 10, definition)
+  end
+
+  @tag game_mode: :renewal
+  test "a monster uses its live level after a form change", %{definition: definition} do
+    mob = Factory.build(:mob_state, level: 150)
+    mob = %{mob | calculated: %{mob.calculated | str: 80, int: 20}}
+    mob = put_in(mob.mob_data.level, 10)
+
+    expect(Combat, :execute_skill_attack, fn ^mob, {:player, 1}, opts ->
+      assert {:running, ratio} = opts[:skill_ratio]
+      assert ratio.(100) == 2400
       :ok
     end)
 

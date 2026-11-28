@@ -5,10 +5,24 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.FormulasTest do
 
   @tag game_mode: :renewal
   test "renewal ratios scale with base level above 99 only" do
-    assert Formulas.palm_ratio(5, 100, 99) == 800
-    assert Formulas.palm_ratio(5, 100, 150) == div(800 * 150, 100)
-    assert Formulas.glacier_ratio(5, 99) == 1_250
-    assert Formulas.chain_crush_ratio(10, 150) == 3_000
+    assert {:running, ratio} = Formulas.palm_ratio(5, 100, 99)
+    assert ratio.(100) == 800
+    assert {:running, ratio} = Formulas.palm_ratio(5, 100, 150)
+    assert ratio.(100) == div(800 * 150, 100)
+    assert {:running, ratio} = Formulas.glacier_ratio(5, 99)
+    assert ratio.(100) == 1_250
+    assert {:running, ratio} = Formulas.chain_crush_ratio(10, 150)
+    assert ratio.(100) == 3_000
+  end
+
+  @tag game_mode: :renewal
+  test "renewal level modifier scales the status adds too" do
+    assert {:running, ratio} = Formulas.palm_ratio(5, 100, 150)
+    assert ratio.(140) == div((140 + 100 + 100 * 5 + 100) * 150, 100)
+    assert {:running, ratio} = Formulas.glacier_ratio(5, 150)
+    assert ratio.(140) == 1_935
+    assert {:running, ratio} = Formulas.chain_crush_ratio(10, 150)
+    assert ratio.(140) == div((140 - 100 + 200 * 10) * 150, 100)
   end
 
   @tag game_mode: :pre_renewal

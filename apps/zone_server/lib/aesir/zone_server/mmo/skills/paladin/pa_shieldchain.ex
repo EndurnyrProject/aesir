@@ -7,10 +7,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaShieldchain do
   the plain attack base. The interpreter enforces the per-level reach and the
   attack skips the melee range check. 28 to 40 SP, 1 s after-cast delay.
 
-  Renewal: ratio `300 + 200 * level` plus the shield's weight/10 and 4 per
-  refine, all scaled by the caster's base level over 100; reach 7/7/9/9/11
-  cells; 0.8 s cast plus 0.2 s fixed. Pre-renewal: ratio `100 + 30 * level`;
-  reach 4; 1 s cast. Renewal strikes with the weapon element and then takes a
+  Renewal: ratio `200 + 200 * level` plus the shield's weight/10 and 4 per
+  refine, all scaled by the caster's base level over 100; it replaces the
+  running ratio, so the status ratio bonuses and ATK percent do not apply;
+  reach 7/7/9/9/11 cells; 0.8 s cast plus 0.2 s fixed. Pre-renewal: ratio
+  `100 + 30 * level`; reach 4; 1 s cast. Renewal strikes with the weapon element and then takes a
   forced neutral attribute step after defense; pre-renewal is neutral element.
   Pre-renewal's DEF applied before the ratio is not modelled. Imperial Guard
   interactions are out of scope.
@@ -33,6 +34,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaShieldchain do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.LevelModifier
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
@@ -79,16 +81,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaShieldchain do
   into the ratio and scales by base level; pre-renewal is a flat per-level
   table. A mob or a shieldless caster contributes no shield bonus.
   """
-  @spec skill_ratio(Active.caster(), pos_integer()) :: pos_integer()
+  @spec skill_ratio(Active.caster(), pos_integer()) :: DamageCalculator.skill_ratio()
   def skill_ratio(caster, level) do
     case GameMode.mode() do
       :renewal ->
         {weight, refine} = shield_stats(caster)
 
-        LevelModifier.skill_ratio(
-          300 + 200 * level + div(weight, 10) + 4 * refine,
-          base_level(caster)
-        )
+        ratio =
+          LevelModifier.skill_ratio(
+            200 + 200 * level + div(weight, 10) + 4 * refine,
+            base_level(caster)
+          )
+
+        {:running, fn _running -> ratio end}
 
       :pre_renewal ->
         100 + 30 * level
@@ -101,5 +106,5 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaShieldchain do
   defp shield_stats(_caster), do: {0, 0}
 
   defp base_level(%PlayerState{stats: %{progression: %{base_level: level}}}), do: level
-  defp base_level(%MobState{mob_data: %{level: level}}), do: level
+  defp base_level(%MobState{} = mob), do: MobState.get_level(mob)
 end
