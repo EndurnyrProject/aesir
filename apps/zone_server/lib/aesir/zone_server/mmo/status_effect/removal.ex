@@ -7,7 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
   chain, clear its display and notify the holder's session. The
   `expire_*_if_current` entries do the same only while a captured entry is
   still the current generation. The batch entries (`remove_on_death/3`,
-  `remove_on_map_change/2`, `enforce_weapon_requirements/3`,
+  `remove_on_map_change/2`, `remove_on_move/2`, `enforce_weapon_requirements/3`,
   `remove_all_statuses/3`, `end_removed_unit_statuses/2`,
   `end_unsaved_statuses/2`) select what a lifecycle event ends and run it
   through the same path.
@@ -118,6 +118,38 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
     end
   end
 
+  # Claims the entry read before its end logic runs, so an end racing it (an
+  # expiry) runs that logic once. A claim lost to an in-place rewrite of the
+  # same generation retries on it; a newer application is left standing.
+  defp claim_end_events(unit_type, unit_id, %StatusEntry{} = instance) do
+    %StatusEntry{type: status_id, generation: generation} = instance
+
+    if StatusStorage.remove_status_if_current(unit_type, unit_id, status_id, instance) do
+      %{module: module} = Registry.get_definition(status_id)
+      context = end_context(unit_type, unit_id, instance)
+      module.on_expire({unit_type, unit_id}, instance, context)
+      chained = end_on_end_events(unit_type, unit_id, status_id)
+      clear_display_unless_replaced(unit_type, unit_id, status_id, instance)
+      Notifications.notify_unit_status_removed(unit_type, unit_id, status_id)
+      [{status_id, :removed} | chained]
+    else
+      case StatusStorage.get_status(unit_type, unit_id, status_id) do
+        %StatusEntry{generation: ^generation} = rewritten ->
+          claim_end_events(unit_type, unit_id, rewritten)
+
+        _gone_or_newer ->
+          []
+      end
+    end
+  end
+
+  defp clear_display_unless_replaced(unit_type, unit_id, status_id, instance) do
+    if is_nil(StatusStorage.get_status(unit_type, unit_id, status_id)) do
+      StatusDisplay.on_removed(unit_type, unit_id, status_id, instance)
+      recheck_touch_on_end(unit_type, unit_id, status_id)
+    end
+  end
+
   defp end_on_end_events(unit_type, unit_id, status_id) do
     %{end_on_end: chained} = Registry.get_definition(status_id)
 
@@ -202,12 +234,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
 
     module.on_expire({unit_type, unit_id}, instance, context)
     chained = end_on_end_events(unit_type, unit_id, status_id)
-
-    if is_nil(StatusStorage.get_status(unit_type, unit_id, status_id)) do
-      StatusDisplay.on_removed(unit_type, unit_id, status_id, instance)
-      recheck_touch_on_end(unit_type, unit_id, status_id)
-    end
-
+    clear_display_unless_replaced(unit_type, unit_id, status_id, instance)
     [{status_id, :removed} | chained]
   end
 
@@ -330,6 +357,29 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
 
   defp remove_on_map_change?(%StatusEntry{type: type}) do
     match?(%{remove_on_map_change: true}, Registry.get_definition(type))
+  end
+
+  @doc """
+  Ends, through the normal removal path, the statuses flagged
+  `remove_on_move`: on every position change of a unit on its own map (a
+  step, a knockback, a slide, a pull onto its own cell), never on a warp.
+  Callers run it before the unit's position is written. Each entry read is
+  claimed before its end logic runs, so an expiry racing the move ends it
+  once, and a status applied again after that expiry survives the move.
+  """
+  @spec remove_on_move(unit_type(), integer()) :: :ok
+  def remove_on_move(unit_type, unit_id) do
+    :remove_on_move
+    |> Registry.statuses_with_flag()
+    |> Enum.flat_map(&end_moved_status(unit_type, unit_id, &1))
+    |> then(&Notifications.maybe_refresh_owner(unit_type, unit_id, &1, owner_refresh: :notify))
+  end
+
+  defp end_moved_status(unit_type, unit_id, status_id) do
+    case StatusStorage.get_status(unit_type, unit_id, status_id) do
+      nil -> []
+      instance -> claim_end_events(unit_type, unit_id, instance)
+    end
   end
 
   @doc """

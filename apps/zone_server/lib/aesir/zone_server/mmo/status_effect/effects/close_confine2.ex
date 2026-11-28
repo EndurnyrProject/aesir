@@ -16,7 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.CloseConfine2 do
     remove_on_map_change: true,
     prevented_by: [:sc_closeconfine2],
     properties: [:prevents_movement],
-    flags: [:no_move],
+    flags: [:no_move, :remove_on_move],
     duration: 10_000,
     icon: :rg_cconfine_s
 

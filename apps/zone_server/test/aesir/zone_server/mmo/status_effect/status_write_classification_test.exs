@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusWriteClassificationTest do
     {@interpreter, :restart_status_if_current, :replace_status_if_current} =>
       :restart_status_if_current,
     {@removal, :end_status_events, :remove_status} => :end_status_events,
+    {@removal, :claim_end_events, :remove_status_if_current} => :claim_end_events,
     {@removal, :store_end_outcome, :replace_status_if_current} => :silent_keep,
     {@removal, :store_end_outcome, :remove_status_if_current} => :finish_requested_end,
     {@removal, :end_removed_unit_statuses, :clear_unit_statuses} => :silent_teardown,

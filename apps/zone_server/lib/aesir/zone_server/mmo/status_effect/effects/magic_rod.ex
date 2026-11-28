@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.MagicRod do
     clear_buff_flags: [:remove_on_hermode],
     no_save: true,
     properties: [:buff],
+    flags: [:remove_on_move],
     target_types: [:player],
     icon: :magicrod
 

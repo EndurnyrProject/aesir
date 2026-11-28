@@ -37,8 +37,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
     - `:flags` - behavior flags (`:no_move`, `:no_attack`, ...); `:failed_mado`
       refuses a no-avoid start while the target carries the Madogear option;
       `:stop_attacking`
-      stops the holder's attack when the status starts, and `:on_touch` re-runs
-      the touch check of a player's cell when the status ends
+      stops the holder's attack when the status starts, `:on_touch` re-runs
+      the touch check of a player's cell when the status ends, and
+      `:remove_on_move` ends the status on every position change on the
+      holder's map, its own cell included, but not on a warp
     - `:prevented_by` - statuses that prevent this one from being applied
     - `:conflicts_with` - statuses that cannot coexist with this one
     - `:end_on_start` - statuses removed when this one is applied

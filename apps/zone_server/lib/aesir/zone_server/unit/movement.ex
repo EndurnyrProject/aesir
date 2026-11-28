@@ -40,11 +40,13 @@ defmodule Aesir.ZoneServer.Unit.Movement do
   marks the unit dirty for its map. The `move_state` is derived from
   `updated_state.movement_state` (`:moving` -> moving, anything else ->
   standing). A pet never triggers ground units or movement contact, and no
-  contact reaches it.
+  contact reaches it. A step onto another cell of the same map first ends the
+  unit's remove-on-move statuses, while it still stands on its old cell.
   """
   @spec set_position(unit_type(), unit_id(), map(), String.t()) :: :ok
   def set_position(unit_type, unit_id, updated_state, map_name) do
     previous = SpatialIndex.get_unit_position(unit_type, unit_id)
+    end_moved_statuses(:step, {unit_type, unit_id}, previous, map_name, updated_state)
 
     SpatialIndex.update_unit_position(
       unit_type,
@@ -127,7 +129,7 @@ defmodule Aesir.ZoneServer.Unit.Movement do
 
   defp vanish(_unit_type, _unit_id, _previous, _mob_reason), do: :ok
 
-  defp cell_events(:step, mover, previous, map_name, x, y),
+  defp cell_events(kind, mover, previous, map_name, x, y) when kind in [:step, :movepos],
     do: fire_step(mover, previous, map_name, x, y)
 
   defp cell_events(:warp, mover, _previous, map_name, x, y),
@@ -214,6 +216,22 @@ defmodule Aesir.ZoneServer.Unit.Movement do
            validate_swap_endpoint(first_type, first_id, second_updated, map_name),
          {:ok, second_previous} <-
            validate_swap_endpoint(second_type, second_id, first_updated, map_name) do
+      end_moved_statuses(
+        :movepos,
+        {first_type, first_id},
+        first_previous,
+        map_name,
+        first_updated
+      )
+
+      end_moved_statuses(
+        :movepos,
+        {second_type, second_id},
+        second_previous,
+        map_name,
+        second_updated
+      )
+
       SpatialIndex.update_unit_position(
         first_type,
         first_id,
@@ -232,8 +250,8 @@ defmodule Aesir.ZoneServer.Unit.Movement do
 
       :ok = UnitRegistry.update_unit_state(first_type, first_id, first_updated)
       :ok = UnitRegistry.update_unit_state(second_type, second_id, second_updated)
-      finish_position_change(first, first_previous, map_name, @standing, :step)
-      finish_position_change(second, second_previous, map_name, @standing, :step)
+      finish_position_change(first, first_previous, map_name, @standing, :movepos)
+      finish_position_change(second, second_previous, map_name, @standing, :movepos)
     end
   end
 
@@ -261,9 +279,26 @@ defmodule Aesir.ZoneServer.Unit.Movement do
     seen_from = if kind == :warp, do: {:error, :removed}, else: previous
     notify_companion_boundaries(unit_type, unit_id, seen_from, updated_state, map_name)
     mark_dirty(map_name, unit_type, unit_id, move_state)
-
     ground_events(kind, {unit_type, unit_id}, previous, map_name, updated_state)
   end
+
+  # A step ends the remove-on-move statuses when it changes cells on the same
+  # map; a swap moves both units even onto a shared cell. Pets carry none. It
+  # runs before the position writes: a Close Confine caster releases the
+  # targets around the cell it leaves.
+  defp end_moved_statuses(_kind, {:pet, _gid}, _previous, _map_name, _state), do: :ok
+
+  defp end_moved_statuses(:movepos, {type, id}, {:ok, {_x, _y, map_name}}, map_name, _state),
+    do: StatusInterpreter.remove_on_move(type, id)
+
+  defp end_moved_statuses(:step, {type, id}, {:ok, {old_x, old_y, map_name}}, map_name, %{
+         x: x,
+         y: y
+       })
+       when old_x != x or old_y != y,
+       do: StatusInterpreter.remove_on_move(type, id)
+
+  defp end_moved_statuses(_kind, _mover, _previous, _map_name, _state), do: :ok
 
   # Ground units and movement contact act only on BL_CHAR units, which
   # exclude pets (rAthena `map_moveblock`, `skill_unitsetting` bl_flag).

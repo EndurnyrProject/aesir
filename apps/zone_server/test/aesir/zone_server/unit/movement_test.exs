@@ -28,14 +28,27 @@ defmodule Aesir.ZoneServer.Unit.MovementTest.FieldSpy do
   end
 end
 
+defmodule Aesir.ZoneServer.Unit.MovementTest.StatusProbe do
+  @moduledoc false
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
+  alias Aesir.ZoneServer.Mmo.StatusStorage
+
+  def on_touch(%Group{state: %{test_pid: test_pid}} = group, {type, id} = mover) do
+    send(test_pid, {:touched_holding, mover, StatusStorage.has_status?(type, id, :sc_magicrod)})
+    {:ok, group}
+  end
+end
+
 defmodule Aesir.ZoneServer.Unit.MovementTest do
   use ExUnit.Case, async: true
 
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.Factory
   import Mimic
 
   alias Aesir.Net.UnitDespawn
   alias Aesir.ZoneServer.Constants.DespawnReason
+  alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
@@ -43,13 +56,19 @@ defmodule Aesir.ZoneServer.Unit.MovementTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapState
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler, as: MobMovementHandler
+  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Movement
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
+  alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   alias __MODULE__.FieldSpy
+  alias __MODULE__.StatusProbe
   alias __MODULE__.TouchSpy
 
   setup :setup_ets_tables
@@ -443,6 +462,224 @@ defmodule Aesir.ZoneServer.Unit.MovementTest do
 
       assert_received {:touched, 1, {:mob, 2002}}
       refute_received {:left, _, _}
+    end
+  end
+
+  describe "remove_on_move" do
+    @moved_statuses [:sc_magicrod, :sc_closeconfine]
+
+    setup do
+      player = place_player(4001, %{})
+      for status <- @moved_statuses, do: hold(:player, 4001, status)
+      %{player: player}
+    end
+
+    defp place_player(id, stats) do
+      stats = Map.put(stats, :combat_stats, %CombatStats{})
+      player = build(:player_state, character_id: id, x: 50, y: 50, stats: stats)
+      :ok = UnitRegistry.register_unit(:player, id, PlayerState, player, self())
+      :ok = SpatialIndex.add_unit(:player, id, 50, 50, "prontera")
+      player
+    end
+
+    defp place_mob(id, x) do
+      mob = build(:mob_state, instance_id: id, x: x, y: 50)
+      :ok = UnitRegistry.register_unit(:mob, id, MobState, mob, self())
+      :ok = SpatialIndex.add_unit(:mob, id, x, 50, "prontera")
+      mob
+    end
+
+    defp confine(caster, target) do
+      :ok = StatusStorage.apply_status(:mob, caster, :sc_closeconfine, val1: 1, val2: 1)
+
+      :ok =
+        StatusStorage.apply_status(:mob, target, :sc_closeconfine2,
+          val1: 1,
+          val2: caster,
+          caster_id: caster,
+          source_type: :mob
+        )
+    end
+
+    defp hold(type, id, status),
+      do: :ok = StatusStorage.apply_status(type, id, status, val1: 1, duration: 10_000)
+
+    defp holding(type, id, statuses),
+      do: Enum.filter(statuses, &StatusStorage.has_status?(type, id, &1))
+
+    test "a one-cell step ends Magic Rod and Close Confine", %{player: player} do
+      moved = %{player | x: 51, movement_state: :moving}
+
+      assert :ok = Movement.set_position(:player, 4001, moved, "prontera")
+
+      assert holding(:player, 4001, @moved_statuses) == []
+    end
+
+    test "stopping on the same cell keeps them", %{player: player} do
+      assert :ok = Movement.set_position(:player, 4001, player, "prontera")
+
+      assert holding(:player, 4001, @moved_statuses) == @moved_statuses
+    end
+
+    test "a warp on the same map keeps them", %{player: player} do
+      warped = %{player | x: 60, y: 60}
+
+      assert :ok = Movement.warp_position(:player, 4001, warped, "prontera")
+
+      assert holding(:player, 4001, @moved_statuses) == @moved_statuses
+    end
+
+    test "knocking the caster away releases the target it held" do
+      caster = place_mob(5001, 50)
+      place_mob(5002, 51)
+      confine(5001, 5002)
+
+      assert {:noreply, %{x: 37}} =
+               MobMovementHandler.handle_knockback(50, 50, "prontera", 37, 50, caster)
+
+      refute StatusStorage.has_status?(:mob, 5001, :sc_closeconfine)
+      refute StatusStorage.has_status?(:mob, 5002, :sc_closeconfine2)
+    end
+
+    test "knocking the held target away ends the caster's hold" do
+      place_mob(5001, 50)
+      target = place_mob(5002, 51)
+      confine(5001, 5002)
+
+      MobMovementHandler.handle_knockback(51, 50, "prontera", 55, 50, target)
+
+      refute StatusStorage.has_status?(:mob, 5002, :sc_closeconfine2)
+      refute StatusStorage.has_status?(:mob, 5001, :sc_closeconfine)
+    end
+
+    test "a mob relocating onto its own cell ends them" do
+      mob = place_mob(5001, 50)
+      hold(:mob, 5001, :sc_closeconfine)
+
+      MobMovementHandler.handle_relocation(mob, 50, 50, "prontera", 50, 50)
+
+      refute StatusStorage.has_status?(:mob, 5001, :sc_closeconfine)
+    end
+
+    test "a hold the expiry ends while the move reads it decrements its caster once" do
+      place_mob(5001, 50)
+      place_mob(5002, 51)
+      :ok = StatusStorage.apply_status(:mob, 5001, :sc_closeconfine, val1: 2, val2: 2)
+
+      :ok =
+        StatusStorage.apply_status(:mob, 5002, :sc_closeconfine2,
+          val1: 1,
+          val2: 5001,
+          caster_id: 5001,
+          source_type: :mob
+        )
+
+      stub(StatusStorage, :get_status, fn type, id, status ->
+        entry = call_original(StatusStorage, :get_status, [type, id, status])
+
+        if {type, id, status} == {:mob, 5002, :sc_closeconfine2} and
+             Process.put(:expired, true) == nil,
+           do: StatusInterpreter.expire_status_if_current(type, id, status, entry)
+
+        entry
+      end)
+
+      assert :ok = StatusInterpreter.remove_on_move(:mob, 5002)
+
+      assert %{val1: 1} =
+               call_original(StatusStorage, :get_status, [:mob, 5001, :sc_closeconfine])
+    end
+
+    test "a hold reapplied by another caster after the expiry the move lost to survives the move" do
+      place_mob(5001, 50)
+      place_mob(5002, 51)
+      place_mob(5003, 52)
+      confine(5001, 5002)
+
+      stub(StatusStorage, :get_status, fn type, id, status ->
+        entry = call_original(StatusStorage, :get_status, [type, id, status])
+
+        if {type, id, status} == {:mob, 5002, :sc_closeconfine2} and
+             Process.put(:reapplied, true) == nil do
+          StatusInterpreter.expire_status_if_current(type, id, status, entry)
+          confine(5003, 5002)
+        end
+
+        entry
+      end)
+
+      assert :ok = StatusInterpreter.remove_on_move(:mob, 5002)
+
+      assert %{val2: 5003} =
+               call_original(StatusStorage, :get_status, [:mob, 5002, :sc_closeconfine2])
+
+      assert call_original(StatusStorage, :get_status, [:mob, 5003, :sc_closeconfine])
+    end
+
+    test "a hold applied while the move ends the old one keeps its icon" do
+      place_mob(5001, 50)
+      place_mob(5002, 51)
+      place_mob(5003, 52)
+      confine(5001, 5002)
+      test_pid = self()
+
+      stub(StatusStorage, :get_status, fn type, id, status ->
+        if {type, id, status} == {:mob, 5001, :sc_closeconfine} and
+             Process.put(:reapplied, true) == nil,
+           do: confine(5003, 5002)
+
+        call_original(StatusStorage, :get_status, [type, id, status])
+      end)
+
+      stub(StatusDisplay, :on_removed, fn type, id, status, _instance ->
+        send(test_pid, {:icon_off, type, id, status})
+        :ok
+      end)
+
+      assert :ok = StatusInterpreter.remove_on_move(:mob, 5002)
+
+      assert %{val2: 5003} =
+               call_original(StatusStorage, :get_status, [:mob, 5002, :sc_closeconfine2])
+
+      refute_received {:icon_off, :mob, 5002, :sc_closeconfine2}
+    end
+
+    test "a same-cell pull ends them unless the puller respects an immunity the unit has" do
+      place_player(4002, %{modifiers: %{equipment: %{no_knockback: 1}}})
+      for status <- @moved_statuses, do: hold(:player, 4002, status)
+
+      assert {:ok, {50, 50}} = Knockback.pull_to(:player, 4002, 50, 50, blown_immunity: true)
+      assert holding(:player, 4002, @moved_statuses) == @moved_statuses
+
+      assert {:ok, {50, 50}} = Knockback.pull_to(:player, 4002, 50, 50)
+      assert holding(:player, 4002, @moved_statuses) == []
+    end
+
+    test "a castling swap ends them even when owner and homunculus share a cell", %{
+      player: player
+    } do
+      homunculus = %{x: 50, y: 50, map_name: "prontera", movement_state: :standing}
+      :ok = UnitRegistry.register_unit(:homunculus, 6001, __MODULE__, homunculus, self())
+      :ok = SpatialIndex.add_unit(:homunculus, 6001, 50, 50, "prontera")
+
+      assert :ok =
+               Movement.swap_positions(
+                 {:player, 4001, player},
+                 {:homunculus, 6001, homunculus},
+                 "prontera"
+               )
+
+      assert holding(:player, 4001, @moved_statuses) == []
+    end
+
+    test "the status is gone before the landing cell's ground units act", %{player: player} do
+      stub(Catalog, :ground_module_for, fn :test_trap -> {:ok, StatusProbe} end)
+      :ok = Storage.insert(%{touch_group(1, "prontera") | center: {51, 50}, cells: [{51, 50}]})
+
+      assert :ok =
+               Movement.set_position(:player, 4001, %{player | x: 51}, "prontera")
+
+      assert_received {:touched_holding, {:player, 4001}, false}
     end
   end
 

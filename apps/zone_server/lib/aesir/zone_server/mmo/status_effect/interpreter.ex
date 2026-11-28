@@ -344,6 +344,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Interpreter do
   @doc "Ends the statuses a map change ends; see `StatusEffect.Removal.remove_on_map_change/2`."
   defdelegate remove_on_map_change(unit_type, unit_id), to: Removal
 
+  @doc "Ends the statuses a same-map position change ends; see `StatusEffect.Removal.remove_on_move/2`."
+  defdelegate remove_on_move(unit_type, unit_id), to: Removal
+
   @doc "Ends statuses whose weapon requirement broke; see `StatusEffect.Removal.enforce_weapon_requirements/3`."
   defdelegate enforce_weapon_requirements(unit_type, unit_id, weapon_type), to: Removal
 

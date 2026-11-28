@@ -326,7 +326,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
           integer()
         ) :: {:noreply, MobState.t()}
   def handle_displacement(state, expected_x, expected_y, map_name, x, y),
-    do: handle_relocation(state, expected_x, expected_y, map_name, x, y)
+    do: commit_relocation(state, {expected_x, expected_y, map_name}, {x, y}, :step)
 
   @doc """
   Re-targets a moving mob after a speed selection, as the source's
@@ -388,7 +388,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
   defp cancel_cast(state), do: CastingHandler.abort_cast(state)
 
   @doc """
-  Commits an authoritative self-relocation, including for boss mobs.
+  Commits an authoritative self-relocation, including for boss mobs. It moves
+  the mob even onto the cell it stands on, ending its remove-on-move statuses
+  there too.
   """
   @spec handle_relocation(
           MobState.t(),
@@ -398,10 +400,16 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
           integer(),
           integer()
         ) :: {:noreply, MobState.t()}
-  def handle_relocation(state, expected_x, expected_y, map_name, x, y) do
+  def handle_relocation(state, expected_x, expected_y, map_name, x, y),
+    do: commit_relocation(state, {expected_x, expected_y, map_name}, {x, y}, :movepos)
+
+  defp commit_relocation(state, {expected_x, expected_y, map_name}, {x, y}, kind) do
     if Unit.living?(state) and
          {state.x, state.y, state.map_name} == {expected_x, expected_y, map_name} and
          Cell.traversable?(map_name, x, y) do
+      if kind == :movepos and {x, y} == {state.x, state.y},
+        do: StatusInterpreter.remove_on_move(:mob, state.instance_id)
+
       state =
         state
         |> MobState.stop_movement()

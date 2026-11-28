@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell, as: SkillUnitCell
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Pathfinding
@@ -95,8 +96,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   Without options the pull moves any unit, a boss included (Spider Web's
   catch). `blown_immunity: true` applies the same resistance as a knockback (a siege map, a knockback-immune monster,
   no-knockback gear, a pre-renewal Basilica caster). `unchecked_movepos: true`
-  marks a player's pull as an unchecked `unit_movepos` (Ankle Snare), which
-  also runs the owner's pet check.
+  marks a player's pull as an unchecked movepos (Ankle Snare), which
+  also runs the owner's pet check. A pull that is not resisted moves the unit
+  even onto its own cell, so it ends the remove-on-move statuses there.
   """
   @spec pull_to(atom(), integer(), integer(), integer(), keyword()) :: result()
   def pull_to(unit_type, unit_id, target_x, target_y, opts \\ [])
@@ -116,6 +118,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
         {:ok, {x, y}}
       else
         destination = pull_path(map_data, {x, y}, {target_x, target_y})
+        :ok = end_moved_in_place(unit_type, unit_id, {x, y}, destination)
         kind = displacement_kind(opts)
         request_displacement(unit_type, unit_id, pid, {x, y, map_name}, destination, kind)
       end
@@ -248,6 +251,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
     GenServer.cast(pid, {:movement, {:knockback, x, y, map_name, dst_x, dst_y}})
     {:ok, {dst_x, dst_y}}
   end
+
+  defp end_moved_in_place(unit_type, unit_id, position, position),
+    do: StatusInterpreter.remove_on_move(unit_type, unit_id)
+
+  defp end_moved_in_place(_unit_type, _unit_id, _position, _destination), do: :ok
 
   defp displacement_kind(opts),
     do: if(Keyword.get(opts, :unchecked_movepos, false), do: :movepos, else: :displace)
