@@ -209,26 +209,30 @@ defmodule Aesir.ZoneServer.Map.Cell do
   end
 
   @doc """
-  Returns a random traversable cell of the whole map, at least 15 cells inside
-  its edges (rAthena's map-wide `map_search_freecell`, `map_edge_size` 15),
-  trying 50 times; `:error` when none was found or the map is not loaded.
+  Tries 50 random inland cells, returning `:error` when none is traversable
+  or the map is not loaded. Small maps sample a reversed 15-cell edge range.
   """
   @spec random_traversable_inland(String.t()) :: {:ok, {integer(), integer()}} | :error
   def random_traversable_inland(map_name) do
     map_name = canonical_map_name(map_name)
 
     case MapCache.get(map_name) do
-      {:ok, %MapData{xs: xs, ys: ys}} when xs > 30 and ys > 30 ->
+      {:ok, %MapData{xs: xs, ys: ys}} ->
         Enum.find_value(1..50, :error, fn _try -> inland_cell(map_name, xs, ys) end)
 
-      _missing_or_too_small ->
+      _missing ->
         :error
     end
   end
 
   defp inland_cell(map_name, xs, ys) do
-    {x, y} = {Enum.random(15..(xs - 16)), Enum.random(15..(ys - 16))}
-    if traversable?(map_name, x, y), do: {:ok, {x, y}}
+    {x, y} =
+      {Enum.random(min(15, xs - 16)..max(15, xs - 16)),
+       Enum.random(min(15, ys - 16)..max(15, ys - 16))}
+
+    if x >= 5 and x <= xs - 5 and y >= 5 and y <= ys - 5 and
+         traversable?(map_name, x, y),
+       do: {:ok, {x, y}}
   end
 
   @doc """

@@ -1628,8 +1628,8 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
   # `monster "<map>",<x>,<y>,"<display name>",<mob>,<amount>{,"<event>"{,<size>{,<ai>}}}`
   # → summon_mob. The display name becomes `name:` (omitted for `"--en--"`,
   # the DSL default); the size/ai tail has no DSL equivalent and is dropped.
-  # `"this"` targets the attached map (the DSL default) and non-positive
-  # literal coordinates mean a random walkable cell, both per rAthena.
+  # Zero literal coordinates mean a random walkable cell unless either
+  # coordinate is negative, which searches near the attached player.
   defp emit_mapped(_name, %{shape: :monster}, [map, x, y, display, mob, amount | rest], env) do
     {pre, [map, x, y, display, mob, amount | rest]} =
       hoist_all([map, x, y, display, mob, amount | Enum.take(rest, 1)], env)
@@ -1990,19 +1990,11 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
   defp monster_map({:str, "this"}, _env), do: []
   defp monster_map(map, env), do: "map: #{render_str(map, env)}"
 
-  defp monster_at(x, y, env) do
-    case {literal_coord(x), literal_coord(y)} do
-      {xi, yi} when is_integer(xi) and is_integer(yi) and (xi <= 0 or yi <= 0) -> "at: :random"
-      _ -> "at: {#{render(x, env)}, #{render(y, env)}}"
-    end
-  end
+  defp monster_at({:int, 0}, {:int, 0}, _env), do: "at: :random"
+  defp monster_at(x, y, env), do: "at: {#{render(x, env)}, #{render(y, env)}}"
 
   defp area_arg(x1, y1, x2, y2, env),
     do: "area: {#{render(x1, env)}, #{render(y1, env)}, #{render(x2, env)}, #{render(y2, env)}}"
-
-  defp literal_coord({:int, n}), do: n
-  defp literal_coord({:neg, {:int, n}}), do: -n
-  defp literal_coord(_expr), do: nil
 
   defp monster_amount({:int, 1}, _env), do: []
   defp monster_amount(amount, env), do: ["amount: #{render(amount, env)}"]

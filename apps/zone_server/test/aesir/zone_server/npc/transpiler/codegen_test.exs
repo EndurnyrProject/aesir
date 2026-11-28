@@ -1308,7 +1308,19 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.CodegenTest do
     assert src =~ ~S|summon_mob(mob_id: 1002, at: {10, 20}, name: "Poring")|
 
     assert src =~
-             ~r/summon_mob\(\s*mob_name: "PORING",\s*map: "gefenia",\s*at: :random,\s*amount: 2,\s*name: "D",\s*event: "B::OnD"\s*\)/
+             ~r/summon_mob\(\s*mob_name: "PORING",\s*map: "gefenia",\s*at: \{-1, -1\},\s*amount: 2,\s*name: "D",\s*event: "B::OnD"\s*\)/
+  end
+
+  test "monster retains literal mixed-zero coordinates" do
+    src =
+      gen!("""
+      monster "prontera",0,5,"P",1002,1;
+      monster "prontera",5,0,"P",1002,1;
+      close;
+      """)
+
+    assert src =~ "at: {0, 5}"
+    assert src =~ "at: {5, 0}"
   end
 
   test "monster case variant and dynamic args render; wrong arity stays a stub" do

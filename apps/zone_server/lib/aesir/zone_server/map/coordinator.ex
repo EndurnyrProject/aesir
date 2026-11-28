@@ -230,8 +230,10 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
   registration), so the mob can be targeted, damaged and killed. Summoned mobs
   carry a respawn time of 0 and are not re-spawned on death.
 
-  A non-positive `x` or `y` picks a random walkable cell, mirroring rAthena's
-  `mob_once_spawn` (script `monster "map",0,0,...`). `aggressive: true` starts
+  A negative coordinate searches within one cell of `source_position: {x, y}`
+  when supplied, using `source_map:` when it differs from the summon map.
+  Coordinates on or outside the map border pick a random walkable cell.
+  `aggressive: true` starts
   the mob under the Dead Branch mode change
   (`StatsHandler.apply_dead_branch_mode/1`). `name:` is the display name a
   script gave it (see `MobState.set_name/2`); without it the mob shows its
@@ -248,6 +250,24 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
     case lookup_server(clean_name) do
       [{_pid, _}] ->
         GenServer.call(server(clean_name), {:summon_mob, mob_id, x, y, opts})
+
+      [] ->
+        {:error, :map_not_found}
+    end
+  end
+
+  @doc """
+  Summons a follower at its selected cell, skipping only the cell reroll.
+  The selected cell must still be within the map.
+  """
+  @spec summon_follower(String.t(), integer(), integer(), integer(), integer()) ::
+          {:ok, integer()} | {:error, term()}
+  def summon_follower(map_name, mob_id, x, y, master_id) do
+    clean_name = String.replace_suffix(map_name, ".gat", "")
+
+    case lookup_server(clean_name) do
+      [{_pid, _}] ->
+        GenServer.call(server(clean_name), {:summon_follower, mob_id, x, y, master_id})
 
       [] ->
         {:error, :map_not_found}
@@ -427,20 +447,11 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
 
   @impl true
   def handle_call({:summon_mob, mob_id, x, y, opts}, _from, state) do
-    case MobManagement.get_mob_by_id(mob_id) do
-      {:ok, mob_data} ->
-        case summon_position({x, y}, state.map_data) do
-          {:ok, position} ->
-            {result, new_state} = place_mob(mob_data, position, opts, state)
-            {:reply, result, new_state}
+    summon_mob_at(mob_id, summon_position({x, y}, state.map_data, opts), opts, state)
+  end
 
-          {:error, :no_walkable_cell} = error ->
-            {:reply, error, state}
-        end
-
-      {:error, reason} ->
-        {:reply, {:error, reason}, state}
-    end
+  def handle_call({:summon_follower, mob_id, x, y, master_id}, _from, state) do
+    summon_mob_at(mob_id, {:ok, {x, y}}, [master_id: master_id], state)
   end
 
   def handle_call({:summon_mob_area, mob_id, area, opts}, _from, state) do
@@ -983,10 +994,47 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
     random_area_cell(spawn_area, map_data, @spawn_position_attempts)
   end
 
-  defp summon_position({x, y}, %MapData{} = map_data) when x <= 0 or y <= 0,
-    do: random_walkable_cell(map_data, @spawn_position_attempts)
+  defp summon_mob_at(mob_id, position_result, opts, state) do
+    with {:ok, mob_data} <- MobManagement.get_mob_by_id(mob_id),
+         {:ok, position} <- position_result,
+         {:ok, position} <- validate_summon_bounds(position, state.map_data) do
+      {result, new_state} = place_mob(mob_data, position, opts, state)
+      {:reply, result, new_state}
+    else
+      {:error, _reason} = error -> {:reply, error, state}
+    end
+  end
 
-  defp summon_position({x, y}, map_data), do: fixed_position(map_data, max(x, 0), max(y, 0))
+  defp summon_position({x, y} = position, %MapData{} = map_data, opts)
+       when x < 0 or y < 0 do
+    case Keyword.fetch(opts, :source_position) do
+      {:ok, source} ->
+        source_map = Keyword.get(opts, :source_map, map_data.name)
+        position = Cell.random_traversable_near(source_map, source, 1)
+        summon_position(position, map_data, [])
+
+      :error ->
+        random_summon_position(position, map_data)
+    end
+  end
+
+  defp summon_position(position, map_data, _opts), do: random_summon_position(position, map_data)
+
+  defp random_summon_position({x, y} = original, %MapData{xs: xs, ys: ys} = map_data)
+       when x <= 0 or y <= 0 or x >= xs or y >= ys do
+    case Cell.random_traversable_inland(map_data.name) do
+      {:ok, position} -> {:ok, position}
+      :error -> validate_summon_bounds(original, map_data)
+    end
+  end
+
+  defp random_summon_position({x, y}, _map_data), do: {:ok, {x, y}}
+
+  defp validate_summon_bounds({x, y} = position, %MapData{xs: xs, ys: ys})
+       when x >= 0 and x < xs and y >= 0 and y < ys,
+       do: {:ok, position}
+
+  defp validate_summon_bounds(_position, _map_data), do: {:error, :no_walkable_cell}
 
   defp fixed_position(%MapData{name: map_name}, x, y) do
     if Cell.dynamically_blocked?(map_name, x, y),

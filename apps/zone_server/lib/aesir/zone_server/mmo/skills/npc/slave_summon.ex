@@ -49,7 +49,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.SlaveSummon do
 
   defp spawn_slave(caster, mob_id) do
     {x, y} = Cell.random_traversable_near(caster.map_name, {caster.x, caster.y}, 2)
-    Coordinator.summon_mob(caster.map_name, mob_id, x, y, master_id: caster.instance_id)
+
+    Coordinator.summon_follower(caster.map_name, mob_id, x, y, caster.instance_id)
   end
 
   defp slave_ids(%{condition: condition}) do

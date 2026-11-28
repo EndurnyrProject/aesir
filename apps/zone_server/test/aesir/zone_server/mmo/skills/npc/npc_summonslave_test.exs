@@ -32,7 +32,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSummonslaveTest do
       UnitRegistry.register_unit(:mob, id, MobState, slave, nil)
     end)
 
-    expect(Coordinator, :summon_mob, 7, fn @map, 1002, x, y, opts ->
+    expect(Coordinator, :summon_follower, 7, fn @map, 1002, x, y, master_id ->
+      opts = [master_id: master_id]
       assert Geometry.chebyshev_distance(x, y, 100, 100) <= 2
       refute {x, y} == {100, 100}
       assert opts[:master_id] == @caster_id
@@ -52,7 +53,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSummonslaveTest do
   test "cycles only the consecutive valid species prefix and the executor retains summoner state" do
     test_pid = self()
 
-    expect(Coordinator, :summon_mob, 3, fn @map, id, _, _, _ ->
+    expect(Coordinator, :summon_follower, 3, fn @map, id, _, _, _ ->
       send(test_pid, {:summoned, id})
       {:ok, id}
     end)

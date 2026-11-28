@@ -1268,7 +1268,13 @@ defmodule Aesir.ZoneServer.Script.Dsl.NpcControl do
 
     Enum.reduce(1..amount//1, ctx, fn _n, acc ->
       {x, y} = summon_coords(at, acc)
-      _result = spawn_instance(mob_id, &Coordinator.summon_mob(map_name, &1, x, y, &2), opts)
+
+      spawn = fn id, spawn_opts ->
+        spawn_opts = summon_source(spawn_opts, acc, x, y)
+        Coordinator.summon_mob(map_name, id, x, y, spawn_opts)
+      end
+
+      _result = spawn_instance(mob_id, spawn, opts)
       acc
     end)
   end
@@ -1323,6 +1329,15 @@ defmodule Aesir.ZoneServer.Script.Dsl.NpcControl do
     do: Cell.random_traversable_near(gs.map_name, {gs.x, gs.y}, 1)
 
   defp summon_coords({x, y}, _ctx), do: {x, y}
+
+  defp summon_source(opts, %Ctx{game_state: gs}, x, y)
+       when not is_nil(gs) and (x < 0 or y < 0) do
+    opts
+    |> Keyword.put(:source_position, {gs.x, gs.y})
+    |> Keyword.put(:source_map, gs.map_name)
+  end
+
+  defp summon_source(opts, _ctx, _x, _y), do: opts
 
   defp summon_opts(opts, aggressive?) do
     [aggressive: aggressive?]

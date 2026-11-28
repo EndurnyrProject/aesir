@@ -56,7 +56,7 @@ defmodule Aesir.ZoneServer.Map.CoordinatorTest do
     test "registers the summoned mob in UnitRegistry so it is attackable" do
       stub(MobSupervisor, :spawn_mob, fn _map, %MobState{}, _opts -> {:ok, self()} end)
 
-      state = build(:coordinator_state)
+      state = build(:coordinator_state, map_data: MapData.new("prontera", 300, 300))
 
       {:reply, {:ok, instance_id}, _new_state} =
         Coordinator.handle_call({:summon_mob, @poring_id, 150, 100, []}, {self(), nil}, state)
@@ -84,7 +84,7 @@ defmodule Aesir.ZoneServer.Map.CoordinatorTest do
 
       master = %{master | calculated: %{master.calculated | speed: 700}}
       UnitRegistry.register_unit(:mob, 42, MobState, master, self())
-      state = build(:coordinator_state)
+      state = build(:coordinator_state, map_data: MapData.new("prontera", 300, 300))
 
       {:reply, {:ok, id}, _state} =
         Coordinator.handle_call(
@@ -106,7 +106,7 @@ defmodule Aesir.ZoneServer.Map.CoordinatorTest do
 
     test "an aggressive summon holds the Dead Branch mode change; a plain summon none" do
       stub(MobSupervisor, :spawn_mob, fn _map, %MobState{}, _opts -> {:ok, self()} end)
-      state = build(:coordinator_state)
+      state = build(:coordinator_state, map_data: MapData.new("prontera", 300, 300))
 
       {:reply, {:ok, id}, _state} =
         Coordinator.handle_call(
@@ -150,7 +150,7 @@ defmodule Aesir.ZoneServer.Map.CoordinatorTest do
           state: %{test_pid: self()}
         })
 
-      state = build(:coordinator_state)
+      state = build(:coordinator_state, map_data: MapData.new("prontera", 300, 300))
 
       {:reply, {:ok, instance_id}, _new_state} =
         Coordinator.handle_call({:summon_mob, @poring_id, 150, 100, []}, {self(), nil}, state)
@@ -184,7 +184,7 @@ defmodule Aesir.ZoneServer.Map.CoordinatorTest do
         {:ok, self()}
       end)
 
-      state = build(:coordinator_state)
+      state = build(:coordinator_state, map_data: MapData.new("prontera", 300, 300))
 
       opts = [
         owner_player_id: 42,
@@ -214,7 +214,7 @@ defmodule Aesir.ZoneServer.Map.CoordinatorTest do
     test "threads a :master_id opt onto the spawned mob (slave link)" do
       stub(MobSupervisor, :spawn_mob, fn _map, %MobState{}, _opts -> {:ok, self()} end)
 
-      state = build(:coordinator_state)
+      state = build(:coordinator_state, map_data: MapData.new("prontera", 300, 300))
 
       {:reply, {:ok, instance_id}, _new_state} =
         Coordinator.handle_call(
@@ -230,7 +230,7 @@ defmodule Aesir.ZoneServer.Map.CoordinatorTest do
     test "a summon without :master_id spawns masterless" do
       stub(MobSupervisor, :spawn_mob, fn _map, %MobState{}, _opts -> {:ok, self()} end)
 
-      state = build(:coordinator_state)
+      state = build(:coordinator_state, map_data: MapData.new("prontera", 300, 300))
 
       {:reply, {:ok, instance_id}, _new_state} =
         Coordinator.handle_call({:summon_mob, @poring_id, 150, 100, []}, {self(), nil}, state)
@@ -248,7 +248,7 @@ defmodule Aesir.ZoneServer.Map.CoordinatorTest do
     test "a killed summon is not scheduled for respawn" do
       stub(MobSupervisor, :spawn_mob, fn _map, %MobState{}, _opts -> {:ok, self()} end)
 
-      state = build(:coordinator_state)
+      state = build(:coordinator_state, map_data: MapData.new("prontera", 300, 300))
 
       {:reply, {:ok, instance_id}, new_state} =
         Coordinator.handle_call({:summon_mob, @poring_id, 150, 100, []}, {self(), nil}, state)
@@ -260,20 +260,23 @@ defmodule Aesir.ZoneServer.Map.CoordinatorTest do
       refute_receive {:respawn_mob, _}, 50
     end
 
-    test "rejects a fixed summon cell occupied by an active movement blocker" do
+    test "keeps a fixed summon cell occupied by an active movement blocker" do
       map_data = MapData.new("prontera", 300, 300)
       :ets.insert(EtsTable.table_for(:map_cache), {"prontera", map_data})
       :ok = Cell.put("prontera", 150, 100, :test_blocker, 1, blocks_movement: true)
-      reject(&MobSupervisor.spawn_mob/3)
+      stub(MobSupervisor, :spawn_mob, fn _map, %MobState{}, _opts -> {:ok, self()} end)
 
       state = build(:coordinator_state, map_data: map_data)
 
-      assert {:reply, {:error, :no_walkable_cell}, ^state} =
+      assert {:reply, {:ok, instance_id}, _state} =
                Coordinator.handle_call(
                  {:summon_mob, @poring_id, 150, 100, []},
                  {self(), nil},
                  state
                )
+
+      assert {:ok, {MobState, %MobState{x: 150, y: 100}, _pid}} =
+               UnitRegistry.get_unit(:mob, instance_id)
     end
 
     test "releases the claimed world ID when the mob session fails to start" do
@@ -284,7 +287,7 @@ defmodule Aesir.ZoneServer.Map.CoordinatorTest do
         {:error, :start_failed}
       end)
 
-      state = build(:coordinator_state)
+      state = build(:coordinator_state, map_data: MapData.new("prontera", 300, 300))
 
       assert {:reply, {:error, :start_failed}, ^state} =
                Coordinator.handle_call(
@@ -349,7 +352,7 @@ defmodule Aesir.ZoneServer.Map.CoordinatorTest do
         {:ok, 123_456}
       end)
 
-      state = build(:coordinator_state)
+      state = build(:coordinator_state, map_data: MapData.new("prontera", 300, 300))
 
       assert {:reply, {:ok, 123_456}, _new_state} =
                Coordinator.handle_call(
@@ -364,7 +367,7 @@ defmodule Aesir.ZoneServer.Map.CoordinatorTest do
     test "fails fast when the world ID range is exhausted" do
       stub(WorldId, :allocate, fn 2..1_999_999, :mob -> {:error, :exhausted} end)
 
-      state = build(:coordinator_state)
+      state = build(:coordinator_state, map_data: MapData.new("prontera", 300, 300))
 
       assert_raise RuntimeError, "world ID range exhausted", fn ->
         Coordinator.handle_call({:summon_mob, @poring_id, 150, 100, []}, {self(), nil}, state)
