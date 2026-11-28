@@ -53,6 +53,29 @@ defmodule Aesir.ZoneServer.Mmo.Woe.RulesTest do
            }) == 80
   end
 
+  @tag game_mode: :pre_renewal
+  test "pre-renewal Gloria Domini and Gravitation Field ignore the siege rate" do
+    assert Rules.damage_rate(%{dmg_type: :misc, skill_id: 367}) == 100
+    assert Rules.damage_rate(%{dmg_type: :misc, skill_id: 484}) == 100
+  end
+
+  @tag game_mode: :renewal
+  test "renewal Gloria Domini and Gravitation Field take the skill siege rate" do
+    assert Rules.damage_rate(%{dmg_type: :magic, skill_id: 367}) == 60
+    assert Rules.damage_rate(%{dmg_type: :magic, skill_id: 484}) == 60
+  end
+
+  test "the siege rate cuts once per type bit, in steps, and floors at 1" do
+    weapon_misc = %{dmg_type: :misc, skill_id: 152, weapon_flag?: true}
+
+    assert Rules.apply_rate(50, 60, weapon_misc) == 18
+    assert Rules.apply_rate(28, 60, weapon_misc) == 9
+    assert Rules.apply_rate(1, 60, weapon_misc) == 1
+    assert Rules.apply_rate(30, 60, %{dmg_type: :misc, skill_id: 152}) == 18
+    assert Rules.apply_rate(50, 100, weapon_misc) == 50
+    assert Rules.apply_rate(0, 60, weapon_misc) == 0
+  end
+
   test "unrestricted items remain usable while Endure status is blocked on castle ground" do
     assert Rules.item_allowed?(14_529, "aldeg_cas01")
     assert Rules.item_allowed?(605, "aldeg_cas01")
@@ -156,6 +179,42 @@ defmodule Aesir.ZoneServer.Mmo.Woe.RulesTest do
       target = player_combatant(guild_id: 9)
 
       assert Rules.validate_target(attacker, target, %{skill_id: nil}) == {:error, :owner_guild}
+    end
+  end
+
+  describe "the Emperium refuses skill hits unless the skill may target it" do
+    setup do
+      :ok = CastleDb.reload()
+      :ok = CastleStore.init()
+      {:ok, castle} = CastleDb.by_map("aldeg_cas01")
+
+      :ok = MapFlags.set_runtime(castle.map, :gvg, true)
+      :ok = CastleStore.set_siege(castle.id, true)
+      :ok = CastleStore.set_emperium(castle.id, 20_001)
+      :ok = CastleStore.hydrate(%{castle.id => castle_owner_row(7)})
+      stub(GuildManager, :get, fn 8 -> {:ok, guild_state(8)} end)
+      stub(Relations, :friendly?, fn 7, 8 -> false end)
+
+      %{attacker: player_combatant(guild_id: 8), target: emperium_combatant(castle)}
+    end
+
+    test "a normal attack and Gravitation Field reach it, a plain skill does not", ctx do
+      assert Rules.validate_target(ctx.attacker, ctx.target, %{skill_id: nil}) == :ok
+      assert Rules.validate_target(ctx.attacker, ctx.target, %{skill_id: 484}) == :ok
+
+      assert Rules.validate_target(ctx.attacker, ctx.target, %{skill_id: 5}) ==
+               {:error, :skill_not_allowed}
+    end
+
+    @tag game_mode: :pre_renewal
+    test "pre-renewal Triple Attack reaches it", ctx do
+      assert Rules.validate_target(ctx.attacker, ctx.target, %{skill_id: 263}) == :ok
+    end
+
+    @tag game_mode: :renewal
+    test "renewal Triple Attack is refused", ctx do
+      assert Rules.validate_target(ctx.attacker, ctx.target, %{skill_id: 263}) ==
+               {:error, :skill_not_allowed}
     end
   end
 

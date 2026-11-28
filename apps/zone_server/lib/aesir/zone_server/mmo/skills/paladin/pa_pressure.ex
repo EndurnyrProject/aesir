@@ -13,9 +13,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaPressure do
   drains `15 + 5 * level` percent of a player target's maximum SP (mobs keep
   theirs). A target that hides during the cast bar is out of reach when it
   completes, before any cost is paid, even for a boss caster. Cast and
-  after-cast delay both run 2 to 4 s by level. Not modelled: the strike
-  counting as a weapon hit for autospell procs, and its immunity to siege and
-  battleground damage rates.
+  after-cast delay both run 2 to 4 s by level. Siege and battleground damage
+  rates never reduce it. Not modelled: the strike counting as a weapon hit for
+  autospell procs.
 
   Caster-generic: mob rows cast the same module, scaling by the mob's level.
   """
@@ -31,6 +31,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaPressure do
     ignore_def_card: [renewal: false, pre_renewal: true],
     ignore_element: [renewal: false, pre_renewal: true],
     ignore_flee: [renewal: false, pre_renewal: true],
+    ignore_gvg_reduction: [renewal: false, pre_renewal: true],
+    ignore_bg_reduction: [renewal: false, pre_renewal: true],
     damage_kind: [renewal: :magic, pre_renewal: :misc],
     hit_count: [renewal: 3, pre_renewal: 1],
     element: [renewal: :holy, pre_renewal: :neutral],

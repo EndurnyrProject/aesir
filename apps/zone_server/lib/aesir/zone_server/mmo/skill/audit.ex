@@ -126,8 +126,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
       compare_element(definition, source_row, max_level) ++
       compare_ammo(definition, source_row, max_level) ++
       compare_require_weapon(definition, source_row) ++
-      compare_eye_ranges(definition, source_row) ++
-      compare_ignore_cicada(definition, source_row) ++
+      compare_boolean_flags(definition, source_row) ++
       compare_item_cost(definition, source_row)
   end
 
@@ -392,28 +391,25 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
     end
   end
 
-  @spec compare_eye_ranges(Definition.t(), map()) :: [finding()]
-  defp compare_eye_ranges(definition, source_row) do
-    Enum.flat_map(
-      [vulture_range: "AlterRangeVulture", snake_eye_range: "AlterRangeSnakeEye"],
-      fn {field, source_key} ->
-        aesir_flag = Map.fetch!(definition, field)
-        source_flag = fetch_path(source_row, ["Flags", source_key], false) == true
+  @boolean_flags [
+    vulture_range: "AlterRangeVulture",
+    snake_eye_range: "AlterRangeSnakeEye",
+    ignore_cicada: "IgnoreCicada",
+    ignore_gvg_reduction: "IgnoreGvgReduction",
+    ignore_bg_reduction: "IgnoreBgReduction",
+    target_emperium: "TargetEmperium"
+  ]
 
-        if source_flag == aesir_flag,
-          do: [],
-          else: [%{field: field, aesir: aesir_flag, source: source_flag}]
-      end
-    )
-  end
+  @spec compare_boolean_flags(Definition.t(), map()) :: [finding()]
+  defp compare_boolean_flags(definition, source_row) do
+    Enum.flat_map(@boolean_flags, fn {field, source_key} ->
+      aesir_flag = Map.fetch!(definition, field)
+      source_flag = fetch_path(source_row, ["Flags", source_key], false) == true
 
-  @spec compare_ignore_cicada(Definition.t(), map()) :: [finding()]
-  defp compare_ignore_cicada(%Definition{ignore_cicada: aesir_flag}, source_row) do
-    source_flag = fetch_path(source_row, ["Flags", "IgnoreCicada"], false) == true
-
-    if source_flag == aesir_flag,
-      do: [],
-      else: [%{field: :ignore_cicada, aesir: aesir_flag, source: source_flag}]
+      if source_flag == aesir_flag,
+        do: [],
+        else: [%{field: field, aesir: aesir_flag, source: source_flag}]
+    end)
   end
 
   @spec compare_item_cost(Definition.t(), map()) :: [finding()]

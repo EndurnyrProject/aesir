@@ -337,9 +337,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   any cost is spent.
   """
   @spec check_castend_target(Active.caster(), Active.target(), Definition.t()) ::
-          :ok | {:error, :target_invincible | :fogged_out}
+          :ok | {:error, :target_invincible | :fogged_out | {:not_ok, :silent}}
   def check_castend_target(caster, target, definition) do
     cond do
+      Targeting.castend_immune?(caster_ref(caster), target, definition) ->
+        {:error, {:not_ok, :silent}}
+
       Targeting.castend_refused?(caster_ref(caster), target, definition) ->
         {:error, :target_invincible}
 

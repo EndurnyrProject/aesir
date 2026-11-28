@@ -7,19 +7,19 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
   side may hit the other when they are friendly (same or allied guild).
   """
 
-  alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Guild.Manager, as: GuildManager
   alias Aesir.ZoneServer.Guild.Relations
   alias Aesir.ZoneServer.Guild.State, as: GuildState
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
+  alias Aesir.ZoneServer.Mmo.Combat.DamageShared
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb
   alias Aesir.ZoneServer.Mmo.Woe.CastleStore
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @emperium_mob_id 1288
   @guild_approval_skill_id 10_000
-  @triple_attack_skill_id 263
 
   @doc "Returns whether a map uses siege-ground rules."
   @spec ground?(String.t()) :: boolean()
@@ -81,10 +81,39 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
       when is_map(attacker) and is_map(target) and is_map(hit_info),
       do: :ok
 
-  @doc "Returns the siege-ground damage percentage for hit metadata."
-  @spec damage_rate(hit_info()) :: 60 | 80
-  def damage_rate(%{skill_id: skill_id}) when is_integer(skill_id), do: 60
+  @doc """
+  Returns the siege-ground damage percentage for hit metadata: 100 for a skill
+  that ignores the siege reduction, 60 for any other skill, 80 for a normal
+  attack.
+  """
+  @spec damage_rate(hit_info()) :: 60 | 80 | 100
+  def damage_rate(%{skill_id: skill_id}) when is_integer(skill_id) do
+    case Catalog.by_id(skill_id) do
+      {:ok, %{ignore_gvg_reduction: true}} -> 100
+      _other -> 60
+    end
+  end
+
   def damage_rate(_hit_info), do: 80
+
+  @doc """
+  Applies a siege `rate` to positive `damage`, once per damage type the hit
+  carries (a misc hit that also counts as a weapon hit is cut twice, each cut
+  rounded down), with a floor of 1. Zero or negative damage is unchanged.
+  """
+  @spec apply_rate(integer(), 60 | 80 | 100, hit_info()) :: integer()
+  def apply_rate(damage, rate, hit_info) when damage > 0 do
+    1..cuts(hit_info)
+    |> Enum.reduce(damage, fn _cut, acc -> div(acc * rate, 100) end)
+    |> max(1)
+  end
+
+  def apply_rate(damage, _rate, _hit_info), do: damage
+
+  defp cuts(%{dmg_type: :misc} = hit_info),
+    do: if(DamageShared.weapon_hit?(hit_info), do: 2, else: 1)
+
+  defp cuts(_hit_info), do: 1
 
   @doc "Returns whether a usable item has a modeled siege-ground use restriction."
   @spec item_allowed?(pos_integer(), String.t()) :: boolean()
@@ -150,12 +179,10 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
   defp ensure_attack_allowed(hit_info) do
     case Map.get(hit_info, :skill_id) do
       nil -> :ok
-      @triple_attack_skill_id -> allow_pre_renewal_only()
-      _skill_id -> {:error, :skill_not_allowed}
+      skill_id -> ensure_targets_emperium(Catalog.by_id(skill_id))
     end
   end
 
-  defp allow_pre_renewal_only do
-    if GameMode.mode() == :pre_renewal, do: :ok, else: {:error, :skill_not_allowed}
-  end
+  defp ensure_targets_emperium({:ok, %{target_emperium: true}}), do: :ok
+  defp ensure_targets_emperium(_lookup), do: {:error, :skill_not_allowed}
 end

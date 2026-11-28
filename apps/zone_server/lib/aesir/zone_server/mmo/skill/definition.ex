@@ -57,6 +57,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   `ignore_auto_guard` mirrors the source's IgnoreAutoGuard flag: the skill's
   weapon hits are never blocked by Guard. It is mode-keyable.
 
+  `ignore_gvg_reduction` and `ignore_bg_reduction` mirror the source's
+  IgnoreGvgReduction and IgnoreBgReduction flags: the skill's damage keeps its
+  full amount on siege and battleground maps instead of taking their damage
+  rates. Both are mode-keyable.
+
+  `target_emperium` mirrors the source's TargetEmperium flag: the skill's hits
+  may strike the Emperium, which refuses every other skill hit. It is
+  mode-keyable.
+
   `ignore_cicada` declares whether Cicada-style evasion can intercept the skill.
   It defaults to false and is mode-keyable.
 
@@ -211,6 +220,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :ignore_noncrit_atk_bonus, boolean(), default: false
     field :ignore_atk_card, boolean(), default: false
     field :ignore_auto_guard, boolean(), default: false
+    field :ignore_gvg_reduction, boolean(), default: false
+    field :ignore_bg_reduction, boolean(), default: false
+    field :target_emperium, boolean(), default: false
     field :ignore_cicada, boolean(), default: false
     field :ignore_def_card, boolean(), default: false
     field :ignore_element, boolean(), default: false
@@ -294,6 +306,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     ignore_noncrit_atk_bonus: :boolean,
     ignore_atk_card: :boolean,
     ignore_auto_guard: :boolean,
+    ignore_gvg_reduction: :boolean,
+    ignore_bg_reduction: :boolean,
+    target_emperium: :boolean,
     ignore_cicada: :boolean,
     ignore_def_card: :boolean,
     ignore_element: :boolean,
@@ -357,6 +372,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     :ignore_noncrit_atk_bonus,
     :ignore_atk_card,
     :ignore_auto_guard,
+    :ignore_gvg_reduction,
+    :ignore_bg_reduction,
+    :target_emperium,
     :ignore_cicada,
     :ignore_def_card,
     :ignore_element,

@@ -3,6 +3,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AuditTest do
 
   alias Aesir.ZoneServer.Mmo.Skill.Audit
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skills.HighWizard.HwGravitation
+  alias Aesir.ZoneServer.Mmo.Skills.Monk.MoTripleattack
+  alias Aesir.ZoneServer.Mmo.Skills.Paladin.PaPressure
 
   describe "expand_levels/3" do
     test "a scalar value applies to every level" do
@@ -187,6 +190,18 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AuditTest do
              )
     end
 
+    test "a siege reduction flag that disagrees with the source row is a finding" do
+      row = put_in(@matching_row["Flags"], %{"IgnoreGvgReduction" => true})
+
+      assert [%{field: :ignore_gvg_reduction, aesir: false, source: true}] =
+               Audit.compare(@definition, row, :pre_renewal)
+
+      definition = %{@definition | ignore_gvg_reduction: true, ignore_bg_reduction: true}
+
+      assert [%{field: :ignore_bg_reduction, aesir: true, source: false}] =
+               Audit.compare(definition, row, :pre_renewal)
+    end
+
     test "a source HitCount of 0 normalizes to 1 and matches Aesir's default hit_count" do
       row = Map.delete(@matching_row, "HitCount")
 
@@ -277,6 +292,44 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AuditTest do
     requires = row |> Map.fetch!("Requires") |> Map.put("Ammo", ammo)
     requires = if amount, do: Map.put(requires, "AmmoAmount", amount), else: requires
     Map.put(row, "Requires", requires)
+  end
+
+  describe "compare/3 boolean flags against the reference rows" do
+    @flag_fields [:ignore_gvg_reduction, :ignore_bg_reduction, :target_emperium]
+
+    @reference_flags [
+      {PaPressure, :renewal, %{}},
+      {PaPressure, :pre_renewal, %{"IgnoreBgReduction" => true, "IgnoreGvgReduction" => true}},
+      {HwGravitation, :renewal, %{"TargetEmperium" => true}},
+      {HwGravitation, :pre_renewal,
+       %{
+         "IgnoreBgReduction" => true,
+         "IgnoreGvgReduction" => true,
+         "TargetEmperium" => true
+       }},
+      {MoTripleattack, :renewal, %{"TargetTrap" => true}},
+      {MoTripleattack, :pre_renewal, %{"TargetTrap" => true, "TargetEmperium" => true}}
+    ]
+
+    test "Pressure, Gravitation Field and Triple Attack match their siege flags in both modes" do
+      for {module, mode, flags} <- @reference_flags do
+        definition = module.definition(mode)
+        row = %{"MaxLevel" => definition.max_level, "Flags" => flags}
+
+        assert [] ==
+                 definition
+                 |> Audit.compare(row, mode)
+                 |> Enum.filter(&(&1.field in @flag_fields)),
+               "#{inspect(module)} #{mode}"
+      end
+    end
+
+    test "a target_emperium flag that disagrees with the source row is a finding" do
+      row = put_in(@matching_row["Flags"], %{"TargetEmperium" => true})
+
+      assert [%{field: :target_emperium, aesir: false, source: true}] =
+               Audit.compare(@definition, row, :renewal)
+    end
   end
 
   describe "negative_hit_count_levels/2" do

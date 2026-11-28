@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamagePathsTest do
 
   alias Aesir.Commons.GameMode
   alias Aesir.Net.SkillDamage
+  alias Aesir.ZoneServer.Factory
   alias Aesir.ZoneServer.Guild.Manager, as: GuildManager
   alias Aesir.ZoneServer.Guild.State, as: GuildState
   alias Aesir.ZoneServer.Map.MapFlags
@@ -20,7 +21,11 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamagePathsTest do
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
+  alias Aesir.ZoneServer.Mmo.Skill.Interpreter, as: SkillInterpreter
+  alias Aesir.ZoneServer.Mmo.Skills.HighWizard.HwGravitation
   alias Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction
+  alias Aesir.ZoneServer.Mmo.Skills.Paladin.PaPressure
+  alias Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstone
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -319,6 +324,122 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamagePathsTest do
     assert :ok = MagicAttack.deal_damage({:mob, target.unit_id}, 100)
     assert_eventually(fn -> get_mob_state(target.pid).hp == 900 end)
     refute_receive {:packet_sent, %SkillDamage{target_id: 601}, _}, 100
+  end
+
+  @tag game_mode: :pre_renewal, integration_re: false
+  test "pre-renewal Gloria Domini keeps its full damage on a castle player through Kyrie and Pneuma" do
+    castle = siege_castle()
+    {x, y} = castle.emperium
+    caster = player(701, castle.map, {x, y}, %{}, 7)
+    caster_state = get_player_state(caster.pid)
+
+    targets =
+      for {id, status} <- [{702, nil}, {703, :sc_kyrie}, {704, :sc_pneuma}] do
+        target = player(id, castle.map, {x + 1, y}, %{}, 8)
+
+        case status do
+          nil ->
+            :ok
+
+          :sc_kyrie ->
+            :ok = StatusInterpreter.apply_status(:player, id, :sc_kyrie, val2: 100_000, val3: 5)
+
+          :sc_pneuma ->
+            :ok = StatusStorage.apply_status(:player, id, :sc_pneuma, duration: 30_000)
+        end
+
+        target
+      end
+
+    for target <- targets do
+      target_id = target.character.id
+
+      assert {:ok, ^caster_state} =
+               PaPressure.cast(
+                 caster_state,
+                 {:unit, {:player, target_id}},
+                 5,
+                 PaPressure.definition()
+               )
+
+      assert_receive {:packet_sent, %SkillDamage{target_id: ^target_id, damage: 2_000}, _}
+    end
+  end
+
+  @tag game_mode: :pre_renewal, integration_re: false
+  test "a pre-renewal Gravitation Field tick keeps its full damage on a castle player and the Emperium" do
+    castle = siege_castle()
+    {x, y} = castle.emperium
+    caster = player(711, castle.map, {x, y}, %{}, 7)
+    target = player(712, castle.map, {x + 1, y}, %{}, 8)
+    objective = mob(713, 1288, castle.map, {x, y + 1})
+    :ok = CastleStore.set_emperium(castle.id, objective.unit_id)
+    stub(GuildManager, :get, fn guild_id -> {:ok, approval_guild(guild_id)} end)
+
+    group =
+      Factory.build(:skill_unit_group,
+        skill_id: 484,
+        skill_name: :hw_gravitation,
+        level: 5,
+        caster_type: :player,
+        caster_id: caster.character.id,
+        map_name: castle.map,
+        center: {x, y}
+      )
+
+    target_id = target.character.id
+    objective_hp = get_mob_state(objective.pid).hp
+
+    assert {:ok, _group} =
+             HwGravitation.on_unit_hit(group, {x, y}, {:player, target.character.id}, 0)
+
+    assert {:ok, _group} = HwGravitation.on_unit_hit(group, {x, y}, {:mob, objective.unit_id}, 0)
+
+    assert_receive {:packet_sent, %SkillDamage{target_id: ^target_id, damage: 1_200}, _}
+    assert_eventually(fn -> get_mob_state(objective.pid).hp == objective_hp - 400 end)
+  end
+
+  test "Lex Aeterna is refused on the Emperium before spending SP" do
+    castle = siege_castle()
+    {x, y} = castle.emperium
+    caster = player(731, castle.map, {x, y}, %{}, 7)
+    objective = mob(732, 1288, castle.map, {x + 1, y})
+    :ok = CastleStore.set_emperium(castle.id, objective.unit_id)
+    state = get_player_state(caster.pid)
+    state = put_in(state.stats.progression.learned_skills, %{78 => 1})
+    sp = state.stats.current_state.sp
+
+    assert {:error, {:not_ok, :silent}} =
+             SkillInterpreter.cast(state, 78, 1, {:unit, objective.unit_id})
+
+    assert state.stats.current_state.sp == sp
+    refute StatusStorage.has_status?(:mob, objective.unit_id, :sc_aeterna)
+  end
+
+  test "a player's Stone Fling on a castle mob is cut once as misc and once as a weapon hit" do
+    :ok = MapFlags.set_runtime("prontera", :gvg_castle, true)
+    caster = player(721, "prontera", {150, 150})
+    target = mob(722, 1002, "prontera", {151, 150}, 1_000)
+    caster_state = get_player_state(caster.pid)
+
+    assert {:ok, _caster} =
+             TfThrowstone.cast(
+               caster_state,
+               {:unit, {:mob, target.unit_id}},
+               1,
+               TfThrowstone.definition()
+             )
+
+    assert_receive {:packet_sent, %SkillDamage{target_id: 722, damage: 18}, _}
+    assert_eventually(fn -> get_mob_state(target.pid).hp == 982 end)
+  end
+
+  defp siege_castle do
+    castle = CastleDb.all() |> hd()
+    start_per_test_map(castle.map)
+    :ok = MapFlags.set_runtime(castle.map, :gvg, true)
+    :ok = CastleStore.set_siege(castle.id, true)
+    castle
   end
 
   defp player(id, map_name, position, equipment \\ %{}, guild_id \\ 0) do

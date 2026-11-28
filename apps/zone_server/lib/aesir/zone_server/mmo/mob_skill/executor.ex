@@ -333,6 +333,9 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
 
   defp check_castend_target(%MobState{instance_id: caster_id}, {:unit, type, id}, definition) do
     cond do
+      Targeting.castend_immune?({:mob, caster_id}, {:unit, {type, id}}, definition) ->
+        {:error, {:not_ok, :silent}}
+
       Targeting.castend_refused?({:mob, caster_id}, {:unit, {type, id}}, definition) ->
         {:error, :target_invincible}
 

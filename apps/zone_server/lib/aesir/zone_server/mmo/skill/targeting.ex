@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Concealment
+  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Ref
@@ -82,6 +83,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   """
   @type delivery :: :direct | :unit | {:splash, Ref.t() | nil} | {:area, Ref.t() | nil}
 
+  @emperium 1288
   @pressure 367
   @lex_aeterna 78
   @lex_divina 76
@@ -320,6 +322,24 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
 
   defp bare_id({_type, id}), do: id
   defp bare_id(id), do: id
+
+  @doc "Whether a non-damaging cast is silently refused by the Emperium at cast end."
+  @spec castend_immune?(Ref.t(), term(), Definition.t()) :: boolean()
+  def castend_immune?(caster, {:unit, target_id}, %Definition{} = definition) do
+    if Definition.cast_type(definition) == :no_damage do
+      case TargetResolver.resolve(target_id) do
+        {:ok, _pid, %MobState{instance_id: id, mob_id: @emperium}, :mob} ->
+          caster != {:mob, id} and not definition.target_emperium
+
+        _other ->
+          false
+      end
+    else
+      false
+    end
+  end
+
+  def castend_immune?(_caster, _target, _definition), do: false
 
   @doc """
   Whether a skill completing on `target` fails because the target is an

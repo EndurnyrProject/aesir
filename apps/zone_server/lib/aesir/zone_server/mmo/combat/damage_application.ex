@@ -144,6 +144,36 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
   defp drop_immediate_coma(hit_info), do: hit_info
 
+  # A `bypass_reductions` hit skips every absorbing status and magic
+  # reduction, but its target is still validated and the siege rate applies.
+  # Its returns, like any misc hit's, start from the rated damage.
+  defp prepare_ground_damage(
+         target_type,
+         target_id,
+         damage,
+         %{bypass_reductions: true} = hit_info,
+         attacker,
+         target
+       ) do
+    case Rules.validate_target(resolve_attacker(attacker), target, hit_info) do
+      :ok ->
+        rate = Rules.damage_rate(hit_info)
+        settled = Rules.apply_rate(damage, rate, hit_info)
+
+        prepared_hit =
+          Map.merge(hit_info, %{
+            pre_delivery_prepared?: true,
+            ground_damage_rate: rate,
+            equipment_return_basis: settled
+          })
+
+        finish_ground_hit(target_type, target_id, settled, prepared_hit, attacker)
+
+      {:error, reason} ->
+        {0, Map.merge(hit_info, %{pre_delivery_prepared?: true, settlement_error: reason})}
+    end
+  end
+
   defp prepare_ground_damage(
          target_type,
          target_id,
@@ -162,7 +192,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
     settled =
       absorbed
-      |> apply_ground_rate(Rules.damage_rate(hit_info))
+      |> Rules.apply_rate(Rules.damage_rate(hit_info), hit_info)
       |> final_weapon_hit(target_type, target_id, prepared_hit, attacker)
       |> settle_misc_part(
         target_type,
@@ -785,11 +815,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     end
   end
 
-  defp apply_ground_rate(damage, rate) when damage > 0,
-    do: max(div(damage * rate, 100), 1)
-
-  defp apply_ground_rate(damage, _rate), do: damage
-
   # Classic Soul Destroyer's INT part settles after the weapon part as its own
   # misc hit: the target's damage statuses (Lex Aeterna ends here), then the
   # siege rate when the target stands on siege ground (`rate`), and joins the
@@ -805,7 +830,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
        when is_integer(misc) do
     misc_hit = hit_info |> Map.delete(:misc_part) |> Map.put(:dmg_type, :misc)
     {settled, _misc_hit} = absorb_unit_damage(misc, target_type, target_id, misc_hit, attacker)
-    weapon + if(rate, do: apply_ground_rate(settled, rate), else: settled)
+    weapon + if(rate, do: Rules.apply_rate(settled, rate, misc_hit), else: settled)
   end
 
   defp settle_misc_part(weapon, _target_type, _target_id, _hit_info, _attacker, _rate), do: weapon
@@ -998,7 +1023,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   defp rate_component(nil, _rate), do: nil
 
   defp rate_component(component, rate),
-    do: %{component | damage: apply_ground_rate(component.damage, rate)}
+    do: %{component | damage: Rules.apply_rate(component.damage, rate, %{})}
 
   defp component_total(%{primary: primary, secondary: nil}), do: primary.damage
   defp component_total(swing), do: swing.primary.damage + swing.secondary.damage
@@ -1045,8 +1070,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
       )
 
     returns = [
-      apply_ground_rate(status_return, rate),
-      apply_ground_rate(equipment_return, rate)
+      Rules.apply_rate(status_return, rate, hit_info),
+      Rules.apply_rate(equipment_return, rate, hit_info)
     ]
 
     apply_reflected_damage(returns, reflection_target(attacker), {target_type, target_id}, %{
