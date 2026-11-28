@@ -434,6 +434,23 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamagePathsTest do
     assert_eventually(fn -> get_mob_state(target.pid).hp == 982 end)
   end
 
+  test "gvg_te applies the siege rate" do
+    :ok = MapFlags.set_runtime("prontera", :gvg_te, true)
+    attacker = player(741, "prontera", {150, 150})
+    target = mob(742, 1002, "prontera", {151, 150}, 1_000)
+
+    assert :ok =
+             SkillAttack.execute_skill_attack(get_player_state(attacker.pid), {:mob, 742},
+               skill_id: 7,
+               skill_level: 1,
+               fixed_damage: 100,
+               ignore_flee: true
+             )
+
+    assert_receive {:packet_sent, %SkillDamage{target_id: 742, damage: 60}, _}
+    assert_eventually(fn -> get_mob_state(target.pid).hp == 940 end)
+  end
+
   defp siege_castle do
     castle = CastleDb.all() |> hd()
     start_per_test_map(castle.map)

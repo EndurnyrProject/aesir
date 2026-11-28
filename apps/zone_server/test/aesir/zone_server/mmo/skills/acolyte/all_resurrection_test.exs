@@ -3,6 +3,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrectionTest do
   use Mimic
 
   alias Aesir.Commons.Models.Character
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -118,6 +119,26 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrectionTest do
 
     assert {:failed, ^caster, :invalid_target} =
              AllResurrection.cast(caster, {:unit, 2_000}, 1, AllResurrection.definition())
+  end
+
+  test "Resurrection map set: a corpse on a WoE:TE or battleground map is refused" do
+    corpse = %PlayerState{
+      character_id: 2_000,
+      map_name: "prontera",
+      action_state: :dead,
+      stats: %{current_state: %{hp: 0}}
+    }
+
+    stub(TargetResolver, :resolve, fn 2_000 -> {:ok, self(), corpse, :player} end)
+    reject(&PlayerSession.resurrect/3)
+    caster = player(@caster_id, "Caster")
+
+    for flag <- [:gvg_te, :gvg_te_castle, :battleground] do
+      stub(MapFlags, :get, fn "prontera", checked -> checked == flag end)
+
+      assert {:failed, ^caster, :invalid_target} =
+               AllResurrection.cast(caster, {:unit, 2_000}, 1, AllResurrection.definition())
+    end
   end
 
   test "a target revived during the cast ends the use without an effect or a failure" do

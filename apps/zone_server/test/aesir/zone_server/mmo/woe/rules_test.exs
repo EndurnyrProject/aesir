@@ -31,6 +31,18 @@ defmodule Aesir.ZoneServer.Mmo.Woe.RulesTest do
     refute Rules.active?("pvp_y_1-2")
   end
 
+  test "WoE:TE maps, TE castles and battlegrounds are siege ground whatever the agit" do
+    for agit <- [false, true], flag <- [:gvg_te, :gvg_te_castle, :battleground] do
+      :ok = MapFlags.set_agit(agit)
+      :ok = MapFlags.set_runtime("prontera", flag, true)
+      assert Rules.ground?("prontera")
+      :ok = MapFlags.clear_runtime("prontera", flag)
+    end
+
+    :ok = MapFlags.set_agit(false)
+    refute Rules.ground?("prontera")
+  end
+
   test "ordinary hits retain 80 percent while skills use 60 percent" do
     assert Rules.damage_rate(%{dmg_type: :physical, is_short: true, skill_id: nil}) == 80
     assert Rules.damage_rate(%{dmg_type: :physical, is_short: false, skill_id: nil}) == 80

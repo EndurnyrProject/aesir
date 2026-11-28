@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.SlavesTest do
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Map.MapData
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
@@ -99,6 +100,25 @@ defmodule Aesir.ZoneServer.Unit.Mob.SlavesTest do
     register(%{master | hp: 0, is_dead: true})
     assert {:halt, dead} = Slaves.process(slave, 1_000)
     assert dead.is_dead
+  end
+
+  test "slaves map set: an immobile slave dies on a WoE:TE map, not a battleground, when its master is elsewhere" do
+    stub(Coordinator, :mob_died, fn @map, _, nil -> :ok end)
+    register(%{mob(1, 20, 20) | map_name: "slave_master_map"})
+    {:ok, data} = Mobs.by_id(1002)
+    data = %{data | modes: [:can_attack]}
+    spawn = %MobSpawn{mob: 1002, amount: 1, respawn_time: 0, spawn_area: %SpawnArea{x: 22, y: 20}}
+    slave = %{MobState.new(2, data, spawn, @map, 22, 20) | master_id: 1}
+
+    :ok = MapFlags.set_runtime(@map, :battleground, true)
+    assert {_step, alive} = Slaves.process(slave, 1_000)
+    refute alive.is_dead
+    :ok = MapFlags.clear_runtime(@map, :battleground)
+
+    :ok = MapFlags.set_runtime(@map, :gvg_te, true)
+    assert {:halt, dead} = Slaves.process(slave, 1_000)
+    assert dead.is_dead
+    :ok = MapFlags.clear_runtime(@map, :gvg_te)
   end
 
   test "recall and master death dispatch only to this master's living same-map slaves" do

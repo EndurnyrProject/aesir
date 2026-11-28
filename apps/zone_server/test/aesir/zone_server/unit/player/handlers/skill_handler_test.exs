@@ -1997,6 +1997,32 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       assert_received {:to_player, %CastCancel{gid: 1000}}
     end
 
+    test "no-cast-cancel map set: bNoCastCancel fails on WoE:TE and battleground maps" do
+      test_pid = self()
+      stub(Broadcast, :to_player, fn 1000, packet -> send(test_pid, {:to_player, packet}) end)
+      stub(Broadcast, :to_in_range, fn _map, 150, 150, _range, _packet, _opts -> :ok end)
+
+      for flag <- [:gvg_te, :gvg_te_castle, :battleground] do
+        map = "cast_cancel_#{flag}_#{System.unique_integer([:positive])}"
+        :ok = MapFlags.set_runtime(map, flag, true)
+        on_exit(fn -> MapFlags.clear_runtime(map, flag) end)
+
+        state =
+          45
+          |> interrupting_state(fixed_offset: -100)
+          |> with_equipment_modifiers(%{no_cast_cancel: 1})
+
+        result =
+          SkillHandler.interrupt_cast_on_damage(%{
+            state
+            | game_state: %{state.game_state | map_name: map}
+          })
+
+        assert result.game_state.action_state == :idle
+        assert_received {:to_player, %CastCancel{gid: 1000}}
+      end
+    end
+
     test "bNoCastCancel equipment keeps a variable-phase cast alive despite damage" do
       reject(&Broadcast.to_player/2)
 

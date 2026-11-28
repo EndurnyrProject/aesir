@@ -83,6 +83,40 @@ defmodule Aesir.ZoneServer.Mmo.Woe.KnockbackGroundTest do
     end
   end
 
+  test "WoE:TE and battleground maps reject knockback for every owner" do
+    for flag <- [:gvg_te, :battleground] do
+      :ok = MapFlags.set_runtime("prontera", flag, true)
+
+      {player_id, player} = register_player("prontera", 150, 150)
+      {mob_id, mob} = register_mob("prontera", 160, 150)
+      {homunculus_id, homunculus} = register_homunculus("prontera", 170, 150)
+
+      assert {:ok, {150, 150}} = Knockback.knockback(:player, player_id, 149, 150, 3)
+      assert {:ok, {160, 150}} = Knockback.knockback(:mob, mob_id, 159, 150, 3)
+      assert {:ok, {170, 150}} = Knockback.knockback(:homunculus, homunculus_id, 169, 150, 3)
+
+      assert {:noreply, ^player} =
+               PlayerMovementHandler.handle_knockback(150, 150, "prontera", 153, 150, player)
+
+      assert {:noreply, ^mob} =
+               MobMovementHandler.handle_knockback(160, 150, "prontera", 163, 150, mob)
+
+      assert ^homunculus =
+               HomunculusMovementHandler.knockback(
+                 homunculus,
+                 homunculus_id,
+                 170,
+                 150,
+                 "prontera",
+                 173,
+                 150
+               )
+
+      refute_received {:"$gen_cast", _request}
+      :ok = MapFlags.clear_runtime("prontera", flag)
+    end
+  end
+
   test "ordinary knockback uses its narrow tag while pull and relocation keep their tags" do
     {id, _state} = register_mob("prontera", 150, 150)
 

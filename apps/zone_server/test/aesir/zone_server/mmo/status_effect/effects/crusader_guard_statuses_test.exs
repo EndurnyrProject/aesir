@@ -97,6 +97,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.CrusaderGuardStatusesTest do
       assert {:ok, _} = Endure.on_damage({:player, 1}, endure(), mob_hit, %{})
     end
 
+    test "Endure map set: a mob hit on a WoE:TE or battleground map uses no hit" do
+      :ok = SpatialIndex.add_player(1, 10, 10, "prontera")
+      mob_hit = %{damage: 10, attacker: {:mob, 9}}
+
+      for flag <- [:gvg_te, :gvg_te_castle, :battleground] do
+        stub(MapFlags, :get, fn "prontera", checked -> checked == flag end)
+        assert {:ok, _} = Endure.on_damage({:player, 1}, endure(), mob_hit, %{})
+      end
+    end
+
     test "grants its level as MDEF, 1 when infinite, none with val3, and survives death" do
       assert Endure.modifiers(%StatusEntry{val1: 3, val3: 0, val4: 0}, %{}) == %{mdef: 3}
       assert Endure.modifiers(%StatusEntry{val1: 3, val3: 0, val4: 1}, %{}) == %{mdef: 1}

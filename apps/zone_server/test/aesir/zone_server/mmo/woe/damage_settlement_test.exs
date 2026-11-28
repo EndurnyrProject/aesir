@@ -503,6 +503,16 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
     end
   end
 
+  test "a castle trap hit's equipment return starts from the rated damage and is rated again" do
+    attacker = register_player(74, @castle_map)
+    target = register_player(75, @castle_map, %{short_weapon_damage_return: 30})
+
+    expect_damage(target.pid, 60, {:player, 74})
+    expect_damage(attacker.pid, 10, {:player, 75})
+
+    assert :ok = deliver(target, 100, misc_hit(116, true), {:player, 74})
+  end
+
   test "ineligible Emperium settlement leaves shields and Lex untouched in both entry shapes" do
     _attacker = register_player(55, @castle_map)
     {:ok, mob_data} = Mobs.by_id(1288)

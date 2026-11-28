@@ -32,6 +32,14 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FleeContextTest do
     assert CombatCalculations.calculate_flee(stats, @castle_map) == 180
   end
 
+  test "battleground flee map set: a battleground map reduces pre-status flee by 20 percent" do
+    stats = stats_with_base_flee_200(20)
+
+    assert CombatCalculations.calculate_flee(stats, "bg_flee_test") == 220
+    :ok = MapFlags.set_runtime("bg_flee_test", :battleground, true)
+    assert CombatCalculations.calculate_flee(stats, "bg_flee_test") == 180
+  end
+
   test "the explicit stats map context reaches combat calculation" do
     stats = Stats.from_character(character())
     :ok = MapFlags.set_runtime(@castle_map, :gvg, true)

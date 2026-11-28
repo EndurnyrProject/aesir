@@ -265,8 +265,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
 
   defp cash_party_disabled?(map_name) do
     (MapFlags.get(map_name, :pvp) and MapFlags.get(map_name, :pvp_noparty)) or
-      ((MapFlags.gvg?(map_name) or MapFlags.get(map_name, :gvg_te)) and
-         MapFlags.get(map_name, :gvg_noparty))
+      (MapFlags.gvg?(map_name) and MapFlags.get(map_name, :gvg_noparty))
   end
 
   defp siren_recipient?(caster, target) do

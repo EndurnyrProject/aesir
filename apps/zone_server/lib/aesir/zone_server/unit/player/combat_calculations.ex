@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Unit.Player.CombatCalculations do
 
   @behaviour Aesir.ZoneServer.Unit.CombatCalculations
 
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Mechanics
   alias Aesir.ZoneServer.Mmo.Skill.Passives
   alias Aesir.ZoneServer.Mmo.Woe.Rules
@@ -59,9 +60,10 @@ defmodule Aesir.ZoneServer.Unit.Player.CombatCalculations do
     base_flee = Mechanics.player_formulas().flee(values)
 
     adjusted_flee =
-      if is_binary(map_name) and Rules.active?(map_name),
-        do: base_flee - div(base_flee * 20, 100),
-        else: base_flee
+      if is_binary(map_name) and
+           (Rules.active?(map_name) or MapFlags.get(map_name, :battleground)),
+         do: base_flee - div(base_flee * 20, 100),
+         else: base_flee
 
     flee = adjusted_flee + Stats.get_status_modifier(stats, :flee)
     rate = stats.modifiers |> Map.get(:status_effects, %{}) |> Map.get(:flee_rate, 0)

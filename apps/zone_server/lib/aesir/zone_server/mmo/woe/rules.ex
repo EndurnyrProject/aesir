@@ -21,10 +21,16 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
   @emperium_mob_id 1288
   @guild_approval_skill_id 10_000
 
-  @doc "Returns whether a map uses siege-ground rules."
+  @doc """
+  Returns whether a map is War of Emperium ground or a battleground: any GvG
+  map or castle, TE included, whether or not a siege runs.
+  """
   @spec ground?(String.t()) :: boolean()
   def ground?(map_name) do
-    MapFlags.get(map_name, :gvg) or MapFlags.get(map_name, :gvg_castle)
+    Enum.any?(
+      [:gvg, :gvg_te, :gvg_castle, :gvg_te_castle, :battleground],
+      &MapFlags.get(map_name, &1)
+    )
   end
 
   @doc "Returns whether siege is currently active on a map (`MapFlags.gvg?/1`)."
@@ -43,7 +49,13 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
           | :owner_guild
           | :skill_not_allowed
 
-  @doc "Validates a siege hit. An unresolved attacker at damage settlement is represented by an empty map."
+  @doc """
+  Validates a siege hit. On active siege ground, a standalone Emperium needs
+  guild membership but not Guild Approval. Castle objectives also require a
+  live siege objective and an eligible attacking guild.
+
+  An unresolved attacker at damage settlement is represented by an empty map.
+  """
   @spec validate_target(Combatant.t() | %{}, Combatant.t(), hit_info()) ::
           :ok | {:error, rejection()}
   def validate_target(
@@ -52,16 +64,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
         hit_info
       )
       when is_map(attacker) and is_map(hit_info) do
-    with :ok <- ensure_active(target.map_name),
-         {:ok, castle} <- fetch_castle(target.map_name),
-         castle_state <- CastleStore.get(castle.id),
-         :ok <- ensure_live_emperium(castle_state, target.unit_id),
-         guild_id <- guild_id_of(attacker),
-         :ok <- ensure_guild(guild_id),
-         {:ok, guild} <- fetch_guild(guild_id),
-         :ok <- ensure_approval(guild),
-         :ok <- ensure_not_friendly(castle_state.owner_guild_id, guild_id) do
-      ensure_attack_allowed(hit_info)
+    with :ok <- ensure_active(target.map_name) do
+      validate_emperium(CastleDb.by_map(target.map_name), target, attacker, hit_info)
     end
   end
 
@@ -129,10 +133,22 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
     if active?(map_name), do: :ok, else: {:error, :siege_inactive}
   end
 
-  defp fetch_castle(map_name) do
-    case CastleDb.by_map(map_name) do
-      {:ok, castle} -> {:ok, castle}
-      :error -> {:error, :stale_emperium}
+  defp validate_emperium(:error, _target, attacker, hit_info) do
+    with :ok <- ensure_guild(guild_id_of(attacker)) do
+      ensure_attack_allowed(hit_info)
+    end
+  end
+
+  defp validate_emperium({:ok, castle}, target, attacker, hit_info) do
+    castle_state = CastleStore.get(castle.id)
+
+    with :ok <- ensure_live_emperium(castle_state, target.unit_id),
+         guild_id <- guild_id_of(attacker),
+         :ok <- ensure_guild(guild_id),
+         {:ok, guild} <- fetch_guild(guild_id),
+         :ok <- ensure_approval(guild),
+         :ok <- ensure_not_friendly(castle_state.owner_guild_id, guild_id) do
+      ensure_attack_allowed(hit_info)
     end
   end
 

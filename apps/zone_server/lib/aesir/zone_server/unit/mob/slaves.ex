@@ -9,10 +9,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.Slaves do
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapCache
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.Relationship
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
-  alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Pathfinding
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.HitStop
@@ -50,7 +50,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Slaves do
         {:cont, state}
 
       not MobState.mode?(state, :can_move) and master.map_name != state.map_name and
-          Rules.ground?(state.map_name) ->
+          MapFlags.gvg2?(state.map_name) ->
         kill(state)
 
       true ->

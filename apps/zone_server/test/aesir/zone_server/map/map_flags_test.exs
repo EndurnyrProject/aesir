@@ -344,6 +344,25 @@ defmodule Aesir.ZoneServer.Map.MapFlagsTest do
       refute MapFlags.versus?("aldeg_cas01")
     end
 
+    test "a gvg_te map is gvg whatever the agit, a TE castle alone is not" do
+      :ok = MapFlags.set_runtime("versus_test", :gvg_te, true)
+
+      for agit <- [false, true] do
+        :ok = MapFlags.set_agit(agit)
+        assert MapFlags.gvg?("versus_test")
+      end
+
+      :ok = MapFlags.clear_runtime("versus_test", :gvg_te)
+      :ok = MapFlags.set_runtime("versus_test", :gvg_te_castle, true)
+
+      for agit <- [false, true] do
+        :ok = MapFlags.set_agit(agit)
+        refute MapFlags.gvg?("versus_test")
+      end
+
+      :ok = MapFlags.set_agit(false)
+    end
+
     test "a pvp map is versus but not gvg, a gvg map is both" do
       assert MapFlags.versus?("pvp_y_1-2")
       refute MapFlags.gvg?("pvp_y_1-2")

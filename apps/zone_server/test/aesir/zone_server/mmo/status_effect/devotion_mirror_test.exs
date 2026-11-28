@@ -299,6 +299,38 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DevotionMirrorTest do
 
       refute StatusStorage.has_status?(:player, 4001, :sc_endure)
     end
+
+    test "Devotion map set: Endure is neither started nor linked onto WoE:TE or battleground ground" do
+      for flag <- [:gvg_te, :battleground] do
+        map = "devotion_#{flag}"
+        :ok = MapFlags.set_runtime(map, flag, true)
+        caster = register(player(@crusader_id, job_id: @crusader_class))
+        register(player(4001))
+        :ok = SpatialIndex.add_player(@crusader_id, 50, 50, map)
+        :ok = SpatialIndex.add_player(4001, 51, 50, map)
+        {:ok, _} = CrDevotion.cast(caster, {:unit, 4001}, 1, def_of(:cr_devotion))
+
+        :ok =
+          StatusInterpreter.apply_status(:player, @crusader_id, :sc_endure,
+            val1: 3,
+            duration: 16_000
+          )
+
+        refute StatusStorage.has_status?(:player, 4001, :sc_endure)
+
+        {:ok, _} = CrDefender.cast(caster, :self, 2, def_of(:cr_defender))
+        StatusInterpreter.remove_status(:player, 4001, :sc_devotion)
+        {:ok, _} = CrDevotion.cast(caster, {:unit, 4001}, 1, def_of(:cr_devotion))
+
+        assert StatusStorage.has_status?(:player, 4001, :sc_defender)
+        refute StatusStorage.has_status?(:player, 4001, :sc_endure)
+
+        StatusInterpreter.remove_status(:player, @crusader_id, :sc_endure)
+        StatusInterpreter.remove_status(:player, @crusader_id, :sc_defender)
+        StatusInterpreter.remove_status(:player, 4001, :sc_devotion)
+        :ok = MapFlags.clear_runtime(map, flag)
+      end
+    end
   end
 
   describe "a unit leaving the world" do

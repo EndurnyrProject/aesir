@@ -3,6 +3,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptioTest do
   use Mimic
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.Skill.CastTime
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -129,6 +130,26 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptioTest do
              PrRedemptio.cast(caster(7), :self, 1, PrRedemptio.definition())
 
     assert updated.stats.current_state.hp == 1
+  end
+
+  test "Redemptio map set: WoE:TE and battleground maps refuse the revive after the payment" do
+    target = corpse(2_000, 114, 100)
+    stub(PartyManager, :get, fn 7 -> {:ok, party_state([1_000, 2_000])} end)
+
+    stub(UnitRegistry, :get_unit, fn :player, 2_000 ->
+      {:ok, {PlayerState, target, self()}}
+    end)
+
+    reject(&PlayerSession.resurrect/3)
+
+    for flag <- [:gvg_te, :gvg_te_castle, :battleground] do
+      stub(MapFlags, :get, fn _map, checked -> checked == flag end)
+
+      assert {:failed, updated, :invalid_target} =
+               PrRedemptio.cast(caster(7), :self, 1, PrRedemptio.definition())
+
+      assert updated.stats.current_state.hp == 1
+    end
   end
 
   test "is catalogued but unavailable through ordinary Priest skill-point learning" do

@@ -240,12 +240,17 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
   @spec versus?(map_name()) :: boolean()
   def versus?(map_name) do
     get(map_name, :pvp) or get(map_name, :gvg_dungeon) or gvg?(map_name) or
-      get(map_name, :gvg_te) or get(map_name, :battleground)
+      get(map_name, :battleground)
   end
 
-  @doc "Whether `map_name` is a GvG map: the `gvg` flag, or a castle while the agit runs."
+  @doc """
+  Whether `map_name` is a GvG map: the `gvg` or `gvg_te` flag, or a castle
+  while the agit runs. TE castles never count because the TE siege window is
+  not run.
+  """
   @spec gvg?(map_name()) :: boolean()
-  def gvg?(map_name), do: get(map_name, :gvg) or (agit?() and get(map_name, :gvg_castle))
+  def gvg?(map_name),
+    do: get(map_name, :gvg) or get(map_name, :gvg_te) or (agit?() and get(map_name, :gvg_castle))
 
   @doc """
   Whether `map_name` is versus ground whether or not the agit runs: a PvP,

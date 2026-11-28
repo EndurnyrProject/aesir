@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.DamageDisplay
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
@@ -202,8 +203,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
         Rules.damage_rate(hit_info)
       )
 
+    prepared_hit = misc_return_basis(prepared_hit, settled)
     finish_ground_hit(target_type, target_id, settled, prepared_hit, attacker)
   end
+
+  # A misc hit's equipment return starts from the rated damage; a weapon
+  # hit's from the damage before the rate.
+  defp misc_return_basis(%{dmg_type: :misc, equipment_return_basis: _} = hit_info, settled),
+    do: %{hit_info | equipment_return_basis: settled}
+
+  defp misc_return_basis(hit_info, _settled), do: hit_info
 
   defp absorb_ground_swing(target_type, target_id, swing, hit_info, attacker, target) do
     case Rules.validate_target(resolve_attacker(attacker), target, hit_info) do
@@ -781,7 +790,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     with true <- attack_hit?(hit_info),
          {:ok, {module, state, _pid}} <- target_snapshot(target_type, target_id),
          %{map_name: map_name} when is_binary(map_name) <- state,
-         true <- Rules.ground?(map_name) do
+         true <- MapFlags.gvg2?(map_name) do
       {:ok, module.to_combatant(state)}
     else
       _ -> :not_ground

@@ -72,7 +72,7 @@ defmodule Aesir.ZoneServer.Unit.Pet.Handlers.LifecycleHandler do
   """
   @spec spawned_after_map_load(SessionState.t()) :: SessionState.t()
   def spawned_after_map_load(%SessionState{pet: %PetState{}, game_state: owner} = session) do
-    if Config.pet_disable_in_gvg?() and gvg?(owner.map_name) do
+    if Config.pet_disable_in_gvg?() and MapFlags.gvg?(owner.map_name) do
       MessageRouter.send_to(session.connection_pid, %ChatNotice{kind: :INFO, text: @gvg_refusal})
       return_to_egg(session)
     else
@@ -269,7 +269,4 @@ defmodule Aesir.ZoneServer.Unit.Pet.Handlers.LifecycleHandler do
       value: value
     })
   end
-
-  # A TE castle never counts: Aesir runs no TE agit.
-  defp gvg?(map_name), do: MapFlags.gvg?(map_name) or MapFlags.get(map_name, :gvg_te)
 end
