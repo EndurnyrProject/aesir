@@ -40,7 +40,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfHiding do
       adapter.unit_type(caster),
       adapter.id(caster),
       :sc_hiding,
-      duration: 30_000 * level
+      duration: 30_000 * level,
+      val1: level,
+      caster_id: adapter.id(caster)
     )
 
     {:ok, caster}

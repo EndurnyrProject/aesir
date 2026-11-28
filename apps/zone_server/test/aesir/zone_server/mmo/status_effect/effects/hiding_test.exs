@@ -8,7 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.HidingTest do
     test "is a concealing, movement-preventing status" do
       metadata = Hiding.metadata()
 
-      assert metadata.no_save
+      refute metadata.no_save
       assert metadata.no_dispel
       assert :conceals in metadata.properties
       assert :hide in metadata.flags

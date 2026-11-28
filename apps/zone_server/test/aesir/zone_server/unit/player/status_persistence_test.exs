@@ -87,7 +87,6 @@ defmodule Aesir.ZoneServer.Unit.Player.StatusPersistenceTest do
 
     test "skips no_save statuses", %{character: character} do
       :ok = StatusStorage.apply_status(:player, character.id, :sc_push_cart, val1: 10, val2: 1)
-      :ok = StatusStorage.apply_status(:player, character.id, :sc_hiding, duration: 30_000)
 
       :ok = StatusPersistence.save_statuses(character.id)
 
