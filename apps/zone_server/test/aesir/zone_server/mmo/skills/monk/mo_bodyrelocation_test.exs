@@ -23,7 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocationTest do
   end
 
   test "stages a validated destination without moving before commitment" do
-    stub(Cell, :traversable?, fn "prontera", 14, 17 -> true end)
+    stub(Cell, :traversable?, fn "prontera", _x, _y -> true end)
     caster = %PlayerState{map_name: "prontera", x: 10, y: 13}
     {:ok, definition} = Catalog.by_id(264)
 
@@ -67,6 +67,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocationTest do
 
     assert %Cost{hp: 0, sp: 14, spheres: 1} =
              MoBodyrelocation.dynamic_cost(caster, {:ground, 14, 17}, 1, definition)
+  end
+
+  test "Snap through a wall line is refused" do
+    stub(Cell, :traversable?, fn
+      "prontera", 12, 15 -> false
+      "prontera", _x, _y -> true
+    end)
+
+    caster = %PlayerState{map_name: "prontera", x: 10, y: 13}
+    {:ok, definition} = Catalog.by_id(264)
+
+    assert {:ok, ^caster} = MoBodyrelocation.cast(caster, {:ground, 14, 17}, 1, definition)
   end
 
   test "an invalid destination stages nothing and keeps the cast paid" do

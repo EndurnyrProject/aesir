@@ -95,6 +95,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfist do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
   alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
@@ -313,16 +314,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfist do
     end
   end
 
-  # The Monk relocates three cells toward the target along each axis.
+  # The Monk relocates three cells along the eight-way sector toward the target.
   defp destination(caster, target_x, target_y) do
-    dx = @move_cells * axis_step(target_x - caster.x)
-    dy = @move_cells * axis_step(target_y - caster.y)
-    ForcedMovement.validate(caster, caster.x + dx, caster.y + dy, @move_cells)
-  end
+    {dx, dy} = Geometry.sector_step(target_x - caster.x, target_y - caster.y)
 
-  defp axis_step(delta) when delta > 0, do: 1
-  defp axis_step(delta) when delta < 0, do: -1
-  defp axis_step(_delta), do: 0
+    ForcedMovement.plan(caster, caster.x + @move_cells * dx, caster.y + @move_cells * dy,
+      path: :easy
+    )
+  end
 
   defp apply_recovery(caster_id, level) do
     StatusInterpreter.apply_status(:player, caster_id, @recovery,

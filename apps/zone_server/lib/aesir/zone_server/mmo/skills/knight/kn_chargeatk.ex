@@ -2,17 +2,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnChargeatk do
   @moduledoc """
   Charge Attack (KN_CHARGEATK), a gap-closing weapon strike.
 
-  Cast at an enemy up to 14 cells away along a straight line the reference's cell-wall
-  test passes: only a cell that is neither walkable nor shootable blocks it, so cliffs and
-  water do not. The Knight charges to the cell adjacent to the target on the approach side,
-  strikes for a flat 700% weapon ratio, and knocks the target back two cells directly away
-  from the landing cell.
+  Cast at an enemy up to 14 cells away. The strike needs a straight line the cell-wall test
+  passes: only a cell that is neither walkable nor shootable blocks it, so cliffs and
+  water do not. The Knight charges to the cell next to the target in the eight-way sector
+  (`Geometry.sector_step/2`) the Knight stands in, east when they share a cell, strikes for a
+  flat 700% weapon ratio, and knocks the target back two cells directly away from the landing
+  cell.
 
   The self-reposition is staged as a `ForcedMovement` directive the session drains after the
   cast commits (the same machinery Snap uses), so the caster's cell is written and broadcast
-  through the single-writer movement path. It needs a walkable landing cell and a walkable
-  line; when either is refused the Knight stays where they are and still strikes. A blocked
-  cell-wall line fails the cast after the requirement is paid, with no cooldown or act delay.
+  through the single-writer movement path. It needs a passable landing cell that a walk
+  reaches, even around obstacles, and is refused on battleground and GvG maps and under Root
+  Twist; when the move is refused the Knight stays where they are and still strikes. A blocked
+  cell-wall line still moves the Knight but skips the strike and the knockback; the cast
+  succeeds.
 
   This module ships without a skill-tree entry or grant mechanism: it is a
   quest skill wired up separately.
@@ -36,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnChargeatk do
     quest_owner_job: :knight
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Map.LineOfSight
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active
@@ -85,18 +89,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnChargeatk do
           {:ok, PlayerState.t()} | {:error, atom()}
   def cast(%PlayerState{} = caster, {:unit, target_id}, level, definition) do
     with {:ok, {tx, ty, _target_map}} <- resolve_target_position(caster, target_id),
-         :ok <- ensure_clear_line(caster, tx, ty),
          {dest_x, dest_y} = landing_cell(caster, tx, ty),
-         :ok <-
-           strike(
-             caster,
-             target_id,
-             level,
-             definition,
-             {dest_x, dest_y},
-             charge_distance(caster.x - tx, caster.y - ty)
-           ) do
-      {:ok, stage_movement(caster, dest_x, dest_y, definition)}
+         :ok <- strike_on_clear_line(caster, {tx, ty}, target_id, level, definition) do
+      {:ok, stage_movement(caster, dest_x, dest_y)}
     end
   end
 
@@ -109,6 +104,34 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnChargeatk do
     with {:ok, {tx, ty, target_map}} <- resolve_position(target_unit_type(target_id), target_id),
          :ok <- ensure_same_map(map, target_map) do
       {:ok, {tx, ty, target_map}}
+    end
+  end
+
+  @spec strike_on_clear_line(
+          PlayerState.t(),
+          {integer(), integer()},
+          integer(),
+          pos_integer(),
+          Definition.t()
+        ) :: :ok | {:error, atom()}
+  defp strike_on_clear_line(
+         %PlayerState{map_name: map, x: cx, y: cy} = caster,
+         {tx, ty},
+         target_id,
+         level,
+         definition
+       ) do
+    if LineOfSight.clear?(map, {cx, cy}, {tx, ty}) do
+      strike(
+        caster,
+        target_id,
+        level,
+        definition,
+        landing_cell(caster, tx, ty),
+        charge_distance(cx - tx, cy - ty)
+      )
+    else
+      :ok
     end
   end
 
@@ -166,42 +189,21 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnChargeatk do
   defp ensure_same_map(map, map), do: :ok
   defp ensure_same_map(_caster_map, _target_map), do: {:error, :different_map}
 
-  @spec ensure_clear_line(PlayerState.t(), integer(), integer()) ::
-          :ok | {:error, :path_blocked}
-  defp ensure_clear_line(%PlayerState{map_name: map, x: cx, y: cy}, tx, ty) do
-    if LineOfSight.clear?(map, {cx, cy}, {tx, ty}),
-      do: :ok,
-      else: {:error, :path_blocked}
-  end
-
-  # The reference moves the caster only when the destination is passable and a
-  # walkable path reaches it; otherwise the strike still lands from where the
-  # caster stands.
-  # NOTE: `unit_movepos` searches for any reachable route; this stages the move
-  # only when the straight line is walkable, so a landing cell reachable by a
-  # detour alone leaves the Knight in place.
-  # NOTE: `skill_check_unit_movepos(5, ...)` also blocks the move on battleground
-  # and gvg2 maps and under SC_SV_ROOTTWIST; none of the three is modelled here.
-  @spec stage_movement(PlayerState.t(), integer(), integer(), Definition.t()) :: PlayerState.t()
-  defp stage_movement(%PlayerState{} = caster, dest_x, dest_y, definition) do
-    with {:ok, directive} <- ForcedMovement.validate(caster, dest_x, dest_y, definition.range),
-         true <- LineOfSight.walkable?(caster.map_name, {caster.x, caster.y}, {dest_x, dest_y}) do
-      PlayerState.put_pending_forced_movement(caster, directive)
-    else
-      _refused -> caster
+  # A refused move (siege map, Root Twist, no walk to the landing cell) still
+  # lets the strike land from where the caster stands.
+  @spec stage_movement(PlayerState.t(), integer(), integer()) :: PlayerState.t()
+  defp stage_movement(%PlayerState{} = caster, dest_x, dest_y) do
+    case ForcedMovement.plan(caster, dest_x, dest_y, path: :hard, gate: :siege) do
+      {:ok, directive} -> PlayerState.put_pending_forced_movement(caster, directive)
+      {:error, _refused} -> caster
     end
   end
 
-  # The cell adjacent to the target, one step back toward the caster.
   @spec landing_cell(PlayerState.t(), integer(), integer()) :: {integer(), integer()}
   defp landing_cell(%PlayerState{x: cx, y: cy}, tx, ty) do
-    {tx + step(cx - tx), ty + step(cy - ty)}
+    {dx, dy} = Geometry.sector_step(cx - tx, cy - ty)
+    {tx + dx, ty + dy}
   end
-
-  @spec step(integer()) :: -1 | 0 | 1
-  defp step(delta) when delta > 0, do: 1
-  defp step(delta) when delta < 0, do: -1
-  defp step(_delta), do: 0
 
   @spec target_unit_type(integer()) :: :mob | :player
   defp target_unit_type(target_id) do

@@ -3,7 +3,7 @@ defmodule Aesir.ZoneServer.Integration.MonkMobCastTest do
   Proves the two Monk skills whose player modules could not run for a mob caster
   now execute correctly through the mob-skill `Executor` against live sessions:
 
-    * `MO_BODYRELOCATION` (Snap) relocates the mob next to its target through the
+    * `MO_BODYRELOCATION` (Snap) relocates the mob onto its target's cell through the
       mob session's authoritative reposition path (spatial index updated);
     * `MO_BALKYOUNG` (Ki Explosion) strikes its target and pushes and stuns the
       player beside it using the caster's generic unit identity (no player-only
@@ -20,7 +20,6 @@ defmodule Aesir.ZoneServer.Integration.MonkMobCastTest do
   import Mimic
 
   alias Aesir.Commons.Models.Character
-  alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Mmo.MobSkill.Executor
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Formulas
@@ -45,7 +44,7 @@ defmodule Aesir.ZoneServer.Integration.MonkMobCastTest do
     :ok
   end
 
-  test "a mob casting Snap relocates next to its target through the mob session" do
+  test "a mob casting Snap relocates onto its target's cell through the mob session" do
     target =
       start_player_session(character: player_character(8_001, {158, 150}), position: {158, 150})
 
@@ -56,18 +55,11 @@ defmodule Aesir.ZoneServer.Integration.MonkMobCastTest do
     assert :ok = Executor.execute(caster, snap_row())
 
     assert eventually(fn ->
-             case SpatialIndex.get_unit_position(:mob, 8_101) do
-               {:ok, {x, y, @map}} ->
-                 {x, y} != {150, 150} and Geometry.chebyshev_distance(x, y, 158, 150) == 1
-
-               _ ->
-                 false
-             end
+             SpatialIndex.get_unit_position(:mob, 8_101) == {:ok, {158, 150, @map}}
            end)
 
     state = get_mob_state(mob.pid)
-    assert {state.x, state.y} != {150, 150}
-    assert Geometry.chebyshev_distance(state.x, state.y, 158, 150) == 1
+    assert {state.x, state.y} == {158, 150}
   end
 
   test "a boss mob casting Snap relocates through its authoritative self-movement path" do
@@ -87,18 +79,12 @@ defmodule Aesir.ZoneServer.Integration.MonkMobCastTest do
     assert :ok = Executor.execute(caster, snap_row())
 
     assert eventually(fn ->
-             match?(
-               {:ok, {x, y, @map}}
-               when {x, y} != {150, 150} and
-                      abs(x - 158) <= 1 and abs(y - 150) <= 1,
-               SpatialIndex.get_unit_position(:mob, 8_111)
-             )
+             SpatialIndex.get_unit_position(:mob, 8_111) == {:ok, {158, 150, @map}}
            end)
 
     state = get_mob_state(boss.pid)
     assert MobState.is_boss?(state)
-    assert {state.x, state.y} != {150, 150}
-    assert Geometry.chebyshev_distance(state.x, state.y, 158, 150) == 1
+    assert {state.x, state.y} == {158, 150}
   end
 
   test "a mob casting Ki Explosion strikes its target and pushes and stuns the player beside it" do

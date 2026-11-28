@@ -1,39 +1,77 @@
 defmodule Aesir.ZoneServer.Mmo.Skill.ForcedMovementTest do
   use ExUnit.Case, async: true
 
-  import Mimic
+  import Aesir.TestEtsSetup
 
+  alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.Cell
+  alias Aesir.ZoneServer.Map.MapData
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
-  setup :verify_on_exit!
+  @map "forced_movement_map"
+
+  setup :setup_ets_tables
 
   setup do
-    Mimic.copy(Cell)
+    :ets.insert(EtsTable.table_for(:map_cache), {@map, MapData.new(@map, 40, 40)})
     :ok
   end
 
-  test "validates a same-map walkable destination within the requested range" do
-    stub(Cell, :traversable?, fn "prontera", 14, 17 -> true end)
+  describe "plan/4" do
+    test "the siege gate refuses castles outside the agit, battlegrounds and Root Twist" do
+      caster = %PlayerState{character_id: 4_100, map_name: @map, x: 10, y: 10}
 
-    caster = %PlayerState{map_name: "prontera", x: 10, y: 13}
+      assert {:ok, %ForcedMovement{x: 14, y: 10}} =
+               ForcedMovement.plan(caster, 14, 10, path: :hard, gate: :siege)
 
-    assert {:ok, directive} = ForcedMovement.validate(caster, 14, 17, 18)
-    assert %ForcedMovement{map_name: "prontera", x: 14, y: 17} = directive
-  end
+      :ok = MapFlags.set_runtime(@map, :gvg_castle, true)
 
-  test "rejects a destination outside range before it can be committed" do
-    caster = %PlayerState{map_name: "prontera", x: 10, y: 13}
+      assert {:error, :restricted} =
+               ForcedMovement.plan(caster, 14, 10, path: :hard, gate: :siege)
 
-    assert {:error, :out_of_range} = ForcedMovement.validate(caster, 29, 13, 18)
-  end
+      assert {:ok, %ForcedMovement{}} = ForcedMovement.plan(caster, 14, 10, path: :hard)
 
-  test "rejects an unwalkable destination" do
-    stub(Cell, :traversable?, fn "prontera", 14, 17 -> false end)
+      :ok = MapFlags.set_runtime(@map, :gvg_castle, false)
+      :ok = MapFlags.set_runtime(@map, :battleground, true)
 
-    assert {:error, :invalid_destination} =
-             ForcedMovement.validate(%PlayerState{map_name: "prontera", x: 10, y: 13}, 14, 17, 18)
+      assert {:error, :restricted} =
+               ForcedMovement.plan(caster, 14, 10, path: :none, gate: :siege)
+
+      :ok = MapFlags.set_runtime(@map, :battleground, false)
+      :ok = StatusStorage.apply_status(:player, 4_100, :sc_sv_roottwist, duration: 60_000)
+
+      assert {:error, :restricted} =
+               ForcedMovement.plan(caster, 14, 10, path: :hard, gate: :siege)
+    end
+
+    test "a line through a wall is unreachable while the walk around it is allowed" do
+      block(12, 10)
+      caster = %PlayerState{map_name: @map, x: 10, y: 10}
+
+      assert {:error, :unreachable} = ForcedMovement.plan(caster, 14, 10, path: :line)
+
+      assert {:ok, %ForcedMovement{map_name: @map, x: 14, y: 10, checkpath: true, then: []}} =
+               ForcedMovement.plan(caster, 14, 10, path: :hard)
+    end
+
+    test "the easy walk is refused when its diagonal leg hits a wall" do
+      block(11, 11)
+      caster = %PlayerState{map_name: @map, x: 10, y: 10}
+
+      assert {:error, :unreachable} = ForcedMovement.plan(caster, 13, 12, path: :easy)
+      assert {:ok, %ForcedMovement{}} = ForcedMovement.plan(caster, 13, 12, path: :hard)
+    end
+
+    test "an unchecked move passes through a wall and is marked unchecked" do
+      block(12, 10)
+      caster = %PlayerState{map_name: @map, x: 10, y: 10}
+
+      assert {:ok, %ForcedMovement{x: 14, y: 10, checkpath: false}} =
+               ForcedMovement.plan(caster, 14, 10, path: :none)
+    end
   end
 
   test "death and relocation clear a staged directive" do
@@ -56,4 +94,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ForcedMovementTest do
     {:ok, idle} = PlayerState.transition_to(state, :idle, %{})
     assert idle.pending_forced_movement == nil
   end
+
+  defp block(x, y), do: :ok = Cell.put(@map, x, y, :barrier, x * 1_000 + y, blocks_movement: true)
 end

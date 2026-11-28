@@ -33,8 +33,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Geometry
-  alias Aesir.ZoneServer.Map.Cell
-  alias Aesir.ZoneServer.Map.LineOfSight
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
@@ -145,15 +143,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
   # Renewal moves the caster to the cell one step beyond the target, along the
   # direction from the caster to it, before the attack. The cell must be
   # walkable and reachable in a straight line; otherwise the skill fails.
-  defp slip_destination(%{map_name: map_name, x: x, y: y}, %{x: target_x, y: target_y})
+  defp slip_destination(%{map_name: map_name, x: x, y: y} = caster, %{x: target_x, y: target_y})
        when is_binary(map_name) do
     {dx, dy} = beyond_step(target_x - x, target_y - y)
-    destination = {target_x + dx, target_y + dy}
 
-    if Cell.traversable?(map_name, target_x + dx, target_y + dy) and
-         LineOfSight.passable?(map_name, {x, y}, destination),
-       do: {:ok, destination},
-       else: {:error, :invalid_destination}
+    case ForcedMovement.plan(caster, target_x + dx, target_y + dy, path: :line) do
+      {:ok, _directive} -> {:ok, {target_x + dx, target_y + dy}}
+      {:error, _unreachable} -> {:error, :invalid_destination}
+    end
   end
 
   defp slip_destination(_caster, _target), do: {:error, :invalid_destination}

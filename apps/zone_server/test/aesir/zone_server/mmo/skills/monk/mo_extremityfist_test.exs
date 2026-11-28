@@ -224,7 +224,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfistTest do
   describe "cast/4" do
     @tag game_mode: :renewal
     test "deals pre-drain damage once, ends Fury/Root/combo, applies recovery, and stages the move" do
-      stub(Cell, :traversable?, fn "prontera", 13, 10 -> true end)
+      stub(Cell, :traversable?, fn "prontera", _x, _y -> true end)
 
       stub(Combat, :resolve_target_position, fn @target_id ->
         {:ok, :mob, {12, 10, "prontera"}}
@@ -290,6 +290,52 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfistTest do
       assert {:ok, updated} = MoExtremityfist.cast(caster, {:unit, @target_id}, 5, definition())
       assert updated.pending_forced_movement == nil
       assert updated.combo.stage == :idle
+    end
+
+    test "Asura where the easy walk hits a wall still lands the strike but stages no movement" do
+      stub(Cell, :traversable?, fn
+        "prontera", 11, 10 -> false
+        "prontera", _x, _y -> true
+      end)
+
+      stub(Combat, :resolve_target_position, fn @target_id ->
+        {:ok, :mob, {12, 10, "prontera"}}
+      end)
+
+      expect(Combat, :execute_skill_attack, fn _caster, @target_id, _opts -> :ok end)
+      stub(StatusInterpreter, :remove_status, fn :player, @caster_id, _status -> :ok end)
+
+      stub(StatusInterpreter, :apply_status, fn :player, @caster_id, :sc_extremityfist, _ ->
+        :ok
+      end)
+
+      caster = combo_caster(sp: 250, spheres: 5)
+
+      assert {:ok, updated} = MoExtremityfist.cast(caster, {:unit, @target_id}, 5, definition())
+      assert updated.pending_forced_movement == nil
+    end
+
+    test "the lunge follows the eight-way sector toward the target, east when stacked" do
+      stub(Cell, :traversable?, fn "prontera", _x, _y -> true end)
+      stub(Combat, :execute_skill_attack, fn _caster, @target_id, _opts -> :ok end)
+      stub(StatusInterpreter, :remove_status, fn :player, @caster_id, _status -> :ok end)
+
+      stub(StatusInterpreter, :apply_status, fn :player, @caster_id, :sc_extremityfist, _ ->
+        :ok
+      end)
+
+      for {{tx, ty}, landing} <- [{{16, 11}, {13, 10}}, {{10, 10}, {13, 10}}] do
+        stub(Combat, :resolve_target_position, fn @target_id ->
+          {:ok, :mob, {tx, ty, "prontera"}}
+        end)
+
+        caster = combo_caster(sp: 250, spheres: 5)
+
+        assert {:ok, updated} =
+                 MoExtremityfist.cast(caster, {:unit, @target_id}, 5, definition())
+
+        assert {updated.pending_forced_movement.x, updated.pending_forced_movement.y} == landing
+      end
     end
 
     test "a rejected strike commits no status change or movement" do
@@ -390,7 +436,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfistTest do
 
   @tag game_mode: :pre_renewal
   test "classic strike is neutral element and halts SP regeneration for five minutes" do
-    stub(Cell, :traversable?, fn "prontera", 13, 10 -> true end)
+    stub(Cell, :traversable?, fn "prontera", _x, _y -> true end)
 
     stub(Combat, :resolve_target_position, fn @target_id ->
       {:ok, :mob, {12, 10, "prontera"}}
@@ -421,7 +467,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfistTest do
 
   describe "requirement timing" do
     setup do
-      stub(Cell, :traversable?, fn "prontera", 13, 10 -> true end)
+      stub(Cell, :traversable?, fn "prontera", _x, _y -> true end)
 
       stub(Combat, :resolve_target_position, fn @target_id ->
         {:ok, :mob, {12, 10, "prontera"}}

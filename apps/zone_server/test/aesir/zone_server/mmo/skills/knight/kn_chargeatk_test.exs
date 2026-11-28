@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnChargeatkTest do
   import Mimic
 
   alias Aesir.ZoneServer.Map.Cell
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
@@ -151,6 +152,24 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnChargeatkTest do
     assert opts[:origin] == {14, 14}
   end
 
+  test "lands and pushes along the target's eight-way sector toward the caster" do
+    stub_clear_terrain()
+    {:ok, definition} = Catalog.by_id(1001)
+
+    for {target, landing} <- [{{16, 11}, {15, 11}}, {{10, 10}, {11, 10}}] do
+      {tx, ty} = target
+      stub_target_at(tx, ty)
+      expect_recording_strike()
+
+      assert {:ok, updated} =
+               KnChargeatk.cast(caster(10, 10), {:unit, @target_id}, 1, definition)
+
+      assert {updated.pending_forced_movement.x, updated.pending_forced_movement.y} == landing
+      assert_received {:strike, opts}
+      assert opts[:origin] == landing
+    end
+  end
+
   test "an ordinary attack validation error returns without caster movement" do
     stub_clear_terrain()
     stub_target_at(15, 10)
@@ -166,27 +185,46 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnChargeatkTest do
              KnChargeatk.cast(caster(5, 10), {:unit, @target_id}, 1, definition)
   end
 
-  test "a diagonal corner cut still strikes but leaves the caster in place" do
+  test "Charge around a wall is allowed" do
     stub_clear_terrain()
 
-    stub(Cell, :step_traversable?, fn
-      "prontera", {5, 5}, {6, 6} -> false
-      "prontera", _prev, _cell -> true
+    stub(Cell, :traversable?, fn
+      "prontera", 10, 10 -> false
+      "prontera", _x, _y -> true
     end)
 
-    stub_target_at(15, 15)
+    stub_target_at(15, 10)
     expect_recording_strike()
 
     {:ok, definition} = Catalog.by_id(1001)
 
-    assert {:ok, updated} = KnChargeatk.cast(caster(5, 5), {:unit, @target_id}, 1, definition)
+    assert {:ok, updated} = KnChargeatk.cast(caster(5, 10), {:unit, @target_id}, 1, definition)
 
-    assert updated.pending_forced_movement == nil
+    assert %ForcedMovement{map_name: "prontera", x: 14, y: 10} = updated.pending_forced_movement
     assert_received {:strike, opts}
-    assert opts[:origin] == {14, 14}
+    assert opts[:origin] == {14, 10}
   end
 
-  test "a cell wall on the line fails the cast with no movement and no strike" do
+  test "Charge on a castle or a battleground strikes but leaves the caster in place" do
+    stub_clear_terrain()
+    stub_target_at(15, 10)
+    {:ok, definition} = Catalog.by_id(1001)
+
+    for siege_flag <- [:gvg_castle, :battleground] do
+      stub(MapFlags, :get, fn "prontera", flag -> flag == siege_flag end)
+      stub(MapFlags, :gvg2?, fn "prontera" -> siege_flag == :gvg_castle end)
+      expect_recording_strike()
+
+      assert {:ok, updated} =
+               KnChargeatk.cast(caster(5, 10), {:unit, @target_id}, 1, definition)
+
+      assert updated.pending_forced_movement == nil
+      assert_received {:strike, opts}
+      assert opts[:origin] == {14, 10}
+    end
+  end
+
+  test "a cell wall on the line still moves the Knight but skips the strike" do
     stub_clear_terrain()
 
     stub(Cell, :blocks_projectiles?, fn
@@ -199,12 +237,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnChargeatkTest do
 
     {:ok, definition} = Catalog.by_id(1001)
 
-    assert {:error, :path_blocked} =
-             KnChargeatk.cast(caster(5, 10), {:unit, @target_id}, 1, definition)
-
-    # The blocked line is refused at effect time, after the requirement is paid.
     assert :ok = KnChargeatk.validate(caster(5, 10), {:unit, @target_id}, 1, definition)
 
+    assert {:ok, updated} =
+             KnChargeatk.cast(caster(5, 10), {:unit, @target_id}, 1, definition)
+
+    assert %ForcedMovement{map_name: "prontera", x: 14, y: 10} = updated.pending_forced_movement
     refute_received :struck
   end
 

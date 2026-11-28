@@ -1,43 +1,91 @@
 defmodule Aesir.ZoneServer.Mmo.Skill.ForcedMovement do
   @moduledoc """
-  A destination validated before a skill commits its resources.
+  An instant self-move a skill stages before its cast commits, planned with the
+  reference's siege gate and path check.
+
+  `checkpath` is false for an unchecked move (`path: :none`), and `then` lists
+  the steps the session runs, in order, after the caster lands.
   """
 
   use TypedStruct
 
-  alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Map.Cell
+  alias Aesir.ZoneServer.Map.LineOfSight
+  alias Aesir.ZoneServer.Map.MapCache
+  alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Pathfinding
+  alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
+
+  @typedoc """
+  How the destination must be reached: `:hard` an A* walk around obstacles,
+  `:easy` the straight walk (diagonal first, then straight), `:line` every
+  cell on the straight line, `:none` no cell or path check.
+  """
+  @type path :: :hard | :easy | :line | :none
+
+  @typedoc "`:siege` refuses the move on battleground and GvG maps and under Root Twist."
+  @type gate :: :none | :siege
+
+  @typedoc "A post-landing step: end a status, or run a module's movement step."
+  @type step :: {:end_status, atom()} | {:call, module(), term()}
 
   typedstruct enforce: true do
     field :map_name, String.t()
     field :x, integer()
     field :y, integer()
+    field :checkpath, boolean(), default: true
+    field :then, [step()], default: []
   end
 
-  @type validation_error :: :out_of_range | :invalid_destination
+  @doc """
+  Plans a self-move of `caster` to `{x, y}`.
 
-  @typedoc "The origin of a forced move, shared by the caster variants."
-  @type origin :: %{
-          required(:map_name) => String.t(),
-          required(:x) => integer(),
-          required(:y) => integer(),
-          optional(any()) => any()
-        }
+  Options: `path:` (required, see `t:path/0`) and `gate:` (default `:none`).
+  The gate refuses with `:restricted` before any cell is read; a checked path
+  refuses with `:unreachable` when the destination is not passable or the path
+  does not reach it.
+  """
+  @spec plan(PlayerState.t() | MobState.t(), integer(), integer(), keyword()) ::
+          {:ok, t()} | {:error, :restricted | :unreachable}
+  def plan(%{map_name: map, x: from_x, y: from_y} = caster, x, y, opts) do
+    path = Keyword.fetch!(opts, :path)
 
-  @spec validate(origin(), integer(), integer(), non_neg_integer()) ::
-          {:ok, t()} | {:error, validation_error()}
-  def validate(%{map_name: map_name, x: from_x, y: from_y}, x, y, range)
-      when is_integer(range) and range >= 0 do
-    if Geometry.in_tile_range?(from_x, from_y, x, y, range) do
-      if Cell.traversable?(map_name, x, y) do
-        {:ok, %__MODULE__{map_name: map_name, x: x, y: y}}
-      else
-        {:error, :invalid_destination}
-      end
-    else
-      {:error, :out_of_range}
+    with :ok <- gate(caster, Keyword.get(opts, :gate, :none)),
+         :ok <- reach(map, {from_x, from_y}, {x, y}, path) do
+      {:ok, %__MODULE__{map_name: map, x: x, y: y, checkpath: path != :none}}
     end
   end
 
-  def validate(_caster, _x, _y, _range), do: {:error, :invalid_destination}
+  defp gate(_caster, :none), do: :ok
+
+  defp gate(%{map_name: map} = caster, :siege) do
+    if MapFlags.get(map, :battleground) or MapFlags.gvg2?(map) or root_twisted?(caster),
+      do: {:error, :restricted},
+      else: :ok
+  end
+
+  defp root_twisted?(%PlayerState{character_id: id}),
+    do: StatusStorage.has_status?(:player, id, :sc_sv_roottwist)
+
+  defp root_twisted?(%MobState{instance_id: id}),
+    do: StatusStorage.has_status?(:mob, id, :sc_sv_roottwist)
+
+  defp reach(_map, _from, _to, :none), do: :ok
+
+  defp reach(map, from, {x, y} = to, path) do
+    if Cell.traversable?(map, x, y) and path_clear?(map, from, to, path),
+      do: :ok,
+      else: {:error, :unreachable}
+  end
+
+  defp path_clear?(map, from, to, :line), do: LineOfSight.passable?(map, from, to)
+
+  defp path_clear?(map, from, to, path) do
+    match?(
+      {:ok, _cells},
+      Pathfinding.find_path(MapCache.get!(map), from, to, easy: path == :easy, cells: :noreach)
+    )
+  end
 end

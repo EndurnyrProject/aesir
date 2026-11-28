@@ -23,8 +23,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocation do
     sphere_cost: [1],
     damage_kind: :none
 
-  alias Aesir.ZoneServer.Geometry
-  alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Cost
@@ -37,8 +35,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocation do
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
   @behaviour Active
-
-  @adjacent_offsets [{-1, -1}, {-1, 0}, {-1, 1}, {0, -1}, {0, 1}, {1, -1}, {1, 0}, {1, 1}]
 
   @impl Active
   @spec validate(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
@@ -62,9 +58,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocation do
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
   def cast(caster, {:ground, x, y}, _level, _definition) do
-    # A destination the move refuses is a no-op: the reference's unit_movepos
-    # leaves the caster where they stand and the cast keeps its requirement.
-    case ForcedMovement.validate(caster, x, y, Formulas.snap_range()) do
+    # A destination the move refuses is a no-op: the reference leaves the
+    # caster where they stand and the cast keeps its requirement.
+    case ForcedMovement.plan(caster, x, y, path: :line) do
       {:ok, directive} ->
         {:ok, PlayerState.put_pending_forced_movement(caster, directive)}
 
@@ -76,45 +72,31 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocation do
   def cast(_caster, _target, _level, _definition), do: {:error, :invalid_target}
 
   @doc """
-  Mob caster path for Snap: an imported `MO_BODYRELOCATION` row (all 67 carry
-  `target: target`) relocates the caster next to its player target, closing to
-  melee range - the mob analogue of the player relocating toward a ground cell.
+  Mob caster path for Snap: every imported `MO_BODYRELOCATION` row carries
+  `target: target`, so the ground cell is the target's own cell and the mob
+  relocates onto it (units never block the move).
 
   There is no mob session to drain a staged directive, so the move commits
   through the mob's own authoritative relocation envelope: the same
   `{:movement, {:knocked_back, x, y}}` single-writer reposition knockback uses,
   dispatched to the owning `MobSession` so it (not this call) writes the new
   cell and re-syncs the spatial index. The destination follows the player rules -
-  same map, walkable, within Snap range - and an unresolved target or invalid
-  destination is a clean no-op.
+  same map, a passable cell on a clear straight line - and an unresolved target or
+  refused destination is a clean no-op.
   """
   @impl Active
   @spec mob_cast(MobState.t(), tuple(), pos_integer(), Definition.t(), map()) :: :ok
   def mob_cast(%MobState{} = caster, {:unit, unit_type, target_id}, _level, _definition, _row) do
     with {:ok, {tx, ty, map_name}} <- SpatialIndex.get_unit_position(unit_type, target_id),
          true <- map_name == caster.map_name,
-         {:ok, {dest_x, dest_y}} <- relocation_cell(caster, tx, ty),
-         {:ok, _directive} <-
-           ForcedMovement.validate(caster, dest_x, dest_y, Formulas.snap_range()) do
-      Knockback.relocate(:mob, caster.instance_id, dest_x, dest_y)
+         {:ok, _directive} <- ForcedMovement.plan(caster, tx, ty, path: :line) do
+      Knockback.relocate(:mob, caster.instance_id, tx, ty)
     end
 
     :ok
   end
 
   def mob_cast(%MobState{}, _target, _level, _definition, _row), do: :ok
-
-  # The walkable cell adjacent to the target nearest the caster.
-  defp relocation_cell(%MobState{x: mx, y: my, map_name: map}, tx, ty) do
-    @adjacent_offsets
-    |> Enum.map(fn {dx, dy} -> {tx + dx, ty + dy} end)
-    |> Enum.filter(fn {cx, cy} -> Cell.traversable?(map, cx, cy) end)
-    |> Enum.min_by(fn {cx, cy} -> Geometry.chebyshev_distance(mx, my, cx, cy) end, fn -> nil end)
-    |> case do
-      nil -> :error
-      cell -> {:ok, cell}
-    end
-  end
 
   defp fury_active?(character_id) do
     case StatusStorage.get_status(:player, character_id, :sc_explosionspirits) do

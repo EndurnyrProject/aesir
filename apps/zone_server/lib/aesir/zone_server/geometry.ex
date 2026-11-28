@@ -99,6 +99,16 @@ defmodule Aesir.ZoneServer.Geometry do
   end
 
   @doc """
+  The direction a unit at `from` faces toward `to`, by the `sector_step/2`
+  sectors; the same cell faces east.
+  """
+  @spec facing({integer(), integer()}, {integer(), integer()}) :: 0..7
+  def facing({from_x, from_y}, {to_x, to_y}) do
+    {dx, dy} = sector_step(to_x - from_x, to_y - from_y)
+    calculate_direction(0, 0, dx, dy)
+  end
+
+  @doc """
   Circular distance, in 45-degree dir-steps, between two 8-way directions.
 
   Both directions use the 0-7 RO network convention from

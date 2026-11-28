@@ -20,6 +20,14 @@ defmodule Aesir.ZoneServer.GeometryTest do
     end
   end
 
+  describe "facing/2" do
+    test "faces the sector of the destination, and east on the same cell" do
+      assert Geometry.facing({10, 10}, {15, 11}) == 6
+      assert Geometry.facing({10, 10}, {12, 11}) == 7
+      assert Geometry.facing({10, 10}, {10, 10}) == 6
+    end
+  end
+
   describe "client_distance/4" do
     test "counts a straight line of n cells as n - 1 and truncates diagonals" do
       assert Geometry.client_distance(0, 0, 0, 0) == 0
