@@ -65,6 +65,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Group do
     field :unit_range, non_neg_integer() | nil, default: nil
     field :no_overlap, boolean(), default: false
     field :path_check, boolean(), default: false
+    field :field_all_targets, boolean(), default: false
     field :lifecycle_policy, LifecyclePolicy.t(), default: %LifecyclePolicy{}
     field :visibility, visibility(), default: :public
     field :state, skill_state(), default: %{}

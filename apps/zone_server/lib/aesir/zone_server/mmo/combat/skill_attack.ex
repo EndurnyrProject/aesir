@@ -71,6 +71,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.Ref
+  alias Aesir.ZoneServer.Unit.SpatialIndex
 
   @palm_strike_id 370
   @sacrifice 368
@@ -1178,11 +1179,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   @doc """
   Executes a split-capable misc splash owned by a supported player field.
 
-  The exact group authorizes selection, the split divisor, and each actual
-  delivery. The function preserves the existing misc splash geometry and
-  settlement behavior and returns after dispatching all eligible targets. The
-  field is the hits' actual source, so `:delivery` defaults to `:unit`; the
-  split divisor counts the authorized targets before that check.
+  The exact group authorizes selection and each actual delivery. Split damage
+  counts the targetable enemies around the field, dead or behind walls alike,
+  independently of the field's delivery category. The function
+  preserves the existing misc splash geometry and settlement behavior and
+  returns after dispatching all eligible targets. The field is the hits' actual
+  source, so `:delivery` defaults to `:unit`.
   """
   @spec execute_field_misc_splash(
           struct(),
@@ -1205,10 +1207,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         )
         |> eligible_misc_targets(attacker, skill_id, authorize_target)
 
+      split? = Keyword.get(opts, :split, false)
+
+      split_targets =
+        if split?, do: field_split_targets(group, center, radius, attacker), else: []
+
       base_damage =
         opts
         |> Keyword.fetch!(:base_damage)
-        |> split_base_damage(targets, Keyword.get(opts, :split, false))
+        |> split_base_damage(split_targets, split?)
 
       Enum.each(targets, fn target_ref ->
         apply_misc_hit(
@@ -1230,6 +1237,25 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     end
 
     :ok
+  end
+
+  defp field_split_targets(group, {x, y}, radius, attacker) do
+    group.map_name
+    |> SpatialIndex.get_all_units_in_range(x, y, radius)
+    |> Enum.filter(fn
+      {type, _id} = ref when type in [:player, :mob, :homunculus] ->
+        with {:ok, target} <- TargetResolver.resolve_combatant(ref),
+             true <- Targeting.targetable?(target),
+             :ok <- Targeting.validate_field_status(group, target),
+             :ok <- Targeting.validate_enemy_relation_allow_dead(attacker, target) do
+          true
+        else
+          _ -> false
+        end
+
+      _ref ->
+        false
+    end)
   end
 
   defp eligible_misc_targets(targets, attacker, skill_id, authorize_target) do

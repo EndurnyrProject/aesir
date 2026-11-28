@@ -116,9 +116,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.Trap do
   Mob traps retain their PvE player and Homunculus hostility.
   """
   @spec enemy?(Group.t(), {atom(), integer()}) :: boolean()
-  def enemy?(%Group{caster_type: :player, caster_id: caster_id}, {:player, caster_id}),
-    do: false
-
   def enemy?(%Group{caster_type: :player} = group, {mover_type, mover_id}) do
     with {:ok, {_caster_module, caster, _caster_pid}} <-
            UnitRegistry.get_unit(:player, group.caster_id),

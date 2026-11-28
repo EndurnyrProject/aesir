@@ -63,19 +63,21 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargets do
   @doc """
   Keeps the `refs` that `select/6` would accept regardless of where they stand:
   living enemies of the caster (living targetable trap cells too with
-  `target_skill_units: true`), never the caster itself. Order is kept.
+  `target_skill_units: true`), excluding the caster itself. Order is kept.
 
-  `field: group` authorizes as `select_field/4` does instead.
+  `field: group` authorizes as `select_field/4` does instead, including its
+  own caster when the field's target category permits it.
   """
   @spec eligible([Ref.t()], integer() | map(), keyword()) :: [Ref.t()]
   def eligible(refs, caster, opts \\ []) do
     caster = resolve_splash_caster(caster)
     caster_ref = {caster.unit_type, caster.unit_id}
-    authorized? = authorization(Keyword.get(opts, :field))
+    field = Keyword.get(opts, :field)
+    authorized? = authorization(field)
 
     Enum.filter(refs, fn target_ref ->
       selectable_target?(target_ref, opts) and
-        not CombatTarget.own_caster?(target_ref, caster_ref, false) and
+        not CombatTarget.own_caster?(target_ref, caster_ref, not is_nil(field)) and
         match?(
           {:ok, _target},
           authorized_target(caster, target_ref, caster_ref, opts, authorized?)
@@ -96,8 +98,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargets do
   Returns living targets selected by a supported player-owned field.
 
   Geometry and liveness match `select/6`, but target authorization is tied to
-  the group's exact caster, map, and skill identity. Supported fields retain
-  their ordinary self-exclusion.
+  the group's exact caster, map, skill identity, and saved target category.
   """
   @spec select_field(Group.t(), {integer(), integer()}, non_neg_integer(), Combatant.t()) ::
           [Ref.t()]
@@ -121,7 +122,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargets do
       center,
       radius,
       caster,
-      false,
+      true,
       selection_opts,
       field_authorization(group)
     )

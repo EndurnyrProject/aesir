@@ -234,11 +234,14 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
   end
 
   @doc """
-  Whether players may hit each other on `map_name`: a PvP or GvG map, or a
-  castle while the agit runs.
+  Whether `map_name` is a versus map. TE castles alone do not qualify because
+  the TE siege window is not run.
   """
   @spec versus?(map_name()) :: boolean()
-  def versus?(map_name), do: get(map_name, :pvp) or gvg?(map_name)
+  def versus?(map_name) do
+    get(map_name, :pvp) or get(map_name, :gvg_dungeon) or gvg?(map_name) or
+      get(map_name, :gvg_te) or get(map_name, :battleground)
+  end
 
   @doc "Whether `map_name` is a GvG map: the `gvg` flag, or a castle while the agit runs."
   @spec gvg?(map_name()) :: boolean()

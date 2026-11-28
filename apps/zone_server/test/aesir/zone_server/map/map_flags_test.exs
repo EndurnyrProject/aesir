@@ -311,6 +311,24 @@ defmodule Aesir.ZoneServer.Map.MapFlagsTest do
   end
 
   describe "versus?/1 and gvg?/1" do
+    test "includes dungeon, TE and battleground flags independently of agit" do
+      for agit <- [false, true], flag <- [:gvg_dungeon, :gvg_te, :battleground] do
+        :ok = MapFlags.set_agit(agit)
+        :ok = MapFlags.set_runtime("versus_test", flag, true)
+        assert MapFlags.versus?("versus_test")
+        :ok = MapFlags.clear_runtime("versus_test", flag)
+      end
+
+      :ok = MapFlags.set_runtime("versus_test", :gvg_te_castle, true)
+
+      for agit <- [false, true] do
+        :ok = MapFlags.set_agit(agit)
+        refute MapFlags.versus?("versus_test")
+      end
+
+      :ok = MapFlags.set_agit(false)
+    end
+
     test "a castle counts only while the agit runs" do
       refute MapFlags.versus?("aldeg_cas01")
       refute MapFlags.gvg?("aldeg_cas01")

@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.LineOfSight
   alias Aesir.ZoneServer.Map.MapCache
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
@@ -95,7 +96,23 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
   """
   @spec place_group(Group.t(), {integer(), integer()}) :: {:ok, Group.t()} | {:error, term()}
   def place_group(%Group{} = group, origin) do
-    group = %{group | origin: origin}
+    all_targets =
+      group.caster_type == :player and
+        group.skill_name in [
+          :wz_quagmire,
+          :am_demonstration,
+          :ht_skidtrap,
+          :ht_landmine,
+          :ht_anklesnare,
+          :ht_shockwave,
+          :ht_sandman,
+          :ht_flasher,
+          :ht_freezingtrap,
+          :ht_blastmine,
+          :ht_claymoretrap
+        ] and MapFlags.versus?(group.map_name)
+
+    group = %{group | origin: origin, field_all_targets: all_targets}
 
     with {:ok, module} <- module_for(group.skill_name) do
       {:ok, placement} = module.on_place(group)

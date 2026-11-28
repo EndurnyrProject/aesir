@@ -169,8 +169,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
 
   The source group must identify the actual player caster, map, and one of the
   finite Quagmire, Demonstration, or Hunter trap skills. Those fields may reach
-  normally protected player-side targets only while PvP or GvG is active; PvE
-  and off-hours maps retain ordinary enemy targeting. The field's concrete
+  normally protected player-side targets when placed on a versus map; other
+  placements retain ordinary enemy targeting. The field's concrete
   skill identity is always checked by siege objective rules.
   """
   @spec validate_field_target(Group.t(), map(), map()) :: :ok | {:error, atom()}
@@ -250,7 +250,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   """
   @spec cash_party_recipient?(PlayerState.t(), PlayerState.t()) :: boolean()
   def cash_party_recipient?(caster, target) do
-    reachable_ally?(:player, target) and not siren_recipient?(caster, target) and
+    targetable?(target) and not siren_recipient?(caster, target) and
       cash_party_related?(caster, target)
   end
 
@@ -408,7 +408,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   defp ally_in_area?(side, {type, id}, versus) do
     case UnitRegistry.get_unit(type, id) do
       {:ok, {_module, state, _pid}} ->
-        alive?(state) and reachable_ally?(type, state) and
+        alive?(state) and targetable?(state) and
           Relationship.ally?(side, owner_side(type, state), versus)
 
       {:error, :not_found} ->
@@ -416,12 +416,20 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
     end
   end
 
-  defp reachable_ally?(:player, state) do
-    combatant = relationship_combatant(state)
-    not Invincibility.active?(state) and not invisible?(combatant, target_option(combatant))
-  end
+  @doc """
+  Whether any target check can pick `unit`, whatever its relationship to the
+  checker. An invincible or a GM-invisible player cannot; any other unit can.
+  """
+  @spec targetable?(map()) :: boolean()
+  def targetable?(unit) do
+    case relationship_combatant(unit) do
+      %Combatant{unit_type: :player} = combatant ->
+        not Invincibility.active?(unit) and not invisible?(combatant, target_option(combatant))
 
-  defp reachable_ally?(_type, _state), do: true
+      _not_player ->
+        true
+    end
+  end
 
   defp owner_side(:homunculus, %{owner_character_id: owner_id}), do: player_side(owner_id)
 
@@ -769,6 +777,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   defp validate_field_target_map(%Group{map_name: map_name}, %{map_name: map_name}), do: :ok
   defp validate_field_target_map(%Group{}, _target), do: {:error, :different_map}
 
+  defp validate_field_self(%Group{field_all_targets: true}, _target), do: :ok
+
   defp validate_field_self(
          %Group{caster_type: caster_type, caster_id: caster_id},
          %{unit_type: caster_type, unit_id: caster_id}
@@ -778,7 +788,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   defp validate_field_self(%Group{}, _target), do: :ok
 
   defp validate_field_relationship(group, attacker, target) do
-    if versus_map?(group.map_name), do: :ok, else: validate_enemy(attacker, target)
+    if group.field_all_targets, do: :ok, else: validate_enemy(attacker, target)
   end
 
   defp versus_context(map_name) when is_binary(map_name) do
