@@ -40,6 +40,13 @@ defmodule Aesir.ZoneServer.Map.LineOfSightTest do
     assert LineOfSight.clear?("line_of_sight", {50, 60}, {54, 62})
   end
 
+  test "endpoint beyond the map edge" do
+    map = MapData.new("line_of_sight", 10, 10) |> MapData.set_cell(9, 5, GatType.wall())
+    true = cache_map("line_of_sight", map)
+
+    assert LineOfSight.clear?("line_of_sight", {8, 5}, {12, 5})
+  end
+
   test "walkable? clears an open diagonal line" do
     map = MapData.new("line_of_sight", 100, 100)
     true = cache_map("line_of_sight", map)

@@ -369,7 +369,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzHeavendriveTest do
                Interpreter.cast(interpreter_state(), 91, 1, {:ground, 20, 10})
     end
 
-    test "rejects a Heaven's Drive cell that is not walkable" do
+    test "allows a Heaven's Drive cell that is not walkable" do
       map =
         "prontera"
         |> MapData.new(20, 20)
@@ -378,18 +378,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzHeavendriveTest do
       stub(Catalog, :by_id, fn 91 -> {:ok, WzHeavendrive.definition()} end)
       stub(MapCache, :get, fn "prontera" -> {:ok, map} end)
 
-      assert {:error, :invalid_target} =
-               Interpreter.cast(interpreter_state(), 91, 1, {:ground, 12, 12})
+      stub(Combat, :execute_magic_splash, fn _, {12, 12}, 2, _opts -> [] end)
+
+      assert {:ok, _} = Interpreter.cast(interpreter_state(), 91, 1, {:ground, 12, 12})
     end
 
-    test "rejects an in-range Heaven's Drive coordinate outside the map bounds" do
+    test "allows an in-range Heaven's Drive coordinate outside the map bounds" do
       map = MapData.new("prontera", 12, 12)
 
       stub(Catalog, :by_id, fn 91 -> {:ok, WzHeavendrive.definition()} end)
       stub(MapCache, :get, fn "prontera" -> {:ok, map} end)
 
-      assert {:error, :invalid_target} =
-               Interpreter.cast(interpreter_state(), 91, 1, {:ground, 12, 10})
+      stub(Combat, :execute_magic_splash, fn _, {12, 10}, 2, _opts -> [] end)
+
+      assert {:ok, _} = Interpreter.cast(interpreter_state(), 91, 1, {:ground, 12, 10})
     end
 
     test "broadcasts the ground execution point once on a successful cast" do

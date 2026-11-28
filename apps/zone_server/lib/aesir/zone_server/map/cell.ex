@@ -151,8 +151,17 @@ defmodule Aesir.ZoneServer.Map.Cell do
   def blocks_projectiles?(map_name, x, y) do
     map_name = canonical_map_name(map_name)
 
-    base?(map_name, x, y, &MapData.blocks_projectile?/3, true) or
-      Enum.any?(contributions(map_name, x, y), &Map.get(&1, :blocks_projectiles, false))
+    case MapCache.get(map_name) do
+      {:ok, %MapData{xs: xs, ys: ys}} when x < 0 or y < 0 or x >= xs - 1 or y >= ys - 1 ->
+        false
+
+      {:ok, %MapData{} = map} ->
+        MapData.blocks_projectile?(map, x, y) or
+          Enum.any?(contributions(map_name, x, y), &Map.get(&1, :blocks_projectiles, false))
+
+      _ ->
+        true
+    end
   end
 
   @doc """

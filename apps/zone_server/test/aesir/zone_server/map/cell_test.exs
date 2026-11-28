@@ -32,9 +32,9 @@ defmodule Aesir.ZoneServer.Map.CellTest do
     assert Cell.water_source("cell_test", 0, 0) == nil
   end
 
-  test "fails closed for projectiles outside known base terrain" do
+  test "blocks projectiles on unknown maps but not beyond known map edges" do
     assert Cell.blocks_projectiles?("missing", 0, 0)
-    assert Cell.blocks_projectiles?("cell_test", 4, 0)
+    refute Cell.blocks_projectiles?("cell_test", 4, 0)
   end
 
   test "step_traversable? forbids diagonal corner cutting between blocked cells" do

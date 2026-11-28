@@ -1885,16 +1885,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
     assert {:error, :out_of_range} = Interpreter.cast(gs, 6, 1, {:ground, 50, 50})
   end
 
-  test "ground cast onto a non-walkable cell returns :invalid_target" do
+  test "ground cast onto a non-walkable cell reaches the skill" do
     map =
       MapData.new("prontera", 20, 20)
       |> MapData.set_cell(12, 12, GatType.wall())
 
     :ets.insert(EtsTable.table_for(:map_cache), {"prontera", map})
     stub(Catalog, :by_id, fn 6 -> {:ok, ground_definition(9)} end)
+    stub(SmProvoke, :cast, fn caster, {:ground, 12, 12}, 1, _definition -> {:ok, caster} end)
 
     gs = game_state(100, %{6 => 1})
-    assert {:error, :invalid_target} = Interpreter.cast(gs, 6, 1, {:ground, 12, 12})
+    assert {:ok, _} = Interpreter.cast(gs, 6, 1, {:ground, 12, 12})
   end
 
   # A self-targeted instant skill: target_ally bypasses range, cast_time [0] is

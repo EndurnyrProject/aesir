@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   """
 
   alias Aesir.ZoneServer.Geometry
-  alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.LineOfSight
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
@@ -441,8 +440,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   no wall between them. While the player walks, a target not reached at one
   cell less is remembered instead (`:step_action`), to be tried again as the
   walk goes on; a use that cannot retry that way (`walk_action: false`, an
-  item cast whose item was already claimed) simply fails. A ground cell must
-  also hold a unit placement. A combo used while swinging at its target
+  item cast whose item was already claimed) simply fails. A combo used while swinging at its target
   (`attack_reach: true`) has the attack's reach: only the walking step rule
   applies.
   """
@@ -485,7 +483,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
           {:error, :out_of_range}
 
         true ->
-          check_use_cell(caster, target)
+          :ok
       end
     end
   end
@@ -501,9 +499,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
       {:error, _reason} -> {:error, :target_not_found}
     end
   end
-
-  defp check_use_cell(caster, {:ground, x, y}), do: check_ground_walkable(caster.map_name, x, y)
-  defp check_use_cell(_caster, _target), do: :ok
 
   defp walking?(%PlayerState{movement_state: :moving}), do: true
   defp walking?(_caster), do: false
@@ -543,25 +538,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   end
 
   def check_range(game_state, {:ground, x, y}, definition, level) do
-    with :ok <- check_ground_range(game_state, x, y, definition, level) do
-      check_ground_walkable(game_state.map_name, x, y)
-    end
-  end
-
-  defp check_ground_range(game_state, x, y, definition, level) do
     range = effective_range(definition, game_state, level)
 
     if Geometry.chebyshev_distance(game_state.x, game_state.y, x, y) <= range,
       do: :ok,
       else: {:error, :out_of_range}
-  end
-
-  defp check_ground_walkable(map_name, x, y) do
-    if Cell.placeable?(map_name, x, y) do
-      :ok
-    else
-      {:error, :invalid_target}
-    end
   end
 
   @doc """
