@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierce do
     display_name: "Spiral Pierce",
     max_level: 5,
     target_type: :target_enemy,
+    target_trap: true,
     damage_type: :damage,
     range: 4,
     hit_count: 5,

@@ -13,6 +13,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtooth do
     display_name: "Grimtooth",
     max_level: 5,
     target_type: :target_enemy,
+    target_trap: true,
+    no_trap_primary: true,
     damage_type: :damage,
     damage_kind: :weapon,
     range: [3, 4, 5, 6, 7],
@@ -25,7 +27,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtooth do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
-  alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTarget
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -48,16 +49,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtooth do
   end
 
   def begin_attempt(caster, _target, _level, _definition), do: {:ok, caster}
-
-  @doc "A trap cannot be the target; the cast end refuses it silently."
-  @impl Active
-  @spec validate(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
-          :ok | {:error, :target_restricted}
-  def validate(_caster, {:unit, target_id}, _level, _definition) do
-    if TrapCombatTarget.targetable?({:skill_unit, target_id}),
-      do: {:error, :target_restricted},
-      else: :ok
-  end
 
   @impl Active
   def cast(caster, {:unit, target_id}, level, definition) do

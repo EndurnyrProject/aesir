@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTarget
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Root
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
@@ -339,6 +340,40 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   end
 
   def castend_immune?(_caster, _target, _definition), do: false
+
+  @doc """
+  Whether an attack-type skill completing on a trap fails: a used trap fails
+  every skill, a live one every skill that is not `target_trap`. Ice Wall and
+  other skill units are not traps.
+  """
+  @spec trap_refused?(term(), Definition.t()) :: boolean()
+  def trap_refused?(target, %Definition{} = definition) do
+    with true <- attack_type?(definition),
+         {:ok, ref} <- skill_unit_ref(target) do
+      TrapCombatTarget.trap?(ref) and
+        not (definition.target_trap and TrapCombatTarget.targetable?(ref))
+    else
+      _not_trap_attack -> false
+    end
+  end
+
+  @doc "Whether a `no_trap_primary` skill is aimed at a trap, used or not."
+  @spec trap_primary_refused?(term(), Definition.t()) :: boolean()
+  def trap_primary_refused?(target, %Definition{no_trap_primary: true}) do
+    case skill_unit_ref(target) do
+      {:ok, ref} -> TrapCombatTarget.trap?(ref)
+      :error -> false
+    end
+  end
+
+  def trap_primary_refused?(_target, %Definition{}), do: false
+
+  defp attack_type?(%Definition{target_type: type, name: name}),
+    do: type == :target_enemy or name in @attack_type_any
+
+  defp skill_unit_ref({:unit, {:skill_unit, _id} = ref}), do: {:ok, ref}
+  defp skill_unit_ref({:unit, id}) when is_integer(id), do: {:ok, {:skill_unit, id}}
+  defp skill_unit_ref(_target), do: :error
 
   @doc """
   Whether a skill completing on `target` fails because the target is an

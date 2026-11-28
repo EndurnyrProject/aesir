@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AuditTest do
   use ExUnit.Case, async: true
 
   alias Aesir.ZoneServer.Mmo.Skill.Audit
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skills.HighWizard.HwGravitation
   alias Aesir.ZoneServer.Mmo.Skills.Monk.MoTripleattack
@@ -328,6 +329,31 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AuditTest do
       row = put_in(@matching_row["Flags"], %{"TargetEmperium" => true})
 
       assert [%{field: :target_emperium, aesir: false, source: true}] =
+               Audit.compare(@definition, row, :renewal)
+    end
+
+    @target_trap_ids [7, 11, 17, 47, 58, 62, 81, 123, 124, 129, 137, 153, 173, 214] ++
+                       [253, 263, 266, 267, 271, 273, 382, 397, 400, 406, 520, 653, 1006]
+
+    test "every TargetTrap skill declares target_trap in both modes" do
+      for id <- @target_trap_ids, mode <- [:renewal, :pre_renewal] do
+        {:ok, %{name: name}} = Catalog.by_id(id)
+        {:ok, module} = Catalog.module_for(name)
+        definition = module.definition(mode)
+        row = %{"MaxLevel" => definition.max_level, "Flags" => %{"TargetTrap" => true}}
+
+        assert [] ==
+                 definition
+                 |> Audit.compare(row, mode)
+                 |> Enum.filter(&(&1.field == :target_trap)),
+               "#{id} #{mode}"
+      end
+    end
+
+    test "a target_trap flag that disagrees with the source row is a finding" do
+      row = put_in(@matching_row["Flags"], %{"TargetTrap" => true})
+
+      assert [%{field: :target_trap, aesir: false, source: true}] =
                Audit.compare(@definition, row, :renewal)
     end
   end

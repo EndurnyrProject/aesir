@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnSpearstab do
     display_name: "Spear Stab",
     max_level: 10,
     target_type: :target_enemy,
+    target_trap: true,
     damage_type: :damage,
     range: 4,
     knockback: 6,

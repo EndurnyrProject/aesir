@@ -28,6 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassault do
     display_name: "Meteor Assault",
     max_level: 10,
     target_type: :self,
+    target_trap: true,
     damage_type: :damage,
     damage_kind: :weapon,
     damage_splash: true,

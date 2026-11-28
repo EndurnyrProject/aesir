@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSpreadattack do
     max_level: 10,
     requires: [],
     target_type: :target_enemy,
+    target_trap: true,
     damage_type: :damage,
     damage_kind: :weapon,
     range: -9,

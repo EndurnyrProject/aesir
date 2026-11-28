@@ -334,9 +334,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastValidation do
          :ok <- CastConditions.check_castend_presence(caster, target),
          :ok <- CastConditions.check_target(caster, target, definition),
          :ok <- CastConditions.check_placement(caster, definition, target),
+         :ok <- CastConditions.check_castend_target(caster, target, definition),
          :ok <- CastConditions.check_cast_end(caster, target, definition, false),
          :ok <- CastConditions.check_homunculus_support(caster, target, definition),
-         :ok <- CastConditions.check_castend_target(caster, target, definition),
          :ok <- check_context_cooldown(context, now) do
       validate_and_prepare(context, false)
     end

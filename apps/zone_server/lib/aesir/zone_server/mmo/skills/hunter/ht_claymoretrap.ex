@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtClaymoretrap do
     max_level: 5,
     ignore_noncrit_atk_bonus: [renewal: true, pre_renewal: false],
     target_type: :ground,
+    target_trap: true,
     damage_type: :damage,
     ignore_def_card: true,
     ignore_flee: true,

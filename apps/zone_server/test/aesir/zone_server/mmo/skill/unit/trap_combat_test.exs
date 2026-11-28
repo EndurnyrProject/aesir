@@ -340,7 +340,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTest do
     refute StatusStorage.has_status?(:player, 2, :sc_ankle)
   end
 
-  test "Talkie Box remains an indestructible attack target after activation", %{
+  test "a gone-off Talkie Box is a used trap and no longer an attack target", %{
     manager: manager,
     player: player
   } do
@@ -355,9 +355,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTest do
     stored = Storage.get(group.group_id)
     state = Map.put(stored.state, :trap, %{stored.state.trap | phase: :used})
     Storage.update(%{stored | state: state})
-    assert {:ok, %{hp: 1}} = Manager.targetable_cell(manager, cell.cell_id)
+    assert {:error, :not_targetable} = Manager.targetable_cell(manager, cell.cell_id)
 
-    assert {:ok, %{hp: 1}} =
+    assert {:error, :not_targetable} =
              Manager.damage_targetable_cell(manager, cell.cell_id, 9_999, {:player, 1})
   end
 

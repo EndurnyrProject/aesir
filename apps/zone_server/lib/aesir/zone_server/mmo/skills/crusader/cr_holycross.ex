@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycross do
     display_name: "Holy Cross",
     max_level: 10,
     target_type: :target_enemy,
+    target_trap: true,
     damage_type: :damage,
     element: :holy,
     range: 2,

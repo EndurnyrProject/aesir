@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnSharpshooting do
     max_level: 5,
     requires: [],
     target_type: :target_enemy,
+    target_trap: true,
     damage_type: :damage,
     range: [renewal: 11, pre_renewal: 9],
     splash_radius: [renewal: 2, pre_renewal: 0],

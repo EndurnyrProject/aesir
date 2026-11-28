@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbash do
     display_name: "Bowling Bash",
     max_level: 10,
     target_type: :target_enemy,
+    target_trap: true,
     damage_type: :damage,
     range: 2,
     splash_radius: [renewal: 2, pre_renewal: 1],

@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwNapalmvulcan do
     display_name: "Napalm Vulcan",
     max_level: 5,
     target_type: :target_enemy,
+    target_trap: true,
     damage_type: :damage,
     damage_kind: :magic,
     element: :ghost,

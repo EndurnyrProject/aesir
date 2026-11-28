@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzSightrasher do
     display_name: "Sightrasher",
     max_level: 10,
     target_type: :self,
+    target_trap: true,
     damage_type: :damage,
     damage_kind: :magic,
     element: :fire,

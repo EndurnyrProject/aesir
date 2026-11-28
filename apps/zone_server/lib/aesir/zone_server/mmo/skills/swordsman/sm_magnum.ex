@@ -43,6 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnum do
     display_name: "Magnum Break",
     max_level: 10,
     target_type: :self,
+    target_trap: true,
     damage_type: :damage,
     element: :fire,
     knockback: 2,

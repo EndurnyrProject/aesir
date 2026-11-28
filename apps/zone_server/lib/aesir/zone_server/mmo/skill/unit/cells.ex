@@ -91,6 +91,18 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Cells do
     end
   end
 
+  @doc "Returns a stored cell still on the map, targetable or not (a used trap)."
+  @spec fetch_present(non_neg_integer()) :: {:ok, Cell.t()} | {:error, atom()}
+  def fetch_present(cell_id) do
+    case Storage.get_cell(cell_id) do
+      %Cell{state: %{trap_target: true}} = cell ->
+        if TrapCombat.present?(cell), do: {:ok, cell}, else: {:error, :not_found}
+
+      _other ->
+        fetch_targetable(cell_id)
+    end
+  end
+
   @doc "Re-applies every stored cell's terrain and target indexes after a restart."
   @spec reconcile_indexes() :: :ok
   def reconcile_indexes do

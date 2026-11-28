@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoInvestigate do
     display_name: "Occult Impaction",
     max_level: 5,
     target_type: :target_enemy,
+    target_trap: true,
     damage_type: :damage,
     ignore_flee: true,
     range: 2,

@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtRemovetrap do
     display_name: "Remove Trap",
     max_level: 1,
     target_type: :ground,
+    target_trap: true,
     damage_type: :no_damage,
     range: 2,
     sp_cost: [5],

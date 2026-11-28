@@ -397,7 +397,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
     ignore_cicada: "IgnoreCicada",
     ignore_gvg_reduction: "IgnoreGvgReduction",
     ignore_bg_reduction: "IgnoreBgReduction",
-    target_emperium: "TargetEmperium"
+    target_emperium: "TargetEmperium",
+    target_trap: "TargetTrap"
   ]
 
   @spec compare_boolean_flags(Definition.t(), map()) :: [finding()]

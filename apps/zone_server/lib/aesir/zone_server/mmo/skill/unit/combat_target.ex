@@ -113,6 +113,37 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget do
     end
   end
 
+  @doc """
+  Resolves a skill-unit `target_id` still standing on the map, targetable or
+  not (a used trap awaiting its timer), with the `resolve/1` contract.
+  """
+  @spec present(integer() | {:skill_unit, pos_integer()}) ::
+          {:ok, pid(), Cell.t(), :skill_unit} | {:error, :target_not_found}
+  def present({:skill_unit, target_id}), do: present(target_id)
+
+  def present(target_id) do
+    with {:ok, {_module, _cell, manager_pid}} when is_pid(manager_pid) <-
+           UnitRegistry.get_unit(:skill_unit, target_id),
+         {:ok, cell} <- SkillUnitManager.present_cell(manager_pid, target_id) do
+      {:ok, manager_pid, cell, :skill_unit}
+    else
+      _ -> {:error, :target_not_found}
+    end
+  end
+
+  @doc "The position of a skill unit still standing on the map (see `present/1`)."
+  @spec present_position(integer() | {:skill_unit, pos_integer()}) ::
+          {:ok, :skill_unit, {integer(), integer(), String.t()}}
+          | {:error, :target_not_found}
+  def present_position(target_id) do
+    with {:ok, _pid, %Cell{cell_id: cell_id}, :skill_unit} <- present(target_id),
+         {:ok, position} <- SpatialIndex.get_unit_position(:skill_unit, cell_id) do
+      {:ok, :skill_unit, position}
+    else
+      _ -> {:error, :target_not_found}
+    end
+  end
+
   @doc "Builds the lightweight defender used for basic attacks against a cell."
   @spec to_combatant(Cell.t()) :: Combatant.t()
   def to_combatant(%Cell{} = cell) do

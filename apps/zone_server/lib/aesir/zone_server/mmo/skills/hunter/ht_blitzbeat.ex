@@ -17,6 +17,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtBlitzbeat do
     display_name: "Blitz Beat",
     max_level: 5,
     target_type: :target_enemy,
+    target_trap: true,
+    no_trap_primary: true,
     damage_type: :damage,
     ignore_flee: true,
     damage_kind: :misc,

@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcShower do
     display_name: "Arrow Shower",
     max_level: 10,
     target_type: :ground,
+    target_trap: true,
     damage_type: :damage,
     range: 9,
     vulture_range: true,

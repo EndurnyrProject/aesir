@@ -22,6 +22,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgNapalmbeat do
     display_name: "Napalm Beat",
     max_level: 10,
     target_type: :target_enemy,
+    target_trap: true,
+    no_trap_primary: true,
     damage_type: :damage,
     damage_kind: :magic,
     element: :ghost,

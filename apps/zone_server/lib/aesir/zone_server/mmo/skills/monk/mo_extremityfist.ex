@@ -81,6 +81,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfist do
     display_name: "Asura Strike",
     max_level: 5,
     target_type: :target_enemy,
+    target_trap: true,
     damage_type: :damage,
     ignore_flee: true,
     range: -2,

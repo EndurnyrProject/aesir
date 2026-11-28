@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction do
     display_name: "NPC Self Destruction",
     max_level: 10,
     target_type: :self,
+    target_trap: true,
     damage_type: :damage,
     ignore_def_card: true,
     ignore_flee: true,

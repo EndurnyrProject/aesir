@@ -5,9 +5,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombat do
   Destructible traps have 3,500 durability. Exhaustion is observed on their next
   cell-timer pass, not at damage delivery: a captured Ankle Snare disappears,
   and other traps become untargetable used traps for 1.5 seconds. Talkie Box
-  accepts attacks without losing durability, even after it starts talking.
+  accepts attacks without losing durability until it goes off; a Talkie Box
+  that has gone off is a used trap and no longer a target. Where Fire Pillar is
+  a trap skill (classic), a waiting pillar is a target that takes no damage; a
+  fired pillar is a new unit, so the waiting one is gone.
   """
 
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
@@ -43,19 +47,47 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombat do
     }
   end
 
+  def cell_attrs(%Group{skill_name: :wz_firepillar, skill_id: skill_id}) do
+    case Catalog.by_id(skill_id) do
+      {:ok, %{is_trap: true}} ->
+        %{
+          hp: 1,
+          max_hp: 1,
+          flags: [:targetable],
+          state: %{trap_target: true, ignores_damage: true}
+        }
+
+      {:ok, _not_trap} ->
+        %{}
+    end
+  end
+
   def cell_attrs(_group), do: %{}
 
   @doc "Whether a cell is still a live attack target, including an exhausted trap awaiting its timer."
   @spec targetable?(Cell.t()) :: boolean()
   def targetable?(%Cell{state: %{trap_target: true}, group_id: group_id}) do
     case Storage.get(group_id) do
-      %Group{skill_name: :ht_talkiebox, state: %{trap: %{phase: :used}}} -> true
+      %Group{skill_name: :wz_firepillar, state: %{phase: phase}} -> phase == :waiting
       %Group{state: %{trap: %{phase: phase}}} -> phase in [:armed, :captured, :spent]
       _gone -> false
     end
   end
 
   def targetable?(%Cell{hp: hp}), do: hp > 0
+
+  @doc """
+  Whether a trap cell still stands on the map, targetable or not: a used trap
+  does until its timer removes it, a fired Fire Pillar does not.
+  """
+  @spec present?(Cell.t()) :: boolean()
+  def present?(%Cell{state: %{trap_target: true}, group_id: group_id}) do
+    case Storage.get(group_id) do
+      %Group{skill_name: :wz_firepillar, state: %{phase: phase}} -> phase == :waiting
+      %Group{} -> true
+      nil -> false
+    end
+  end
 
   @doc "How a cell accepts damage: ordinary cell removal, trap durability, or no damage."
   @spec damage_mode(Cell.t()) :: :ordinary | :durability | :ignore

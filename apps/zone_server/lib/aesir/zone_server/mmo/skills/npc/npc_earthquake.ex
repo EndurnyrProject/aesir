@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcEarthquake do
     display_name: "NPC Earthquake",
     max_level: 10,
     target_type: :ground,
+    target_trap: true,
     damage_type: :damage,
     damage_kind: :magic,
     element: :neutral,

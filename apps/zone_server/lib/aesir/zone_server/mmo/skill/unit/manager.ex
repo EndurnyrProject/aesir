@@ -204,6 +204,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
   @spec targetable_cell(server(), non_neg_integer()) :: {:ok, Cell.t()} | {:error, atom()}
   def targetable_cell(server, cell_id), do: GenServer.call(server, {:targetable_cell, cell_id})
 
+  @doc "Returns a cell still on the map, targetable or not (a used trap)."
+  @spec present_cell(server(), non_neg_integer()) :: {:ok, Cell.t()} | {:error, atom()}
+  def present_cell(server, cell_id), do: GenServer.call(server, {:present_cell, cell_id})
+
   @doc "Applies a basic attack only if the cell remains targetable."
   @spec damage_targetable_cell(server(), non_neg_integer(), pos_integer(), mover()) ::
           {:ok, Cell.t()} | {:destroyed, Cell.t()} | {:error, term()}
@@ -427,6 +431,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
 
   def handle_call({:targetable_cell, cell_id}, _from, state) do
     {:reply, Cells.fetch_targetable(cell_id), state}
+  end
+
+  def handle_call({:present_cell, cell_id}, _from, state) do
+    {:reply, Cells.fetch_present(cell_id), state}
   end
 
   def handle_call({:damage_targetable_cell, cell_id, amount, source}, _from, state) do

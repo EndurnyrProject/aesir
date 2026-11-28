@@ -41,6 +41,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoFingeroffensive do
     display_name: "Throw Spirit Sphere",
     max_level: 5,
     target_type: :target_enemy,
+    target_trap: true,
     damage_type: :damage,
     range: 9,
     hit_count: [renewal: @hit_count, pre_renewal: [1, 2, 3, 4, 5]],

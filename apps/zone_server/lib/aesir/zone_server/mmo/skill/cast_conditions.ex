@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   alias Aesir.ZoneServer.Mmo.Skill.Cooldown
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.Skill.Unit.PlacementCheck
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit
@@ -331,17 +332,31 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   defp target_unit_id(unit_id), do: unit_id
 
   @doc """
-  Blinding Mist: attack-type skills aimed at a fog holder fail at cast end
-  three times in four, before any requirement is spent. A skill completing on
-  an invincible player it may not reach fails before the fog roll and before
-  any cost is spent.
+  The cast-end refusals of the target, all before any requirement is spent: a
+  non-damaging cast at the Emperium and a `no_trap_primary` skill at a trap
+  fail silently; an attack-type skill at a used trap fails, and at a live one
+  unless it is `target_trap`; a skill completing on an invincible player it may not reach
+  fails; then Blinding Mist fails attack-type skills aimed at a fog holder
+  three times in four.
   """
   @spec check_castend_target(Active.caster(), Active.target(), Definition.t()) ::
-          :ok | {:error, :target_invincible | :fogged_out | {:not_ok, :silent}}
+          :ok
+          | {:error,
+             :target_restricted
+             | :invalid_target
+             | :target_invincible
+             | :fogged_out
+             | {:not_ok, :silent}}
   def check_castend_target(caster, target, definition) do
     cond do
       Targeting.castend_immune?(caster_ref(caster), target, definition) ->
         {:error, {:not_ok, :silent}}
+
+      Targeting.trap_primary_refused?(target, definition) ->
+        {:error, :target_restricted}
+
+      Targeting.trap_refused?(target, definition) ->
+        {:error, :invalid_target}
 
       Targeting.castend_refused?(caster_ref(caster), target, definition) ->
         {:error, :target_invincible}
@@ -593,18 +608,29 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   end
 
   @doc """
-  Resolves player, mob, and skill-unit (Ice Wall, etc.) target ids alike
-  through `Combat.resolve_target_position/1`, the single source of truth for
-  target-position resolution shared with basic-attack targeting.
+  Resolves player and mob target ids through `Combat.resolve_target_position/1`,
+  shared with basic-attack targeting. A skill unit (Ice Wall, a trap) resolves
+  while it stands on the map, targetable or not: a used trap is still present.
   """
   @spec resolve_unit_position(term()) ::
           {:ok, {integer(), integer(), String.t()}} | {:error, atom()}
   def resolve_unit_position(unit_id) do
-    case Combat.resolve_target_position(unit_id) do
+    resolved =
+      with {:error, _reason} = error <- Combat.resolve_target_position(unit_id),
+           do: present_skill_unit(unit_id, error)
+
+    case resolved do
       {:ok, _type, position} -> {:ok, position}
       {:error, _reason} = error -> error
     end
   end
+
+  defp present_skill_unit({:skill_unit, id}, _error), do: CombatTarget.present_position(id)
+
+  defp present_skill_unit(id, error) when is_integer(id),
+    do: if(CombatTarget.target?(id), do: CombatTarget.present_position(id), else: error)
+
+  defp present_skill_unit(_ref, error), do: error
 
   defp unit_type_of(unit_id) do
     case Combat.resolve_target_position(unit_id) do

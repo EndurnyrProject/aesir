@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoTripleattack do
     ignore_status_delay: true,
     max_level: 10,
     target_type: :passive,
+    target_trap: true,
     hit_count: -3,
     target_emperium: [renewal: false, pre_renewal: true],
     damage_type: :damage

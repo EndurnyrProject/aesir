@@ -25,6 +25,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFireball do
     display_name: "Fire Ball",
     max_level: 10,
     target_type: :target_enemy,
+    target_trap: true,
+    no_trap_primary: true,
     damage_type: :damage,
     damage_kind: :magic,
     element: :fire,

@@ -66,6 +66,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   may strike the Emperium, which refuses every other skill hit. It is
   mode-keyable.
 
+  `target_trap` mirrors the source's TargetTrap flag: the skill may be aimed at
+  an armed trap, which every other attack-type skill fails on at cast end. It
+  is mode-keyable.
+
+  `no_trap_primary` refuses a trap as the skill's primary target, silently and
+  before any cost, even when `target_trap` lets the skill's hits damage traps.
+  It is not a source DB flag and defaults to false.
+
   `ignore_cicada` declares whether Cicada-style evasion can intercept the skill.
   It defaults to false and is mode-keyable.
 
@@ -223,6 +231,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :ignore_gvg_reduction, boolean(), default: false
     field :ignore_bg_reduction, boolean(), default: false
     field :target_emperium, boolean(), default: false
+    field :target_trap, boolean(), default: false
+    field :no_trap_primary, boolean(), default: false
     field :ignore_cicada, boolean(), default: false
     field :ignore_def_card, boolean(), default: false
     field :ignore_element, boolean(), default: false
@@ -309,6 +319,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     ignore_gvg_reduction: :boolean,
     ignore_bg_reduction: :boolean,
     target_emperium: :boolean,
+    target_trap: :boolean,
+    no_trap_primary: :boolean,
     ignore_cicada: :boolean,
     ignore_def_card: :boolean,
     ignore_element: :boolean,
@@ -375,6 +387,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     :ignore_gvg_reduction,
     :ignore_bg_reduction,
     :target_emperium,
+    :target_trap,
     :ignore_cicada,
     :ignore_def_card,
     :ignore_element,

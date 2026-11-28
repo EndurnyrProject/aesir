@@ -235,7 +235,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemCast do
     with {:ok, definition} <- fetch_item_definition(skill_id, level),
          :ok <- CastConditions.check_placement(caster, definition, target),
          {:ok, module} <- validate_item_cast(caster, target, level, definition),
-         :ok <- CastConditions.check_castend_target(caster, target, definition),
          {:ok, cost} <- Caster.Player.castend_cost(caster, module, target, definition, level) do
       CastSettlement.complete_resolved_cast(caster, module, target, level, definition, %{
         adapter: Caster.Player,
@@ -257,8 +256,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemCast do
 
     with {:ok, definition} <- fetch_item_definition(skill_id, level),
          :ok <- CastConditions.check_placement(caster, definition, target),
-         {:ok, module} <- validate_item_cast(caster, target, level, definition),
-         :ok <- CastConditions.check_castend_target(caster, target, definition) do
+         {:ok, module} <- validate_item_cast(caster, target, level, definition) do
       cond do
         CastConditions.dead_target_skip?(definition, target) ->
           {:ok, pace_item_cast(caster, module, skill_id, definition, level, now)}
@@ -319,13 +317,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemCast do
   end
 
   # The cast end of an item skill, in the reference's order: its level and
-  # behavior, the target it may complete on, then the completion state of the
-  # caster and the target.
+  # behavior, the target it may complete on and its cast-end refusals, then the
+  # completion state of the caster and the target.
   defp validate_item_target(caster, target, level, definition) do
     with :ok <- CastConditions.check_item_level(level),
          :ok <- CastConditions.check_castable(definition),
          {:ok, module} <- CastConditions.fetch_active_module(definition),
+         :ok <- CastConditions.check_castend_presence(caster, target),
          :ok <- CastConditions.check_target(caster, target, definition),
+         :ok <- CastConditions.check_castend_target(caster, target, definition),
          :ok <- CastConditions.check_cast_end(caster, target, definition, true) do
       {:ok, module}
     end
