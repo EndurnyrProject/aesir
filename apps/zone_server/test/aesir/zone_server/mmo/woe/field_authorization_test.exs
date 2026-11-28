@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldAuthorizationTest do
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb
   alias Aesir.ZoneServer.Mmo.Woe.CastleStore
@@ -30,6 +31,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldAuthorizationTest do
     assert {:error, :target_dead} = Targeting.validate_field_target(group, attacker, dead_target)
 
     :ok = MapFlags.set_runtime("prontera", :pvp, true)
+    group = group(:wz_quagmire, 92, caster.character.id)
 
     assert :ok = Targeting.validate_field_target(group, attacker, target)
     assert {:error, :target_dead} = Targeting.validate_field_target(group, attacker, dead_target)
@@ -37,13 +39,13 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldAuthorizationTest do
   end
 
   test "field selection includes a friendly but ordinary selection remains enemy-only" do
-    caster = player(1_211, {150, 150}, guild_id: 8)
+    caster = player(1_211, {148, 150}, guild_id: 8)
     ally = player(1_212, {151, 150}, guild_id: 8)
     _outside = player(1_213, {152, 150}, guild_id: 8)
     attacker = combatant(caster)
-    group = group(:am_demonstration, 229, caster.character.id)
 
     :ok = MapFlags.set_runtime("prontera", :pvp, true)
+    group = group(:am_demonstration, 229, caster.character.id)
 
     assert SplashTargets.select_field(group, {150, 150}, 1, attacker) == [
              {:player, ally.character.id}
@@ -57,11 +59,11 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldAuthorizationTest do
     ally = player(1_222, {151, 150}, party_id: 9)
     caster_state = get_player_state(caster.pid)
     target_ref = {:player, ally.character.id}
-    group = group(:am_demonstration, 229, caster.character.id)
     initial_hp = player_hp(ally)
     opts = [skill_id: 229, skill_level: 1, fixed_damage: 100, ignore_flee: true, report_hit: true]
 
     :ok = MapFlags.set_runtime("prontera", :pvp, true)
+    group = group(:am_demonstration, 229, caster.character.id)
 
     assert {:error, :invalid_target} =
              SkillAttack.execute_skill_attack(caster_state, target_ref, opts)
@@ -73,13 +75,13 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldAuthorizationTest do
   end
 
   test "a field physical splash returns typed connected friendlies for follow-up effects" do
-    caster = player(1_231, {150, 150}, guild_id: 10)
+    caster = player(1_231, {148, 150}, guild_id: 10)
     ally = player(1_232, {151, 150}, guild_id: 10)
     caster_state = get_player_state(caster.pid)
-    group = group(:ht_freezingtrap, 121, caster.character.id)
     initial_hp = player_hp(ally)
 
     :ok = MapFlags.set_runtime("prontera", :pvp, true)
+    group = group(:ht_freezingtrap, 121, caster.character.id)
 
     assert SkillAttack.execute_field_splash_attack(caster_state, {150, 150}, 1, group,
              skill_id: 121,
@@ -98,11 +100,11 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldAuthorizationTest do
     ally = player(1_242, {151, 150}, party_id: 11)
     caster_state = get_player_state(caster.pid)
     target_ref = {:player, ally.character.id}
-    group = group(:ht_landmine, 116, caster.character.id)
     initial_hp = player_hp(ally)
     opts = [skill_id: 116, skill_level: 1, base_damage: 100]
 
     :ok = MapFlags.set_runtime("prontera", :pvp, true)
+    group = group(:ht_landmine, 116, caster.character.id)
 
     assert {:error, :invalid_target} =
              SkillAttack.execute_misc_attack(caster_state, target_ref, opts)
@@ -111,16 +113,18 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldAuthorizationTest do
     assert_eventually(fn -> player_hp(ally) < initial_hp end)
   end
 
-  test "a field misc splash splits its base over the authorized friendly set" do
-    caster = player(1_251, {150, 150}, guild_id: 12)
+  test "a field misc splash hits friendlies but splits its base by the enemy count" do
+    caster = player(1_251, {148, 150}, guild_id: 12)
     ally_a = player(1_252, {151, 150}, guild_id: 12)
     ally_b = player(1_253, {150, 151}, guild_id: 12)
+    start_mob_session(unit_id: 1_254, position: {149, 150}, hp: 1_000, max_hp: 1_000)
+    start_mob_session(unit_id: 1_255, position: {150, 149}, hp: 1_000, max_hp: 1_000)
     caster_state = get_player_state(caster.pid)
-    group = group(:ht_blastmine, 122, caster.character.id)
     initial_a = player_hp(ally_a)
     initial_b = player_hp(ally_b)
 
     :ok = MapFlags.set_runtime("prontera", :pvp, true)
+    group = group(:ht_blastmine, 122, caster.character.id)
 
     assert :ok =
              SkillAttack.execute_field_misc_splash(caster_state, {150, 150}, 1, group,
@@ -136,22 +140,31 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldAuthorizationTest do
     end)
   end
 
-  test "castle ground alone preserves PvE field hostility and mob-owned fields stay ordinary" do
+  test "castle fields keep the hostility set at placement and mob-owned fields stay ordinary" do
     caster = player(1_261, {150, 150}, party_id: 13)
     ally = player(1_262, {151, 150}, party_id: 13)
     mob = start_mob_session(unit_id: 1_263, position: {150, 151}, hp: 1_000, max_hp: 1_000)
     attacker = combatant(caster)
     friendly = combatant(ally)
     mob_target = mob.mob_state.__struct__.to_combatant(mob.mob_state)
-    field = group(:wz_quagmire, 92, caster.character.id)
+    caster_state = get_player_state(caster.pid)
 
     :ok = MapFlags.set_runtime("prontera", :gvg_castle, true)
+    assert {:ok, off_hours_field} = Unit.place(caster_state, :wz_quagmire, 1, {150, 150})
 
-    assert {:error, :invalid_target} = Targeting.validate_field_target(field, attacker, friendly)
-    assert :ok = Targeting.validate_field_target(field, attacker, mob_target)
+    assert {:error, :invalid_target} =
+             Targeting.validate_field_target(off_hours_field, attacker, friendly)
+
+    assert :ok = Targeting.validate_field_target(off_hours_field, attacker, mob_target)
 
     :ok = MapFlags.set_runtime("prontera", :gvg, true)
-    assert :ok = Targeting.validate_field_target(field, attacker, friendly)
+    assert {:ok, siege_field} = Unit.place(caster_state, :wz_quagmire, 1, {150, 150})
+
+    assert {:error, :invalid_target} =
+             Targeting.validate_field_target(off_hours_field, attacker, friendly)
+
+    assert :ok = Targeting.validate_field_target(off_hours_field, attacker, mob_target)
+    assert :ok = Targeting.validate_field_target(siege_field, attacker, friendly)
 
     mob_field = group(:ht_landmine, 116, mob.unit_id, %{caster_type: :mob})
 
@@ -167,9 +180,9 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldAuthorizationTest do
     caster_state = get_player_state(caster.pid)
     attacker = combatant(caster)
     target_combatant = combatant(target)
-    valid = group(:am_demonstration, 229, caster.character.id)
 
     :ok = MapFlags.set_runtime("prontera", :pvp, true)
+    valid = group(:am_demonstration, 229, caster.character.id)
 
     for invalid <- [
           %{valid | caster_id: caster.character.id + 1},
@@ -211,7 +224,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldAuthorizationTest do
     castle = CastleDb.all() |> hd()
     start_per_test_map(castle.map)
     {x, y} = castle.emperium
-    caster = player(1_281, {x, y}, guild_id: 17, map_name: castle.map)
+    caster = player(1_281, {x - 2, y}, guild_id: 17, map_name: castle.map)
 
     objective =
       start_mob_session(
@@ -288,8 +301,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldAuthorizationTest do
   defp player_hp(player), do: get_player_state(player.pid).stats.current_state.hp
 
   defp group(skill_name, skill_id, caster_id, attrs \\ %{}) do
-    struct!(
-      Group,
+    attrs =
       Map.merge(
         %{
           group_id: System.unique_integer([:positive]),
@@ -305,6 +317,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldAuthorizationTest do
         },
         attrs
       )
-    )
+
+    all_targets = attrs.caster_type == :player and MapFlags.versus?(attrs.map_name)
+    struct!(Group, Map.put(attrs, :field_all_targets, all_targets))
   end
 end

@@ -72,13 +72,13 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldTrapMatrixTest do
     caster = player(13_011, {150, 150}, party_id: 7, str: 80, dex: 80)
     friendly = player(13_012, {151, 150}, party_id: 7)
     enemy = player(13_013, {150, 151}, party_id: 8)
-    group = group(:am_demonstration, 229, caster.character.id, {150, 150})
     friendly_ref = {:player, friendly.character.id}
     enemy_ref = {:player, enemy.character.id}
     friendly_hp = hp(friendly)
     enemy_hp = hp(enemy)
 
     :ok = MapFlags.set_runtime("prontera", :pvp, true)
+    group = group(:am_demonstration, 229, caster.character.id, {150, 150})
 
     assert [^friendly_ref, ^enemy_ref] =
              AmDemonstration.unit_targets(group, {150, 150}, [friendly_ref, enemy_ref])
@@ -92,9 +92,9 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldTrapMatrixTest do
     caster = player(13_021, {150, 150}, guild_id: 7)
     friendly = player(13_022, {151, 150}, guild_id: 7)
     enemy = player(13_023, {150, 151}, guild_id: 8)
-    group = live_quagmire_group(caster.character.id, [friendly.position, enemy.position])
 
     :ok = MapFlags.set_runtime("prontera", :gvg, true)
+    group = live_quagmire_group(caster.character.id, [friendly.position, enemy.position])
     assert :ok = Manager.register(group)
     assert :ok = Manager.trigger(group.group_id, {:player, friendly.character.id}, :on_touch)
     assert :ok = Manager.trigger(group.group_id, {:player, enemy.character.id}, :on_touch)
@@ -113,6 +113,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldTrapMatrixTest do
     assert Trap.enemy?(group, {:mob, mob.unit_id})
 
     :ok = MapFlags.set_runtime("prontera", :gvg_castle, true)
+    group = trap_group(:ht_landmine, 116, caster.character.id, friendly.position)
     refute Trap.enemy?(group, {:player, friendly.character.id})
     assert Trap.enemy?(group, {:mob, mob.unit_id})
 
@@ -124,10 +125,10 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldTrapMatrixTest do
   test "Skid Trap may trigger in an active castle but central ground immunity blocks movement" do
     caster = player(13_041, {150, 150}, party_id: 7)
     friendly = player(13_042, {151, 150}, party_id: 7)
-    group = trap_group(:ht_skidtrap, 115, caster.character.id, friendly.position)
 
     :ok = MapFlags.set_runtime("prontera", :gvg_castle, true)
     :ok = MapFlags.set_runtime("prontera", :gvg, true)
+    group = trap_group(:ht_skidtrap, 115, caster.character.id, friendly.position)
 
     friendly_ref = {:player, friendly.character.id}
     assert [^friendly_ref] = HtSkidtrap.unit_targets(group, friendly.position, [friendly_ref])
@@ -210,6 +211,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldTrapMatrixTest do
       map_name: "prontera",
       center: center,
       cells: [center],
+      field_all_targets: MapFlags.versus?("prontera"),
       state: %{}
     }
   end
