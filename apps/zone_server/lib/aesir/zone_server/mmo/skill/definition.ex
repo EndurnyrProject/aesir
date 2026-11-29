@@ -565,7 +565,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   end
 
   @doc """
-  The skill's `Duration2` at `level`, 0 when it declares none.
+  The skill's `Duration2` at `level`, 0 when it declares none, read with
+  `level_value/2`.
+  """
+  @spec duration2_at_level(t(), pos_integer()) :: non_neg_integer()
+  def duration2_at_level(%__MODULE__{duration2: []}, _level), do: 0
+
+  def duration2_at_level(%__MODULE__{duration2: durations}, level),
+    do: level_value(durations, level)
+
+  @doc """
+  Reads a nonempty per-level table at `level`.
 
   A level past the declared list reads it the way the skill DB fills its
   tables: up to level 13 the list continues its linear trend (the first step
@@ -573,11 +583,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   or repeats its last value, and above level 13 the last three entries project
   the growth.
   """
-  @spec duration2_at_level(t(), pos_integer()) :: non_neg_integer()
-  def duration2_at_level(%__MODULE__{duration2: []}, _level), do: 0
-
-  def duration2_at_level(%__MODULE__{duration2: durations}, level) do
-    table = fill_levels(durations, @max_skill_level)
+  @spec level_value(nonempty_list(integer()), pos_integer()) :: integer()
+  def level_value(values, level) do
+    table = fill_levels(values, @max_skill_level)
     [a, b, c] = Enum.slice(table, (@max_skill_level - 3)..(@max_skill_level - 1))
 
     if level > @max_skill_level and c > 1,
@@ -585,6 +593,20 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
         c + div((level - @max_skill_level + 1) * (b - a), 2) +
           div((level - @max_skill_level) * (c - b), 2),
       else: Enum.at(table, min(level, @max_skill_level) - 1)
+  end
+
+  @doc """
+  Reads a per-level requirement table (SP, zeny) at `level` the way a cast's
+  requirement does: 0 for an empty table, a declared level as written, and a
+  level past the list from the filled table (`level_value/2`) held at its
+  level-13 value, with no projection above it.
+  """
+  @spec requirement_at_level([integer() | :all], pos_integer()) :: integer() | :all
+  def requirement_at_level([], _level), do: 0
+
+  def requirement_at_level(values, level) do
+    level = min(level, @max_skill_level)
+    if level <= length(values), do: Enum.at(values, level - 1), else: level_value(values, level)
   end
 
   @doc "Fills a nonempty per-level list up to the requested level, continuing its trend or repeating its last value."

@@ -78,7 +78,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Cost do
   @spec resolve_sp(PlayerState.t(), Definition.t(), pos_integer(), non_neg_integer() | nil) ::
           non_neg_integer()
   def resolve_sp(game_state, definition, level, nil) do
-    case Enum.at(definition.sp_cost, level - 1, 0) do
+    case Definition.requirement_at_level(definition.sp_cost, level) do
       :all -> game_state.stats.current_state.sp
       base -> reduce_sp(game_state, definition, base)
     end

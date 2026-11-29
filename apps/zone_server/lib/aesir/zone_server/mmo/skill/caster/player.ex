@@ -237,7 +237,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
 
     with {:ok, cost} <- resolve_cost(caster, module, target, level, definition) do
       zeny =
-        effective_zeny_cost(caster, definition.id, Enum.at(definition.zeny_cost, level - 1, 0))
+        effective_zeny_cost(
+          caster,
+          definition.id,
+          Definition.requirement_at_level(definition.zeny_cost, level)
+        )
 
       {:ok, definition, cost, zeny}
     end
@@ -361,7 +365,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
 
       zeny =
         min(
-          effective_zeny_cost(caster, definition.id, Enum.at(definition.zeny_cost, level - 1, 0)),
+          effective_zeny_cost(
+            caster,
+            definition.id,
+            Definition.requirement_at_level(definition.zeny_cost, level)
+          ),
           caster.zeny
         )
 
