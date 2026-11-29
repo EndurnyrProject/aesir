@@ -49,7 +49,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SpawnView do
       accessory2: appearance.accessory2,
       accessory3: appearance.accessory3,
       head_palette: game_state.hair_color,
-      body_palette: game_state.clothes_color,
+      body_palette: game_state.view_clothes_color,
       head_dir: 0,
       robe: appearance.robe,
       guild_id: guild_id,

@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   require Logger
 
   alias Aesir.Commons.StatusParams
+  alias Aesir.Net.SpriteChange
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
   alias Aesir.ZoneServer.Mmo.StatPoint
@@ -25,6 +26,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Npc.Warp
   alias Aesir.ZoneServer.Unit.Inventory.Weight
+  alias Aesir.ZoneServer.Unit.LookType
   alias Aesir.ZoneServer.Unit.Player.Handlers.NavigationHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatsManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler
@@ -77,6 +79,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
       |> spawn_touch()
       |> VendingHandler.publish_owner_snapshot()
       |> Invincibility.start_on_map_load()
+
+    resend_view_palette(state)
 
     {:noreply, NavigationHandler.on_map_loaded(state)}
   end
@@ -140,6 +144,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
 
     state = state |> spawn_touch() |> VendingHandler.publish_owner_snapshot()
     {:noreply, Invincibility.start_on_map_load(state)}
+  end
+
+  # The owner never receives its own spawn, so a palette a status hid before the
+  # warp is sent to it again.
+  defp resend_view_palette(%{game_state: %{clothes_color: color, view_clothes_color: color}}),
+    do: :ok
+
+  defp resend_view_palette(%{game_state: game_state, connection_pid: connection_pid}) do
+    MessageRouter.send_to(connection_pid, %SpriteChange{
+      gid: game_state.character_id,
+      type: LookType.clothes_color(),
+      val: game_state.view_clothes_color
+    })
   end
 
   # On-spawn touch check: the warp whose area holds the spawn cell fires,

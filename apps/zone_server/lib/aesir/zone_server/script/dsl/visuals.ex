@@ -8,7 +8,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   """
 
   import Aesir.ZoneServer.Script.Dsl.Internal,
-    only: [apply_op: 2, no_player!: 2, clamp: 2]
+    only: [apply_op: 2, no_player!: 2]
 
   require Logger
 
@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Emote
+  alias Aesir.ZoneServer.Unit.LookType
   alias Aesir.ZoneServer.Unit.Player.Appearance
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -72,8 +73,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   types are exactly the appearance fields the Character stores: `LOOK_HAIR`
   (1), `LOOK_HEAD_BOTTOM` (3), `LOOK_HEAD_MID` (5), `LOOK_HAIR_COLOR` (6),
   `LOOK_CLOTHES_COLOR` (7) and `LOOK_ROBE` (12). Hair/color values are
-  clamped to the rAthena battle-config defaults (style 0-23, hair color 0-9,
-  cloth color 0-4); other slots clamp to non-negative. Equipment-driven
+  clamped to the shipped client configuration (style 0-42, hair color 0-8,
+  cloth color 0-7); other slots clamp to non-negative. Equipment-driven
   slots and no-op types are ignored, mirroring rAthena's own `LOOK_SHOES`
   no-op.
   """
@@ -89,13 +90,13 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
     ctx
   end
 
-  # rAthena clamps hair/color/cloth in `pc_changelook` to battle-config
-  # defaults; Aesir has no battle config, so the rAthena defaults stand in.
+  # Hair style, hair colour and clothes colour clamp to the shipped client
+  # configuration's 0..42, 0..8 and 0..7 ranges.
   # The remaining settable slots have no upper bound but must be non-negative
   # for the uint32 `SpriteChange` field.
-  defp clamp_look(1, value), do: clamp(value, 23)
-  defp clamp_look(6, value), do: clamp(value, 9)
-  defp clamp_look(7, value), do: clamp(value, 4)
+  defp clamp_look(1, value), do: LookType.cap_hair(value)
+  defp clamp_look(6, value), do: LookType.cap_hair_color(value)
+  defp clamp_look(7, value), do: LookType.cap_clothes_color(value)
   defp clamp_look(_type, value), do: max(value, 0)
 
   @doc """

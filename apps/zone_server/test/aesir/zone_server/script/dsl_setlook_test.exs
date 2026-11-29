@@ -94,13 +94,13 @@ defmodule Aesir.ZoneServer.Script.DslSetlookTest do
       ctx = register_player(session)
 
       Dsl.setlook(ctx, 1, 99)
-      assert_receive {:script_apply, {:set_look, 1, 23}}
+      assert_receive {:script_apply, {:set_look, 1, 42}}
 
       Dsl.setlook(ctx, 6, 99)
-      assert_receive {:script_apply, {:set_look, 6, 9}}
+      assert_receive {:script_apply, {:set_look, 6, 8}}
 
       Dsl.setlook(ctx, 7, 42)
-      assert_receive {:script_apply, {:set_look, 7, 4}}
+      assert_receive {:script_apply, {:set_look, 7, 7}}
 
       Dsl.setlook(ctx, 1, -5)
       assert_receive {:script_apply, {:set_look, 1, 0}}

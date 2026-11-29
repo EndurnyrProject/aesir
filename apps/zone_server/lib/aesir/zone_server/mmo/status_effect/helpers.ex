@@ -156,6 +156,21 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Helpers do
   def parry_delay(_target), do: :ok
 
   @doc """
+  Shows a player target's saved clothes colour again in its own session,
+  fire-and-forget, when a look-redrawing status ends. Other targets are a
+  no-op.
+  """
+  @spec redraw_palette(Definition.target()) :: :ok
+  def redraw_palette({:player, unit_id}) do
+    case UnitRegistry.get_unit(:player, unit_id) do
+      {:ok, {_module, _state, pid}} -> PlayerSession.redraw_palette(pid)
+      {:error, :not_found} -> :ok
+    end
+  end
+
+  def redraw_palette(_target), do: :ok
+
+  @doc """
   Restores SP to a player target, fire-and-forget.
 
   The mirror of `consume_sp/2`: resolves the player's session and casts the SP

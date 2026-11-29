@@ -34,6 +34,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay do
   alias Aesir.ZoneServer.Mmo.Opt2
   alias Aesir.ZoneServer.Mmo.Opt3
   alias Aesir.ZoneServer.Mmo.Option
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -83,6 +84,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay do
 
     broadcast_icon(unit_type, unit_id, definition, instance, false)
     broadcast_aggregate_if_opt(unit_type, unit_id, definition)
+
+    if status_id in Registry.statuses_with_flag(:send_look),
+      do: Helpers.redraw_palette({unit_type, unit_id})
 
     :ok
   end

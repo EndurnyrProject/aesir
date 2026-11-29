@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.HitStop
   alias Aesir.ZoneServer.Unit.ItemContainer
+  alias Aesir.ZoneServer.Unit.LookType
   alias Aesir.ZoneServer.Unit.Player.QuestLog
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
@@ -89,6 +90,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     field :hair, integer()
     field :hair_color, integer()
     field :clothes_color, integer()
+    # The palette the client draws; a status may hide the saved one. Never persisted.
+    field :view_clothes_color, non_neg_integer()
     field :head_mid, integer()
     field :head_bottom, integer()
     field :robe, integer()
@@ -336,9 +339,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
       pvp_lost: character.pvp_lost,
       partner_id: character.partner_id,
       sex: character.sex,
-      hair: character.hair,
-      hair_color: character.hair_color,
-      clothes_color: character.clothes_color,
+      hair: LookType.cap_hair(character.hair),
+      hair_color: LookType.cap_hair_color(character.hair_color),
+      clothes_color: LookType.cap_clothes_color(character.clothes_color),
+      view_clothes_color: LookType.cap_clothes_color(character.clothes_color),
       head_mid: character.head_mid,
       head_bottom: character.head_bottom,
       robe: character.robe,

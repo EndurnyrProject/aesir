@@ -260,6 +260,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @spec parry(pid()) :: :ok
   def parry(pid), do: GenServer.cast(pid, {:combat, :parry})
 
+  @doc "Shows this player's saved clothes colour again (a look-redrawing status ended)."
+  @spec redraw_palette(pid()) :: :ok
+  def redraw_palette(pid), do: GenServer.cast(pid, {:appearance, :redraw_palette})
+
   @doc """
   Runs an attached NPC event for this player session on `module`'s `gid`
   (currently only `Map.Coordinator`'s OnMyMobDead owner-event dispatch, fired
@@ -1605,6 +1609,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @impl true
   def handle_cast({:action, :force_stand}, state) do
     SitHandler.handle_force_stand(state)
+  end
+
+  def handle_cast({:appearance, :redraw_palette}, state) do
+    ScriptEffectHandler.handle_redraw_palette(state)
   end
 
   # Progression: GM base/job level grants (`@baselevelup`/`@joblevelup`).

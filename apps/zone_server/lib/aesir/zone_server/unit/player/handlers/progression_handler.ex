@@ -688,12 +688,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
       |> full_heal()
       |> fill_ap()
 
-    game_state = %{game_state | stats: stats}
+    view_clothes_color = LookType.cap_clothes_color(game_state.clothes_color)
+    game_state = %{game_state | stats: stats, view_clothes_color: view_clothes_color}
     progression = stats.progression
 
     StatusSync.send_param(state.connection_pid, StatusParams.job_level(), progression.job_level)
     push_ap_params(state.connection_pid, stats)
-    broadcast_sprite(game_state, job_id)
+    broadcast_sprite(game_state, LookType.base(), job_id)
+    broadcast_sprite(game_state, LookType.clothes_color(), game_state.view_clothes_color)
     MessageRouter.send_to(state.connection_pid, SkillListView.build(progression))
 
     {:noreply, new_state} =
@@ -729,11 +731,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
     {:ok, new_state}
   end
 
-  defp broadcast_sprite(game_state, job_id) do
+  defp broadcast_sprite(game_state, type, val) do
     sprite = %SpriteChange{
       gid: game_state.character_id,
-      type: LookType.base(),
-      val: job_id,
+      type: type,
+      val: val,
       val2: 0
     }
 
