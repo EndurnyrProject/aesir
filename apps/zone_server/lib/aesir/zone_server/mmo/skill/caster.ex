@@ -1,9 +1,10 @@
 defmodule Aesir.ZoneServer.Mmo.Skill.Caster do
   @moduledoc """
-  Identity and geometry interface shared by skill casters.
+  Identity, geometry and vital updates shared by skill casters.
   """
 
   alias Aesir.ZoneServer.Mmo.Skill.CastTime
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Berserk
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Memorize
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Npc.SkillCaster
@@ -60,6 +61,39 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster do
       _other -> caster
     end
   end
+
+  @doc """
+  Sets a living player's or mob's HP in the snapshot returned to its cast handler.
+
+  Requests below 1 do nothing and the result is capped at maximum HP. Raising
+  HP bypasses healing restrictions. Lowering HP is passive and can end Berserk.
+  The owning session must commit the returned snapshot.
+  """
+  @spec set_hp(PlayerState.t(), integer()) :: PlayerState.t()
+  @spec set_hp(MobState.t(), integer()) :: MobState.t()
+  def set_hp(%PlayerState{action_state: action, stats: stats} = caster, requested)
+      when action != :dead and requested > 0 do
+    case stats do
+      %{current_state: %{hp: current} = vitals, derived_stats: %{max_hp: cap}}
+      when current > 0 ->
+        hp = min(requested, cap)
+        Berserk.end_on_hp_loss(:player, caster.character_id, current, hp)
+        %{caster | stats: %{stats | current_state: %{vitals | hp: hp}}}
+
+      _dead_or_uninitialized ->
+        caster
+    end
+  end
+
+  def set_hp(%MobState{is_dead: false, hp: current} = caster, requested)
+      when current > 0 and requested > 0 do
+    hp = min(requested, caster.calculated.max_hp)
+    Berserk.end_on_hp_loss(:mob, caster.instance_id, current, hp)
+    %{caster | hp: hp}
+  end
+
+  def set_hp(%PlayerState{} = caster, _requested), do: caster
+  def set_hp(%MobState{} = caster, _requested), do: caster
 
   @spec for(struct()) :: module()
   def for(%PlayerState{}), do: __MODULE__.Player

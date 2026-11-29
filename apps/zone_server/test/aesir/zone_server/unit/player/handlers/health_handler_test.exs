@@ -21,9 +21,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.Option
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Berserk
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
+  alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb.Castle
@@ -784,6 +786,36 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
       {:noreply, state} = HealthHandler.set_vitals([hp: 0], state)
       assert state.game_state.stats.current_state.hp == 1
       assert state.game_state.stats.current_state.sp == 10
+    end
+
+    test "a queued Berserk expiry penalty only lowers the owner's live HP to 100" do
+      lowered = build_state(1, :idle)
+      stats = lowered.game_state.stats
+
+      full =
+        put_in(lowered.game_state.stats, %{
+          stats
+          | current_state: %{stats.current_state | hp: 4_000},
+            derived_stats: %{stats.derived_stats | max_hp: 5_000}
+        })
+
+      :ok = UnitRegistry.register_unit(:player, 1, PlayerState, full.game_state, self())
+      stub(StatusInterpreter, :apply_status, fn :player, 1, :sc_regeneration, _params -> :ok end)
+
+      :ok =
+        Berserk.on_expire(
+          {:player, 1},
+          %StatusEntry{state: %{penalty_armed: true}},
+          %{target: %{hp: 4_000}}
+        )
+
+      assert_received {:"$gen_cast", {:unit, {:set_vitals, opts}}}
+
+      {:noreply, lowered} = HealthHandler.set_vitals(opts, lowered, :unsaved)
+      assert lowered.game_state.stats.current_state.hp == 1
+
+      {:noreply, full} = HealthHandler.set_vitals(opts, full, :unsaved)
+      assert full.game_state.stats.current_state.hp == 100
     end
 
     test "dead player vitals are unchanged" do

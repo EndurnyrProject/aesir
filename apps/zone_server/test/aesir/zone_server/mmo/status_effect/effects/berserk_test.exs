@@ -90,7 +90,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BerserkTest do
   test "natural expiry caps HP at 100 and removes only Berserk-owned Endure" do
     :ok = StatusStorage.apply_status(:player, 5, :sc_endure, val4: 1, duration: 300_000)
     stub(Interpreter, :apply_status, fn :player, 5, :sc_regeneration, _params -> :ok end)
-    expect(Helpers, :set_vitals, fn {:player, 5}, [hp: 100] -> :ok end)
+    expect(Helpers, :set_vitals, fn {:player, 5}, [hp: {:at_most, 100}] -> :ok end)
     expect(Interpreter, :remove_status, fn :player, 5, :sc_endure -> :ok end)
 
     assert :ok =

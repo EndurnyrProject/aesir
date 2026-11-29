@@ -26,8 +26,81 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CasterTest do
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
   alias Aesir.ZoneServer.Unit.Stats.BaseStats
+  alias Aesir.ZoneServer.Unit.Stats.CombatStats
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :setup_ets_tables
+
+  describe "set_hp/2" do
+    test "sets a living player's HP to an absolute value" do
+      caster =
+        build(:player_state,
+          stats: %{current_state: %{hp: 5_000}, derived_stats: %{max_hp: 10_000}}
+        )
+
+      assert Caster.set_hp(caster, 100).stats.current_state.hp == 100
+    end
+
+    test "raises HP under Berserk without ending the status at 100" do
+      caster =
+        build(:player_state,
+          stats: %{current_state: %{hp: 50}, derived_stats: %{max_hp: 10_000}}
+        )
+
+      :ok = StatusStorage.apply_status(:player, caster.character_id, :sc_berserk)
+
+      raised = Caster.set_hp(caster, 100)
+      assert raised.stats.current_state.hp == 100
+      assert Caster.set_hp(raised, 100) == raised
+      assert StatusStorage.has_status?(:player, caster.character_id, :sc_berserk)
+    end
+
+    test "lowering to 100 ends Berserk without another HP write" do
+      caster =
+        build(:player_state,
+          stats: %{current_state: %{hp: 5_000}, derived_stats: %{max_hp: 10_000}}
+        )
+
+      caster = put_in(caster.stats.combat_stats, %CombatStats{})
+      id = caster.character_id
+      :ok = UnitRegistry.register_unit(:player, id, PlayerState, caster, self())
+      :ok = StatusStorage.apply_status(:player, id, :sc_berserk, state: %{penalty_armed: true})
+
+      above = Caster.set_hp(caster, 101)
+      assert above.stats.current_state.hp == 101
+      assert StatusStorage.has_status?(:player, id, :sc_berserk)
+
+      assert Caster.set_hp(above, 100).stats.current_state.hp == 100
+      refute StatusStorage.has_status?(:player, id, :sc_berserk)
+      assert %{val4: 3} = StatusStorage.get_status(:player, id, :sc_regeneration)
+      refute_received {:"$gen_cast", {:unit, {:set_vitals, _opts}}}
+    end
+
+    test "players ignore nonpositive requests or dead state and cap HP at max" do
+      caster = build(:player_state, stats: %{current_state: %{hp: 50}})
+      dead = build(:player_state, action_state: :dead, stats: %{current_state: %{hp: 0}})
+
+      assert Caster.set_hp(caster, 0) == caster
+      assert Caster.set_hp(caster, -1) == caster
+      assert Caster.set_hp(caster, 200).stats.current_state.hp == 100
+      assert Caster.set_hp(dead, 100) == dead
+    end
+
+    test "mobs follow the same HP rules and end held Berserk on a decrease" do
+      mob = build(:mob_state)
+      :ok = StatusStorage.apply_status(:mob, mob.instance_id, :sc_berserk)
+
+      lowered = Caster.set_hp(mob, 50)
+      assert lowered.hp == 50
+      refute StatusStorage.has_status?(:mob, mob.instance_id, :sc_berserk)
+      assert Caster.set_hp(lowered, 100).hp == 100
+      assert Caster.set_hp(lowered, 200).hp == 100
+      assert Caster.set_hp(lowered, 0) == lowered
+
+      dead = %{mob | is_dead: true, hp: 0}
+      assert Caster.set_hp(dead, 100) == dead
+    end
+  end
 
   test "resolves each caster state to its adapter" do
     assert Caster.for(player()) == Caster.Player

@@ -60,15 +60,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
 
   @doc """
   Removes a status only while `instance` is still its current entry, through the
-  normal expiration lifecycle, then applies the owner-refresh policy. Returns
-  whether `instance` was removed.
+  normal expiration lifecycle, then applies the owner-refresh policy.
+  `target_hp` supplies an HP change not yet published by the owning handler.
+  Returns whether `instance` was removed.
   """
   @spec remove_status_if_current(unit_type(), integer(), atom(), StatusEntry.t(), [
-          remove_option()
+          remove_option() | {:target_hp, pos_integer()}
         ]) ::
           boolean()
   def remove_status_if_current(unit_type, unit_id, status_id, instance, opts \\ []) do
-    events = expire_status_events_if_current(unit_type, unit_id, status_id, instance)
+    events = expire_status_events_if_current(unit_type, unit_id, status_id, instance, opts)
     Notifications.maybe_refresh_owner(unit_type, unit_id, events, opts)
     events != []
   end
@@ -232,9 +233,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
   @doc "Expires the current entry and returns every committed removal in its lifecycle chain."
   @spec expire_status_events_if_current(unit_type(), integer(), atom(), StatusEntry.t()) ::
           [status_event()]
-  def expire_status_events_if_current(unit_type, unit_id, status_id, instance) do
+  def expire_status_events_if_current(unit_type, unit_id, status_id, instance),
+    do: expire_status_events_if_current(unit_type, unit_id, status_id, instance, [])
+
+  defp expire_status_events_if_current(unit_type, unit_id, status_id, instance, opts) do
     if StatusStorage.remove_status_if_current(unit_type, unit_id, status_id, instance) do
-      events = expire_status_entry(unit_type, unit_id, status_id, instance)
+      events = expire_status_entry(unit_type, unit_id, status_id, instance, opts)
       Notifications.notify_mob_status_write(unit_type, unit_id, status_id, :removed)
       events
     else
@@ -242,14 +246,22 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
     end
   end
 
-  defp expire_status_entry(unit_type, unit_id, status_id, instance) do
+  defp expire_status_entry(unit_type, unit_id, status_id, instance, opts) do
     %{module: module} = Registry.get_definition(status_id)
-    context = ContextBuilder.build_context(unit_type, unit_id, instance.source_id, instance)
+    context = expiration_context(unit_type, unit_id, instance, Keyword.get(opts, :target_hp))
 
     module.on_expire({unit_type, unit_id}, instance, context)
     chained = end_on_end_events(unit_type, unit_id, status_id)
     clear_display_unless_replaced(unit_type, unit_id, status_id, instance)
     [{status_id, :removed} | chained]
+  end
+
+  defp expiration_context(unit_type, unit_id, instance, nil),
+    do: ContextBuilder.build_context(unit_type, unit_id, instance.source_id, instance)
+
+  defp expiration_context(unit_type, unit_id, instance, hp) do
+    context = end_context(unit_type, unit_id, instance)
+    %{context | target: Map.replace(context.target, :hp, hp)}
   end
 
   # An OnTouch status (Hiding, Cloaking, Chase Walk) ending on a player re-runs

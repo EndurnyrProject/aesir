@@ -338,8 +338,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   @doc """
   Sets living player's HP/SP to absolute values, bypassing recovery blockers.
 
-  `:max` fills the resource; omitted values remain unchanged. HP is floored at
-  one and SP at zero, with both capped by their current maxima. The vitals are
+  `:max` fills the resource; omitted values remain unchanged. HP `{:at_most, hp}`
+  only lowers the live HP to `hp`, for a change decided outside this session.
+  HP is floored at one and SP at zero, with both capped by their current maxima. The vitals are
   persisted with `persistence` (`CharacterPersistence.update_stats/3` options;
   asynchronous by default, `[]` writes before returning), or not at all with
   `:unsaved`.
@@ -359,6 +360,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     hp =
       case Keyword.get(opts, :hp, stats.current_state.hp) do
         :max -> max_hp
+        {:at_most, cap} -> min(stats.current_state.hp, cap)
         value -> min(max(value, 1), max_hp)
       end
 

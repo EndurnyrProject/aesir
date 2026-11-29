@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Mob.SpawnView
   alias Aesir.ZoneServer.Unit.Mob.StateCommit
 
   @doc """
@@ -65,6 +66,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
     MobSkillExecutor.broadcast_casting(state, row)
 
     if can_use_skill?(state, row) and target_reachable?(state, row) do
+      previous_hp = state.hp
       result = MobSkillExecutor.execute(state, row)
       state = result |> executed_state(state) |> finish_action_delay(result, now)
 
@@ -74,7 +76,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
        |> MobState.clear_casting()
        |> start_attack_delay()
        |> MobState.rest(now)
-       |> StateCommit.commit()}
+       |> commit_with_hp_update(previous_hp)}
     else
       MobSkillExecutor.broadcast_cast_cancel(state)
       {:rejected, MobState.clear_casting(state)}
@@ -120,6 +122,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
     # surfaces as {:error, _} from the Executor: a clean abort with no packet.
     # The cooldown is written in every case so a failed cast cannot be
     # instantly re-rolled every tick.
+    previous_hp = state.hp
     result = MobSkillExecutor.execute(state, row, :cast_end)
     now = System.system_time(:millisecond)
     state = result |> executed_state(state) |> finish_action_delay(result, now)
@@ -133,7 +136,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
 
     if updated_state.ai_timer_ref, do: Process.cancel_timer(updated_state.ai_timer_ref)
 
-    {:noreply, updated_state |> AiHandler.schedule_ai_tick() |> StateCommit.commit()}
+    {:noreply,
+     updated_state |> AiHandler.schedule_ai_tick() |> commit_with_hp_update(previous_hp)}
   end
 
   @doc """
@@ -177,6 +181,12 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
   # A skill that changed its caster hands back the mob's new state.
   defp executed_state({:ok, %MobState{} = executed}, _state), do: executed
   defp executed_state(_result, state), do: state
+
+  defp commit_with_hp_update(state, previous_hp) do
+    committed = StateCommit.commit(state)
+    if committed.hp != previous_hp, do: SpawnView.notify_hp_update(committed)
+    committed
+  end
 
   # Monsters bypass skill-specific action delays, retaining the 100 ms minimum.
   defp finish_action_delay(state, {:error, _reason}, now),

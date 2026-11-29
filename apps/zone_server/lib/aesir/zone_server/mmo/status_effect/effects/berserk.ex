@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Berserk do
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
 
+  @end_hp 100
   @regen_hp 0x01
   @regen_sp 0x02
 
@@ -92,39 +93,53 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Berserk do
     end
   end
 
+  @doc "Ends held Berserk after HP loss leaves the holder alive at or below 100 HP."
+  @spec end_on_hp_loss(:player | :mob, integer(), integer(), integer()) :: :ok
+  def end_on_hp_loss(type, id, before, hp) when hp in 1..@end_hp and hp < before do
+    with %StatusEntry{} = entry <- StatusStorage.get_status(type, id, :sc_berserk) do
+      Interpreter.remove_status_if_current(type, id, :sc_berserk, entry, target_hp: hp)
+    end
+
+    :ok
+  end
+
+  def end_on_hp_loss(_type, _id, _before, _hp), do: :ok
+
   @impl true
-  def on_damage(_target, _instance, _damage_info, %{target: %{hp: hp}}) when hp <= 100,
+  def on_damage(_target, _instance, _damage_info, %{target: %{hp: hp}}) when hp <= @end_hp,
     do: :remove
 
   def on_damage(_target, instance, _damage_info, _context), do: {:ok, instance}
 
   @impl true
-  def on_expire({:player, id} = target, %StatusEntry{state: state}, %{target: target_stats}) do
+  def on_expire({type, id} = target, %StatusEntry{state: state}, %{target: target_stats}) do
     penalize(target, state, target_stats)
 
-    case StatusStorage.get_status(:player, id, :sc_endure) do
-      %StatusEntry{val4: 1} -> Interpreter.remove_status(:player, id, :sc_endure)
+    case StatusStorage.get_status(type, id, :sc_endure) do
+      %StatusEntry{val4: 1} -> Interpreter.remove_status(type, id, :sc_endure)
       _ -> :ok
     end
 
-    block_regeneration(id, target_stats)
+    block_regeneration(type, id, target_stats)
   end
 
-  # A holder already gone from the world has no HP left to set.
+  # A holder already gone from the world has no HP left to set. The owner
+  # applies the cap to its live HP, since it may have committed a lower HP
+  # after this expiry read the published one.
   defp penalize(_target, _state, target_stats) when target_stats == %{}, do: :ok
 
   defp penalize(target, state, %{hp: hp}) do
-    if Map.get(state || %{}, :penalty_armed, false) and hp > 100 do
-      Helpers.set_vitals(target, hp: 100)
+    if Map.get(state || %{}, :penalty_armed, false) and hp > @end_hp do
+      Helpers.set_vitals(target, hp: {:at_most, @end_hp})
     end
   end
 
   # The end blocks natural HP and SP regeneration (val4) for the skill's duration.
-  defp block_regeneration(_id, target_stats) when target_stats == %{}, do: :ok
+  defp block_regeneration(_type, _id, target_stats) when target_stats == %{}, do: :ok
 
-  defp block_regeneration(id, _target_stats) do
+  defp block_regeneration(type, id, _target_stats) do
     _ =
-      Interpreter.apply_status(:player, id, :sc_regeneration,
+      Interpreter.apply_status(type, id, :sc_regeneration,
         val1: 10,
         val4: @regen_hp ||| @regen_sp,
         duration: 300_000,
