@@ -162,7 +162,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   Target invalidation, a caster that can no longer complete the cast, a failed
   `validate/4`, and a `cast/4`/`mob_cast/5`
   error surface as `{:error, reason}` — a clean abort, never a crash. A skill
-  unresolvable in the catalog is a no-op `:ok`. A `mob_cast/5` that changed
+  unresolvable in the catalog is a no-op `:ok`. A successful effect that changed
   its caster returns `{:ok, mob_state}`, the mob's new state.
   """
   @spec execute(MobState.t(), Db.row(), Targeting.skill_use_phase()) ::
@@ -368,10 +368,10 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
       function_exported?(module, :cast_with_origin, 5) ->
         state
         |> module.cast_with_origin(adapted_target, row.level, definition, :mob)
-        |> collapse()
+        |> collapse(state)
 
       true ->
-        state |> module.cast(adapted_target, row.level, definition) |> collapse()
+        state |> module.cast(adapted_target, row.level, definition) |> collapse(state)
     end
   end
 
@@ -397,13 +397,14 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
     end
   end
 
-  defp collapse(:ok), do: :ok
-  defp collapse({:ok, _state}), do: :ok
-  defp collapse({:ok, _state, :no_consume}), do: :ok
-  defp collapse({:failed, _state, _reason}), do: :ok
-  defp collapse({:failed, _state, _reason, _variant}), do: :ok
-  defp collapse({:skipped, _state, _reason}), do: :ok
-  defp collapse({:error, _reason} = error), do: error
+  defp collapse({:ok, state}, state), do: :ok
+  defp collapse({:ok, %MobState{}} = changed, _state), do: changed
+  defp collapse({:ok, state, :no_consume}, previous), do: collapse({:ok, state}, previous)
+  defp collapse(:ok, _state), do: :ok
+  defp collapse({:failed, _caster, _reason}, _state), do: :ok
+  defp collapse({:failed, _caster, _reason, _variant}, _state), do: :ok
+  defp collapse({:skipped, _caster, _reason}, _state), do: :ok
+  defp collapse({:error, _reason} = error, _state), do: error
 
   defp property(skill_id) do
     case SkillCatalog.by_id(skill_id) do

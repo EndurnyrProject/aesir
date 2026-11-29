@@ -435,27 +435,38 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
   def handle_relocation(state, expected_x, expected_y, map_name, x, y),
     do: commit_relocation(state, {expected_x, expected_y, map_name}, {x, y}, :movepos)
 
+  @doc """
+  Moves a casting mob to its skill-selected cell and returns the landed state.
+  The skill owns destination checks; the landing does not recheck walkability.
+  """
+  @spec relocate(MobState.t(), integer(), integer()) :: MobState.t()
+  def relocate(%MobState{} = state, x, y), do: land(state, {x, y}, :movepos)
+
   defp commit_relocation(state, {expected_x, expected_y, map_name}, {x, y}, kind) do
     if Unit.living?(state) and
          {state.x, state.y, state.map_name} == {expected_x, expected_y, map_name} and
          Cell.traversable?(map_name, x, y) do
-      if kind == :movepos and {x, y} == {state.x, state.y},
-        do: StatusInterpreter.remove_on_move(:mob, state.instance_id)
-
-      state =
-        state
-        |> MobState.stop_movement()
-        |> face_relocation(kind, {x, y})
-        |> MobState.update_position(x, y)
-
-      Movement.set_position(:mob, state.instance_id, state, map_name)
-
-      packet = %Knockback{unit_id: state.instance_id, dst_x: x, dst_y: y}
-      Broadcast.to_in_range(map_name, x, y, Config.view_range(), packet)
-      {:noreply, state}
+      {:noreply, land(state, {x, y}, kind)}
     else
       {:noreply, state}
     end
+  end
+
+  defp land(state, {x, y}, kind) do
+    if kind == :movepos and {x, y} == {state.x, state.y},
+      do: StatusInterpreter.remove_on_move(:mob, state.instance_id)
+
+    state =
+      state
+      |> MobState.stop_movement()
+      |> face_relocation(kind, {x, y})
+      |> MobState.update_position(x, y)
+
+    Movement.set_position(:mob, state.instance_id, state, state.map_name)
+
+    packet = %Knockback{unit_id: state.instance_id, dst_x: x, dst_y: y}
+    Broadcast.to_in_range(state.map_name, x, y, Config.view_range(), packet)
+    state
   end
 
   defp face_relocation(state, :movepos, to),

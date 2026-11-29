@@ -35,7 +35,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKirikage do
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
-  alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Combat.SkillRange
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
@@ -43,6 +42,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKirikage do
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -84,13 +84,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKirikage do
   def effective_range(_caster, _level, _definition, base_range), do: base_range
 
   @impl Active
-  def cast(caster, {:unit, target_ref}, level, definition) do
-    with {:ok, _pid, target, _target_type} <- TargetResolver.resolve(target_ref) do
+  def cast(%{map_name: map} = caster, {:unit, target_ref}, level, definition) do
+    with {:ok, _pid, %{map_name: ^map} = target, type} <- TargetResolver.resolve(target_ref),
+         {:ok, ^type, {x, y, ^map}} <- target_position(caster, target_ref, target, type) do
       payload = {:strike, target_ref, strike_opts(definition, level)}
 
       if siege_ground?(caster.map_name),
         do: strike_in_place(caster, payload),
-        else: appear(caster, landing_cell(caster, target), payload)
+        else: appear(caster, Cell.random_traversable_near(map, {x, y}, 1), payload)
+    else
+      {:error, _reason} = error -> error
+      _off_map -> {:error, :different_map}
     end
   end
 
@@ -126,8 +130,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKirikage do
   defp siege_ground?(map_name),
     do: MapFlags.gvg2?(map_name) or MapFlags.get(map_name, :battleground)
 
-  defp landing_cell(%{map_name: map_name}, %{x: x, y: y}),
-    do: Cell.random_traversable_near(map_name, {x, y}, 1)
+  # The player interpreter already checks placement at cast end; a monster's
+  # pinned target can still have a live snapshot after leaving the map.
+  defp target_position(%MobState{}, ref, _target, _type),
+    do: TargetResolver.resolve_target_position(ref)
+
+  defp target_position(%PlayerState{}, _ref, target, type),
+    do: {:ok, type, {target.x, target.y, target.map_name}}
 
   defp strike_in_place(%PlayerState{map_name: map_name, x: x, y: y} = caster, payload) do
     directive = %ForcedMovement{
@@ -148,19 +157,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKirikage do
 
   # A player's steps run in its session once the cast commits: Hiding ends
   # and its cell is touched before the strike, and a warp the landing fires
-  # relocates the player without dropping them. A monster requests its own
-  # relocation and strikes from the new cell at once.
+  # relocates the player without dropping them. A monster casts in its own
+  # session, so it lands still hidden, ends Hiding and strikes from the new
+  # cell within the cast, whatever the strike does.
   defp appear(%PlayerState{} = caster, {x, y}, payload) do
     {:ok, directive} = ForcedMovement.plan(caster, x, y, path: :none)
     directive = %{directive | then: reveal_then_strike(payload), run_steps_after_warp: true}
     {:ok, PlayerState.put_pending_forced_movement(caster, directive)}
   end
 
-  defp appear(%MobState{instance_id: id} = caster, {x, y}, payload) do
-    _ = Knockback.relocate(:mob, id, x, y)
-    moved = %{caster | x: x, y: y}
-    end_hiding(moved)
-    with :ok <- strike(moved, payload), do: {:ok, caster}
+  defp appear(%MobState{} = caster, {x, y}, payload) do
+    landed = MovementHandler.relocate(caster, x, y)
+    end_hiding(landed)
+    _ = strike(landed, payload)
+    {:ok, landed}
   end
 
   defp reveal_then_strike(payload), do: [{:end_status, :sc_hiding}, {:call, __MODULE__, payload}]

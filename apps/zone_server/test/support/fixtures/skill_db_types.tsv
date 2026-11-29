@@ -385,9 +385,10 @@
 526	NJ_ZENYNAGE	Misc	false	Misc	false	IgnoreElement,IgnoreFlee	IgnoreElement,IgnoreFlee	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 527	NJ_TATAMIGAESHI	Weapon	false	Weapon	false	none	IgnoreAtkCard	none	0,0,0,0,0	none	0,0,0,0,0
 528	NJ_KASUMIKIRI	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
+529	NJ_SHADOWJUMP	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 530	NJ_KIRIKAGE	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
-533	NJ_NINPOU	None	false	None	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 531	NJ_UTSUSEMI	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
+533	NJ_NINPOU	None	false	None	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 543	NJ_NEN	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 544	NJ_ISSEN	Misc	false	Weapon	false	IgnoreFlee	IgnoreFlee	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 653	NPC_EARTHQUAKE	Magic	false	Magic	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
