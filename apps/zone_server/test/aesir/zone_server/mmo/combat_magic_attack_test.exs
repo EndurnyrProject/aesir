@@ -5,8 +5,10 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
 
   @moduletag :capture_log
 
+  alias Aesir.Commons.Models.Character
   alias Aesir.Net.SkillDamage
   alias Aesir.ZoneServer.CombatTestHelper
+  alias Aesir.ZoneServer.Factory
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Mmo.AutoTriggerFlag
   alias Aesir.ZoneServer.Mmo.Combat
@@ -20,8 +22,10 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
   alias Aesir.ZoneServer.Mmo.Combat.MagicDamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
+  alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skill.Unit, as: SkillUnit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
@@ -1845,6 +1849,200 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
 
       assert {:error, :damage_suppressed} =
                MagicAttack.prepare_skill_unit_hit(combatant, {:mob, @target_id}, 254)
+    end
+  end
+
+  describe "execute_magic_line_attack/3" do
+    test "returns the refs that took damage, a reflected hit under the caster" do
+      test_pid = self()
+      reflector_pid = spawn_link(fn -> relay_gen_casts(test_pid) end)
+      on_exit(fn -> Process.exit(reflector_pid, :kill) end)
+
+      caster = build_player(@caster_id, 150, %{}, %{})
+      damaged = build_player(3001, 151, %{}, %{})
+      immune = build_player(3002, 152, %{}, %{})
+      reflector = build_player(3003, 153, %{magic_damage_return: 100}, %{})
+
+      for {unit, pid} <- [
+            {caster, self()},
+            {damaged, self()},
+            {immune, self()},
+            {reflector, reflector_pid}
+          ] do
+        :ok = UnitRegistry.register_player(unit, pid)
+        :ok = SpatialIndex.add_unit(:player, unit.character_id, unit.x, unit.y, @map_name)
+      end
+
+      stub(Targeting, :validate_enemy, fn _attacker, _target -> :ok end)
+      stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+      stub(PlayerSession, :apply_damage, fn _pid, _damage, _source, _metadata -> :ok end)
+
+      stub(MagicDamageCalculator, :calculate_magic_damage, fn _attacker, target, _opts ->
+        {:ok, %{damage: if(target.unit_id == 3002, do: 0, else: 10), is_critical: false}}
+      end)
+
+      assert caster
+             |> MagicAttack.execute_magic_line_attack({:player, 3003},
+               skill_id: 17,
+               skill_level: 1,
+               length: 5,
+               width: 1
+             )
+             |> Enum.sort() == [{:player, @caster_id}, {:player, 3001}]
+    end
+
+    test "a reflection the caster's Magic Rod absorbs does not count" do
+      test_pid = self()
+      reflector_pid = spawn_link(fn -> relay_gen_casts(test_pid) end)
+      on_exit(fn -> Process.exit(reflector_pid, :kill) end)
+
+      caster = build_player(@caster_id, 150, %{}, %{})
+      reflector = build_player(3003, 151, %{magic_damage_return: 100}, %{})
+
+      for {unit, pid} <- [{caster, self()}, {reflector, reflector_pid}] do
+        :ok = UnitRegistry.register_player(unit, pid)
+        :ok = SpatialIndex.add_unit(:player, unit.character_id, unit.x, unit.y, @map_name)
+      end
+
+      stub(Targeting, :validate_enemy, fn _attacker, _target -> :ok end)
+      stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+
+      stub(StatusInterpreter, :intercept_magic, fn
+        :player, @caster_id, _hit_info -> :miss
+        _unit_type, _unit_id, _hit_info -> :continue
+      end)
+
+      stub(MagicDamageCalculator, :calculate_magic_damage, fn _attacker, _target, _opts ->
+        {:ok, %{damage: 10, is_critical: false}}
+      end)
+
+      assert MagicAttack.execute_magic_line_attack(caster, {:player, 3003},
+               skill_id: 17,
+               skill_level: 1,
+               length: 5,
+               width: 1
+             ) == []
+    end
+
+    test "a hit Devotion forwards to the Crusader counts, though the devotee takes nothing" do
+      test_pid = self()
+      caster = build_player(@caster_id, 150, %{}, %{})
+      devotee = build_player(3001, 151, %{}, %{})
+      crusader = build_player(3002, 145, %{}, %{})
+
+      for unit <- [caster, devotee, crusader] do
+        :ok = UnitRegistry.register_player(unit, self())
+        :ok = SpatialIndex.add_unit(:player, unit.character_id, unit.x, unit.y, @map_name)
+      end
+
+      :ok =
+        StatusStorage.apply_status(:player, 3001, :sc_devotion,
+          caster_id: 3002,
+          state: %{peer: {:player, 3002}, link_id: 1, range: 10}
+        )
+
+      :ok =
+        StatusStorage.apply_status(:player, 3002, :sc_devoted_by,
+          caster_id: 3002,
+          state: %{links: %{3001 => %{peer: {:player, 3001}, link_id: 1}}}
+        )
+
+      stub(Targeting, :validate_enemy, fn _attacker, _target -> :ok end)
+      stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+
+      stub(PlayerSession, :apply_damage, fn _pid, damage, _source, metadata ->
+        send(test_pid, {:applied, damage, Map.get(metadata, :redirected, false)})
+        :ok
+      end)
+
+      stub(MagicDamageCalculator, :calculate_magic_damage, fn _attacker, _target, _opts ->
+        {:ok, %{damage: 10, is_critical: false}}
+      end)
+
+      assert MagicAttack.execute_magic_line_attack(caster, {:player, 3001},
+               skill_id: 17,
+               skill_level: 1,
+               length: 5,
+               width: 1
+             ) == [{:player, 3001}]
+
+      assert_received {:applied, 10, true}
+      assert_received {:applied, 0, false}
+    end
+
+    test "a monster's lane strikes a trap without wearing it down; a strike the trap no longer takes does not count" do
+      now = System.monotonic_time(:millisecond)
+
+      manager =
+        start_supervised!(
+          {Manager,
+           name: nil,
+           clock: fn -> now end,
+           schedule_tick: fn _, _ -> :ok end,
+           unit_available?: fn _, _, _ -> true end}
+        )
+
+      Process.put({Manager, :server}, manager)
+
+      owner =
+        PlayerState.new(%Character{
+          id: 3001,
+          account_id: 3001,
+          name: "Trapper",
+          last_map: @map_name,
+          last_x: 160,
+          last_y: 150,
+          class: 11,
+          sex: "F",
+          base_level: 20,
+          job_level: 20,
+          hp: 100,
+          sp: 100
+        })
+
+      :ok = UnitRegistry.register_unit(:player, 3001, PlayerState, owner, self())
+      {:ok, trap} = SkillUnit.place(owner, :ht_landmine, 1, {152, 150})
+      [cell] = Storage.get_cells_by_group(trap.group_id)
+      trap_ref = {:skill_unit, cell.cell_id}
+
+      {:ok, definition} = Mobs.by_id(1002)
+
+      mob =
+        Factory.build(:mob_state,
+          instance_id: 2202,
+          mob_data: definition,
+          map_name: @map_name,
+          x: 150,
+          y: 150
+        )
+
+      :ok = UnitRegistry.register_unit(:mob, 2202, MobState, mob, self())
+      :ok = SpatialIndex.add_unit(:mob, 2202, 150, 150, @map_name)
+
+      stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+
+      stub(MagicDamageCalculator, :calculate_magic_damage, fn _attacker, _target, _opts ->
+        {:ok, %{damage: 10, is_critical: false}}
+      end)
+
+      lane = fn ->
+        MagicAttack.execute_magic_line_attack(mob, trap_ref,
+          skill_id: 17,
+          skill_level: 1,
+          length: 5,
+          width: 1,
+          target_skill_units: true
+        )
+      end
+
+      assert lane.() == [trap_ref]
+      assert Storage.get_cell(cell.cell_id).hp == cell.hp
+
+      stub(Manager, :damage_targetable_cell, fn _server, _cell_id, _amount, _source ->
+        {:error, :target_not_found}
+      end)
+
+      assert lane.() == []
     end
   end
 

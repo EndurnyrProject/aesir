@@ -5,7 +5,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnSharpshooting do
   splash including enemy traps, with normal weapon variance even on a critical.
   Its player ratio is `(300 + 300 * level) * BaseLv / 100` percent.
 
-  Pre-renewal adds 20 critical points and strikes a 14-long, 3-wide snapped lane.
+  Pre-renewal adds 20 critical points and strikes a 14-long, 3-wide snapped lane;
+  a monster's lane also strikes enemy traps and Ice Wall.
   An empty hit list falls back to the clicked target; player damage is
   `200 + 50 * level` percent. Mobs use that flat ratio in renewal and for the
   classic fallback, but `140 * level` percent for classic lane targets.
@@ -93,7 +94,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnSharpshooting do
                caster,
                target,
                opts ++
-                 [skill_ratio: ratio(caster, level, true), length: 14, width: 1, delivery: :area]
+                 [
+                   skill_ratio: ratio(caster, level, true),
+                   length: 14,
+                   width: 1,
+                   target_skill_units: true,
+                   hits_ice_wall: true,
+                   delivery: :area
+                 ]
              ) do
           [] ->
             Combat.execute_skill_attack(

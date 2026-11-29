@@ -9,12 +9,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzSightrasherTest do
   alias Aesir.ZoneServer.Map.GatType
   alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.MagicDamageCalculator
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
+  alias Aesir.ZoneServer.Mmo.MobManagement.MobMode
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
+  alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skills.Wizard.WzSightrasher
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.PlayerStateFixture
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -57,6 +61,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzSightrasherTest do
     end
   end
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 
@@ -78,7 +83,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzSightrasherTest do
         equipment: %Equipment{}
       }
     }
-    |> Aesir.ZoneServer.PlayerStateFixture.build()
+    |> PlayerStateFixture.build()
   end
 
   defp stub_catalog do
@@ -152,7 +157,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzSightrasherTest do
       client_attack_motion: 500,
       damage_motion: 400,
       ai_type: 0,
-      class: Aesir.ZoneServer.Mmo.MobManagement.MobMode.class([]),
+      class: MobMode.class([]),
       modes: [],
       drops: []
     }
@@ -392,6 +397,54 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzSightrasherTest do
       refute_received {:session_cast, ^target_ref,
                        {:movement, {:knockback, _expected_x, _expected_y, _map, _x, _y}}}
     end)
+  end
+
+  test "a devotee's forwarded hit reaches its Crusader while an unlinked enemy is pushed" do
+    [caster | _others] =
+      for {id, x, y} <- [
+            {@caster.character_id, 50, 60},
+            {3_001, 53, 60},
+            {3_002, 60, 60},
+            {3_003, 50, 63}
+          ] do
+        unit = %{build_player(id, x, y) | action_state: :idle}
+        :ok = register_test_unit({:player, id}, unit)
+        unit
+      end
+
+    true = put_test_map(MapData.new("prontera", 100, 100))
+
+    :ok =
+      StatusStorage.apply_status(:player, caster.character_id, :sc_sight,
+        caster_id: caster.character_id,
+        duration: 10_000
+      )
+
+    :ok =
+      StatusStorage.apply_status(:player, 3_001, :sc_devotion,
+        caster_id: 3_002,
+        state: %{peer: {:player, 3_002}, link_id: 1, range: 10}
+      )
+
+    :ok =
+      StatusStorage.apply_status(:player, 3_002, :sc_devoted_by,
+        caster_id: 3_002,
+        state: %{links: %{3_001 => %{peer: {:player, 3_001}, link_id: 1}}}
+      )
+
+    stub(Targeting, :validate_enemy, fn _attacker, _target -> :ok end)
+
+    stub(MagicDamageCalculator, :calculate_magic_damage, fn _attacker, _target, _opts ->
+      {:ok, %{damage: 10, is_critical: false}}
+    end)
+
+    assert {:ok, ^caster} = WzSightrasher.cast(caster, :self, 1, WzSightrasher.definition())
+
+    assert_receive {:session_cast, {:player, 3_002},
+                    {:unit, {:apply_damage, 10, {:player, 1_000}, _metadata}}}
+
+    assert_receive {:session_cast, {:player, 3_003},
+                    {:movement, {:knockback, _expected_x, _expected_y, "prontera", 50, 68}}}
   end
 
   test "classic casts in 0.5 s with no fixed part" do

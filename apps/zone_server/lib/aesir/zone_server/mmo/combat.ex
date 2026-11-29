@@ -134,6 +134,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat do
   defdelegate execute_magic_splash(caster_state, center, radius, opts), to: MagicAttack
 
   @doc """
+  Executes an eight-direction magic lane from the caster toward its target.
+
+  See `Aesir.ZoneServer.Mmo.Combat.MagicAttack.execute_magic_line_attack/3`.
+  """
+  @spec execute_magic_line_attack(struct(), integer() | {atom(), integer()}, keyword()) ::
+          [{atom(), integer()}]
+  defdelegate execute_magic_line_attack(caster_state, target, opts), to: MagicAttack
+
+  @doc """
   Computes and applies a single magic skill-unit hit, broadcasting its visual.
 
   See `Aesir.ZoneServer.Mmo.Combat.MagicAttack.apply_skill_unit_damage/7`.

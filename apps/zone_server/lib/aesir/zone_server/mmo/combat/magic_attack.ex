@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
   alias Aesir.ZoneServer.Mmo.Combat.EquipVanish
   alias Aesir.ZoneServer.Mmo.Combat.Knockback
+  alias Aesir.ZoneServer.Mmo.Combat.LineTargets
   alias Aesir.ZoneServer.Mmo.Combat.MagicDamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
@@ -779,13 +780,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
           [{atom(), integer()}]
   def execute_magic_splash(caster_state, center, radius, opts) do
     attacker = caster_state.__struct__.to_combatant(caster_state)
-    skill_id = Keyword.fetch!(opts, :skill_id)
-    skill_level = Keyword.fetch!(opts, :skill_level)
-    skill_ratio = Keyword.get(opts, :skill_ratio, 100)
-    element = Keyword.get(opts, :element, :neutral)
     split = Keyword.get(opts, :split, false)
     line_of_sight = Keyword.get(opts, :line_of_sight, false)
-    hit_divisions = Keyword.get(opts, :hit_divisions, 1)
 
     targets =
       attacker.map_name
@@ -795,26 +791,91 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
 
     divisor = if split, do: max(length(targets), 1), else: 1
 
+    {hits, _results} =
+      strike_magic_targets(
+        targets,
+        attacker,
+        magic_splash(caster_state, center, divisor, opts),
+        opts
+      )
+
+    hits
+  end
+
+  @doc """
+  Strikes every living enemy in an eight-direction lane from the caster toward
+  `target`, starting at the caster's own cell, each target needing a wall-free
+  line from the caster. Each strike is an area hit whose primary is `target`.
+
+  Returns the refs whose settled damage from this lane summed above 0, in
+  strike order: a reflected hit counts what the caster took under the caster's
+  ref, and a strike its target no longer accepted counts 0. A target that
+  cannot be resolved strikes nothing and returns `[]`.
+
+  ## Options
+    - `:length`, `:width` (half-width) and `:offset` (default `0`) - the lane,
+      as `LineTargets.select/5` documents (required: `:length`, `:width`)
+    - `:target_skill_units` - a monster caster's lane also strikes enemy traps
+      (default `false`)
+    - `:hits_ice_wall` - a monster caster's lane also strikes Ice Wall cells
+      (default `false`)
+    - `:skill_id`, `:skill_level`, `:skill_ratio`, `:element`,
+      `:hit_divisions` and `:additional_effect` - as `execute_magic_splash/4`
+  """
+  @spec execute_magic_line_attack(struct(), integer() | Ref.t(), keyword()) :: [Ref.t()]
+  def execute_magic_line_attack(caster_state, target, opts) do
+    attacker = caster_state.__struct__.to_combatant(caster_state)
+
+    lane =
+      [length: Keyword.fetch!(opts, :length), width: Keyword.fetch!(opts, :width)] ++
+        Keyword.take(opts, [:offset, :target_skill_units, :hits_ice_wall])
+
+    case TargetResolver.resolve_target_position(target) do
+      {:ok, target_type, {tx, ty, _map_name}} ->
+        opts = Keyword.put(opts, :delivery, {:area, lane_primary(target_type, target)})
+
+        {hits, results} =
+          attacker.map_name
+          |> LineTargets.select(attacker.position, {tx, ty}, attacker, lane)
+          |> strike_magic_targets(
+            attacker,
+            magic_splash(caster_state, attacker.position, 1, opts),
+            opts
+          )
+
+        hits
+        |> Enum.uniq()
+        |> Enum.filter(&(Map.fetch!(results, &1).settled > 0))
+
+      {:error, _reason} ->
+        []
+    end
+  end
+
+  defp lane_primary(_target_type, {_unit_type, _unit_id} = ref), do: ref
+  defp lane_primary(target_type, target_id), do: {target_type, target_id}
+
+  defp magic_splash(caster_state, center, divisor, opts) do
+    %{
+      element: Keyword.get(opts, :element, :neutral),
+      skill_ratio: Keyword.get(opts, :skill_ratio, 100),
+      divisor: divisor,
+      center: center,
+      hit_divisions: Keyword.get(opts, :hit_divisions, 1),
+      delivery: Keyword.get(opts, :delivery, :direct),
+      additional_effect: Keyword.get(opts, :additional_effect),
+      caster_state: caster_state
+    }
+  end
+
+  defp strike_magic_targets(targets, attacker, splash, opts) do
+    skill_id = Keyword.fetch!(opts, :skill_id)
+    skill_level = Keyword.fetch!(opts, :skill_level)
+
     {hits, results} =
       Enum.flat_map_reduce(targets, %{}, fn target_ref, results ->
         {hits, _decision, result} =
-          apply_magic_splash_hit(
-            attacker,
-            target_ref,
-            skill_id,
-            skill_level,
-            %{
-              element: element,
-              skill_ratio: skill_ratio,
-              divisor: divisor,
-              center: center,
-              hit_divisions: hit_divisions,
-              delivery: Keyword.get(opts, :delivery, :direct),
-              additional_effect: Keyword.get(opts, :additional_effect),
-              caster_state: caster_state
-            },
-            :unchecked
-          )
+          apply_magic_splash_hit(attacker, target_ref, skill_id, skill_level, splash, :unchecked)
 
         {hits, merge_magic_splash_result(results, result)}
       end)
@@ -835,7 +896,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
       )
     end)
 
-    hits
+    {hits, results}
   end
 
   # A blast whose per-level ratio depends on how far the victim stands from the
@@ -1144,7 +1205,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
            TargetResolver.resolve(unit_type, target_id),
          :ok <- TargetResolver.ensure_targetable(target_state, target_type),
          target <- target_state.__struct__.to_combatant(target_state),
-         :ok <- Targeting.validate_enemy(attacker, target),
+         :ok <- validate_magic_splash_enemy(attacker, target),
          :ok <- Rules.validate_target(attacker, target, %{skill_id: skill_id}),
          :ok <-
            Targeting.validate_delivery(
@@ -1189,6 +1250,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
             target: target,
             target_type: target_type,
             damage: 0,
+            settled: 0,
             coma_decision: coma_decision,
             delivery: :miss
           }
@@ -1198,16 +1260,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         :reflect ->
           caster_ref = {attacker.unit_type, attacker.unit_id}
 
-          attacker
-          |> deliver_reflected_hits(
-            target,
-            [damage],
-            hit_info,
-            {skill_id, skill_level},
-            packet_divisions
-          )
-          |> Enum.map(&run_reflected_effect(&1, splash, target, caster_ref))
-          |> dispatch_reflected_procs()
+          reflected_hits =
+            attacker
+            |> deliver_reflected_hits(
+              target,
+              [damage],
+              hit_info,
+              {skill_id, skill_level},
+              packet_divisions
+            )
+            |> Enum.map(&run_reflected_effect(&1, splash, target, caster_ref))
+
+          dispatch_reflected_procs(reflected_hits)
 
           result = %{
             target_ref: caster_ref,
@@ -1215,6 +1279,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
             target: attacker,
             target_type: attacker.unit_type,
             damage: damage,
+            settled: reflected_hits |> Enum.map(&elem(&1, 0)) |> Enum.sum(),
             coma_decision: coma_decision,
             delivery: :reflect
           }
@@ -1318,12 +1383,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
       target: target,
       target_type: target_type,
       damage: damage,
+      settled: if(delivery == :ok, do: DamageShared.settled_total(hit_info, damage), else: 0),
       coma_decision: coma_decision,
       delivery: delivery
     }
 
     {[target_ref], coma_decision, result}
   end
+
+  # A skill unit reaches a strike only when its selection admitted it as an enemy.
+  defp validate_magic_splash_enemy(_attacker, %{unit_type: :skill_unit}), do: :ok
+
+  defp validate_magic_splash_enemy(attacker, target),
+    do: Targeting.validate_enemy(attacker, target)
 
   defp merge_magic_splash_result(results, nil), do: results
 
@@ -1335,6 +1407,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         existing
         | target: result.target,
           damages: [result.damage | existing.damages],
+          settled: existing.settled + result.settled,
           coma_decision: result.coma_decision,
           delivery: successful_delivery(existing.delivery, result.delivery)
       }

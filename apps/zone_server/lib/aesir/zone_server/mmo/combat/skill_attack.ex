@@ -816,6 +816,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       length and half-width, starting `:offset` rows out (default 0), hitting
       only targets in the caster's line of sight; without both, use the
       Bresenham line
+    - `:target_skill_units` - a monster caster's lane also reaches enemy traps,
+      as `LineTargets.select/5` documents (default `false`)
+    - `:hits_ice_wall` - a monster caster's lane also reaches Ice Wall cells,
+      as `LineTargets.select/5` documents (default `false`)
     - `:hit_divisions` - each target's signed hit divisions (default `1`)
     - `:delivery` - `:direct` (default), `:splash` or `:area`: how the line
       reached each target, as the same-named `t:Targeting.delivery/0` whose
@@ -839,7 +843,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
           {sx, sy},
           {tx, ty},
           attacker,
-          Keyword.take(opts, [:length, :width, :offset])
+          Keyword.take(opts, [:length, :width, :offset, :target_skill_units, :hits_ice_wall])
         )
         |> hit_targets(attacker, skill_id, skill_level, calc_opts, %{
           ignore_flee?: false,

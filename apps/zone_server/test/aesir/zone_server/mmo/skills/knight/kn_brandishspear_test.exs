@@ -193,6 +193,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBrandishspearTest do
       assert sweeps() == [{4, 1, 562}, {3, 1, 562}, {2, 1, 562}, {0, 2, 562}]
     end
 
+    test "a monster's every sweep reaches Ice Wall but never a trap" do
+      caster = build_mob(@mob_caster_id, 10, 20)
+      test_pid = self()
+
+      stub(Combat, :execute_line_attack, fn ^caster, @target_id, opts ->
+        send(test_pid, {:sweep, opts[:offset], opts[:hits_ice_wall], opts[:target_skill_units]})
+        []
+      end)
+
+      assert {:ok, ^caster} = KnBrandishspear.cast(caster, {:unit, @target_id}, 10, definition())
+      assert [_ | _] = sweeps = sweeps()
+      assert Enum.all?(sweeps, &match?({_offset, true, nil}, &1))
+    end
+
     @tag game_mode: :renewal
     test "casts from a mob caster using its STR in the ratio" do
       caster = build_mob(@mob_caster_id, 10, 20)

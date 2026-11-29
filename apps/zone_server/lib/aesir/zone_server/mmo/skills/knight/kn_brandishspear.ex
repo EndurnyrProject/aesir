@@ -116,6 +116,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBrandishspear do
           length: length,
           width: definition.splash_radius,
           offset: offset,
+          hits_ice_wall: true,
           base_distance: definition.knockback,
           origin: {caster.x, caster.y},
           native_target_types: [:mob],

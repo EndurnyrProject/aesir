@@ -2,13 +2,22 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnSharpshootingTest do
   use ExUnit.Case, async: true
   use Mimic
 
+  import Aesir.TestEtsSetup
+
   alias Aesir.Commons.Models.Character
+  alias Aesir.ZoneServer.EtsTable
+  alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
+  alias Aesir.ZoneServer.Mmo.Skill.Unit
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skills.Sniper.SnSharpshooting
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.SpatialIndex
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_private
 
@@ -96,6 +105,76 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnSharpshootingTest do
 
     assert {:ok, ^caster} =
              SnSharpshooting.cast(caster, {:unit, 3001}, 5, SnSharpshooting.definition())
+  end
+
+  describe "classic monster lane" do
+    setup :setup_ets_tables
+
+    @tag game_mode: :pre_renewal
+    test "strikes an enemy trap, so the target outside the lane takes no fallback hit" do
+      true =
+        :ets.insert(
+          EtsTable.table_for(:map_cache),
+          {"sharp_lane", MapData.new("sharp_lane", 40, 40)}
+        )
+
+      now = System.monotonic_time(:millisecond)
+
+      manager =
+        start_supervised!(
+          {Manager,
+           name: nil,
+           clock: fn -> now end,
+           schedule_tick: fn _, _ -> :ok end,
+           unit_available?: fn _, _, _ -> true end}
+        )
+
+      Process.put({Manager, :server}, manager)
+
+      owner =
+        PlayerState.new(%Character{
+          id: 1101,
+          account_id: 1101,
+          name: "Trapper",
+          class: 11,
+          sex: "F",
+          last_map: "sharp_lane",
+          last_x: 30,
+          last_y: 8,
+          base_level: 20,
+          hp: 100,
+          sp: 100
+        })
+
+      :ok = UnitRegistry.register_unit(:player, 1101, PlayerState, owner, self())
+      :ok = SpatialIndex.add_unit(:player, 1101, 30, 8, "sharp_lane")
+      {:ok, _trap} = Unit.place(owner, :ht_landmine, 1, {12, 8})
+
+      {:ok, definition} = Mobs.by_id(1002)
+
+      spawn = %MobSpawn{
+        mob: 1002,
+        amount: 1,
+        respawn_time: 5000,
+        spawn_area: %MobSpawn.SpawnArea{x: 8, y: 8, xs: 0, ys: 0}
+      }
+
+      caster = MobState.new(2101, definition, spawn, "sharp_lane", 8, 8)
+      :ok = UnitRegistry.register_unit(:mob, 2101, MobState, caster, self())
+      :ok = SpatialIndex.add_unit(:mob, 2101, 8, 8, "sharp_lane")
+
+      stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
+      reject(&Combat.execute_skill_attack/3)
+
+      assert :ok =
+               SnSharpshooting.mob_cast(
+                 caster,
+                 {:unit, :player, 1101},
+                 5,
+                 SnSharpshooting.definition(),
+                 %{}
+               )
+    end
   end
 
   @tag game_mode: :pre_renewal

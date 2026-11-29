@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.LineTargets do
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTarget
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -27,6 +28,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.LineTargets do
   and keeps only the units the origin has a clear line of sight to. Without
   them, uses the original line. Candidates are read from the chosen cells'
   bounding rectangle in the map's block order.
+
+  `target_skill_units: true` makes a monster caster's search reach targetable
+  traps on the chosen cells, and `hits_ice_wall: true` its Ice Wall cells;
+  either is an enemy of any monster, whoever placed it. A player's or
+  homunculus's search never reaches a skill unit.
   """
   @spec select(String.t(), {integer(), integer()}, {integer(), integer()}, map(), keyword()) ::
           [Ref.t()]
@@ -44,14 +50,42 @@ defmodule Aesir.ZoneServer.Mmo.Combat.LineTargets do
       end
 
     {xs, ys} = Enum.unzip(cell_set)
+    mob? = caster.unit_type == :mob
+
+    skill_units =
+      {mob? and Keyword.get(opts, :target_skill_units, false),
+       mob? and Keyword.get(opts, :hits_ice_wall, false)}
 
     map_name
     |> SpatialIndex.units_in_area(Enum.min(xs), Enum.min(ys), Enum.max(xs), Enum.max(ys))
     |> Enum.filter(fn target_ref ->
-      CombatTarget.combat_unit?(target_ref) and
-        target_ref != {caster.unit_type, caster.unit_id} and
-        offensive_target_on_line?(caster, target_ref, cell_set, sighted?)
+      target_ref != {caster.unit_type, caster.unit_id} and
+        lane_target?(caster, target_ref, skill_units, cell_set, sighted?)
     end)
+  end
+
+  defp lane_target?(caster, target_ref, {traps?, ice_wall?}, cell_set, sighted?) do
+    cond do
+      CombatTarget.combat_unit?(target_ref) ->
+        offensive_target_on_line?(caster, target_ref, cell_set, sighted?)
+
+      (traps? and TrapCombatTarget.targetable?(target_ref)) or
+          (ice_wall? and CombatTarget.ice_wall?(target_ref)) ->
+        skill_unit_on_line?(target_ref, cell_set, sighted?)
+
+      true ->
+        false
+    end
+  end
+
+  defp skill_unit_on_line?({:skill_unit, cell_id}, cell_set, sighted?) do
+    case TargetResolver.resolve(:skill_unit, cell_id) do
+      {:ok, _pid, %{x: x, y: y}, :skill_unit} ->
+        MapSet.member?(cell_set, {x, y}) and sighted?.({x, y})
+
+      _unavailable ->
+        false
+    end
   end
 
   defp offensive_target_on_line?(caster, {unit_type, target_id}, cell_set, sighted?) do
