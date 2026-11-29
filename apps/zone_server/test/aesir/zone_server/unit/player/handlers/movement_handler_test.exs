@@ -9,8 +9,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
   alias Aesir.Net.MoveRequest
   alias Aesir.Net.MoveStop
   alias Aesir.Net.SelfMove
+  alias Aesir.Net.SnapshotEntity
   alias Aesir.Net.UnitDespawn
   alias Aesir.Net.UnitSpawn
+  alias Aesir.ZoneServer.Factory
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
@@ -33,6 +35,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.SnapshotBuilder
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -987,6 +990,38 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
 
       assert updated.visible_skill_units == MapSet.new()
     end
+  end
+
+  describe "handle_force_stop/1" do
+    setup {Aesir.TestEtsSetup, :setup_ets_tables}
+
+    test "halts a walking player and fixes its position" do
+      {:noreply, stopped} = MovementHandler.handle_force_stop(session(moving_state()))
+
+      assert {stopped.game_state.movement_state, stopped.game_state.walk_path} == {:standing, []}
+      assert_received {:send, :gameplay, {:move_stop, %MoveStop{gid: 1, x: 50, y: 50}}}
+    end
+
+    test "fixes a standing player's position too" do
+      {:noreply, stopped} = MovementHandler.handle_force_stop(session(idle_state()))
+
+      assert stopped.game_state.movement_state == :standing
+      assert_received {:send, :gameplay, {:move_stop, %MoveStop{gid: 1, x: 50, y: 50}}}
+    end
+
+    test "observers' next snapshot shows the stopped player standing" do
+      %{game_state: walking} = moving_state()
+      UnitRegistry.register_unit(:player, 1, PlayerState, walking, self())
+      Movement.mark_dirty("prontera", :player, 1, 1)
+
+      MovementHandler.handle_force_stop(session(%{game_state: walking}))
+
+      assert Movement.drain_dirty("prontera") == [{:player, 1, 0}]
+      assert [%SnapshotEntity{move_state: 0}] = SnapshotBuilder.entities_for([{:player, 1}])
+    end
+
+    defp session(%{game_state: game_state}),
+      do: Factory.build(:session_state, game_state: game_state)
   end
 
   defp idle_state do

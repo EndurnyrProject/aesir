@@ -278,6 +278,21 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
     end
   end
 
+  @doc """
+  Halts a living mob where it stands (a status's forced stop): a walk in
+  progress ends on its current cell, and nearby clients get its position fixed
+  even when it was standing. A dead mob is left alone.
+  """
+  @spec handle_force_stop(MobState.t()) :: {:noreply, MobState.t()}
+  def handle_force_stop(%MobState{} = state) do
+    if Unit.living?(state) do
+      stopped = if state.movement_state == :moving, do: stop_walk(state), else: state
+      {:noreply, publish_position_fix(stopped, :stop)}
+    else
+      {:noreply, state}
+    end
+  end
+
   defp resume_chase_after_delay(%MobState{chase_target: target} = state, true, now)
        when target != nil do
     at = state.walk_delay_until + 1

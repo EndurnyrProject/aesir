@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.AiRuntimeTest do
   alias Aesir.ZoneServer.Unit.Inventory.Persistence, as: InventoryPersistence
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Movement
+  alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
@@ -103,6 +104,31 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.AiRuntimeTest do
     assert {stopped.homunculus.x, stopped.homunculus.y} == {3, 2}
     assert stopped.homunculus.movement_state == :standing
     assert stopped.homunculus_runtime.movement_timer_ref == nil
+  end
+
+  test "a forced stop leaves the owner's walking Homunculus on its cell, keeping its target" do
+    walking = active_session() |> MovementHandler.move_to({6, 2})
+    moving = %{walking | homunculus: %{walking.homunculus | target: {:mob, 5}}}
+
+    assert {:noreply, ^moving} =
+             PlayerSession.handle_cast({:homunculus, {:force_stop, 701}}, moving)
+
+    {:noreply, stopped} = PlayerSession.handle_cast({:homunculus, {:force_stop, 700}}, moving)
+
+    assert {stopped.homunculus.x, stopped.homunculus.y} == {2, 2}
+    assert stopped.homunculus.movement_state == :standing
+    assert stopped.homunculus.target == {:mob, 5}
+    assert stopped.homunculus_runtime.movement_timer_ref == nil
+  end
+
+  test "a forced stop re-publishes a standing Homunculus without ending its attack" do
+    attacking = %{homunculus() | action_state: :attacking, target: {:mob, 5}}
+    session = active_session(homunculus: attacking)
+
+    assert {:noreply, ^session} =
+             PlayerSession.handle_cast({:homunculus, {:force_stop, 700}}, session)
+
+    assert Movement.drain_dirty(@map) == [{:homunculus, 700, 0}]
   end
 
   test "displacement commits only for the exact living Homunculus endpoint" do

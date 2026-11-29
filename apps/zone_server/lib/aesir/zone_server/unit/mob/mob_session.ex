@@ -161,6 +161,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
   @spec walk_delay(pid(), pos_integer()) :: :ok
   def walk_delay(pid, duration), do: GenServer.cast(pid, {:movement, {:walk_delay, duration}})
 
+  @doc "Halts this mob where it stands, walking or not (a status's forced stop)."
+  @spec force_stop_movement(pid()) :: :ok
+  def force_stop_movement(pid), do: GenServer.cast(pid, {:movement, :force_stop})
+
   @doc """
   Locks the mob's AI target onto `target_ref` (a taunt; the lock follows the
   mob's target-change rules), or drops it when `nil`.
@@ -450,6 +454,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
 
   def handle_cast({:movement, {:walk_delay, duration}}, state) do
     MovementHandler.handle_walk_delay(state, duration)
+  end
+
+  def handle_cast({:movement, :force_stop}, state) do
+    MovementHandler.handle_force_stop(state)
   end
 
   def handle_cast({:movement, {:warp, map_name, x, y}}, state) do

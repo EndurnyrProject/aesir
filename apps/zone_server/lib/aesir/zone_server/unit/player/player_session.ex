@@ -311,6 +311,13 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @doc """
+  Halts the player where it stands, walking or not, and fixes its position for
+  itself and nearby clients (a status's forced stop).
+  """
+  @spec force_stop(pid()) :: :ok
+  def force_stop(pid), do: GenServer.cast(pid, {:movement, :force_stop})
+
+  @doc """
   Sends a status update to this player.
   Automatically chooses between ZC_PAR_CHANGE and ZC_LONGPAR_CHANGE based on value size.
   """
@@ -506,6 +513,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
       {:homunculus, {:knockback, gid, expected_x, expected_y, map_name, x, y}}
     )
   end
+
+  @doc "Halts this owner's exact active Homunculus where it stands (a forced stop)."
+  @spec force_stop_homunculus(pid(), pos_integer()) :: :ok
+  def force_stop_homunculus(owner_pid, gid),
+    do: GenServer.cast(owner_pid, {:homunculus, {:force_stop, gid}})
 
   @doc "Requests displacement of this owner's exact active Homunculus endpoint."
   @spec displace_homunculus(
@@ -1334,6 +1346,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
      )}
   end
 
+  def handle_cast({:homunculus, {:force_stop, gid}}, state) do
+    {:noreply, HomunculusMovementHandler.force_stop(state, gid)}
+  end
+
   def handle_cast({:homunculus, command}, state) do
     HomunculusCommandHandler.cast(command, state)
   end
@@ -1437,6 +1453,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @impl true
   def handle_cast({:movement, :force_stop_movement}, state) do
     MovementHandler.handle_force_stop_movement(state)
+  end
+
+  def handle_cast({:movement, :force_stop}, state) do
+    MovementHandler.handle_force_stop(state)
   end
 
   @impl true

@@ -146,6 +146,20 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   end
 
   @doc """
+  Whether `ref` resists an offensive forced stop, which halts a unit where it
+  stands: it is on siege or battleground ground, a knockback-immune monster, a
+  `no_knockback` player or a pre-renewal Basilica caster. A Homunculus resists
+  only on that ground. A unit no longer registered has nothing to stop.
+  """
+  @spec stop_immune?(Unit.Ref.t()) :: boolean()
+  def stop_immune?({unit_type, unit_id} = ref) do
+    case UnitRegistry.get_unit(unit_type, unit_id) do
+      {:ok, {module, state, _pid}} -> blown_immune?(ref, state.map_name, module, state, [])
+      {:error, :not_found} -> false
+    end
+  end
+
+  @doc """
   Requests collision-aware movement toward `{target_x, target_y}`.
 
   Without options the pull moves any unit, a boss included (Spider Web's

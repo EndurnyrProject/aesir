@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.MovementHandler do
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Homunculus.NaturalRegen
   alias Aesir.ZoneServer.Unit.Homunculus.StateCommit
+  alias Aesir.ZoneServer.Unit.Movement
   alias Aesir.ZoneServer.Unit.MovementEngine
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.SessionState
@@ -236,6 +237,30 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.MovementHandler do
   end
 
   def hit_stop(%SessionState{} = session), do: session
+
+  @doc """
+  Halts the exact living Homunculus endpoint where it stands (a status's forced
+  stop), keeping its target. A walking one stops on its cell; a standing one
+  keeps what it is doing and is queued for the observers' next snapshot, so
+  its position is fixed for them too. Anything else leaves the session
+  unchanged.
+  """
+  @spec force_stop(SessionState.t(), pos_integer()) :: SessionState.t()
+  def force_stop(%SessionState{} = session, gid) do
+    with %HomunculusState{world_gid: ^gid} = homunculus <- session.homunculus,
+         true <- HomunculusState.living?(homunculus) do
+      fix_position(session, homunculus)
+    else
+      _other -> session
+    end
+  end
+
+  defp fix_position(session, %HomunculusState{movement_state: :moving}), do: stop(session, false)
+
+  defp fix_position(session, %HomunculusState{} = homunculus) do
+    Movement.mark_dirty(homunculus.map_name, :homunculus, homunculus.world_gid, 0)
+    session
+  end
 
   @doc "Cancels all movement-owned timers and path bookkeeping."
   @spec cancel(SessionState.t()) :: SessionState.t()

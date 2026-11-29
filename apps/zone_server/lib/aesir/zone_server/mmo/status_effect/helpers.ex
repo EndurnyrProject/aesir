@@ -128,6 +128,29 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Helpers do
   def walk_delay(_target, _duration), do: :ok
 
   @doc """
+  Halts a player, mob or Homunculus target where it stands in its own session
+  (a Homunculus in its owner's), fire-and-forget, whether or not it is walking.
+  Callers rule out `Knockback.stop_immune?/1` targets first. Other targets, or
+  one no longer registered, are a no-op.
+  """
+  @spec force_stop_walking(Definition.target()) :: :ok
+  def force_stop_walking({unit_type, unit_id})
+      when unit_type in [:player, :mob, :homunculus] do
+    case UnitRegistry.get_unit(unit_type, unit_id) do
+      {:ok, {_module, _state, pid}} -> request_force_stop(unit_type, unit_id, pid)
+      {:error, :not_found} -> :ok
+    end
+  end
+
+  def force_stop_walking(_target), do: :ok
+
+  defp request_force_stop(:player, _unit_id, pid), do: PlayerSession.force_stop(pid)
+  defp request_force_stop(:mob, _unit_id, pid), do: MobSession.force_stop_movement(pid)
+
+  defp request_force_stop(:homunculus, unit_id, owner_pid),
+    do: PlayerSession.force_stop_homunculus(owner_pid, unit_id)
+
+  @doc """
   Stands a seated player target up in its own session, whatever keeps it
   seated, fire-and-forget. Other targets are a no-op.
   """

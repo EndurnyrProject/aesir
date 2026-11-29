@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatKnockbackTest do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.PlayerStateFixture
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -218,6 +219,10 @@ defmodule Aesir.ZoneServer.Mmo.CombatKnockbackTest do
       assert {:ok, {151, 150}} = Knockback.knockback(:mob, @mob_id, 150, 150, 2)
       assert {:ok, {151, 150}} = Knockback.knockback(:mob, @mob_id, 150, 150, 2, [])
       refute_received {:"$gen_cast", {:movement, {:knockback, _, _, _, _, _}}}
+    end
+
+    test "resists a forced stop" do
+      assert Knockback.stop_immune?({:mob, @mob_id})
     end
 
     test "is moved by a boss source" do
@@ -557,5 +562,51 @@ defmodule Aesir.ZoneServer.Mmo.CombatKnockbackTest do
 
     {from_x, from_y} = @from
     assert {:error, :not_found} = Combat.knockback(:mob, @mob_id, from_x, from_y, 5)
+  end
+
+  describe "stop_immune?/1" do
+    test "a unit on siege or battleground ground resists a forced stop" do
+      stub(UnitRegistry, :get_unit, fn :mob, @mob_id ->
+        {:ok, {MobState, mob_state(151, 150), self()}}
+      end)
+
+      refute Knockback.stop_immune?({:mob, @mob_id})
+
+      for flag <- [:gvg, :gvg_te, :battleground] do
+        :ok = MapFlags.set_runtime(@map_name, flag, true)
+        immune? = Knockback.stop_immune?({:mob, @mob_id})
+        MapFlags.clear_runtime(@map_name, flag)
+        assert immune?, "expected #{flag} ground to resist a forced stop"
+      end
+    end
+
+    test "a knockback-immune mob and a no_knockback player resist a forced stop" do
+      player_id = 3001
+
+      player =
+        PlayerStateFixture.build(%{
+          character_id: player_id,
+          map_name: @map_name,
+          stats: %{modifiers: %{equipment: %{no_knockback: 1}}}
+        })
+
+      stub(UnitRegistry, :get_unit, fn
+        :mob, @mob_id -> {:ok, {MobState, mob_state(151, 150, [:knockback_immune]), self()}}
+        :player, ^player_id -> {:ok, {PlayerState, player, self()}}
+      end)
+
+      assert Knockback.stop_immune?({:mob, @mob_id})
+      assert Knockback.stop_immune?({:player, player_id})
+    end
+
+    test "a homunculus off siege ground does not resist a forced stop" do
+      homunculus = build(:homunculus_state, world_gid: 700, map_name: @map_name, x: 151, y: 150)
+
+      stub(UnitRegistry, :get_unit, fn :homunculus, 700 ->
+        {:ok, {HomunculusState, homunculus, self()}}
+      end)
+
+      refute Knockback.stop_immune?({:homunculus, 700})
+    end
   end
 end

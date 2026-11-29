@@ -749,6 +749,31 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
         game_state: %{movement_state: :moving} = game_state,
         connection_pid: connection_pid
       }) do
+    send_move_stop(game_state, connection_pid)
+  end
+
+  def publish_force_stop_movement(%SessionState{}), do: :ok
+
+  @doc """
+  Halts a living player where it stands (a status's forced stop): a walk in
+  progress ends on its current cell, and the player and nearby clients get its
+  position fixed even when it was standing. The standing state is committed
+  and queued for the observers' next snapshot before the stop is sent. A dead
+  player is left alone.
+  """
+  @spec handle_force_stop(SessionState.t()) :: {:noreply, SessionState.t()}
+  def handle_force_stop(%SessionState{game_state: game_state} = state) do
+    if Unit.living?(game_state) do
+      stopped = StateCommit.commit(state, PlayerState.stop_walking(game_state))
+      Movement.mark_dirty(game_state.map_name, :player, game_state.character_id, 0)
+      send_move_stop(stopped.game_state, state.connection_pid)
+      {:noreply, stopped}
+    else
+      {:noreply, state}
+    end
+  end
+
+  defp send_move_stop(game_state, connection_pid) do
     packet = %MoveStop{
       gid: game_state.character_id,
       x: game_state.x,
@@ -758,8 +783,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
     MessageRouter.send_to(connection_pid, packet)
     broadcast_stop_to_nearby(game_state, packet)
   end
-
-  def publish_force_stop_movement(%SessionState{}), do: :ok
 
   @doc """
   Rejects offensive knockback on current castle ground before displacement
