@@ -94,6 +94,58 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   end
 
   @doc """
+  Asks the unit's own session to push it `distance` cells away from `from`,
+  with `knockback/6`'s direction, collision and immunity rules
+  (`opts[:source_boss?]`), starting from the cell the unit stands on when its
+  session handles the request. Pushes several hits queue therefore land one
+  after the other, each from the previous landing. The request carries the
+  map and `deferred_epoch` the unit had when it was made: the session drops it
+  once the unit warped, teleported within the map or died since.
+
+  Any other unit type (a homunculus) is pushed with `knockback/6` from its
+  indexed cell.
+  """
+  @spec request_blow(
+          atom(),
+          integer(),
+          {integer(), integer()},
+          non_neg_integer(),
+          keyword()
+        ) :: result()
+  def request_blow(unit_type, unit_id, from, distance, opts) when unit_type in [:player, :mob] do
+    with {:ok, {_module, %{map_name: map_name, deferred_epoch: epoch}, pid}} <-
+           displacement_owner(unit_type, unit_id) do
+      GenServer.cast(pid, {:movement, {:blow, {map_name, epoch}, from, distance, opts}})
+    end
+  end
+
+  def request_blow(unit_type, unit_id, {from_x, from_y}, distance, opts),
+    do: knockback(unit_type, unit_id, from_x, from_y, distance, opts)
+
+  @doc """
+  The cell a unit's own session lands it on for a `request_blow/5` push from
+  `position` (`{x, y, map_name}`, read from its live state): `position` itself
+  when the unit resists being blown away.
+  """
+  @spec blow_landing(
+          {:player | :mob, integer()},
+          module(),
+          struct(),
+          {integer(), integer(), String.t()},
+          {integer(), integer()},
+          non_neg_integer(),
+          keyword()
+        ) :: {integer(), integer()}
+  def blow_landing(unit, module, state, {x, y, map_name}, from, distance, opts) do
+    if blown_immune?(unit, map_name, module, state, opts) do
+      {x, y}
+    else
+      {dx, dy} = push_direction({x, y}, from)
+      blow_path(map_name, x, y, dx, dy, distance)
+    end
+  end
+
+  @doc """
   Requests collision-aware movement toward `{target_x, target_y}`.
 
   Without options the pull moves any unit, a boss included (Spider Web's

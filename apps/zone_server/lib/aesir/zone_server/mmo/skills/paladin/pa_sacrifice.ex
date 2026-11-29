@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaSacrifice do
     name: :pa_sacrifice,
     ignore_atk_card: [renewal: true, pre_renewal: false],
     ignore_auto_guard: [renewal: true, pre_renewal: false],
+    ignore_cicada: [renewal: true, pre_renewal: false],
     ignore_flee: true,
     requires: [],
     status: :sc_sacrifice,

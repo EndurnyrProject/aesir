@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmDemonstration do
     unit_range: 1,
     ignore_atk_card: true,
     ignore_auto_guard: true,
+    ignore_cicada: true,
     requires: [],
     display_name: "Demonstration",
     max_level: 5,

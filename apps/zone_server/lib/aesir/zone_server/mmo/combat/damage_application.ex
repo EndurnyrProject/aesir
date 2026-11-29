@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   alias Aesir.ZoneServer.Mmo.Skill
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Devotion
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -305,6 +306,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     {damage, hit_info} =
       case StatusInterpreter.block_hit(:mob, target_id, blocker_hit) do
         {0, :block} -> {0, Map.put(hit_info, :blocked?, true)}
+        {0, {:evaded, blow}} -> {0, evaded(:mob, target_id, blow, hit_info, hit_info)}
         {0, _stopped} -> {0, hit_info}
         {_point, :hit} -> {damage, hit_info}
       end
@@ -863,7 +865,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
   # Status absorb hooks see the hit's source as `hit_info.attacker` (a typed
   # unit ref, or nil when unknown), e.g. Basilica letting only bosses through.
-  # A hit a blocking status stopped is marked `blocked?: true`.
+  # A hit a blocking status stopped is marked `blocked?: true`. A hit the Cicada
+  # step evaded settles at 0 unblocked: a miss that is not active damage and
+  # carries no skill knockback; see evaded/5.
   defp absorb_unit_damage(damage, :skill_unit, _target_id, hit_info, _attacker),
     do: {damage, hit_info}
 
@@ -872,6 +876,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
     case StatusInterpreter.absorb_hit(target_type, target_id, damage, absorb_hit) do
       {absorbed, :block} -> {absorbed, Map.put(hit_info, :blocked?, true)}
+      {0, {:evaded, blow}} -> {0, evaded(target_type, target_id, blow, hit_info, hit_info)}
       {absorbed, _connected_or_miss} -> {absorbed, hit_info}
     end
   end
@@ -885,7 +890,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   # and the right still deals more than 1, a stopped left hand deals 1. A
   # swing left with nothing takes the class of the last hand a blocker
   # classified: a Guard on the left makes it a miss after a Safety Wall on the
-  # right, a Safety Wall on the left a block after a Guard on the right.
+  # right, a Safety Wall on the left a block after a Guard on the right. An
+  # evaded hand counts as unclassified.
   defp absorb_swing(swing, target_type, target_id, hit_info, attacker, rate) do
     absorb_hit = Map.merge(hit_info, %{attacker: absorb_attacker(attacker), swing: make_ref()})
     {right, right_class} = absorb_hand(swing.primary.damage, target_type, target_id, absorb_hit)
@@ -907,10 +913,27 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   end
 
   defp absorb_hand(damage, target_type, target_id, hit)
-       when damage > 0 and target_type != :skill_unit,
-       do: StatusInterpreter.absorb_hit(target_type, target_id, damage, hit)
+       when damage > 0 and target_type != :skill_unit do
+    case StatusInterpreter.absorb_hit(target_type, target_id, damage, hit) do
+      {0, {:evaded, blow}} ->
+        {0, evaded(target_type, target_id, blow, hit, :hit)}
+
+      absorbed ->
+        absorbed
+    end
+  end
 
   defp absorb_hand(damage, _target_type, _target_id, _hit), do: {damage, :hit}
+
+  # The settlement of a hit (or one hand of a swing) the Cicada step evaded,
+  # right after its own stages and before the next hand's, returning `result`:
+  # the block-level procs belong first, then the push a spent Cicada Skin
+  # Sheeding charge owes (`Cicada.blow/4`), queued to the holder's session
+  # ahead of the hit's delivery.
+  defp evaded(target_type, target_id, blow, hit_info, result) do
+    :ok = Cicada.blow(target_type, target_id, blow, hit_info)
+    result
+  end
 
   defp secondary_damage(%HandedAttack{secondary: nil}), do: 0
   defp secondary_damage(%HandedAttack{secondary: secondary}), do: secondary.damage

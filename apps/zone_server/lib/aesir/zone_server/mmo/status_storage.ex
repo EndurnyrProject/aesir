@@ -20,6 +20,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
 
   @type unit_type :: Unit.unit_type()
 
+  # Statuses one `with_claim/4` claim spends several of for one event (the
+  # Cicada block): their stores run inside that claim.
+  @store_claims %{sc_utsusemi: :cicada, sc_bunsinjyutsu: :cicada}
+
   @doc """
   Applies a status change to a unit.
 
@@ -109,7 +113,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
       ) do
     table = table_for(:player_statuses)
     key = {unit_type, unit_id, status_type}
-    store_if_newer_loop(table, key, entry, decide)
+
+    case @store_claims do
+      %{^status_type => name} ->
+        with_claim(unit_type, unit_id, name, fn ->
+          store_if_newer_loop(table, key, entry, decide)
+        end)
+
+      _unclaimed ->
+        store_if_newer_loop(table, key, entry, decide)
+    end
   end
 
   defp store_if_newer_loop(table, key, entry, decide) do
@@ -259,6 +272,49 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
     case :ets.take(table_for(:player_statuses), {unit_type, unit_id, status_type}) do
       [{{^unit_type, ^unit_id, ^status_type}, entry}] -> entry
       [] -> nil
+    end
+  end
+
+  @doc """
+  Runs `claim` while holding the unit's `name` claim, so a claim that spends
+  several of the unit's status rows for one event runs alone among claims of
+  the same name: each row's compare-and-swap is exactly-once, the claim makes
+  the set of rows exactly-once per event.
+
+  Stores (`store_if_newer/4`, so every apply and refresh) of a status listed
+  under `name` in `@store_claims` run inside the same claim, so no apply lands
+  between two spends of one event. Removals stay single-row: a row removed
+  after a spend is the same as one removed after the whole event.
+
+  A claim holder that died without releasing (killed mid-claim) is released by
+  the next claimer. `claim` must not take the same claim again, nor store a
+  status listed under `name`.
+  """
+  @spec with_claim(unit_type(), integer(), atom(), (-> result)) :: result when result: var
+  def with_claim(unit_type, unit_id, name, claim) do
+    table = table_for(:status_counters)
+    key = {unit_type, unit_id, {:claim, name}}
+
+    if :ets.insert_new(table, {key, self()}) do
+      try do
+        claim.()
+      after
+        :ets.delete_object(table, {key, self()})
+      end
+    else
+      release_dead_claim(table, key)
+      :erlang.yield()
+      with_claim(unit_type, unit_id, name, claim)
+    end
+  end
+
+  defp release_dead_claim(table, key) do
+    case :ets.lookup(table, key) do
+      [{^key, holder}] ->
+        unless Process.alive?(holder), do: :ets.delete_object(table, {key, holder})
+
+      [] ->
+        :ok
     end
   end
 

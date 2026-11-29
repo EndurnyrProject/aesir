@@ -81,12 +81,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ParryingTest do
              Parrying.absorb_damage({:player, 3}, %StatusEntry{val1: 1}, hit, %{})
   end
 
-  test "the status is the last blocker of the damage stage, after Guard" do
+  test "the status is the last blocker of the damage stage, after Guard and before the Cicada step" do
     assert :sc_parrying in Registry.statuses_implementing(:absorb_damage)
 
     stages = Interpreter.absorb_stages()
-    assert List.last(stages) == :sc_parrying
-    assert Enum.at(stages, -2) == :sc_autoguard
+    assert Enum.take(stages, -3) == [:sc_parrying, :sc_utsusemi, :sc_bunsinjyutsu]
+    assert Enum.at(stages, -4) == :sc_autoguard
   end
 
   defp weapon_hit(damage, skill_id \\ nil),

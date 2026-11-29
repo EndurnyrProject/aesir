@@ -52,6 +52,7 @@ sc_blessing	ends	ends
 sc_blind	ends	ends
 sc_bloodlust	ends	ends
 sc_boost500	ends	ends
+sc_bunsinjyutsu	ends	ends
 sc_cartboost	survives	survives
 sc_chasewalk	ends	ends
 sc_chasewalk2	ends	ends
@@ -284,6 +285,7 @@ sc_trickdead	ends	ends
 sc_truesight	ends	ends
 sc_twohandquicken	ends	ends
 sc_ultimatecook	ends	absent
+sc_utsusemi	ends	ends
 sc_violentgale	ends	ends
 sc_vitata_500	ends	ends
 sc_vitfood	ends	ends

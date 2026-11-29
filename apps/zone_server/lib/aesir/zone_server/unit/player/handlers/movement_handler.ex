@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapCache
+  alias Aesir.ZoneServer.Mmo.Combat.Knockback, as: CombatKnockback
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItem
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore
   alias Aesir.ZoneServer.Mmo.Skill.Unit, as: SkillUnit
@@ -779,6 +780,52 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
       handle_displacement(%{state | step_action: nil}, expected_x, expected_y, map_name, x, y)
     end
   end
+
+  @doc """
+  Resolves a push asked for with `Knockback.request_blow/5` from the cell the
+  player stands on now and commits it as a knockback. A request made on
+  another map or before the player's last warp or death (its
+  `deferred_epoch`), one arriving while a warp or map load is pending, or one
+  the player resists, leaves the player where it is.
+  """
+  @spec handle_blow(
+          {String.t(), non_neg_integer()},
+          {integer(), integer()},
+          non_neg_integer(),
+          keyword(),
+          SessionState.t()
+        ) :: {:noreply, SessionState.t()}
+  def handle_blow(
+        {map_name, epoch},
+        from,
+        distance,
+        opts,
+        %SessionState{
+          game_state:
+            %PlayerState{map_name: map_name, deferred_epoch: epoch, pending_map_load: nil} =
+              game_state
+        } = state
+      ) do
+    %PlayerState{character_id: id, x: x, y: y} = game_state
+    position = {x, y, map_name}
+    unit = {:player, id}
+
+    case CombatKnockback.blow_landing(
+           unit,
+           PlayerState,
+           game_state,
+           position,
+           from,
+           distance,
+           opts
+         ) do
+      {^x, ^y} -> {:noreply, state}
+      {dst_x, dst_y} -> handle_knockback(x, y, map_name, dst_x, dst_y, state)
+    end
+  end
+
+  def handle_blow(_stamp, _from, _distance, _opts, %SessionState{} = state),
+    do: {:noreply, state}
 
   @doc """
   Commits displacement only when the live session still matches its expected

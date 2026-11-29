@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomknife do
     name: :as_venomknife,
     ignore_atk_card: true,
     ignore_auto_guard: true,
+    ignore_cicada: true,
     display_name: "Throw Venom Knife",
     max_level: 1,
     target_type: :target_enemy,

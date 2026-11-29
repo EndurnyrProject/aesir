@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
 
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.StatusEffect.Applier
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
   alias Aesir.ZoneServer.Mmo.StatusEffect.ContextBuilder
   alias Aesir.ZoneServer.Mmo.StatusEffect.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.MagicRod
@@ -60,6 +61,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
   # classified.
   @stop_as_miss [:sc_kyrie, :sc_autoguard, :sc_parrying]
   @classified_miss [:sc_autoguard]
+  # After the blockers: the Cicada evasion (see `StatusEffect.Cicada`), an engine
+  # step reading these statuses by id rather than an absorb_damage hook.
+  @cicada_stage [:sc_utsusemi, :sc_bunsinjyutsu]
   # After the siege map rate, before delivery (see final_weapon_hit/4).
   @final_weapon_stage [:sc_rejectsword]
 
@@ -692,8 +696,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
   step running even when an earlier one left nothing; then, only for damage left
   above zero, the attacker's Add ATK Damage (weapon hits) or Add MATK Damage
   (magic hits) and the blockers (Kyrie Eleison, Safety Wall, Pneuma, Basilica,
-  Guard, Parrying), stopping at the first that leaves nothing. Storage order
-  never matters.
+  Guard, Parrying), stopping at the first that leaves nothing; last, a hit
+  still dealing damage may be evaded by Cicada Skin Sheeding or Mirror Image
+  (`StatusEffect.Cicada.evade/3`), the caller running the push it owes
+  (`StatusEffect.Cicada.blow/4`). Storage order never matters.
 
   Status ticks and HP costs (`status_tick?: true`) are not attacks and skip both
   stages. Each callback sees the running `damage` in `hit_info`; returning
@@ -707,33 +713,39 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
 
   @doc """
   Like `absorb_damage/4`, also classifying the hit: `:block` when Safety Wall,
-  Pneuma or Basilica stopped it, `:miss` when Guard did, `:hit` otherwise. A
-  hit Kyrie Eleison, Parrying or the common stages reduced to nothing is left
+  Pneuma or Basilica stopped it, `:miss` when Guard did, the
+  `t:Cicada.evasion/0` when the Cicada step evaded it, `:hit` otherwise. A hit
+  Kyrie Eleison, Parrying or the common stages reduced to nothing is left
   unclassified, so it is a miss only by its damage.
   """
   @spec absorb_hit(unit_type(), integer(), integer(), map()) ::
-          {integer(), :hit | :block | :miss}
+          {integer(), :hit | :block | :miss | Cicada.evasion()}
   def absorb_hit(_unit_type, _unit_id, 0, _hit_info), do: {0, :hit}
 
   def absorb_hit(unit_type, unit_id, damage, hit_info) do
     held = Map.new(StatusStorage.get_unit_statuses(unit_type, unit_id), &{&1.type, &1})
     run = &dispatch_absorb(unit_type, unit_id, Map.get(held, &1), &2, hit_info)
+    status_tick? = Map.get(hit_info, :status_tick?, false)
 
-    attack_stages(damage, Map.get(hit_info, :status_tick?, false), run, hit_info)
+    attack_stages(damage, status_tick?, run, {unit_type, unit_id}, hit_info)
   end
 
   @doc """
   Runs only the blocking statuses (Kyrie Eleison, Safety Wall, Pneuma,
-  Basilica, Guard, Parrying) over a single point of damage, for a weapon
-  contact on an infinite-defense target. A Kyrie Eleison barrier loses that
-  one point. Returns the damage left (`0` or `1`) and the `absorb_hit/4`
-  classification.
+  Basilica, Guard, Parrying) and then the Cicada step over a single point of
+  damage, for a weapon contact on an infinite-defense target. A Kyrie Eleison
+  barrier loses that one point. Returns the damage left (`0` or `1`) and the
+  `absorb_hit/4` classification.
   """
-  @spec block_hit(unit_type(), integer(), map()) :: {0 | 1, :hit | :block | :miss}
+  @spec block_hit(unit_type(), integer(), map()) ::
+          {0 | 1, :hit | :block | :miss | Cicada.evasion()}
   def block_hit(unit_type, unit_id, hit_info) do
     held = Map.new(StatusStorage.get_unit_statuses(unit_type, unit_id), &{&1.type, &1})
     run = &dispatch_absorb(unit_type, unit_id, Map.get(held, &1), &2, hit_info)
-    Enum.reduce_while(@block_stage, {1, :hit}, fn id, acc -> block_step(id, acc, run) end)
+
+    @block_stage
+    |> Enum.reduce_while({1, :hit}, fn id, acc -> block_step(id, acc, run) end)
+    |> cicada_step({unit_type, unit_id}, hit_info)
   end
 
   @doc "Intercepts a same-source magic skill hit after ordinary reductions and blockers."
@@ -747,7 +759,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
 
   @doc "Every status id with a damage stage, in stage order."
   @spec absorb_stages() :: [atom()]
-  def absorb_stages, do: @common_stage ++ @block_stage
+  def absorb_stages, do: @common_stage ++ @block_stage ++ @cicada_stage
 
   @doc """
   Runs the holder's final weapon stage (Counter Instinct) over one weapon hit's
@@ -779,9 +791,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
     end
   end
 
-  defp attack_stages(damage, true, _run, _hit_info), do: {damage, :hit}
+  defp attack_stages(damage, true, _run, _unit, _hit_info), do: {damage, :hit}
 
-  defp attack_stages(damage, false, run, hit_info) do
+  defp attack_stages(damage, false, run, unit, hit_info) do
     case Enum.reduce(@common_stage, damage, run) do
       0 ->
         {0, :hit}
@@ -792,6 +804,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
         |> then(
           &Enum.reduce_while(@block_stage, {&1, :hit}, fn id, acc -> block_step(id, acc, run) end)
         )
+        |> cicada_step(unit, hit_info)
+    end
+  end
+
+  defp cicada_step({0, _class} = stopped, _unit, _hit_info), do: stopped
+
+  defp cicada_step({damage, class}, {unit_type, unit_id}, hit_info) do
+    case Cicada.evade(unit_type, unit_id, hit_info) do
+      :pass -> {damage, class}
+      {:evaded, _blow} = evasion -> {0, evasion}
     end
   end
 

@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterror do
     name: :am_acidterror,
     ignore_atk_card: true,
     ignore_auto_guard: true,
+    ignore_cicada: true,
     requires: [],
     display_name: "Acid Terror",
     max_level: 5,

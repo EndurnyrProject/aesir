@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapCache
+  alias Aesir.ZoneServer.Mmo.Combat.Knockback, as: CombatKnockback
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Pathfinding
@@ -313,6 +314,37 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
       handle_displacement(state, expected_x, expected_y, map_name, x, y)
     end
   end
+
+  @doc """
+  Resolves a push asked for with `Knockback.request_blow/5` from the cell the
+  mob stands on now and commits it as a knockback. A request made on another
+  map or before the mob's last teleport or death (its `deferred_epoch`), or
+  one the mob resists, leaves it where it is.
+  """
+  @spec handle_blow(
+          {String.t(), non_neg_integer()},
+          {integer(), integer()},
+          non_neg_integer(),
+          keyword(),
+          MobState.t()
+        ) :: {:noreply, MobState.t()}
+  def handle_blow(
+        {map_name, epoch},
+        from,
+        distance,
+        opts,
+        %MobState{map_name: map_name, deferred_epoch: epoch} = state
+      ) do
+    %MobState{instance_id: id, x: x, y: y} = state
+    position = {x, y, map_name}
+
+    case CombatKnockback.blow_landing({:mob, id}, MobState, state, position, from, distance, opts) do
+      {^x, ^y} -> {:noreply, state}
+      {dst_x, dst_y} -> handle_knockback(x, y, map_name, dst_x, dst_y, state)
+    end
+  end
+
+  def handle_blow(_stamp, _from, _distance, _opts, %MobState{} = state), do: {:noreply, state}
 
   @doc """
   Commits displacement only when the live session still matches its expected cell.
