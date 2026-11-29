@@ -29,6 +29,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Group do
   `Skill.Catalog` (e.g. mob ground skills built without a catalog entry). When
   `nil`, `Skill.Unit.Manager` resolves the handler from `skill_name` via
   `Skill.Catalog.ground_module_for/1`.
+
+  `cast_ended_at` is the cast-end time, read before the placement's layout.
+  `created_at` is read after layout and family cleanup, before the cell
+  checks. The group's timers, including any duration inherited before
+  cleanup, start at this stamp.
   """
 
   use TypedStruct
@@ -60,6 +65,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Group do
     field :center, cell() | nil, default: nil
     field :origin, cell() | nil, default: nil
     field :cells, [cell()], default: []
+    field :cast_ended_at, integer() | nil, default: nil
     field :created_at, integer() | nil, default: nil
     field :next_tick_at, integer() | nil, default: nil
     field :expires_at, integer() | nil, default: nil

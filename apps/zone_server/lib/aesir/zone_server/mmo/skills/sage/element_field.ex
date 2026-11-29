@@ -16,6 +16,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.ElementField do
   @family :sage_element_field
   @layout_radius 3
 
+  @doc "The exclusive family every element field belongs to."
+  @spec family() :: atom()
+  def family, do: @family
+
   @doc "The lifecycle policy shared by every member of the element-field family."
   @spec policy(boolean()) :: LifecyclePolicy.t()
   def policy(inherit_family_duration \\ false) do

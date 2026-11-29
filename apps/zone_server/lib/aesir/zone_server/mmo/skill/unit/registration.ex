@@ -1,14 +1,16 @@
 defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Registration do
   @moduledoc """
   The placement rules applied when a prepared group is registered: the
-  serial reiteration check, per-caster exclusive families, Land Protector,
-  skill metadata and the handler's own scheduling, in that order, before the
-  group is stored.
+  serial reiteration check, per-caster exclusive families, the empty-footprint
+  refusal, skill metadata, Land Protector and the handler's own scheduling, in
+  that order, before the group is stored.
 
   Every function runs inside `Skill.Unit.Manager`.
   """
 
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.Skill.Ground
+  alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.GroupLifecycle
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Handler
@@ -20,10 +22,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Registration do
   @type rng :: (pos_integer() -> non_neg_integer())
 
   @doc "Applies every placement rule to a group and stores it."
-  @spec register(Group.t(), integer(), rng()) :: {:ok, Group.t()} | {:error, term()}
-  def register(%Group{} = group, now, rng) do
+  @spec register(Group.t(), :prepared | {Ground.placement(), integer()}, (-> integer()), rng()) ::
+          {:ok, Group.t()} | {:error, term()}
+  def register(%Group{} = group, placement, clock, rng) do
     with :ok <- ensure_not_reiterated(group),
-         {:ok, group} <- apply_exclusive_family(group, now),
+         group = prepare(group, placement, clock),
+         {:ok, group} <- ensure_cells(group),
          {:ok, group} <- add_venom_dust_metadata(group),
          {:ok, group} <- apply_land_protector(group),
          {:ok, group} <- schedule(group, rng) do
@@ -50,52 +54,92 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Registration do
     end
   end
 
-  # Per-caster family exclusivity: placing a member of an exclusive family
-  # clears the caster's existing member first, and only the caster's - other
-  # casters' fields are untouched. Placing any member over a replaced group
-  # that opted into inherit_family_duration carries that group's *remaining*
-  # duration into the new one, so a recast (or a Land Protector placed over an
-  # element field) never refreshes it.
-  defp apply_exclusive_family(%Group{lifecycle_policy: %{exclusive_family: nil}} = group, _now),
-    do: {:ok, group}
+  defp prepare(group, {placement, sampled_at}, clock) do
+    remaining = apply_exclusive_family(group, sampled_at)
+    Unit.prepare_placement(group, placement, clock.(), remaining || placement.duration)
+  end
 
-  defp apply_exclusive_family(%Group{} = group, now) do
-    case family_groups(group) do
-      [] ->
-        {:ok, group}
-
-      [replaced | _] = groups ->
-        Enum.each(
-          groups,
-          &GroupLifecycle.cleanup_with_reason(&1, :SKILL_UNIT_DESPAWN_REASON_CANCELED)
-        )
-
-        {:ok, inherit_family_duration(group, replaced, now)}
+  # Direct registration supplies the finished footprint and timer base. Sample
+  # the donor independently of that caller-supplied stamp here as well.
+  defp prepare(group, :prepared, clock) do
+    case apply_exclusive_family(group, clock.()) do
+      nil -> group
+      remaining -> %{group | expires_at: group.created_at + remaining}
     end
   end
 
-  defp family_groups(%Group{lifecycle_policy: %{exclusive_family: family}} = group) do
+  # Per-caster family exclusivity, before any cell refusal so an empty
+  # footprint still clears. A :when_held member clears the caster's family
+  # members and companions only when it holds a member, and may inherit the
+  # oldest member's remaining duration. An :always member and a companion
+  # clear them unconditionally and keep their own duration. Other casters'
+  # groups are untouched.
+  defp apply_exclusive_family(%Group{lifecycle_policy: policy} = group, sampled_at) do
+    case clear_family(policy) do
+      nil ->
+        nil
+
+      {family, mode} ->
+        members = caster_groups(group, &(&1.lifecycle_policy.exclusive_family == family))
+
+        if mode == :when_held and members == [] do
+          nil
+        else
+          remaining = family_duration(group, mode, members, sampled_at)
+
+          cancel(
+            members ++ caster_groups(group, &(&1.lifecycle_policy.family_companion == family))
+          )
+
+          remaining
+        end
+    end
+  end
+
+  defp clear_family(%{exclusive_family: nil, family_companion: nil}), do: nil
+  defp clear_family(%{exclusive_family: nil, family_companion: family}), do: {family, :always}
+  defp clear_family(%{exclusive_family: family, family_clear: mode}), do: {family, mode}
+
+  defp caster_groups(%Group{} = group, filter) do
     group.caster_type
     |> Storage.get_groups_by_caster(group.caster_id)
-    |> Enum.filter(
-      &(&1.group_id != group.group_id and &1.lifecycle_policy.exclusive_family == family)
-    )
+    |> Enum.filter(&(&1.group_id != group.group_id and filter.(&1)))
     |> Enum.sort_by(&{&1.created_at, &1.group_id})
   end
 
-  # Keyed on the *replaced* group's policy only: whatever replaces an element
-  # field inherits its remaining duration, including Land Protector. The trio
-  # opt in (a recast never refreshes); Land Protector does not, so placing an
-  # element field over an existing Land Protector still gets a fresh duration.
-  defp inherit_family_duration(
-         %Group{} = group,
-         %Group{lifecycle_policy: %{inherit_family_duration: true}, expires_at: expires_at},
-         now
-       )
-       when expires_at > now,
-       do: %{group | expires_at: expires_at}
+  defp cancel(groups) do
+    Enum.each(
+      groups,
+      &GroupLifecycle.cleanup_with_reason(&1, :SKILL_UNIT_DESPAWN_REASON_CANCELED)
+    )
+  end
 
-  defp inherit_family_duration(%Group{} = group, %Group{}, _now), do: group
+  # A positive-lifetime field can donate its last millisecond or even zero,
+  # unless the trio disabled it at cast end. Land Protector skips that check.
+  defp family_duration(
+         %Group{} = group,
+         :when_held,
+         [%Group{lifecycle_policy: %{inherit_family_duration: true}} = donor | _],
+         sampled_at
+       ) do
+    lifetime = donor.expires_at - donor.created_at
+    remaining = donor.expires_at - sampled_at
+
+    if lifetime > 0 and remaining >= 0 and not disabled_at_cast_end?(group, donor.expires_at),
+      do: remaining
+  end
+
+  defp family_duration(%Group{}, _mode, _members, _sampled_at), do: nil
+
+  defp disabled_at_cast_end?(%Group{lifecycle_policy: %{inherit_family_duration: false}}, _),
+    do: false
+
+  defp disabled_at_cast_end?(%Group{cast_ended_at: cast_ended_at}, expires_at)
+       when is_integer(cast_ended_at),
+       do: expires_at - cast_ended_at <= 0
+
+  defp ensure_cells(%Group{cells: []}), do: {:error, :no_walkable_cells}
+  defp ensure_cells(%Group{} = group), do: {:ok, group}
 
   defp add_venom_dust_metadata(%Group{skill_id: @venom_dust_skill_id} = group),
     do: {:ok, %{group | state: Map.put(group.state, :removed_by_fire_rain, true)}}
@@ -116,8 +160,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Registration do
       true -> drop_protected_cells(group)
     end
   end
-
-  defp drop_protected_cells(%Group{cells: []} = group), do: {:ok, group}
 
   defp drop_protected_cells(%Group{} = group) do
     case Enum.reject(group.cells, fn {x, y} -> Storage.land_protected?(group.map_name, x, y) end) do

@@ -240,6 +240,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaVolcanoTest do
             skill_name: :sa_landprotector,
             cells: [{30, 40}],
             center: {30, 40},
+            created_at: 1_000,
             expires_at: 166_000,
             visibility: :public,
             lifecycle_policy: ElementField.policy()
@@ -299,6 +300,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaVolcanoTest do
       Keyword.merge(
         [
           cells: [{10, 20}],
+          cast_ended_at: 1_000,
           created_at: 1_000,
           expires_at: 61_000,
           visibility: :public,

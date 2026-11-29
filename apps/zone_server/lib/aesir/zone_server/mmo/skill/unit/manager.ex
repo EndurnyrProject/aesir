@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
   require Logger
 
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cells
@@ -64,7 +65,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
 
   @doc false
   @spec register(server(), Group.t()) :: :ok | {:error, term()}
-  def register(server, %Group{} = group), do: GenServer.call(server, {:register, group})
+  def register(server, %Group{} = group) do
+    with {:ok, _placed} <- GenServer.call(server, {:register, group, :prepared}), do: :ok
+  end
+
+  @doc "Clears the caster's family, then stamps and registers its replacement before another unit pass."
+  @spec place_family(Group.t(), Ground.placement(), integer()) ::
+          {:ok, Group.t()} | {:error, term()}
+  def place_family(%Group{} = group, placement, sampled_at),
+    do: GenServer.call(default_server(), {:register, group, {placement, sampled_at}})
 
   @doc "Reveals hidden supported Hunter traps in an inclusive square area."
   @spec reveal_traps(String.t(), integer(), integer(), non_neg_integer()) ::
@@ -362,15 +371,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
   end
 
   @impl true
-  def handle_call({:register, group}, _from, state) do
-    case Registration.register(group, state.clock.(), state.rng) do
+  def handle_call({:register, group, placement}, _from, state) do
+    case Registration.register(group, placement, state.clock, state.rng) do
       {:ok, group} ->
         if Storage.get(group.group_id) do
           FieldSupport.place(group, group.cells)
           Publisher.spawn(group)
         end
 
-        {:reply, :ok, state}
+        {:reply, {:ok, group}, state}
 
       {:error, _reason} = error ->
         {:reply, error, state}
@@ -799,7 +808,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
   @spec tick_interval() :: pos_integer()
   def tick_interval, do: @tick_interval
 
-  @doc false
+  @doc "The monotonic millisecond clock placements are stamped with and the manager reads."
   @spec default_clock() :: integer()
   def default_clock, do: System.monotonic_time(:millisecond)
 

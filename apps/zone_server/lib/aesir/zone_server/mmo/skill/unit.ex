@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
@@ -93,9 +94,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
   `origin` is the caster's cell: it is stamped onto the group before `on_place/1`
   runs (so directional skills read it without calling back into the caster's
   process) and drives the placement's optional path check.
+  The cast-end time is read before `on_place/1` and stored as `cast_ended_at`;
+  family placement samples the donor's remaining duration after layout.
+  `created_at`, the base of the group's timers, is read after any family clear
+  and before the cell checks.
   """
   @spec place_group(Group.t(), {integer(), integer()}) :: {:ok, Group.t()} | {:error, term()}
   def place_group(%Group{} = group, origin) do
+    cast_ended_at = Manager.default_clock()
+
     all_targets =
       group.caster_type == :player and
         group.skill_name in [
@@ -112,11 +119,19 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
           :ht_claymoretrap
         ] and MapFlags.versus?(group.map_name)
 
-    group = %{group | origin: origin, field_all_targets: all_targets}
+    group = %{
+      group
+      | origin: origin,
+        field_all_targets: all_targets,
+        cast_ended_at: cast_ended_at
+    }
 
-    with {:ok, module} <- module_for(group.skill_name) do
-      {:ok, placement} = module.on_place(group)
-      register_placement(group, origin, placement)
+    with {:ok, module} <- module_for(group.skill_name),
+         {:ok, placement} = module.on_place(group),
+         policy = Map.get(placement, :lifecycle_policy, group.lifecycle_policy),
+         {:ok, placed} <- register_placement(%{group | lifecycle_policy: policy}, placement) do
+      maybe_announce(placed, Map.get(placement, :announce, true))
+      {:ok, placed}
     end
   end
 
@@ -238,7 +253,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
 
   # A cell off the map is skipped; so is a cell a unit cannot stand on, except
   # for a song or dance, and a PathCheck cell with no straight line to the
-  # caster.
+  # caster. A footprint left empty still reaches the manager, which clears the
+  # caster's family before refusing it.
   defp accepted_cells(%Group{map_name: map_name} = group, cells, origin, path_check?) do
     case MapCache.get(map_name) do
       {:ok, %{xs: width, ys: height}} ->
@@ -256,41 +272,41 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
   defp standable?(%Group{state: %{performance: _}}, _cell), do: true
   defp standable?(%Group{map_name: map_name}, {x, y}), do: Cell.traversable?(map_name, x, y)
 
-  defp register_placement(%Group{} = group, origin, placement) do
-    case accepted_cells(group, placement.cells, origin, Map.get(placement, :path_check, false)) do
-      [] ->
-        {:error, :no_walkable_cells}
+  defp register_placement(
+         %Group{lifecycle_policy: %{exclusive_family: nil, family_companion: nil}} = group,
+         placement
+       ) do
+    group = prepare_placement(group, placement, Manager.default_clock(), placement.duration)
+    with :ok <- Manager.register(group), do: {:ok, group}
+  end
 
-      cells ->
-        now = System.monotonic_time(:millisecond)
-        initial_delay = Map.get(placement, :initial_delay, placement.interval)
-        state = Map.merge(group.state, placement_state(placement))
+  defp register_placement(group, placement),
+    do: Manager.place_family(group, placement, Manager.default_clock())
 
-        group = %{
-          group
-          | cells: cells,
-            created_at: now,
-            visibility: Map.get(placement, :visibility, :public),
-            state: state,
-            interval: placement.interval,
-            unit_range: Map.get(placement, :unit_range),
-            no_overlap: Map.get(placement, :no_overlap, false),
-            single_pass: Map.get(placement, :single_pass, false),
-            path_check: Map.get(placement, :path_check, false),
-            lifecycle_policy: Map.get(placement, :lifecycle_policy, group.lifecycle_policy),
-            next_tick_at: now + initial_delay,
-            expires_at: now + placement.duration
-        }
+  @doc "Stamps a placement's timers and filters its candidate cells."
+  @spec prepare_placement(Group.t(), Ground.placement(), integer(), non_neg_integer()) ::
+          Group.t()
+  def prepare_placement(%Group{} = group, placement, now, duration) do
+    cells =
+      accepted_cells(group, placement.cells, group.origin, Map.get(placement, :path_check, false))
 
-        case Manager.register(group) do
-          :ok ->
-            maybe_announce(group, Map.get(placement, :announce, true))
-            {:ok, group}
+    initial_delay = Map.get(placement, :initial_delay, placement.interval)
+    state = Map.merge(group.state, placement_state(placement))
 
-          {:error, _reason} = error ->
-            error
-        end
-    end
+    %{
+      group
+      | cells: cells,
+        created_at: now,
+        visibility: Map.get(placement, :visibility, :public),
+        state: state,
+        interval: placement.interval,
+        unit_range: Map.get(placement, :unit_range),
+        no_overlap: Map.get(placement, :no_overlap, false),
+        single_pass: Map.get(placement, :single_pass, false),
+        path_check: Map.get(placement, :path_check, false),
+        next_tick_at: now + initial_delay,
+        expires_at: now + duration
+    }
   end
 
   defp placement_state(%{cell_attrs: cell_attrs, state: state}),
