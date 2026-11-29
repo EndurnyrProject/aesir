@@ -3,7 +3,6 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
 
   import Aesir.ZoneServer.Factory
 
-  alias Aesir.Commons.GameMode
   alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Homunculus
@@ -109,8 +108,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
       assert cast.homunculus.cooldowns[@moon] > System.monotonic_time(:millisecond)
 
       # One calculation floored to an equal split over the rank's divisions.
-      calculated = %{renewal: ratio, pre_renewal: ratio - 1}[GameMode.mode()]
-      damage = div(calculated, divisions) * divisions
+      damage = div(ratio, divisions) * divisions
 
       assert_receive {:"$gen_cast",
                       {:combat, {:apply_damage, ^damage, {:homunculus, @gid}, _metadata}}}
@@ -143,7 +141,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
     assert {:ok, direct_cast} =
              CastingHandler.begin(direct, @moon, 1, {:unit, {:mob, @mob_gid}})
 
-    damage = %{renewal: 220, pre_renewal: 219}[GameMode.mode()]
+    damage = 220
 
     assert_receive {:"$gen_cast",
                     {:combat, {:apply_damage, ^damage, {:homunculus, @gid}, _metadata}}}
@@ -225,7 +223,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
       assert {:ok, cast} =
                CastingHandler.begin(session, @sbr44, rank, {:unit, {:mob, @mob_gid}})
 
-      expected_damage = 40_000 * rank - %{renewal: 0, pre_renewal: 1}[GameMode.mode()]
+      expected_damage = 40_000 * rank
 
       assert_receive {:"$gen_cast",
                       {:combat, {:apply_damage, ^expected_damage, {:homunculus, @gid}, _metadata}}}
@@ -353,7 +351,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
     assert {:ok, cast} =
              CastingHandler.begin(session, @sbr44, 1, {:unit, {:mob, @mob_gid}})
 
-    damage = %{renewal: 40_000, pre_renewal: 39_999}[GameMode.mode()]
+    damage = 40_000
 
     assert_receive {:"$gen_cast",
                     {:combat, {:apply_damage, ^damage, {:homunculus, @gid}, _metadata}}}
@@ -390,7 +388,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
              CastingHandler.begin(session, @sbr44, 3, {:unit, {:mob, @mob_gid}})
 
     assert_receive :delivered_before_reset
-    damage = %{renewal: 120_000, pre_renewal: 119_999}[GameMode.mode()]
+    damage = 120_000
 
     assert_receive {:"$gen_cast",
                     {:combat, {:apply_damage, ^damage, {:homunculus, @gid}, _metadata}}}

@@ -465,6 +465,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
          cooldown: mode_value(List.duplicate(1_000, 10), []),
          after_cast_delay: mode_value([], List.duplicate(2_000, 10)),
          duration: mode_value(List.duplicate(4_500, 10), List.duplicate(5_000, 10)),
+         duration2: mode_value(List.duplicate(4_500, 10), List.duplicate(5_000, 10)),
          require_weapon: [:katar],
          requires: []
        ), :active},
@@ -480,6 +481,9 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
          splash_radius: 1,
          damage_splash: true,
          allow_when_hidden: true,
+         target_trap: true,
+         no_trap_primary: true,
+         duration2: List.duplicate(1_000, 5),
          sp_cost: List.duplicate(3, 5),
          require_weapon: [:katar],
          requires: []
@@ -495,7 +499,8 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
          element: :poison,
          status: :sc_encpoison,
          sp_cost: List.duplicate(20, 10),
-         duration: Enum.map(1..10, &(30_000 + 15_000 * (&1 - 1)))
+         duration: Enum.map(1..10, &(30_000 + 15_000 * (&1 - 1))),
+         duration2: Enum.to_list(10_000..100_000//10_000)
        ), :active},
       {AsPoisonreact,
        definition(
@@ -518,7 +523,8 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
            55_000,
            60_000,
            60_000
-         ]
+         ],
+         duration2: List.duplicate(60_000, 10)
        ), :active},
       {AsVenomdust,
        definition(
@@ -530,6 +536,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
          range: 2,
          element: :poison,
          duration: mode_value(List.duplicate(18_000, 10), List.duplicate(60_000, 10)),
+         duration2: mode_value(List.duplicate(18_000, 10), List.duplicate(60_000, 10)),
          hit_interval: 1_000,
          unit_duration: Enum.to_list(5_000..50_000//5_000),
          sp_cost: List.duplicate(20, 10),
@@ -550,6 +557,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
          cooldown:
            mode_value(Enum.to_list(11_000..2_000//-1_000), Enum.to_list(7_500..12_000//500)),
          duration: mode_value(List.duplicate(18_000, 10), List.duplicate(60_000, 10)),
+         duration2: mode_value(List.duplicate(18_000, 10), List.duplicate(60_000, 10)),
          item_cost: mode_value([], [%{id: 716, amount: 1}]),
          requires: [],
          ignore_atk_card: true,
@@ -577,6 +585,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
          range: 9,
          sp_cost: mode_value([35], [15]),
          duration: mode_value([18_000], [60_000]),
+         duration2: mode_value([18_000], [60_000]),
          require_ammo: [:dagger],
          ammo_qty: [1],
          quest_skill: true,
