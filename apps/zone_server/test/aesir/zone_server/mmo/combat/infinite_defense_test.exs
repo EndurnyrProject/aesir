@@ -162,6 +162,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.InfiniteDefenseTest do
                )
     end
 
+    test "the card-skipping entries make the same contact as an ordinary hit" do
+      opts = [element: :holy, skip_crit: true]
+
+      for defender <- [target([:ignore_melee]), emperium()],
+          entry <- [
+            &DamageCalculator.calculate_damage_ignoring_target_cards/3,
+            &DamageCalculator.calculate_damage_ignoring_attacker_cards/3
+          ] do
+        assert entry.(strong(), defender, opts) ==
+                 DamageCalculator.calculate_damage(strong(), defender, opts)
+      end
+    end
+
     test "Triple Attack keeps its hit count; classic requires exactly 100 DEF" do
       opts = [skill_id: 263, skill_ratio: 300, skip_crit: true]
 

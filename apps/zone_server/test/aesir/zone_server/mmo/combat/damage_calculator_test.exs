@@ -2954,6 +2954,56 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
     end
   end
 
+  describe "ignoring target cards" do
+    setup do
+      CombatTestHelper.stub_element_coefficient(fn _, _, _, _ -> 1.0 end)
+      stub(SizeModifiers, :get_modifier, fn _, _, _ -> 100 end)
+      stub(ModifierCalculator, :get_battle_modifiers, fn _, _ -> %{} end)
+
+      plain = build(:player_combatant, unit_id: 1002, vit: 0, agi: 0, base_level: 0)
+
+      %{
+        plain: plain,
+        carded: %{plain | equip_modifiers: %{{:subrace, :human} => 20}},
+        opts: [skip_crit: true, skill_id: 544]
+      }
+    end
+
+    test "a player attacker skips the target's race card, every other step unchanged", ctx do
+      attacker = put_in(player_with_weapon(100).combat_stats.max_weapon_damage, true)
+
+      {:ok, %{damage: plain}} = DamageCalculator.calculate_damage(attacker, ctx.plain, ctx.opts)
+      {:ok, %{damage: carded}} = DamageCalculator.calculate_damage(attacker, ctx.carded, ctx.opts)
+
+      assert {:ok, %{damage: ^plain}} =
+               DamageCalculator.calculate_damage_ignoring_target_cards(
+                 attacker,
+                 ctx.carded,
+                 ctx.opts
+               )
+
+      # Renewal: a level 4 weapon's maximum is 100 + 20; the card cuts the weapon
+      # component to 96; the soft DEF floor of 1 comes off both. Classic: 100, a
+      # zero VIT DEF draw, then the card on the whole hit.
+      assert {plain, carded} == mode_value({119, 95}, {100, 80})
+    end
+
+    test "a mob attacker keeps the target's race card", ctx do
+      mob = build(:mob_combatant, unit_id: 2002, race: :human)
+      mob = %{mob | combat_stats: %{mob.combat_stats | atk: 0, atk_min: 100, atk_max: 100}}
+
+      {:ok, %{damage: plain}} = DamageCalculator.calculate_damage(mob, ctx.plain, ctx.opts)
+      {:ok, %{damage: carded}} = DamageCalculator.calculate_damage(mob, ctx.carded, ctx.opts)
+
+      assert {:ok, %{damage: ^carded}} =
+               DamageCalculator.calculate_damage_ignoring_target_cards(mob, ctx.carded, ctx.opts)
+
+      # The card takes a rounded-down 20% off the whole hit after DEF: renewal 99
+      # loses 19, classic 100 loses 20.
+      assert {plain, carded} == mode_value({99, 80}, {100, 80})
+    end
+  end
+
   defp mode_value(renewal, classic),
     do: if(GameMode.mode() == :renewal, do: renewal, else: classic)
 

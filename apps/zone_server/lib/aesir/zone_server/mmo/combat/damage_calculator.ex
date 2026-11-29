@@ -199,6 +199,20 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   end
 
   @doc """
+  Calculates physical damage while omitting the target's cards for a player attacker.
+
+  A player attacker's weapon components skip the target's card reductions; any
+  other attacker keeps them, as does every other channel of the pipeline. The
+  result stops at the calculator: GvG reductions, final modifiers, absorb and
+  reflect stay with the caller.
+  """
+  @spec calculate_damage_ignoring_target_cards(combatant(), combatant(), keyword()) ::
+          {:ok, damage_result()} | {:error, atom()}
+  def calculate_damage_ignoring_target_cards(attacker, defender, opts) do
+    calculate_damage_with(attacker, defender, opts, :ignore_target_cards, :normal)
+  end
+
+  @doc """
   Calculates physical skill damage while omitting the defender's status DEF.
 
   This restricted entry point preserves equipment DEF and the rest of the
@@ -1427,7 +1441,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
           else: trunc(apply_size_modifier(100, attacker, defender, opts))
         ),
       attacker_cards: attacker_cards(attacker, defender, opts, attack_path, attacker_modifiers),
-      defender_cards: defender_cards(defender, attacker, opts, elements),
+      defender_cards:
+        if(attack_path == :ignore_target_cards,
+          do: nil,
+          else: defender_cards(defender, attacker, opts, elements)
+        ),
       defense: defense,
       defense_mode:
         if(defense_mode in [:simple, :ignore, :soft_only], do: defense_mode, else: :normal),
@@ -1612,7 +1630,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   # A landed weapon hit on an infinite-defense target skips the whole recipe:
   # each hand deals 1. Only the Emperium's right hand takes the attribute step;
   # its left hand would only when the right dealt nothing before that step.
-  defp plant_contact(attacker, defender, opts, :primary) do
+  defp plant_contact(_attacker, defender, opts, :secondary),
+    do:
+      {:ok, %{damage: 1, is_critical: critical_decision(opts), plant: plant_kind(defender, opts)}}
+
+  defp plant_contact(attacker, defender, opts, _attack_path) do
     damage =
       if emperium?(defender) do
         modifiers = attacker_status_modifiers(attacker)
@@ -1631,10 +1653,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     {:ok,
      %{damage: damage, is_critical: critical_decision(opts), plant: plant_kind(defender, opts)}}
   end
-
-  defp plant_contact(_attacker, defender, opts, :secondary),
-    do:
-      {:ok, %{damage: 1, is_critical: critical_decision(opts), plant: plant_kind(defender, opts)}}
 
   defp emperium?(defender), do: Map.get(defender, :monster_id) == @emperium_mob_id
 
