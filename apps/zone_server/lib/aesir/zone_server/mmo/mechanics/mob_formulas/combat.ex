@@ -338,7 +338,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas.Combat do
     value =
       base + value(entries, :sc_incallstatus, :val1) + fixed(entries, :sc_battleorder, 5) +
         value(entries, :sc_gd_leadership, :val1) + fixed(entries, :sc_loud, 4) +
-        fixed(entries, :sc_truesight, 5)
+        fixed(entries, :sc_truesight, 5) + value(entries, :sc_nen, :val1)
 
     blessing(value, entries)
   end
@@ -363,7 +363,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas.Combat do
       base + value(entries, :sc_incallstatus, :val1) + value(entries, :sc_change, :val3) +
         fixed(entries, :sc_battleorder, 5) + fixed(entries, :sc_truesight, 5)
 
-    value = blessing(value, entries)
+    value = blessing(value, entries) + value(entries, :sc_nen, :val1)
     value - div(value * value(entries, :sc_striphelm, :val2), 100)
   end
 
