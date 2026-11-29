@@ -591,7 +591,8 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
          quest_skill: true,
          quest_owner_job: :assassin,
          ignore_atk_card: true,
-         ignore_auto_guard: true
+         ignore_auto_guard: true,
+         ignore_cicada: true
        ), :active}
     ]
   end
