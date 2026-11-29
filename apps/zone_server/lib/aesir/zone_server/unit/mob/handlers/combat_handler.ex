@@ -97,6 +97,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
 
     case status do
       :alive ->
+        DamageApplication.notify_survival(metadata)
         updated_mob = HitSkillEvents.run(updated_mob, damage, attacker_ref, metadata, now())
         AttackedEvent.schedule(updated_mob, damage, attacker_ref, metadata)
         {:noreply, updated_mob |> maybe_hit_stop(metadata) |> StateCommit.commit()}
@@ -133,15 +134,14 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   def handle_coma(source, metadata, state) do
     hp_damage = max(state.hp - 1, 0)
     coma = coma_metadata(metadata)
+    state = if state.sp == 1, do: state, else: StateCommit.commit(%{state | sp: 1})
 
-    {:noreply, state} =
-      if hp_damage > 0,
-        do: handle_apply_damage(hp_damage, source, coma, state),
-        else: notify_coma(source, coma, state)
-
-    if state.sp == 1,
-      do: {:noreply, state},
-      else: {:noreply, StateCommit.commit(%{state | sp: 1})}
+    if hp_damage > 0 do
+      handle_apply_damage(hp_damage, source, coma, state)
+    else
+      {:noreply, stopped} = notify_coma(source, coma, state)
+      if stopped == state, do: {:noreply, state}, else: {:noreply, StateCommit.commit(stopped)}
+    end
   end
 
   # A coma hit keeps what the mob's statuses and its attacked event need from
@@ -159,7 +159,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
         :blocked?,
         :magic_rod_miss?,
         :connected?,
-        :reflected
+        :reflected,
+        :notify_on_survive
       ])
       |> Map.put(:coma?, true)
 
@@ -188,6 +189,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
       })
     )
 
+    DamageApplication.notify_survival(metadata)
     AttackedEvent.schedule(state, 0, typed_attacker(source), metadata)
     {:noreply, maybe_hit_stop(state, metadata)}
   end

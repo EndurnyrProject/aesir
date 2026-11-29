@@ -77,6 +77,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
             do: {:noreply, session},
             else: commit_damage(session, homunculus, updated)
 
+        DamageApplication.notify_survival(metadata)
         {:noreply, maybe_hit_stop(session, metadata)}
 
       {:error, :stale_target} ->
@@ -335,6 +336,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
 
   defp take_damage(session, homunculus, 0, hit_info, attacker) do
     notify_statuses(homunculus, 0, homunculus.hp, hit_info, attacker)
+    DamageApplication.notify_survival(hit_info)
     {:noreply, maybe_hit_stop(session, hit_info)}
   end
 
@@ -346,6 +348,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
       die(session)
     else
       {:noreply, session} = commit_damage(session, homunculus, %{homunculus | hp: new_hp})
+      DamageApplication.notify_survival(hit_info)
       {:noreply, maybe_hit_stop(session, hit_info)}
     end
   end

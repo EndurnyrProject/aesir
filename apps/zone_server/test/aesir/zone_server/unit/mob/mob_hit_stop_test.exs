@@ -57,6 +57,20 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobHitStopTest do
     assert hit_mob.movement_state == :standing
   end
 
+  test "a coma hit on a mob already at 1 HP publishes the stopped walk" do
+    walking = %{walking_mob() | hp: 1, sp: 50}
+    :ok = UnitRegistry.register_unit(:mob, walking.instance_id, MobState, walking, self())
+
+    {:noreply, hit_mob} =
+      MobSession.handle_cast(
+        {:combat, {:apply_coma, nil, %{walk_delay?: true, coma?: true}}},
+        walking
+      )
+
+    assert {hit_mob.sp, hit_mob.movement_state} == {1, :standing}
+    assert {:ok, {MobState, ^hit_mob, _pid}} = UnitRegistry.get_unit(:mob, walking.instance_id)
+  end
+
   test "a hit that carries no walk delay leaves the walk alone" do
     {:noreply, hit_mob} = hit(walking_mob(), %{})
 

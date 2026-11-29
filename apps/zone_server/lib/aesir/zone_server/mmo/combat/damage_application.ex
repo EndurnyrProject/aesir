@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
+  alias Aesir.ZoneServer.Mmo.Skill
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Devotion
@@ -492,6 +493,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   # exactly as if the attack path dispatched them last.
   defp dispatch_swing_procs(delivery, hit_info, damage),
     do: EquipProcDispatch.dispatch_delivered(delivery, hit_info, damage)
+
+  @doc """
+  Sends a settled hit's survival notice (`:notify_on_survive`, attached by the
+  attack path) to the attacker's session. The target's own damage handler
+  calls it only once the hit left the target alive, at the point its
+  additional effects belong; the attacker's session applies them itself.
+  """
+  @spec notify_survival(map()) :: :ok
+  def notify_survival(%{notify_on_survive: {pid, module, payload}}),
+    do: Skill.notify(pid, module, payload)
+
+  def notify_survival(_metadata), do: :ok
 
   @doc """
   Applies damage to a living unit's session.
@@ -1419,7 +1432,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   end
 
   defp homunculus_coma(target_id, hit_info, attacker) do
-    metadata = Map.take(hit_info, [:damage_broken, :walk_delay?, :hit_damage])
+    metadata = Map.take(hit_info, [:damage_broken, :walk_delay?, :hit_damage, :notify_on_survive])
     {:homunculus, {:apply_coma, target_id, typed_attacker(attacker), metadata}}
   end
 

@@ -136,6 +136,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     if new_hp == 0 do
       handle_death(normalize_attacker(attacker_id), state)
     else
+      DamageApplication.notify_survival(metadata)
       dispatch_when_hit(state, attacker_id, metadata)
       {:noreply, state |> maybe_interrupt_cast(metadata, damage) |> maybe_hit_stop(metadata)}
     end
@@ -157,6 +158,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
       })
     )
 
+    DamageApplication.notify_survival(metadata)
     dispatch_when_hit(state, attacker_id, metadata)
     {:noreply, state |> maybe_interrupt_cast(metadata, 0) |> maybe_hit_stop(metadata)}
   end
@@ -263,6 +265,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
         else: state
 
     state = if current_sp(state) == 1, do: state, else: put_sp(state, 1)
+    DamageApplication.notify_survival(metadata)
     dispatch_when_hit(state, source, metadata)
     {:noreply, state}
   end

@@ -190,6 +190,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       already validated; map, life, and enemy-relation checks still run
       (default `false`)
     - `:report_hit` - when `true`, returns the `t:hit_report/0` (default `false`)
+    - `:notify_on_survive` - a `{pid, module, payload}` notice for a connected
+      hit (`hit?`): once the hit settled and left the target alive, the
+      target's own damage handler sends it to `pid` (the attacker's session),
+      which runs `module.deferred(payload, attacker)`; the notice reads the
+      target's actual outcome rather than its pre-hit snapshot, and a skill
+      unit, which holds no statuses, never sends it (default none)
     - `:ignore_flee` - when `true`, skips the hit/flee roll while retaining
       validation, damage preparation, and delivery, so the strike
       always connects (e.g. Occult Impaction, Asura Strike) (default `false`)
@@ -583,7 +589,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         fled: Keyword.get(opts, :fled, false),
         target_state: target_state,
         delivery: Keyword.get(opts, :delivery, :direct),
-        dmg_type: Keyword.get(opts, :dmg_type, :physical)
+        dmg_type: Keyword.get(opts, :dmg_type, :physical),
+        notify_on_survive: Keyword.get(opts, :notify_on_survive)
       }
 
       {hit, coma?} =
@@ -1884,7 +1891,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
               coma?: coma?,
               target_state: Map.get(hit_opts, :target_state),
               delivery: Map.get(hit_opts, :delivery, :direct),
-              dmg_type: Map.get(hit_opts, :dmg_type, :physical)
+              dmg_type: Map.get(hit_opts, :dmg_type, :physical),
+              notify_on_survive: Map.get(hit_opts, :notify_on_survive)
             }
           )
 
@@ -2021,7 +2029,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         target_pid,
         target.unit_id,
         damage,
-        hit_info,
+        put_survival_rider(hit_info, hit_metadata, damage, immediate?),
         source
       )
 
@@ -2050,6 +2058,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     EquipProcDispatch.dispatch_delivered(delivery, hit_info, damage)
     connected_hit(damage, hit_info, divisions, immediate?)
   end
+
+  defp put_survival_rider(
+         hit_info,
+         %{notify_on_survive: {_pid, _module, _payload} = notice},
+         damage,
+         immediate?
+       ) do
+    if DamageShared.hit_class(hit_info, damage, immediate?) == :hit,
+      do: Map.put(hit_info, :notify_on_survive, notice),
+      else: hit_info
+  end
+
+  defp put_survival_rider(hit_info, _hit_metadata, _damage, _immediate?), do: hit_info
 
   defp flag_type(:physical), do: :weapon
   defp flag_type(:misc), do: :misc

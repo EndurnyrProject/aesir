@@ -85,6 +85,20 @@ defmodule Aesir.ZoneServer.Mmo.Skill do
     Process.send_after(self(), {:skill, {:deferred, module, payload}}, delay_ms)
   end
 
+  @doc """
+  Hands a deferred skill effect to another unit's session.
+
+  Sends `{:skill, {:deferred, module, payload}}` to `pid` without waiting, so a
+  session that is gone drops it and the sender never blocks or crashes. The
+  receiving session invokes `module.deferred(payload, caster_state)`, which
+  must re-check whatever token the payload carries.
+  """
+  @spec notify(pid(), module(), term()) :: :ok
+  def notify(pid, module, payload) do
+    send(pid, {:skill, {:deferred, module, payload}})
+    :ok
+  end
+
   defmacro __using__(opts) do
     quote bind_quoted: [opts: opts] do
       @before_compile Aesir.ZoneServer.Mmo.Skill
