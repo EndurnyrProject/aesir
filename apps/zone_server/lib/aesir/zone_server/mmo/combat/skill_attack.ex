@@ -899,6 +899,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       :base_atk_rate,
       :weight_atk,
       :ignore_size,
+      :refine_atk,
       :base_damage,
       :fixed_damage,
       :element,
@@ -1094,6 +1095,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       A siege refusal of a target ineligible at cast end stays an error
     - `:delivery` - how the hit reached the target (default `:direct`, see
       `execute_skill_attack/3`)
+    - `:same_map` - refuse the hit with `{:error, :different_map}` when the
+      target snapshot it would strike, or the target's placement, is not on the
+      caster's map, and with `{:error, :target_not_found}` when the target is no
+      longer placed on any map (a warp detached it) (default `false`: a trap
+      fires wherever its owner stands)
     - `:fix_damage` - deal it as `battle_fix_damage` does (default `false`): the
       base is dealt as is, without the misc card, skill-rate and element steps; it
       stops no walking target and runs no additional or counter effects, so it
@@ -1108,8 +1114,23 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   @spec execute_misc_attack(struct(), integer() | Ref.t(), keyword()) ::
           :ok | {:ok, hit_report()} | {:error, atom()}
   def execute_misc_attack(caster_state, target_id, opts) do
-    execute_misc_attack_with(caster_state, target_id, opts, &Targeting.validate_enemy/2)
+    authorize_target =
+      if Keyword.get(opts, :same_map, false),
+        do: &validate_enemy_on_map/2,
+        else: &Targeting.validate_enemy/2
+
+    execute_misc_attack_with(caster_state, target_id, opts, authorize_target)
   end
+
+  defp validate_enemy_on_map(%{map_name: map} = attacker, %{map_name: map} = target) do
+    case TargetResolver.resolve_target_position({target.unit_type, target.unit_id}) do
+      {:ok, _type, {_x, _y, ^map}} -> Targeting.validate_enemy(attacker, target)
+      {:ok, _type, _elsewhere} -> {:error, :different_map}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  defp validate_enemy_on_map(_attacker, _target), do: {:error, :different_map}
 
   @doc """
   Executes one misc hit owned by a supported player field.

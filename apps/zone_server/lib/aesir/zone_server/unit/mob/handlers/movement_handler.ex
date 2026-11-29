@@ -420,9 +420,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
   defp cancel_cast(state), do: CastingHandler.abort_cast(state)
 
   @doc """
-  Commits an authoritative self-relocation, including for boss mobs. It moves
-  the mob even onto the cell it stands on, ending its remove-on-move statuses
-  there too.
+  Commits an authoritative self-relocation, including for boss mobs. The mob
+  drops its pending attack and faces the destination, and it moves even onto
+  the cell it stands on, ending its remove-on-move statuses there too.
   """
   @spec handle_relocation(
           MobState.t(),
@@ -445,6 +445,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
       state =
         state
         |> MobState.stop_movement()
+        |> face_relocation(kind, {x, y})
         |> MobState.update_position(x, y)
 
       Movement.set_position(:mob, state.instance_id, state, map_name)
@@ -456,6 +457,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
       {:noreply, state}
     end
   end
+
+  defp face_relocation(state, :movepos, to),
+    do: %{MobState.stop_attack(state) | dir: Geometry.facing({state.x, state.y}, to)}
+
+  defp face_relocation(state, _kind, _to), do: state
 
   defp process_movement_tick(%{} = state) do
     if MobState.walk_delayed?(state, System.monotonic_time(:millisecond)) do
