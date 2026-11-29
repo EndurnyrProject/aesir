@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DamageStageOrderTest do
   import Aesir.TestEtsSetup
 
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
+  alias Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
@@ -271,6 +272,34 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DamageStageOrderTest do
                is_short: false,
                skill_id: 129
              }) == 0
+    end
+
+    test "Improvised Defense stops a long weapon or misc hit as a miss and passes a short or magic hit" do
+      player(sp: 100, max_sp: 100)
+      apply!(:sc_tatamigaeshi, val1: 5)
+      long_misc = %{dmg_type: :misc, is_short: false, skill_id: 129}
+      long_magic = %{dmg_type: :magic, is_short: false, skill_id: 19}
+
+      assert CombatHooks.absorb_hit(:player, @target, 100, @long_weapon_skill) == {0, :hit}
+      assert CombatHooks.absorb_hit(:player, @target, 100, long_misc) == {0, :hit}
+      assert Interpreter.absorb_damage(:player, @target, 100, @melee) == 100
+      assert Interpreter.absorb_damage(:player, @target, 100, long_magic) == 100
+    end
+
+    test "Kyrie Eleison spends its budget before Improvised Defense, and Guard and Parrying bracket it" do
+      player(sp: 100, max_sp: 100)
+      apply!(:sc_kyrie, val2: 1_000, val3: 5)
+      apply!(:sc_tatamigaeshi, val1: 5)
+
+      assert Interpreter.absorb_damage(:player, @target, 100, @long_weapon_skill) == 0
+
+      assert %{state: %{shield_hp: 900, hits_remaining: 4}} =
+               StatusStorage.get_status(:player, @target, :sc_kyrie)
+
+      stages = Interpreter.absorb_stages()
+      index = &Enum.find_index(stages, fn id -> id == &1 end)
+      assert index.(:sc_autoguard) < index.(:sc_tatamigaeshi)
+      assert index.(:sc_tatamigaeshi) < index.(:sc_parrying)
     end
 
     @tag game_mode: :pre_renewal

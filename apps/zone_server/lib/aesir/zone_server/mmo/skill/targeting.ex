@@ -108,8 +108,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
     122 => :ht_blastmine,
     123 => :ht_claymoretrap,
     229 => :am_demonstration,
-    369 => :pa_gospel
+    369 => :pa_gospel,
+    527 => :nj_tatamigaeshi
   }
+
+  @tatamigaeshi 527
 
   @doc """
   Validates that `target` is a living enemy of `attacker` that can be targeted:
@@ -181,12 +184,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   defp siege_rules(attacker, target, :count), do: Rules.validate_counted_target(attacker, target)
 
   @doc """
-  Validates a target selected and delivered by a supported player-owned field.
+  Validates a target selected and delivered by a supported field.
 
   The source group must identify the actual player caster, map, and one of the
-  finite Quagmire, Demonstration, or Hunter trap skills. Those fields may reach
-  normally protected player-side targets when placed on a versus map; other
-  placements retain ordinary enemy targeting. The field's concrete
+  finite Quagmire, Demonstration, Hunter trap, or Improvised Defense skills; a
+  monster's Improvised Defense is accepted from its actual monster caster. The
+  player fields other than Improvised Defense may reach normally protected
+  player-side targets when placed on a versus map; other placements retain
+  ordinary enemy targeting. The field's concrete
   skill identity is always checked by siege objective rules.
   """
   @spec validate_field_target(Group.t(), map(), map()) :: :ok | {:error, atom()}
@@ -846,6 +851,19 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
       _mismatch -> {:error, :invalid_field_source}
     end
   end
+
+  defp validate_field_source(
+         %Group{
+           caster_type: :mob,
+           caster_id: caster_id,
+           map_name: map_name,
+           skill_id: @tatamigaeshi,
+           skill_name: :nj_tatamigaeshi
+         },
+         %{unit_type: :mob, unit_id: caster_id, map_name: map_name}
+       )
+       when is_binary(map_name),
+       do: :ok
 
   defp validate_field_source(%Group{}, _attacker), do: {:error, :invalid_field_source}
 
