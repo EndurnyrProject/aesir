@@ -51,8 +51,9 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
 
   @doc """
   Validates a siege hit. On active siege ground, a standalone Emperium needs
-  guild membership but not Guild Approval. Castle objectives also require a
-  live siege objective and an eligible attacking guild.
+  guild membership but not Guild Approval; elsewhere it is an enemy of every
+  attacker. Castle objectives also require a live siege objective and an
+  eligible attacking guild.
 
   An unresolved attacker at damage settlement is represented by an empty map.
   """
@@ -150,19 +151,27 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
 
   defp validate_guild_relation(_attacker, _target), do: :ok
 
-  # A standalone Emperium has no castle state; a castle Emperium returns it.
+  # A castle Emperium returns its castle state and is a target only in its
+  # live siege. A standalone one has none: on active GvG ground it needs a
+  # guild, elsewhere it is anyone's enemy.
   defp emperium_relation(attacker, target) do
-    with :ok <- ensure_active(target.map_name) do
-      emperium_relation(CastleDb.by_map(target.map_name), target, attacker)
+    case CastleDb.by_map(target.map_name) do
+      :error ->
+        standalone_relation(active?(target.map_name), guild_id_of(attacker))
+
+      {:ok, castle} ->
+        with :ok <- ensure_active(target.map_name),
+             do: castle_relation(castle, target, attacker)
     end
   end
 
-  defp emperium_relation(:error, _target, attacker) do
-    guild_id = guild_id_of(attacker)
+  defp standalone_relation(true, guild_id) do
     with :ok <- ensure_guild(guild_id), do: {:ok, nil, guild_id}
   end
 
-  defp emperium_relation({:ok, castle}, target, attacker) do
+  defp standalone_relation(false, guild_id), do: {:ok, nil, guild_id}
+
+  defp castle_relation(castle, target, attacker) do
     castle_state = CastleStore.get(castle.id)
 
     with :ok <- ensure_live_emperium(castle_state, target.unit_id),

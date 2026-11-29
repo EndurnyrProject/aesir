@@ -340,21 +340,47 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
 
   @doc "Whether a non-damaging cast is silently refused by the Emperium at cast end."
   @spec castend_immune?(Ref.t(), term(), Definition.t()) :: boolean()
-  def castend_immune?(caster, {:unit, target_id}, %Definition{} = definition) do
-    if Definition.cast_type(definition) == :no_damage do
-      case TargetResolver.resolve(target_id) do
-        {:ok, _pid, %MobState{instance_id: id, mob_id: @emperium}, :mob} ->
-          caster != {:mob, id} and not definition.target_emperium
+  def castend_immune?(caster, target, %Definition{} = definition),
+    do:
+      Definition.cast_type(definition) == :no_damage and
+        emperium_refuses?(caster, target, definition)
 
-        _other ->
-          false
-      end
+  @doc """
+  How a damaging cast aimed at the Emperium ends at cast end, before the skill
+  strikes anything around it. A caster the Emperium is no enemy of (no guild
+  on GvG ground, the castle's guild or an ally, a castle out of its siege)
+  gets that relation refusal;
+  any other gets `:skill_not_allowed` unless the skill may target the
+  Emperium. Guild Approval stays a check of each hit.
+  """
+  @spec castend_emperium_refusal(map(), term(), Definition.t()) :: :ok | {:error, atom()}
+  def castend_emperium_refusal(caster, target, %Definition{} = definition) do
+    with :damage <- Definition.cast_type(definition),
+         false <- definition.target_emperium,
+         {:ok, emperium} <- emperium_target(target),
+         :ok <- validate_counted_enemy(caster, emperium) do
+      {:error, :skill_not_allowed}
     else
-      false
+      {:error, reason} -> {:error, reason}
+      _not_refused -> :ok
     end
   end
 
-  def castend_immune?(_caster, _target, _definition), do: false
+  defp emperium_refuses?(caster, target, definition) do
+    case emperium_target(target) do
+      {:ok, %MobState{instance_id: id}} -> caster != {:mob, id} and not definition.target_emperium
+      :error -> false
+    end
+  end
+
+  defp emperium_target({:unit, target_id}) do
+    case TargetResolver.resolve(target_id) do
+      {:ok, _pid, %MobState{mob_id: @emperium} = emperium, :mob} -> {:ok, emperium}
+      _other -> :error
+    end
+  end
+
+  defp emperium_target(_target), do: :error
 
   @doc """
   Whether an attack-type skill completing on a trap fails: a used trap fails

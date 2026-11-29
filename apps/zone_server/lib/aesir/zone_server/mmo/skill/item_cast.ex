@@ -257,23 +257,23 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemCast do
     with {:ok, definition} <- fetch_item_definition(skill_id, level),
          :ok <- CastConditions.check_placement(caster, definition, target),
          {:ok, module} <- validate_item_cast(caster, target, level, definition) do
-      cond do
-        CastConditions.dead_target_skip?(definition, target) ->
-          {:ok, pace_item_cast(caster, module, skill_id, definition, level, now)}
-          |> retain_menu_requirements(false)
-
-        CastConditions.walk_path_blocked?(definition, caster, target) ->
-          {:error, :projectile_blocked}
-
-        true ->
-          run_item_effect(module, caster, target, level, definition, now)
+      if CastConditions.dead_target_skip?(definition, target) do
+        {:ok, pace_item_cast(caster, module, skill_id, definition, level, now)}
+        |> retain_menu_requirements(false)
+      else
+        run_item_effect(module, caster, target, level, definition, now)
       end
     end
   end
 
   defp run_item_effect(module, caster, target, level, definition, now) do
-    caster = pace_item_cast(caster, module, definition.id, definition, level, now)
+    with :ok <- CastConditions.castend_refusal(definition, caster, target) do
+      caster = pace_item_cast(caster, module, definition.id, definition, level, now)
+      run_paced_item_effect(module, caster, target, level, definition)
+    end
+  end
 
+  defp run_paced_item_effect(module, caster, target, level, definition) do
     case CastExecution.run_unconditional(module, caster, target, level, definition, :item, false) do
       {:ok, caster} ->
         retain_menu_requirements({:ok, caster}, false)

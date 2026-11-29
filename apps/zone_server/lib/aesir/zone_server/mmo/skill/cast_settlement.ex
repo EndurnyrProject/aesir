@@ -36,8 +36,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastSettlement do
 
   @doc """
   Pays the primary requirement and runs the behavior, then settles its
-  outcome. The walk-path check and the dead-target early return run on the
-  paid caster, before the behavior, as the reference orders them.
+  outcome. The cast-end refusals (`CastConditions.castend_refusal/3`) and the
+  dead-target early return run on the paid caster, before the behavior, as
+  the reference orders them; a refusal settles unpaid when the Emperium is no
+  enemy of the caster.
   """
   @spec complete_resolved_cast(
           Active.caster(),
@@ -78,29 +80,18 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastSettlement do
       player?: is_struct(unpaid, PlayerState)
     }
 
-    cond do
-      # The reference path-searches the cast line for every damage cast before
-      # its implementation, ahead of its dead-target early return.
-      CastConditions.walk_path_blocked?(definition, game_state, target) ->
-        settle_refusal(:projectile_blocked, context)
+    case CastConditions.castend_refusal(definition, game_state, target) do
+      {:error, reason} ->
+        settle_refusal(reason, context)
 
-      CastConditions.dead_target_skip?(definition, target) ->
-        {:skipped, settle_skipped(context), :target_dead}
-
-      true ->
-        result =
-          CastExecution.run_cast(
-            module,
-            game_state,
-            target,
-            level,
-            definition,
-            origin,
-            input,
-            adapter
-          )
-
-        resolve_effect(result, context)
+      :ok ->
+        if CastConditions.dead_target_skip?(definition, target) do
+          {:skipped, settle_skipped(context), :target_dead}
+        else
+          module
+          |> CastExecution.run_cast(game_state, target, level, definition, origin, input, adapter)
+          |> resolve_effect(context)
+        end
     end
   end
 
