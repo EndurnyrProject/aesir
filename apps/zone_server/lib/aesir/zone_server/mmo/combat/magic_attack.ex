@@ -810,7 +810,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   Returns the refs whose settled damage from this lane summed above 0, in
   strike order: a reflected hit counts what the caster took under the caster's
   ref, and a strike its target no longer accepted counts 0. A target that
-  cannot be resolved strikes nothing and returns `[]`.
+  cannot be resolved strikes nothing and returns `{:error, :target_not_found}`;
+  one no longer on the caster's map returns `{:error, :different_map}`, so a
+  caller can tell an aim that failed from a lane that dealt nothing.
 
   ## Options
     - `:length`, `:width` (half-width) and `:offset` (default `0`) - the lane,
@@ -822,16 +824,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     - `:skill_id`, `:skill_level`, `:skill_ratio`, `:element`,
       `:hit_divisions` and `:additional_effect` - as `execute_magic_splash/4`
   """
-  @spec execute_magic_line_attack(struct(), integer() | Ref.t(), keyword()) :: [Ref.t()]
+  @spec execute_magic_line_attack(struct(), integer() | Ref.t(), keyword()) ::
+          [Ref.t()] | {:error, :target_not_found | :different_map}
   def execute_magic_line_attack(caster_state, target, opts) do
     attacker = caster_state.__struct__.to_combatant(caster_state)
+
+    map_name = attacker.map_name
 
     lane =
       [length: Keyword.fetch!(opts, :length), width: Keyword.fetch!(opts, :width)] ++
         Keyword.take(opts, [:offset, :target_skill_units, :hits_ice_wall])
 
     case TargetResolver.resolve_target_position(target) do
-      {:ok, target_type, {tx, ty, _map_name}} ->
+      {:ok, target_type, {tx, ty, ^map_name}} ->
         opts = Keyword.put(opts, :delivery, {:area, lane_primary(target_type, target)})
 
         {hits, results} =
@@ -847,8 +852,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         |> Enum.uniq()
         |> Enum.filter(&(Map.fetch!(results, &1).settled > 0))
 
-      {:error, _reason} ->
-        []
+      {:ok, _target_type, _elsewhere} ->
+        {:error, :different_map}
+
+      {:error, _reason} = error ->
+        error
     end
   end
 
@@ -1122,7 +1130,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     }
   end
 
-  defp broadcast_magic_miss(attacker, target, skill_id, skill_level) do
+  @doc """
+  Shows a skill's magic missing `target`: a zero-damage, single-division skill
+  hit sent to the players around the target.
+  """
+  @spec broadcast_magic_miss(Combatant.t(), Combatant.t(), integer(), pos_integer()) :: :ok
+  def broadcast_magic_miss(attacker, target, skill_id, skill_level) do
     packet =
       PacketFactory.build_splash_damage_packet(
         attacker.unit_id,

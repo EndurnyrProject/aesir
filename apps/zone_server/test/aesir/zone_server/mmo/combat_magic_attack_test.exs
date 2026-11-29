@@ -1891,6 +1891,33 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
              |> Enum.sort() == [{:player, @caster_id}, {:player, 3001}]
     end
 
+    test "a missing target or one on another map is refused, not an empty lane" do
+      caster = build_player(@caster_id, 150, %{}, %{})
+      bystander = build_player(3001, 151, %{}, %{})
+      warped = %{build_player(3003, 153, %{}, %{}) | map_name: "elsewhere"}
+
+      for unit <- [caster, bystander, warped] do
+        :ok = UnitRegistry.register_player(unit, self())
+        :ok = SpatialIndex.add_unit(:player, unit.character_id, unit.x, unit.y, unit.map_name)
+      end
+
+      stub(Targeting, :validate_enemy, fn _attacker, _target -> :ok end)
+      stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+      stub(PlayerSession, :apply_damage, fn _pid, _damage, _source, _metadata -> :ok end)
+
+      stub(MagicDamageCalculator, :calculate_magic_damage, fn _attacker, _target, _opts ->
+        {:ok, %{damage: 10, is_critical: false}}
+      end)
+
+      lane = [skill_id: 17, skill_level: 1, length: 5, width: 1]
+
+      assert MagicAttack.execute_magic_line_attack(caster, {:player, 3003}, lane) ==
+               {:error, :different_map}
+
+      assert MagicAttack.execute_magic_line_attack(caster, {:player, 3009}, lane) ==
+               {:error, :target_not_found}
+    end
+
     test "a reflection the caster's Magic Rod absorbs does not count" do
       test_pid = self()
       reflector_pid = spawn_link(fn -> relay_gen_casts(test_pid) end)

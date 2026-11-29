@@ -139,7 +139,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat do
   See `Aesir.ZoneServer.Mmo.Combat.MagicAttack.execute_magic_line_attack/3`.
   """
   @spec execute_magic_line_attack(struct(), integer() | {atom(), integer()}, keyword()) ::
-          [{atom(), integer()}]
+          [{atom(), integer()}] | {:error, :target_not_found | :different_map}
   defdelegate execute_magic_line_attack(caster_state, target, opts), to: MagicAttack
 
   @doc """
