@@ -28,7 +28,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
   (last value, or `Skill.Catalog.sp_cost_at/2`-style extrapolation for
   `sp_cost`; an empty Aesir list, meaning the field was never declared,
   extends as `0`). One finding is produced per field whose sequences
-  differ, never per level.
+  differ, never per level. HP cost rates are compared as signed values: a
+  negative rate uses max HP, and a positive rate uses current HP.
   """
 
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items

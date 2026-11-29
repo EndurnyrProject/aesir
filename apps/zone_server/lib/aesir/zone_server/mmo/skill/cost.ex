@@ -50,6 +50,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Cost do
   @type resource_error ::
           :insufficient_hp | :insufficient_sp | :insufficient_spirit_spheres | :invalid_cost
 
+  @doc "Resolves costs, adding a percentage of current HP for positive rates or max HP for negative rates."
   @spec from_definition(PlayerState.t(), Definition.t(), pos_integer(), sp: non_neg_integer()) ::
           t()
   def from_definition(game_state, definition, level, opts \\ []) do
@@ -248,11 +249,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Cost do
     end
   end
 
-  # The rate is a share of current HP (definitions only carry non-negative
-  # rates; a max-HP share would be the negative form).
   defp hp_rate_cost(game_state, definition, level) do
     case Enum.at(definition.hp_cost_rate, level - 1, 0) do
       0 -> 0
+      rate when rate < 0 -> div(game_state.stats.derived_stats.max_hp * -rate, 100)
       rate -> div(game_state.stats.current_state.hp * rate, 100)
     end
   end

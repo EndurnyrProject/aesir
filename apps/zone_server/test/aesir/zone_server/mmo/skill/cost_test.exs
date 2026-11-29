@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CostTest do
   import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.Mmo.Skill.Cost
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -208,6 +209,28 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CostTest do
 
     assert %Cost{hp: 20} = cost
     assert {:error, :insufficient_hp} = Cost.validate(game_state, cost)
+  end
+
+  describe "signed hp rate" do
+    test "charges a truncated share of max HP only if it leaves the caster alive" do
+      definition =
+        Definition.build!(
+          [id: 1, name: :signed_hp, display_name: "Signed HP", max_level: 1, hp_cost_rate: [-5]],
+          __MODULE__
+        )
+
+      at_limit = game_state(50, 40, 0, 1000)
+      cost = Cost.from_definition(at_limit, definition, 1)
+      assert %Cost{hp: 50} = cost
+      assert {:error, :insufficient_hp} = Cost.prepare(at_limit, cost)
+
+      above_limit = game_state(51, 40, 0, 1000)
+      cost = Cost.from_definition(above_limit, definition, 1)
+      assert {:ok, commitment} = Cost.prepare(above_limit, cost)
+      assert Cost.apply_commitment(above_limit, commitment).stats.current_state.hp == 1
+
+      assert %Cost{hp: 99} = Cost.from_definition(game_state(100, 40, 0, 1999), definition, 1)
+    end
   end
 
   describe "prepare_clamped/2" do
