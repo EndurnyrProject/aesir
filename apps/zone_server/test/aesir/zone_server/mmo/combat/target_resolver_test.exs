@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.TargetResolverTest do
   import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
+  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -61,6 +62,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.TargetResolverTest do
     stub(UnitRegistry, :get_unit, fn :mob, 2001 -> {:error, :not_found} end)
 
     assert {:error, :not_found} = TargetResolver.resolve(:mob, 2001)
+  end
+
+  test "a mob whose session exited while still registered is not a live target" do
+    snapshot = build(:mob_state, instance_id: 2001)
+    {pid, monitor} = spawn_monitor(fn -> :ok end)
+    assert_receive {:DOWN, ^monitor, :process, ^pid, _reason}
+
+    stub(UnitRegistry, :get_unit, fn :mob, 2001 -> {:ok, {MobState, snapshot, pid}} end)
+
+    assert {:error, :not_found} = TargetResolver.resolve(:mob, 2001)
+    assert {:error, :not_found} = TargetResolver.resolve({:mob, 2001})
   end
 
   describe "pets" do

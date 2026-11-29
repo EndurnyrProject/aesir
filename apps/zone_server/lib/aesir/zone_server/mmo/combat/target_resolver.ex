@@ -70,7 +70,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.TargetResolver do
   Resolves a target to its live unit state.
 
   Typed references are exact and collision-safe. A bare target ID never probes
-  the Homunculus registry.
+  the Homunculus registry. A mob or Homunculus still registered to a session
+  that has exited (a stopped or crashed mob session keeps its registry entry)
+  does not resolve.
   """
   @spec resolve(target()) :: resolved() | {:error, atom()}
   def resolve({:pet, _unit_id}), do: {:error, :invalid_target}
@@ -157,7 +159,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.TargetResolver do
   defp get_registered_unit_state(unit_type, target_id) do
     case UnitRegistry.get_unit(unit_type, target_id) do
       {:ok, {_module, state, pid}} when is_pid(pid) ->
-        {:ok, pid, current_position(state, unit_type, target_id), unit_type}
+        live_unit_state(pid, state, unit_type, target_id)
 
       {:error, :not_found} ->
         Logger.debug("#{unit_type} #{target_id} not found in registry")
@@ -166,6 +168,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.TargetResolver do
       {:ok, {_module, _state, nil}} ->
         Logger.debug("#{unit_type} #{target_id} found but has no pid")
         {:error, :target_no_pid}
+    end
+  end
+
+  defp live_unit_state(pid, state, unit_type, target_id) do
+    if Process.alive?(pid) do
+      {:ok, pid, current_position(state, unit_type, target_id), unit_type}
+    else
+      Logger.debug("#{unit_type} #{target_id} is registered to an exited session")
+      {:error, :not_found}
     end
   end
 

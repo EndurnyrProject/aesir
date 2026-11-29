@@ -2116,8 +2116,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   # destination, leave the old cell's ground units (the same footprint
   # included), end the statuses a move ends (the same cell included), move,
   # run the cell's ground units (the same cell included), land, then run the
-  # directive's steps in order. A landing warp drops every step. The cast's
-  # vitals are saved once, after the steps.
+  # directive's steps in order. A landing warp drops every step unless the
+  # directive keeps them: then it relocates the lander at once and the steps
+  # run at the destination. An in-place directive only runs its steps. The
+  # cast's vitals are saved once, after the steps.
   defp drain_forced_movement(%{game_state: game_state} = state, skill_id) do
     case PlayerState.take_pending_forced_movement(game_state) do
       {nil, clean_game_state} ->
@@ -2128,7 +2130,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
 
         # A raise or exit in the tail still keeps the cast's spend.
         try do
-          movepos(state, directive, skill_id)
+          if directive.in_place,
+            do: run_movement_steps(state, directive.then, skill_id),
+            else: movepos(state, directive, skill_id)
         catch
           kind, reason ->
             persist_vitals(state, [])
@@ -2139,6 +2143,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
 
   defp movepos(%{game_state: from} = state, %ForcedMovement{x: x, y: y} = directive, skill_id) do
     %ForcedMovement{map_name: map_name, checkpath: checkpath, then: steps} = directive
+    %ForcedMovement{run_steps_after_warp: run_steps_after_warp?} = directive
     same_cell? = {from.x, from.y} == {x, y}
 
     stopped = %{
@@ -2162,6 +2167,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
           landed = %{landed | game_state: block_asura_after_snap(landed.game_state, skill_id)}
           run_movement_steps(landed, steps, skill_id)
 
+        {:warped, warped} when run_steps_after_warp? ->
+          warped
+          |> StatusManager.refresh_after_warp(map_name)
+          |> run_movement_steps(steps, skill_id)
+
         {:warped, warped} ->
           if directive.fail_on_warp,
             do:
@@ -2172,7 +2182,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
         {:stale, stale} ->
           persist_vitals(stale)
       end,
-      owner: :cast
+      owner: :cast,
+      warp: if(run_steps_after_warp?, do: :now, else: :queue)
     )
   end
 

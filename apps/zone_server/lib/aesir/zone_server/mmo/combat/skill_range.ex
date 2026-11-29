@@ -11,8 +11,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillRange do
   The rules, in order:
 
   1. A trap skill is always short (classic Fire Pillar is a trap too).
-  2. A monster's Arrow Shower and Bomb are short. Renewal Brandish Spear is long
-     for every caster, and Spiral Pierce for every caster but a player.
+  2. A monster's Arrow Shower and Bomb are short, and Shadow Slash is short for
+     every caster. Renewal Brandish Spear is long for every caster, and Spiral
+     Pierce for every caster but a player.
   3. A monster, pet or homunculus is short within 3 cells (Chebyshev) of its
      target and long beyond.
   4. Any other caster is short when the skill's server range is below 4 cells
@@ -33,6 +34,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillRange do
   @monster_short_skills [47, 229]
   @brandish_spear 57
   @spiral_pierce 397
+  @shadow_slash 530
   @distance_units [:mob, :pet, :homunculus]
   @max_server_range 14
   @non_player_self_range 9
@@ -57,7 +59,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillRange do
 
   defp override(attacker, skill_id) do
     cond do
-      trap_skill?(skill_id) -> :short
+      always_short?(skill_id) -> :short
       attacker.unit_type == :mob and skill_id in @monster_short_skills -> :short
       skill_id == @brandish_spear and GameMode.mode() == :renewal -> :long
       skill_id == @spiral_pierce and attacker.unit_type != :player -> :long
@@ -100,6 +102,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillRange do
     |> abs()
     |> min(@max_server_range)
   end
+
+  defp always_short?(skill_id), do: skill_id == @shadow_slash or trap_skill?(skill_id)
 
   defp trap_skill?(skill_id) do
     case Catalog.by_id(skill_id) do

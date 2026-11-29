@@ -399,6 +399,79 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       assert StatusStorage.has_status?(:player, id, :sc_hiding)
     end
 
+    test "a landing warp that keeps the steps relocates the lander first, then runs them",
+         %{id: id} do
+      warp =
+        struct!(Warp,
+          id: "landing_warp",
+          map: "prontera",
+          to_map: "izlude",
+          x: 148,
+          y: 152,
+          to_x: 150,
+          to_y: 190,
+          trigger_on_hidden: true
+        )
+
+      stub(Warps, :for_map, fn
+        "prontera" -> {:ok, [warp]}
+        _map -> :error
+      end)
+
+      :ok = StatusStorage.apply_status(:player, id, :sc_hiding)
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        run_steps_after_warp: true,
+        then: [{:end_status, :sc_hiding}, {:call, MoveposProbe, self()}]
+      }
+
+      assert %{game_state: moved} = run_movepos(movepos_state(id), directive)
+
+      assert moved.map_name == "izlude"
+      assert moved.zeny == 7
+      assert_received {:movement_step, {150, 190}, false, %{skill_id: 264}}
+      refute_received {:"$gen_cast", {:movement, {:warp, _map, _x, _y}}}
+    end
+
+    test "an in-place directive skips the move; ending Hiding touches the cell before the later steps",
+         %{id: id} do
+      warp =
+        struct!(Warp,
+          id: "in_place_warp",
+          map: "prontera",
+          to_map: "izlude",
+          x: 148,
+          y: 152,
+          to_x: 150,
+          to_y: 190,
+          trigger_on_hidden: true
+        )
+
+      stub(Warps, :for_map, fn
+        "prontera" -> {:ok, [warp]}
+        _map -> :error
+      end)
+
+      :ok = StatusStorage.apply_status(:player, id, :sc_hiding)
+
+      directive = %ForcedMovement{
+        map_name: "prontera",
+        x: 148,
+        y: 152,
+        in_place: true,
+        then: [{:end_status, :sc_hiding}, {:call, MoveposProbe, self()}]
+      }
+
+      assert %{game_state: stepped} = run_movepos(movepos_state(id, x: 148, y: 152), directive)
+
+      assert stepped.map_name == "izlude"
+      assert_received {:movement_step, {150, 190}, false, %{skill_id: 264}}
+      refute_received {:"$gen_cast", {:movement, {:warp, _map, _x, _y}}}
+    end
+
     test "a movepos with a call step saves the vitals once, after the steps", %{id: id} do
       test_pid = self()
 

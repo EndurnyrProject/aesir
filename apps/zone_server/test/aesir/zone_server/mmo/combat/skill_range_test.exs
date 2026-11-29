@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillRangeTest do
   @gravitation 484
   @spiral_pierce 397
   @frost_nova 88
+  @shadow_slash 530
 
   describe "classify/4 for a player" do
     test "a skill is short below 4 cells of its database range and long from 4" do
@@ -115,6 +116,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillRangeTest do
   end
 
   describe "classify/4 overrides" do
+    test "Shadow Slash is short for a player at its full range and a monster beyond 3 cells" do
+      player = unit(:player, {100, 100})
+      mob = unit(:mob, {100, 100})
+
+      assert SkillRange.classify(player, unit(:mob, {110, 100}), @shadow_slash, 5) == :short
+      assert SkillRange.classify(mob, unit(:player, {108, 100}), @shadow_slash, 5) == :short
+    end
+
     test "Spiral Pierce is long for a non-player at any distance" do
       target = unit(:player, {101, 100})
 

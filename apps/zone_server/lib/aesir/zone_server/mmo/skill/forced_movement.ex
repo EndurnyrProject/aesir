@@ -6,7 +6,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ForcedMovement do
   `checkpath` is false for an unchecked move (`path: :none`), and `then` lists
   the steps the session runs, in order, after the caster lands. A warp fired
   by the landing drops every step and, with `fail_on_warp`, reports the skill
-  as failed to the caster; a warp fired by a later status end drops nothing.
+  as failed to the caster; with `run_steps_after_warp` the warp relocates the
+  caster at once and the steps still run. A warp fired by a later status end
+  drops nothing. An `in_place` directive does not move the caster: the
+  session runs only its steps.
   """
 
   use TypedStruct
@@ -40,6 +43,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ForcedMovement do
     field :checkpath, boolean(), default: true
     field :then, [step()], default: []
     field :fail_on_warp, boolean(), default: false
+    field :run_steps_after_warp, boolean(), default: false
+    field :in_place, boolean(), default: false
   end
 
   @doc """
