@@ -36,6 +36,10 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
   none; the bonus applies only while the player is still on that map.
   `equip_regen_generation` is the `Stats.generation` the equipment regen
   intervals were last advanced under.
+
+  `map_move_hold` is set while `WarpHandler.holding_map_move/2` runs: `:holding`
+  until a warp inside it holds its `MapMove` back, `:pending` after; `nil`
+  otherwise.
   """
 
   use TypedStruct
@@ -162,6 +166,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
     field :regen_timing, Timing.t(), default: %Timing{}
     field :castle_regen_map, String.t()
     field :equip_regen_generation, non_neg_integer()
+    field :map_move_hold, :holding | :pending
   end
 
   @typedoc """

@@ -91,6 +91,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
   @typedoc "A party to a hit known only by identity: a monster attacker or target wears nothing."
   @type party_ref :: %{unit_type: atom(), unit_id: integer()}
 
+  @typedoc "A session message running one of the recipient's when-hit procs."
+  @type proc_message ::
+          {:skill, {:equip_proc, map()}} | {:equipment, {:autobonus_activate, term(), term()}}
+
   @typedoc """
   What an attack path attaches to a hit as `:proc`, so `DamageApplication`
   dispatches its equipment procs once the hit is settled: the two combatants,
@@ -369,10 +373,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
   # The counter stage and on-skill procs read the attacker itself: the
   # reference hands a summon only its master's additional-effect stage down.
   defp dispatch_own_effects(%Combatant{unit_type: :player} = attacker, target, event) do
-    if event.counter_effects? do
-      attacker.equip_autobonuses
-      |> EquipAutobonus.on_attack(counter_flag(event, attacker.unit_id, ref(target)))
-      |> send_autobonuses(attacker)
+    with [_ | _] = messages <- attack_autobonuses(attacker, target, event),
+         {:ok, pid} <- UnitRegistry.get_player_pid(attacker.unit_id) do
+      Enum.each(messages, &GenServer.cast(pid, &1))
     end
 
     if is_integer(event.skill_id) and event.damage > 0 do
@@ -383,6 +386,26 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
   end
 
   defp dispatch_own_effects(_attacker, _target, _event), do: :ok
+
+  @doc """
+  The attack autobonuses one hit's counter stage triggers for a player
+  attacker, rolled now, as the session messages activating them in the
+  attacker's session (`dispatch/3` sends them; a Cicada block hands them to
+  the holder, which sends them after its when-hit autocasts).
+  """
+  @spec attack_autobonuses(Combatant.t() | party_ref(), Combatant.t() | party_ref(), event()) ::
+          [proc_message()]
+  def attack_autobonuses(
+        %Combatant{unit_type: :player} = attacker,
+        target,
+        %{counter_effects?: true} = event
+      ) do
+    attacker.equip_autobonuses
+    |> EquipAutobonus.on_attack(counter_flag(event, attacker.unit_id, ref(target)))
+    |> Enum.map(&autobonus_message(attacker.equip_autobonuses, &1))
+  end
+
+  def attack_autobonuses(_attacker, _target, _event), do: []
 
   # A player's hits wear the player's equipment. A monster summoned by a player
   # lends its master's equipment procs to the summon's hits, so the reference
@@ -436,22 +459,59 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
   weapon hit here. `wearer` is the recipient player (a combatant or its subset).
   """
   @spec when_hit(wearer(), Ref.t() | nil, event()) :: :ok
-  def when_hit(_wearer, nil, _event), do: :ok
-
   def when_hit(wearer, attacker, event) do
-    if event.counter_effects? and not no_damage_skill?(event.skill_id) do
-      attack_flag = counter_flag(event, wearer.unit_id, attacker)
+    messages = when_hit_procs(wearer, attacker, event)
 
-      wearer
-      |> EquipAutocast.when_hit(attacker_id(attacker), attack_flag)
-      |> send_candidates(wearer.unit_id)
-
-      wearer.equip_autobonuses
-      |> EquipAutobonus.when_hit(attack_flag)
-      |> send_autobonuses(wearer)
+    with [_ | _] <- messages, {:ok, pid} <- UnitRegistry.get_player_pid(wearer.unit_id) do
+      Enum.each(messages, &GenServer.cast(pid, &1))
     end
 
     :ok
+  end
+
+  @doc """
+  The recipient's side of one hit (`when_hit/3`) as the session messages that
+  run it, in order: when-hit autocasts, then when-hit autobonuses. A session
+  settling a hit inline (a Cicada block) runs them in place instead.
+  """
+  @spec when_hit_procs(wearer(), Ref.t() | nil, event()) :: [proc_message()]
+  def when_hit_procs(_wearer, nil, _event), do: []
+
+  def when_hit_procs(wearer, attacker, event) do
+    if event.counter_effects? and not no_damage_skill?(event.skill_id) do
+      attack_flag = counter_flag(event, wearer.unit_id, attacker)
+      ref = {:player, wearer.unit_id}
+      candidates = EquipAutocast.when_hit(wearer, attacker_id(attacker), attack_flag)
+      Enum.each(candidates, fn _candidate -> Origin.set_autocast_flag(ref, false) end)
+
+      autobonuses =
+        wearer.equip_autobonuses
+        |> EquipAutobonus.when_hit(attack_flag)
+        |> Enum.map(&autobonus_message(wearer.equip_autobonuses, &1))
+
+      Enum.map(candidates, &{:skill, {:equip_proc, &1}}) ++ autobonuses
+    else
+      []
+    end
+  end
+
+  @doc """
+  The event of a hit the Cicada step evaded (`DamageShared` class `:block`,
+  no damage): its additional-effect stage runs, its counter stage only while
+  the attacker lives.
+  """
+  @spec block_event(map(), boolean()) :: event()
+  def block_event(%{proc: proc}, attacker_alive?) do
+    %{
+      attack_flag: proc.attack_flag,
+      divisions: Map.get(proc, :divisions, 1),
+      hit_class: :block,
+      damage: 0,
+      attack_effects?: true,
+      counter_effects?: attacker_alive?,
+      arrow_attack?: Map.get(proc, :arrow_attack?, false),
+      skill_id: Map.get(proc, :skill_id)
+    }
   end
 
   @doc """
@@ -585,17 +645,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
     :ok
   end
 
-  defp send_autobonuses([], _wearer), do: :ok
-
   defp send_autobonuses(keys, %{unit_id: unit_id, equip_autobonuses: registrations}) do
-    with {:ok, pid} <- UnitRegistry.get_player_pid(unit_id) do
-      Enum.each(keys, fn key ->
-        source_identity = registrations |> Map.fetch!(key) |> Map.fetch!(:source_identity)
-        GenServer.cast(pid, {:equipment, {:autobonus_activate, key, source_identity}})
-      end)
+    with [_ | _] <- keys, {:ok, pid} <- UnitRegistry.get_player_pid(unit_id) do
+      Enum.each(keys, &GenServer.cast(pid, autobonus_message(registrations, &1)))
     end
 
     :ok
+  end
+
+  defp autobonus_message(registrations, key) do
+    source_identity = registrations |> Map.fetch!(key) |> Map.fetch!(:source_identity)
+    {:equipment, {:autobonus_activate, key, source_identity}}
   end
 
   defp no_damage_skill?(skill_id) when is_integer(skill_id),

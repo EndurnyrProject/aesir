@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
   alias Aesir.ZoneServer.Mmo.Combat.HandedAttack
   alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
+  alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill
@@ -30,6 +31,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.Woe.Rules
+  alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
@@ -306,7 +308,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     {damage, hit_info} =
       case StatusInterpreter.block_hit(:mob, target_id, blocker_hit) do
         {0, :block} -> {0, Map.put(hit_info, :blocked?, true)}
-        {0, {:evaded, blow}} -> {0, evaded(:mob, target_id, blow, hit_info, hit_info)}
+        {0, {:evaded, reserved}} -> {0, evaded(:mob, target_id, reserved, hit_info, hit_info)}
         {0, _stopped} -> {0, hit_info}
         {_point, :hit} -> {damage, hit_info}
       end
@@ -875,9 +877,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     absorb_hit = Map.put(hit_info, :attacker, absorb_attacker(attacker))
 
     case StatusInterpreter.absorb_hit(target_type, target_id, damage, absorb_hit) do
-      {absorbed, :block} -> {absorbed, Map.put(hit_info, :blocked?, true)}
-      {0, {:evaded, blow}} -> {0, evaded(target_type, target_id, blow, hit_info, hit_info)}
-      {absorbed, _connected_or_miss} -> {absorbed, hit_info}
+      {absorbed, :block} ->
+        {absorbed, Map.put(hit_info, :blocked?, true)}
+
+      {0, {:evaded, reserved}} ->
+        {0, evaded(target_type, target_id, reserved, hit_info, hit_info)}
+
+      {absorbed, _connected_or_miss} ->
+        {absorbed, hit_info}
     end
   end
 
@@ -915,8 +922,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   defp absorb_hand(damage, target_type, target_id, hit)
        when damage > 0 and target_type != :skill_unit do
     case StatusInterpreter.absorb_hit(target_type, target_id, damage, hit) do
-      {0, {:evaded, blow}} ->
-        {0, evaded(target_type, target_id, blow, hit, :hit)}
+      {0, {:evaded, reserved}} ->
+        {0, evaded(target_type, target_id, reserved, hit, :hit)}
 
       absorbed ->
         absorbed
@@ -927,12 +934,38 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
   # The settlement of a hit (or one hand of a swing) the Cicada step evaded,
   # right after its own stages and before the next hand's, returning `result`:
-  # the block-level procs belong first, then the push a spent Cicada Skin
-  # Sheeding charge owes (`Cicada.blow/4`), queued to the holder's session
-  # ahead of the hit's delivery.
-  defp evaded(target_type, target_id, blow, hit_info, result) do
-    :ok = Cicada.blow(target_type, target_id, blow, hit_info)
+  # the block-level procs of the attacker's side run here, then the block goes
+  # to the holder's session ahead of the hit's delivery (`Cicada.block/5`),
+  # which runs its side of the counter stage, the push and the spend.
+  defp evaded(target_type, target_id, reservation, hit_info, result) do
+    :ok = Cicada.block(target_type, target_id, reservation, hit_info, block_procs(hit_info))
     result
+  end
+
+  # The block's additional-effect stage, then, while the attacker lives, the
+  # attacker's side of its counter stage, which the holder runs: the event and
+  # the attack autobonuses rolled, or nil when the attacker is dead or the hit
+  # carries no proc spec.
+  defp block_procs(%{proc: proc} = hit_info) do
+    alive? = attacker_alive?(proc.attacker)
+    event = EquipProcDispatch.block_event(hit_info, alive?)
+
+    OnHitEffects.after_hit(proc.attacker, proc.target, event,
+      attack_flag: proc.attack_flag,
+      skill_id: Map.get(proc, :skill_id)
+    )
+
+    if alive?,
+      do: {event, EquipProcDispatch.attack_autobonuses(proc.attacker, proc.target, event)}
+  end
+
+  defp block_procs(_hit_info), do: nil
+
+  defp attacker_alive?(%{unit_type: type, unit_id: id}) do
+    case UnitRegistry.get_unit(type, id) do
+      {:ok, {_module, state, _pid}} -> Unit.living?(state)
+      {:error, :not_found} -> false
+    end
   end
 
   defp secondary_damage(%HandedAttack{secondary: nil}), do: 0

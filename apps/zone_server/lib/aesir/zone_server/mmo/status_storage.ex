@@ -20,6 +20,20 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
 
   @type unit_type :: Unit.unit_type()
 
+  @typedoc """
+  The charges of one of a unit's statuses that evaded hits hold and the unit's
+  session has not settled yet: each hit's ticket and the entry generation it
+  holds (nil for an entry not held yet), and, while the session settles a
+  block, the generation it started from and whether that block's own charge
+  holds an entry cast in its place (`1`) or not (`0`).
+  """
+  @type charge_ledger :: %{
+          tickets: %{reference() => pos_integer() | nil},
+          stage: {pos_integer() | nil, 0 | 1} | nil
+        }
+
+  @empty_charge_ledger %{tickets: %{}, stage: nil}
+
   # Statuses one `with_claim/4` claim spends several of for one event (the
   # Cicada block): their stores run inside that claim.
   @store_claims %{sc_utsusemi: :cicada, sc_bunsinjyutsu: :cicada}
@@ -374,7 +388,40 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
     reset_storm_gust_counter(unit_type, unit_id)
     :ets.delete(table_for(:status_counters), {unit_type, unit_id, :last_effect})
     :ets.delete(table_for(:status_counters), {unit_type, unit_id, :endure_tick})
+    :ets.match_delete(table_for(:status_counters), {{unit_type, unit_id, {:charges, :_}}, :_})
     :ok
+  end
+
+  @doc """
+  Runs `fun` over the charge ledger of a unit's `status_type`
+  (`t:charge_ledger/0`, empty when the unit holds none), stores the ledger it
+  returns and returns its result. Callers hold the status's `with_claim/4`
+  claim, which makes each update exactly-once among them.
+  """
+  @spec update_charge_ledger(
+          unit_type(),
+          integer(),
+          atom(),
+          (charge_ledger() -> {result, charge_ledger()})
+        ) :: result
+        when result: term()
+  def update_charge_ledger(unit_type, unit_id, status_type, fun) do
+    table = table_for(:status_counters)
+    key = {unit_type, unit_id, {:charges, status_type}}
+
+    ledger =
+      case :ets.lookup(table, key) do
+        [{^key, ledger}] -> ledger
+        [] -> @empty_charge_ledger
+      end
+
+    {result, updated} = fun.(ledger)
+
+    if updated == @empty_charge_ledger,
+      do: :ets.delete(table, key),
+      else: :ets.insert(table, {key, updated})
+
+    result
   end
 
   @doc """

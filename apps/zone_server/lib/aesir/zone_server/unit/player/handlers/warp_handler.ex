@@ -83,7 +83,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   """
   @spec warp(session_state(), String.t(), non_neg_integer(), non_neg_integer()) ::
           {:ok, session_state()} | {:error, :map_not_found}
-  def warp(%{game_state: game_state, connection_pid: connection_pid} = state, dest_map, x, y) do
+  def warp(%{game_state: game_state} = state, dest_map, x, y) do
     dest_map = normalize_map(dest_map)
     same_map? = dest_map == game_state.map_name
 
@@ -137,7 +137,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
       Basilica.sync_cell_status(state.game_state)
       :ok = PlayerSession.recalculate_stats(self(), false)
 
-      MessageRouter.send_to(connection_pid, %MapMove{map_name: dest_map, x: fx, y: fy})
+      state = send_map_move(state, dest_map, fx, fy)
 
       Logger.debug(
         "Player #{game_state.character_id} warping #{game_state.map_name} -> #{dest_map} (#{fx}, #{fy})"
@@ -145,6 +145,35 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
 
       {:ok, state}
     end
+  end
+
+  defp send_map_move(%{map_move_hold: hold} = state, _map, _x, _y)
+       when hold in [:holding, :pending],
+       do: %{state | map_move_hold: :pending}
+
+  defp send_map_move(%{connection_pid: connection_pid} = state, map, x, y) do
+    MessageRouter.send_to(connection_pid, %MapMove{map_name: map, x: x, y: y})
+    state
+  end
+
+  @doc """
+  Runs `fun` with the `MapMove` of every warp inside it held back, then, if
+  one warped, sends a single `MapMove` for the cell the player stands on when
+  `fun` returns. A warp followed by a push in the same step (a counter
+  Teleport, then the Cicada push) so tells the loading client the pushed cell:
+  it only applies a position correction once it is back on the map.
+  """
+  @spec holding_map_move(SessionState.t(), (SessionState.t() -> SessionState.t())) ::
+          SessionState.t()
+  def holding_map_move(%SessionState{map_move_hold: nil} = state, fun) do
+    state = fun.(%{state | map_move_hold: :holding})
+
+    if state.map_move_hold == :pending do
+      %PlayerState{map_name: map, x: x, y: y} = state.game_state
+      MessageRouter.send_to(state.connection_pid, %MapMove{map_name: map, x: x, y: y})
+    end
+
+    %{state | map_move_hold: nil}
   end
 
   # The guild castle regeneration bonus: granted on landing in a castle the

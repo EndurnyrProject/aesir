@@ -1500,6 +1500,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
+  def handle_cast({:combat, {:cicada_block, block}}, state) do
+    HealthHandler.handle_cicada_block(block, state)
+  end
+
   def handle_cast({:combat, :parry}, state) do
     CombatActionHandler.handle_parry(state)
   end

@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjIssenTest do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skills.Ninja.NjIssen
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobSession
@@ -247,6 +248,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjIssenTest do
 
       {:ok, spent} = strike(caster, mob)
       assert_received {:damage, 0, %{proc_event: %{hit_class: :miss}}}
+      assert_received {:"$gen_cast", {:combat, {:cicada_block, %{reservation: reservation}}}}
+      :ok = Cicada.spend(:mob, mob.instance_id, reservation)
       assert %{val2: 2} = StatusStorage.get_status(:mob, mob.instance_id, :sc_utsusemi)
       assert spent.stats.current_state.hp == 60
 

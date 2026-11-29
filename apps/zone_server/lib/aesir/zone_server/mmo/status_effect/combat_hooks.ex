@@ -700,8 +700,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
   (magic hits) and the blockers (Kyrie Eleison, Safety Wall, Pneuma, Basilica,
   Guard, Parrying), stopping at the first that leaves nothing; last, a hit
   still dealing damage may be evaded by Cicada Skin Sheeding or Mirror Image
-  (`StatusEffect.Cicada.evade/3`), the caller running the push it owes
-  (`StatusEffect.Cicada.blow/4`). Storage order never matters.
+  (`StatusEffect.Cicada.evade/3`), the caller handing the block it reserved
+  to the holder (`StatusEffect.Cicada.block/5`). Storage order never matters.
 
   Status ticks and HP costs (`status_tick?: true`) are not attacks and skip both
   stages. Each callback sees the running `damage` in `hit_info`; returning

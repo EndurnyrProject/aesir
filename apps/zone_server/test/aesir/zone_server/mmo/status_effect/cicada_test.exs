@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
   import Mimic
 
   alias Aesir.TestMob
+  alias Aesir.ZoneServer.CombatTestHelper
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Mmo.Combat.AttackValidator
@@ -16,9 +17,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
   alias Aesir.ZoneServer.Mmo.Combat.HandedAttack
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
+  alias Aesir.ZoneServer.Mmo.MobManagement.PolymorphPool
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
-  alias Aesir.ZoneServer.Mmo.StatusEffect.Removal
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Broadcast
@@ -26,6 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.SpecialEffect
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -55,52 +58,55 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
     apply!(:sc_utsusemi, 5)
 
     assert {0, _hit} = settle(melee())
+    assert %MobState{x: 143, y: 150} = land_pushes(mob)
     assert %StatusEntry{val2: 2, val3: 7} = StatusStorage.get_status(:mob, @holder, :sc_utsusemi)
     assert_received {:effect, {:mob, @holder}, :stormkick4}
-    assert %MobState{x: 143, y: 150} = land_pushes(mob)
   end
 
-  test "the Cicada step spends the charge and leaves the effect and the push to the settlement" do
+  test "the Cicada step reserves the charge and leaves the effect, the push and the spend to the holder" do
     holder()
     apply!(:sc_utsusemi, 5)
 
-    assert {0, {:evaded, 7}} = absorb(melee())
-    assert %StatusEntry{val2: 2} = StatusStorage.get_status(:mob, @holder, :sc_utsusemi)
+    assert {0, {:evaded, %{utsusemi: %StatusEntry{val3: 7}, bunsinjyutsu: nil}}} =
+             absorb(melee())
+
+    assert %StatusEntry{val2: 3} = StatusStorage.get_status(:mob, @holder, :sc_utsusemi)
     refute_received {:effect, _, _}
-    refute_received {:"$gen_cast", {:movement, _}}
+    refute_received {:"$gen_cast", {:combat, _block}}
   end
 
-  test "Utsusemi lv1 ends after one evasion" do
+  test "Utsusemi lv1 ends after one evasion, its reserved charge letting the next hit through" do
     holder()
     apply!(:sc_utsusemi, 1)
 
-    assert {0, {:evaded, 7}} = absorb(melee())
-    refute StatusStorage.has_status?(:mob, @holder, :sc_utsusemi)
+    assert {0, {:evaded, reservation}} = absorb(melee())
     assert {100, :hit} = absorb(melee())
+    assert :ok = Cicada.spend(:mob, @holder, reservation)
+    refute StatusStorage.has_status?(:mob, @holder, :sc_utsusemi)
   end
 
   test "Utsusemi lv1 and Mirror Image lv3 each lose one charge to one hit, with one push" do
-    holder()
+    mob = holder()
     apply!(:sc_utsusemi, 1)
     apply!(:sc_bunsinjyutsu, 3)
 
     assert {0, _hit} = settle(melee())
+    assert %MobState{x: 143, y: 150} = land_pushes(mob)
     refute StatusStorage.has_status?(:mob, @holder, :sc_utsusemi)
     assert %StatusEntry{val2: 1} = StatusStorage.get_status(:mob, @holder, :sc_bunsinjyutsu)
-    assert_received {:"$gen_cast", {:movement, _push}}
-    refute_received {:"$gen_cast", {:movement, _}}
   end
 
   test "Mirror Image alone evades without a push" do
-    holder()
+    mob = holder()
     apply!(:sc_bunsinjyutsu, 1)
 
-    assert {0, {:evaded, nil}} = absorb(melee())
-    refute StatusStorage.has_status?(:mob, @holder, :sc_bunsinjyutsu)
+    assert {0, {:evaded, %{utsusemi: nil, bunsinjyutsu: %StatusEntry{}}}} = absorb(melee())
+    StatusStorage.clear_unit_statuses(:mob, @holder)
     apply!(:sc_bunsinjyutsu, 1)
     assert {0, _hit} = settle(melee())
+    assert %MobState{x: 150, y: 150} = land_pushes(mob)
+    refute StatusStorage.has_status?(:mob, @holder, :sc_bunsinjyutsu)
     refute_received {:effect, _, _}
-    refute_received {:"$gen_cast", {:movement, _}}
   end
 
   test "magic, plain misc and Bull's Eye pass and spend nothing" do
@@ -167,15 +173,15 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
       |> Enum.map(fn _ -> Task.async(fn -> absorb(melee()) end) end)
       |> Task.await_many()
 
-    assert Enum.count(results, &(&1 == {0, {:evaded, 7}})) == 1
+    assert Enum.count(results, &match?({0, {:evaded, _reservation}}, &1)) == 1
     assert Enum.count(results, &(&1 == {100, :hit})) == 19
   end
 
-  test "a hit arriving between another hit's two charge spends waits, so the last charges evade one hit" do
+  test "a hit arriving between another hit's two charge reservations waits, so the last charges evade one hit" do
     holder()
     apply!(:sc_utsusemi, 1)
     apply!(:sc_bunsinjyutsu, 1)
-    pause_after_utsusemi_ends()
+    pause_after_utsusemi_reserved()
 
     first = Task.async(fn -> absorb(melee()) end)
     assert_receive {:spent, first_pid}
@@ -185,14 +191,22 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
 
     results = [Task.await(first), finished(second_early, second)]
 
-    assert Enum.sort(results) == [{0, {:evaded, 7}}, {100, :hit}]
+    assert [
+             {0,
+              {:evaded, %{utsusemi: %StatusEntry{}, bunsinjyutsu: %StatusEntry{}} = reservation}},
+             {100, :hit}
+           ] =
+             Enum.sort(results)
+
+    assert :ok = Cicada.spend(:mob, @holder, reservation)
+    refute StatusStorage.has_status?(:mob, @holder, :sc_utsusemi)
     refute StatusStorage.has_status?(:mob, @holder, :sc_bunsinjyutsu)
   end
 
-  test "a recast arriving between a hit's two charge spends waits, so the hit spends only what was held before" do
+  test "a recast arriving between a hit's two charge reservations waits, so the hit spends only what was held before" do
     holder()
     apply!(:sc_utsusemi, 1)
-    pause_after_utsusemi_ends()
+    pause_after_utsusemi_reserved()
 
     hit = Task.async(fn -> absorb(melee()) end)
     assert_receive {:spent, hit_pid}
@@ -206,8 +220,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
     recast_early = Task.yield(recast, 200)
     send(hit_pid, :resume)
 
-    assert Task.await(hit) == {0, {:evaded, 7}}
+    assert {0, {:evaded, %{utsusemi: %StatusEntry{}, bunsinjyutsu: nil} = reservation}} =
+             Task.await(hit)
+
     assert finished(recast_early, recast) == :ok
+    assert :ok = Cicada.spend(:mob, @holder, reservation)
     assert %StatusEntry{val2: 3} = StatusStorage.get_status(:mob, @holder, :sc_utsusemi)
     assert %StatusEntry{val2: 2} = StatusStorage.get_status(:mob, @holder, :sc_bunsinjyutsu)
   end
@@ -304,8 +321,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
              )
 
     assert %{hit_class: :miss, damage: 0} = stages
-    refute StatusStorage.has_status?(:mob, @holder, :sc_utsusemi)
     assert %MobState{x: 136, y: 150} = land_pushes(mob)
+    refute StatusStorage.has_status?(:mob, @holder, :sc_utsusemi)
   end
 
   test "an infinite-defense holder's evaded contact is pushed once" do
@@ -316,8 +333,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
     assert {%HandedAttack{primary: %{damage: 0}}, _delivery} =
              DamageApplication.apply_weapon_swing(:mob, self(), @holder, swing(), hit, nil)
 
-    assert %StatusEntry{val2: 1} = StatusStorage.get_status(:mob, @holder, :sc_utsusemi)
     assert %MobState{x: 143, y: 150} = land_pushes(mob)
+    assert %StatusEntry{val2: 1} = StatusStorage.get_status(:mob, @holder, :sc_utsusemi)
   end
 
   test "an evaded skill hit reports an unblocked miss" do
@@ -345,16 +362,17 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
                report_hit: true
              )
 
+    land_pushes(mob)
     refute StatusStorage.has_status?(:mob, @holder, :sc_utsusemi)
   end
 
   test "a hit without an equipment-proc spec evades and spends without a push" do
-    holder()
+    mob = holder()
     apply!(:sc_utsusemi, 1)
 
     assert {0, _hit} = settle(Map.delete(melee(), :proc))
+    assert %MobState{x: 150, y: 150} = land_pushes(mob)
     refute StatusStorage.has_status?(:mob, @holder, :sc_utsusemi)
-    refute_received {:"$gen_cast", {:movement, _}}
   end
 
   test "a knockback-immune holder evades without moving" do
@@ -363,6 +381,193 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
 
     assert {0, _hit} = settle(melee())
     assert %MobState{x: 150, y: 150} = land_pushes(mob)
+  end
+
+  describe "block-level procs" do
+    @attacker 5_312
+
+    test "a long block runs the attacker's bAddEff at its arrow rate, never EDP or polymorph" do
+      mob = holder()
+      apply!(:sc_utsusemi, 5)
+      attacker = player_attacker(alive?: true)
+      :ok = StatusStorage.apply_status(:player, @attacker, :sc_edp, val1: 5, val2: 10_000)
+      record_procs()
+
+      assert {0, _hit} = settle(block_hit(attacker, mob, :long))
+
+      assert_received {:applied, :mob, @holder, :sc_stun, params}
+      assert params[:success_rate] == 5.0
+      refute_received {:applied, _type, _id, :sc_dpoison, _params}
+      refute_received {:polymorph, _replacement}
+    end
+
+    test "a short block rolls bAddEff without its arrow rate" do
+      mob = holder()
+      apply!(:sc_utsusemi, 5)
+      attacker = player_attacker(alive?: true)
+      record_procs()
+
+      assert {0, _hit} = settle(block_hit(attacker, mob, :short))
+
+      assert_received {:applied, :mob, @holder, :sc_stun, params}
+      assert params[:success_rate] == 3.0
+    end
+
+    test "a living attacker's autobonus activates from the holder's counter stage, not at the evasion" do
+      mob = holder()
+      apply!(:sc_utsusemi, 5)
+      attacker = player_attacker(alive?: true)
+      record_procs()
+
+      assert {0, _hit} = settle(block_hit(attacker, mob, :short))
+
+      refute_received {:"$gen_cast", {:equipment, _autobonus}}
+
+      assert_received {:"$gen_cast",
+                       {:combat,
+                        {:cicada_block,
+                         %{
+                           attacker: {:player, @attacker},
+                           event: %{hit_class: :block, damage: 0, counter_effects?: true}
+                         } = block}} = request}
+
+      {:noreply, _mob} = MobSession.handle_cast(request, mob)
+
+      assert_received {:"$gen_cast", {:equipment, {:autobonus_activate, {10, 0}, {:host, 1}}}}
+      assert [_bonus] = block.attack_bonuses
+    end
+
+    test "a dead attacker runs the additional stage and no counter stage" do
+      mob = holder()
+      apply!(:sc_utsusemi, 5)
+      attacker = player_attacker(alive?: false)
+      record_procs()
+
+      assert {0, _hit} = settle(block_hit(attacker, mob, :short))
+
+      assert_received {:applied, :mob, @holder, :sc_stun, _params}
+      assert_received {:"$gen_cast", {:combat, {:cicada_block, %{event: nil}}}}
+      refute_received {:"$gen_cast", {:equipment, _autobonus}}
+    end
+  end
+
+  describe "the holder's spend" do
+    test "a recast while a block is outstanding starts fresh: the next hit evades on it and the old block spends none of it" do
+      mob = holder()
+      apply!(:sc_utsusemi, 1)
+      assert {0, _first} = settle(melee())
+
+      apply!(:sc_utsusemi, 1)
+
+      assert {0, _second} = settle(melee())
+      land_pushes(mob)
+      refute StatusStorage.has_status?(:mob, @holder, :sc_utsusemi)
+    end
+
+    test "a counter recast is spent after the stage even when an outside recast replaced the held entry" do
+      holder()
+      apply!(:sc_utsusemi, 1)
+      {0, {:evaded, reservation}} = absorb(melee())
+      apply!(:sc_utsusemi, 1)
+      :ok = Cicada.open_stage(:mob, @holder, reservation)
+
+      apply!(:sc_utsusemi, 5)
+
+      assert :ok = Cicada.spend(:mob, @holder, reservation)
+      assert %StatusEntry{val2: 2} = StatusStorage.get_status(:mob, @holder, :sc_utsusemi)
+    end
+
+    test "blocks held across a counter recast spend the refreshed entry, which also holds the stage's own charge" do
+      holder()
+      apply!(:sc_utsusemi, 3)
+      {0, {:evaded, first}} = absorb(melee())
+      {0, {:evaded, second}} = absorb(melee())
+      :ok = Cicada.open_stage(:mob, @holder, first)
+      apply!(:sc_utsusemi, 5)
+
+      assert {0, {:evaded, during_stage}} = absorb(melee())
+      assert {100, :hit} = absorb(melee())
+
+      assert :ok = Cicada.spend(:mob, @holder, first)
+      assert %StatusEntry{val2: 2} = StatusStorage.get_status(:mob, @holder, :sc_utsusemi)
+      assert :ok = Cicada.spend(:mob, @holder, second)
+      assert %StatusEntry{val2: 1} = StatusStorage.get_status(:mob, @holder, :sc_utsusemi)
+      assert :ok = Cicada.spend(:mob, @holder, during_stage)
+      refute StatusStorage.has_status?(:mob, @holder, :sc_utsusemi)
+    end
+
+    test "a Mirror Image the counter stage cast is spent though the hit reserved none" do
+      holder()
+      apply!(:sc_utsusemi, 5)
+      {0, {:evaded, reservation}} = absorb(melee())
+      :ok = Cicada.open_stage(:mob, @holder, reservation)
+
+      apply!(:sc_bunsinjyutsu, 3)
+
+      assert :ok = Cicada.spend(:mob, @holder, reservation)
+      assert %StatusEntry{val2: 2} = StatusStorage.get_status(:mob, @holder, :sc_utsusemi)
+      assert %StatusEntry{val2: 1} = StatusStorage.get_status(:mob, @holder, :sc_bunsinjyutsu)
+    end
+  end
+
+  defp player_attacker(alive?: alive?) do
+    mods =
+      CombatTestHelper.equip_modifiers(%{
+        {:add_eff, :sc_stun} => 300,
+        {:arrow_add_eff, :sc_stun} => 200,
+        class_change: 10_000
+      })
+
+    attacker =
+      build(:player_combatant,
+        unit_id: @attacker,
+        position: {155, 150},
+        equip_modifiers: mods,
+        equip_autobonuses: %{
+          {10, 0} => %{
+            trigger: :attack,
+            battle_flag: BattleFlags.fill_battle(0),
+            rate: 1_001,
+            source_order: {0, 0},
+            source_identity: {:host, 1}
+          }
+        }
+      )
+
+    state =
+      if alive?,
+        do: PlayerState.new(Aesir.Factory.build(:character)),
+        else: build(:player_state, action_state: :dead)
+
+    :ok = UnitRegistry.register_unit(:player, @attacker, PlayerState, state, self())
+    attacker
+  end
+
+  defp block_hit(attacker, mob, range) do
+    flag = BattleFlags.build(:weapon, range, false)
+
+    %{
+      dmg_type: :physical,
+      is_short: range == :short,
+      skill_id: nil,
+      proc: EquipProcDispatch.spec(attacker, MobState.to_combatant(mob), 1_000, flag)
+    }
+  end
+
+  defp record_procs do
+    test_pid = self()
+
+    stub(Interpreter, :apply_status, fn unit_type, unit_id, status_id, params ->
+      send(test_pid, {:applied, unit_type, unit_id, status_id, params})
+      :ok
+    end)
+
+    stub(MobSession, :polymorph, fn _pid, replacement_id ->
+      send(test_pid, {:polymorph, replacement_id})
+      :ok
+    end)
+
+    stub(PolymorphPool, :pick, fn -> 1_002 end)
   end
 
   defp holder(modes \\ []) do
@@ -389,19 +594,19 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
 
   defp settle(hit), do: DamageApplication.prepare_unit_damage(:mob, @holder, 100, hit, nil)
 
-  defp pause_after_utsusemi_ends do
+  defp pause_after_utsusemi_reserved do
     test_pid = self()
 
-    stub(Removal, :remove_status_if_current, fn unit_type, unit_id, status_id, entry ->
-      removed? =
-        call_original(Removal, :remove_status_if_current, [unit_type, unit_id, status_id, entry])
+    stub(StatusStorage, :update_charge_ledger, fn unit_type, unit_id, status_id, fun ->
+      held? =
+        call_original(StatusStorage, :update_charge_ledger, [unit_type, unit_id, status_id, fun])
 
-      if status_id == :sc_utsusemi do
+      if status_id == :sc_utsusemi and held? == true and self() != test_pid do
         send(test_pid, {:spent, self()})
         receive do: (:resume -> :ok)
       end
 
-      removed?
+      held?
     end)
   end
 
@@ -410,7 +615,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
 
   defp land_pushes(mob) do
     receive do
-      {:"$gen_cast", {:movement, _push} = request} ->
+      {:"$gen_cast", {kind, _push} = request} when kind in [:movement, :combat] ->
         {:noreply, mob} = MobSession.handle_cast(request, mob)
         land_pushes(mob)
     after
@@ -420,7 +625,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
 
   defp melee, do: %{dmg_type: :physical, is_short: true, skill_id: nil, proc: proc()}
 
-  defp proc(position \\ @cell), do: %{attacker: %{position: position, class: :normal}}
+  defp proc({x, y} \\ @cell) do
+    attacker = build(:mob_state, instance_id: 5_311, map_name: @map, x: x, y: y)
+    target = %{unit_type: :mob, unit_id: @holder}
+    flag = BattleFlags.build(:weapon, :short, false)
+    EquipProcDispatch.spec(MobState.to_combatant(attacker), target, 1_000, flag)
+  end
 
   defp swing do
     %HandedAttack{

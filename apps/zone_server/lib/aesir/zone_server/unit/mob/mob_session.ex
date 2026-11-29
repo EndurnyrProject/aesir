@@ -506,6 +506,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
     CombatHandler.handle_vanish(hp_percent, source, state)
   end
 
+  def handle_cast({:combat, {:cicada_block, block}}, state) do
+    CombatHandler.handle_cicada_block(block, state)
+  end
+
   def handle_cast({:combat, {:polymorph, replacement_id}}, state) do
     CombatHandler.handle_polymorph(replacement_id, state)
   end

@@ -828,6 +828,50 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
     do: {:noreply, state}
 
   @doc """
+  A push the player's own session runs on itself, from the cell it stands on
+  now: `handle_blow/5` stamped with its current map and epoch. After a warp it
+  just made inside `WarpHandler.holding_map_move/2`, the player is on no map
+  yet: the push moves only its coordinates, so it enters the map on the
+  landing cell, and the held `MapMove` tells the client that cell.
+  """
+  @spec handle_own_blow({integer(), integer()}, non_neg_integer(), keyword(), SessionState.t()) ::
+          {:noreply, SessionState.t()}
+  def handle_own_blow(
+        from,
+        distance,
+        opts,
+        %SessionState{game_state: %PlayerState{pending_map_load: nil} = game_state} = state
+      ),
+      do:
+        handle_blow({game_state.map_name, game_state.deferred_epoch}, from, distance, opts, state)
+
+  def handle_own_blow(
+        from,
+        distance,
+        opts,
+        %SessionState{map_move_hold: :pending, game_state: game_state} = state
+      ) do
+    %PlayerState{character_id: id, x: x, y: y, map_name: map_name} = game_state
+
+    if Unit.living?(game_state) do
+      {dst_x, dst_y} =
+        CombatKnockback.blow_landing(
+          {:player, id},
+          PlayerState,
+          game_state,
+          {x, y, map_name},
+          from,
+          distance,
+          opts
+        )
+
+      {:noreply, StateCommit.commit(state, PlayerState.update_position(game_state, dst_x, dst_y))}
+    else
+      {:noreply, state}
+    end
+  end
+
+  @doc """
   Commits displacement only when the live session still matches its expected
   cell. The landing cell is checked like a step: trigger areas left are
   dropped, then the warp underfoot or the NPC trigger areas fire.

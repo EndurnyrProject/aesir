@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
   alias Aesir.ZoneServer.Mmo.Skills.Rogue.PlagiarismCopyable
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -44,6 +45,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Unit.Lifecycle
   alias Aesir.ZoneServer.Unit.Pet.Handlers.HungerHandler, as: PetHungerHandler
   alias Aesir.ZoneServer.Unit.Player.DieCounter
+  alias Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
@@ -171,17 +173,92 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   defp stamp_if_sourced(state, _attacker_id, %{coma?: true}), do: state
   defp stamp_if_sourced(state, _attacker_id, _metadata), do: Logout.stamp(state)
 
-  defp dispatch_when_hit(%{game_state: game_state}, attacker, %{proc_event: event}) do
-    wearer = %{
+  defp dispatch_when_hit(%{game_state: game_state}, attacker, %{proc_event: event}),
+    do:
+      EquipProcDispatch.when_hit(when_hit_wearer(game_state), normalize_attacker(attacker), event)
+
+  defp dispatch_when_hit(_state, _attacker, _metadata), do: :ok
+
+  defp when_hit_wearer(game_state) do
+    %{
       unit_id: game_state.character_id,
       equip_modifiers: game_state.stats.modifiers.equipment,
       equip_autobonuses: game_state.stats.equip_autobonuses
     }
-
-    EquipProcDispatch.when_hit(wearer, normalize_attacker(attacker), event)
   end
 
-  defp dispatch_when_hit(_state, _attacker, _metadata), do: :ok
+  @doc """
+  Settles a Cicada block an attacker handed over (`Cicada.block/5`) in the
+  holder's own session. A block still current (same map and epoch, no map
+  load pending) first runs its counter stage inline: the holder's when-hit
+  autocasts, then the attacker's attack autobonuses, then the holder's
+  when-hit autobonuses. Then comes the push a reserved Cicada Skin Sheeding
+  charge owes, from the cell the holder stands on after that stage, so a
+  counter Teleport moves the push with it; the warp's `MapMove` is held until
+  the push, so it tells the client the pushed cell. A stale block activates
+  only the attacker's autobonuses. Every block then spends its charges on the
+  entries as the stage left them.
+  """
+  @spec handle_cicada_block(Cicada.block(), SessionState.t()) :: {:noreply, SessionState.t()}
+  def handle_cicada_block(block, %SessionState{game_state: game_state} = state) do
+    id = game_state.character_id
+
+    state =
+      if current_block?(block, game_state) do
+        :ok = Cicada.open_stage(:player, id, block.reservation)
+
+        WarpHandler.holding_map_move(
+          state,
+          &(&1 |> run_block_counter(block) |> push_block(block))
+        )
+      else
+        :ok = Cicada.activate_attack_bonuses(block)
+        state
+      end
+
+    :ok = Cicada.spend(:player, id, block.reservation)
+    {:noreply, state}
+  end
+
+  defp current_block?(%{stamp: stamp}, %PlayerState{pending_map_load: nil} = game_state),
+    do: stamp == {game_state.map_name, game_state.deferred_epoch}
+
+  defp current_block?(_block, _game_state), do: false
+
+  defp run_block_counter(state, %{event: nil}), do: state
+
+  defp run_block_counter(state, %{attacker: attacker, event: event} = block) do
+    {autocasts, autobonuses} =
+      state.game_state
+      |> when_hit_wearer()
+      |> EquipProcDispatch.when_hit_procs(attacker, event)
+      |> Enum.split_with(&match?({:skill, _autocast}, &1))
+
+    state = Enum.reduce(autocasts, state, &run_when_hit_proc/2)
+    :ok = Cicada.activate_attack_bonuses(block)
+    Enum.reduce(autobonuses, state, &run_when_hit_proc/2)
+  end
+
+  defp run_when_hit_proc({:skill, {:equip_proc, candidate}}, state) do
+    {:noreply, state} = SkillHandler.handle_equip_proc(state, candidate)
+    state
+  end
+
+  defp run_when_hit_proc({:equipment, {:autobonus_activate, key, source_identity}}, state) do
+    {:noreply, state} = EquipProcHandler.activate(state, key, source_identity)
+    state
+  end
+
+  defp push_block(%{game_state: game_state} = state, %{reservation: reservation} = block) do
+    with distance when is_integer(distance) <-
+           Cicada.push_distance({:player, game_state.character_id}, reservation),
+         {_x, _y} = from <- block.from do
+      {:noreply, state} = MovementHandler.handle_own_blow(from, distance, block.opts, state)
+      state
+    else
+      _no_push -> state
+    end
+  end
 
   # A damaging battle hit stops the player walking unless it endures the hit.
   defp maybe_hit_stop(%{game_state: game_state} = state, metadata) do

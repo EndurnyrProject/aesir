@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Mmo.Combat.Endure
   alias Aesir.ZoneServer.Mmo.ItemDrop.LootOwnership
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.RichmanKim
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEntry
@@ -403,6 +404,31 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   end
 
   def handle_polymorph(_replacement_id, %MobState{} = state), do: {:noreply, state}
+
+  @doc """
+  Settles a Cicada block an attacker handed over (`Cicada.block/5`) in the
+  mob's own session. A mob has no when-hit procs, so its counter stage is the
+  attacker's attack autobonuses; then a block still current (same map and
+  epoch) runs the push a reserved Cicada Skin Sheeding charge owes, from the
+  cell the mob stands on now; every block then spends its charges.
+  """
+  @spec handle_cicada_block(Cicada.block(), MobState.t()) :: {:noreply, MobState.t()}
+  def handle_cicada_block(%{stamp: stamp, reservation: reservation} = block, %MobState{} = state) do
+    :ok = Cicada.activate_attack_bonuses(block)
+
+    {:noreply, state} =
+      with true <- stamp == {state.map_name, state.deferred_epoch},
+           distance when is_integer(distance) <-
+             Cicada.push_distance({:mob, state.instance_id}, reservation),
+           {_x, _y} = from <- block.from do
+        MovementHandler.handle_blow(stamp, from, distance, block.opts, state)
+      else
+        _no_push -> {:noreply, state}
+      end
+
+    :ok = Cicada.spend(:mob, state.instance_id, reservation)
+    {:noreply, state}
+  end
 
   defp handle_death(state, attacker_ref, reward_owner_id, kill_blow, kill_credit, opts \\ []) do
     exp_bonus = kill_exp_bonus(state.instance_id)
