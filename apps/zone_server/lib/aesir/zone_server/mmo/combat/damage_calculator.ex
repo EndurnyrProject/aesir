@@ -768,13 +768,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   end
 
   # A renewal hand's mastery ATK, only for a skill that stacks masteries: its
-  # weapon masteries with the banes, Envenom, Hilt Binding, its own Star Crumb,
-  # the spirit spheres and the statuses counted as masteries.
+  # weapon masteries with the banes, Envenom, the skill's own mastery ATK
+  # (`:mastery_atk_bonus`), Hilt Binding, its own Star Crumb, the spirit spheres
+  # and the statuses counted as masteries.
   defp renewal_mastery_atk(hit, attacker, attack_path) do
     if AtkPercent.stacks_masteries?(Keyword.get(hit.opts, :skill_id), :all) do
       hand = if attack_path == :secondary, do: :left_hand, else: :right_hand
 
       hand_mastery_atk(attacker, hit.defender, attack_path) + renewal_envenom_atk(hit.opts) +
+        Keyword.get(hit.opts, :mastery_atk_bonus, 0) +
         hilt_binding_atk(attacker, hit.opts) + star_atk(attacker, hand) +
         spirit_sphere_atk(attacker, hit.opts) + Map.get(hit.modifiers, :mastery_atk, 0)
     else
@@ -905,7 +907,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   # Classic adds a player's Star Crumb and spirit sphere ATK after the attribute
   # step, even to a hit the step nullified, then Envenom's flat ATK, which takes
-  # the element once more together with them. Renewal has none of these here.
+  # the element once more together with them, and the skill's own post-element
+  # ATK. Renewal has none of these here.
   defp classic_after_element(damage, hit, element, hand) do
     if classic?() do
       skill_id = Keyword.get(hit.opts, :skill_id)
@@ -920,6 +923,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
         if AtkPercent.stacks_masteries?(skill_id, :all), do: player_sphere_atk(hit), else: 0
       )
       |> classic_envenom(element, hit)
+      |> classic_post_element_atk(hit)
     else
       damage
     end
@@ -1342,6 +1346,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
       _other ->
         damage
+    end
+  end
+
+  # A skill's own flat ATK after the attribute step (`:post_element_atk`, Throw
+  # Shuriken and Throw Kunai): added to the running damage, which then takes one
+  # more step in the given element, even with nothing added or no damage yet.
+  defp classic_post_element_atk(damage, hit) do
+    case Keyword.get(hit.opts, :post_element_atk) do
+      {atk, element} -> element_step(damage + atk, element, hit, allow_negative: true)
+      nil -> damage
     end
   end
 

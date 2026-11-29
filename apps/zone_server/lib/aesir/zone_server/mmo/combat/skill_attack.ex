@@ -159,6 +159,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       (default `0`)
     - `:element` - forces the attack element for this hit, overriding the
       weapon element (e.g. Envenom's poison, Sand Attack's earth)
+    - `:mastery_atk_bonus` - renewal only: the skill's own mastery ATK for a
+      player, added with the masteries before the skill ratio and never
+      element-scaled (Throw Shuriken's Shuriken Training ATK) (default `0`)
+    - `:post_element_atk` - pre-renewal only: `{atk, element}`, the skill's own
+      flat ATK added after the attribute step, then one more `element` step on
+      the whole running damage, negatives allowed; it also applies to a fled
+      attack (Throw Shuriken, Throw Kunai) (default none)
     - `:dmg_type` - the damage kind the delivered hit carries to every flag
       consumer (absorbing and blocking statuses, procs, on-hit and vanish
       effects, reflection, kill classification): `:physical` (default) or
@@ -860,6 +867,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       :critical_max_weapon,
       :bonus_atk,
       :envenom_atk,
+      :mastery_atk_bonus,
+      :post_element_atk,
       :base_atk_rate,
       :weight_atk,
       :ignore_size,

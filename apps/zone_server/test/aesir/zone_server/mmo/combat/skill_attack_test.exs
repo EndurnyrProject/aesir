@@ -1362,6 +1362,32 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
                  hit_divisions: 3
                )
     end
+
+    @tag game_mode: :pre_renewal
+    test "a classic fled throw deals its post-element ATK once per division", ctx do
+      stub(ModifierCalculator, :get_battle_modifiers, fn _type, _id -> %{} end)
+      kunai = [skill_id: 524, skill_level: 5, post_element_atk: {90, :neutral}, hit_divisions: 3]
+
+      # 3 * a 30 ATK kunai taken neutral, then three divisions: 25% to Ghost 1 is
+      # div(90 * 25, 100) * 3, stepped before the divisions multiply.
+      assert fled_throw(ctx, {:neutral, 1}, kunai) == {270, 3}
+      assert fled_throw(ctx, {:ghost, 1}, kunai) == {66, 3}
+    end
+
+    defp fled_throw(%{attacker: attacker, caster_state: caster_state}, element, opts) do
+      target = build(:mob_combatant, unit_id: 2001, position: {101, 100}, element: element)
+      target_state = %TestUnit{combatant: target, hp: 100}
+
+      stub(TargetResolver, :resolve, fn {:mob, 2001} -> {:ok, self(), target_state, :mob} end)
+      stub(TargetResolver, :ensure_targetable, fn ^target_state, :mob -> :ok end)
+      stub(AttackValidator, :validate, fn ^attacker, ^target, _opts -> :ok end)
+      stub(Targeting, :validate_enemy, fn ^attacker, ^target -> :ok end)
+
+      {:ok, %PreparedHit{damage_result: %{damage: damage}, divisions: divisions}} =
+        SkillAttack.prepare_staged_skill_attack(caster_state, {:mob, 2001}, opts)
+
+      {damage, divisions}
+    end
   end
 
   test "a connected attack quantized to zero still rolls coma" do

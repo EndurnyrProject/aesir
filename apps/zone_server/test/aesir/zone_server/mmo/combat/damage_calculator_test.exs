@@ -2840,6 +2840,85 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
     end
   end
 
+  describe "skill mastery ATK bonus" do
+    @describetag game_mode: :renewal
+
+    setup do
+      stub(SizeModifiers, :get_modifier, fn _, _, _ -> 100 end)
+      stub(ModifierCalculator, :get_battle_modifiers, fn _, _ -> %{} end)
+      :ok
+    end
+
+    test "joins the attack before the skill ratio and takes no element step" do
+      attacker = put_in(player_with_weapon(100).combat_stats.max_weapon_damage, true)
+      shuriken = [skip_crit: true, skill_id: 523, skill_ratio: 150]
+      neutral = build(:mob_combatant, def: 0, soft_def: 0, element: {:neutral, 1})
+      ghost = build(:mob_combatant, def: 0, soft_def: 0, element: {:ghost, 1})
+
+      # 120 weapon ATK, 108 after neutral against Ghost 1 (90%): at 150%, the
+      # unscaled +30 adds div((A + 30) * 150, 100) - div(A * 150, 100) = 45 to both.
+      assert hit_damage(attacker, neutral, shuriken) == 180
+      assert hit_damage(attacker, neutral, [{:mastery_atk_bonus, 30} | shuriken]) == 225
+      assert hit_damage(attacker, ghost, shuriken) == 162
+      assert hit_damage(attacker, ghost, [{:mastery_atk_bonus, 30} | shuriken]) == 207
+    end
+  end
+
+  describe "post-element ATK" do
+    @describetag game_mode: :pre_renewal
+
+    setup do
+      stub(SizeModifiers, :get_modifier, fn _, _, _ -> 100 end)
+      stub(ModifierCalculator, :get_battle_modifiers, fn _, _ -> %{} end)
+
+      target = &build(:mob_combatant, def: 0, soft_def: 0, element: &1)
+      %{neutral: target.({:neutral, 1}), ghost: target.({:ghost, 1}), fire: target.({:fire, 1})}
+    end
+
+    test "a fled throw still deals its flat ATK, taken neutral", ctx do
+      attacker = build(:player_combatant)
+      shuriken = [skill_id: 523, post_element_atk: {80, :neutral}]
+      kunai = [skill_id: 524, element: :water, post_element_atk: {90, :neutral}]
+
+      # Throw Shuriken 10 with Shuriken Training 10 and a 10 ATK shuriken: 40 + 30 + 10;
+      # neutral deals 25% to Ghost 1.
+      assert fled_damage(attacker, ctx.neutral, shuriken) == 80
+      assert fled_damage(attacker, ctx.ghost, shuriken) == 20
+
+      # Three times a 30 ATK kunai per division; three divisions deliver 270 and 66.
+      assert fled_damage(attacker, ctx.neutral, kunai) == 90
+      assert fled_damage(attacker, ctx.ghost, kunai) == 22
+    end
+
+    test "a hit takes its own element, then the flat ATK and a neutral step on the whole",
+         ctx do
+      attacker = put_in(player_with_weapon(100).combat_stats.max_weapon_damage, true)
+      plain = [skip_crit: true, skill_id: 524, element: :water]
+      kunai = [{:post_element_atk, {90, :neutral}} | plain]
+
+      # 99 after the minimum soft DEF. Water deals 100% to Ghost 1 and 150% to
+      # Fire 1; neutral deals 25% and 100%.
+      assert hit_damage(attacker, ctx.ghost, plain) == 99
+      assert hit_damage(attacker, ctx.ghost, kunai) == div((99 + 90) * 25, 100)
+      assert hit_damage(attacker, ctx.fire, plain) == 148
+      assert hit_damage(attacker, ctx.fire, kunai) == 148 + 90
+    end
+
+    test "a monster's throw takes the neutral step with nothing to add", ctx do
+      mob = build(:mob_combatant, unit_id: 2002)
+      kunai = [base_damage: 1_000, skip_crit: true, skill_id: 524]
+
+      # 999 after the minimum soft DEF, 25% neutral against Ghost 1, then 25% again.
+      assert hit_damage(mob, ctx.ghost, kunai) == 249
+      assert hit_damage(mob, ctx.ghost, [{:post_element_atk, {0, :neutral}} | kunai]) == 62
+    end
+
+    defp fled_damage(attacker, defender, opts) do
+      {:ok, %{damage: damage}} = DamageCalculator.calculate_fled_damage(attacker, defender, opts)
+      damage
+    end
+  end
+
   defp mode_value(renewal, classic),
     do: if(GameMode.mode() == :renewal, do: renewal, else: classic)
 
