@@ -24,6 +24,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
   nobody else in that cell, and the replacement starts with fresh intervals, as
   a new group would.
 
+  A `single_pass` group's cell acts on the first pass that reaches it and is
+  then passed (`state.passed_cells`) whether it struck, found nobody or lay
+  under Land Protector; a passed cell does nothing on later passes while the
+  group lives on until it expires. Another group's command that changes it
+  keeps the cells it already passed this pass.
+
   An `on_unit_hit/4` returning `{:expire, group}` still strikes the rest of
   that cell's units; the group's later cells do nothing and the manager ends
   it after the pass.
@@ -126,12 +132,38 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
   defp run_cell(%Cell{group_id: group_id} = cell, {by_id, _ticksets} = acc, env) do
     case Map.fetch(by_id, group_id) do
       {:ok, {group, module, :ok}} ->
-        prepare_cell(cell, group, module, acc, env)
+        if passed?(group, cell),
+          do: acc,
+          else: cell |> prepare_cell(group, module, acc, env) |> mark_passed(cell)
 
       _ended ->
         acc
     end
   end
+
+  defp passed?(%Group{single_pass: true} = group, %Cell{x: x, y: y}),
+    do: MapSet.member?(passed_cells(group), {x, y})
+
+  defp passed?(%Group{}, _cell), do: false
+
+  defp mark_passed({by_id, ticksets} = acc, %Cell{group_id: group_id, x: x, y: y}) do
+    case Map.fetch(by_id, group_id) do
+      {:ok, {%Group{single_pass: true, state: state} = group, module, :ok}} ->
+        passed = MapSet.put(passed_cells(group), {x, y})
+        group = %{group | state: Map.put(state, :passed_cells, passed)}
+        {Map.put(by_id, group_id, {group, module, :ok}), ticksets}
+
+      _other ->
+        acc
+    end
+  end
+
+  defp passed_cells(%Group{state: state}), do: Map.get(state, :passed_cells, MapSet.new())
+
+  defp keep_passed(%Group{single_pass: true, state: state} = changed, %Group{} = in_pass),
+    do: %{changed | state: Map.put(state, :passed_cells, passed_cells(in_pass))}
+
+  defp keep_passed(%Group{} = changed, _in_pass), do: changed
 
   defp prepare_cell(cell, group, module, {by_id, ticksets}, env) do
     case env.prepare_cell.(cell, group, env.now) do
@@ -281,8 +313,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
         {:ok, {group, module, outcome}} when id == striking_id ->
           Map.put(by_id, id, {%{group | cells: changed.cells}, module, outcome})
 
-        {:ok, {_group, module, outcome}} ->
-          Map.put(by_id, id, {changed, module, outcome})
+        {:ok, {group, module, outcome}} ->
+          Map.put(by_id, id, {keep_passed(changed, group), module, outcome})
 
         :error ->
           by_id

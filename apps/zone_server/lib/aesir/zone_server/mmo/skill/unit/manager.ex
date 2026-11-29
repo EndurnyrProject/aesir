@@ -263,7 +263,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
   @typedoc "A cell a mover stands on: `{map_name, x, y}`."
   @type step_cell :: {String.t(), integer(), integer()}
 
-  @doc "Serially invokes a movement callback against the latest live group."
+  @doc """
+  Serially invokes a movement callback against the latest live group; a timer
+  unit takes no part.
+  """
   @spec trigger(non_neg_integer(), mover(), trigger_callback()) :: :ok
   def trigger(group_id, mover, callback), do: trigger(default_server(), group_id, mover, callback)
 
@@ -480,7 +483,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
   end
 
   def handle_call({:trigger, group_id, mover, callback}, _from, state) do
-    if group = Storage.get(group_id), do: run_trigger(group, mover, callback)
+    with %Group{} = group <- Storage.get(group_id),
+         false <- Trigger.timer_unit?(group),
+         do: run_trigger(group, mover, callback)
+
     {:reply, :ok, state}
   end
 

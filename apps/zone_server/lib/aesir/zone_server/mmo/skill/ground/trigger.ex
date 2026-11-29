@@ -94,10 +94,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Ground.Trigger do
 
   @doc """
   Whether a ground unit acts only on its own timer: an interval and no
-  DualMode (Lullaby aside), and every armed or spent trap. Such a unit never
-  acts on a unit's appearance or removal.
+  DualMode (Lullaby aside), every armed or spent trap, and every single-pass
+  field (only its timer passes its cells). Such a unit never acts on a unit's
+  step, appearance or removal.
   """
   @spec timer_unit?(Group.t()) :: boolean()
+  def timer_unit?(%Group{single_pass: true}), do: true
   def timer_unit?(%Group{state: %{trap: %TrapState{}}}), do: true
   def timer_unit?(%Group{skill_name: :hw_gravitation}), do: GameMode.mode() == :renewal
   def timer_unit?(%Group{skill_name: skill_name}), do: skill_name in @timer_units

@@ -60,6 +60,60 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimerTest.Burnout do
   end
 end
 
+defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimerTest.Knock do
+  @moduledoc false
+  @behaviour Aesir.ZoneServer.Mmo.Skill.Ground
+
+  alias Aesir.ZoneServer.Mmo.Skill.Ground
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
+  alias Aesir.ZoneServer.Unit.SpatialIndex
+
+  @impl Ground
+  def on_place(%Group{cells: cells}),
+    do: {:ok, %{cells: cells, state: %{}, interval: 450, duration: 5_000}}
+
+  @impl Ground
+  def on_interval(%Group{} = group, _now), do: {:ok, group}
+
+  @impl Ground
+  def unit_targets(%Group{}, _cell, refs), do: refs
+
+  @impl Ground
+  def on_unit_hit(%Group{state: %{test_pid: test_pid}} = group, cell, {type, id} = ref, _now) do
+    send(test_pid, {:knocked, cell, ref})
+    [{x, y}] = group.cells -- [cell]
+    SpatialIndex.update_unit_position(type, id, x, y, group.map_name)
+    {:ok, group}
+  end
+end
+
+defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimerTest.Touch do
+  @moduledoc false
+  @behaviour Aesir.ZoneServer.Mmo.Skill.Ground
+
+  alias Aesir.ZoneServer.Mmo.Skill.Ground
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
+
+  @impl Ground
+  def on_place(%Group{cells: cells}),
+    do: {:ok, %{cells: cells, state: %{}, interval: 450, duration: 5_000}}
+
+  @impl Ground
+  def on_interval(%Group{} = group, _now), do: {:ok, group}
+
+  @impl Ground
+  def unit_targets(%Group{}, _cell, refs), do: refs
+
+  @impl Ground
+  def on_unit_hit(%Group{} = group, _cell, _ref, _now), do: {:ok, group}
+
+  @impl Ground
+  def on_touch(%Group{state: %{test_pid: test_pid}} = group, mover) do
+    send(test_pid, {:touched, group.group_id, mover})
+    {:ok, group}
+  end
+end
+
 defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimerTest.Profiled do
   @moduledoc false
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
@@ -97,9 +151,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimerTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   alias __MODULE__.Burnout
+  alias __MODULE__.Knock
   alias __MODULE__.Phase
   alias __MODULE__.Profiled
   alias __MODULE__.Strike
+  alias __MODULE__.Touch
 
   setup :setup_ets_tables
 
@@ -267,6 +323,105 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimerTest do
 
     assert_received {:struck, 1, {53, 50}, {:mob, 2}, 1_000}
     refute_received {:struck, _, _, {:mob, 1}, _}
+  end
+
+  describe "single_pass" do
+    test "each cell acts on its first pass only, struck or empty, and the group stays until expiry",
+         %{manager: manager} do
+      :ok = Manager.register(manager, field(1, [{50, 50}, {53, 50}], single_pass: true))
+      mob_at(1, 50, 50)
+
+      :ok = Manager.tick(manager, 1_000)
+      assert_received {:struck, 1, {50, 50}, {:mob, 1}, 1_000}
+
+      mob_at(2, 53, 50)
+      :ok = Manager.tick(manager, 1_100)
+      :ok = Manager.tick(manager, 3_100)
+      refute_received {:struck, _, _, _, _}
+
+      assert length(Storage.get_cells_by_group(1)) == 2
+      :ok = Manager.tick(manager, 9_999)
+      assert %Group{} = Storage.get(1)
+      :ok = Manager.tick(manager, 10_000)
+      assert Storage.get(1) == nil
+    end
+
+    test "a cell under Land Protector on its first pass stays inert after the protector goes",
+         %{manager: manager} do
+      :ok = Manager.register(manager, field(1, [{50, 50}], single_pass: true))
+
+      :ok =
+        Storage.insert(%Group{
+          group_id: 9,
+          skill_name: :sa_landprotector,
+          map_name: @map,
+          center: {50, 50},
+          cells: [{50, 50}],
+          state: %{land_protector: true}
+        })
+
+      mob_at(1, 50, 50)
+
+      :ok = Manager.tick(manager, 1_000)
+      Storage.delete(9)
+      :ok = Manager.tick(manager, 1_100)
+
+      refute_received {:struck, _, _, _, _}
+    end
+
+    test "a unit knocked onto a later cell in the same pass is struck once", %{manager: manager} do
+      :ok =
+        Manager.register(
+          manager,
+          field(1, [{50, 50}, {53, 50}], single_pass: true, handler: Knock)
+        )
+
+      [first, _second] = UnitTimer.order(Storage.get_cells_by_group(1))
+      mob_at(1, first.x, first.y)
+
+      :ok = Manager.tick(manager, 1_000)
+
+      assert_received {:knocked, _cell, {:mob, 1}}
+      refute_received {:knocked, _, _}
+    end
+
+    test "a passed cell acts on nobody stepping onto, appearing on or touching it",
+         %{manager: manager} do
+      :ok = Manager.register(manager, field(1, [{50, 50}], single_pass: true, handler: Touch))
+      :ok = Manager.tick(manager, 1_000)
+
+      mob_at(2, 50, 50)
+      :ok = Manager.step(manager, {:mob, 2}, {@map, 49, 49}, {@map, 50, 50})
+      :ok = Manager.appear(manager, {:mob, 2}, {@map, 50, 50})
+      :ok = Manager.trigger(manager, 1, {:mob, 2}, :on_touch)
+
+      refute_received {:touched, _, _}
+    end
+
+    test "another group's command removing one cell keeps the cells already passed",
+         %{manager: manager} do
+      :ok = Manager.register(manager, field(1, [{50, 50}, {60, 50}], single_pass: true))
+
+      remover =
+        field(2, [{70, 50}],
+          state: %{test_pid: self(), commands: [{:remove_cells, 1, [{60, 50}]}]}
+        )
+
+      :ok = Manager.register(manager, remover)
+      mob_at(1, 70, 50)
+
+      assert [%Cell{group_id: 1, x: 50}, %Cell{group_id: 1}, %Cell{group_id: 2}] =
+               UnitTimer.order(Storage.get_cells_by_group(1) ++ Storage.get_cells_by_group(2))
+
+      :ok = Manager.tick(manager, 1_000)
+      assert_received {:struck, 2, {70, 50}, {:mob, 1}, 1_000}
+      assert %Group{cells: [{50, 50}]} = Storage.get(1)
+
+      mob_at(2, 50, 50)
+      :ok = Manager.tick(manager, 1_100)
+
+      refute_received {:struck, 1, _, _, _}
+    end
   end
 
   test "an expired field strikes nothing", %{manager: manager} do

@@ -275,6 +275,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
             interval: placement.interval,
             unit_range: Map.get(placement, :unit_range),
             no_overlap: Map.get(placement, :no_overlap, false),
+            single_pass: Map.get(placement, :single_pass, false),
             path_check: Map.get(placement, :path_check, false),
             lifecycle_policy: Map.get(placement, :lifecycle_policy, group.lifecycle_policy),
             next_tick_at: now + initial_delay,

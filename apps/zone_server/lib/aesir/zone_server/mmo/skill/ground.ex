@@ -60,6 +60,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Ground do
   @type placement :: %{
           optional(:unit_range) => non_neg_integer(),
           optional(:no_overlap) => boolean(),
+          optional(:single_pass) => boolean(),
           optional(:lifecycle_policy) => LifecyclePolicy.t(),
           optional(:initial_delay) => non_neg_integer(),
           optional(:cell_attrs) => %{cell() => map()},

@@ -14,7 +14,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Group do
   manager tick (`Skill.Unit.UnitTimer`): each cell affects the units within
   `unit_range` cells of it, line-of-sight checked from the cell when
   `path_check` is set, and a `no_overlap` field shares each unit's strike
-  interval with every other group of its skill.
+  interval with every other group of its skill. A `single_pass` field's cell
+  acts on its first pass only, struck or not, and then stays inert until the
+  group expires; `state.passed_cells` holds the cells already passed.
 
   `cell_entries` records when a cell's unit entered its 8x8 map block, for the
   cells that moved into another block since placement; every other cell entered
@@ -64,6 +66,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Group do
     field :interval, pos_integer() | nil, default: nil
     field :unit_range, non_neg_integer() | nil, default: nil
     field :no_overlap, boolean(), default: false
+    field :single_pass, boolean(), default: false
     field :path_check, boolean(), default: false
     field :field_all_targets, boolean(), default: false
     field :lifecycle_policy, LifecyclePolicy.t(), default: %LifecyclePolicy{}
