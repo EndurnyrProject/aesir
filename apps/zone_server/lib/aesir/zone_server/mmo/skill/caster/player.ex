@@ -325,7 +325,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
       module: module,
       cost: cost,
       commitment: Cost.prepare_clamped(caster, cost),
-      zeny: zeny,
+      zeny: spent_zeny(definition, zeny),
       consume_catalysts?: true,
       ammo_qty: ammo_qty,
       consume_ammo?: not Map.get(definition, :defer_ammo, false)
@@ -350,7 +350,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   The proc's autocast flag waives the SP; Holy Light's explicit requirement
   branch keeps its SP instead. The HP, spheres and zeny the skill owes are
   spent up to what the caster has, with no affordability check and no item
-  consumption. A zero-HP result is the owner's to settle.
+  consumption; a `zeny_paid_by_effect` skill spends no zeny here. A zero-HP
+  result is the owner's to settle.
   """
   @spec charge_proc_requirement(PlayerState.t(), module(), term(), map(), pos_integer()) ::
           {:ok, PlayerState.t()} | {:error, :invalid_cost}
@@ -367,9 +368,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
       {:ok,
        caster
        |> Cost.apply_commitment(Cost.prepare_clamped(caster, cost))
-       |> deduct_zeny(zeny)}
+       |> deduct_zeny(spent_zeny(definition, zeny))}
     end
   end
+
+  # The cast-begin check still reads the full cost; the effect pays it.
+  defp spent_zeny(%{zeny_paid_by_effect: true}, _zeny), do: 0
+  defp spent_zeny(_definition, zeny), do: zeny
 
   defp waive_proc_sp(cost, %{id: @holy_light}), do: cost
   defp waive_proc_sp(cost, _definition), do: %{cost | sp: 0, sp_requirement: 0}

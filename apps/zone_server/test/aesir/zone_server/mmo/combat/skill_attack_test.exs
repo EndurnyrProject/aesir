@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
   alias Aesir.ZoneServer.Mmo.Combat.AttackValidator
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
   alias Aesir.ZoneServer.Mmo.Combat.CriticalHits
+  alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.EquipComa
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
@@ -2129,6 +2130,132 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
 
       assert :ok = SkillAttack.deliver_prepared_skill_hit(prepared)
       assert_received :delivered
+    end
+  end
+
+  describe "misc max_damage" do
+    defp expired_cell_manager do
+      receive do
+        {:"$gen_call", from, {:damage_targetable_cell, 2001, _amount, _source}} ->
+          GenServer.reply(from, {:error, :not_found})
+          expired_cell_manager()
+      end
+    end
+
+    setup do
+      attacker = build(:player_combatant, unit_id: 1001, position: {100, 100})
+      target = build(:mob_combatant, unit_id: 2001, position: {105, 100})
+      caster_state = %TestUnit{combatant: attacker, hp: 100, x: 100, y: 100}
+      target_state = %TestUnit{combatant: target, hp: 10_000, x: 105, y: 100}
+
+      stub(TargetResolver, :resolve, fn {:mob, 2001} -> {:ok, self(), target_state, :mob} end)
+      stub(TargetResolver, :ensure_targetable, fn ^target_state, :mob -> :ok end)
+      stub(Targeting, :validate_enemy, fn ^attacker, ^target -> :ok end)
+      stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+      stub(MobSession, :apply_damage, fn _pid, _damage, _source, _metadata -> :ok end)
+      stub(Knockback, :skill, fn _attacker, _target, _skill, _result, _opts -> :ok end)
+      stub(EquipComa, :trigger?, fn _attacker, _target -> false end)
+      stub(EquipVanish, :after_hit, fn _attacker, _target, _pid, _flag -> :ok end)
+
+      stub(MiscDamageCalculator, :calculate_misc_damage, fn ^attacker, ^target, _opts ->
+        {:ok, %{damage: 500}}
+      end)
+
+      {:ok, caster_state: caster_state}
+    end
+
+    test "a larger hit is capped and reports the capped amount", %{caster_state: caster} do
+      assert {:ok, %{hit?: true, damage: 300, calculated: 300}} =
+               SkillAttack.execute_misc_attack(caster, {:mob, 2001},
+                 skill_id: 152,
+                 skill_level: 1,
+                 base_damage: 500,
+                 max_damage: 300,
+                 report_hit: true
+               )
+    end
+
+    test "a hit Pneuma blocks still reports the capped amount", %{caster_state: caster} do
+      mob = build(:mob_state, instance_id: 2001)
+      :ok = UnitRegistry.register_unit(:mob, 2001, MobState, mob, self())
+      :ok = StatusStorage.apply_status(:mob, 2001, :sc_pneuma, duration: 30_000)
+
+      assert {:ok, %{damage: 0, blocked?: true, calculated: 300}} =
+               SkillAttack.execute_misc_attack(caster, {:mob, 2001},
+                 skill_id: 152,
+                 skill_level: 1,
+                 base_damage: 500,
+                 max_damage: 300,
+                 report_hit: true
+               )
+    end
+
+    test "a capped hit on a guardian whose siege ended before settlement is not paid",
+         %{caster_state: caster} do
+      stub(DamageApplication, :apply_unit_damage, fn :mob, _pid, 2001, _damage, _hit_info, _src ->
+        {:error, :siege_inactive}
+      end)
+
+      assert {:error, :siege_inactive} =
+               SkillAttack.execute_misc_attack(caster, {:mob, 2001},
+                 skill_id: 152,
+                 skill_level: 1,
+                 base_damage: 500,
+                 max_damage: 300,
+                 report_hit: true
+               )
+    end
+
+    test "a capped hit on a skill unit gone at delivery still reports the capped amount",
+         %{caster_state: caster} do
+      attacker = caster.combatant
+
+      target =
+        build(:mob_combatant, unit_id: 2001, position: {105, 100}, unit_type: :skill_unit)
+
+      target_state = %TestUnit{combatant: target, hp: 100, x: 105, y: 100}
+      manager = spawn_link(fn -> expired_cell_manager() end)
+
+      stub(TargetResolver, :resolve, fn {:skill_unit, 2001} ->
+        {:ok, manager, target_state, :skill_unit}
+      end)
+
+      stub(TargetResolver, :ensure_targetable, fn ^target_state, :skill_unit -> :ok end)
+      stub(Targeting, :validate_enemy, fn ^attacker, ^target -> :ok end)
+
+      stub(MiscDamageCalculator, :calculate_misc_damage, fn ^attacker, ^target, _opts ->
+        {:ok, %{damage: 500}}
+      end)
+
+      opts = [skill_id: 152, skill_level: 1, base_damage: 500, report_hit: true]
+
+      assert {:ok, %{hit?: false, connected?: false, damage: 0, calculated: 300}} =
+               SkillAttack.execute_misc_attack(
+                 caster,
+                 {:skill_unit, 2001},
+                 [max_damage: 300] ++ opts
+               )
+
+      assert {:error, :not_found} =
+               SkillAttack.execute_misc_attack(caster, {:skill_unit, 2001}, opts)
+    end
+
+    @tag game_mode: :pre_renewal
+    test "a hit the caster's own Gravitation Field suppresses calculates nothing", %{
+      caster_state: caster
+    } do
+      stub(ModifierCalculator, :get_battle_modifiers, fn _unit_type, _unit_id -> %{} end)
+      channel_gravitation(1001)
+      reject(&MiscDamageCalculator.calculate_misc_damage/3)
+
+      assert {:ok, %{hit?: false, damage: 0, calculated: 0}} =
+               SkillAttack.execute_misc_attack(caster, {:mob, 2001},
+                 skill_id: 152,
+                 skill_level: 1,
+                 base_damage: 500,
+                 max_damage: 300,
+                 report_hit: true
+               )
     end
   end
 end

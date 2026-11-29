@@ -76,6 +76,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   @palm_strike_id 370
   @sacrifice 368
 
+  # Siege refusals of a target that was never eligible at cast end, so no
+  # damage was calculated or paid; the rest reject after calculation.
+  @cast_end_refusals [
+    :siege_inactive,
+    :stale_emperium,
+    :guild_required,
+    :owner_guild,
+    :skill_not_allowed
+  ]
+
   @typep damage_calculator ::
            (struct(), struct(), keyword() -> {:ok, map()} | {:error, atom()})
 
@@ -105,14 +115,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     * `connected?` - it reached delivery (no miss or flee).
     * `damage` - the settled total before Devotion forwarding.
     * `target_survives?`, `coma?` - the target's logical survival and coma.
+    * `calculated` - misc hits only: the calculated amount after divisions and
+      `:max_damage`, before settlement, so a blocked hit still reports it, as does
+      a capped hit lost after calculation; a suppressed hit reports 0.
   """
   @type hit_report() :: %{
-          hit?: boolean(),
-          blocked?: boolean(),
-          connected?: boolean(),
-          damage: non_neg_integer(),
-          target_survives?: boolean(),
-          coma?: boolean()
+          required(:hit?) => boolean(),
+          required(:blocked?) => boolean(),
+          required(:connected?) => boolean(),
+          required(:damage) => non_neg_integer(),
+          required(:target_survives?) => boolean(),
+          required(:coma?) => boolean(),
+          optional(:calculated) => non_neg_integer()
         }
 
   @doc """
@@ -1065,6 +1079,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       statuses (pre-renewal Gravitation Field, Gloria Domini) (default `false`)
     - `:report_hit` - return settled damage and logical target survival (default `false`),
       without waiting for the target's asynchronous HP mutation
+    - `:max_damage` - caps the calculated hit after its divisions, before
+      settlement (Throw Zeny's thrown zeny) (default no cap). The capped amount
+      is owed once calculated: with `:report_hit`, a hit lost afterwards (an
+      unapproved guild on an Emperium, an expired skill unit) reports
+      `hit?: false` and `damage: 0` with its `calculated` instead of the error.
+      A siege refusal of a target ineligible at cast end stays an error
     - `:delivery` - how the hit reached the target (default `:direct`, see
       `execute_skill_attack/3`)
     - `:fix_damage` - deal it as `battle_fix_damage` does (default `false`): the
@@ -1129,11 +1149,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
              bypass_reductions?: Keyword.get(opts, :bypass_reductions, false),
              knockback_options: knockback_options(opts),
              delivery: Keyword.get(opts, :delivery, :direct),
-             fix_damage?: Keyword.get(opts, :fix_damage, false)
+             fix_damage?: Keyword.get(opts, :fix_damage, false),
+             max_damage: Keyword.get(opts, :max_damage)
            }
          ) do
-      :suppressed -> suppressed_result(report_hit?)
-      result -> result
+      :suppressed when report_hit? ->
+        undelivered_report(0)
+
+      :suppressed ->
+        :ok
+
+      result ->
+        result
     end
   end
 
@@ -1348,7 +1375,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
            ) do
       mark_misc_attack(misc_opts)
       {damage, divisions} = DamageShared.normalize_damage_divisions(damage, hit_divisions)
-      coma? = decide_coma(attacker, target, damage)
+      calculated = cap_damage(damage, Map.get(misc_opts, :max_damage))
+      coma? = decide_coma(attacker, target, calculated)
 
       immediate? = EquipProcDispatch.immediate?(skill_id, misc_opts.delivery)
 
@@ -1384,7 +1412,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
       source = misc_damage_source(misc_opts, attacker, target_type)
 
-      if damage > 1 do
+      if calculated > 1 do
         EquipVanish.after_hit(attacker, target, target_pid, attack_flag)
       end
 
@@ -1392,7 +1420,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         DamageApplication.prepare_unit_damage(
           target_type,
           target_id,
-          damage,
+          calculated,
           hit_info,
           source
         )
@@ -1434,12 +1462,37 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       )
 
       EquipProcDispatch.dispatch_delivered(delivery, hit_info, damage)
-
-      if delivery == :ok and Map.get(misc_opts, :report_hit?, false),
-        do: {:ok, hit_report(hit, result)},
-        else: delivery
+      misc_hit_result(delivery, misc_opts, hit_report(hit, result), calculated)
     end
   end
+
+  defp misc_hit_result(:ok, %{report_hit?: true}, report, calculated),
+    do: {:ok, Map.put(report, :calculated, calculated)}
+
+  defp misc_hit_result({:error, reason} = refused, _misc_opts, _report, _calculated)
+       when reason in @cast_end_refusals,
+       do: refused
+
+  # A capped hit lost after it was calculated (siege approval, an expired skill
+  # unit) still owes the amount, but nothing reached the target.
+  defp misc_hit_result(
+         {:error, _late},
+         %{report_hit?: true, max_damage: max},
+         _report,
+         calculated
+       )
+       when is_integer(max),
+       do: undelivered_report(calculated)
+
+  defp misc_hit_result(delivery, _misc_opts, _report, _calculated), do: delivery
+
+  defp undelivered_report(calculated) do
+    {:ok, report} = suppressed_result(true)
+    {:ok, Map.put(report, :calculated, calculated)}
+  end
+
+  defp cap_damage(damage, nil), do: damage
+  defp cap_damage(damage, max_damage), do: min(damage, max_damage)
 
   defp prepare_staged_skill_hit(
          {attacker, target_type, target},

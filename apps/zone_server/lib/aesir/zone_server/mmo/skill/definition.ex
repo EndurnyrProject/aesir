@@ -32,6 +32,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   `defer_ammo` checks the ammunition at cast end but leaves it unspent: the
   skill's ground group consumes it when deleted (the reference's
   `castendPos2` `flag |= 1` and `group->state.ammo_consume`).
+  `zeny_paid_by_effect` keeps the cast-begin zeny check but spends no zeny when
+  the requirement is consumed (cast end and equipment procs): the skill's effect
+  pays the zeny itself (Throw Zeny). It is engine-only: the skill DB has no such
+  flag, the reference special-cases the skill.
   `equip_lock_after_cast: :duration1` holds a player's equipment changes for
   the level's `duration` after the cast (`canequip_tick`, Desperado).
 
@@ -256,6 +260,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :is_trap, boolean(), default: false
     field :ranged_single_unit, boolean(), default: false
     field :defer_ammo, boolean(), default: false
+    field :zeny_paid_by_effect, boolean(), default: false
     field :equip_lock_after_cast, :duration1 | nil, default: nil
     field :after_cast_delay, [non_neg_integer()], default: []
     field :cooldown, [non_neg_integer()], default: []
@@ -345,6 +350,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     is_trap: :boolean,
     ranged_single_unit: :boolean,
     defer_ammo: :boolean,
+    zeny_paid_by_effect: :boolean,
     equip_lock_after_cast: {:enum, [nil, :duration1]},
     after_cast_delay: {:list, :integer},
     cooldown: {:list, :integer},

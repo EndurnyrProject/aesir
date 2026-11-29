@@ -164,4 +164,34 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ZenyCostTest do
     assert {:ok, updated} = Interpreter.cast(gs, 42, 1, :self)
     assert updated.zeny == 1000
   end
+
+  describe "zeny_paid_by_effect" do
+    setup do
+      definition = %{zeny_definition([500]) | zeny_paid_by_effect: true}
+      stub(Catalog, :by_id, fn 42 -> {:ok, definition} end)
+      :ok
+    end
+
+    test "too little zeny refuses at cast begin and spends nothing" do
+      reject(&McMammonite.cast/4)
+
+      assert {:error, :insufficient_zeny} =
+               Interpreter.cast(game_state(100, 499, %{42 => 1}), 42, 1, :self)
+    end
+
+    test "an affordable cast completes and leaves the zeny to the effect" do
+      stub(McMammonite, :cast, fn caster, :self, 1, _definition -> {:ok, caster} end)
+
+      assert {:ok, updated} = Interpreter.cast(game_state(100, 500, %{42 => 1}), 42, 1, :self)
+      assert updated.zeny == 500
+      assert updated.stats.current_state.sp == 100 - 9
+    end
+
+    test "an equipment proc spends no zeny" do
+      stub(McMammonite, :cast, fn caster, :self, 1, _definition -> {:ok, caster} end)
+
+      assert {:ok, updated} = Interpreter.proc_cast(game_state(100, 500, %{}), 42, 1, :self)
+      assert updated.zeny == 500
+    end
+  end
 end
