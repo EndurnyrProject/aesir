@@ -106,6 +106,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack do
           optional(:skill_id) => pos_integer() | nil,
           optional(:skill_ratio) => integer(),
           optional(:bonus_atk) => integer(),
+          optional(:splash_divisor) => pos_integer(),
           optional(:skill_atk_rate) => integer(),
           optional(:skill_taken_rate) => integer(),
           optional(:patk) => integer(),

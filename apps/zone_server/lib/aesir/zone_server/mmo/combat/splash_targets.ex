@@ -68,6 +68,38 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargets do
     do: fn caster, target, _target_ref, _caster_ref -> authorize.(caster, target) end
 
   @doc """
+  Counts the enemy characters (players, monsters, homunculi) in the square of
+  `radius` cells around `{cx, cy}`, the divisor of a skill that splits its
+  damage among its targets.
+
+  Unlike `select/6` it checks no line of sight and never counts a skill unit
+  (trap or Ice Wall). A hidden enemy counts, and so does a dead player, who
+  stays on the map; the caster and an invincible or GM-invisible player do not.
+  """
+  @spec count_enemies(String.t(), {integer(), integer()}, non_neg_integer(), Combatant.t()) ::
+          non_neg_integer()
+  def count_enemies(map_name, {cx, cy}, radius, %Combatant{} = caster) do
+    caster_ref = {caster.unit_type, caster.unit_id}
+
+    map_name
+    |> SpatialIndex.get_all_units_in_range(cx, cy, radius)
+    |> Enum.count(fn target_ref ->
+      CombatTarget.combat_unit?(target_ref) and target_ref != caster_ref and
+        countable_enemy?(caster, target_ref)
+    end)
+  end
+
+  defp countable_enemy?(caster, {unit_type, unit_id}) do
+    with {:ok, _pid, target_state, _target_type} <- TargetResolver.resolve(unit_type, unit_id),
+         {:ok, target} <- splash_target_combatant(target_state) do
+      Targeting.targetable?(target) and
+        Targeting.validate_counted_enemy(caster, target) == :ok
+    else
+      _unavailable -> false
+    end
+  end
+
+  @doc """
   Keeps the `refs` that `select/6` would accept regardless of where they stand:
   living enemies of the caster (living targetable trap cells too with
   `target_skill_units: true`, and Ice Wall cells with `hits_ice_wall: true`), excluding the caster itself. Order is kept.

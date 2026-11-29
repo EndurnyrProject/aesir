@@ -64,26 +64,30 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
         hit_info
       )
       when is_map(attacker) and is_map(hit_info) do
-    with :ok <- ensure_active(target.map_name) do
-      validate_emperium(CastleDb.by_map(target.map_name), target, attacker, hit_info)
+    with {:ok, castle_state, guild_id} <- emperium_relation(attacker, target),
+         :ok <- ensure_castle_approval(castle_state, guild_id),
+         :ok <- ensure_not_castle_owner(castle_state, guild_id) do
+      ensure_attack_allowed(hit_info)
     end
-  end
-
-  def validate_target(attacker, %{unit_type: :mob, guild_id: guild_id} = target, hit_info)
-      when is_map(attacker) and is_map(hit_info) and is_integer(guild_id) and guild_id > 0 do
-    with :ok <- ensure_active(target.map_name) do
-      ensure_not_friendly(guild_id, guild_id_of(attacker))
-    end
-  end
-
-  def validate_target(%{unit_type: :mob, guild_id: guild_id}, target, hit_info)
-      when is_map(target) and is_map(hit_info) and is_integer(guild_id) and guild_id > 0 do
-    ensure_not_friendly(guild_id, guild_id_of(target))
   end
 
   def validate_target(attacker, target, hit_info)
       when is_map(attacker) and is_map(target) and is_map(hit_info),
-      do: :ok
+      do: validate_guild_relation(attacker, target)
+
+  @doc """
+  Validates a siege target counted by a skill that splits its damage among the
+  enemies around its target. It runs only the relation checks of
+  `validate_target/3`: it skips the attacking guild's Guild Approval and the
+  Emperium's skill restriction, which gate only a hit.
+  """
+  @spec validate_counted_target(Combatant.t(), Combatant.t()) :: :ok | {:error, rejection()}
+  def validate_counted_target(attacker, %{unit_type: :mob, monster_id: @emperium_mob_id} = target) do
+    with {:ok, castle_state, guild_id} <- emperium_relation(attacker, target),
+         do: ensure_not_castle_owner(castle_state, guild_id)
+  end
+
+  def validate_counted_target(attacker, target), do: validate_guild_relation(attacker, target)
 
   @doc """
   Returns the siege-ground damage percentage for hit metadata: 100 for a skill
@@ -133,24 +137,54 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
     if active?(map_name), do: :ok, else: {:error, :siege_inactive}
   end
 
-  defp validate_emperium(:error, _target, attacker, hit_info) do
-    with :ok <- ensure_guild(guild_id_of(attacker)) do
-      ensure_attack_allowed(hit_info)
+  defp validate_guild_relation(attacker, %{unit_type: :mob, guild_id: guild_id} = target)
+       when is_integer(guild_id) and guild_id > 0 do
+    with :ok <- ensure_active(target.map_name) do
+      ensure_not_friendly(guild_id, guild_id_of(attacker))
     end
   end
 
-  defp validate_emperium({:ok, castle}, target, attacker, hit_info) do
+  defp validate_guild_relation(%{unit_type: :mob, guild_id: guild_id}, target)
+       when is_integer(guild_id) and guild_id > 0,
+       do: ensure_not_friendly(guild_id, guild_id_of(target))
+
+  defp validate_guild_relation(_attacker, _target), do: :ok
+
+  # A standalone Emperium has no castle state; a castle Emperium returns it.
+  defp emperium_relation(attacker, target) do
+    with :ok <- ensure_active(target.map_name) do
+      emperium_relation(CastleDb.by_map(target.map_name), target, attacker)
+    end
+  end
+
+  defp emperium_relation(:error, _target, attacker) do
+    guild_id = guild_id_of(attacker)
+    with :ok <- ensure_guild(guild_id), do: {:ok, nil, guild_id}
+  end
+
+  defp emperium_relation({:ok, castle}, target, attacker) do
     castle_state = CastleStore.get(castle.id)
 
     with :ok <- ensure_live_emperium(castle_state, target.unit_id),
-         guild_id <- guild_id_of(attacker),
+         guild_id = guild_id_of(attacker),
          :ok <- ensure_guild(guild_id),
-         {:ok, guild} <- fetch_guild(guild_id),
-         :ok <- ensure_approval(guild),
-         :ok <- ensure_not_friendly(castle_state.owner_guild_id, guild_id) do
-      ensure_attack_allowed(hit_info)
+         do: {:ok, castle_state, guild_id}
+  end
+
+  defp ensure_castle_approval(nil, _guild_id), do: :ok
+
+  defp ensure_castle_approval(_castle_state, guild_id) do
+    with {:ok, guild} <- fetch_guild(guild_id) do
+      if GuildState.skill_level(guild, @guild_approval_skill_id) > 0,
+        do: :ok,
+        else: {:error, :approval_required}
     end
   end
+
+  defp ensure_not_castle_owner(nil, _guild_id), do: :ok
+
+  defp ensure_not_castle_owner(castle_state, guild_id),
+    do: ensure_not_friendly(castle_state.owner_guild_id, guild_id)
 
   defp ensure_live_emperium(%{siege_active?: false}, _unit_id),
     do: {:error, :siege_inactive}
@@ -178,12 +212,6 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
       {:ok, guild} -> {:ok, guild}
       {:error, :not_found} -> {:error, :approval_required}
     end
-  end
-
-  defp ensure_approval(guild) do
-    if GuildState.skill_level(guild, @guild_approval_skill_id) > 0,
-      do: :ok,
-      else: {:error, :approval_required}
   end
 
   defp ensure_not_friendly(owner_guild_id, other_guild_id) do

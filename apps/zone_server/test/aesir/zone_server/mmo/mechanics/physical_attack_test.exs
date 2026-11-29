@@ -362,6 +362,29 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttackTest do
     end
   end
 
+  describe "split splash divisor" do
+    test "renewal divides each right-hand component on its own, not the percentage part" do
+      context =
+        neutral_context()
+        |> Map.merge(%{defense_mode: :ignore, equipment_atk_rate: 20, splash_divisor: 3})
+
+      # Status 40 (doubled), weapon 103, equipment 15 and mastery 7 become 13, 34, 5
+      # and 2; the percentage part div(118 * 20, 100) = 23 stays whole: 77.
+      assert renewal(parts(), context) == 77
+      assert renewal(%{parts() | hand: :left_hand}, context) == 168
+    end
+
+    test "classic divides only the right hand's weapon base" do
+      context = Map.merge(neutral_context(), %{defense_mode: :ignore, splash_divisor: 3})
+
+      # div(138, 3) = 46, then refine 10 and mastery 7; an off-hand or shield
+      # base of 138 is not divided.
+      assert classic(parts(), context) == 63
+      assert classic(%{parts() | hand: :left_hand}, context) == 155
+      assert classic(%{parts() | source: :shield}, context) == 155
+    end
+  end
+
   defp neutral_context do
     %{
       context()

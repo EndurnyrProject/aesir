@@ -649,6 +649,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     - `:shoot_range_los` - skip targets behind a wall from the splash center
     - `:area_los` - skip targets behind a wall from the middle of the splash
       square clipped to the map, for a search over an area rather than a range
+    - `:split` - divides each target's base damage, before the skill ratio, by
+      the enemy characters counted around `center` (`SplashTargets.count_enemies/4`,
+      at least 1) (default `false`)
     - `:delivery` - how the splash reached each target (default `:direct`, see
       `execute_skill_attack/3`)
     - `:base_distance`, `:origin`, `:native_enabled`, `:native_target_types`, and
@@ -741,6 +744,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   defp execute_splash_with(caster_state, center, radius, opts, damage_calculator) do
     attacker = caster_state.__struct__.to_combatant(caster_state)
     {skill_id, skill_level, calc_opts} = multi_target_opts(opts)
+
+    calc_opts =
+      split_divisor(calc_opts, attacker, center, radius, Keyword.get(opts, :split, false))
 
     result_opts = %{
       ignore_flee?: Keyword.get(opts, :ignore_flee, false),
@@ -885,6 +891,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   # The cast-end walk-path refusal is the interpreter's (it applies to every
   # damage cast, not only to a ranged weapon).
   defp physical_skill_validator_opts(opts), do: Keyword.take(opts, [:skip_range])
+
+  defp split_divisor(calc_opts, attacker, center, radius, true) do
+    count = SplashTargets.count_enemies(attacker.map_name, center, radius, attacker)
+    Keyword.put(calc_opts, :splash_divisor, max(1, count))
+  end
+
+  defp split_divisor(calc_opts, _attacker, _center, _radius, false), do: calc_opts
 
   defp multi_target_opts(opts) do
     skill_id = Keyword.fetch!(opts, :skill_id)

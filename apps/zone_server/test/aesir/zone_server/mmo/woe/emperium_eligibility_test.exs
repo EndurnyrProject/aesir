@@ -92,6 +92,21 @@ defmodule Aesir.ZoneServer.Mmo.Woe.EmperiumEligibilityTest do
              {:error, :approval_required}
   end
 
+  test "a splash count sees the live Emperium as an enemy of a guild without Approval", %{
+    castle: castle
+  } do
+    target = emperium_combatant(castle)
+    stub(GuildManager, :get, fn 7 -> {:ok, guild_state(7, %{})} end)
+
+    assert Targeting.validate_counted_enemy(player_combatant(7, castle), target) == :ok
+
+    assert Rules.validate_target(player_combatant(7, castle), target, %{approval: false}) ==
+             {:error, :approval_required}
+
+    assert Targeting.validate_counted_enemy(player_combatant(0, castle), target) ==
+             {:error, :guild_required}
+  end
+
   test "Triple Attack replacement follows the boot-selected mode without ordinary fallback", %{
     castle: castle
   } do

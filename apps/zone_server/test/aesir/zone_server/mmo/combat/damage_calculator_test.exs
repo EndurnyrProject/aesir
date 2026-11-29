@@ -2919,6 +2919,41 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
     end
   end
 
+  describe "splash divisor" do
+    @describetag game_mode: :pre_renewal
+
+    setup do
+      stub(SizeModifiers, :get_modifier, fn _, _, _ -> 100 end)
+      stub(ModifierCalculator, :get_battle_modifiers, fn _, _ -> %{} end)
+      %{defender: build(:mob_combatant, def: 0, soft_def: 0)}
+    end
+
+    test "divides the base before the skill ratio on the player and the scalar path", ctx do
+      player = put_in(player_with_weapon(100).combat_stats.max_weapon_damage, true)
+      mob = build(:mob_combatant, unit_id: 2002)
+      mob = %{mob | combat_stats: %{mob.combat_stats | atk: 0, atk_min: 100, atk_max: 100}}
+      huuma = [skip_crit: true, skill_id: 525, skill_ratio: 900, splash_divisor: 3]
+
+      # A 100 base split three ways: div(div(100, 3) * 900, 100) = 297, less the
+      # minimum soft DEF of 1. Dividing after the ratio would leave 299.
+      assert hit_damage(player, ctx.defender, huuma) == 296
+      assert hit_damage(mob, ctx.defender, huuma) == 296
+      # A mob ignores a shield base and still rolls its own.
+      assert hit_damage(mob, ctx.defender, [shield_base: 999] ++ huuma) == 296
+    end
+
+    test "leaves a replaced base whole", ctx do
+      player = put_in(player_with_weapon(100).combat_stats.max_weapon_damage, true)
+      mob = build(:mob_combatant, unit_id: 2002)
+      mob = %{mob | combat_stats: %{mob.combat_stats | atk: 0, atk_min: 100, atk_max: 100}}
+      huuma = [skip_crit: true, skill_id: 525, skill_ratio: 900, splash_divisor: 3]
+
+      # 100 at 900%, less the minimum soft DEF of 1.
+      assert hit_damage(player, ctx.defender, [base_damage: 100] ++ huuma) == 899
+      assert hit_damage(mob, ctx.defender, [base_damage: 100] ++ huuma) == 899
+    end
+  end
+
   defp mode_value(renewal, classic),
     do: if(GameMode.mode() == :renewal, do: renewal, else: classic)
 

@@ -56,7 +56,9 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
 
   @doc """
   Derives the equipment percentage part from the attribute-adjusted weapon and
-  equipment components, then adds Stave Crasher's rolled MATK to the weapon
+  equipment components, divides the right hand's status, weapon, equipment and
+  mastery components by a split splash's `:splash_divisor`, then adds Stave
+  Crasher's rolled MATK to the weapon
   component. The MATK takes neither the weapon's size and attribute steps nor a
   share of the percentage part, but does take the later weapon cards.
   """
@@ -68,12 +70,24 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
         100
       )
 
+    divisor = splash_divisor(components, context)
+
     %{
       components
       | percent_atk: percent,
-        weapon_atk: components.weapon_atk + Map.get(context, :stave_matk, 0)
+        status_atk: div(components.status_atk, divisor),
+        weapon_atk: div(components.weapon_atk, divisor) + Map.get(context, :stave_matk, 0),
+        flat_atk: div(components.flat_atk, divisor),
+        mastery_atk: div(components.mastery_atk, divisor)
     }
   end
+
+  # A split splash divides each right-hand weapon component on its own, after
+  # the percentage part is derived from the whole ones.
+  defp splash_divisor(%{hand: :right_hand, source: :weapon}, context),
+    do: Map.get(context, :splash_divisor, 1)
+
+  defp splash_divisor(_components, _context), do: 1
 
   @doc """
   Runs component cards, late equipment ATK, EDP, the summation, the skill ratio

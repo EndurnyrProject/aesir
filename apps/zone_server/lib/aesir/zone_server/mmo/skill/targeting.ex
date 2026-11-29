@@ -131,7 +131,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   """
   @spec validate_enemy_relation(map(), map()) :: :ok | {:error, atom()}
   def validate_enemy_relation(attacker, target),
-    do: validate_enemy_relation(attacker, target, false)
+    do: validate_enemy_relation(attacker, target, false, :hit)
 
   @doc """
   Validates the enemy relationship without refusing a dead target.
@@ -143,9 +143,19 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   """
   @spec validate_enemy_relation_allow_dead(map(), map()) :: :ok | {:error, atom()}
   def validate_enemy_relation_allow_dead(attacker, target),
-    do: validate_enemy_relation(attacker, target, true)
+    do: validate_enemy_relation(attacker, target, true, :hit)
 
-  defp validate_enemy_relation(attacker, target, allow_dead?) do
+  @doc """
+  Validates that `target` counts as an enemy of `attacker` for a skill that
+  splits its damage among the enemies around its target. Like
+  `validate_enemy_relation_allow_dead/2`, except that a castle Emperium counts
+  for a guild without Guild Approval, which gates only the hit.
+  """
+  @spec validate_counted_enemy(map(), map()) :: :ok | {:error, atom()}
+  def validate_counted_enemy(attacker, target),
+    do: validate_enemy_relation(attacker, target, true, :count)
+
+  defp validate_enemy_relation(attacker, target, allow_dead?, purpose) do
     if allow_dead? or alive?(target) do
       attacker_combatant = relationship_combatant(attacker)
       target_combatant = relationship_combatant(target)
@@ -156,7 +166,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
            enrich_homunculus(target_combatant, versus),
            versus
          ) do
-        Rules.validate_target(attacker_combatant, target_combatant, %{skill_id: nil})
+        siege_rules(attacker_combatant, target_combatant, purpose)
       else
         {:error, :invalid_target}
       end
@@ -164,6 +174,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
       {:error, :target_dead}
     end
   end
+
+  defp siege_rules(attacker, target, :hit),
+    do: Rules.validate_target(attacker, target, %{skill_id: nil})
+
+  defp siege_rules(attacker, target, :count), do: Rules.validate_counted_target(attacker, target)
 
   @doc """
   Validates a target selected and delivered by a supported player-owned field.

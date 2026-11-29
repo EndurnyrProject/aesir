@@ -445,6 +445,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
         calculate_ordinary_pipeline_damage(attacker, defender, opts, attack_path, defense_mode)
   end
 
+  # A split splash divides only the computed base; a skill's own base stays whole.
+  defp scalar_splash_divisor(opts) do
+    if Keyword.has_key?(opts, :base_damage),
+      do: 1,
+      else: Keyword.get(opts, :splash_divisor, 1)
+  end
+
   # The scalar recipe of non-player hits and of player hits with a replaced base:
   # modifiers and DEF, the post-defense minimum, the attribute step, the critical
   # tail and then the target's cards (battle.cpp:5625-5758). The critical is
@@ -469,6 +476,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     {ratio, atk_percent} = scalar_ratio(skill_ratio, attacker, opts, modifiers)
 
     with {:ok, base_atk} <- calculate_base_attack(attacker, opts),
+         base_atk = div(base_atk, scalar_splash_divisor(opts)),
          base_atk = classic_scalar_critical_defense(base_atk, defender, opts, critical?),
          base_atk = base_atk - base_soft_def,
          patk_atk = apply_patk_multiplier(base_atk, attacker),
@@ -1426,6 +1434,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       skill_id: skill_id,
       base_atk_rate: Keyword.get(opts, :base_atk_rate, 100),
       bonus_atk: Keyword.get(opts, :bonus_atk, 0),
+      splash_divisor: Keyword.get(opts, :splash_divisor, 1),
       post_defense_atk: post_defense_atk(attacker_modifiers, skill_id),
       skill_atk_rate: EquipmentBonuses.skill_atk_rate(attacker, skill_id),
       skill_taken_rate: EquipmentBonuses.sub_skill_rate(defender, skill_id),

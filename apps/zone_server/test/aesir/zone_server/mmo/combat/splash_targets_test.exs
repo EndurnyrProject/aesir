@@ -4,15 +4,22 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargetsTest do
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
 
+  alias Aesir.Commons.Models.Character
   alias Aesir.TestMob
   alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.GatType
   alias Aesir.ZoneServer.Map.MapData
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.MiscDamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
+  alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
+  alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
@@ -259,6 +266,110 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargetsTest do
 
       assert Enum.sort(edge.([])) == [{:mob, 3003}, {:mob, 3004}]
       assert edge.(area_los: true) == [{:mob, 3003}]
+    end
+  end
+
+  describe "count_enemies/4" do
+    setup :setup_ets_tables
+
+    defp place(type, id, module, state, {x, y}) do
+      :ok = UnitRegistry.register_unit(type, id, module, state, self())
+      :ok = SpatialIndex.add_unit(type, id, x, y, "splash_count")
+    end
+
+    test "counts every enemy character in the square, walled, hidden or dead" do
+      map = MapData.new("splash_count", 40, 40) |> MapData.set_cell(11, 10, GatType.wall())
+      true = :ets.insert(EtsTable.table_for(:map_cache), {"splash_count", map})
+      :ok = MapFlags.set_runtime("splash_count", :pvp, true)
+      {:ok, mob_data} = Mobs.by_id(1002)
+      now = System.monotonic_time(:millisecond)
+
+      manager =
+        start_supervised!(
+          {Manager,
+           name: nil,
+           clock: fn -> now end,
+           schedule_tick: fn _, _ -> :ok end,
+           unit_available?: fn _, _, _ -> true end}
+        )
+
+      Process.put({Manager, :server}, manager)
+
+      for {id, x} <- [{6001, 10}, {6002, 12}] do
+        mob =
+          build(:mob_state,
+            instance_id: id,
+            mob_data: mob_data,
+            map_name: "splash_count",
+            x: x,
+            y: 10
+          )
+
+        place(:mob, id, MobState, mob, {x, 10})
+      end
+
+      [caster | _others] =
+        for {id, {x, y}, attrs} <- [
+              {5001, {10, 9}, []},
+              {6003, {9, 9}, []},
+              {6004, {11, 11}, [action_state: :dead]},
+              {6005, {8, 8}, [invincible_timer: make_ref()]}
+            ] do
+          state =
+            build(
+              :player_state,
+              [character_id: id, account_id: id, map_name: "splash_count", x: x, y: y] ++ attrs
+            )
+
+          place(:player, id, PlayerState, state, {x, y})
+          state
+        end
+
+      :ok = StatusStorage.apply_status(:player, 6003, :sc_hiding, val1: 1)
+
+      companion =
+        build(:homunculus_state,
+          world_gid: 6006,
+          owner_character_id: 5001,
+          map_name: "splash_count",
+          hp: 100
+        )
+
+      place(:homunculus, 6006, HomunculusState, companion, {9, 11})
+
+      trapper =
+        PlayerState.new(%Character{
+          id: 6007,
+          account_id: 6007,
+          name: "Trapper",
+          last_map: "splash_count",
+          last_x: 30,
+          last_y: 30,
+          class: 11,
+          sex: "F",
+          base_level: 20,
+          job_level: 20,
+          hp: 100,
+          sp: 100,
+          str: 20,
+          dex: 20,
+          vit: 10,
+          agi: 10,
+          int: 10,
+          luk: 0
+        })
+
+      place(:player, 6007, PlayerState, trapper, {30, 30})
+      {:ok, trap} = Unit.place(trapper, :ht_landmine, 1, {10, 11})
+      [cell] = Storage.get_cells_by_group(trap.group_id)
+      caster = PlayerState.to_combatant(caster)
+
+      assert SplashTargets.select("splash_count", {10, 10}, 2, caster, false,
+               target_skill_units: true
+             )
+             |> Enum.member?({:skill_unit, cell.cell_id})
+
+      assert SplashTargets.count_enemies("splash_count", {10, 10}, 2, caster) == 4
     end
   end
 end

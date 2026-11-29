@@ -3,7 +3,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
   Classic player weapon bounds and post-defense refine/mastery arithmetic.
 
   A hit is split at its single post-defense attribute step, which the
-  coordinator owns: `pre_element/2` runs the base, its critical or positive
+  coordinator owns: `pre_element/2` runs the base (the right hand's weapon base
+  divided by a split splash's `:splash_divisor`), its critical or positive
   non-critical equipment bonus, the target's critical reduction on a normal
   attack, the soft-only mode's soft DEF, skill ratio (with the status ratio
   adds), the equipment skill rates, the ATK percent, defense, refine and
@@ -67,7 +68,11 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
   @doc "One hand's damage at the shared defense gate, including any earlier shield or base subtraction."
   @spec before_defense(PhysicalAttack.parts(), PhysicalAttack.context()) :: integer()
   def before_defense(parts, context) do
-    base = attack_bonus(base(parts, context), parts, context)
+    base =
+      parts
+      |> base(context)
+      |> div(splash_divisor(parts, context))
+      |> attack_bonus(parts, context)
 
     base =
       if is_nil(Map.get(context, :skill_id)), do: critical_defense(base, context), else: base
@@ -97,6 +102,12 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
       0
     end
   end
+
+  # A split splash divides only the right hand's weapon base.
+  defp splash_divisor(%{hand: :right_hand, source: :weapon}, context),
+    do: Map.get(context, :splash_divisor, 1)
+
+  defp splash_divisor(_parts, _context), do: 1
 
   # The soft-only mode takes the soft DEF off the base before the skill ratio and
   # applies no DEF afterwards.
