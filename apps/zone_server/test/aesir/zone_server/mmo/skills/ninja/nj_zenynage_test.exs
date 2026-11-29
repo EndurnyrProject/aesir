@@ -91,11 +91,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjZenynageTest do
     assert_received {:damage, 10_000}
   end
 
-  test "an Emperium refused before the damage is calculated costs no zeny and no commit" do
+  test "an Emperium refused at cast end spends the SP but no zeny and deals nothing" do
     mob_target(id: 1_288)
-    caster = ninja(10_000)
+    caster = put_in(ninja(10_000).stats.current_state.sp, 100)
 
-    assert {:error, :siege_inactive} = Interpreter.complete_cast(caster, 526, 10, {:unit, 2_000})
+    assert {:failed, refused, :skill_not_allowed, :type1_only} =
+             Interpreter.complete_cast(caster, 526, 10, {:unit, 2_000})
+
+    assert refused.zeny == 10_000
+    assert refused.stats.current_state.sp == 50
     refute_received {:damage, _}
   end
 
