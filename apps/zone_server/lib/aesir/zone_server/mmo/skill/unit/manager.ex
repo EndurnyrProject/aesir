@@ -609,7 +609,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
   defp apply_lifecycle_event(group_id, relation, event) do
     with %Group{} = group <- Storage.get(group_id),
          true <- affects_group?(event, group) do
-      apply_lifecycle_policy(group, relation)
+      apply_lifecycle_policy(group, relation, event.reason)
     else
       _ -> :ok
     end
@@ -621,12 +621,18 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
     old_map == map_name
   end
 
-  defp apply_lifecycle_policy(%Group{lifecycle_policy: policy} = group, relation) do
-    case Map.fetch!(policy, policy_field(relation)) do
+  defp apply_lifecycle_policy(%Group{lifecycle_policy: policy} = group, relation, reason) do
+    case event_policy_action(policy, relation, reason) do
       :expire -> GroupLifecycle.cleanup_with_reason(group, :SKILL_UNIT_DESPAWN_REASON_LIFECYCLE)
       :skip_action -> :ok
     end
   end
+
+  defp event_policy_action(policy, :caster, :death),
+    do: policy.on_caster_death || policy.on_caster_loss
+
+  defp event_policy_action(policy, relation, _reason),
+    do: Map.fetch!(policy, policy_field(relation))
 
   defp policy_field(:caster), do: :on_caster_loss
   defp policy_field(:target), do: :on_target_loss

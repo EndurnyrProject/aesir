@@ -4,6 +4,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.LifecyclePolicy do
   plus an optional exclusive family.
 
   A group either expires or skips its scheduled action until normal expiry.
+  A caster death event uses `on_caster_death` when set, otherwise it uses the
+  same policy as caster departure. An override does not change scheduled
+  availability checks.
   """
 
   use TypedStruct
@@ -36,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.LifecyclePolicy do
 
   typedstruct do
     field :on_caster_loss, action(), default: :expire
+    field :on_caster_death, action() | nil, default: nil
     field :on_target_loss, action(), default: :expire
     field :exclusive_family, exclusive_family(), default: nil
     field :inherit_family_duration, boolean(), default: false

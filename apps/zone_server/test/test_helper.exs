@@ -135,6 +135,7 @@ Mimic.copy(Aesir.ZoneServer.Unit.Pet.Persistence)
 Mimic.copy(Aesir.ZoneServer.Unit.Player.Handlers.RefineOps)
 Mimic.copy(Aesir.ZoneServer.Unit.Player.QuestPersistence)
 Mimic.copy(Aesir.ZoneServer.Unit.Player.SkillCooldownPersistence)
+Mimic.copy(Aesir.ZoneServer.Unit.Player.StatusPersistence)
 
 Mimic.copy(Aesir.ZoneServer.Mmo.MobSkill.Db)
 Mimic.copy(Aesir.Commons.InterServer.PubSub)

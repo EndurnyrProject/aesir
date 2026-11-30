@@ -153,7 +153,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
 
   setup do
     Mimic.copy(Persistence)
-    Mimic.copy(StatusPersistence)
     Mimic.copy(QuestPersistence)
 
     stub(Persistence, :load_inventory, fn _char_id -> [] end)
@@ -1164,7 +1163,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       refute_receive {:unit_lifecycle, ^event}
     end
 
-    test "disconnect removes a retained corpse and publishes only the death event", %{
+    test "disconnect removes a retained corpse and publishes departure after death", %{
       character: character
     } do
       :ok = Lifecycle.subscribe()
@@ -1197,6 +1196,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       assert {:error, :not_found} = SpatialIndex.get_position(1)
       refute 1 in SpatialIndex.get_players_on_map("prontera")
       refute SpatialIndex.can_see?(1, 2)
+
+      assert_receive {:unit_lifecycle,
+                      %Event{unit_type: :player, unit_id: 1, reason: :disconnect}}
+
       refute_receive {:unit_lifecycle, %Event{}}
     end
 
@@ -1334,7 +1337,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       refute_receive {:unit_lifecycle, ^event}
     end
 
-    test "death followed by an abnormal stop publishes only the death event", %{
+    test "an abnormal stop publishes termination even after death", %{
       character: character
     } do
       :ok = Lifecycle.subscribe()
@@ -1362,6 +1365,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
                       }}
 
       assert :ok = PlayerSession.terminate(:shutdown, state)
+
+      assert_receive {:unit_lifecycle,
+                      %Event{unit_type: :player, unit_id: 1, reason: :termination}}
 
       refute_receive {:unit_lifecycle, %Event{}}
     end

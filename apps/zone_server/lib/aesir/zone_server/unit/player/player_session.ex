@@ -1949,14 +1949,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     TouchHandler.leave_all(game_state)
     WarpHandler.leave_current_map(game_state, DespawnReason.logged_out())
 
-    unless game_state.action_state == :dead do
-      Lifecycle.publish_departure(
-        :player,
-        game_state.character_id,
-        game_state.map_name,
-        departure_reason(reason)
-      )
-    end
+    Lifecycle.publish_departure(
+      :player,
+      game_state.character_id,
+      game_state.map_name,
+      departure_reason(reason)
+    )
 
     # Unsaved statuses ended above; persist the rest, then end them all
     # through their end logic while the player is still registered.
