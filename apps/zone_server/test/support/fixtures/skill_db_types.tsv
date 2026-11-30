@@ -393,6 +393,7 @@
 535	NJ_KAENSIN	Magic	false	Magic	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 537	NJ_HYOUSENSOU	Magic	false	Magic	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 538	NJ_SUITON	Magic	true	Magic	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
+539	NJ_HYOUSYOURAKU	Magic	false	Magic	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 540	NJ_HUUJIN	Magic	false	Magic	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 542	NJ_KAMAITACHI	Magic	false	Magic	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 543	NJ_NEN	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0

@@ -92,7 +92,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   @adaptation 304
   @gospel 369
   @chase_walk 389
-  @freeze_immune_skills [88, 89]
+  @freeze_immune_skills [88, 89, 539]
   @frost_nova 88
   @free_body_states [0, 6, 7]
 
