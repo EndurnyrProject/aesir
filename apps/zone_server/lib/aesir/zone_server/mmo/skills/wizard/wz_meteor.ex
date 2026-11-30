@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteor do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 83,
     name: :wz_meteor,
+    dummy_unit: true,
     requires: [],
     display_name: "Meteor Storm",
     max_level: 10,

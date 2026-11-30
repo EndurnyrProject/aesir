@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcEarthquake do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 653,
     name: :npc_earthquake,
+    unit_range: [5, 7, 9, 11, 13, 5, 7, 9, 11, 13],
     requires: [],
     display_name: "NPC Earthquake",
     max_level: 10,

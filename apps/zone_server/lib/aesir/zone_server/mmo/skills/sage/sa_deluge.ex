@@ -28,11 +28,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDeluge do
     item_cost: [renewal: [%{id: 717, amount: 1}], pre_renewal: [%{id: 715, amount: 1}]],
     status: :sc_deluge
 
+  alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skills.Sage.ElementField
 
   @behaviour Ground
+
+  @impl Active
+  def cast_with_origin(caster, {:ground, x, y}, level, definition, origin),
+    do: ElementField.cast(caster, definition.name, {x, y}, level, origin)
 
   @impl Ground
   @spec on_place(Group.t()) :: {:ok, Ground.placement()}

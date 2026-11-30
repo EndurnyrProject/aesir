@@ -109,7 +109,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
 
   `active_instance`, `no_reiteration`, `no_footset`, `unit_layout` and
   `unit_range` mirror the source's ActiveInstance, the NoReiteration and
-  NoFootSet unit flags, and the unit Layout and Range. They decide whether a
+  NoFootSet unit flags, and the unit Layout and Range (scalar or per level).
+  `dummy_unit` marks a skill whose unit is the generic placeholder unit, which
+  never keeps an element field off its cell. They decide whether a
   ground placement is refused at cast end (see `Skill.Unit.PlacementCheck`):
   a caster holding `active_instance` groups of the skill, another unit too
   close, or a character standing on the area. A skill declares them only when
@@ -256,9 +258,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :no_reiteration, boolean(), default: false
     field :no_footset, boolean(), default: false
     field :unit_layout, non_neg_integer(), default: 0
-    field :unit_range, non_neg_integer(), default: 0
+    field :unit_range, non_neg_integer() | [non_neg_integer()], default: 0
     field :is_trap, boolean(), default: false
     field :ranged_single_unit, boolean(), default: false
+    field :dummy_unit, boolean(), default: false
     field :defer_ammo, boolean(), default: false
     field :zeny_paid_by_effect, boolean(), default: false
     field :equip_lock_after_cast, :duration1 | nil, default: nil
@@ -346,7 +349,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     no_reiteration: :boolean,
     no_footset: :boolean,
     unit_layout: {:integer, {:gte, 0}},
-    unit_range: {:integer, {:gte, 0}},
+    unit_range: {:oneof, [{:integer, {:gte, 0}}, {:list, {:integer, {:gte, 0}}}]},
+    dummy_unit: :boolean,
     is_trap: :boolean,
     ranged_single_unit: :boolean,
     defer_ammo: :boolean,
@@ -522,6 +526,18 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
 
   def range_at_level(%__MODULE__{range: range}, level) when is_list(range) do
     Enum.at(range, max(level - 1, 0), List.last(range))
+  end
+
+  @doc """
+  Resolves a scalar or per-level unit range, using the last value above the
+  table. A unit whose range is 0 or less covers its own cell.
+  """
+  @spec unit_range_at_level(t(), non_neg_integer()) :: non_neg_integer()
+  def unit_range_at_level(%__MODULE__{unit_range: range}, _level) when is_integer(range),
+    do: range
+
+  def unit_range_at_level(%__MODULE__{unit_range: ranges}, level) when is_list(ranges) do
+    Enum.at(ranges, max(level - 1, 0), List.last(ranges))
   end
 
   @doc "Resolves a scalar or per-level splash radius, using the last value above the table."

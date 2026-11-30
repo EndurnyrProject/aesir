@@ -61,7 +61,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
 
   `:state` is merged with the skill's `on_place/1` state before registration.
   `:origin` defaults to `:direct` and records which validated entry point caused
-  the placement without changing placement validation.
+  the placement without changing placement validation. `:cast_ended_at` can
+  supply the monotonic sample when cast-end logic already read it.
   """
   @spec place(
           PlayerState.t() | MobState.t(),
@@ -80,7 +81,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
          {:ok, definition} <- skill_definition(skill_name) do
       caster_state
       |> build_group(definition.id, skill_name, level, {x, y}, initial_state)
-      |> place_group({caster_state.x, caster_state.y})
+      |> place_group({caster_state.x, caster_state.y}, opts[:cast_ended_at])
     end
   end
 
@@ -100,9 +101,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
   and before the cell checks.
   """
   @spec place_group(Group.t(), {integer(), integer()}) :: {:ok, Group.t()} | {:error, term()}
-  def place_group(%Group{} = group, origin) do
-    cast_ended_at = Manager.default_clock()
+  def place_group(%Group{} = group, origin), do: place_group(group, origin, nil)
 
+  defp place_group(%Group{} = group, origin, cast_ended_at) do
     all_targets =
       group.caster_type == :player and
         group.skill_name in [
@@ -123,7 +124,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
       group
       | origin: origin,
         field_all_targets: all_targets,
-        cast_ended_at: cast_ended_at
+        cast_ended_at: cast_ended_at || Manager.default_clock()
     }
 
     with {:ok, module} <- module_for(group.skill_name),

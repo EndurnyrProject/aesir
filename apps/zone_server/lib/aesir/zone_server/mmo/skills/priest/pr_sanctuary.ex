@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSanctuary do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 70,
     name: :pr_sanctuary,
+    unit_range: 1,
     # Player-coupled at runtime (Blue Gemstone catalyst), but not on the pre-migration mob
     # previous refusal set. Kept mob-selectable with [] to preserve exact pre-migration behaviour; a
     # mob simply fails the cast gracefully as it does today.

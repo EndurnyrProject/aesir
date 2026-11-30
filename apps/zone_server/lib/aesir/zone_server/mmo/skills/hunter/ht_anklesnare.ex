@@ -138,13 +138,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtAnklesnare do
         group
         |> Trap.transition(:captured, now, held_ms(type, id, hold_ms))
         |> caught(target)
+        |> zero_range()
 
       _failed ->
         group
         |> Trap.transition(:spent, now, @failed_catch_ms)
         |> Map.put(:visibility, :public)
+        |> zero_range()
     end
   end
+
+  defp zero_range(%Group{} = group),
+    do: %{group | state: Map.put(group.state, :zero_unit_range, true)}
 
   defp caught(%Group{} = group, target),
     do: %{group | visibility: :public, state: Map.put(group.state, :caught, target)}

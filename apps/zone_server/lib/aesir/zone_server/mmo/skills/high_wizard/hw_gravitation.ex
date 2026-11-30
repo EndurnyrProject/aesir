@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwGravitation do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 484,
     name: :hw_gravitation,
+    unit_range: [renewal: 2, pre_renewal: 0],
     display_name: "Gravitation Field",
     max_level: 5,
     target_type: :ground,

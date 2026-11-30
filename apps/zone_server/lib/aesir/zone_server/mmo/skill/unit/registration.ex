@@ -2,13 +2,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Registration do
   @moduledoc """
   The placement rules applied when a prepared group is registered: the
   serial reiteration check, per-caster exclusive families, the empty-footprint
-  refusal, skill metadata, Land Protector and the handler's own scheduling, in
-  that order, before the group is stored.
+  refusal, skill metadata, Land Protector, the element-field refusal over other
+  units and the handler's own scheduling, in that order, before the group is
+  stored.
 
   Every function runs inside `Skill.Unit.Manager`.
   """
 
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
@@ -18,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Registration do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
 
   @venom_dust_skill_id 140
+  @element_fields [:sa_volcano, :sa_deluge, :sa_violentgale]
 
   @type rng :: (pos_integer() -> non_neg_integer())
 
@@ -30,6 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Registration do
          {:ok, group} <- ensure_cells(group),
          {:ok, group} <- add_venom_dust_metadata(group),
          {:ok, group} <- apply_land_protector(group),
+         {:ok, group} <- drop_unit_covered_cells(group),
          {:ok, group} <- schedule(group, rng) do
       GroupLifecycle.register(group)
     end
@@ -140,6 +144,31 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Registration do
 
   defp ensure_cells(%Group{cells: []}), do: {:error, :no_walkable_cells}
   defp ensure_cells(%Group{} = group), do: {:ok, group}
+
+  # Volcano, Deluge and Violent Gale skip every cell another unit covers: one
+  # whose reach is its own cell (unit range 0 or less) and that is not the
+  # generic placeholder unit. A footprint left empty is a paid refusal.
+  defp drop_unit_covered_cells(%Group{skill_name: name} = group) when name in @element_fields do
+    case Enum.reject(group.cells, &unit_covered?(group, &1)) do
+      [] -> {:error, :no_walkable_cells}
+      cells -> {:ok, %{group | cells: cells}}
+    end
+  end
+
+  defp drop_unit_covered_cells(%Group{} = group), do: {:ok, group}
+
+  defp unit_covered?(%Group{map_name: map_name, group_id: group_id}, {x, y}) do
+    map_name
+    |> Storage.get_groups_at_cell(x, y)
+    |> Enum.any?(&(&1.group_id != group_id and covers_own_cell?(&1)))
+  end
+
+  defp covers_own_cell?(%Group{skill_id: skill_id, level: level} = other) do
+    {:ok, definition} = Catalog.by_id(skill_id)
+
+    not definition.dummy_unit and
+      (Group.zero_unit_range?(other) or Definition.unit_range_at_level(definition, level) <= 0)
+  end
 
   defp add_venom_dust_metadata(%Group{skill_id: @venom_dust_skill_id} = group),
     do: {:ok, %{group | state: Map.put(group.state, :removed_by_fire_rain, true)}}

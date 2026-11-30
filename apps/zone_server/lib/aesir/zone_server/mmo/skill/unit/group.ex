@@ -121,6 +121,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Group do
   def land_protector?(%__MODULE__{state: %{land_protector: true}}), do: true
   def land_protector?(%__MODULE__{}), do: false
 
+  @doc """
+  Whether this group's unit narrowed its reach to its own cell after going off
+  (an Ankle Snare that sprang, caught or not), so it covers that cell as a
+  zero-range unit.
+  """
+  @spec zero_unit_range?(t()) :: boolean()
+  def zero_unit_range?(%__MODULE__{state: %{zero_unit_range: true}}), do: true
+  def zero_unit_range?(%__MODULE__{}), do: false
+
   @doc "Whether this group is a pre-renewal Basilica sanctuary field."
   @spec basilica?(t()) :: boolean()
   def basilica?(%__MODULE__{state: %{basilica: true}}), do: true

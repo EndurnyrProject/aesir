@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilion do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 85,
     name: :wz_vermilion,
+    dummy_unit: true,
     requires: [],
     display_name: "Lord of Vermilion",
     max_level: 10,

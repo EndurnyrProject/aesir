@@ -9,9 +9,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.ElementField do
   an element field placed over a Land Protector gets a fresh duration. Renewal and
   pre-renewal agree.
   """
+  alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.CastConditions
   alias Aesir.ZoneServer.Mmo.Skill.Ground
+  alias Aesir.ZoneServer.Mmo.Skill.Unit
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
   alias Aesir.ZoneServer.Mmo.Skill.Unit.LifecyclePolicy
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
 
   @family :sage_element_field
   @layout_radius 3
@@ -47,6 +53,43 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.ElementField do
       lifecycle_policy: policy(true)
     }
   end
+
+  @doc "Places a field, sparing its catalyst when the caster's oldest field can donate time."
+  @spec cast(Active.caster(), atom(), Ground.cell(), pos_integer(), Active.cast_origin()) ::
+          {:ok, Active.caster()} | {:ok, Active.caster(), :no_consume} | {:error, term()}
+  def cast(caster, skill, cell, level, origin) do
+    now = Manager.default_clock()
+    keep_catalyst? = donor_active?(caster, now)
+
+    case Unit.place(caster, skill, level, cell, origin: origin, cast_ended_at: now) do
+      {:ok, _group} ->
+        cast_result(caster, keep_catalyst?)
+
+      {:error, reason} ->
+        if Unit.paid_refusal?(reason),
+          do: cast_result(caster, keep_catalyst?),
+          else: {:error, reason}
+    end
+  end
+
+  defp donor_active?(caster, now) do
+    {type, id} = CastConditions.caster_ref(caster)
+
+    type
+    |> Storage.get_groups_by_caster(id)
+    |> Enum.filter(&(&1.lifecycle_policy.exclusive_family == @family))
+    |> Enum.min_by(&{&1.created_at, &1.group_id}, fn -> nil end)
+    |> case do
+      %Group{expires_at: expiry, lifecycle_policy: %{inherit_family_duration: true}} ->
+        expiry > now
+
+      _ ->
+        false
+    end
+  end
+
+  defp cast_result(caster, true), do: {:ok, caster, :no_consume}
+  defp cast_result(caster, false), do: {:ok, caster}
 
   @doc "The trio's common field support: the matching status for every occupant."
   @spec support(atom(), pos_integer()) :: map()

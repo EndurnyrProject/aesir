@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterball do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 86,
     name: :wz_waterball,
+    dummy_unit: true,
     requires: [:player_state],
     display_name: "Water Ball",
     max_level: 5,

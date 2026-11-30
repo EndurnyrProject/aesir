@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgThunderstorm do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 21,
     name: :mg_thunderstorm,
+    dummy_unit: true,
     requires: [],
     display_name: "Thunderstorm",
     max_level: 10,

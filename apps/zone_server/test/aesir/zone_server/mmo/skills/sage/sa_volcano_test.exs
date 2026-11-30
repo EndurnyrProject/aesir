@@ -179,7 +179,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaVolcanoTest do
 
     test "leaves a different caster's field alone", %{manager: manager} do
       :ok = Manager.register(manager, live_group())
-      :ok = Manager.register(manager, deluge_group(caster_id: 101))
+
+      :ok =
+        Manager.register(
+          manager,
+          deluge_group(caster_id: 101, center: {30, 40}, cells: [{30, 40}])
+        )
 
       assert %Group{skill_name: :sa_volcano} = Storage.get(1)
       assert %Group{skill_name: :sa_deluge} = Storage.get(2)
