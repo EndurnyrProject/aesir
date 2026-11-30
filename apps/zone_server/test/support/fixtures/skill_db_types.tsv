@@ -391,10 +391,12 @@
 533	NJ_NINPOU	None	false	None	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 534	NJ_KOUENKA	Magic	false	Magic	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 535	NJ_KAENSIN	Magic	false	Magic	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
+536	NJ_BAKUENRYU	Magic	false	Magic	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 537	NJ_HYOUSENSOU	Magic	false	Magic	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 538	NJ_SUITON	Magic	true	Magic	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 539	NJ_HYOUSYOURAKU	Magic	false	Magic	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 540	NJ_HUUJIN	Magic	false	Magic	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
+541	NJ_RAIGEKISAI	Magic	false	Magic	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 542	NJ_KAMAITACHI	Magic	false	Magic	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 543	NJ_NEN	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 544	NJ_ISSEN	Misc	false	Weapon	false	IgnoreFlee	IgnoreFlee	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0

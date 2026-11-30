@@ -38,6 +38,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -397,6 +398,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
            resolve_skill_unit_target(unit_type, target_id),
          :ok <- TargetResolver.ensure_targetable(target_state, target_type),
          :ok <- ensure_living_target(target_state, target_type),
+         :ok <- ensure_skill_vulnerable(target_state),
          target <- target_state.__struct__.to_combatant(target_state),
          :ok <- Rules.validate_target(caster, target, %{skill_id: skill_id}),
          :ok <- Targeting.validate_delivery(caster, target, skill_id, delivery),
@@ -1106,6 +1108,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   defp ensure_living_target(target_state, _target_type) do
     if Unit.living?(target_state), do: :ok, else: {:error, :target_dead}
   end
+
+  defp ensure_skill_vulnerable(%MobState{} = mob) do
+    if MobState.mode?(mob, :skill_immune), do: {:error, :skill_not_allowed}, else: :ok
+  end
+
+  defp ensure_skill_vulnerable(_target), do: :ok
 
   defp resolve_skill_unit_target(unit_type, target_id) do
     case TargetResolver.resolve(unit_type, target_id) do

@@ -728,15 +728,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   order. A player's damaging cast at the Emperium is refused before it pays
   anything when the Emperium is no enemy of the caster. Then any damaging
   cast whose line to its target is blocked fails with `:projectile_blocked`,
-  whatever the caster's weapon reach. Last, the player's damaging cast at the
-  Emperium ends with `:skill_not_allowed` once its requirement is paid,
-  unless the skill may target the Emperium. Other casters reach their hits,
-  which the Emperium refuses one by one.
+  whatever the caster's weapon reach. Last, a player aiming a damaging cast
+  at a skill-immune monster or a forbidden Emperium gets `:skill_not_allowed`
+  once the primary requirement is paid.
   """
   @spec castend_refusal(Definition.t(), Active.caster(), Active.target()) ::
           :ok | {:error, atom()}
   def castend_refusal(definition, caster, target) do
-    case emperium_refusal(definition, caster, target) do
+    case player_damage_refusal(definition, caster, target) do
       {:error, :skill_not_allowed} = refusal ->
         walk_path_refusal(definition, caster, target, refusal)
 
@@ -748,10 +747,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
     end
   end
 
-  defp emperium_refusal(definition, %PlayerState{} = caster, target),
-    do: Targeting.castend_emperium_refusal(caster, target, definition)
+  defp player_damage_refusal(definition, %PlayerState{} = caster, target),
+    do: Targeting.castend_damage_refusal(caster, target, definition)
 
-  defp emperium_refusal(_definition, _caster, _target), do: :ok
+  defp player_damage_refusal(_definition, _caster, _target), do: :ok
 
   defp walk_path_refusal(definition, caster, target, clear_path_result) do
     if Definition.cast_type(definition) == :damage and line_blocked?(caster, target),
