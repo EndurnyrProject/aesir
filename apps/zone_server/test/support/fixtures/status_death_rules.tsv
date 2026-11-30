@@ -276,6 +276,7 @@ sc_stun	ends	ends
 sc_sub_weaponproperty	survives	absent
 sc_s_lifepotion	ends	survives
 sc_suffragium	ends	ends
+sc_suiton	survives	survives
 sc_summer	survives	survives
 sc_super_star	survives	survives
 sc_tarotcard	ends	ends

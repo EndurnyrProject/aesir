@@ -390,6 +390,7 @@
 531	NJ_UTSUSEMI	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 533	NJ_NINPOU	None	false	None	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 535	NJ_KAENSIN	Magic	false	Magic	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
+538	NJ_SUITON	Magic	true	Magic	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 542	NJ_KAMAITACHI	Magic	false	Magic	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 543	NJ_NEN	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 544	NJ_ISSEN	Misc	false	Weapon	false	IgnoreFlee	IgnoreFlee	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0

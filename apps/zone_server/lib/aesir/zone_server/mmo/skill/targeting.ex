@@ -109,7 +109,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
     123 => :ht_claymoretrap,
     229 => :am_demonstration,
     369 => :pa_gospel,
-    527 => :nj_tatamigaeshi
+    527 => :nj_tatamigaeshi,
+    538 => :nj_suiton
   }
 
   @tatamigaeshi 527
