@@ -33,7 +33,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDeluge do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skills.Sage.ElementField
 
+  @behaviour Active
   @behaviour Ground
+
+  @impl Active
+  def cast(caster, target, level, definition),
+    do: cast_with_origin(caster, target, level, definition, :direct)
 
   @impl Active
   def cast_with_origin(caster, {:ground, x, y}, level, definition, origin),
