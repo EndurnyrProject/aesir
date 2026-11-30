@@ -5,11 +5,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolywater do
 
   The Empty Bottle is a material of the brew, not a requirement of the skill:
   the skill has no item cost. The cast starts only while a bottle is held, then
-  only on a water cell that is not under Land Protector, or while the caster
-  stands in Deluge. When
-  it ends, the SP is spent first; the brew fails with nothing made only when no
-  bottle is left, and otherwise takes the bottle and adds the Holy Water, which
-  is lost (and reported to the client) if it cannot be carried.
+  only in a water state (see `WaterState`). When it ends, the SP is spent first;
+  the brew fails with nothing made only when no bottle is left, and otherwise
+  takes the bottle and adds the Holy Water, which is lost (and reported to the
+  client) if it cannot be carried. A successful brew then drains the newest
+  Hidden Water cell under the caster, ending the status of everyone on it.
 
   Renewal: single level, ten SP, an 800ms variable cast plus a fixed 200ms, and
   a 500ms after-cast delay.
@@ -31,13 +31,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolywater do
     fixed_cast_time: [renewal: [200], pre_renewal: []],
     after_cast_delay: [500]
 
-  alias Aesir.ZoneServer.Map.MapCache
-  alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
-  alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Mmo.Skills.Shared.WaterState
   alias Aesir.ZoneServer.Unit.ItemContainer
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
@@ -50,8 +49,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolywater do
 
   @doc """
   The cast starts only while the caster holds an Empty Bottle, then only on a
-  water cell free of Land Protector or under Deluge; either refusal is the
-  generic failure.
+  water state; either refusal is the generic failure.
   """
   @impl Active
   @spec begin_attempt(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
@@ -61,25 +59,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolywater do
       ItemContainer.held_amount(caster.inventory, @empty_bottle_id) == 0 ->
         {:error, :no_empty_bottle}
 
-      on_water?(caster) ->
+      WaterState.water?(caster) ->
         {:ok, caster}
 
       true ->
         {:error, :not_on_water}
-    end
-  end
-
-  # NOTE: Aesir has no NJ_SUITON. When SC_SUITON exists, let it pass the water
-  # state like Deluge and remove this note.
-  defp on_water?(%{character_id: id, map_name: map_name, x: x, y: y}) do
-    StatusStorage.has_status?(:player, id, :sc_deluge) or
-      (water_cell?(map_name, x, y) and not Storage.land_protected?(map_name, x, y))
-  end
-
-  defp water_cell?(map_name, x, y) do
-    case MapCache.get(map_name) do
-      {:ok, map_data} -> MapData.check_cell(map_data, x, y, :chk_water)
-      _missing -> false
     end
   end
 
@@ -92,7 +76,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolywater do
 
       if is_nil(bottle),
         do: {:failed, caster, :brew_failed},
-        else: {:ok, caster |> take_bottle(bottle) |> add_holy_water(item_def)}
+        else: {:ok, caster |> take_bottle(bottle) |> add_holy_water(item_def) |> drain_suiton()}
     end
   end
 
@@ -107,8 +91,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolywater do
     }
   end
 
-  # NOTE: Aesir has no NJ_SUITON cell state. When NJ_SUITON cells exist, destroy the
-  # matching cell after a successful brew and remove this note.
   defp add_holy_water(caster, item_def) do
     case InventoryOps.add(caster.character_id, caster.inventory, caster.stats, item_def, 1) do
       {:ok, persisted, change} ->
@@ -121,5 +103,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolywater do
       {:error, reason} ->
         InventoryManager.stage_add_failure(caster, reason)
     end
+  end
+
+  defp drain_suiton(%{map_name: map_name, x: x, y: y} = caster) do
+    case Enum.find(Storage.get_groups_at_cell(map_name, x, y), &(&1.skill_name == :nj_suiton)) do
+      nil -> :ok
+      group -> Manager.remove_cells(group.group_id, [{x, y}])
+    end
+
+    caster
   end
 end

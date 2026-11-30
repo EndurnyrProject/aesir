@@ -96,6 +96,26 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfFogwallTest do
     refute Map.has_key?(state, :short_cells)
   end
 
+  test "cells over Hidden Water last 40 s while the others end at 20 s" do
+    :ok = Storage.insert(group(9_404, :nj_suiton, [{52, 51}]))
+
+    assert {:ok, placement} = PfFogwall.on_place(fog())
+
+    assert placement.duration == 40_000
+    assert length(placement.state.short_cells) == 14
+    refute {52, 51} in placement.state.short_cells
+  end
+
+  test "a Hidden Water holder entering is still blinded" do
+    register_mover(:mob, 9_501)
+    stub(Targeting, :validate_field_target, fn _group, _caster, _target -> :ok end)
+    :ok = StatusStorage.apply_status(:mob, 9_501, :sc_suiton, val1: 1)
+
+    expect(StatusInterpreter, :apply_status, fn :mob, 9_501, :sc_blind, _params -> :ok end)
+
+    assert {:ok, _group} = PfFogwall.on_touch(fog(), {:mob, 9_501})
+  end
+
   test "every occupant holds the fog status" do
     assert %{status_type: :sc_fogwall, target?: target?} = PfFogwall.field_support(fog())
     assert target?.({:player, @caster_id})

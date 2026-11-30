@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterballTest do
   alias Aesir.ZoneServer.Map.LineOfSight
   alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Skill.Castability
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
@@ -20,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterballTest do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -147,7 +149,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterballTest do
     assert Enum.sort(sources) == for(x <- 100..101, y <- 99..101, do: {x, y})
   end
 
+  # Rebuilt with real PlayerStates: only a player begins in a water state.
   test "the cast does not start when the caster's water cell sits on a land protector" do
+    put_water_map({100, 100})
+
     :ok =
       Storage.insert(%Group{
         group_id: 99,
@@ -164,57 +169,44 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterballTest do
         state: %{land_protector: true}
       })
 
-    stub(Combat, :resolve_combatant, fn 200 -> {:ok, %{unit_type: :mob}} end)
-
-    stub(MapCell, :water_source, fn "prontera", 100, 100 ->
-      %MapCell.WaterSource{origin: :base, cell_id: nil}
-    end)
-
-    assert {:error, :water_required} =
-             WzWaterball.begin_attempt(
-               %{character_id: 100, map_name: "prontera", x: 100, y: 100},
-               {:unit, 200},
-               1,
-               %{}
-             )
+    assert {:error, :water_required} = WzWaterball.begin_attempt(player(), {:unit, 200}, 1, %{})
   end
 
   test "the cast does not start when the caster is not in a water state" do
-    stub(Combat, :resolve_combatant, fn 200 -> {:ok, %{unit_type: :mob}} end)
-    stub(MapCell, :water_source, fn "prontera", 100, 100 -> nil end)
+    put_water_map(nil)
 
-    assert {:error, :water_required} =
-             WzWaterball.begin_attempt(
-               %{character_id: 100, map_name: "prontera", x: 100, y: 100},
-               {:unit, 200},
-               1,
-               %{}
-             )
+    assert {:error, :water_required} = WzWaterball.begin_attempt(player(), {:unit, 200}, 1, %{})
   end
 
-  # skill.cpp:9083-9085: SC_DELUGE passes the ST_WATER row before the cell checks.
   test "a player under Deluge begins the cast on a dry cell" do
-    stub(MapCell, :water_source, fn "prontera", 100, 100 -> nil end)
+    put_water_map(nil)
     :ok = StatusStorage.apply_status(:player, 100, :sc_deluge)
-    caster = %{character_id: 100, map_name: "prontera", x: 100, y: 100}
+    caster = player()
 
     assert {:ok, ^caster} = WzWaterball.begin_attempt(caster, {:unit, 200}, 1, %{})
   end
 
   test "does not treat a pending Water Ball token as a caster water state" do
-    stub(Combat, :resolve_combatant, fn 200 -> {:ok, %{unit_type: :mob}} end)
+    put_water_map(nil)
+    :ok = MapCell.put("prontera", 100, 100, :skill_unit, 1, consumable_water: {:water_ball, 1})
 
-    stub(MapCell, :water_source, fn "prontera", 100, 100 ->
-      %MapCell.WaterSource{origin: :water_ball, cell_id: 1}
-    end)
+    assert {:error, :water_required} = WzWaterball.begin_attempt(player(), {:unit, 200}, 1, %{})
+  end
 
-    assert {:error, :water_required} =
-             WzWaterball.begin_attempt(
-               %{character_id: 100, map_name: "prontera", x: 100, y: 100},
-               {:unit, 200},
-               1,
-               %{}
-             )
+  test "a monster begins without water and its Water Ball rows are castable" do
+    put_water_map(nil)
+    mob = struct(MobState, %{instance_id: 300, map_name: "prontera", x: 100, y: 100})
+
+    assert {:ok, ^mob} = WzWaterball.begin_attempt(mob, {:unit, 200}, 1, %{})
+    assert Castability.check(WzWaterball.definition(), :mob) == :ok
+  end
+
+  defp player, do: %PlayerState{character_id: 100, map_name: "prontera", x: 100, y: 100}
+
+  defp put_water_map(water_cell) do
+    map = MapData.new("prontera", 120, 120)
+    map = if water_cell, do: MapData.set_cell(map, 100, 100, GatType.water()), else: map
+    :ets.insert(EtsTable.table_for(:map_cache), {"prontera", map})
   end
 
   test "a sequence with no water source left is a paid success with no ball" do
@@ -270,6 +262,21 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterballTest do
       assert length(Storage.get_cells_by_group(group_id)) == 9
     end
 
+    test "does not consume a water cell whose path to the caster is blocked" do
+      manager = start_manager()
+      put_dry_map()
+      place_deluge(manager, 10)
+      blocked = {20, 19}
+
+      stub(LineOfSight, :clear?, fn "prontera", cell, {20, 20} -> cell != blocked end)
+
+      group_id = cast_water_ball({20, 20}, 2)
+
+      assert length(cell_coordinates(group_id)) == 8
+      refute blocked in cell_coordinates(group_id)
+      assert blocked in Storage.get(10).cells
+    end
+
     test "claiming a deluge cell consumes exactly that cell and despawns it" do
       manager = start_manager()
       put_dry_map()
@@ -317,6 +324,54 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterballTest do
 
       assert length(cell_coordinates(group_id)) == 9
       assert length(Storage.get(10).cells) == 49 - 9
+    end
+
+    test "consumes every Deluge and Hidden Water unit overlapping a cell" do
+      manager = start_manager()
+      put_dry_map()
+      place_deluge(manager, 10)
+
+      :ok =
+        Manager.register(manager, %Group{
+          group_id: 12,
+          skill_id: 538,
+          skill_name: :nj_suiton,
+          level: 1,
+          caster_id: 502,
+          caster_type: :player,
+          map_name: "prontera",
+          center: {20, 20},
+          cells: [{20, 20}, {21, 20}],
+          interval: 1_000,
+          expires_at: 1_000_000,
+          visibility: :public,
+          next_tick_at: nil,
+          state: %{
+            cell_attrs: %{
+              {20, 20} => %{flags: [:consumable_water]},
+              {21, 20} => %{flags: [:consumable_water]}
+            }
+          }
+        })
+
+      assert cell_coordinates(cast_water_ball({20, 20}, 1)) == [{20, 20}]
+      refute {20, 20} in Storage.get(10).cells
+      assert Storage.get(12).cells == [{21, 20}]
+    end
+
+    test "a monster turns every dry reachable cell into a ball" do
+      manager = start_manager()
+      put_dry_map()
+      allow(MapCell, self(), manager)
+      stub(Combat, :resolve_combatant, fn 200 -> {:ok, %{unit_type: :mob}} end)
+      mob = struct(MobState, %{instance_id: 300, map_name: "prontera", x: 20, y: 20})
+
+      assert {:ok, ^mob} = WzWaterball.cast(mob, {:unit, 200}, 2, %{})
+
+      [%Group{group_id: group_id, caster_type: :mob}] =
+        Enum.filter(Storage.all(), &(&1.skill_name == :wz_waterball))
+
+      assert length(cell_coordinates(group_id)) == 9
     end
 
     test "does not claim the deluge cells a land protector covers" do

@@ -3,7 +3,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfFogwall do
   Blinding Mist (PF_FOGWALL). A 5x3 fog lasting 20 s, at most two per caster (a third
   cast fails before anything is spent).
   Cells that would fall on a Volcano or Violent Gale are not raised; cells over
-  a Deluge last 40 s while the rest end at 20 s. A fog with no cell left still
+  a Deluge or Hidden Water last 40 s while the rest end at 20 s. A fog with no cell left still
   spends the cast.
 
   Everyone inside holds `:sc_fogwall`. An enemy entering the fog, or standing
@@ -46,7 +46,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfFogwall do
 
   @blind_ms 10_000
   @blockers [:sa_volcano, :sa_violentgale]
-  @doublers [:sa_deluge]
+  @doublers [:sa_deluge, :nj_suiton]
 
   @doc """
   Raises the fog and blinds the enemies already standing in it. A fog whose

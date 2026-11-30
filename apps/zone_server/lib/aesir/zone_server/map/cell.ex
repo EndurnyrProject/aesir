@@ -13,10 +13,14 @@ defmodule Aesir.ZoneServer.Map.Cell do
 
     use TypedStruct
 
-    @typedoc "`cell_id` is nil for permanent `:base` water."
+    @typedoc """
+    `cell_id` is nil for permanent `:base` water; `cell_ids` lists every
+    consumable skill-unit cell (Deluge, Hidden Water) on the coordinate.
+    """
     typedstruct do
       field :origin, :base | :skill_unit | :water_ball, enforce: true
       field :cell_id, non_neg_integer() | nil, enforce: true
+      field :cell_ids, [non_neg_integer()], default: []
     end
   end
 
@@ -346,11 +350,21 @@ defmodule Aesir.ZoneServer.Map.Cell do
 
   defp water_source_for_map(map_name, x, y, map) do
     sources = contributions(map_name, x, y) |> Enum.map(&Map.get(&1, :consumable_water))
+    cell_ids = Enum.filter(sources, &is_integer/1)
+    token = Enum.find(sources, &match?({:water_ball, _}, &1))
 
-    case Enum.find(sources, &is_integer/1) || Enum.find(sources, &match?({:water_ball, _}, &1)) do
-      nil -> if MapData.water?(map, x, y), do: %WaterSource{origin: :base, cell_id: nil}
-      cell_id when is_integer(cell_id) -> %WaterSource{origin: :skill_unit, cell_id: cell_id}
-      {:water_ball, cell_id} -> %WaterSource{origin: :water_ball, cell_id: cell_id}
+    cond do
+      cell_ids != [] ->
+        %WaterSource{origin: :skill_unit, cell_id: hd(cell_ids), cell_ids: cell_ids}
+
+      MapData.water?(map, x, y) ->
+        %WaterSource{origin: :base, cell_id: nil}
+
+      token ->
+        %WaterSource{origin: :water_ball, cell_id: elem(token, 1)}
+
+      true ->
+        nil
     end
   end
 

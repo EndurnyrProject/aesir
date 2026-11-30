@@ -17,9 +17,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.WaterBall do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
 
   @doc """
-  Stores an invisible sequence group and one cell per water source among
-  `cells`, in order. A source that is another skill unit's cell is consumed
-  out of its group; one that is itself a Water Ball cell is skipped.
+  Stores an invisible sequence group and one cell per entry of `cells`, in
+  order. Every consumable skill-unit cell on an entry (Deluge, Hidden Water) is
+  removed from its group. A player's sequence keeps only the entries that held
+  such a unit or map water; a Water Ball token alone is not water. Any other
+  caster keeps every entry.
   """
   @spec register_sequence(Group.t(), [Group.cell()]) ::
           {:ok, Group.t()} | {:error, :no_water_source | :visible_sequence | term()}
@@ -122,25 +124,29 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.WaterBall do
   end
 
   defp materialize_cell(group, x, y, sequence_index) do
-    with :ok <- consume_water_source(MapCell.water_source(group.map_name, x, y)) do
-      create_cell(group, x, y, sequence_index)
-    end
+    source = MapCell.water_source(group.map_name, x, y)
+    consumed? = consume_water_sources(source)
+
+    if consumed? or group.caster_type != :player or match?(%{origin: :base}, source),
+      do: create_cell(group, x, y, sequence_index),
+      else: :skip
   end
 
-  defp consume_water_source(%MapCell.WaterSource{origin: :base}), do: :ok
+  defp consume_water_sources(%MapCell.WaterSource{origin: :skill_unit, cell_ids: source_ids}),
+    do:
+      Enum.reduce(source_ids, false, fn id, consumed? -> consume_water_source(id) or consumed? end)
 
-  defp consume_water_source(%MapCell.WaterSource{origin: :skill_unit, cell_id: source_id}) do
+  defp consume_water_sources(_source), do: false
+
+  defp consume_water_source(source_id) do
     with %Cell{} = source <- Storage.get_cell(source_id),
          %Group{} = owner <- Storage.get(source.group_id) do
       GroupLifecycle.remove_cells(owner, MapSet.new([{source.x, source.y}]))
-      :ok
+      true
     else
-      nil -> :skip
+      nil -> false
     end
   end
-
-  defp consume_water_source(%MapCell.WaterSource{origin: :water_ball}), do: :skip
-  defp consume_water_source(nil), do: :skip
 
   defp create_cell(group, x, y, sequence_index) do
     with {:ok, cell_id} <- Id.allocate(),

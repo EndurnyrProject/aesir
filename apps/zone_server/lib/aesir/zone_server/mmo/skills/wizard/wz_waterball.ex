@@ -2,9 +2,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterball do
   @moduledoc """
   Water Ball (WZ_WATERBALL) consumes nearby water into an invisible hit sequence.
 
-  The cast only starts while the caster stands on water the Land Protector does
-  not cover, a Deluge or Suiton field counting as water. A cell that loses its
-  water before the cast ends simply skips its ball with the requirement paid.
+  A player starts the cast only in a water state (see `WaterState`). At cast end
+  every reachable cell of the square around the caster that no Land Protector
+  covers becomes a ball: for a player only a cell with map water or a Deluge or
+  Hidden Water unit, which it consumes (every such unit on the cell); a monster
+  needs no water at all. A player's cell that lost its water before the cast
+  ended simply has no ball, with the requirement paid.
 
   Renewal and pre-renewal agree: 100% plus 30% per level MATK per ball. Renewal
   casts in 0.64 s per level plus a fixed part; pre-renewal in 1 s per level.
@@ -13,8 +16,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterball do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 86,
     name: :wz_waterball,
+    requires: [],
     dummy_unit: true,
-    requires: [:player_state],
     display_name: "Water Ball",
     max_level: 5,
     target_type: :target_enemy,
@@ -39,8 +42,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterball do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
-  alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Mmo.Skills.Shared.WaterState
   alias Aesir.ZoneServer.Unit
+  alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -51,29 +56,22 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterball do
   @duration 10_000
 
   @doc """
-  The cast only starts on water: a player under Deluge always may; otherwise the
-  caster's cell must hold water and lie outside a Land Protector.
+  A player starts the cast only in a water state; any other caster always may.
   """
   @impl Active
   @spec begin_attempt(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, Active.caster()} | {:error, :water_required}
-  def begin_attempt(%{map_name: map_name, x: x, y: y} = caster, _target, _level, _definition) do
-    if deluge?(caster),
-      do: {:ok, caster},
-      else: with(:ok <- require_water(map_name, x, y), do: {:ok, caster})
+  def begin_attempt(%PlayerState{} = caster, _target, _level, _definition) do
+    if WaterState.water?(caster), do: {:ok, caster}, else: {:error, :water_required}
   end
 
-  defp deluge?(%{character_id: id}), do: StatusStorage.has_status?(:player, id, :sc_deluge)
-  defp deluge?(_caster), do: false
+  def begin_attempt(caster, _target, _level, _definition), do: {:ok, caster}
 
   @impl Active
-  def cast(
-        %{character_id: caster_id, map_name: map_name, x: x, y: y} = caster,
-        {:unit, target_id},
-        level,
-        _definition
-      ) do
-    with {:ok, %{unit_type: target_type}} <- Combat.resolve_combatant(target_id) do
+  def cast(%{map_name: map_name, x: x, y: y} = caster, {:unit, target}, level, _definition) do
+    {caster_id, caster_type} = caster_ref(caster)
+
+    with {:ok, %{unit_type: target_type}} <- Combat.resolve_combatant(target) do
       # A cell whose water is gone or Land Protected is skipped after the
       # payment without failing the cast, so a refused sequence leaves no ball.
       _registered =
@@ -84,8 +82,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterball do
             skill_name: :wz_waterball,
             level: level,
             caster_id: caster_id,
-            caster_type: :player,
-            target_id: target_id,
+            caster_type: caster_type,
+            target_id: target_id(target),
             target_type: target_type,
             map_name: map_name,
             center: {x, y},
@@ -95,7 +93,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterball do
             visibility: :none,
             state: %{water_ball_sequence: true}
           },
-          unprotected_sources(map_name, {x, y}, level)
+          candidate_cells(map_name, {x, y}, level)
         )
 
       {:ok, caster}
@@ -107,7 +105,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterball do
 
   @impl Ground
   def on_interval(%Group{map_name: map_name} = group, _now) do
-    with {:ok, caster} <- Combat.resolve_combatant(group.caster_id),
+    with {:ok, caster} <- sequence_caster(group),
          :ok <- living_target(group.target_type, group.target_id),
          {:ok, {target_x, target_y, ^map_name}} <-
            SpatialIndex.get_unit_position(group.target_type, group.target_id),
@@ -131,6 +129,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterball do
     end
   end
 
+  defp sequence_caster(%Group{caster_type: :mob, caster_id: id}),
+    do: Combat.resolve_combatant(:mob, id)
+
+  defp sequence_caster(%Group{caster_id: id}), do: Combat.resolve_combatant(id)
+
   defp mark_shot(%Group{state: state} = group, fired?),
     do: %{group | state: Map.put(state, :water_ball_fired, fired?)}
 
@@ -143,22 +146,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterball do
     end
   end
 
-  defp require_water(map_name, x, y) do
-    case MapCell.water_source(map_name, x, y) do
-      %MapCell.WaterSource{origin: origin} when origin in [:base, :skill_unit] ->
-        if Storage.land_protected?(map_name, x, y),
-          do: {:error, :water_required},
-          else: :ok
+  defp caster_ref(%MobState{instance_id: instance_id}), do: {instance_id, :mob}
+  defp caster_ref(%{character_id: character_id}), do: {character_id, :player}
 
-      _ ->
-        {:error, :water_required}
-    end
-  end
+  defp target_id({_unit_type, unit_id}), do: unit_id
+  defp target_id(unit_id), do: unit_id
 
-  defp unprotected_sources(map_name, center, level) do
+  defp candidate_cells(map_name, center, level) do
     center
     |> Layout.square(water_radius(level))
-    |> Enum.reject(fn {x, y} -> Storage.land_protected?(map_name, x, y) end)
+    |> Enum.filter(fn {x, y} ->
+      x > 0 and y > 0 and MapCell.traversable?(map_name, x, y) and
+        not Storage.land_protected?(map_name, x, y) and
+        LineOfSight.clear?(map_name, {x, y}, center)
+    end)
   end
 
   defp water_radius(1), do: 0
