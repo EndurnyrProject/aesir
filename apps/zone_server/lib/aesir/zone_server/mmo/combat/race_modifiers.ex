@@ -58,9 +58,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.RaceModifiers do
   `(base_level / 25.0 + 3.0) * level + 0.5` truncated to an integer. The
   magnitude and the level term are the same in renewal and pre-renewal. The bonus
   never applies against a player attacker. Returns `0` when the defender has no
-  Divine Protection level or the attacker does not qualify.
+  Divine Protection level, there is no attacker, or the attacker does not qualify.
   """
-  @spec divine_protection_def(Combatant.t(), Combatant.t()) :: non_neg_integer()
+  @spec divine_protection_def(Combatant.t(), Combatant.t() | nil) :: non_neg_integer()
   def divine_protection_def(
         %{
           unit_type: :player,
