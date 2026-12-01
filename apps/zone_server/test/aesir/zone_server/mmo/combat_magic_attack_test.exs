@@ -36,6 +36,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
   alias Aesir.ZoneServer.Mmo.Skills.Wizard.WzEarthspike
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Sightblaster
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.PlayerStateFixture
   alias Aesir.ZoneServer.Unit.Broadcast
@@ -1111,7 +1112,8 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
 
       stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
 
-      assert :remove = Sightblaster.on_tick({:player, @caster_id}, %{val1: 1, state: %{}}, %{})
+      instance = %StatusEntry{type: :sc_sightblaster, val1: 1, state: %{}}
+      assert :remove = Sightblaster.on_tick({:player, @caster_id}, instance, %{})
 
       assert %{hp: 390} = Storage.get_cell(cell.cell_id)
     end
