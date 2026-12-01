@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   require Logger
 
   alias Aesir.Commons.StatusParams
+  alias Aesir.Net.Knockback
   alias Aesir.Net.SpriteChange
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
@@ -29,6 +30,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   alias Aesir.ZoneServer.Unit.LookType
   alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.NavigationHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatsManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler
@@ -148,6 +150,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
     {:noreply, Invincibility.start_on_map_load(state)}
   end
 
+  defp correct_warp_cell(%{swing_landing: landing, game_state: player} = state, landing) do
+    if is_nil(player.pending_map_load) and
+         {player.map_name, player.x, player.y} == landing.correction do
+      MessageRouter.send_to(state.connection_pid, %Knockback{
+        unit_id: player.character_id,
+        dst_x: player.x,
+        dst_y: player.y
+      })
+    end
+
+    %{state | swing_landing: nil}
+  end
+
+  defp correct_warp_cell(state, _superseded), do: state
+
   # The owner never receives its own spawn, so a palette a status hid before the
   # warp is sent to it again.
   defp resend_view_palette(%{game_state: %{clothes_color: color, view_clothes_color: color}}),
@@ -175,9 +192,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
         state
 
       nil ->
-        TouchHandler.scan(state)
+        scan_landing(state)
     end
   end
+
+  defp scan_landing(%{swing_landing: %{correction: cell} = landing} = state)
+       when not is_nil(cell) do
+    scanned = TouchHandler.scan(state)
+
+    if scanned.interaction_lock != state.interaction_lock do
+      NpcInteractionHandler.after_script(scanned, &correct_warp_cell(&1, landing), :touch)
+    else
+      correct_warp_cell(scanned, landing)
+    end
+  end
+
+  defp scan_landing(state), do: TouchHandler.scan(state)
 
   # The spawn/visibility flows only carry a unit's sprite state and status
   # icons to *other* observers, and the on-apply broadcasts during `init` fire

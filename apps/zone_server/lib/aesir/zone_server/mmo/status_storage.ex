@@ -24,12 +24,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
   The charges of one of a unit's statuses that evaded hits hold and the unit's
   session has not settled yet: each hit's ticket and the entry generation it
   holds (nil for an entry not held yet), and, while the session settles a
-  block, the generation it started from and whether that block's own charge
+  block, its ticket, the generation it started from and whether that block's own charge
   holds an entry cast in its place (`1`) or not (`0`).
   """
   @type charge_ledger :: %{
           tickets: %{reference() => pos_integer() | nil},
-          stage: {pos_integer() | nil, 0 | 1} | nil
+          stage: {reference(), pos_integer() | nil, 0 | 1} | nil
         }
 
   @empty_charge_ledger %{tickets: %{}, stage: nil}

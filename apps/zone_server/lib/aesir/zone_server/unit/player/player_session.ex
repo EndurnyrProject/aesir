@@ -903,6 +903,27 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
+  def handle_info({kind, event} = input, %{parked_swing: parked} = state)
+      when not is_nil(parked) and
+             (kind in [:message, :attack_intent] or input == {:movement, :movement_completed} or
+                {kind, elem(event, 0)} in [
+                  {:movement, :delayed_walk},
+                  {:combat, :auto_attack},
+                  {:skill, :step_action}
+                ]) do
+    CombatActionHandler.defer_input(state, &handle_info(input, &1))
+  end
+
+  def handle_info({:combat, {:swing_resume, token}}, state),
+    do: CombatActionHandler.resume_swing(state, token)
+
+  def handle_info(
+        {:DOWN, ref, :process, _pid, _reason},
+        %{parked_swing: %{monitor: ref, token: token}} = state
+      ),
+      do: CombatActionHandler.resume_swing(state, token)
+
+  @impl true
   def handle_info(:spawn_player, %{game_state: game_state} = state) do
     # Add player to spatial index at spawn position
     SpatialIndex.add_player(
@@ -1294,7 +1315,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
       timer = :erlang.start_timer(@linger_ms, self(), {:logout, :linger_expired})
       {:noreply, Map.put(state, :lingering, timer)}
     else
-      {:stop, :normal, state}
+      stop_after_swing(state)
     end
   end
 
@@ -1305,16 +1326,20 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     with :error <- NpcInteractionHandler.backup_ended(ref, state),
          :error <- NpcTimerHandler.npc_down(state, ref) do
       Logger.info("Player #{game_state.character_id} connection process died")
-      {:stop, :normal, state}
+      stop_after_swing(state)
     else
       {:ok, state} -> {:noreply, state}
     end
   end
 
   def handle_info({:timeout, timer, {:logout, :linger_expired}}, %{lingering: timer} = state),
-    do: {:stop, :normal, state}
+    do: stop_after_swing(state)
 
   def handle_info({:timeout, _stale, {:logout, :linger_expired}}, state), do: {:noreply, state}
+
+  def handle_info({:logout, :parked_expired}, %{parked_swing: parked} = state)
+      when not is_nil(parked),
+      do: {:stop, :normal, state}
 
   # Unknown messages must not crash a live player session.
   def handle_info(message, %{game_state: game_state} = state) do
@@ -1323,6 +1348,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     )
 
     {:noreply, state}
+  end
+
+  @impl true
+  def handle_cast({:skill, request} = input, %{parked_swing: parked} = state)
+      when not is_nil(parked) and elem(request, 0) in [:auto_cast, :proc_cast, :equip_proc] do
+    CombatActionHandler.defer_input(state, &handle_cast(input, &1))
   end
 
   @impl true
@@ -2006,6 +2037,14 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
       0 -> state
     end
   end
+
+  defp stop_after_swing(%{parked_swing: parked} = state) when not is_nil(parked) do
+    # Logout is irrevocable. Give the holder one linger interval, even if the next hand parks too.
+    Process.send_after(self(), {:logout, :parked_expired}, @linger_ms)
+    CombatActionHandler.defer_input(state, &stop_after_swing/1)
+  end
+
+  defp stop_after_swing(state), do: {:stop, :normal, state}
 
   defp hold_presence(game_state) do
     case SessionManager.set_user_online(

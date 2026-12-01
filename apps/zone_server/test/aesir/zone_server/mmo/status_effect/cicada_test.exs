@@ -2,10 +2,15 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
   use ExUnit.Case, async: true
 
   import Aesir.TestEtsSetup
+  import Aesir.TestWait, only: [eventually: 1]
+
   import Aesir.ZoneServer.Factory
   import Mimic
 
+  alias Aesir.Commons.SessionManager
+  alias Aesir.Net.ActionRequest
   alias Aesir.TestMob
+  alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.CombatTestHelper
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapCache
@@ -15,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
   alias Aesir.ZoneServer.Mmo.Combat.HandedAttack
+  alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.MobManagement.PolymorphPool
@@ -27,11 +33,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.SpecialEffect
   alias Aesir.ZoneServer.Unit.UnitRegistry
+  alias Phoenix.PubSub
 
   setup :set_mimic_from_context
   setup :setup_ets_tables
@@ -381,6 +389,421 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
 
     assert {0, _hit} = settle(melee())
     assert %MobState{x: 150, y: 150} = land_pushes(mob)
+  end
+
+  describe "the off-hand after a player block" do
+    for {weapon, remaining} <- [dagger: 270, katar: 299] do
+      test "the counter Kyrie absorbs the #{weapon} off-hand without another push" do
+        {holder, attacker, hit} = player_block(73, 10)
+        swing = calculated_swing(unquote(weapon), attacker, hit.proc.target)
+        pending = start_swing(swing, hit)
+        assert {:suspended, pid, token, _} = pending
+        assert pid == self()
+        refute_received {:combat, {:swing_resume, _}}
+
+        holder = land_player_block(holder)
+        assert holder.game_state.x == 157
+        assert_received {:combat, {:swing_resume, ^token}}
+
+        assert {%{primary: %{damage: 0}, secondary: %{damage: 0}}, :ok} =
+                 DamageApplication.resume_swing(pending)
+
+        assert_received {:"$gen_cast", {:unit, {:apply_damage, 0, _, _}} = delivery}
+        {:noreply, holder} = PlayerSession.handle_cast(delivery, holder)
+        assert holder.game_state.stats.current_state.hp == 30
+
+        assert %StatusEntry{state: %{shield_hp: unquote(remaining), hits_remaining: 9}} =
+                 StatusStorage.get_status(:player, @holder, :sc_kyrie)
+
+        refute StatusStorage.has_status?(:player, @holder, :sc_utsusemi)
+        refute_received {:"$gen_cast", {:combat, {:cicada_block, _}}}
+      end
+    end
+
+    test "one successful counter recast protects the off-hand and both pushes spend the refreshed entry" do
+      {holder, _attacker, hit} = player_block(531, 5)
+      pending = start_swing(swing(), hit)
+      holder = land_player_block(holder)
+      assert holder.game_state.x == 157
+      assert %StatusEntry{val2: 2} = StatusStorage.get_status(:player, @holder, :sc_utsusemi)
+      assert_received {:combat, {:swing_resume, _}}
+      stub(EquipProcDispatch, :when_hit_procs, fn _, _, _ -> [] end)
+
+      assert {:suspended, _, token, _} = second = DamageApplication.resume_swing(pending)
+      holder = land_player_block(holder)
+      assert_received {:combat, {:swing_resume, ^token}}
+
+      assert {%{primary: %{damage: 0}, secondary: %{damage: 0}}, :ok} =
+               DamageApplication.resume_swing(second)
+
+      assert holder.game_state.x == 164
+      assert %StatusEntry{val2: 1} = StatusStorage.get_status(:player, @holder, :sc_utsusemi)
+    end
+
+    test "a stale block still spends and releases the off-hand without a counter cast or push" do
+      {holder, _attacker, hit} = player_block(73, 10)
+      {:suspended, _, token, _} = pending = start_swing(swing(), hit)
+      stale = update_in(holder.game_state.deferred_epoch, &(&1 + 1))
+      assert land_player_block(stale).game_state.x == 150
+      assert_received {:combat, {:swing_resume, ^token}}
+      refute StatusStorage.has_status?(:player, @holder, :sc_utsusemi)
+      assert {%{secondary: %{damage: 50}}, :ok} = DamageApplication.resume_swing(pending)
+    end
+
+    test "a registered player without an owner settles both hands in place" do
+      {holder, _attacker, hit} = player_block(73, 10)
+      :ok = UnitRegistry.register_unit(:player, @holder, PlayerState, holder.game_state, nil)
+      assert {%{primary: %{damage: 0}, secondary: %{damage: 50}}, :ok} = start_swing(swing(), hit)
+      refute StatusStorage.has_status?(:player, @holder, :sc_utsusemi)
+      refute_received {:combat, {:swing_resume, _}}
+    end
+
+    test "a zero left hand and an unevaded right hand settle immediately" do
+      {holder, _attacker, hit} = player_block(73, 10)
+      single = %{swing() | secondary: %{damage: 0, is_critical: false}, raw_total: 100}
+      assert {%{primary: %{damage: 0}}, :ok} = start_swing(single, hit)
+      land_player_block(holder)
+      refute_received {:combat, {:swing_resume, _}}
+      assert {%HandedAttack{}, :ok} = start_swing(swing(), hit)
+    end
+  end
+
+  describe "parked player sessions" do
+    setup do
+      stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
+      stub(Targeting, :validate_enemy, fn _, _ -> :ok end)
+      stub(CharacterPersistence, :update_stats, fn _, _, _ -> :ok end)
+      raw = fn _, _, _ -> {:ok, %{damage: 10, is_critical: false}} end
+      stub(DamageCalculator, :calculate_damage, raw)
+      stub(DamageCalculator, :calculate_secondary_hand_damage, raw)
+      :ok
+    end
+
+    test "a queued action observes the second push and spend, and neither hand splashes" do
+      holder = register_dual_wielder(@holder, 151, self())
+      state = register_dual_wielder(@holder + 1, 150, self())
+      state = put_in(state.game_state.stats.modifiers.equipment, %{splash_range: 1})
+      register_dual_wielder(@holder + 2, 166, self())
+      :ok = Interpreter.apply_status(:player, @holder, :sc_utsusemi, val1: 5, duration: 60_000)
+      {:noreply, parked} = CombatActionHandler.handle_attack_request(state, @holder, 0)
+
+      stub(CombatActionHandler, :handle_auto_attack, fn state, _ ->
+        {:ok, {_, target, _}} = UnitRegistry.get_unit(:player, @holder)
+
+        send(
+          self(),
+          {:observed, target.x, StatusStorage.get_status(:player, @holder, :sc_utsusemi).val2}
+        )
+
+        {:noreply, state}
+      end)
+
+      {:noreply, queued} = PlayerSession.handle_info({:combat, {:auto_attack, @holder}}, parked)
+      holder = land_player_block(holder)
+      assert_received {:combat, {:swing_resume, _}} = first
+      {:noreply, waiting} = PlayerSession.handle_info(first, queued)
+      refute_received {:observed, _, _}
+      land_player_block(holder)
+      assert_received {:combat, {:swing_resume, _}} = second
+      assert {:noreply, %{parked_swing: nil}} = PlayerSession.handle_info(second, waiting)
+      assert_received {:observed, 165, 1}
+      refute_received {:"$gen_cast", {:combat, {:cicada_block, _}}}
+    end
+
+    test "Enchant Poison on a vanished holder skips target effects and frees the held charge" do
+      holder = spawn_link(fn -> receive do: (:exit -> :ok) end)
+      register_dual_wielder(@holder, 151, holder)
+      state = register_dual_wielder(@holder + 1, 150, self())
+      :ok = StatusStorage.apply_status(:player, @holder + 1, :sc_encpoison, val1: 5)
+      {:noreply, parked} = CombatActionHandler.handle_attack_request(state, @holder, 0)
+      :ok = UnitRegistry.unregister_unit(:player, @holder)
+      send(holder, :exit)
+      assert_receive {:DOWN, _, :process, ^holder, _} = down
+
+      assert {:noreply, %{game_state: finished, parked_swing: nil}} =
+               PlayerSession.handle_info(down, parked)
+
+      assert finished.last_attack_timestamp != 0
+      assert {:evaded, _} = Cicada.evade(:player, @holder, melee())
+    end
+
+    test "losing the holder during its second block never delivers to a replacement" do
+      owner = self()
+
+      pid =
+        spawn_link(fn ->
+          receive do
+            {:"$gen_cast", {:combat, {:cicada_block, _}}} = first -> send(owner, first)
+          end
+
+          receive do: (:exit -> :ok)
+        end)
+
+      holder = register_dual_wielder(@holder, 151, pid)
+      state = register_dual_wielder(@holder + 1, 150, self())
+      :ok = Interpreter.apply_status(:player, @holder, :sc_utsusemi, val1: 5, duration: 60_000)
+      {:noreply, parked} = CombatActionHandler.handle_attack_request(state, @holder, 0)
+      assert_receive {:"$gen_cast", {:combat, {:cicada_block, _}} = first}
+      {:noreply, holder} = PlayerSession.handle_cast(first, holder)
+      assert_received {:combat, {:swing_resume, _}} = resume
+      {:noreply, waiting} = PlayerSession.handle_info(resume, parked)
+      send(pid, :exit)
+      assert_receive {:DOWN, _, :process, ^pid, _} = down
+      :ok = UnitRegistry.register_unit(:player, @holder, PlayerState, holder.game_state, self())
+
+      assert {:noreply, %{game_state: finished, parked_swing: nil}} =
+               PlayerSession.handle_info(down, waiting)
+
+      assert finished.last_attack_timestamp != 0
+      refute_received {:"$gen_cast", {:unit, {:apply_damage, _, _, _}}}
+      assert {:evaded, _} = Cicada.evade(:player, @holder, melee())
+      assert {:evaded, _} = Cicada.evade(:player, @holder, melee())
+    end
+
+    test "a holder dead at resume cannot yield drain HP" do
+      holder = register_dual_wielder(@holder, 151, self())
+      state = register_dual_wielder(@holder + 1, 150, self())
+
+      state =
+        put_in(state.game_state.stats.modifiers.equipment, %{
+          hp_drain_rate: 1_000,
+          hp_drain_percent: 100
+        })
+
+      :ok = PubSub.subscribe(Aesir.PubSub, "player:#{@holder + 1}")
+      {:noreply, parked} = CombatActionHandler.handle_attack_request(state, @holder, 0)
+      holder = land_player_block(holder)
+      dead = put_in(holder.game_state.stats.current_state.hp, 0)
+      :ok = UnitRegistry.update_unit_state(:player, @holder, dead.game_state)
+      assert_received {:combat, {:swing_resume, _}} = resume
+
+      assert {:noreply, %{game_state: finished, parked_swing: nil}} =
+               PlayerSession.handle_info(resume, parked)
+
+      assert finished.last_attack_timestamp != 0
+      refute_received {:combat, {:apply_heal, _, _}}
+      refute_received {:"$gen_cast", {:unit, {:apply_damage, _, _, _}}}
+    end
+
+    test "death followed by disconnect delivers the parked off-hand before stopping" do
+      holder = register_dual_wielder(@holder, 151, self())
+      state = register_dual_wielder(@holder + 1, 150, self())
+      ref = make_ref()
+      state = %{state | connection_monitor_ref: ref}
+      stub(CharacterPersistence, :update_character, fn _, _, _ -> :ok end)
+      {:noreply, parked} = CombatActionHandler.handle_attack_request(state, @holder, 0)
+
+      {:noreply, dead} =
+        PlayerSession.handle_cast({:unit, {:apply_damage, 100_000, {:mob, 1}}}, parked)
+
+      assert dead.game_state.action_state == :dead
+      assert eventually(fn -> System.monotonic_time(:millisecond) - dead.canlog_at > 10_000 end)
+
+      assert {:noreply, waiting} =
+               PlayerSession.handle_info({:DOWN, ref, :process, self(), :normal}, dead)
+
+      land_player_block(holder)
+      assert_received {:combat, {:swing_resume, _}} = resume
+      assert {:stop, :normal, %{parked_swing: nil}} = PlayerSession.handle_info(resume, waiting)
+      assert_received {:"$gen_cast", {:unit, {:apply_damage, 3, _, _}}}
+    end
+
+    test "connection loss while the first swing is parked lingers through its tail" do
+      holder = register_dual_wielder(@holder, 151, self())
+      state = register_dual_wielder(@holder + 1, 150, self())
+      ref = make_ref()
+      state = %{state | connection_monitor_ref: ref, canlog_at: nil}
+      stub(SessionManager, :set_user_online, fn _, :zone_server, _, _ -> :ok end)
+      {:noreply, parked} = CombatActionHandler.handle_attack_request(state, @holder, 0)
+
+      assert {:noreply, lingering} =
+               PlayerSession.handle_info({:DOWN, ref, :process, self(), :normal}, parked)
+
+      assert is_reference(lingering.lingering)
+      land_player_block(holder)
+      assert_received {:combat, {:swing_resume, _}} = resume
+
+      assert {:noreply, %{game_state: finished, parked_swing: nil}} =
+               PlayerSession.handle_info(resume, lingering)
+
+      assert finished.last_attack_timestamp != 0
+      assert_received {:"$gen_cast", {:unit, {:apply_damage, 3, _, _}}}
+    end
+
+    test "holder exit completes the swing before queued requests, tick and attack intent, in mailbox order" do
+      owner = self()
+      holder = spawn_link(fn -> receive do: (:exit -> :ok) end)
+      _target = register_dual_wielder(@holder, 151, holder)
+      state = register_dual_wielder(@holder + 1, 150, self())
+      assert {:noreply, parked} = CombatActionHandler.handle_attack_request(state, @holder, 0)
+      token = parked.parked_swing.token
+
+      assert {:noreply, ^parked} =
+               PlayerSession.handle_info({:combat, {:swing_resume, make_ref()}}, parked)
+
+      stub(CombatActionHandler, :handle_attack_request, fn state, id, _ ->
+        send(owner, {:ran, id, state.game_state.last_attack_timestamp})
+        {:noreply, state}
+      end)
+
+      stub(CombatActionHandler, :handle_auto_attack, fn state, id ->
+        send(owner, {:ran, id, state.game_state.last_attack_timestamp})
+        {:noreply, state}
+      end)
+
+      inputs = [
+        {:message, %ActionRequest{action: 0, target_id: 1}},
+        {:combat, {:auto_attack, 2}},
+        {:attack_intent, {:player, 3}}
+      ]
+
+      queued =
+        Enum.reduce(inputs, parked, fn input, state ->
+          {:noreply, state} = PlayerSession.handle_info(input, state)
+          state
+        end)
+
+      refute_received {:ran, _, _}
+      :ok = UnitRegistry.unregister_unit(:player, @holder)
+      send(holder, :exit)
+      assert_receive {:DOWN, _, :process, ^holder, _} = down
+
+      assert {:noreply, %{parked_swing: nil, game_state: finished} = state} =
+               PlayerSession.handle_info(down, queued)
+
+      timestamp = finished.last_attack_timestamp
+      assert timestamp != 0
+
+      ids =
+        for _ <- inputs do
+          assert_received {:ran, id, ^timestamp}
+          id
+        end
+
+      assert ids == [1, 2, 3]
+
+      assert {:noreply, ^state} =
+               PlayerSession.handle_info({:combat, {:swing_resume, token}}, state)
+    end
+
+    test "two dual wielders can process each other's block while both swings are parked" do
+      owner = self()
+
+      tasks =
+        for {id, x, target} <- [{@holder, 150, @holder + 1}, {@holder + 1, 151, @holder}] do
+          Task.async(fn ->
+            state = register_dual_wielder(id, x, self())
+            send(owner, {:ready, self()})
+            assert_receive :attack, 2_000
+            {:noreply, state} = CombatActionHandler.handle_attack_request(state, target, 0)
+            send(owner, {:parked, state.parked_swing.token})
+            assert_receive :settle, 2_000
+            assert_receive {:"$gen_cast", {:combat, {:cicada_block, _}} = block}, 2_000
+            {:noreply, state} = PlayerSession.handle_cast(block, state)
+            assert_receive {:combat, {:swing_resume, _}} = resume, 2_000
+            {:noreply, state} = PlayerSession.handle_info(resume, state)
+            assert_receive {:"$gen_cast", {:unit, {:apply_damage, 3, _, _}}}, 2_000
+            assert is_nil(state.parked_swing)
+            assert state.game_state.last_attack_timestamp != 0
+          end)
+        end
+
+      for _ <- tasks, do: assert_receive({:ready, _}, 2_000)
+      for task <- tasks, do: send(task.pid, :attack)
+      for _ <- tasks, do: assert_receive({:parked, _}, 2_000)
+      for task <- tasks, do: send(task.pid, :settle)
+      Enum.each(tasks, &Task.await/1)
+    end
+  end
+
+  defp register_dual_wielder(id, x, pid) do
+    player =
+      PlayerState.new(
+        Aesir.Factory.build(:character, id: id, last_map: @map, last_x: x, last_y: 150)
+      )
+
+    player = %{player | pending_map_load: nil}
+    player = put_in(player.stats.right_hand, build(:weapon_hand, slot: :right_hand))
+    player = put_in(player.stats.left_hand, build(:weapon_hand, slot: :left_hand))
+    :ok = SpatialIndex.add_unit(:player, id, x, 150, @map)
+    :ok = UnitRegistry.register_unit(:player, id, PlayerState, player, pid)
+    :ok = Interpreter.apply_status(:player, id, :sc_utsusemi, val1: 1, duration: 60_000)
+    build(:session_state, game_state: player)
+  end
+
+  defp player_block(skill_id, level) do
+    stub(CharacterPersistence, :update_character, fn _, _, _ -> :ok end)
+
+    character =
+      Aesir.Factory.build(:character, id: @holder, last_map: @map, last_x: 150, last_y: 150)
+
+    holder = %{PlayerState.new(character) | pending_map_load: nil}
+
+    entry = %{
+      skill_id: skill_id,
+      level: level,
+      rate: 1_000,
+      flag: BattleFlags.fill_battle(0),
+      force: 0,
+      card_id: 0
+    }
+
+    holder = put_in(holder.stats.modifiers.equipment[{:auto_cast, :when_hit}], [entry])
+    holder = put_in(holder.stats.current_state.hp, 30)
+    holder = put_in(holder.stats.derived_stats.max_hp, 1_000)
+    :ok = UnitRegistry.register_unit(:player, @holder, PlayerState, holder, self())
+    :ok = SpatialIndex.add_unit(:player, @holder, 150, 150, @map)
+    :ok = Interpreter.apply_status(:player, @holder, :sc_utsusemi, val1: 1, duration: 60_000)
+    attacker_state = %{holder | character_id: @holder + 1, x: 149}
+    :ok = UnitRegistry.register_unit(:player, @holder + 1, PlayerState, attacker_state, self())
+    attacker = PlayerState.to_combatant(attacker_state)
+    target = PlayerState.to_combatant(holder)
+    flag = BattleFlags.build(:weapon, :short, false)
+
+    hit = %{
+      dmg_type: :physical,
+      is_short: true,
+      skill_id: nil,
+      skill_level: nil,
+      proc: EquipProcDispatch.spec(attacker, target, holder, flag)
+    }
+
+    {build(:session_state, game_state: holder), attacker, hit}
+  end
+
+  defp calculated_swing(weapon, attacker, target) do
+    stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
+    raw = fn _, _, _ -> {:ok, %{damage: 100, is_critical: false}} end
+    stub(DamageCalculator, :calculate_damage, raw)
+    stub(DamageCalculator, :calculate_secondary_hand_damage, raw)
+    right = build(:weapon_hand, subtype: weapon, slot: :right_hand)
+    left = if weapon == :dagger, do: %{right | slot: :left_hand}
+
+    {:ok, swing} =
+      HandedAttack.calculate(
+        build(:player_state),
+        %{attacker | right_hand: right, left_hand: left},
+        target
+      )
+
+    swing
+  end
+
+  defp start_swing(swing, hit),
+    do:
+      DamageApplication.apply_weapon_swing(
+        :player,
+        self(),
+        @holder,
+        swing,
+        hit,
+        {:player, @holder + 1}
+      )
+
+  defp land_player_block(holder) do
+    assert_received {:"$gen_cast", {:combat, {:cicada_block, _}} = block}
+    {:noreply, state} = PlayerSession.handle_cast(block, holder)
+    state
   end
 
   describe "block-level procs" do

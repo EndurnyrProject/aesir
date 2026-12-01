@@ -49,6 +49,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.Resource
+  alias Aesir.ZoneServer.Unit.SpatialIndex
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   # Blade Stop (MO_BLADESTOP) skill id, read from a caught player attacker's
   # learned skills so their own Root record carries their own level; a monster
@@ -78,7 +80,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   """
   @type combo_result :: {:ok, {:combo, atom(), non_neg_integer()}}
 
-  @type attack_result :: :ok | :intercepted | combo_result() | {:error, atom()}
+  @type attack_result ::
+          :ok
+          | :intercepted
+          | combo_result()
+          | {:error, atom()}
+          | {:suspended, pid(), reference(),
+             (PlayerState.t() -> {attack_result(), PlayerState.t()})}
 
   @spec execute_attack(map(), map(), integer() | Ref.t()) :: attack_result()
   def execute_attack(stats, player_state, target_id) do
@@ -113,15 +121,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
             target_combatant.unit_id
           )
 
-        case result do
-          {:snatcher, updated_player_state} -> {:ok, updated_player_state}
-          result -> {result, player_state}
-        end
+        player_result(result, player_state)
 
       error ->
         {error, player_state}
     end
   end
+
+  defp player_result({:snatcher, updated}, _previous), do: {:ok, updated}
+  defp player_result(result, player_state), do: {result, player_state}
 
   defp validate_player_attack(attacker, target_id) do
     with {:ok, target_pid, target_state, target_type} <- TargetResolver.resolve(target_id),
@@ -841,7 +849,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
       drain_hp(attacker, damage_result.damage)
       drain_sp(attacker, target, damage_result.damage)
-      splash_attack(attacker, target)
+      splash_attack(attacker, target, stages.damage)
       :ok
     end
   end
@@ -927,7 +935,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
     source = player_damage_source(target_type, attacker.unit_id)
 
-    {settled, delivery} =
+    settlement =
       case override do
         {:sp, _amount} ->
           {swing, :ok}
@@ -943,6 +951,68 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
           )
       end
 
+    finish =
+      &finish_player_swing(
+        &1,
+        &2,
+        attacker,
+        {target_type, target_id, target_pid, &3},
+        target_state,
+        attack_flag,
+        override
+      )
+
+    case settlement do
+      {:suspended, _, _, _} = pending ->
+        await_player_swing(pending, target_pid, target, finish)
+
+      settled ->
+        finish.(settled, player_state, target)
+    end
+  end
+
+  defp await_player_swing({:suspended, holder, token, _} = pending, target_pid, target, finish) do
+    {:suspended, holder, token,
+     fn player ->
+       result =
+         case DamageApplication.resume_swing(pending) do
+           {:suspended, _, _, _} = second ->
+             await_player_swing(second, target_pid, target, finish)
+
+           :target_unavailable ->
+             :ok
+
+           settled ->
+             finish_resumed_swing(settled, player, target_pid, target, finish)
+         end
+
+       player_result(result, player)
+     end}
+  end
+
+  defp finish_resumed_swing(settled, player, target_pid, target, finish) do
+    case UnitRegistry.get_unit(:player, target.unit_id) do
+      {:ok, {_, state, ^target_pid}} ->
+        finish.(settled, player, %{
+          target
+          | map_name: state.map_name,
+            position: {state.x, state.y}
+        })
+
+      _unavailable ->
+        :ok
+    end
+  end
+
+  defp finish_player_swing(
+         {settled, delivery},
+         player_state,
+         attacker,
+         {target_type, target_id, _target_pid, target} = target_context,
+         target_state,
+         attack_flag,
+         override
+       ) do
     with :ok <- delivery do
       DamageApplication.broadcast_nearby(
         target,
@@ -967,7 +1037,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
               stages,
               player_state,
               target_state,
-              {target_type, target_id, target_pid, target}
+              target_context
             )
 
           dispatch_dealt_damage(attacker, target_type, target_id, damage, settled.primary_element)
@@ -976,7 +1046,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
           drain_hp(attacker, damage)
           drain_sp(attacker, target, damage)
-          splash_attack(attacker, target)
+          splash_attack(attacker, target, stages.damage)
           {:snatcher, updated_player_state}
       end
     end
@@ -1099,18 +1169,23 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   # multi-hit proc, the break roll and the attacker's on-dealt-damage procs all
   # belong to the primary swing and are not repeated here. The primary target is
   # excluded, so it keeps taking exactly the hit already dealt above.
-  defp splash_attack(attacker, target) do
-    case EquipmentBonuses.splash_range(attacker) do
-      0 ->
-        :ok
+  defp splash_attack(_attacker, _target, damage) when damage <= 0, do: :ok
 
-      radius ->
-        attacker.map_name
-        |> SplashTargets.select(target.position, radius, attacker)
-        |> Enum.reject(&(&1 == {target.unit_type, target.unit_id}))
-        |> Enum.each(&splash_hit(attacker, &1))
+  defp splash_attack(attacker, target, _damage) do
+    with radius when radius > 0 <- EquipmentBonuses.splash_range(attacker),
+         {:ok, {x, y, map}} when map == attacker.map_name <- splash_center(target) do
+      map
+      |> SplashTargets.select({x, y}, radius, attacker)
+      |> Enum.reject(&(&1 == {target.unit_type, target.unit_id}))
+      |> Enum.each(&splash_hit(attacker, &1))
     end
   end
+
+  # A warping player still has coordinates for the swing packet, but is off-map until load.
+  defp splash_center(%{unit_type: :player, unit_id: id}),
+    do: SpatialIndex.get_unit_position(:player, id)
+
+  defp splash_center(%{position: {x, y}, map_name: map}), do: {:ok, {x, y, map}}
 
   defp splash_hit(attacker, {_unit_type, target_id} = target_ref) do
     with {:ok, target_pid, target_state, target_type} <- TargetResolver.resolve(target_ref),

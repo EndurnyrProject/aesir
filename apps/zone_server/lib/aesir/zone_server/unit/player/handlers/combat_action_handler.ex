@@ -438,6 +438,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
       StatusManager.recalculate_after_status_change(%{state | game_state: game_state}).game_state
     end
 
+    swing_time = AttackSpeed.current_timestamp()
+
     {result, transitioned_state} =
       Combat.execute_attack(
         transitioned_state.stats,
@@ -447,6 +449,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
       )
 
     case result do
+      {:suspended, holder, token, continue} ->
+        finish = &finish_parked_attack(&1, continue, target_id, weapon_type, swing_time)
+        state = state |> StateCommit.commit(transitioned_state) |> Logout.stamp()
+        park_swing(state, holder, token, finish)
+
       :ok ->
         handle_successful_attack(state, target_id, transitioned_state, weapon_type, nil)
 
@@ -470,6 +477,51 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
     end
   end
 
+  defp finish_parked_attack(current, continue, target_id, weapon_type, swing_time) do
+    case continue.(current.game_state) do
+      {:ok, updated} ->
+        handle_successful_attack(current, target_id, updated, weapon_type, nil, swing_time)
+
+      {{:suspended, holder, token, next}, _updated} ->
+        finish = &finish_parked_attack(&1, next, target_id, weapon_type, swing_time)
+        {:await, holder, token, finish}
+
+      {{:error, reason}, updated} ->
+        handle_attack_failure(current, updated, reason)
+    end
+  end
+
+  defp park_swing(%SessionState{parked_swing: nil} = state, holder, token, finish) do
+    parked = %{token: token, monitor: Process.monitor(holder), finish: finish, inputs: []}
+    {:noreply, %{state | parked_swing: parked}}
+  end
+
+  @doc "Queues an owner action for replay in arrival order, without re-sending it to the mailbox."
+  @spec defer_input(SessionState.t(), (SessionState.t() -> tuple())) ::
+          {:noreply, SessionState.t()}
+  def defer_input(state, input),
+    do: {:noreply, update_in(state.parked_swing.inputs, &[input | &1])}
+
+  @doc "Resumes the matching hand; queued inputs run only after the last block and the swing tail."
+  @spec resume_swing(SessionState.t(), reference()) :: tuple()
+  def resume_swing(%{parked_swing: %{token: token} = parked} = state, token) do
+    Process.demonitor(parked.monitor, [:flush])
+
+    case parked.finish.(%{state | parked_swing: nil}) do
+      {:await, holder, next_token, finish} ->
+        parked = %{parked | monitor: Process.monitor(holder), token: next_token, finish: finish}
+        {:noreply, %{state | parked_swing: parked}}
+
+      result ->
+        replay_inputs(Enum.reverse(parked.inputs), result)
+    end
+  end
+
+  def resume_swing(state, _stale), do: {:noreply, state}
+
+  defp replay_inputs([input | rest], {:noreply, state}), do: replay_inputs(rest, input.(state))
+  defp replay_inputs(_remaining, result), do: result
+
   # A target status caught this swing before Trifecta and damage: no damage, no
   # combo, no ammo consumed. The attacker's normal cadence continues, and the
   # swing opens the logout window like any other.
@@ -490,9 +542,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
          target_id,
          transitioned_state,
          weapon_type,
-         combo_window
+         combo_window,
+         parked_at \\ nil
        ) do
-    current_timestamp = AttackSpeed.current_timestamp()
+    current_timestamp = parked_at || AttackSpeed.current_timestamp()
     transitioned_state = maybe_consume_ammo(state, transitioned_state, weapon_type)
     amotion = div(compute_attack_delay(state.game_state), 2)
 
@@ -500,9 +553,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
       maybe_open_combo(transitioned_state, combo_window, current_timestamp, amotion)
 
     game_state =
-      determine_post_attack_state(state, target_id, transitioned_state, current_timestamp)
+      if is_nil(parked_at) or transitioned_state.action_state == :attacking do
+        determine_post_attack_state(
+          state,
+          target_id,
+          transitioned_state,
+          current_timestamp,
+          parked_at
+        )
+      else
+        transitioned_state
+      end
 
-    {:noreply, state |> StateCommit.commit(game_state) |> Logout.stamp()}
+    state = StateCommit.commit(state, game_state)
+    {:noreply, if(parked_at, do: state, else: Logout.stamp(state))}
   end
 
   defp maybe_open_combo(game_state, nil, _now, _amotion), do: game_state
@@ -597,9 +661,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   defp notify_ammo_removed(connection_pid, {:reduced, index, _left}),
     do: MessageRouter.send_to(connection_pid, InventoryView.item_removed(index, 1))
 
-  defp determine_post_attack_state(state, target_id, transitioned_state, current_timestamp) do
+  defp determine_post_attack_state(
+         state,
+         target_id,
+         transitioned_state,
+         current_timestamp,
+         parked_at \\ nil
+       ) do
     if state.game_state.combat_action_type == 7 do
-      schedule_next_auto_attack(transitioned_state, target_id, current_timestamp)
+      schedule_next_auto_attack(transitioned_state, target_id, current_timestamp, parked_at)
     else
       {:ok, idle_state} = PlayerState.transition_to(transitioned_state, :idle)
       attack_delay = compute_attack_delay(state.game_state)
@@ -649,9 +719,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   # Continuous (action 7) attacks are server-driven: keep the target locked and
   # arm the next swing on ASPD cadence. The loop resumes in
   # `handle_auto_attack/2` when the timer fires.
-  defp schedule_next_auto_attack(game_state, target_id, current_timestamp) do
+  defp schedule_next_auto_attack(game_state, target_id, current_timestamp, parked_at) do
     attack_delay = compute_attack_delay(game_state)
-    timer_ref = Process.send_after(self(), {:combat, {:auto_attack, target_id}}, attack_delay)
+
+    remaining =
+      if parked_at,
+        do: max(parked_at + attack_delay - AttackSpeed.current_timestamp(), 0),
+        else: attack_delay
+
+    timer_ref = Process.send_after(self(), {:combat, {:auto_attack, target_id}}, remaining)
 
     %{game_state | combat_target_id: target_id, combat_action_type: 7}
     |> PlayerState.arm_attack_delay(attack_delay, current_timestamp)

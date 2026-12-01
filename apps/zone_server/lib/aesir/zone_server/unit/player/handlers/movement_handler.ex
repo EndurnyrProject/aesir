@@ -605,9 +605,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
       {:noreply, StateCommit.commit(state, %{game_state | walk_target: {dest_x, dest_y}})}
     else
       game_state = start_walk(state, game_state, path, dest_x, dest_y)
+      state = clear_landing_correction(state)
       {:noreply, state |> StateCommit.commit(game_state) |> PetMovementHandler.check_recall()}
     end
   end
+
+  defp clear_landing_correction(%{swing_landing: %{correction: cell}} = state) when cell != nil,
+    do: %{state | swing_landing: nil}
+
+  defp clear_landing_correction(state), do: state
 
   defp dispatch_movement_intent(state, game_state) do
     position = %{map: game_state.map_name, x: game_state.x, y: game_state.y}
@@ -852,10 +858,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
 
   @doc """
   A push the player's own session runs on itself, from the cell it stands on
-  now: `handle_blow/5` stamped with its current map and epoch. After a warp it
-  just made inside `WarpHandler.holding_map_move/2`, the player is on no map
-  yet: the push moves only its coordinates, so it enters the map on the
-  landing cell, and the held `MapMove` tells the client that cell.
+  now: `handle_blow/5` stamped with its current map and epoch. While the
+  client is loading, only the coordinates move; the player enters the map
+  at the final landing cell.
   """
   @spec handle_own_blow({integer(), integer()}, non_neg_integer(), keyword(), SessionState.t()) ::
           {:noreply, SessionState.t()}
@@ -872,7 +877,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
         from,
         distance,
         opts,
-        %SessionState{map_move_hold: :pending, game_state: game_state} = state
+        %SessionState{game_state: game_state} = state
       ) do
     %PlayerState{character_id: id, x: x, y: y, map_name: map_name} = game_state
 

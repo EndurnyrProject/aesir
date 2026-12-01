@@ -190,8 +190,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
   @doc """
   Settles a Cicada block an attacker handed over (`Cicada.block/5`) in the
-  holder's own session. A block still current (same map and epoch, no map
-  load pending) first runs its counter stage inline: the holder's when-hit
+  holder's own session. A current block (same map and epoch, and while loading,
+  the same swing that caused the warp) first
+  runs its counter stage inline: the holder's when-hit
   autocasts, then the attacker's attack autobonuses, then the holder's
   when-hit autobonuses. Then comes the push a reserved Cicada Skin Sheeding
   charge owes, from the cell the holder stands on after that stage, so a
@@ -205,11 +206,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     id = game_state.character_id
 
     state =
-      if current_block?(block, game_state) do
+      if current_block?(block, state) do
         :ok = Cicada.open_stage(:player, id, block.reservation)
 
         WarpHandler.holding_map_move(
           state,
+          block[:swing],
           &(&1 |> run_block_counter(block) |> push_block(block))
         )
       else
@@ -218,13 +220,32 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
       end
 
     :ok = Cicada.spend(:player, id, block.reservation)
-    {:noreply, DyeHandler.reconcile(state)}
+    state = DyeHandler.reconcile(state)
+
+    if resume = block[:resume] do
+      {attacker, token} = resume
+      send(attacker, {:combat, {:swing_resume, token}})
+    end
+
+    {:noreply, state}
   end
 
-  defp current_block?(%{stamp: stamp}, %PlayerState{pending_map_load: nil} = game_state),
-    do: stamp == {game_state.map_name, game_state.deferred_epoch}
+  defp current_block?(
+         %{reservation: %{stamp: {map, epoch}}},
+         %{game_state: %{map_name: map, deferred_epoch: epoch, pending_map_load: nil}}
+       ),
+       do: true
 
-  defp current_block?(_block, _game_state), do: false
+  defp current_block?(
+         %{reservation: %{stamp: stamp}, swing: swing},
+         %{
+           game_state: %{map_name: map, deferred_epoch: epoch},
+           swing_landing: %{swing: swing, epoch: epoch}
+         }
+       ),
+       do: stamp in [{map, epoch}, {map, epoch, :detached_only}]
+
+  defp current_block?(_block, _state), do: false
 
   defp run_block_counter(state, %{event: nil}), do: state
 

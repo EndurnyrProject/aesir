@@ -37,7 +37,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
   `equip_regen_generation` is the `Stats.generation` the equipment regen
   intervals were last advanced under.
 
-  `map_move_hold` is set while `WarpHandler.holding_map_move/2` runs: `:holding`
+  `map_move_hold` is set while `WarpHandler.holding_map_move/3` runs: `:holding`
   until a warp inside it holds its `MapMove` back, `:pending` after; `nil`
   otherwise.
   """
@@ -90,6 +90,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
   typedstruct do
     field :game_state, PlayerState.t(), enforce: true
     field :connection_pid, pid(), enforce: true
+    field :parked_swing, map()
     field :connection_monitor_ref, reference()
     field :applied_equip_statuses, %{atom() => Stats.equip_status()}, default: %{}
 
@@ -167,6 +168,12 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
     field :castle_regen_map, String.t()
     field :equip_regen_generation, non_neg_integer()
     field :map_move_hold, :holding | :pending
+
+    field :swing_landing, %{
+      swing: reference(),
+      epoch: non_neg_integer(),
+      correction: {String.t(), integer(), integer()} | nil
+    }
   end
 
   @typedoc """

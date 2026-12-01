@@ -223,15 +223,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
       :ok ->
         rate = Rules.damage_rate(hit_info)
 
-        {settled, hit_info} =
-          absorb_swing(swing, target_type, target_id, hit_info, attacker, rate)
-
-        {settled,
-         Map.merge(hit_info, %{
-           pre_delivery_prepared?: true,
-           ground_damage_rate: rate,
-           equipment_return_basis: swing.raw_total
-         })}
+        absorb_swing(swing, target_type, target_id, hit_info, attacker, rate)
+        |> after_swing_step(fn {settled, hit_info} ->
+          {settled,
+           Map.merge(hit_info, %{
+             pre_delivery_prepared?: true,
+             ground_damage_rate: rate,
+             equipment_return_basis: swing.raw_total
+           })}
+        end)
 
       {:error, reason} ->
         {settle_components(swing, 0),
@@ -334,6 +334,22 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
   defp emperium_siege_check(_target_id, damage, hit_info, _attacker), do: {damage, hit_info}
 
+  @typedoc "A hand was evaded; the swing is waiting for that hand's block turn."
+  @type suspended_swing ::
+          {:suspended, pid(), reference(),
+           (-> {HandedAttack.t(), delivery_result()} | suspended_swing() | :target_unavailable)}
+
+  @doc """
+  Continues an ordinary swing once, in its attacker's session. Monitor the holder pid
+  and resume on its DOWN or its `{:combat, {:swing_resume, token}}`, whichever is
+  handled first. The off-hand retains its calculated damage but reads current statuses;
+  if evaded too, it returns a second suspension before settlement and delivery.
+  A missing, replaced or dead holder returns `:target_unavailable` instead of delivering.
+  """
+  @spec resume_swing(suspended_swing()) ::
+          {HandedAttack.t(), delivery_result()} | suspended_swing() | :target_unavailable
+  def resume_swing({:suspended, _holder, _token, resume}), do: resume.()
+
   @doc """
   Settles and delivers one already-calculated ordinary weapon swing.
 
@@ -351,7 +367,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
           HandedAttack.t(),
           map(),
           integer() | Ref.t() | nil
-        ) :: {HandedAttack.t(), delivery_result()}
+        ) :: {HandedAttack.t(), delivery_result()} | suspended_swing()
   def apply_weapon_swing(
         target_type,
         target_pid,
@@ -432,34 +448,54 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   defp settle_weapon_swing(target_type, target_pid, target_id, swing, hit_info, attacker) do
     case ground_target(target_type, target_id, hit_info) do
       {:ok, target} ->
-        {settled, prepared_hit} =
-          absorb_ground_swing(target_type, target_id, swing, hit_info, attacker, target)
-
-        settled = final_weapon_swing(settled, target_type, target_id, prepared_hit, attacker)
-
-        {damage, prepared_hit} =
-          finish_ground_hit(
-            target_type,
-            target_id,
-            component_total(settled),
-            prepared_hit,
-            attacker
-          )
-
-        delivery =
-          apply_unit_damage(target_type, target_pid, target_id, damage, prepared_hit, attacker)
-
-        dispatch_swing_procs(delivery, prepared_hit, damage)
-        settled = if(damage == 0, do: settle_components(swing, 0), else: settled)
-        {with_stages(settled, prepared_hit, damage), delivery}
+        absorb_ground_swing(target_type, target_id, swing, hit_info, attacker, target)
+        |> after_swing_step(
+          &deliver_ground_swing(&1, target_type, target_pid, target_id, swing, attacker)
+        )
 
       :not_ground ->
-        apply_ordinary_swing(target_type, target_pid, target_id, swing, hit_info, attacker)
+        absorb_swing(swing, target_type, target_id, hit_info, attacker, nil)
+        |> after_swing_step(
+          &deliver_ordinary_swing(&1, target_type, target_pid, target_id, swing, attacker)
+        )
     end
   end
 
-  defp apply_ordinary_swing(target_type, target_pid, target_id, swing, hit_info, attacker) do
-    {absorbed, hit_info} = absorb_swing(swing, target_type, target_id, hit_info, attacker, nil)
+  defp deliver_ground_swing(
+         {settled, prepared_hit},
+         target_type,
+         target_pid,
+         target_id,
+         swing,
+         attacker
+       ) do
+    settled = final_weapon_swing(settled, target_type, target_id, prepared_hit, attacker)
+
+    {damage, prepared_hit} =
+      finish_ground_hit(
+        target_type,
+        target_id,
+        component_total(settled),
+        prepared_hit,
+        attacker
+      )
+
+    delivery =
+      apply_unit_damage(target_type, target_pid, target_id, damage, prepared_hit, attacker)
+
+    dispatch_swing_procs(delivery, prepared_hit, damage)
+    settled = if(damage == 0, do: settle_components(swing, 0), else: settled)
+    {with_stages(settled, prepared_hit, damage), delivery}
+  end
+
+  defp deliver_ordinary_swing(
+         {absorbed, hit_info},
+         target_type,
+         target_pid,
+         target_id,
+         swing,
+         attacker
+       ) do
     settled = final_weapon_swing(absorbed, target_type, target_id, hit_info, attacker)
 
     final_damage = component_total(settled)
@@ -901,11 +937,25 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   # evaded hand counts as unclassified.
   defp absorb_swing(swing, target_type, target_id, hit_info, attacker, rate) do
     absorb_hit = Map.merge(hit_info, %{attacker: absorb_attacker(attacker), swing: make_ref()})
-    {right, right_class} = absorb_hand(swing.primary.damage, target_type, target_id, absorb_hit)
+    wait? = target_type == :player and secondary_damage(swing) > 0
 
-    {left, left_class} =
-      absorb_hand(secondary_damage(swing), target_type, target_id, absorb_hit)
+    right = absorb_hand(swing.primary.damage, target_type, target_id, absorb_hit, wait?)
+    parked? = match?({:suspended, _, _, _}, right)
 
+    after_swing_step(right, fn right ->
+      secondary_damage(swing)
+      |> absorb_hand(target_type, target_id, absorb_hit, parked?)
+      |> after_swing_step(&finish_hands(right, &1, swing, hit_info, rate))
+    end)
+  end
+
+  defp after_swing_step({:suspended, pid, token, resume}, next),
+    do: {:suspended, pid, token, fn -> after_swing_step(resume.(), next) end}
+
+  defp after_swing_step(:target_unavailable, _next), do: :target_unavailable
+  defp after_swing_step(result, next), do: next.(result)
+
+  defp finish_hands({right, right_class}, {left, left_class}, swing, hit_info, rate) do
     settled =
       %{swing | primary: %{swing.primary | damage: right}}
       |> Map.update!(:secondary, &settle_secondary(&1, left))
@@ -919,18 +969,36 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
       else: {settled, hit_info}
   end
 
-  defp absorb_hand(damage, target_type, target_id, hit)
+  defp absorb_hand(damage, target_type, target_id, hit, wait?)
        when damage > 0 and target_type != :skill_unit do
     case StatusInterpreter.absorb_hit(target_type, target_id, damage, hit) do
       {0, {:evaded, reserved}} ->
-        {0, evaded(target_type, target_id, reserved, hit, :hit)}
+        target_type
+        |> Cicada.block(target_id, reserved, hit, block_procs(hit), wait?)
+        |> evaded_hand(target_id, reserved)
 
       absorbed ->
         absorbed
     end
   end
 
-  defp absorb_hand(damage, _target_type, _target_id, _hit), do: {damage, :hit}
+  defp absorb_hand(damage, _target_type, _target_id, _hit, _wait?), do: {damage, :hit}
+
+  defp evaded_hand(:ok, _id, _reservation), do: {0, :hit}
+
+  defp evaded_hand({:await, pid, token}, id, reservation),
+    do: {:suspended, pid, token, fn -> resume_hand(id, pid, reservation) end}
+
+  defp resume_hand(id, pid, reservation) do
+    with {:ok, {_module, holder, ^pid}} <- UnitRegistry.get_unit(:player, id),
+         true <- Process.alive?(pid) and Unit.living?(holder) do
+      {0, :hit}
+    else
+      _unavailable ->
+        :ok = Cicada.release(id, reservation)
+        :target_unavailable
+    end
+  end
 
   # The settlement of a hit (or one hand of a swing) the Cicada step evaded,
   # right after its own stages and before the next hand's, returning `result`:

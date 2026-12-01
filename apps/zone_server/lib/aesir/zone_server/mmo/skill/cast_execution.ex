@@ -64,6 +64,19 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastExecution do
           atom(),
           boolean()
         ) :: term()
+  # The proc requirement has been paid, but a loading wearer is not on the map to be targeted.
+  def run_unconditional(
+        _module,
+        %PlayerState{pending_map_load: load},
+        :self,
+        _level,
+        definition,
+        :auto,
+        true
+      )
+      when not is_nil(load) and definition.target_type != :ground,
+      do: {:error, :target_not_found}
+
   def run_unconditional(module, game_state, target, level, definition, origin, autocast_flag?) do
     scope = %{invocation: origin, autocast_flag?: autocast_flag?}
     adapter = Caster.for(game_state)

@@ -413,7 +413,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   cell the mob stands on now; every block then spends its charges.
   """
   @spec handle_cicada_block(Cicada.block(), MobState.t()) :: {:noreply, MobState.t()}
-  def handle_cicada_block(%{stamp: stamp, reservation: reservation} = block, %MobState{} = state) do
+  def handle_cicada_block(
+        %{reservation: %{stamp: stamp} = reservation} = block,
+        %MobState{} = state
+      ) do
     :ok = Cicada.activate_attack_bonuses(block)
 
     {:noreply, state} =

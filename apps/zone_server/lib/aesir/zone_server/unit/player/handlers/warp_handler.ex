@@ -153,7 +153,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
 
   defp send_map_move(%{connection_pid: connection_pid} = state, map, x, y) do
     MessageRouter.send_to(connection_pid, %MapMove{map_name: map, x: x, y: y})
-    state
+    Map.put(state, :swing_landing, nil)
   end
 
   @doc """
@@ -161,19 +161,35 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   one warped, sends a single `MapMove` for the cell the player stands on when
   `fun` returns. A warp followed by a push in the same step (a counter
   Teleport, then the Cicada push) so tells the loading client the pushed cell:
-  it only applies a position correction once it is back on the map.
+  it only applies a position correction once it is back on the map. Only the
+  swing that caused that warp may continue moving the detached player.
   """
-  @spec holding_map_move(SessionState.t(), (SessionState.t() -> SessionState.t())) ::
+  @spec holding_map_move(SessionState.t(), reference() | nil, (SessionState.t() ->
+                                                                 SessionState.t())) ::
           SessionState.t()
-  def holding_map_move(%SessionState{map_move_hold: nil} = state, fun) do
+  def holding_map_move(%SessionState{map_move_hold: nil} = state, swing, fun) do
+    before = state.game_state
     state = fun.(%{state | map_move_hold: :holding})
+    player = state.game_state
 
-    if state.map_move_hold == :pending do
-      %PlayerState{map_name: map, x: x, y: y} = state.game_state
-      MessageRouter.send_to(state.connection_pid, %MapMove{map_name: map, x: x, y: y})
+    case {state.map_move_hold, state.swing_landing} do
+      {:pending, _previous} ->
+        %PlayerState{map_name: map, x: x, y: y} = state.game_state
+        state = send_map_move(%{state | map_move_hold: nil}, map, x, y)
+
+        landing =
+          if swing, do: %{swing: swing, epoch: player.deferred_epoch, correction: nil}
+
+        %{state | swing_landing: landing}
+
+      {:holding, %{swing: ^swing} = landing}
+      when not is_nil(player.pending_map_load) and (player.x != before.x or player.y != before.y) ->
+        landing = %{landing | correction: {player.map_name, player.x, player.y}}
+        %{state | map_move_hold: nil, swing_landing: landing}
+
+      {:holding, _no_detached_push} ->
+        %{state | map_move_hold: nil}
     end
-
-    %{state | map_move_hold: nil}
   end
 
   # The guild castle regeneration bonus: granted on landing in a castle the
