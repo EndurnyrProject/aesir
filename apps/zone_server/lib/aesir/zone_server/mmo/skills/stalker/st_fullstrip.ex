@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StFullstrip do
     display_name: "Divest All",
     max_level: 5,
     target_type: :target_enemy,
+    shows_own_effect: true,
     damage_type: :no_damage,
     range: 1,
     sp_cost: [22, 24, 26, 28, 30],

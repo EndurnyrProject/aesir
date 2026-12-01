@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgStripshield do
     display_name: "Divest Shield",
     max_level: 5,
     target_type: :target_enemy,
+    shows_own_effect: true,
     damage_type: :no_damage,
     range: 1,
     sp_cost: [12, 14, 16, 18, 20],

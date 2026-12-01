@@ -388,6 +388,7 @@
 529	NJ_SHADOWJUMP	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 530	NJ_KIRIKAGE	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 531	NJ_UTSUSEMI	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
+532	NJ_BUNSINJYUTSU	Magic	true	Magic	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 533	NJ_NINPOU	None	false	None	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 534	NJ_KOUENKA	Magic	false	Magic	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 535	NJ_KAENSIN	Magic	false	Magic	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0

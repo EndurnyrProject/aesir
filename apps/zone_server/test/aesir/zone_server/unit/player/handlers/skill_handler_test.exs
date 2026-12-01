@@ -3936,7 +3936,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
     test "Brandish Spear, a no-damage cast that sweeps the area, broadcasts no SkillEffect" do
       stub(Catalog, :by_id, fn 57 ->
         {:ok,
-         definition(id: 57, target_type: :target_enemy, damage_type: :no_damage, cooldown: [])}
+         definition(
+           id: 57,
+           target_type: :target_enemy,
+           damage_type: :no_damage,
+           cooldown: [],
+           shows_own_effect: true
+         )}
       end)
 
       stub(Interpreter, :begin_cast, fn gs, 57, 1, {:unit, 2000} -> {:instant, gs} end)
@@ -3966,7 +3972,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
            name: :kn_autocounter,
            target_type: :self,
            damage_type: :damage,
-           cooldown: []
+           cooldown: [],
+           shows_own_effect: true
          )}
       end)
 

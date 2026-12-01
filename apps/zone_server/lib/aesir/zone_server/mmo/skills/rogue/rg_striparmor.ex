@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgStriparmor do
     display_name: "Divest Armor",
     max_level: 5,
     target_type: :target_enemy,
+    shows_own_effect: true,
     damage_type: :no_damage,
     range: 1,
     sp_cost: [17, 19, 21, 23, 25],

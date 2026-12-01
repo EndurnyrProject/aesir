@@ -86,11 +86,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   # never takes the ordinary cast path.
   @cast_cancel_id 275
   @encore_id 305
-  @brandish_spear 57
   @pharmacy 228
   @pharmacy_menu_refused [228, 147, 108, 496, 497, 498]
-  @auto_counter 61
-  @divest_skills [215, 216, 217, 218, 476]
   @overlaid_states [:sitting, :trading]
   @arrow_vulcan_id 394
 
@@ -2619,32 +2616,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
 
   defp broadcast_skill_effect(_game_state, _skill_id, _level, {:ground, _x, _y}), do: :ok
 
-  # Vending opens its preparation UI without a no-damage spell animation.
-  defp broadcast_skill_effect(_game_state, 41, _level, _target), do: :ok
-
-  # Brandish Spear is a no-damage cast whose only visuals are its hits.
-  defp broadcast_skill_effect(_game_state, @brandish_spear, _level, _target), do: :ok
-
-  # A Divest skill shows its effect with the strip's result once it is known.
-  defp broadcast_skill_effect(_game_state, skill_id, _level, _target)
-       when skill_id in @divest_skills,
-       do: :ok
-
-  # Auto Counter's cast starts no visual of its own: its stance effect reaches
-  # onlookers 100 ms later, sent by the skill module itself.
-  defp broadcast_skill_effect(_game_state, @auto_counter, _level, _target), do: :ok
-
-  # These skills display their own per-recipient effect and result.
-  defp broadcast_skill_effect(_game_state, skill_id, _level, _target)
-       when skill_id in [473, 689, 690, 691, 693],
-       do: :ok
-
-  # A no-damage cast shows the skill's effect; a damage cast's visuals are its hits.
   defp broadcast_skill_effect(game_state, skill_id, level, target) do
     with {:ok, definition} <- Catalog.by_id(skill_id),
+         false <- definition.shows_own_effect,
          :damage <- Definition.cast_type(definition) do
       :ok
     else
+      true ->
+        :ok
+
       _no_damage_cast ->
         packet = %SkillEffect{
           skill_id: skill_id,
