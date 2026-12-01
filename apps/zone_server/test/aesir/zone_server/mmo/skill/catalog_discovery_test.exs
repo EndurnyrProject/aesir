@@ -240,6 +240,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CatalogDiscoveryTest do
       Aesir.ZoneServer.Mmo.Skills.Shared.CellStatus,
       Aesir.ZoneServer.Mmo.Skills.Shared.Envenom,
       Aesir.ZoneServer.Mmo.Skills.Shared.PartySplash,
+      Aesir.ZoneServer.Mmo.Skills.Shared.WaterState,
       Aesir.ZoneServer.Mmo.Skills.Sniper.Formulas,
       Aesir.ZoneServer.Mmo.Skills.Rogue.PlagiarismCopyable,
       Aesir.ZoneServer.Mmo.Skills.Rogue.StripCommon
