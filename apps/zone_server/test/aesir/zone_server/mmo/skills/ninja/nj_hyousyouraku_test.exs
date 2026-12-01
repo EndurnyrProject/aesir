@@ -85,7 +85,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHyousyourakuTest do
 
     assert {:ok, paid} = Interpreter.complete_cast(caster, @meteor, 1, :self)
     assert paid.inventory[1].amount == 1
-    assert [%{center: @center} = group] = Storage.get_groups_by_caster(:player, caster.character_id)
+
+    assert [%{center: @center} = group] =
+             Storage.get_groups_by_caster(:player, caster.character_id)
+
     refute_received {:strike, _, _}
     assert :ok = Manager.tick(manager, group.created_at + 50)
 
@@ -94,6 +97,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHyousyourakuTest do
     assert_received {:freeze_rate, 2_000}
     refute_received {:freeze_rate, _}
     assert StatusStorage.get_status(:mob, frozen_id, :sc_freeze) == held
+
     assert %{val1: 1, started_at: started_at, expires_at: expires_at} =
              StatusStorage.get_status(:mob, target_id, :sc_freeze)
 
@@ -124,7 +128,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHyousyourakuTest do
     refute StatusStorage.has_status?(:mob, target_id, :sc_freeze)
   end
 
-  test "the first pass at the expiry boundary does not strike", %{caster: caster, manager: manager} do
+  test "the first pass at the expiry boundary does not strike", %{
+    caster: caster,
+    manager: manager
+  } do
     stand_mob({151, 150})
     assert {:ok, group} = Unit.place(caster, :nj_hyousyouraku, 1, @center)
     assert :ok = Manager.tick(manager, group.created_at + 100)

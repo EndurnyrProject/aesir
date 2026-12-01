@@ -28,7 +28,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHyousyouraku do
     duration2: [5_000, 10_000, 15_000, 20_000, 25_000],
     sp_cost: [40, 45, 50, 55, 60],
     item_cost: [%{id: 7522, amount: 1}],
-    cast_time: [renewal: [1700, 1900, 2100, 2300, 2500], pre_renewal: [2000, 2500, 3000, 3500, 4000]],
+    cast_time: [
+      renewal: [1700, 1900, 2100, 2300, 2500],
+      pre_renewal: [2000, 2500, 3000, 3500, 4000]
+    ],
     fixed_cast_time: [renewal: List.duplicate(800, 5), pre_renewal: []],
     after_cast_delay: [renewal: List.duplicate(500, 5), pre_renewal: List.duplicate(2_000, 5)],
     cooldown: [renewal: List.duplicate(300, 5), pre_renewal: []],
