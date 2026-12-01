@@ -113,6 +113,21 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
 
   def expire(%PlayerState{} = player, _token), do: player
 
+  @doc "Requires a matching, unexpired window for a player's ordinary kick attempt."
+  @spec kick_attempt(Active.caster(), pos_integer()) ::
+          {:ok, Active.caster()} | {:error, :invalid_combo}
+  def kick_attempt(
+        %PlayerState{taekwon_combo: %__MODULE__{skill_id: skill_id, deadline: deadline}} = player,
+        skill_id
+      ) do
+    if deadline > System.monotonic_time(:millisecond) and not soul_linker?(player),
+      do: {:ok, player},
+      else: {:error, :invalid_combo}
+  end
+
+  def kick_attempt(%PlayerState{}, _skill_id), do: {:error, :invalid_combo}
+  def kick_attempt(caster, _skill_id), do: {:ok, caster}
+
   @doc "True for the four stance kicks."
   @spec stance_kick?(non_neg_integer()) :: boolean()
   def stance_kick?(skill_id), do: skill_id in @kicks
