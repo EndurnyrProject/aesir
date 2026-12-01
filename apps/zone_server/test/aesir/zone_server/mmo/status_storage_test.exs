@@ -66,8 +66,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorageTest do
       higher = status_entry(2)
 
       assert {:stored, ^lower, nil} = StatusStorage.store_if_newer(:player, 11, lower)
-      assert {:stored, ^higher, ^lower} = StatusStorage.store_if_newer(:player, 11, higher)
-      assert StatusStorage.get_status(:player, 11, :poison) === higher
+      assert {:stored, stored, ^lower} = StatusStorage.store_if_newer(:player, 11, higher)
+      assert stored == %{higher | replaced_generation: lower.generation}
+      assert StatusStorage.get_status(:player, 11, :poison) === stored
     end
 
     test "treats nil as older than a generated entry" do
@@ -154,7 +155,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorageTest do
         end)
 
       current = StatusStorage.get_status(:player, 3, :poison)
-      assert %{first | generation: current.generation} === current
+
+      assert %{first | generation: current.generation, replaced_generation: first.generation} ===
+               current
 
       refute StatusStorage.remove_status_if_current(:player, 3, :poison, first)
       assert StatusStorage.get_status(:player, 3, :poison) === current
@@ -215,6 +218,52 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorageTest do
       StatusStorage.increment_storm_gust_counter(:mob, 1)
       assert :ok = StatusStorage.clear_unit_statuses(:mob, 1)
       assert StatusStorage.storm_gust_counter(:mob, 1) == 0
+    end
+  end
+
+  describe "replacement lineage" do
+    test "a fresh insert clears a replaced generation carried by the entry" do
+      {:stored, first, nil} = StatusStorage.apply_status_with_entry(:player, 21, :poison, [])
+      StatusStorage.remove_status(:player, 21, :poison)
+      reinserted = %{first | generation: first.generation + 1, replaced_generation: 1}
+
+      assert {:stored, stored, nil} = StatusStorage.store_if_newer(:player, 21, reinserted)
+      assert stored.replaced_generation == nil
+      assert StatusStorage.get_status(:player, 21, :poison).replaced_generation == nil
+    end
+
+    test "a compare-and-swap to another generation records the replaced one" do
+      {:stored, first, nil} = StatusStorage.apply_status_with_entry(:player, 22, :poison, [])
+      next = %{first | generation: first.generation + 1, replaced_generation: nil}
+
+      assert StatusStorage.replace_status_if_current(:player, 22, :poison, first, next)
+
+      assert StatusStorage.get_status(:player, 22, :poison).replaced_generation ==
+               first.generation
+    end
+
+    test "a rewrite of the same generation keeps the replaced generation" do
+      {:stored, first, nil} = StatusStorage.apply_status_with_entry(:player, 23, :poison, [])
+      {:stored, second, ^first} = StatusStorage.apply_status_with_entry(:player, 23, :poison, [])
+      assert second.replaced_generation == first.generation
+
+      rewrite = %{second | val1: 9, replaced_generation: nil}
+      assert StatusStorage.replace_status_if_current(:player, 23, :poison, second, rewrite)
+
+      assert %{val1: 9, replaced_generation: kept} =
+               StatusStorage.get_status(:player, 23, :poison)
+
+      assert kept == first.generation
+
+      StatusStorage.update_status(
+        :player,
+        23,
+        :poison,
+        &%{&1 | val1: 10, replaced_generation: nil}
+      )
+
+      assert StatusStorage.get_status(:player, 23, :poison).replaced_generation ==
+               first.generation
     end
   end
 end

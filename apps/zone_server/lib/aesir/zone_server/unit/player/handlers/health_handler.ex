@@ -45,6 +45,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Unit.Lifecycle
   alias Aesir.ZoneServer.Unit.Pet.Handlers.HungerHandler, as: PetHungerHandler
   alias Aesir.ZoneServer.Unit.Player.DieCounter
+  alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
@@ -217,7 +218,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
       end
 
     :ok = Cicada.spend(:player, id, block.reservation)
-    {:noreply, state}
+    {:noreply, DyeHandler.reconcile(state)}
   end
 
   defp current_block?(%{stamp: stamp}, %PlayerState{pending_map_load: nil} = game_state),
@@ -850,6 +851,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     :ok =
       StatusInterpreter.remove_on_death(:player, game_state.character_id, owner_refresh: :defer)
 
+    state = DyeHandler.reconcile(state)
     Trigger.on_removed({:player, game_state.character_id})
 
     state =

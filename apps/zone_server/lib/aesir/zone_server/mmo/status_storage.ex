@@ -157,7 +157,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
         {:kept, nil}
 
       decision ->
-        stored = decided_entry(decision, entry)
+        stored = %{decided_entry(decision, entry) | replaced_generation: nil}
 
         if :ets.insert_new(table, {key, stored}),
           do: {:stored, stored, nil},
@@ -171,7 +171,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
         {:kept, current}
 
       decision ->
-        stored = decided_entry(decision, entry)
+        stored = with_lineage(decided_entry(decision, entry), current)
 
         match_spec = [
           {{key, :"$1"}, [{:"=:=", :"$1", {:const, current}}], [{:const, {key, stored}}]}
@@ -182,6 +182,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
           else: store_if_newer_loop(table, key, entry, decide)
     end
   end
+
+  # A rewrite of the same application keeps the generation it replaced; a new
+  # application records the one it replaced in place.
+  defp with_lineage(%StatusEntry{generation: generation} = entry, %StatusEntry{
+         generation: generation,
+         replaced_generation: replaced
+       }),
+       do: %{entry | replaced_generation: replaced}
+
+  defp with_lineage(entry, current), do: %{entry | replaced_generation: current.generation}
 
   defp decided_entry(:store, entry), do: entry
   defp decided_entry({:store, adjust}, entry), do: adjust.(entry)
@@ -253,7 +263,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
   Atomically replaces a status only when its current entry exactly matches the expected entry.
 
   Returns whether the replacement was stored. A newer same-type application is
-  never overwritten.
+  never overwritten. A replacement of another generation records the expected
+  entry's generation as `replaced_generation`; a rewrite of the same generation
+  keeps the expected entry's.
   """
   @spec replace_status_if_current(
           unit_type(),
@@ -264,6 +276,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
         ) :: boolean()
   def replace_status_if_current(unit_type, unit_id, status_type, expected_entry, replacement) do
     key = {unit_type, unit_id, status_type}
+    replacement = with_lineage(replacement, expected_entry)
 
     match_spec = [
       {{key, :"$1"}, [{:"=:=", :"$1", {:const, expected_entry}}],
@@ -504,7 +517,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
         :ok
 
       entry ->
-        updated = update_fn.(entry)
+        updated = with_lineage(update_fn.(entry), entry)
         :ets.insert(table_for(:player_statuses), {{unit_type, unit_id, status_type}, updated})
         :ok
     end

@@ -291,9 +291,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
     state = %{state | applied_equip_statuses: %{sc_summer: {:infinite, 1}}}
     test_pid = self()
 
-    expect(Interpreter, :remove_status, fn :player, 1, :sc_summer, owner_refresh: :defer ->
+    expect(Interpreter, :remove_status_with_events, fn :player,
+                                                       1,
+                                                       :sc_summer,
+                                                       [owner_refresh: :defer] ->
       send(test_pid, :removed)
-      :ok
+      {:ok, []}
     end)
 
     expect(Interpreter, :apply_status, fn :player, 1, :sc_summer, params ->
@@ -354,9 +357,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
 
     test_pid = self()
 
-    expect(Interpreter, :remove_status, 2, fn :player, 1, status, owner_refresh: :defer ->
+    expect(Interpreter, :remove_status_with_events, 2, fn :player,
+                                                          1,
+                                                          status,
+                                                          [owner_refresh: :defer] ->
       send(test_pid, {:cleanup, status})
-      :ok
+      {:ok, []}
     end)
 
     stub(Calculator, :calculate_stats, fn stats, 1 -> stats end)

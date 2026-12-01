@@ -3,7 +3,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjBunsinjyutsu do
   Mirror Image (NJ_BUNSINJYUTSU) requires Nen when a player begins casting,
   not when the cast finishes. It replaces any held Mirror Image, even at a
   lower level, shows whether the new status started, and ends Nen even if
-  the start is refused.
+  the start is refused. A player caster's session settles every committed
+  status change of the cast in its own turn, the clothes palette included.
 
   Both modes spend 30 to 48 SP and one Shadow Orb, with the orb spent after
   the effect. Non-player casters skip the Nen requirement and pay nothing.
@@ -74,10 +75,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjBunsinjyutsu do
       duration: Definition.level_value(definition.duration, level)
     ]
 
-    StatusInterpreter.remove_status(unit_type, caster_id, :sc_bunsinjyutsu)
+    {:ok, ended} =
+      StatusInterpreter.remove_status_with_events(unit_type, caster_id, :sc_bunsinjyutsu, [])
 
-    started? =
-      StatusInterpreter.apply_status(unit_type, caster_id, :sc_bunsinjyutsu, params) == :ok
+    {started?, started} =
+      case StatusInterpreter.apply_status_with_events(
+             unit_type,
+             caster_id,
+             :sc_bunsinjyutsu,
+             params
+           ) do
+        {:ok, events} -> {true, events}
+        {:error, _reason, events} -> {false, events}
+      end
 
     {map_name, x, y} = adapter.position(caster)
 
@@ -89,7 +99,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjBunsinjyutsu do
       result: if(started?, do: 1, else: 0)
     })
 
-    StatusInterpreter.remove_status(unit_type, caster_id, :sc_nen)
-    {:ok, caster}
+    {:ok, nen} = StatusInterpreter.remove_status_with_events(unit_type, caster_id, :sc_nen, [])
+    finish(caster, ended ++ started ++ nen)
   end
+
+  defp finish(%PlayerState{} = caster, events),
+    do: {:local_effects, caster, [{:player, {:status_events, events}}]}
+
+  defp finish(caster, _events), do: {:ok, caster}
 end

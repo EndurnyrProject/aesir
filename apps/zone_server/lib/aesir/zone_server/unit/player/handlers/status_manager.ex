@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.WalkSpeed
+  alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.StateCommit
@@ -116,7 +117,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
       StatusSync.send_param(state.connection_pid, StatusParams.speed(), updated.walk_speed)
     end
 
-    StateCommit.commit(state, updated)
+    state
+    |> StateCommit.commit(updated)
+    |> DyeHandler.settle_events(events)
   end
 
   defp published_stats(stats),

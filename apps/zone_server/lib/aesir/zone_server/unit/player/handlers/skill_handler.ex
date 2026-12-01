@@ -54,6 +54,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Unit.Inventory.Ammo
   alias Aesir.ZoneServer.Unit.Movement
   alias Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryStaging
@@ -1988,10 +1989,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     if status_batches == [] do
       commit_cast(state, new_game_state, skill_id, level)
     else
-      {prepared, sphere_cost_plan} =
-        prepare_status_cast_commit(state, new_game_state, List.flatten(status_batches))
+      events = List.flatten(status_batches)
+      {prepared, sphere_cost_plan} = prepare_status_cast_commit(state, new_game_state, events)
 
-      publish_cast_commit(prepared, skill_id, level, true, sphere_cost_plan)
+      prepared
+      |> publish_cast_commit(skill_id, level, true, sphere_cost_plan)
+      |> DyeHandler.settle_events(events)
     end
   end
 

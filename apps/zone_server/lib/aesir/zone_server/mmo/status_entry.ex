@@ -9,6 +9,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEntry do
   - source_id: Who/what applied the status
   - state: Custom state data for complex statuses
   - phase: Current phase of multi-phase status effects
+  - generation: Identifies this application across in-place rewrites
+  - replaced_generation: The generation of the same-type entry this one
+    replaced in place (a refresh), nil when it started with none held
   """
 
   use TypedStruct
@@ -91,6 +94,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEntry do
     field :next_tick_at, integer()
     field :tick_count, non_neg_integer()
     field :generation, pos_integer()
+    field :replaced_generation, pos_integer()
   end
 
   @doc """

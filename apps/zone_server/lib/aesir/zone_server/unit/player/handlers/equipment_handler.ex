@@ -444,6 +444,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
     enforce_weapon_requirements(updated_game_state)
 
     state = StateCommit.commit(state, updated_game_state)
+
     PlayerEvents.inventory_changed(updated_game_state.character_id)
     state
   end

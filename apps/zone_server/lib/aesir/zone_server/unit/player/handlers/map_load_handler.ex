@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   alias Aesir.ZoneServer.Npc.Warp
   alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.LookType
+  alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.NavigationHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatsManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler
@@ -79,6 +80,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
       |> spawn_touch()
       |> VendingHandler.publish_owner_snapshot()
       |> Invincibility.start_on_map_load()
+      |> DyeHandler.reconcile()
 
     resend_view_palette(state)
 

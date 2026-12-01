@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Pet.Clock
+  alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.SessionState
@@ -156,10 +157,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
       |> removed_cleanups(current_cleanups)
       |> Enum.reduce(state, &apply_card_cleanup/2)
 
-    state.applied_equip_statuses
-    |> Map.keys()
-    |> Enum.sort()
-    |> Enum.each(&remove_equip_status(&1, character_id))
+    state =
+      state.applied_equip_statuses
+      |> Map.keys()
+      |> Enum.sort()
+      |> Enum.reduce(state, &remove_equip_status/2)
 
     desired_statuses
     |> Enum.sort_by(&elem(&1, 0))
@@ -194,8 +196,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
         state
 
       {:status_end, status}, state ->
-        remove_equip_status(status, state.game_state.character_id)
-        state
+        remove_equip_status(status, state)
 
       {:heal, hp, sp}, state ->
         {:noreply, state} = HealthHandler.apply_forced_heal(hp, sp, state)
@@ -224,8 +225,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
     end
   end
 
-  defp remove_equip_status(status, character_id) do
-    Interpreter.remove_status(:player, character_id, status, owner_refresh: :defer)
+  # The owner settles the removal's events in this turn, so an end that draws
+  # the palette is ordered against the owner's other palette writes.
+  defp remove_equip_status(status, %{game_state: %{character_id: character_id}} = state) do
+    {:ok, events} =
+      Interpreter.remove_status_with_events(:player, character_id, status, owner_refresh: :defer)
+
+    DyeHandler.settle_events(state, events)
   end
 
   defp apply_equip_status(status, duration, value, character_id) do

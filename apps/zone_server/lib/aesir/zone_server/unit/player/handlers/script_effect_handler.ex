@@ -39,13 +39,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
   alias Aesir.ZoneServer.Unit.Inventory.ItemSearch
   alias Aesir.ZoneServer.Unit.Inventory.Persistence, as: InventoryPersistence
   alias Aesir.ZoneServer.Unit.ItemContainer
-  alias Aesir.ZoneServer.Unit.LookType
   alias Aesir.ZoneServer.Unit.Pet.Handlers.CatchHandler
   alias Aesir.ZoneServer.Unit.Pet.Handlers.HatchHandler
   alias Aesir.ZoneServer.Unit.Pet.Persistence, as: PetPersistence
   alias Aesir.ZoneServer.Unit.Player.DieCounter
   alias Aesir.ZoneServer.Unit.Player.Handlers.BreakOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.CartHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.ExperienceHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.FalconHandler
@@ -517,7 +517,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
   # mirroring the equipment appearance path. The DSL pre-validates the look
   # type and clamps the value, so an unknown type here is a programmer error.
   # The clothes colour also overwrites the view palette a status may have hidden.
-  def apply_op({:set_look, type, value}, %{game_state: gs} = state) do
+  def apply_op({:set_look, type, value}, state) do
+    %{game_state: gs} = state = DyeHandler.reconcile(state)
     field = look_field(type)
     new_gs = put_look(gs, field, value)
 
@@ -1071,23 +1072,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
     do: %{gs | clothes_color: value, view_clothes_color: value}
 
   defp put_look(gs, field, value), do: %{gs | field => value}
-
-  @doc """
-  Shows the saved clothes colour (capped at the highest palette) as the view
-  palette, whatever the view is, as a look-redrawing status does when it ends.
-  The palette is sent to the player and to every observer.
-  """
-  @spec handle_redraw_palette(state()) :: {:noreply, state()}
-  def handle_redraw_palette(%{game_state: gs} = state) do
-    color = LookType.cap_clothes_color(gs.clothes_color)
-    new_gs = %{gs | view_clothes_color: color}
-    sprite = %SpriteChange{gid: gs.character_id, type: LookType.clothes_color(), val: color}
-
-    MessageRouter.send_to(state.connection_pid, sprite)
-    Broadcast.to_visible_players(new_gs, sprite, exclude_id: gs.character_id)
-
-    {:noreply, StateCommit.commit(state, new_gs)}
-  end
 
   @spec fetch_definition(integer()) :: {:ok, term()} | {:error, :item_not_found}
   defp fetch_definition(item_id) do

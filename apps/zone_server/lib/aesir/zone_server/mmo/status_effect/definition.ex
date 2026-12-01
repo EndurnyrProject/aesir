@@ -66,6 +66,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
     - `:no_save` - when true, the status is not persisted across logout
     - `:no_save_infinite` - when true, a logout ends the status before saving
       while it is infinite (`val4` set or no expiry)
+    - `:dye` - when true, a player's start hides the view clothes palette and
+      its end draws the hidden colour again (`Handlers.DyeHandler`)
     - `:remove_on_map_change` - when true, the status ends through the ordinary
       removal path whenever its holder leaves its map: every warp, the same map
       included (`Interpreter.remove_on_map_change/2`). Mode-keyable
@@ -531,6 +533,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
     permanent: false,
     no_save: false,
     no_save_infinite: false,
+    dye: false,
     remove_on_map_change: false,
     remove_on_death: true,
     engine_only: false,
@@ -567,6 +570,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
     permanent: :boolean,
     no_save: :boolean,
     no_save_infinite: :boolean,
+    dye: :boolean,
     remove_on_map_change: :boolean,
     remove_on_death: :boolean,
     no_dispel: {:required, :boolean},

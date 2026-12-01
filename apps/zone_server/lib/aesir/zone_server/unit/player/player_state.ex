@@ -92,6 +92,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     field :clothes_color, integer()
     # The palette the client draws; a status may hide the saved one. Never persisted.
     field :view_clothes_color, non_neg_integer()
+    # The dye status hiding the view: its id, entry generation and the hidden
+    # colour (`Handlers.DyeHandler`). Session-only, never persisted.
+    field :dye, {atom(), pos_integer(), pos_integer()} | nil
     field :head_mid, integer()
     field :head_bottom, integer()
     field :robe, integer()

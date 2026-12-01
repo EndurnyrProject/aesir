@@ -14,10 +14,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ViewPaletteHandlerTest do
   alias Aesir.Net.SpriteChange
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
-  alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Dsl.Visuals
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -96,7 +96,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ViewPaletteHandlerTest do
       {:ok, changed} = ProgressionHandler.apply_job_change(@knight_id, state)
 
       assert changed.game_state.view_clothes_color == 3
-      assert_received {:to_player, %SpriteChange{gid: ^char_id, type: 7, val: 3}}
+
+      assert_received {:send, _channel,
+                       {:sprite_change, %SpriteChange{gid: ^char_id, type: 7, val: 3}}}
+
       assert_received {:visible, %SpriteChange{gid: ^char_id, type: 7, val: 3}, _opts}
     end
 
@@ -105,7 +108,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ViewPaletteHandlerTest do
       {:ok, changed} = ProgressionHandler.apply_job_change(@knight_id, hidden)
 
       assert changed.game_state.view_clothes_color == 3
-      assert_received {:to_player, %SpriteChange{gid: ^char_id, type: 7, val: 3}}
+
+      assert_received {:send, _channel,
+                       {:sprite_change, %SpriteChange{gid: ^char_id, type: 7, val: 3}}}
 
       bright = %{hidden | game_state: %{hidden.game_state | clothes_color: 9}}
       {:ok, capped} = ProgressionHandler.apply_job_change(@knight_id, bright)
@@ -120,7 +125,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ViewPaletteHandlerTest do
          %{char_id: char_id, hidden: hidden} do
       bright = %{hidden | game_state: %{hidden.game_state | clothes_color: 9}}
 
-      {:noreply, redrawn} = ScriptEffectHandler.handle_redraw_palette(bright)
+      redrawn = DyeHandler.settle_events(bright, [{:sc_summer, :removed}])
 
       assert redrawn.game_state.view_clothes_color == 7
       assert redrawn.game_state.clothes_color == 9
@@ -132,22 +137,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ViewPaletteHandlerTest do
                        exclude_id: ^char_id}
 
       refute_received {:persisted, _attrs}
-    end
-
-    test "is cast to a player holder's session, and a mob or absent holder has nothing to redraw",
-         %{char_id: char_id, state: state} do
-      stub(UnitRegistry, :get_unit, fn :player, ^char_id ->
-        {:ok, {PlayerState, state.game_state, self()}}
-      end)
-
-      assert Helpers.redraw_palette({:player, char_id}) == :ok
-      assert_received {:"$gen_cast", {:appearance, :redraw_palette}}
-
-      stub(UnitRegistry, :get_unit, fn :player, ^char_id -> {:error, :not_found} end)
-
-      assert Helpers.redraw_palette({:player, char_id}) == :ok
-      assert Helpers.redraw_palette({:mob, char_id}) == :ok
-      refute_received {:"$gen_cast", _message}
     end
   end
 end

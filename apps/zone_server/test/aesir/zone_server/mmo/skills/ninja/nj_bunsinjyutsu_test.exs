@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjBunsinjyutsuTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -94,7 +95,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjBunsinjyutsuTest do
     assert started.stats.current_state.sp == 100
     assert started.inventory[1].amount == 2
 
-    assert {:ok, paid} = SkillInterpreter.complete_cast(started, @skill, 3, :self)
+    assert {:local_effects, paid,
+            [
+              {:player,
+               {:status_events,
+                [sc_bunsinjyutsu: :removed, sc_bunsinjyutsu: :apply, sc_nen: :removed]}}
+            ]} = SkillInterpreter.complete_cast(started, @skill, 3, :self)
+
     assert paid.stats.current_state.sp == 66
     assert paid.inventory[1].amount == 1
 
@@ -121,7 +128,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjBunsinjyutsuTest do
     nen = StatusStorage.get_status(:player, @ninja, :sc_nen)
     assert StatusInterpreter.expire_status_if_current(:player, @ninja, :sc_nen, nen)
 
-    assert {:ok, paid} = SkillInterpreter.complete_cast(started, @skill, 1, :self)
+    assert {:local_effects, paid, [{:player, {:status_events, [sc_bunsinjyutsu: :apply]}}]} =
+             SkillInterpreter.complete_cast(started, @skill, 1, :self)
+
     assert paid.stats.current_state.sp == 70
     assert paid.inventory[1].amount == 1
     assert %StatusEntry{val1: 1} = StatusStorage.get_status(:player, @ninja, :sc_bunsinjyutsu)
@@ -144,10 +153,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjBunsinjyutsuTest do
   end
 
   test "a refused status start still ends Nen and consumes both costs", %{caster: caster} do
+    caster = %{caster | stats: Calculator.calculate_stats(caster.stats)}
     start_nen()
 
-    stub(StatusInterpreter, :apply_status, fn :player, @ninja, :sc_bunsinjyutsu, _params ->
-      {:error, :immune}
+    stub(StatusInterpreter, :apply_status_with_events, fn
+      :player, @ninja, :sc_bunsinjyutsu, _params -> {:error, :immune, []}
     end)
 
     stub(InventoryOps, :apply_change, fn @ninja, _old, new, _change -> {:ok, new} end)

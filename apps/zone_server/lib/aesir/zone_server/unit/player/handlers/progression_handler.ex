@@ -47,6 +47,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.LookType
+  alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.FalconHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.MountHandler
@@ -655,7 +656,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   # up front (see `cart_blocks_job_change?/2` / `cart_blocks_reset?/1`).
   defp cleanup_dropped_skills(%{game_state: gs} = state, dropped_ids) do
     end_dropped_statuses(gs.character_id, dropped_ids)
-    state
+    DyeHandler.reconcile(state)
   end
 
   # rAthena `skill_get_sc`: a skill's granted SC is a field on its skill_db
@@ -681,7 +682,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   # straight to StatusStorage without touching `game_state.stats`, so the modifier
   # snapshot is only correct after this recompute. Then full-heals so the
   # deliberate job-change heal reflects the new max HP/SP.
-  defp finish_job_change(%{game_state: game_state} = state, job_id, previous_game_state) do
+  defp finish_job_change(state, job_id, previous_game_state) do
+    %{game_state: game_state} = state = DyeHandler.reconcile(state)
+
     stats =
       game_state.stats
       |> Calculator.calculate_stats(game_state.character_id)
@@ -694,8 +697,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
 
     StatusSync.send_param(state.connection_pid, StatusParams.job_level(), progression.job_level)
     push_ap_params(state.connection_pid, stats)
-    broadcast_sprite(game_state, LookType.base(), job_id)
-    broadcast_sprite(game_state, LookType.clothes_color(), game_state.view_clothes_color)
+    send_look(state, game_state, LookType.base(), job_id)
+    send_look(state, game_state, LookType.clothes_color(), game_state.view_clothes_color)
     MessageRouter.send_to(state.connection_pid, SkillListView.build(progression))
 
     {:noreply, new_state} =
@@ -731,7 +734,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
     {:ok, new_state}
   end
 
-  defp broadcast_sprite(game_state, type, val) do
+  # The owner's look goes straight to its connection, in this turn, so a later
+  # palette write the owner makes cannot be overtaken by it.
+  defp send_look(state, game_state, type, val) do
     sprite = %SpriteChange{
       gid: game_state.character_id,
       type: type,
@@ -739,7 +744,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
       val2: 0
     }
 
-    Broadcast.to_player(game_state.character_id, sprite)
+    MessageRouter.send_to(state.connection_pid, sprite)
     Broadcast.to_visible_players(game_state, sprite, exclude_id: game_state.character_id)
   end
 

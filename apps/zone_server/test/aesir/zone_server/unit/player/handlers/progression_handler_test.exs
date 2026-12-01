@@ -249,16 +249,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandlerTest do
     end
 
     test "broadcasts the base-look SpriteChange to the player" do
-      test_pid = self()
-
-      stub(Broadcast, :to_player, fn 1000, packet ->
-        send(test_pid, {:to_player, packet})
-        :ok
-      end)
-
       ProgressionHandler.apply_job_change(@knight_id, state())
 
-      assert_received {:to_player, %SpriteChange{gid: 1000, val: @knight_id}}
+      assert_received {:send, _channel,
+                       {:sprite_change, %SpriteChange{gid: 1000, val: @knight_id}}}
     end
 
     test "sends a refreshed SkillList built from the new progression" do
