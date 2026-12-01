@@ -18,6 +18,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.AttackPositioning
   alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
+  alias Aesir.ZoneServer.Mmo.Combat.SwingImpact
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
   alias Aesir.ZoneServer.Mmo.Skills.Sage.SaFreecast
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
@@ -445,7 +447,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
         transitioned_state.stats,
         transitioned_state,
         target_id,
-        recalculate
+        {:launch, recalculate}
       )
 
     case result do
@@ -453,6 +455,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
         finish = &finish_parked_attack(&1, continue, target_id, weapon_type, swing_time)
         state = state |> StateCommit.commit(transitioned_state) |> Logout.stamp()
         park_swing(state, holder, token, finish)
+
+      {:land_at, _, _, _} = impact ->
+        player = schedule_impact(transitioned_state, impact)
+        handle_successful_attack(state, target_id, player, weapon_type, nil)
 
       :ok ->
         handle_successful_attack(state, target_id, transitioned_state, weapon_type, nil)
@@ -479,6 +485,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
 
   defp finish_parked_attack(current, continue, target_id, weapon_type, swing_time) do
     case continue.(current.game_state) do
+      {{:land_at, _, _, _} = impact, updated} ->
+        player = schedule_impact(updated, impact)
+        handle_successful_attack(current, target_id, player, weapon_type, nil, swing_time)
+
       {:ok, updated} ->
         handle_successful_attack(current, target_id, updated, weapon_type, nil, swing_time)
 
@@ -488,6 +498,44 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
 
       {{:error, reason}, updated} ->
         handle_attack_failure(current, updated, reason)
+    end
+  end
+
+  defp schedule_impact(player, {:land_at, at, impact, land}) do
+    Process.send_after(self(), {:combat, {:land_swing, impact, land}}, at, abs: true)
+    %{player | pending_swing_impacts: MapSet.put(player.pending_swing_impacts, impact.token)}
+  end
+
+  @doc "Settles a launched swing only if its original target is still eligible."
+  @spec land_swing(SessionState.t(), SwingImpact.t(), (PlayerState.t(), struct() ->
+                                                         PlayerState.t())) ::
+          {:noreply, SessionState.t()}
+  def land_swing(%SessionState{game_state: player} = state, impact, land) do
+    if MapSet.member?(player.pending_swing_impacts, impact.token) do
+      updated = resolve_impact(player, impact, land)
+      pending = MapSet.delete(updated.pending_swing_impacts, impact.token)
+      updated = %{updated | pending_swing_impacts: pending}
+      {:noreply, commit_impact(state, updated)}
+    else
+      {:noreply, state}
+    end
+  end
+
+  defp resolve_impact(player, impact, land) do
+    case SwingImpact.resolve(impact, player) do
+      {:ok, _pid, target, _kind} -> land.(player, target)
+      :discard -> player
+    end
+  end
+
+  defp commit_impact(state, player) do
+    if player.status_recalc == :held and MapSet.size(player.pending_swing_impacts) == 0 do
+      StatusManager.recalculate_after_status_change(%{
+        state
+        | game_state: %{player | status_recalc: :current}
+      })
+    else
+      StateCommit.commit(state, player)
     end
   end
 
@@ -583,6 +631,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   def handle_combo_timeout(%{game_state: game_state} = state, generation) do
     combo = Combo.expire(game_state.combo, generation, AttackSpeed.current_timestamp())
     {:noreply, %{state | game_state: %{game_state | combo: combo}}}
+  end
+
+  @doc "Expires the matching TaeKwon kick opportunity."
+  @spec handle_taekwon_combo_timeout(SessionState.t(), reference()) ::
+          {:noreply, SessionState.t()}
+  def handle_taekwon_combo_timeout(%SessionState{game_state: game_state} = state, generation) do
+    updated = TaekwonCombo.expire(game_state, generation)
+    {:noreply, if(updated == game_state, do: state, else: StateCommit.commit(state, updated))}
   end
 
   @doc "Credits a PvP kill: bumps the counters, publishes, and persists them."

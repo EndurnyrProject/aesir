@@ -38,9 +38,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster do
   attack, given the caster state the effect started from. Optional; a caster
   with nothing to settle omits it.
   """
-  @callback on_skill_attack(state(), state()) :: state()
+  @callback on_skill_attack(state(), state(), Aesir.ZoneServer.Mmo.Skill.Definition.t()) ::
+              state()
 
-  @optional_callbacks on_cast_start: 2, on_skill_attack: 2
+  @optional_callbacks on_cast_start: 2, on_skill_attack: 3
 
   @doc "Applies the returned cast-time reactions to the caster's own statuses once."
   @spec apply_cast_reactions(state(), [CastTime.reaction()]) :: state()

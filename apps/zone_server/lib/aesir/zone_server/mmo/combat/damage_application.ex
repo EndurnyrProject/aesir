@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
+  alias Aesir.ZoneServer.Mmo.Combat.SwingImpact
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -334,10 +335,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
   defp emperium_siege_check(_target_id, damage, hit_info, _attacker), do: {damage, hit_info}
 
+  @typedoc "Settled damage, either already delivered or waiting to be released at impact."
+  @type swing_result ::
+          {HandedAttack.t(),
+           delivery_result()
+           | {:in_flight, SwingImpact.t(), (struct() -> {HandedAttack.t(), delivery_result()})}}
+
   @typedoc "A hand was evaded; the swing is waiting for that hand's block turn."
   @type suspended_swing ::
           {:suspended, pid(), reference(),
-           (-> {HandedAttack.t(), delivery_result()} | suspended_swing() | :target_unavailable)}
+           (-> swing_result() | suspended_swing() | :target_unavailable)}
 
   @doc """
   Continues an ordinary swing once, in its attacker's session. Monitor the holder pid
@@ -347,7 +354,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   A missing, replaced or dead holder returns `:target_unavailable` instead of delivering.
   """
   @spec resume_swing(suspended_swing()) ::
-          {HandedAttack.t(), delivery_result()} | suspended_swing() | :target_unavailable
+          swing_result() | suspended_swing() | :target_unavailable
   def resume_swing({:suspended, _holder, _token, resume}), do: resume.()
 
   @doc """
@@ -367,7 +374,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
           HandedAttack.t(),
           map(),
           integer() | Ref.t() | nil
-        ) :: {HandedAttack.t(), delivery_result()} | suspended_swing()
+        ) :: swing_result() | suspended_swing()
   def apply_weapon_swing(
         target_type,
         target_pid,
@@ -440,9 +447,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
       settle_infinite_defense(target_id, swing.raw_total, hit_info, attacker)
 
     settled = settle_components(swing, damage)
-    delivery = apply_unit_damage(:mob, target_pid, target_id, damage, prepared_hit, attacker)
-    dispatch_swing_procs(delivery, prepared_hit, damage)
-    {with_stages(settled, prepared_hit, damage), delivery}
+    release_swing(settled, :mob, target_pid, target_id, damage, prepared_hit, attacker)
   end
 
   defp settle_weapon_swing(target_type, target_pid, target_id, swing, hit_info, attacker) do
@@ -466,7 +471,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
          target_type,
          target_pid,
          target_id,
-         swing,
+         _swing,
          attacker
        ) do
     settled = final_weapon_swing(settled, target_type, target_id, prepared_hit, attacker)
@@ -480,12 +485,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
         attacker
       )
 
-    delivery =
-      apply_unit_damage(target_type, target_pid, target_id, damage, prepared_hit, attacker)
-
-    dispatch_swing_procs(delivery, prepared_hit, damage)
-    settled = if(damage == 0, do: settle_components(swing, 0), else: settled)
-    {with_stages(settled, prepared_hit, damage), delivery}
+    settled = if(damage == 0, do: settle_components(settled, 0), else: settled)
+    release_swing(settled, target_type, target_pid, target_id, damage, prepared_hit, attacker)
   end
 
   defp deliver_ordinary_swing(
@@ -493,7 +494,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
          target_type,
          target_pid,
          target_id,
-         swing,
+         _swing,
          attacker
        ) do
     settled = final_weapon_swing(absorbed, target_type, target_id, hit_info, attacker)
@@ -501,27 +502,68 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     final_damage = component_total(settled)
 
     case reroute_to_crusader(target_type, target_id, final_damage, hit_info, attacker) do
+      {:rerouted, :ok} when is_map_key(hit_info, :swing_impact) ->
+        release_swing(
+          settle_components(settled, 0),
+          target_type,
+          target_pid,
+          target_id,
+          0,
+          rerouted(hit_info, final_damage),
+          attacker
+        )
+
       {:rerouted, delivery} ->
         rerouted_hit = rerouted(hit_info, final_damage)
         dispatch_swing_procs(delivery, rerouted_hit, 0)
-        {with_stages(settle_components(swing, 0), rerouted_hit, 0), delivery}
+        {with_stages(settle_components(settled, 0), rerouted_hit, 0), delivery}
 
       :not_rerouted ->
         prepared_hit = Map.put(hit_info, :pre_delivery_prepared?, true)
 
-        delivery =
-          apply_unit_damage(
-            target_type,
-            target_pid,
-            target_id,
-            final_damage,
-            prepared_hit,
-            attacker
-          )
-
-        dispatch_swing_procs(delivery, prepared_hit, final_damage)
-        {with_stages(settled, prepared_hit, final_damage), delivery}
+        release_swing(
+          settled,
+          target_type,
+          target_pid,
+          target_id,
+          final_damage,
+          prepared_hit,
+          attacker
+        )
     end
+  end
+
+  defp release_swing(swing, type, pid, id, damage, %{settlement_error: _} = info, source),
+    do: deliver_swing(swing, type, pid, id, damage, info, source)
+
+  defp release_swing(swing, type, pid, id, damage, %{swing_impact: impact} = info, source) do
+    info = Map.delete(info, :swing_impact)
+
+    land = fn live_target ->
+      proc =
+        EquipProcDispatch.spec(
+          info.proc.attacker,
+          info.proc.target,
+          live_target,
+          info.proc.attack_flag
+        )
+
+      prepared =
+        info |> Map.put(:proc, proc) |> Map.put(:coma?, fresh_coma?(source, type, live_target))
+
+      deliver_swing(swing, type, pid, id, damage, prepared, source)
+    end
+
+    {with_stages(swing, info, damage), {:in_flight, impact, land}}
+  end
+
+  defp release_swing(swing, type, pid, id, damage, info, source),
+    do: deliver_swing(swing, type, pid, id, damage, info, source)
+
+  defp deliver_swing(swing, type, pid, id, damage, info, source) do
+    delivery = apply_unit_damage(type, pid, id, damage, info, source)
+    dispatch_swing_procs(delivery, info, damage)
+    {with_stages(swing, info, damage), delivery}
   end
 
   # The settled swing carries its hit's stages for the attack path's on-hit effects.
@@ -820,7 +862,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
       {:ok, crusader_pid, crusader_state, :player} ->
         redirected_info =
           hit_info
-          |> Map.drop([:proc, :proc_event])
+          |> Map.drop([:proc, :proc_event, :swing_impact])
           |> Map.put(:redirected, true)
           |> Map.put(:pre_delivery_prepared?, true)
           |> Map.put(:coma?, fresh_coma?(attacker_id, :player, crusader_state))
@@ -955,9 +997,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   defp after_swing_step(:target_unavailable, _next), do: :target_unavailable
   defp after_swing_step(result, next), do: next.(result)
 
-  defp finish_hands({right, right_class}, {left, left_class}, swing, hit_info, rate) do
+  defp finish_hands(
+         {right, right_class, right_effect},
+         {left, left_class, left_effect},
+         swing,
+         hit_info,
+         rate
+       ) do
     settled =
-      %{swing | primary: %{swing.primary | damage: right}}
+      %{
+        swing
+        | primary: %{swing.primary | damage: right},
+          evasion_effects: Enum.reject([right_effect, left_effect], &is_nil/1)
+      }
       |> Map.update!(:secondary, &settle_secondary(&1, left))
       |> rate_components(rate)
       |> keep_left_hand(swing)
@@ -973,26 +1025,31 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
        when damage > 0 and target_type != :skill_unit do
     case StatusInterpreter.absorb_hit(target_type, target_id, damage, hit) do
       {0, {:evaded, reserved}} ->
+        effect = evasion_effect(hit)
+
         target_type
         |> Cicada.block(target_id, reserved, hit, block_procs(hit), wait?)
-        |> evaded_hand(target_id, reserved)
+        |> evaded_hand(target_id, reserved, effect)
 
-      absorbed ->
-        absorbed
+      {settled, class} ->
+        {settled, class, nil}
     end
   end
 
-  defp absorb_hand(damage, _target_type, _target_id, _hit, _wait?), do: {damage, :hit}
+  defp absorb_hand(damage, _target_type, _target_id, _hit, _wait?), do: {damage, :hit, nil}
 
-  defp evaded_hand(:ok, _id, _reservation), do: {0, :hit}
+  defp evasion_effect(%{on_swing_evasion: select}), do: select.()
+  defp evasion_effect(_hit), do: nil
 
-  defp evaded_hand({:await, pid, token}, id, reservation),
-    do: {:suspended, pid, token, fn -> resume_hand(id, pid, reservation) end}
+  defp evaded_hand(:ok, _id, _reservation, effect), do: {0, :hit, effect}
 
-  defp resume_hand(id, pid, reservation) do
+  defp evaded_hand({:await, pid, token}, id, reservation, effect),
+    do: {:suspended, pid, token, fn -> resume_hand(id, pid, reservation, effect) end}
+
+  defp resume_hand(id, pid, reservation, effect) do
     with {:ok, {_module, holder, ^pid}} <- UnitRegistry.get_unit(:player, id),
          true <- Process.alive?(pid) and Unit.living?(holder) do
-      {0, :hit}
+      {0, :hit, effect}
     else
       _unavailable ->
         :ok = Cicada.release(id, reservation)

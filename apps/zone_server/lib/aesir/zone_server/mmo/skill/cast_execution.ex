@@ -39,14 +39,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastExecution do
           module()
         ) :: term()
   def run_cast(module, caster, target, level, definition, origin, input, adapter) do
-    {result, attacked?} =
-      Origin.collect_skill_attacks(fn ->
+    result =
+      invoke_and_settle(caster, adapter, definition, fn ->
         invoke(module, caster, target, level, definition, origin, input)
       end)
 
-    result
-    |> settle_skill_attack(caster, adapter, attacked?)
-    |> cast_outcome(module, target, level, definition, adapter)
+    cast_outcome(result, module, target, level, definition, adapter)
   end
 
   @doc """
@@ -81,17 +79,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastExecution do
     scope = %{invocation: origin, autocast_flag?: autocast_flag?}
     adapter = Caster.for(game_state)
 
-    {result, attacked?} =
-      Origin.collect_skill_attacks(fn ->
+    result =
+      invoke_and_settle(game_state, adapter, definition, fn ->
         invoke_cast(module, game_state, target, level, definition, scope)
       end)
 
-    result =
-      result
-      |> settle_skill_attack(game_state, adapter, attacked?)
-      |> without_catalyst_flag()
-
-    case result do
+    case without_catalyst_flag(result) do
       {:ok, game_state} ->
         announce_ground_cast(module, game_state, target, level, definition)
         {:ok, game_state}
@@ -135,16 +128,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastExecution do
   defp invoke(module, caster, target, level, definition, origin, :without_input),
     do: invoke_cast(module, caster, target, level, definition, unflagged_scope(origin))
 
-  # The reference's `skill_combo` runs inside every skill attack its owner makes,
-  # after the hit and before the window the attack itself earns. Applies that
-  # ending to the state the effect returned, through the caster's own adapter.
-  defp settle_skill_attack(result, caster, adapter, true) do
-    if function_exported?(adapter, :on_skill_attack, 2),
-      do: map_caster(result, &adapter.on_skill_attack(&1, caster)),
+  defp invoke_and_settle(caster, adapter, definition, invoke) do
+    {result, attacked?} = Origin.collect_skill_attacks(invoke)
+
+    if attacked? and function_exported?(adapter, :on_skill_attack, 3),
+      do: map_caster(result, &adapter.on_skill_attack(&1, caster, definition)),
       else: result
   end
-
-  defp settle_skill_attack(result, _caster, _adapter, false), do: result
 
   defp map_caster({:ok, caster}, fun), do: {:ok, fun.(caster)}
   defp map_caster({:ok, caster, tag}, fun), do: {:ok, fun.(caster), tag}

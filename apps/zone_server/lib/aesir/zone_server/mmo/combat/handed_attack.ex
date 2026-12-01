@@ -45,6 +45,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HandedAttack do
     field :outcome, outcome(), enforce: true
     field :primary_element, atom(), enforce: true
     field :stages, OnHitEffects.stages()
+    field :evasion_effects, [(PlayerState.t() -> PlayerState.t())], default: []
   end
 
   @doc "Calculates one ordinary swing without delivery, mutation, or publication."

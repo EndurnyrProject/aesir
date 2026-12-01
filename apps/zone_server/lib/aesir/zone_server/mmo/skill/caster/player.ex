@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   alias Aesir.ZoneServer.Mmo.Skill.Learned
   alias Aesir.ZoneServer.Mmo.Skill.Passives
   alias Aesir.ZoneServer.Mmo.Skill.Requirement
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skill.UseRestrictions
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
   alias Aesir.ZoneServer.Mmo.SkillTree
@@ -530,29 +531,54 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   effect itself opened or closed one (see `Combo.end_on_attack/2`).
   """
   @impl true
-  @spec on_skill_attack(PlayerState.t(), PlayerState.t()) :: PlayerState.t()
-  def on_skill_attack(%PlayerState{combo: combo} = caster, %PlayerState{combo: before}) do
-    %{caster | combo: Combo.end_on_attack(before, combo)}
+  @spec on_skill_attack(PlayerState.t(), PlayerState.t(), Definition.t()) :: PlayerState.t()
+  def on_skill_attack(%PlayerState{combo: combo} = caster, %PlayerState{} = before, definition) do
+    updated = %{caster | combo: Combo.end_on_attack(before.combo, combo)}
+
+    if definition.target_type != :ground and caster.taekwon_combo == before.taekwon_combo,
+      do: TaekwonCombo.advance(updated, definition.id, System.monotonic_time(:millisecond)),
+      else: updated
   end
 
   @doc "Refreshes committed status events inline without messaging or committing the owning session."
   @spec refresh_status_events(PlayerState.t(), [StatusInterpreter.status_event()]) ::
           PlayerState.t()
   def refresh_status_events(caster, events) do
-    Enum.reduce(events, caster, fn {status_id, event}, current ->
-      selection =
-        StatusSelection.affected_fields(CalcFlags.for_event(status_id, event), GameMode.mode())
+    Enum.reduce(events, caster, &refresh_status_event/2)
+  end
 
-      stats =
-        Calculator.calculate_status_change(current.stats, current.character_id, status_id, event)
+  defp refresh_status_event({status_id, event}, current) do
+    flags = CalcFlags.for_event(status_id, event)
+    pending? = MapSet.size(current.pending_swing_impacts) > 0
 
-      speed =
-        if selection.full? or selection.walk_speed?,
-          do: StatusManager.walk_speed_for(stats),
-          else: current.walk_speed
+    cond do
+      not pending? ->
+        recalculate_status(current, status_id, event, flags)
 
-      %{current | stats: stats, walk_speed: speed}
-    end)
+      flags == [] ->
+        current
+
+      event == :apply and
+          status_id in [:sc_berserk, :sc_extremityfist, :sc_merc_hpup, :sc_merc_spup] ->
+        recalculate_status(%{current | status_recalc: :current}, status_id, event, flags)
+
+      true ->
+        %{current | status_recalc: :held}
+    end
+  end
+
+  defp recalculate_status(current, status_id, event, flags) do
+    selection = StatusSelection.affected_fields(flags, GameMode.mode())
+
+    stats =
+      Calculator.calculate_status_change(current.stats, current.character_id, status_id, event)
+
+    speed =
+      if selection.full? or selection.walk_speed?,
+        do: StatusManager.walk_speed_for(stats),
+        else: current.walk_speed
+
+    %{current | stats: stats, walk_speed: speed}
   end
 
   @doc "Refreshes the owning player's snapshot after cast-time status consumption."

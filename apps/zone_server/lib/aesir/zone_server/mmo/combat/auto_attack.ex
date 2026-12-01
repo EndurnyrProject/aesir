@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   require Logger
 
   alias Aesir.ZoneServer.Geometry
+  alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
   alias Aesir.ZoneServer.Mmo.Combat.AttackValidator
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
@@ -32,9 +33,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Combat.SpDrain
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
+  alias Aesir.ZoneServer.Mmo.Combat.SwingImpact
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Passives
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skills.Monk.MoTripleattack
   alias Aesir.ZoneServer.Mmo.Skills.Thief.TfSteal
@@ -85,6 +88,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
           | :intercepted
           | combo_result()
           | {:error, atom()}
+          | {:land_at, integer(), SwingImpact.t(), (PlayerState.t(), struct() -> PlayerState.t())}
           | {:suspended, pid(), reference(),
              (PlayerState.t() -> {attack_result(), PlayerState.t()})}
 
@@ -96,10 +100,21 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     result
   end
 
-  @doc "Executes a player attack and returns the post-commit player state to its owner session."
-  @spec execute_attack(map(), map(), integer() | Ref.t(), (map() -> map())) ::
+  @doc "Resolves an ordinary attack, or launches it for the player session to land."
+  @spec execute_attack(
+          map(),
+          map(),
+          integer() | Ref.t(),
+          (map() -> map()) | {:launch, (map() -> map())}
+        ) ::
           {attack_result(), map()}
-  def execute_attack(stats, player_state, target_id, recalculate) do
+  def execute_attack(stats, player_state, target_id, {:launch, recalculate}),
+    do: attack(stats, player_state, target_id, recalculate, :launch)
+
+  def execute_attack(stats, player_state, target_id, recalculate),
+    do: attack(stats, player_state, target_id, recalculate, :resolve_now)
+
+  defp attack(stats, player_state, target_id, recalculate, delivery) do
     player_state = %{player_state | stats: stats}
     validation_combatant = player_state.__struct__.to_combatant(player_state)
 
@@ -118,7 +133,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
             target_combatant,
             target_pid,
             target_type,
-            target_combatant.unit_id
+            target_combatant.unit_id,
+            delivery
           )
 
         player_result(result, player_state)
@@ -129,6 +145,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   end
 
   defp player_result({:snatcher, updated}, _previous), do: {:ok, updated}
+  defp player_result({:launched, updated, impact}, _previous), do: {impact, updated}
   defp player_result(result, player_state), do: {result, player_state}
 
   defp validate_player_attack(attacker, target_id) do
@@ -162,7 +179,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          target,
          target_pid,
          target_type,
-         target_id
+         target_id,
+         delivery
        ) do
     with :continue <- player_interception(player_state, attacker, target, target_type) do
       resolve_player_attack_or_replacement(
@@ -172,7 +190,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         target,
         target_pid,
         target_type,
-        target_id
+        target_id,
+        delivery
       )
     end
   end
@@ -212,7 +231,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          target,
          target_pid,
          target_type,
-         target_id
+         target_id,
+         delivery
        ) do
     case attack_replacement(player_state, attacker) do
       :normal ->
@@ -226,7 +246,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
           target_pid,
           target_type,
           target_id,
-          modifier
+          {modifier, delivery}
         )
 
       {:skill_attack, opts} ->
@@ -265,7 +285,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          target_pid,
          target_type,
          target_id,
-         modifier
+         {modifier, delivery}
        )
        when target_type in [:homunculus, :skill_unit] do
     with {:ok, combat_result} <- check_hit_and_calculate_damage(attacker, target) do
@@ -283,10 +303,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         player_state,
         target_state,
         attacker,
-        target,
-        target_pid,
-        target_type,
-        target_id
+        {target_type, target_id, target_pid, target},
+        delivery
       )
     end
   end
@@ -299,7 +317,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          target_pid,
          target_type,
          target_id,
-         modifier
+         {modifier, delivery}
        ) do
     with {:ok, swing} <- HandedAttack.calculate(player_state, attacker, target) do
       swing =
@@ -316,10 +334,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         player_state,
         target_state,
         attacker,
-        target,
-        target_pid,
-        target_type,
-        target_id
+        {target_type, target_id, target_pid, target},
+        delivery
       )
     end
   end
@@ -760,17 +776,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          _player_state,
          _target_state,
          attacker,
-         target,
-         target_pid,
-         target_type,
-         target_id
+         {target_type, target_id, _target_pid, target} = destination,
+         delivery
        ) do
     Logger.debug("Combat: Player #{attacker.unit_id} attack missed #{target_type} #{target_id}")
 
     DamageApplication.broadcast_nearby(target, PacketFactory.build_miss_packet(attacker, target))
-    missed_coma(attacker, target, target_pid, target_type)
-
-    :ok
+    land_miss(delivery, attacker, destination)
   end
 
   defp resolve_player_attack(
@@ -778,10 +790,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          _player_state,
          _target_state,
          attacker,
-         target,
-         target_pid,
-         target_type,
-         target_id
+         {target_type, target_id, _target_pid, target} = destination,
+         delivery
        ) do
     Logger.debug(
       "Combat: Player #{attacker.unit_id} attack perfect dodged #{target_type} #{target_id}"
@@ -792,7 +802,69 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       PacketFactory.build_perfect_dodge_packet(attacker, target)
     )
 
-    missed_coma(attacker, target, target_pid, target_type)
+    land_miss(delivery, attacker, destination)
+  end
+
+  defp resolve_player_attack(
+         {:hit, damage_result},
+         _player_state,
+         target_state,
+         %{amotion: amotion} = attacker,
+         {type, id, pid, target} = destination,
+         :launch
+       )
+       when amotion > 1 do
+    flag = normal_attack_flag(attacker)
+    proc = EquipProcDispatch.spec(attacker, target, target_state, flag)
+    impact = SwingImpact.capture(attacker.position, target, pid)
+    at = impact.started_at + amotion
+    source = player_damage_source(type, attacker.unit_id)
+
+    hit_info = %{
+      dmg_type: :physical,
+      is_short: not long_range_attack?(attacker),
+      element: attacker.weapon.element,
+      from_caster?: true,
+      basic_attack?: true,
+      proc: proc
+    }
+
+    {damage, info} = prepare_single_hit(type, id, damage_result.damage, hit_info, source)
+
+    DamageApplication.broadcast_nearby(
+      target,
+      PacketFactory.build_attack_packet(attacker, target, %{damage_result | damage: damage})
+    )
+
+    run_launch_effects(attacker, destination, damage, attacker.weapon.element)
+
+    {:land_at, at, impact,
+     fn player, live_target ->
+       target_at_impact = live_target.__struct__.to_combatant(live_target)
+       coma? = equipment_coma?(PlayerState.to_combatant(player), target_at_impact, type, damage)
+
+       info =
+         info
+         |> Map.put(:proc, EquipProcDispatch.spec(attacker, target, live_target, flag))
+         |> Map.put(:coma?, coma?)
+
+       delivery = DamageApplication.apply_unit_damage(type, pid, id, damage, info, source)
+
+       with {:ok, stages} <- delivered_swing(delivery, [{damage, info}]),
+            {:snatcher, updated} <-
+              finish_single_hit(
+                player,
+                attacker,
+                destination,
+                live_target,
+                {:impact, damage_result.damage},
+                stages
+              ) do
+         updated
+       else
+         _undelivered -> player
+       end
+     end}
   end
 
   defp resolve_player_attack(
@@ -800,10 +872,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          player_state,
          target_state,
          attacker,
-         target,
-         target_pid,
-         target_type,
-         target_id
+         {target_type, target_id, target_pid, target} = destination,
+         _delivery
        ) do
     attack_flag = normal_attack_flag(attacker)
 
@@ -824,34 +894,65 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
              1,
              %{coma?: coma?, proc: proc}
            ) do
-      if connected?(stages) do
-        dispatch_normal_hit_passives(player_state, target_type, target_id, target)
-        roll_enchant_poison(attacker, target_type, target_id)
-
-        EquipProcDispatch.dispatch_breaks(
-          attacker,
-          %{type: target_type, id: target_id, pid: target_pid, state: target_state},
-          stages,
-          attack_flag,
-          nil
-        )
-      end
-
-      dispatch_dealt_damage(
+      finish_single_hit(
+        player_state,
         attacker,
-        target_type,
-        target_id,
-        damage_result.damage,
-        attacker.weapon.element
+        destination,
+        target_state,
+        {:now, damage_result.damage},
+        stages
       )
-
-      OnHitEffects.after_hit(attacker, target, stages, attack_flag: normal_attack_flag(attacker))
-
-      drain_hp(attacker, damage_result.damage)
-      drain_sp(attacker, target, damage_result.damage)
-      splash_attack(attacker, target, stages.damage)
-      :ok
     end
+  end
+
+  defp land_miss(:launch, %{amotion: amotion} = attacker, {type, _id, pid, target})
+       when amotion > 1 do
+    impact = SwingImpact.capture(attacker.position, target, pid)
+
+    {:land_at, impact.started_at + amotion, impact,
+     fn player, target_state ->
+       source = PlayerState.to_combatant(player)
+       target = target_state.__struct__.to_combatant(target_state)
+       missed_coma(source, target, pid, type)
+       player
+     end}
+  end
+
+  defp land_miss(_delivery, attacker, {type, _id, pid, target}),
+    do: missed_coma(attacker, target, pid, type)
+
+  defp prepare_single_hit(:skill_unit, _id, damage, info, _source),
+    do: {damage, Map.put(info, :pre_delivery_prepared?, true)}
+
+  defp prepare_single_hit(type, id, damage, info, source),
+    do: DamageApplication.prepare_unit_damage(type, id, damage, info, source)
+
+  defp finish_single_hit(
+         player_state,
+         attacker,
+         {target_type, target_id, target_pid, target} = destination,
+         target_state,
+         delivery,
+         stages
+       ) do
+    attack_flag = stages.attack_flag
+
+    if connected?(stages) do
+      dispatch_normal_hit_passives(player_state, target_type, target_id, target)
+      roll_enchant_poison(attacker, target_type, target_id)
+
+      EquipProcDispatch.dispatch_breaks(
+        attacker,
+        %{type: target_type, id: target_id, pid: target_pid, state: target_state},
+        stages,
+        attack_flag,
+        nil
+      )
+    end
+
+    OnHitEffects.after_hit(attacker, target, stages, attack_flag: attack_flag)
+    resolve_inline_launch(delivery, attacker, destination, attacker.weapon.element)
+    {:snatcher, open_stance_window(player_state, stages)}
   end
 
   defp resolve_player_weapon_swing(
@@ -859,21 +960,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          player_state,
          target_state,
          attacker,
-         target,
-         target_pid,
-         target_type,
-         target_id
+         destination,
+         delivery
        ) do
-    resolve_player_attack(
-      {:miss},
-      player_state,
-      target_state,
-      attacker,
-      target,
-      target_pid,
-      target_type,
-      target_id
-    )
+    resolve_player_attack({:miss}, player_state, target_state, attacker, destination, delivery)
   end
 
   defp resolve_player_weapon_swing(
@@ -881,20 +971,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          player_state,
          target_state,
          attacker,
-         target,
-         target_pid,
-         target_type,
-         target_id
+         destination,
+         delivery
        ) do
     resolve_player_attack(
       {:perfect_dodge},
       player_state,
       target_state,
       attacker,
-      target,
-      target_pid,
-      target_type,
-      target_id
+      destination,
+      delivery
     )
   end
 
@@ -903,19 +989,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          player_state,
          target_state,
          attacker,
-         target,
-         target_pid,
-         target_type,
-         target_id
+         {target_type, target_id, target_pid, target},
+         delivery
        ) do
     attack_flag = normal_attack_flag(attacker)
     if swing.raw_total > 1, do: EquipVanish.after_hit(attacker, target, target_pid, attack_flag)
     override = EquipVanish.normal_attack_override(attacker, target)
     swing = apply_vanish_override(swing, override)
 
-    coma? =
-      not match?({:sp, _amount}, override) and
-        equipment_coma?(attacker, target, target_type, swing.raw_total)
+    coma? = swing_coma_at_launch(override, delivery, attacker, target, target_type)
 
     hit_info = %{
       dmg_type: :physical,
@@ -928,19 +1010,24 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       weapon_attack?: true,
       div: swing.display_divisions,
       coma?: coma?,
-      proc: EquipProcDispatch.spec(attacker, target, target_state, attack_flag)
+      proc: EquipProcDispatch.spec(attacker, target, target_state, attack_flag),
+      on_swing_evasion: fn -> choose_evasion_window(player_state) end
     }
 
     hit_info = DamageApplication.mark_infinite_defense(hit_info, swing.primary)
+    hit_info = put_swing_impact(hit_info, delivery, attacker, target, target_pid)
 
     source = player_damage_source(target_type, attacker.unit_id)
 
     settlement =
-      case override do
-        {:sp, _amount} ->
+      case {override, Map.get(hit_info, :swing_impact)} do
+        {{:sp, amount}, %SwingImpact{} = impact} ->
+          {swing, {:in_flight_sp, impact, amount}}
+
+        {{:sp, _amount}, nil} ->
           {swing, :ok}
 
-        _other ->
+        {_health, _impact} ->
           DamageApplication.apply_weapon_swing(
             target_type,
             target_pid,
@@ -954,7 +1041,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     finish =
       &finish_player_swing(
         &1,
-        &2,
+        apply_evasion_effects(&2, &1),
         attacker,
         {target_type, target_id, target_pid, &3},
         target_state,
@@ -970,6 +1057,36 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         finish.(settled, player_state, target)
     end
   end
+
+  defp swing_coma_at_launch({:sp, _}, _delivery, _attacker, _target, _type), do: false
+
+  defp swing_coma_at_launch(_override, :launch, %{amotion: amotion}, _target, _type)
+       when amotion > 1, do: false
+
+  defp swing_coma_at_launch(_override, _delivery, attacker, target, type),
+    do: equipment_coma?(attacker, target, type, 0)
+
+  defp choose_evasion_window(%PlayerState{} = player) do
+    case TaekwonCombo.open_from_swing(player, :block, AttackSpeed.current_timestamp()) do
+      ^player ->
+        nil
+
+      %{taekwon_combo: window, attack_lock_until: deadline} ->
+        fn current -> %{current | taekwon_combo: window, attack_lock_until: deadline} end
+    end
+  end
+
+  defp choose_evasion_window(_attacker), do: nil
+
+  defp apply_evasion_effects(player, {%HandedAttack{evasion_effects: effects}, _delivery}),
+    do: Enum.reduce(effects, player, fn effect, current -> effect.(current) end)
+
+  defp put_swing_impact(info, :launch, %{amotion: amotion} = attacker, target, pid)
+       when amotion > 1 do
+    Map.put(info, :swing_impact, SwingImpact.capture(attacker.position, target, pid))
+  end
+
+  defp put_swing_impact(info, _delivery, _attacker, _target, _pid), do: info
 
   defp await_player_swing({:suspended, holder, token, _} = pending, target_pid, target, finish) do
     {:suspended, holder, token,
@@ -1005,6 +1122,56 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   end
 
   defp finish_player_swing(
+         {settled, {:in_flight_sp, impact, amount}},
+         _player_state,
+         attacker,
+         {type, id, _pid, target},
+         _target_state,
+         _attack_flag,
+         override
+       ) do
+    broadcast_weapon_swing(attacker, target, settled, override)
+
+    {:land_at, impact.started_at + attacker.amotion, impact,
+     fn player, _target ->
+       Resource.drain_sp({type, id}, amount)
+       player
+     end}
+  end
+
+  defp finish_player_swing(
+         {settled, {:in_flight, impact, land}},
+         player_state,
+         attacker,
+         {_type, _id, _pid, target} = target_context,
+         _target_state,
+         attack_flag,
+         override
+       ) do
+    broadcast_weapon_swing(attacker, target, settled, override)
+    launch_damage = if settled.stages, do: settled.stages.damage, else: settled_damage(settled)
+    run_launch_effects(attacker, target_context, launch_damage, settled.primary_element)
+
+    {:launched, player_state,
+     {:land_at, impact.started_at + attacker.amotion, impact,
+      fn player, target_state ->
+        {resolved, delivery} = land.(target_state)
+
+        case finish_landed_swing(
+               {resolved, delivery},
+               player,
+               attacker,
+               target_context,
+               target_state,
+               {attack_flag, :impact}
+             ) do
+          {:snatcher, updated} -> updated
+          _error -> player
+        end
+      end}}
+  end
+
+  defp finish_player_swing(
          {settled, delivery},
          player_state,
          attacker,
@@ -1014,13 +1181,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          override
        ) do
     with :ok <- delivery do
-      DamageApplication.broadcast_nearby(
-        target,
-        PacketFactory.build_weapon_swing_packet(attacker, target, settled,
-          is_sp_damage: match?({:sp, _amount}, override),
-          div: swing_divisions(attacker, settled, override)
-        )
-      )
+      broadcast_weapon_swing(attacker, target, settled, override)
 
       case override do
         {:sp, amount} ->
@@ -1028,29 +1189,75 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
           {:snatcher, player_state}
 
         _other ->
-          damage = settled_damage(settled)
-          stages = settled.stages || EquipProcDispatch.event(attack_flag, 0, %{})
-
-          updated_player_state =
-            connected_swing_effects(
-              attacker,
-              stages,
-              player_state,
-              target_state,
-              target_context
-            )
-
-          dispatch_dealt_damage(attacker, target_type, target_id, damage, settled.primary_element)
-
-          OnHitEffects.after_hit(attacker, target, stages, attack_flag: attack_flag)
-
-          drain_hp(attacker, damage)
-          drain_sp(attacker, target, damage)
-          splash_attack(attacker, target, stages.damage)
-          {:snatcher, updated_player_state}
+          finish_landed_swing(
+            {settled, delivery},
+            player_state,
+            attacker,
+            target_context,
+            target_state,
+            {attack_flag, :now}
+          )
       end
     end
   end
+
+  defp broadcast_weapon_swing(attacker, target, settled, override) do
+    DamageApplication.broadcast_nearby(
+      target,
+      PacketFactory.build_weapon_swing_packet(attacker, target, settled,
+        is_sp_damage: match?({:sp, _amount}, override),
+        div: swing_divisions(attacker, settled, override)
+      )
+    )
+  end
+
+  defp finish_landed_swing(
+         {settled, :ok},
+         player_state,
+         attacker,
+         {_type, _id, _pid, target} = target_context,
+         target_state,
+         {attack_flag, delivery}
+       ) do
+    damage = settled_damage(settled)
+    stages = settled.stages || EquipProcDispatch.event(attack_flag, 0, %{})
+
+    updated_player_state =
+      connected_swing_effects(
+        attacker,
+        stages,
+        player_state,
+        target_state,
+        target_context
+      )
+
+    OnHitEffects.after_hit(attacker, target, stages, attack_flag: attack_flag)
+    resolve_inline_launch({delivery, damage}, attacker, target_context, settled.primary_element)
+    {:snatcher, open_stance_window(updated_player_state, stages)}
+  end
+
+  defp finish_landed_swing({_settled, error}, _player, _attacker, _target, _state, _flag),
+    do: error
+
+  defp resolve_inline_launch({:impact, _damage}, _attacker, _destination, _element), do: :ok
+
+  defp resolve_inline_launch({:now, damage}, attacker, destination, element),
+    do: run_launch_effects(attacker, destination, damage, element)
+
+  defp run_launch_effects(attacker, {type, id, _pid, target}, damage, element) do
+    splash_attack(attacker, target, damage)
+    dispatch_dealt_damage(attacker, type, id, damage, element)
+    drain_hp(attacker, damage)
+    drain_sp(attacker, target, damage)
+  end
+
+  defp open_stance_window(%PlayerState{} = player, stages) do
+    if stages.attack_effects?,
+      do: TaekwonCombo.open_from_swing(player, stages.hit_class, AttackSpeed.current_timestamp()),
+      else: player
+  end
+
+  defp open_stance_window(attacker, _stages), do: attacker
 
   defp swing_divisions(_attacker, settled, {:sp, _amount}), do: settled.display_divisions
 

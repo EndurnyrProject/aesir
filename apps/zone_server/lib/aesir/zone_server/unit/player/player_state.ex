@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
   alias Aesir.ZoneServer.Mmo.Option
   alias Aesir.ZoneServer.Mmo.Race
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
   alias Aesir.ZoneServer.Mmo.WeaponTypes
   alias Aesir.ZoneServer.Unit
@@ -181,6 +182,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     field :visible_pets, MapSet.t(), default: MapSet.new()
     field :homunculus_summary, homunculus_summary()
     field :combo, Combo.t(), default: Combo.new()
+    field :taekwon_combo, TaekwonCombo.t()
+    field :pending_swing_impacts, MapSet.t(reference()), default: MapSet.new()
+    field :status_recalc, :current | :held, default: :current
     field :spirit_spheres, SpiritSpheres.t(), default: SpiritSpheres.new()
     # The sphere count a skill's cast-begin requirement check recorded for its
     # own damage (Finger Offensive, Asura Strike); kept until the next one.
@@ -713,13 +717,13 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
   @spec clear_casting(t()) :: t()
   def clear_casting(%__MODULE__{} = state), do: %{state | casting: nil}
 
-  @doc "Cancels the current Monk combo window."
+  @doc "Cancels the current combo windows when the player dies."
   @spec cancel_combo(t()) :: t()
   def cancel_combo(%__MODULE__{combo: %Combo{} = combo} = state) do
-    %{state | combo: Combo.cancel(combo)}
+    %{state | combo: Combo.cancel(combo), taekwon_combo: nil}
   end
 
-  def cancel_combo(%__MODULE__{} = state), do: %{state | combo: Combo.new()}
+  def cancel_combo(%__MODULE__{} = state), do: %{state | combo: Combo.new(), taekwon_combo: nil}
 
   @doc """
   Sets combat intent for move-to-attack behavior.

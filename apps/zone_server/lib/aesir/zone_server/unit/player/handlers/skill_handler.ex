@@ -37,6 +37,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
   alias Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.Woe.Rules
@@ -629,7 +630,48 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   # yet is remembered; one out of range after the walk is dropped. Every other
   # refusal answers as the cast would and leaves the walk alone.
   defp attempt_use(%{game_state: game_state} = state, skill_id, level, target, locked, opts) do
-    {aimed, combo?} = aim_use(game_state, skill_id, level, target, locked)
+    if TaekwonCombo.stance_kick?(skill_id) do
+      attempt_stance_kick(state, skill_id, level, target, locked, opts)
+    else
+      {aimed, combo?} = aim_use(game_state, skill_id, level, target, locked)
+      attempt_aimed_use(state, skill_id, level, aimed, locked, opts, combo?)
+    end
+  end
+
+  defp attempt_stance_kick(state, skill_id, level, target, locked, opts) do
+    game_state = state.game_state
+
+    case Interpreter.preflight_skill(game_state, skill_id, level) do
+      :ok -> check_stance_window(state, skill_id, level, target, locked, opts)
+      {:error, _reason} -> {:noreply, state}
+    end
+  end
+
+  defp check_stance_window(state, skill_id, level, target, locked, opts) do
+    game_state = state.game_state
+    now = System.monotonic_time(:millisecond)
+
+    case TaekwonCombo.resolve_follow_up(game_state, skill_id, target, locked, now) do
+      {aimed, _player, :allow} ->
+        attempt_aimed_use(state, skill_id, level, aimed, locked, opts, locked != nil)
+
+      {_target, ^game_state, :refuse} ->
+        {:noreply, state}
+
+      {_target, player, :refuse} ->
+        {:noreply, StateCommit.commit(state, player)}
+    end
+  end
+
+  defp attempt_aimed_use(
+         %{game_state: game_state} = state,
+         skill_id,
+         level,
+         aimed,
+         locked,
+         opts,
+         combo?
+       ) do
     # A combo used while swinging at its target has the attack's reach.
     opts =
       opts

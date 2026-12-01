@@ -905,14 +905,19 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @impl true
   def handle_info({kind, event} = input, %{parked_swing: parked} = state)
       when not is_nil(parked) and
-             (kind in [:message, :attack_intent] or input == {:movement, :movement_completed} or
+             (kind in [:message, :attack_intent, :taekwon_combo_timeout] or
+                input == {:movement, :movement_completed} or
                 {kind, elem(event, 0)} in [
                   {:movement, :delayed_walk},
                   {:combat, :auto_attack},
+                  {:combat, :land_swing},
                   {:skill, :step_action}
                 ]) do
     CombatActionHandler.defer_input(state, &handle_info(input, &1))
   end
+
+  def handle_info({:combat, {:land_swing, impact, land}}, state),
+    do: CombatActionHandler.land_swing(state, impact, land)
 
   def handle_info({:combat, {:swing_resume, token}}, state),
     do: CombatActionHandler.resume_swing(state, token)
@@ -1136,6 +1141,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @impl true
   def handle_info({:combo_timeout, generation}, state) do
     CombatActionHandler.handle_combo_timeout(state, generation)
+  end
+
+  def handle_info({:taekwon_combo_timeout, generation}, state) do
+    CombatActionHandler.handle_taekwon_combo_timeout(state, generation)
   end
 
   # Skill: the cast-timer resolution, and the generic deferred-effect seam

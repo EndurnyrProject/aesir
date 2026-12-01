@@ -227,6 +227,10 @@ sc_push_cart	survives	survives
 sc_putti_tails_noodles	survives	survives
 sc_quagmire	ends	ends
 sc_raid	ends	absent
+sc_readycounter	survives	survives
+sc_readydown	survives	survives
+sc_readystorm	survives	survives
+sc_readyturn	survives	survives
 sc_reflectshield	ends	ends
 sc_regeneration	ends	ends
 sc_rejectsword	ends	ends
