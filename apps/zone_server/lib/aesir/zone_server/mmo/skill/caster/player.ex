@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   alias Aesir.ZoneServer.Guild.Manager, as: GuildManager
   alias Aesir.ZoneServer.Guild.State, as: GuildState
   alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
+  alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.CastTime
   alias Aesir.ZoneServer.Mmo.Skill.Cooldown
   alias Aesir.ZoneServer.Mmo.Skill.Cost
@@ -27,6 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.Inventory.Ammo
   alias Aesir.ZoneServer.Unit.Inventory.Weight
+  alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
@@ -179,6 +181,23 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
 
   @impl true
   def castable_status(%PlayerState{}, _skill_id), do: :ok
+
+  @doc """
+  A walking player stops as its cast ends, before the effect, unless the skill
+  keeps the walk going (`MovementHandler.stop_at_cast_end/2`).
+  """
+  @impl true
+  def at_cast_end(%PlayerState{} = caster, definition),
+    do: MovementHandler.stop_at_cast_end(caster, definition)
+
+  @doc """
+  A walking player stops as its item cast begins, once the cast's own checks
+  passed, unless it runs and the cast is not on the ground
+  (`MovementHandler.stop_at_cast_begin/2`).
+  """
+  @spec at_cast_begin(PlayerState.t(), Active.target()) :: PlayerState.t()
+  def at_cast_begin(%PlayerState{} = caster, target),
+    do: MovementHandler.stop_at_cast_begin(caster, target)
 
   @impl true
   def completion_revalidates_definition?, do: false

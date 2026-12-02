@@ -147,7 +147,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemCast do
   defp finish_item_attempt(%CastContext{} = context, target, early, keep?) do
     definition = context.definition
     skill_id = definition.id
-    caster = CastExecution.stop_attack_at_cast_start(context.caster, false)
+
+    caster =
+      context.caster
+      |> CastExecution.stop_attack_at_cast_start(false)
+      |> Caster.Player.at_cast_begin(target)
 
     %{timing: timing, reactions: reactions} =
       CastTime.late(
@@ -268,7 +272,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemCast do
 
   defp run_item_effect(module, caster, target, level, definition, now) do
     with :ok <- CastConditions.castend_refusal(definition, caster, target) do
-      caster = pace_item_cast(caster, module, definition.id, definition, level, now)
+      caster =
+        caster
+        |> pace_item_cast(module, definition.id, definition, level, now)
+        |> Caster.Player.at_cast_end(definition)
+
       run_paced_item_effect(module, caster, target, level, definition)
     end
   end

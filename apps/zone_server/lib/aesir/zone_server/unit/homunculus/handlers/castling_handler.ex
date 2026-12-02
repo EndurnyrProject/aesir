@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CastlingHandler do
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Movement
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler, as: PlayerMovementHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -37,7 +38,8 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CastlingHandler do
          true <- owner_pid == self(),
          {:ok, {HomunculusState, ^homunculus, ^owner_pid}} <-
            Movement.swap_ready(:homunculus, gid) do
-      swapped_owner = prepare_owner(owner, homunculus)
+      {ran_owner, run_events} = PlayerMovementHandler.end_run(owner)
+      swapped_owner = prepare_owner(ran_owner, homunculus)
 
       swapped_homunculus = %{
         homunculus
@@ -63,6 +65,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CastlingHandler do
           updated =
             %{session | game_state: reconciled_owner, homunculus_runtime: runtime}
             |> StateCommit.commit_swapped(swapped_homunculus)
+            |> StatusManager.refresh_events(run_events)
 
           redirect_attacker(owner, gid)
           {:noreply, updated}

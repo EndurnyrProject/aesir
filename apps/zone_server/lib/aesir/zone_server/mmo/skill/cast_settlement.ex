@@ -88,11 +88,24 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastSettlement do
         if CastConditions.dead_target_skip?(definition, target) do
           {:skipped, settle_skipped(context), :target_dead}
         else
+          game_state = stop_at_cast_end(adapter, game_state, definition)
+
           module
           |> CastExecution.run_cast(game_state, target, level, definition, origin, input, adapter)
-          |> resolve_effect(context)
+          |> resolve_effect(%{context | game_state: game_state})
         end
     end
+  end
+
+  @doc """
+  What a cast that passed its cast-end checks does to the caster just before
+  its effect (`c:Lifecycle.at_cast_end/2`); nothing for an adapter without it.
+  """
+  @spec stop_at_cast_end(module(), Active.caster(), Definition.t()) :: Active.caster()
+  def stop_at_cast_end(adapter, game_state, definition) do
+    if function_exported?(adapter, :at_cast_end, 2),
+      do: adapter.at_cast_end(game_state, definition),
+      else: game_state
   end
 
   @doc """

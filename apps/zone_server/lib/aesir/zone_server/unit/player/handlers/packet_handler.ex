@@ -278,7 +278,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
 
   # NV_BASIC >= 3 gate (rAthena clif.cpp:11739, gated by basic_skill_check).
   # NOTE: also bypass when SU_BASIC_SKILL >= 1 is implemented.
+  # A sit or stand request stops a walk in progress first, whatever follows.
   def handle_message(%ActionRequest{action: 2}, state) do
+    state = MovementHandler.stop_for_action(state)
+
     case nv_basic_gate(state, :sit) do
       :ok ->
         SitHandler.handle_sit(state)
@@ -292,6 +295,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
   # Standing up is gated the same as sitting in rAthena (DMG_SIT_DOWN path
   # checks NV_BASIC < 3); a player who can't sit can't stand either.
   def handle_message(%ActionRequest{action: 3}, state) do
+    state = MovementHandler.stop_for_action(state)
+
     case nv_basic_gate(state, :sit) do
       :ok ->
         SitHandler.handle_stand(state)

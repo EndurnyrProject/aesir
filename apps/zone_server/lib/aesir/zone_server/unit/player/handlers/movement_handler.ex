@@ -11,8 +11,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   alias Aesir.Net.Knockback
   alias Aesir.Net.MoveStop
   alias Aesir.Net.SelfMove
+  alias Aesir.Net.SkillEffect
   alias Aesir.Net.UnitDespawn
   alias Aesir.Net.UnitSpawn
+  alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Constants.DespawnReason
   alias Aesir.ZoneServer.Constants.ObjectType
@@ -22,12 +24,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   alias Aesir.ZoneServer.Mmo.Combat.Knockback, as: CombatKnockback
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItem
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore
+  alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Caster.Player, as: PlayerCaster
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning, as: Running
   alias Aesir.ZoneServer.Mmo.Skill.Unit, as: SkillUnit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
   alias Aesir.ZoneServer.Mmo.Skills.Sage.SaFreecast
+  alias Aesir.ZoneServer.Mmo.Skills.Taekwon.TkRun
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Basilica
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
+  alias Aesir.ZoneServer.Mmo.StatusEntry
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.WaitingRoom
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Network.MessageRouter
@@ -105,13 +114,26 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
 
   def handle_movement_tick(%{game_state: game_state} = state)
       when game_state.movement_state == :moving do
-    if Interpreter.can_move?(:player, game_state.character_id) and
-         not PlayerState.walk_delayed?(game_state, System.monotonic_time(:millisecond)) do
+    if run_current?(game_state) and Interpreter.can_move?(:player, game_state.character_id) and
+         not step_delayed?(game_state) do
       step_walk_path(state, game_state)
     else
       stop_restricted_walk(state, game_state)
     end
   end
+
+  # A run walk goes on only while the Running that drives it is held: one that
+  # ended elsewhere stops the walk where it stands.
+  defp run_current?(%PlayerState{running: nil}), do: true
+
+  defp run_current?(%PlayerState{running: generation, character_id: id}),
+    do: match?(%StatusEntry{generation: ^generation}, current_run(id))
+
+  # A walk delay never stops a run walk: the run goes on through it.
+  defp step_delayed?(%PlayerState{running: nil} = game_state),
+    do: PlayerState.walk_delayed?(game_state, System.monotonic_time(:millisecond))
+
+  defp step_delayed?(_running), do: false
 
   defp step_walk_path(state, game_state) do
     case game_state.walk_path do
@@ -149,9 +171,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   end
 
   defp stop_restricted_walk(state, game_state) do
+    {game_state, events} = end_run(game_state)
     stopped = %{state | game_state: PlayerState.stop_walking(game_state)}
     publish_stop(stopped)
-    {:noreply, stopped}
+    {:noreply, StatusManager.refresh_events(stopped, events)}
   end
 
   defp publish_stop(%{game_state: game_state} = state) do
@@ -230,7 +253,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   end
 
   # Path completed: stop and broadcast the standing transition so the client's
-  # last snapshot sample flips move_state back to idle.
+  # last snapshot sample flips move_state back to idle. A player still running
+  # runs on from here instead.
+  defp finish_walk(%{game_state: %{running: generation, character_id: id}} = state)
+       when is_integer(generation) do
+    case current_run(id) do
+      %StatusEntry{generation: ^generation, val4: 1} = running -> {:noreply, run(state, running)}
+      _ended -> finish_walk(%{state | game_state: %{state.game_state | running: nil}})
+    end
+  end
+
   defp finish_walk(state) do
     game_state = PlayerState.stop_walking(state.game_state)
     Movement.set_position(:player, game_state.character_id, game_state, game_state.map_name)
@@ -402,6 +434,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
     warped
   end
 
+  # A run walk whose next cell closed stops there and the player stays running:
+  # a run takes no other path, and only a forced stop or Running's own end ends
+  # it from there.
+  defp handle_blocked_player(state, %PlayerState{running: generation} = game_state, _dest)
+       when is_integer(generation) do
+    game_state = PlayerState.stop_walking(game_state)
+    Movement.set_position(:player, game_state.character_id, game_state, game_state.map_name)
+    packet = %MoveStop{gid: game_state.character_id, x: game_state.x, y: game_state.y}
+    MessageRouter.send_to(state.connection_pid, packet)
+    {:noreply, %{state | game_state: game_state}}
+  end
+
   defp handle_blocked_player(state, game_state, {dest_x, dest_y} = destination) do
     with {:ok, map_data} <- MapCache.get(game_state.map_name),
          {:ok, [_ | _] = path} <-
@@ -450,7 +494,27 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   ## Returns
     - {:noreply, updated_state} - Updated state with movement path or error handling
   """
+  @spec handle_request_move(SessionState.t(), integer(), integer(), keyword()) ::
+          {:noreply, SessionState.t()}
   def handle_request_move(state, dest_x, dest_y, opts \\ [])
+
+  # A running player walks only where its run takes it. A run walk whose
+  # Running ended elsewhere stops first.
+  def handle_request_move(%{game_state: game_state} = state, dest_x, dest_y, opts) do
+    if Running.active?(game_state),
+      do: {:noreply, state},
+      else: state |> stop_ended_run() |> request_move(dest_x, dest_y, opts)
+  end
+
+  defp stop_ended_run(%{game_state: %PlayerState{running: nil}} = state), do: state
+
+  defp stop_ended_run(%{game_state: %PlayerState{movement_state: :moving} = game_state} = state) do
+    {:noreply, stopped} = stop_restricted_walk(state, game_state)
+    stopped
+  end
+
+  defp stop_ended_run(%{game_state: game_state} = state),
+    do: StateCommit.commit(state, %{game_state | running: nil})
 
   # Moving mid-cast. Free Cast turns the cast into an overlay: transition to
   # `:moving` keeping the `casting` descriptor, so the timer keeps running and the
@@ -459,30 +523,30 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   # clause have drifted apart, so fall back to the cancel rather than walking with
   # a cast nothing will ever resolve. A player who stood up from a ground cast
   # started while seated is idle with the cast in flight, and moves the same way.
-  def handle_request_move(
-        %{game_state: %{action_state: action_state, casting: casting} = game_state} = state,
-        dest_x,
-        dest_y,
-        opts
-      )
-      when action_state == :casting or (action_state == :idle and casting != nil) do
+  defp request_move(
+         %{game_state: %{action_state: action_state, casting: casting} = game_state} = state,
+         dest_x,
+         dest_y,
+         opts
+       )
+       when action_state == :casting or (action_state == :idle and casting != nil) do
     with true <- SaFreecast.known?(game_state),
          {:ok, moving_game_state} <- PlayerState.transition_to(game_state, :moving) do
-      handle_request_move(%{state | game_state: moving_game_state}, dest_x, dest_y, opts)
+      request_move(%{state | game_state: moving_game_state}, dest_x, dest_y, opts)
     else
       _ ->
         state
         |> SkillHandler.cancel_cast(:move)
-        |> handle_request_move(dest_x, dest_y, opts)
+        |> request_move(dest_x, dest_y, opts)
     end
   end
 
-  def handle_request_move(
-        %{game_state: game_state, connection_pid: connection_pid} = state,
-        dest_x,
-        dest_y,
-        opts
-      ) do
+  defp request_move(
+         %{game_state: game_state, connection_pid: connection_pid} = state,
+         dest_x,
+         dest_y,
+         opts
+       ) do
     if Interpreter.can_move?(:player, game_state.character_id) and
          not PlayerState.walk_delayed?(game_state, System.monotonic_time(:millisecond)) do
       do_request_move(state, game_state, dest_x, dest_y, opts)
@@ -496,22 +560,27 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   @walk_delay_retry_window 2000
 
   @doc """
-  Handles the client's walk request: a request while the walk delay has less
-  than 2 s left is re-issued one millisecond after the delay ends
-  (`{:movement, {:delayed_walk, x, y}}`, `handle_delayed_walk/3`); otherwise
-  it is `handle_request_move/3`.
+  Handles the client's walk request: a running player's is ignored; a request
+  while the walk delay has less than 2 s left is re-issued one millisecond
+  after the delay ends (`{:movement, {:delayed_walk, x, y}}`,
+  `handle_delayed_walk/3`); otherwise it is `handle_request_move/3`.
   """
   @spec handle_walk_request(map(), integer(), integer()) :: {:noreply, map()}
   def handle_walk_request(%{game_state: game_state} = state, dest_x, dest_y) do
     mono = System.monotonic_time(:millisecond)
     remaining = (game_state.walk_delay_until || 0) - mono
 
-    if Interpreter.can_move?(:player, game_state.character_id) and
-         PlayerState.walk_delayed?(game_state, mono) and remaining < @walk_delay_retry_window do
-      Process.send_after(self(), {:movement, {:delayed_walk, dest_x, dest_y}}, remaining + 1)
-      {:noreply, state}
-    else
-      handle_request_move(state, dest_x, dest_y)
+    cond do
+      Running.active?(game_state) ->
+        {:noreply, state}
+
+      Interpreter.can_move?(:player, game_state.character_id) and
+        PlayerState.walk_delayed?(game_state, mono) and remaining < @walk_delay_retry_window ->
+        Process.send_after(self(), {:movement, {:delayed_walk, dest_x, dest_y}}, remaining + 1)
+        {:noreply, state}
+
+      true ->
+        handle_request_move(state, dest_x, dest_y)
     end
   end
 
@@ -680,6 +749,320 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   end
 
   @doc """
+  Whether the player can move now: no status holds it in place, its walk delay
+  is over, it is neither seated nor vending, and no cast is in flight unless it
+  knows Free Cast.
+  """
+  @spec can_move?(PlayerState.t()) :: boolean()
+  def can_move?(%PlayerState{} = game_state) do
+    game_state.action_state != :sitting and not PlayerState.vending?(game_state) and
+      (is_nil(game_state.casting) or SaFreecast.known?(game_state)) and
+      Interpreter.can_move?(:player, game_state.character_id) and
+      not PlayerState.walk_delayed?(game_state, HitStop.now())
+  end
+
+  @doc """
+  Starts the player running for the Running it holds (`Running`'s start): from
+  the cell it stands on, it walks the run, or collides, or, unable to move,
+  ends Running there.
+  """
+  @spec handle_run(SessionState.t()) :: {:noreply, SessionState.t()}
+  def handle_run(%{game_state: game_state} = state) do
+    case current_run(game_state.character_id) do
+      %StatusEntry{} = running -> {:noreply, run(state, running)}
+      nil -> {:noreply, state}
+    end
+  end
+
+  @doc """
+  Running `generation` ended outside the walk it drove: that walk stops on the
+  cell the player stands on.
+  """
+  @spec handle_run_ended(SessionState.t(), pos_integer()) :: {:noreply, SessionState.t()}
+  def handle_run_ended(
+        %{game_state: %{running: generation, movement_state: :moving} = game_state} = state,
+        generation
+      ),
+      do: stop_restricted_walk(state, game_state)
+
+  def handle_run_ended(%{game_state: %{running: generation} = game_state} = state, generation),
+    do: {:noreply, StateCommit.commit(state, %{game_state | running: nil})}
+
+  def handle_run_ended(state, _generation), do: {:noreply, state}
+
+  @doc """
+  The end of a walk delay a run walk went on through: Running starts again
+  toward the player's facing at the level of the cast in flight, else 0. A
+  Running still held is kept as it is.
+  """
+  @spec handle_resume_run(SessionState.t()) :: {:noreply, SessionState.t()}
+  def handle_resume_run(%{game_state: game_state} = state) do
+    %PlayerState{character_id: id, map_name: map_name, x: x, y: y} = game_state
+    level = if game_state.casting, do: game_state.casting.skill_level, else: 0
+
+    result =
+      Interpreter.apply_status(:player, id, :sc_run,
+        val1: level,
+        val2: game_state.dir,
+        val4: 0,
+        caster_id: id,
+        source_type: :player
+      )
+
+    Broadcast.to_in_range(map_name, x, y, Config.view_range(), %SkillEffect{
+      src_id: id,
+      target_id: id,
+      skill_id: TkRun.definition().id,
+      level: level,
+      result: if(result == :ok, do: 1, else: 0)
+    })
+
+    {:noreply, state}
+  end
+
+  @doc """
+  Ends the Running the player runs under as its walk stops: the player was still
+  running, so Spurt may follow. A player not walking keeps running, as a stop
+  then stops nothing. Returns the player and the status events its owning
+  session reconciles (`StatusManager.refresh_events/2`).
+  """
+  @spec end_run(PlayerState.t()) :: {PlayerState.t(), [Interpreter.status_event()]}
+  def end_run(%PlayerState{movement_state: :moving} = game_state), do: stop_running(game_state)
+  def end_run(game_state), do: {game_state, []}
+
+  defp stop_running(%PlayerState{running: nil} = game_state), do: {game_state, []}
+
+  defp stop_running(%PlayerState{running: generation, character_id: id} = game_state) do
+    case current_run(id) do
+      %StatusEntry{generation: ^generation} -> {%{game_state | running: nil}, remove_run(id)}
+      _ended -> {%{game_state | running: nil}, []}
+    end
+  end
+
+  # Ends Running in its owner's session: the status events of its end and of
+  # the Spurt it may grant, for the session to reconcile.
+  defp remove_run(id) do
+    spurt = StatusStorage.get_status(:player, id, :sc_spurt)
+
+    {:ok, events} =
+      Interpreter.remove_status_with_events(:player, id, :sc_run, owner_refresh: :defer)
+
+    case StatusStorage.get_status(:player, id, :sc_spurt) do
+      ^spurt -> events
+      _granted -> events ++ [{:sc_spurt, :apply}]
+    end
+  end
+
+  @doc """
+  The stop of a walking caster as its cast ends, before the effect: the walk
+  stops on the cell it stands on, ending the Running it drove (`end_run/1`,
+  its stat changes counted for the effect), unless the skill keeps the walk
+  going. The walk ends there without arriving: an attack, skill or item it
+  walked toward is given up. Nearby clients are told at once where the caster
+  stopped, the owner from its mailbox (`{:movement, :cast_walk_stopped}`).
+  """
+  @spec stop_at_cast_end(PlayerState.t(), Definition.t()) :: PlayerState.t()
+  def stop_at_cast_end(%PlayerState{movement_state: :moving} = game_state, definition)
+      when not definition.keeps_walk,
+      do: stop_cast_walk(game_state)
+
+  def stop_at_cast_end(game_state, _definition), do: game_state
+
+  @doc """
+  The stop of a walking caster as an item cast begins, once its own checks
+  passed: the walk stops on its cell as at a cast's end (`stop_at_cast_end/2`),
+  except a run, which goes on into a cast that is not on the ground. A walk
+  toward an attack, skill or item target gives way to the cast; a refused cast
+  leaves it in place.
+  """
+  @spec stop_at_cast_begin(PlayerState.t(), Active.target()) :: PlayerState.t()
+  def stop_at_cast_begin(%PlayerState{} = game_state, target) do
+    game_state
+    |> stop_walk_at_cast_begin(target)
+    |> leave_walk_action()
+  end
+
+  defp stop_walk_at_cast_begin(%{movement_state: :moving, running: nil} = game_state, _target),
+    do: stop_cast_walk(game_state)
+
+  defp stop_walk_at_cast_begin(%{movement_state: :moving} = game_state, {:ground, _x, _y}),
+    do: stop_cast_walk(game_state)
+
+  defp stop_walk_at_cast_begin(game_state, _target), do: game_state
+
+  defp leave_walk_action(%{action_state: action} = game_state)
+       when action in [:moving, :combat_moving, :skill_moving, :moving_to_item] do
+    case PlayerState.transition_to(game_state, :idle) do
+      {:ok, idle} -> idle
+      {:error, _reason} -> game_state
+    end
+  end
+
+  defp leave_walk_action(game_state), do: game_state
+
+  defp stop_cast_walk(game_state) do
+    {ended, events} = end_run(game_state)
+
+    stopped =
+      ended
+      |> PlayerState.stop_walking()
+      |> PlayerCaster.refresh_status_events(events)
+      |> leave_walk_action()
+
+    send(self(), {:movement, :cast_walk_stopped})
+    Movement.mark_dirty(stopped.map_name, :player, stopped.character_id, 0)
+    packet = %MoveStop{gid: stopped.character_id, x: stopped.x, y: stopped.y}
+    broadcast_stop_to_nearby(stopped, packet)
+    stopped
+  end
+
+  @doc """
+  The owner's side of a walk a cast stopped (`stop_at_cast_end/2`,
+  `stop_at_cast_begin/2`): its client is told the cell it stands on, unless a
+  walk it asked for since is under way, and the cell is saved.
+  """
+  @spec handle_cast_walk_stopped(SessionState.t()) :: {:noreply, SessionState.t()}
+  def handle_cast_walk_stopped(%{game_state: game_state} = state) do
+    %PlayerState{character_id: id, map_name: map_name, x: x, y: y} = game_state
+
+    if game_state.movement_state == :standing,
+      do: MessageRouter.send_to(state.connection_pid, %MoveStop{gid: id, x: x, y: y})
+
+    CharacterPersistence.update_position(id, x, y, map_name, async: true)
+    {:noreply, state}
+  end
+
+  @doc """
+  Stops a walk in progress on its cell, ending the Running it drove, and
+  commits the standing state: what a sit or stand request does first, and what
+  a push a wall shortens to nothing does.
+  """
+  @spec stop_for_action(SessionState.t()) :: SessionState.t()
+  def stop_for_action(%{game_state: %{movement_state: :moving}} = state) do
+    {:noreply, stopped} = handle_force_stop_movement(state)
+    StateCommit.commit(stopped, stopped.game_state)
+  end
+
+  def stop_for_action(state), do: state
+
+  defp current_run(id), do: StatusStorage.get_status(:player, id, :sc_run)
+
+  # One run from the cell the player stands on: a player that cannot move ends
+  # Running there; otherwise it walks the run or collides.
+  defp run(%{game_state: game_state} = state, %StatusEntry{} = running) do
+    if can_move?(game_state) do
+      case Running.path(game_state.map_name, {game_state.x, game_state.y}, running.val2) do
+        {:ok, cells} -> walk_run(state, running, cells)
+        :blocked -> collide(state, running)
+      end
+    else
+      events = remove_run(game_state.character_id)
+      state |> halt_running() |> StatusManager.refresh_events(events)
+    end
+  end
+
+  # The run walks to its farthest cell, or, when that walk cannot start, to the
+  # next nearer one; a run no walk can take collides.
+  defp walk_run(%{game_state: game_state} = state, running, cells) do
+    route =
+      cells
+      |> Enum.with_index(1)
+      |> Enum.reverse()
+      |> Enum.find_value(&run_route(game_state, cells, &1))
+
+    case route do
+      {destination, path} -> start_running(state, running, destination, path)
+      nil -> collide(state, running)
+    end
+  end
+
+  # A confused runner walks to a random cell about as far instead, along a
+  # straight walk to it.
+  defp run_route(game_state, cells, {destination, count}) do
+    %PlayerState{character_id: id, map_name: map_name, x: x, y: y} = game_state
+
+    case ConfusedWalk.destination(:player, id, map_name, {x, y}, destination) do
+      ^destination ->
+        {destination, Enum.take(cells, count)}
+
+      random ->
+        with {:ok, map_data} <- MapCache.get(map_name),
+             {:ok, [_ | _] = path} <- Pathfinding.find_path(map_data, {x, y}, random, easy: true) do
+          {random, path}
+        else
+          _no_walk -> nil
+        end
+    end
+  end
+
+  defp start_running(%{game_state: game_state} = state, running, {dest_x, dest_y}, path) do
+    generation = running.generation
+
+    :ok =
+      StatusStorage.update_status(:player, game_state.character_id, :sc_run, fn
+        %StatusEntry{generation: ^generation} = entry -> %{entry | val4: 1}
+        entry -> entry
+      end)
+
+    walking = start_walk(state, %{game_state | running: generation}, path, dest_x, dest_y)
+    state |> StateCommit.commit(walking) |> PetMovementHandler.check_recall()
+  end
+
+  # A run that cannot go on: the player stops running, Running ends without
+  # Spurt, and the player is blown back from its
+  # facing as far as Running knocks back, the collision mark shown meanwhile.
+  defp collide(%{game_state: %PlayerState{character_id: id}} = state, _running) do
+    :ok = StatusDisplay.show_icon(:player, id, :ting, true)
+    :ok = Running.stop_running(:player, id)
+    events = remove_run(id)
+    bounced = state |> halt_running() |> bounce() |> StatusManager.refresh_events(events)
+    :ok = StatusDisplay.show_icon(:player, id, :ting, false)
+    bounced
+  end
+
+  # A run's own push is no attack: siege ground lets it through, and only
+  # no-knockback gear or a classic Basilica holds the player in place.
+  defp bounce(%{game_state: game_state} = state) do
+    %PlayerState{character_id: id, map_name: map_name, x: x, y: y} = game_state
+    {dx, dy} = Geometry.facing_delta(game_state.dir)
+    unit = {:player, id}
+    opts = [offensive: false]
+
+    if CombatKnockback.blow_resisted?(unit, PlayerState, game_state, opts) do
+      state
+    else
+      state = %{state | step_action: nil}
+      distance = TkRun.definition().knockback
+
+      case CombatKnockback.blow_landing(
+             unit,
+             PlayerState,
+             game_state,
+             {x, y, map_name},
+             {x + dx, y + dy},
+             distance,
+             opts
+           ) do
+        {^x, ^y} ->
+          state
+
+        {dst_x, dst_y} ->
+          {:noreply, displaced} = handle_displacement(state, x, y, map_name, dst_x, dst_y)
+          displaced
+      end
+    end
+  end
+
+  # A run that ends where the player stands: a walk under way stops there.
+  defp halt_running(%{game_state: %PlayerState{movement_state: :moving}} = state) do
+    {:noreply, finished} = finish_walk(%{state | game_state: %{state.game_state | running: nil}})
+    finished
+  end
+
+  defp halt_running(%{game_state: game_state} = state),
+    do: StateCommit.commit(state, %{game_state | running: nil})
+
+  @doc """
   Stops a walking player that a damaging hit stopped (`HitStop`): it finishes
   the step it is taking when at most half of it is left, else it stays on its
   cell. The caller has already ruled out endure.
@@ -687,8 +1070,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   @spec handle_hit_stop(SessionState.t()) :: {:noreply, SessionState.t()}
   def handle_hit_stop(%{game_state: %{movement_state: :moving} = game_state} = state) do
     HitStop.cancel(game_state.pending_step)
-    game_state = %{game_state | walk_target: nil}
+    {game_state, events} = end_run(%{game_state | walk_target: nil})
+    {:noreply, stopped} = hit_stop(%{state | game_state: game_state}, game_state)
+    {:noreply, StatusManager.refresh_events(stopped, events)}
+  end
 
+  def handle_hit_stop(state), do: {:noreply, state}
+
+  defp hit_stop(state, game_state) do
     with {:finish_step, [next | _rest]} <-
            {HitStop.plan(game_state.pending_step, HitStop.now()), game_state.walk_path},
          true <- segment_traversable?(game_state.map_name, {game_state.x, game_state.y}, next) do
@@ -700,29 +1089,41 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
     end
   end
 
-  def handle_hit_stop(state), do: {:noreply, state}
-
   @doc """
   Gives the player a skill's walk delay of `duration` ms (Guard's block): it
   may not walk until the delay ends, and a walk in progress stops as a hit
-  stop does, an attack chase resuming one millisecond after the delay. A
+  stop does, an attack chase resuming one millisecond after the delay. A 1 ms
+  delay stops a walk on its cell instead. A run walk goes on through a longer
+  delay, and Running starts again as the delay ends (`handle_resume_run/1`). A
   delay already running past `duration` is kept and stops nothing.
   """
   @spec handle_walk_delay(SessionState.t(), pos_integer()) :: {:noreply, SessionState.t()}
   def handle_walk_delay(%{game_state: game_state} = state, duration) do
     now = HitStop.now()
 
-    if PlayerState.walk_delayed?(game_state, now + duration) do
-      {:noreply, state}
-    else
-      chase = chase_target(game_state)
-      delayed = PlayerState.apply_walk_delay(game_state, duration, now)
-      {:noreply, stopped} = handle_hit_stop(%{state | game_state: delayed})
+    cond do
+      PlayerState.walk_delayed?(game_state, now + duration) ->
+        {:noreply, state}
 
-      if chase,
-        do: Process.send_after(self(), {:combat, {:auto_attack, chase}}, duration + 1)
+      duration == 1 ->
+        delayed = PlayerState.apply_walk_delay(game_state, duration, now)
+        {:noreply, stopped} = handle_force_stop_movement(%{state | game_state: delayed})
+        {:noreply, StateCommit.commit(stopped, stopped.game_state)}
 
-      {:noreply, StateCommit.commit(stopped, stopped.game_state)}
+      game_state.running != nil and game_state.movement_state == :moving ->
+        Process.send_after(self(), {:movement, :resume_run}, duration)
+        delayed = PlayerState.apply_walk_delay(game_state, duration, now)
+        {:noreply, StateCommit.commit(state, delayed)}
+
+      true ->
+        chase = chase_target(game_state)
+        delayed = PlayerState.apply_walk_delay(game_state, duration, now)
+        {:noreply, stopped} = handle_hit_stop(%{state | game_state: delayed})
+
+        if chase,
+          do: Process.send_after(self(), {:combat, {:auto_attack, chase}}, duration + 1)
+
+        {:noreply, StateCommit.commit(stopped, stopped.game_state)}
     end
   end
 
@@ -743,7 +1144,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   def handle_force_stop_movement(%{game_state: game_state} = state) do
     if game_state.movement_state == :moving do
       publish_force_stop_movement(state)
-      {:noreply, %{state | game_state: PlayerState.stop_walking(game_state)}}
+      {game_state, events} = end_run(game_state)
+      stopped = %{state | game_state: PlayerState.stop_walking(game_state)}
+      {:noreply, StatusManager.refresh_events(stopped, events)}
     else
       {:noreply, state}
     end
@@ -762,18 +1165,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
 
   @doc """
   Halts a living player where it stands (a status's forced stop): a walk in
-  progress ends on its current cell, and the player and nearby clients get its
-  position fixed even when it was standing. The standing state is committed
+  progress ends on its current cell, Running ends even for a player its run
+  left standing, and the player and nearby clients get its position fixed even
+  when it was standing. The standing state is committed
   and queued for the observers' next snapshot before the stop is sent. A dead
   player is left alone.
   """
   @spec handle_force_stop(SessionState.t()) :: {:noreply, SessionState.t()}
   def handle_force_stop(%SessionState{game_state: game_state} = state) do
     if Unit.living?(game_state) do
-      stopped = StateCommit.commit(state, PlayerState.stop_walking(game_state))
+      {ended, events} = stop_running(game_state)
+      stopped = StateCommit.commit(state, PlayerState.stop_walking(ended))
       Movement.mark_dirty(game_state.map_name, :player, game_state.character_id, 0)
       send_move_stop(stopped.game_state, state.connection_pid)
-      {:noreply, stopped}
+      {:noreply, StatusManager.refresh_events(stopped, events)}
     else
       {:noreply, state}
     end
@@ -848,13 +1253,30 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
            distance,
            opts
          ) do
-      {^x, ^y} -> {:noreply, state}
+      {^x, ^y} -> {:noreply, stop_unpushed(state, distance, opts)}
       {dst_x, dst_y} -> handle_knockback(x, y, map_name, dst_x, dst_y, state)
     end
   end
 
   def handle_blow(_stamp, _from, _distance, _opts, %SessionState{} = state),
     do: {:noreply, state}
+
+  # A push a wall shortens to nothing still lands on a player that does not
+  # resist it: it ends any skill use the player remembered and stops its walk.
+  defp stop_unpushed(%{game_state: game_state} = state, distance, opts) when distance > 0 do
+    if CombatKnockback.blow_resisted?(
+         {:player, game_state.character_id},
+         PlayerState,
+         game_state,
+         opts
+       ) do
+      state
+    else
+      %{state | step_action: nil} |> stop_for_action()
+    end
+  end
+
+  defp stop_unpushed(state, _distance, _opts), do: state
 
   @doc """
   A push the player's own session runs on itself, from the cell it stands on
@@ -937,6 +1359,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
     if Unit.living?(game_state) and
          {game_state.x, game_state.y, game_state.map_name} == {expected_x, expected_y, map_name} and
          Cell.traversable?(map_name, x, y) do
+      {game_state, events} = end_run(game_state)
+
       game_state =
         game_state
         |> PlayerState.stop_walking()
@@ -945,7 +1369,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
       Movement.set_position(:player, game_state.character_id, game_state, map_name)
       broadcast_displacement(game_state.character_id, map_name, x, y)
 
-      state = %{state | game_state: game_state}
+      state = StatusManager.refresh_events(%{state | game_state: game_state}, events)
       {:noreply, if(movepos?, do: land(state, false, &elem(&1, 1)), else: touch_landing(state))}
     else
       {:noreply, state}

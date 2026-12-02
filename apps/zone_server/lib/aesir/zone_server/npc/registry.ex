@@ -5,15 +5,16 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   At boot (`reload/0`), scans the `:zone_server` application's modules for those
   declaring the `Aesir.ZoneServer.Npc` behaviour, reads each module's `spawn/0`,
   and stores both the raw `[{module, placement}]` entries (for the
-  `Aesir.ZoneServer.Npc.Verifier`) and a collapsed `{map, x, y} => {module,
-  placement}` lookup index in `:persistent_term`. There is **no** compile-time
+  `Aesir.ZoneServer.Npc.Verifier`) and a `{map, x, y} => [{module,
+  placement}]` cell index in `:persistent_term`. There is **no** compile-time
   central catalog: NPC modules are dependency-graph leaves, so adding or editing
   one never recompiles the engine — the runtime scan picks it up at the next
   boot.
 
-  Lookups go through `module_at/3` (a spawn cell → its NPC module + placement);
-  `entries/0` returns the un-collapsed list so the verifier can detect two NPCs
-  sharing one cell (which the lookup index, last-write-wins, would hide).
+  Lookups go through `module_at/3` (a spawn cell → the last NPC module +
+  placement loaded there) and `entries_at/3` (every placement on the cell);
+  `entries/0` returns the whole list so the verifier can detect two NPCs
+  sharing one cell.
 
   Each placement also gets a stable synthetic unit id (`entity_id/1`) so it can
   render to clients as a static NPC unit; `module_for_unit/1` reverses that id
@@ -59,8 +60,8 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   @typedoc "A discovered NPC module paired with one of its placements."
   @type entry :: {module(), Placement.t()}
 
-  @typedoc "Maps a spawn cell to the NPC module that owns it and its placement."
-  @type index :: %{optional({String.t(), non_neg_integer(), non_neg_integer()}) => entry()}
+  @typedoc "Maps a spawn cell to every placement on it, in load order."
+  @type cells :: %{optional({String.t(), non_neg_integer(), non_neg_integer()}) => [entry()]}
 
   @typedoc "Maps a placement's synthetic unit id to the NPC module that owns it."
   @type by_unit :: %{optional(non_neg_integer()) => entry()}
@@ -89,7 +90,7 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   """
   @type registry :: %{
           entries: [entry()],
-          index: index(),
+          cells: cells(),
           by_unit: by_unit(),
           by_name: by_name(),
           by_label: by_label(),
@@ -140,17 +141,27 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   end
 
   @doc """
-  Returns the NPC module and placement at `{map, x, y}`, or `:error` if none.
+  Returns the NPC module and placement at `{map, x, y}` (the last one loaded
+  there when NPCs share the cell), or `:error` if none.
   """
   @spec module_at(String.t(), non_neg_integer(), non_neg_integer()) ::
           {:ok, entry()} | :error
-  def module_at(map, x, y), do: Map.fetch(registry().index, {map, x, y})
+  def module_at(map, x, y) do
+    case entries_at(map, x, y) do
+      [] -> :error
+      entries -> {:ok, List.last(entries)}
+    end
+  end
+
+  @doc "Returns every NPC module and placement at `{map, x, y}`, NPCs sharing the cell included."
+  @spec entries_at(String.t(), integer(), integer()) :: [entry()]
+  def entries_at(map, x, y), do: Map.get(registry().cells, {map, x, y}, [])
 
   @doc """
   Returns every registered `{module, placement}` pair, un-collapsed.
 
   This is what the verifier consumes: it preserves duplicate cells so a cell
-  collision is detectable (`module_at/3`'s index collapses them, last wins).
+  collision is detectable (`module_at/3` keeps only the last).
   """
   @spec entries() :: [entry()]
   def entries, do: registry().entries
@@ -279,11 +290,10 @@ defmodule Aesir.ZoneServer.Npc.Registry do
 
   @spec build([entry()]) :: registry()
   defp build(entries) do
-    index =
-      for {module, placement} <- entries,
-          not Placement.floating?(placement),
-          into: %{},
-          do: {{placement.map, placement.x, placement.y}, {module, placement}}
+    cells =
+      entries
+      |> Enum.reject(fn {_module, placement} -> Placement.floating?(placement) end)
+      |> Enum.group_by(fn {_module, placement} -> {placement.map, placement.x, placement.y} end)
 
     by_unit =
       for {module, placement} <- entries,
@@ -315,7 +325,7 @@ defmodule Aesir.ZoneServer.Npc.Registry do
 
     %{
       entries: entries,
-      index: index,
+      cells: cells,
       by_unit: by_unit,
       by_name: by_name,
       by_label: by_label,

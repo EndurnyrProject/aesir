@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PickupHandlerTest do
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItem
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore
   alias Aesir.ZoneServer.Mmo.ItemManagement
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Party.State, as: PartyState
@@ -214,6 +215,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PickupHandlerTest do
     end)
 
     assert {:noreply, _state} = PickupHandler.handle_pickup(@ground_id, player_session())
+  end
+
+  test "a running player is not walked to a far item: it replies TOO_FAR" do
+    stub(GroundItemStore, :query_in_range, fn "prontera", 100, 100, 2 -> [] end)
+    stub(TaekwonRunning, :active?, fn %PlayerState{character_id: 1001} -> true end)
+    reject(&MovementHandler.handle_request_move/4)
+
+    session = player_session()
+    assert {:noreply, ^session} = PickupHandler.handle_pickup(@ground_id, session)
+
+    assert_received {:send, :world,
+                     {:pickup_result, %PickupResult{ground_id: @ground_id, result: :TOO_FAR}}}
   end
 
   test "item not on the map replies GONE without claiming" do

@@ -313,6 +313,14 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @spec force_stop(pid()) :: :ok
   def force_stop(pid), do: GenServer.cast(pid, {:movement, :force_stop})
 
+  @doc "Starts the player running for the Running it just started to hold."
+  @spec run(pid()) :: :ok
+  def run(pid), do: GenServer.cast(pid, {:movement, :run})
+
+  @doc "Tells the player that its Running `generation` ended."
+  @spec run_ended(pid(), pos_integer()) :: :ok
+  def run_ended(pid, generation), do: GenServer.cast(pid, {:movement, {:run_ended, generation}})
+
   @doc """
   Sends a status update to this player.
   Automatically chooses between ZC_PAR_CHANGE and ZC_LONGPAR_CHANGE based on value size.
@@ -1049,6 +1057,14 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     MovementHandler.handle_delayed_walk(state, x, y)
   end
 
+  def handle_info({:movement, :resume_run}, state) do
+    MovementHandler.handle_resume_run(state)
+  end
+
+  def handle_info({:movement, :cast_walk_stopped}, state) do
+    MovementHandler.handle_cast_walk_stopped(state)
+  end
+
   def handle_info({:movement, :movement_completed}, %{game_state: game_state} = state) do
     # Save position to database asynchronously
     CharacterPersistence.update_position(
@@ -1496,6 +1512,14 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   def handle_cast({:movement, :force_stop}, state) do
     MovementHandler.handle_force_stop(state)
+  end
+
+  def handle_cast({:movement, :run}, state) do
+    MovementHandler.handle_run(state)
+  end
+
+  def handle_cast({:movement, {:run_ended, generation}}, state) do
+    MovementHandler.handle_run_ended(state, generation)
   end
 
   @impl true

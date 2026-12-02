@@ -136,6 +136,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     # Where a move request made while walking redirects the walk once the
     # pending step lands.
     field :walk_target, {integer(), integer()}
+    # The Running status (its generation) the player runs under, nil when not
+    # running (`Mmo.Skill.TaekwonRunning`). A walk while it is set is its run; a
+    # walk that stops keeps it until Running ends.
+    field :running, pos_integer()
 
     # Movement intent - why are we moving?
     # :none | :normal | :combat | :skill | :pickup

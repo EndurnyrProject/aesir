@@ -35,6 +35,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkTurnkick do
   alias Aesir.ZoneServer.Mmo.Skill.CastEnd
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning, as: Running
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -60,6 +61,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkTurnkick do
              skill_ratio: 190 + 30 * level,
              hit_divisions: Definition.hit_count_at_level(definition, level),
              skip_range: true,
+             late_atk_bonus: Running.kick_atk(caster),
              skip_crit: true,
              equipment_blow: false,
              report_hit: true

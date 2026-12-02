@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PickupHandler do
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning, as: Running
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
@@ -107,9 +108,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PickupHandler do
   # Locates the requested item anywhere on the map and walks the player onto its
   # cell. Pathfinding is validated before committing the intent so an unreachable
   # item answers TOO_FAR instead of leaving the player stuck in :moving_to_item.
+  # A running player, whom only its run moves, is not walked there either.
   @spec walk_to_item(pos_integer(), map()) :: {:noreply, map()}
   defp walk_to_item(ground_id, %{game_state: gs} = state) do
-    with {:ok, %GroundItem{x: x, y: y}} <- GroundItemStore.get(gs.map_name, ground_id),
+    with false <- Running.active?(gs),
+         {:ok, %GroundItem{x: x, y: y}} <- GroundItemStore.get(gs.map_name, ground_id),
          {:ok, map_data} <- MapCache.get(gs.map_name),
          {:ok, [_ | _]} <- Pathfinding.walk_path(map_data, {gs.x, gs.y}, {x, y}),
          {:ok, moving} <-

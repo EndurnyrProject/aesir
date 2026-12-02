@@ -322,18 +322,25 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   least 1 as a connected hit and anything less as the miss. A dual wielder's
   normal attack also returns its left hand's `:left_components` for
   `calculate_secondary_hand_damage/3`. Renewal keeps these bonuses inside the
-  hit block, so a fled renewal attack deals 0. Takes the `calculate_damage/3`
-  options; the result is never critical.
+  hit block, so a fled renewal attack deals only a player skill's own late flat
+  ATK (`:late_atk_bonus`). Takes the `calculate_damage/3` options; the result is
+  never critical.
   """
   @spec calculate_fled_damage(combatant(), combatant(), keyword()) :: {:ok, damage_result()}
   def calculate_fled_damage(attacker, defender, opts) do
     fled =
       if classic?(),
         do: {:ok, classic_fled_damage(select_weapon_hand(attacker, :primary), defender, opts)},
-        else: {:ok, %{damage: 0, is_critical: false}}
+        else: {:ok, %{damage: renewal_late_atk(attacker, opts), is_critical: false}}
 
     with_misc_part(fled, attacker, defender, opts)
   end
+
+  # A player skill's own flat ATK (`:late_atk_bonus`, the stance kicks' unarmed
+  # Running ATK): renewal adds it after the attribute step, its 0 cap and the
+  # critical bonus, a fled attack included.
+  defp renewal_late_atk(%{unit_type: :player}, opts), do: Keyword.get(opts, :late_atk_bonus, 0)
+  defp renewal_late_atk(_attacker, _opts), do: 0
 
   # Classic Soul Destroyer's INT part (`:misc_part`, the skill's base): the misc
   # tail with the hit's range and no element step, carried beside the weapon
@@ -964,8 +971,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   # Weapon Research and Hilt Binding join every classic player weapon hit after
   # the 0 cap, before the attacker's cards.
-  # A skill's own flat term (`:late_atk_bonus`, Ground Drift's 50 per level)
-  # joins at the same step.
+  # A skill's own flat term (`:late_atk_bonus`, Ground Drift's 50 per level, the
+  # stance kicks' unarmed Running ATK) joins at the same step.
   defp classic_late_atk(%{attacker: %{unit_type: :player} = attacker, opts: opts}),
     do:
       Map.get(physical_snapshot(attacker), :weapon_research_atk, 0) +
@@ -1234,7 +1241,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
     [right, left] = component_elements([right, left], [right_element, left_element], hit)
 
-    result = %{hit.critical | damage: renewal_hand_damage(right, context, hit)}
+    damage = renewal_hand_damage(right, context, hit) + renewal_late_atk(hit.attacker, hit.opts)
+    result = %{hit.critical | damage: damage}
 
     {:ok,
      if(dual_wield?(hit.attacker), do: Map.put(result, :left_components, left), else: result)}

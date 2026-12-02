@@ -76,6 +76,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Lifecycle do
   @callback put_cooldown(state(), integer(), integer()) :: state()
   @callback act_ready?(state(), integer()) :: boolean()
   @callback cast_stats(state(), integer()) :: cast_stats()
+  @doc """
+  Optional: what a cast that passed its cast-end checks does to the caster
+  just before its effect runs (a player's walk stops there).
+  """
+  @callback at_cast_end(state(), Definition.t()) :: state()
 
-  @optional_callbacks castend_cost: 5
+  @optional_callbacks castend_cost: 5, at_cast_end: 2
 end

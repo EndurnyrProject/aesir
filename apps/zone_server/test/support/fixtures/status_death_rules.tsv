@@ -238,6 +238,7 @@ sc_rejectsword	ends	ends
 sc_richmankim	ends	ends
 sc_rokisweil	ends	ends
 sc_ruwach	ends	ends
+sc_run	ends	ends
 sc_2011rwc_scroll	ends	absent
 sc_sacrifice	ends	ends
 sc_safetywall	ends	ends
@@ -263,6 +264,7 @@ sc_speedup0	survives	survives
 sc_speedup1	ends	ends
 sc_spiderweb	survives	survives
 sc_splasher	ends	ends
+sc_spurt	ends	ends
 sc_steelbody	ends	ends
 sc_stone	ends	ends
 sc_stonewait	ends	ends

@@ -11,8 +11,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Endure do
     * it holds the Endure status.
 
   The damage packet reads the shown form (`shown?/2`); stopping reads the full
-  form, which in renewal also lets a boss-class monster keep walking without
-  showing endure. A hit reads the endure time where it is dealt
+  form, which also lets a running unit (Running) keep walking without showing
+  endure, and in renewal a boss-class monster. A hit reads the endure time where it is dealt
   (`tick_active?/3`), before the attack's own effects may set it, and the rest
   (`holds?/4`) in the target's own process, after the hit reached its statuses.
   """
@@ -37,12 +37,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Endure do
 
   @doc """
   The part of `endure?/5` the unit holds itself: the no-walk-delay bonus, the
-  Endure status and, in the unshown form, the renewal boss rule.
+  Endure status and, in the unshown form, Running and the renewal boss rule.
   """
   @spec holds?(atom(), integer(), struct() | nil, boolean()) :: boolean()
   def holds?(unit_type, unit_id, unit_state, visible?) do
     no_walk_delay?(unit_state) or StatusStorage.has_status?(unit_type, unit_id, :sc_endure) or
-      (not visible? and renewal_boss?(unit_state))
+      (not visible? and
+         (StatusStorage.has_status?(unit_type, unit_id, :sc_run) or renewal_boss?(unit_state)))
   end
 
   @doc "Whether the unit's own endure time (`put_tick/4`) is still running at `now`."

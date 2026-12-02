@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   alias Aesir.ZoneServer.Mmo.Combat.AutoAttack
   alias Aesir.ZoneServer.Mmo.Combat.SwingImpact
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning, as: Running
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
   alias Aesir.ZoneServer.Mmo.Skills.Sage.SaFreecast
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
@@ -149,8 +150,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
           execute_immediate_attack(state, target_id)
 
         {:out_of_range, target_pos} ->
-          # Target is out of range, initiate combat movement
-          initiate_combat_movement(state, target_id, action_type, target_pos)
+          approach_target(state, target_id, action_type, target_pos)
 
         {:error, reason} ->
           Logger.warning("Attack range check failed: #{inspect(reason)}")
@@ -401,10 +401,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   # stranding the sprite cells away from the target. Anchor the swing instead:
   # halt any in-flight walk and send the authoritative cell to the attacker and
   # nearby viewers. Steady auto-attack swings start from :attacking while
-  # standing and stay silent.
+  # standing and stay silent. A run the halt ends is reconciled first, so the
+  # swing uses the Spurt it may grant.
   defp anchor_swing_position(state, prev_action_state, game_state) do
     if game_state.movement_state == :moving or prev_action_state == :combat_moving do
-      halted = PlayerState.stop_walking(game_state)
+      {ended, events} = MovementHandler.end_run(game_state)
+      stopped = StateCommit.commit(state, PlayerState.stop_walking(ended))
+      halted = StatusManager.refresh_events(stopped, events).game_state
       packet = %MoveStop{gid: halted.character_id, x: halted.x, y: halted.y}
       MessageRouter.send_to(state.connection_pid, packet)
 
@@ -639,7 +642,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
         AttackSpeed.current_timestamp()
       )
 
-    {:noreply, Logout.stamp(%{state | game_state: game_state})}
+    {:noreply, Logout.stamp(StateCommit.commit(state, game_state))}
   end
 
   defp handle_successful_attack(
@@ -875,6 +878,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
     updated_game_state = PlayerState.clear_combat_intent(transitioned_state)
     {:ok, idle_state} = PlayerState.transition_to(updated_game_state, :idle)
     {:noreply, StateCommit.commit(state, idle_state)}
+  end
+
+  # Out of range, the player walks toward the target, unless it holds Running:
+  # only its run moves it.
+  defp approach_target(state, target_id, action_type, target_pos) do
+    if Running.active?(state.game_state),
+      do: {:noreply, state},
+      else: initiate_combat_movement(state, target_id, action_type, target_pos)
   end
 
   defp initiate_combat_movement(state, target_id, action_type, {target_x, target_y}) do

@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkStormkick do
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning, as: Running
   alias Aesir.ZoneServer.Unit.Broadcast
 
   @behaviour Active
@@ -56,6 +57,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkStormkick do
       skill_level: level,
       skill_ratio: 160 + 20 * level,
       hit_divisions: Definition.hit_count_at_level(definition, level),
+      late_atk_bonus: Running.kick_atk(caster),
       skip_crit: true,
       target_skill_units: true,
       hits_ice_wall: true,

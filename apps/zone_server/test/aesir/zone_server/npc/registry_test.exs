@@ -227,6 +227,14 @@ defmodule Aesir.ZoneServer.Npc.RegistryTest do
       refute NotAnNpc in modules
     end
 
+    test "lists every placement sharing a cell; the cell lookup keeps the last" do
+      Registry.reload([DiscoverableNpc, CollidingNpc])
+
+      assert [{DiscoverableNpc, _}, {CollidingNpc, _}] = Registry.entries_at("prontera", 199, 201)
+      assert {:ok, {CollidingNpc, _}} = Registry.module_at("prontera", 199, 201)
+      assert Registry.entries_at("prontera", 0, 0) == []
+    end
+
     test "warns and skips placements on a map without map cache" do
       log = capture_log(fn -> Registry.reload([UncachedMapNpc]) end)
 

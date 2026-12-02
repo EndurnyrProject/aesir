@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkCounter do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning, as: Running
 
   @behaviour Active
 
@@ -36,6 +37,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkCounter do
              skill_ratio: 190 + 30 * level,
              hit_divisions: Definition.hit_count_at_level(definition, level),
              ignore_flee: definition.ignore_flee,
+             late_atk_bonus: Running.kick_atk(caster),
              skip_crit: true,
              skip_range: true
            ),

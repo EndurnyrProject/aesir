@@ -180,6 +180,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       flat ATK added after the attribute step, then one more `element` step on
       the whole running damage, negatives allowed; it also applies to a fled
       attack (Throw Shuriken, Throw Kunai) (default none)
+    - `:late_atk_bonus` - a player's own flat ATK for the skill, added after
+      the attribute step and its 0 cap: in pre-renewal with Weapon Research and
+      Hilt Binding, before the attacker's cards; in renewal after the critical
+      bonus. A fled attack takes it too (default `0`)
     - `:dmg_type` - the damage kind the delivered hit carries to every flag
       consumer (absorbing and blocking statuses, procs, on-hit and vanish
       effects, reflection, kill classification): `:physical` (default) or
@@ -900,6 +904,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       :envenom_atk,
       :mastery_atk_bonus,
       :post_element_atk,
+      :late_atk_bonus,
       :base_atk_rate,
       :weight_atk,
       :ignore_size,

@@ -88,6 +88,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay do
   end
 
   @doc """
+  Shows (`on` true) or clears an icon on a unit to the area, with no status
+  behind it (Running's collision mark).
+  """
+  @spec show_icon(Unit.unit_type(), integer(), atom(), boolean()) :: :ok
+  def show_icon(unit_type, unit_id, icon, on) do
+    message = %StatusChange{unit_id: unit_id, efst: icon_id(icon), on: on}
+    broadcast_area(unit_type, unit_id, message)
+  end
+
+  @doc """
   Returns the current sprite-state aggregate for a unit, for `build_unit_spawn`.
   """
   @spec spawn_state(Unit.unit_type(), integer()) :: spawn_state()

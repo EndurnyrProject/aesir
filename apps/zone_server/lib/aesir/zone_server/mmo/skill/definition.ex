@@ -43,6 +43,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   `SkillEffect` when the skill handles its own cast visuals or shows none.
   This is an engine-only flag and does not change cast settlement.
 
+  `keeps_walk` (default `false`) lets a walking player caster walk on through
+  the cast's end (Running); every other cast stops the walk there.
+
   `duration2` is the skill DB's per-level `Duration2` (an empty list means 0),
   mode-keyable; read it through `duration2_at_level/2`.
 
@@ -269,6 +272,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :defer_ammo, boolean(), default: false
     field :zeny_paid_by_effect, boolean(), default: false
     field :shows_own_effect, boolean(), default: false
+    field :keeps_walk, boolean(), default: false
     field :equip_lock_after_cast, :duration1 | nil, default: nil
     field :after_cast_delay, [non_neg_integer()], default: []
     field :cooldown, [non_neg_integer()], default: []
@@ -361,6 +365,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     defer_ammo: :boolean,
     zeny_paid_by_effect: :boolean,
     shows_own_effect: :boolean,
+    keeps_walk: :boolean,
     equip_lock_after_cast: {:enum, [nil, :duration1]},
     after_cast_delay: {:list, :integer},
     cooldown: {:list, :integer},

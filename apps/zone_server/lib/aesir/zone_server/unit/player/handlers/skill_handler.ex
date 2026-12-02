@@ -38,6 +38,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
   alias Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning, as: Running
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.Woe.Rules
@@ -276,7 +277,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
           {:noreply, SessionState.t()}
   def complete_cast_with_input(state, skill_id, level, target, input) do
     with {:ok, gated_state} <- cast_gate(state, skill_id),
-         {:ok, ready_state} <- ensure_idle_for_cast(gated_state) do
+         {:ok, ready_state} <- ensure_idle_for_cast(gated_state, ground?: ground?(target)) do
       complete_input_cast(ready_state, skill_id, level, target, input)
     else
       :busy -> reject_cast_gate(state, skill_id, :busy)
@@ -747,7 +748,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   defp start_use(state, skill_id, level, target, locked, opts) do
     state = %{state | step_action: nil}
 
-    case ensure_idle_for_cast(state, opts) do
+    case ensure_idle_for_cast(state, [ground?: ground?(target)] ++ opts) do
       {:ok, ready} ->
         result =
           begin_cast(stamp_cast_context(ready, ready.game_state), skill_id, level, target, opts)
@@ -885,10 +886,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   end
 
   # A pending item skill the request let through: the cast's own gate refuses
-  # silently, then the cast starts as the request's kind allows.
+  # silently, then the cast starts as the request's kind allows. Its own checks
+  # come first: the item cast stops a walk once they pass
+  # (`MovementHandler.stop_at_cast_begin/2`).
   defp drive_item_cast(state, skill_id, level, target, opts \\ []) do
     with {:ok, state} <- cast_gate(state, skill_id, :item),
-         {:ok, state} <- ensure_idle_for_cast(state, opts) do
+         {:ok, state} <- ensure_idle_for_cast(state, [walk_stop: :after_begin] ++ opts) do
       begin_ready_item_cast(state, skill_id, level, target)
     else
       {:error, _reason} -> {:noreply, state}
@@ -1621,10 +1624,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
 
   # Walks the caster toward a target out of range, standing in for the client
   # that walks before it asks, and remembers the use so each step tries it
-  # again. Nothing happens, and nothing is said, when the target is gone, no
-  # closer cell exists or no path reaches it.
+  # again. Nothing happens, and nothing is said, when the caster runs (only its
+  # run moves it), the target is gone, no closer cell exists or no path reaches
+  # it.
   defp initiate_skill_movement(%{game_state: game_state} = state, skill_id, level, target, locked) do
-    with :ok <- ensure_living_target(target),
+    with false <- Running.active?(game_state),
+         :ok <- ensure_living_target(target),
          {:ok, target_pos} <- skill_target_position(target),
          {:ok, definition} <- Catalog.by_id(skill_id),
          {:ok, map_data} <- MapCache.get(game_state.map_name) do
@@ -1831,19 +1836,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   # Once the read-only gate and cast validation permit dispatch, prepare the
   # ordinary cast action. A moving player is stopped first; any other busy state
   # aborts. An in-flight descriptor rejects regardless of action_state.
-  defp ensure_idle_for_cast(state, opts \\ [])
-
   defp ensure_idle_for_cast(%{game_state: %{casting: casting}}, _opts)
        when not is_nil(casting),
        do: :busy
 
-  defp ensure_idle_for_cast(%{game_state: %{action_state: :idle}} = state, _opts),
-    do: {:ok, state}
+  defp ensure_idle_for_cast(%{game_state: %{action_state: :idle}} = state, opts),
+    do: {:ok, stop_walker_for_cast(state, opts)}
 
   defp ensure_idle_for_cast(%{game_state: %{action_state: moving}} = state, opts)
        when moving in [:moving, :combat_moving, :skill_moving, :moving_to_item] do
-    stopped_state = stop_movement_for_cast(state, Keyword.get(opts, :notify?, true))
-    transition_to_cast_idle(stopped_state, opts)
+    if Keyword.get(opts, :walk_stop) == :after_begin do
+      {:ok, state}
+    else
+      state
+      |> stop_movement_for_cast(Keyword.get(opts, :notify?, true))
+      |> transition_to_cast_idle(opts)
+    end
   end
 
   # A player mid-swing in the auto-attack loop sits in :attacking between swings.
@@ -1861,13 +1869,36 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
 
   defp ensure_idle_for_cast(_state, _opts), do: :busy
 
+  # A walking caster stops as its cast begins, unless it runs and the cast is
+  # not on the ground: that run goes on into the cast
+  # (`MovementHandler.stop_at_cast_end/2` stops it at the end).
+  defp stop_walker_for_cast(%{game_state: %{movement_state: :moving} = game_state} = state, opts) do
+    cond do
+      Keyword.get(opts, :walk_stop) == :after_begin ->
+        state
+
+      is_nil(game_state.running) or Keyword.get(opts, :ground?, false) ->
+        stop_movement_for_cast(state, Keyword.get(opts, :notify?, true))
+
+      true ->
+        state
+    end
+  end
+
+  defp stop_walker_for_cast(state, _opts), do: state
+
+  defp ground?({:ground, _x, _y}), do: true
+  defp ground?(_target), do: false
+
   defp stop_movement_for_cast(state, true) do
     {:noreply, stopped_state} = MovementHandler.handle_force_stop_movement(state)
     stopped_state
   end
 
-  defp stop_movement_for_cast(%{game_state: game_state} = state, false),
-    do: %{state | game_state: PlayerState.stop_walking(game_state)}
+  defp stop_movement_for_cast(%{game_state: game_state} = state, false) do
+    {ended, events} = MovementHandler.end_run(game_state)
+    StatusManager.refresh_events(%{state | game_state: PlayerState.stop_walking(ended)}, events)
+  end
 
   defp transition_to_cast_idle(%{game_state: game_state} = state, opts) do
     game_state =

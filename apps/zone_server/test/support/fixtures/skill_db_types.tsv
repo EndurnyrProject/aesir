@@ -333,6 +333,7 @@
 405	PF_SPIDERWEB	Magic	true	Magic	true	none	none	none	0	none	0
 406	ASC_METEORASSAULT	Weapon	false	Weapon	false	none	IgnoreAtkCard	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 407	ASC_CDP	None	true	None	true	none	none	none	0	none	0
+411	TK_RUN	Misc	true	Misc	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 412	TK_READYSTORM	Weapon	true	Weapon	true	none	none	none	0	none	0
 413	TK_STORMKICK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0	none	0,0,0,0,0,0,0
 414	TK_READYDOWN	Weapon	true	Weapon	true	none	none	none	0	none	0

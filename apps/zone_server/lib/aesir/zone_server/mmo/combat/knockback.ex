@@ -151,7 +151,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   @doc """
   The cell a unit's own session lands it on for a `request_blow/5` push from
   `position` (`{x, y, map_name}`, read from its live state): `position` itself
-  when the unit resists being blown away.
+  when the unit resists being blown away. `offensive: false` marks a push the
+  unit makes on itself, which siege ground and a monster's knockback immunity
+  do not resist.
   """
   @spec blow_landing(
           {:player | :mob, integer()},
@@ -257,8 +259,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
     end
   end
 
+  # A push the unit makes on itself (`offensive: false`) passes siege ground and
+  # a monster's knockback immunity; a player's no-knockback gear and a classic
+  # Basilica still hold.
   defp blown_immune?({unit_type, unit_id}, map_name, module, state, opts) do
-    Rules.ground?(map_name) or knockback_immune?(module, state) or
+    offensive? = Keyword.get(opts, :offensive, true)
+
+    (offensive? and Rules.ground?(map_name)) or
+      ((offensive? or unit_type == :player) and knockback_immune?(module, state)) or
       anchored_by_basilica?(unit_type, unit_id, opts)
   end
 
