@@ -83,12 +83,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   """
   @type combo_result :: {:ok, {:combo, atom(), non_neg_integer()}}
 
+  @typedoc "A launched swing's hit: when it lands, its target and what landing does."
+  @type landing ::
+          {:land_at, integer(), SwingImpact.t(), (PlayerState.t(), struct() -> PlayerState.t())}
+
   @type attack_result ::
           :ok
           | :intercepted
           | combo_result()
           | {:error, atom()}
-          | {:land_at, integer(), SwingImpact.t(), (PlayerState.t(), struct() -> PlayerState.t())}
+          | landing()
           | {:suspended, pid(), reference(),
              (PlayerState.t() -> {attack_result(), PlayerState.t()})}
 

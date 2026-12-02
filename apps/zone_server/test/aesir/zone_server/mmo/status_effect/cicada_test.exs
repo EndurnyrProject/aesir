@@ -9,11 +9,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
 
   alias Aesir.Commons.SessionManager
   alias Aesir.Net.ActionRequest
+  alias Aesir.Net.Respawn
   alias Aesir.TestMob
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.CombatTestHelper
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapCache
+  alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
   alias Aesir.ZoneServer.Mmo.Combat.AttackValidator
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
@@ -585,41 +587,132 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
       refute_received {:"$gen_cast", {:unit, {:apply_damage, _, _, _}}}
     end
 
-    test "death followed by disconnect delivers the parked off-hand before stopping" do
+    test "a dead attacker that leaves before its off-hand's landing time never lands it" do
+      stub(AttackSpeed, :amotion_from_stats, fn _stats -> 60_000 end)
+      {holder, dead, _launched} = dead_parked_attacker()
+
+      assert {:noreply, waiting} =
+               PlayerSession.handle_info(
+                 {:DOWN, dead.connection_monitor_ref, :process, self(), :normal},
+                 dead
+               )
+
+      assert {:stop, :normal, %{parked_swing: nil}} = resume(holder, waiting)
+      refute_received {:"$gen_cast", {:unit, {:apply_damage, 3, _, _}}}
+    end
+
+    test "a dead attacker that leaves after its off-hand's landing time lands it before stopping" do
+      stub(AttackSpeed, :amotion_from_stats, fn _stats -> 2 end)
+      {holder, dead, launched} = dead_parked_attacker()
+      assert eventually(fn -> System.monotonic_time(:millisecond) > launched + 2 end)
+
+      assert {:noreply, waiting} =
+               PlayerSession.handle_info(
+                 {:DOWN, dead.connection_monitor_ref, :process, self(), :normal},
+                 dead
+               )
+
+      assert {:stop, :normal, %{parked_swing: nil}} = resume(holder, waiting)
+      assert_received {:"$gen_cast", {:unit, {:apply_damage, 3, _, _}}}
+    end
+
+    test "a dead attacker's character select after its off-hand's landing time lands it first" do
+      stub(AttackSpeed, :amotion_from_stats, fn _stats -> 2 end)
+      {holder, dead, launched} = dead_parked_attacker()
+      assert eventually(fn -> System.monotonic_time(:millisecond) > launched + 2 end)
+
+      assert {:noreply, waiting} =
+               PlayerSession.handle_info({:message, %Respawn{type: 1}}, dead)
+
+      assert {:stop, :normal, %{parked_swing: nil}} = resume(holder, waiting)
+      assert_received {:"$gen_cast", {:unit, {:apply_damage, 3, _, _}}}
+    end
+
+    test "a hit already due when its swing resumes lands before the next message" do
+      stub(AttackSpeed, :amotion_from_stats, fn _stats -> 2 end)
+      {holder, dead, launched} = dead_parked_attacker()
+      assert eventually(fn -> System.monotonic_time(:millisecond) > launched + 2 end)
+
+      assert {:noreply, resumed} = resume(holder, dead)
+      assert_received {:"$gen_cast", {:unit, {:apply_damage, 3, _, _}}}
+      refute_received {:combat, {:land_swing, _}}
+
+      assert {:stop, :normal, _state} =
+               PlayerSession.handle_info({:message, %Respawn{type: 1}}, resumed)
+    end
+
+    test "a swing parked during replay carries the earlier hit, which lands after its block" do
+      {holder, second, parked, launched} = reparking_attacker()
+      assert eventually(fn -> System.monotonic_time(:millisecond) > launched + 1_000 end)
+
+      assert {:noreply, reparked} = resume(holder, parked)
+      assert reparked.parked_swing
+      refute_received {:"$gen_cast", {:unit, {:apply_damage, 3, _, _}}}
+
+      assert {:noreply, %{parked_swing: nil}} = resume_second(second, reparked)
+      assert_received {:"$gen_cast", {:unit, {:apply_damage, 3, _, _}}}
+    end
+
+    test "a stop during the second park before the carried hit is due drops it" do
+      {holder, second, parked, launched} = reparking_attacker()
+      assert eventually(fn -> System.monotonic_time(:millisecond) > launched + 10 end)
+      assert {:noreply, reparked} = resume(holder, parked)
+      assert reparked.parked_swing
+
+      {:noreply, dead} =
+        PlayerSession.handle_cast({:unit, {:apply_damage, 100_000, {:mob, 1}}}, reparked)
+
+      assert eventually(fn -> System.monotonic_time(:millisecond) - dead.canlog_at > 10_000 end)
+      down = {:DOWN, dead.connection_monitor_ref, :process, self(), :normal}
+      assert {:noreply, leaving} = PlayerSession.handle_info(down, dead)
+      assert eventually(fn -> System.monotonic_time(:millisecond) > launched + 1_000 end)
+
+      assert {:stop, :normal, _state} = resume_second(second, leaving)
+      refute_received {:"$gen_cast", {:unit, {:apply_damage, 3, _, _}}}
+    end
+
+    test "a hit timer read during a park keeps its landing time ahead of a later stop" do
+      stub(AttackSpeed, :amotion_from_stats, fn _stats -> 20 end)
+      stub(AttackSpeed, :calculate_delay_from_stats, fn _stats -> 10 end)
       holder = register_dual_wielder(@holder, 151, self())
+      register_dual_wielder(@holder + 2, 149, forwarder(:plain))
+      :ok = Interpreter.remove_status(:player, @holder + 2, :sc_utsusemi)
       state = register_dual_wielder(@holder + 1, 150, self())
-      ref = make_ref()
-      state = %{state | connection_monitor_ref: ref}
+      state = %{state | connection_monitor_ref: make_ref()}
       stub(CharacterPersistence, :update_character, fn _, _, _ -> :ok end)
-      {:noreply, parked} = CombatActionHandler.handle_attack_request(state, @holder, 0)
+
+      {:noreply, swung} = CombatActionHandler.handle_attack_request(state, @holder + 2, 0)
+      assert_receive {:combat, {:land_swing, _landing}} = timer, 1_000
+      {:noreply, parked} = CombatActionHandler.handle_attack_request(swung, @holder, 0)
+      assert parked.parked_swing
 
       {:noreply, dead} =
         PlayerSession.handle_cast({:unit, {:apply_damage, 100_000, {:mob, 1}}}, parked)
 
-      assert dead.game_state.action_state == :dead
       assert eventually(fn -> System.monotonic_time(:millisecond) - dead.canlog_at > 10_000 end)
+      down = {:DOWN, dead.connection_monitor_ref, :process, self(), :normal}
+      assert {:noreply, leaving} = PlayerSession.handle_info(down, dead)
+      assert {:noreply, read_late} = PlayerSession.handle_info(timer, leaving)
 
-      assert {:noreply, waiting} =
-               PlayerSession.handle_info({:DOWN, ref, :process, self(), :normal}, dead)
-
-      land_player_block(holder)
-      assert_received {:combat, {:swing_resume, _}} = resume
-      assert {:stop, :normal, %{parked_swing: nil}} = PlayerSession.handle_info(resume, waiting)
-      assert_received {:"$gen_cast", {:unit, {:apply_damage, 3, _, _}}}
+      assert {:stop, :normal, _state} = resume(holder, read_late)
+      assert_receive {:plain, {:"$gen_cast", {:unit, {:apply_damage, _, _, _}}}}, 1_000
     end
 
     test "connection loss while the first swing is parked lingers through its tail" do
+      stub(AttackSpeed, :amotion_from_stats, fn _stats -> 2 end)
       holder = register_dual_wielder(@holder, 151, self())
       state = register_dual_wielder(@holder + 1, 150, self())
       ref = make_ref()
       state = %{state | connection_monitor_ref: ref, canlog_at: nil}
       stub(SessionManager, :set_user_online, fn _, :zone_server, _, _ -> :ok end)
       {:noreply, parked} = CombatActionHandler.handle_attack_request(state, @holder, 0)
+      launched = System.monotonic_time(:millisecond)
 
       assert {:noreply, lingering} =
                PlayerSession.handle_info({:DOWN, ref, :process, self(), :normal}, parked)
 
       assert is_reference(lingering.lingering)
+      assert eventually(fn -> System.monotonic_time(:millisecond) > launched + 2 end)
       land_player_block(holder)
       assert_received {:combat, {:swing_resume, _}} = resume
 
@@ -688,6 +781,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
 
     test "two dual wielders can process each other's block while both swings are parked" do
       owner = self()
+      stub(AttackSpeed, :amotion_from_stats, fn _stats -> 2 end)
 
       tasks =
         for {id, x, target} <- [{@holder, 150, @holder + 1}, {@holder + 1, 151, @holder}] do
@@ -696,11 +790,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
             send(owner, {:ready, self()})
             assert_receive :attack, 2_000
             {:noreply, state} = CombatActionHandler.handle_attack_request(state, target, 0)
+            launched = System.monotonic_time(:millisecond)
             send(owner, {:parked, state.parked_swing.token})
             assert_receive :settle, 2_000
             assert_receive {:"$gen_cast", {:combat, {:cicada_block, _}} = block}, 2_000
             {:noreply, state} = PlayerSession.handle_cast(block, state)
             assert_receive {:combat, {:swing_resume, _}} = resume, 2_000
+            assert eventually(fn -> System.monotonic_time(:millisecond) > launched + 2 end)
             {:noreply, state} = PlayerSession.handle_info(resume, state)
             assert_receive {:"$gen_cast", {:unit, {:apply_damage, 3, _, _}}}, 2_000
             assert is_nil(state.parked_swing)
@@ -714,6 +810,66 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
       for task <- tasks, do: send(task.pid, :settle)
       Enum.each(tasks, &Task.await/1)
     end
+  end
+
+  # A dual wielder whose swing a Cicada holder parked, killed while it waits
+  # and past its logout window, with the monotonic ms right after the swing.
+  defp dead_parked_attacker do
+    holder = register_dual_wielder(@holder, 151, self())
+    state = register_dual_wielder(@holder + 1, 150, self())
+    state = %{state | connection_monitor_ref: make_ref()}
+    stub(CharacterPersistence, :update_character, fn _, _, _ -> :ok end)
+    {:noreply, parked} = CombatActionHandler.handle_attack_request(state, @holder, 0)
+    launched = System.monotonic_time(:millisecond)
+
+    {:noreply, dead} =
+      PlayerSession.handle_cast({:unit, {:apply_damage, 100_000, {:mob, 1}}}, parked)
+
+    assert dead.game_state.action_state == :dead
+    assert eventually(fn -> System.monotonic_time(:millisecond) - dead.canlog_at > 10_000 end)
+    {holder, dead, launched}
+  end
+
+  defp resume(holder, waiting) do
+    land_player_block(holder)
+    assert_received {:combat, {:swing_resume, _}} = resume
+    PlayerSession.handle_info(resume, waiting)
+  end
+
+  # A stand-in session process that hands every message to the test, tagged.
+  defp forwarder(tag) do
+    test = self()
+
+    spawn_link(fn ->
+      Stream.repeatedly(fn -> receive do: (message -> send(test, {tag, message})) end)
+      |> Stream.run()
+    end)
+  end
+
+  # A dual wielder (1 s motion, 10 ms attack delay) whose swing at one Cicada
+  # holder is parked with an attack request at a second holder queued behind
+  # it, which parks in turn when replayed; with the monotonic ms after the swing.
+  defp reparking_attacker do
+    stub(AttackSpeed, :amotion_from_stats, fn _stats -> 1_000 end)
+    stub(AttackSpeed, :calculate_delay_from_stats, fn _stats -> 10 end)
+    stub(CharacterPersistence, :update_character, fn _, _, _ -> :ok end)
+    holder = register_dual_wielder(@holder, 151, self())
+    second = register_dual_wielder(@holder + 2, 149, forwarder(:second))
+    state = register_dual_wielder(@holder + 1, 150, self())
+    state = %{state | connection_monitor_ref: make_ref()}
+    {:noreply, parked} = CombatActionHandler.handle_attack_request(state, @holder, 0)
+    launched = System.monotonic_time(:millisecond)
+
+    request = {:message, %ActionRequest{action: 0, target_id: @holder + 2}}
+    {:noreply, parked} = PlayerSession.handle_info(request, parked)
+    {holder, second, parked, launched}
+  end
+
+  defp resume_second(second, waiting) do
+    assert_receive {:second, {:"$gen_cast", {:combat, {:cicada_block, _}} = block}}, 1_000
+    {:noreply, _second} = PlayerSession.handle_cast(block, second)
+    assert_receive {:combat, {:swing_resume, _}} = resume, 1_000
+    PlayerSession.handle_info(resume, waiting)
   end
 
   defp register_dual_wielder(id, x, pid) do

@@ -295,6 +295,41 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SwingImpactTest do
     assert :discard = SwingImpact.resolve(impact, source)
   end
 
+  test "a queued hit lands before an owner input of the same millisecond" do
+    source = build(:player_state, x: 100, y: 100)
+    target = build(:mob_state, instance_id: 9105, x: 101, y: 100, map_name: source.map_name)
+    {:ok, impact} = register_impact(source, target, self())
+    :ok = UnitRegistry.register_unit(:player, source.character_id, PlayerState, source, self())
+    source = %{source | pending_swing_impacts: MapSet.new([impact.token])}
+    now = System.monotonic_time(:millisecond)
+    token = make_ref()
+
+    landing =
+      {:land_at, now, impact,
+       fn player, _target ->
+         send(self(), :landed)
+         player
+       end}
+
+    stop = fn state ->
+      send(self(), :stopped)
+      {:stop, :normal, state}
+    end
+
+    parked = %{
+      token: token,
+      monitor: make_ref(),
+      finish: &{:noreply, &1},
+      inputs: [{now, landing}, {now, stop}]
+    }
+
+    state = build(:session_state, game_state: source, parked_swing: parked)
+
+    assert {:stop, :normal, _state} = CombatActionHandler.resume_swing(state, token)
+    assert_received :landed
+    assert_received :stopped
+  end
+
   defp register_impact(source, target, pid) do
     :ok = UnitRegistry.register_unit(:mob, target.instance_id, MobState, target, pid)
     :ok = SpatialIndex.add_unit(:mob, target.instance_id, target.x, target.y, target.map_name)

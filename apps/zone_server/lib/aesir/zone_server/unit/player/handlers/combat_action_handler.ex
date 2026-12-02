@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.AttackPositioning
   alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
+  alias Aesir.ZoneServer.Mmo.Combat.AutoAttack
   alias Aesir.ZoneServer.Mmo.Combat.SwingImpact
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
@@ -485,9 +486,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
 
   defp finish_parked_attack(current, continue, target_id, weapon_type, swing_time) do
     case continue.(current.game_state) do
-      {{:land_at, _, _, _} = impact, updated} ->
-        player = schedule_impact(updated, impact)
-        handle_successful_attack(current, target_id, player, weapon_type, nil, swing_time)
+      {{:land_at, _, _, _} = landing, updated} ->
+        player = track_impact(updated, landing)
+
+        result =
+          handle_successful_attack(current, target_id, player, weapon_type, nil, swing_time)
+
+        {:landing, landing, result}
 
       {:ok, updated} ->
         handle_successful_attack(current, target_id, updated, weapon_type, nil, swing_time)
@@ -501,10 +506,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
     end
   end
 
-  defp schedule_impact(player, {:land_at, at, impact, land}) do
-    Process.send_after(self(), {:combat, {:land_swing, impact, land}}, at, abs: true)
-    %{player | pending_swing_impacts: MapSet.put(player.pending_swing_impacts, impact.token)}
+  defp schedule_impact(player, landing) do
+    send_landing(landing)
+    track_impact(player, landing)
   end
+
+  defp send_landing({:land_at, at, _impact, _land} = landing),
+    do: Process.send_after(self(), {:combat, {:land_swing, landing}}, at, abs: true)
+
+  defp track_impact(player, {:land_at, _at, impact, _land}),
+    do: %{player | pending_swing_impacts: MapSet.put(player.pending_swing_impacts, impact.token)}
 
   @doc "Settles a launched swing only if its original target is still eligible."
   @spec land_swing(SessionState.t(), SwingImpact.t(), (PlayerState.t(), struct() ->
@@ -544,31 +555,77 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
     {:noreply, %{state | parked_swing: parked}}
   end
 
-  @doc "Queues an owner action for replay in arrival order, without re-sending it to the mailbox."
+  @doc """
+  Queues an owner action, stamped with its arrival time, for replay in arrival
+  order without re-sending it to the mailbox.
+  """
   @spec defer_input(SessionState.t(), (SessionState.t() -> tuple())) ::
           {:noreply, SessionState.t()}
-  def defer_input(state, input),
-    do: {:noreply, update_in(state.parked_swing.inputs, &[input | &1])}
+  def defer_input(state, input) do
+    arrived_at = System.monotonic_time(:millisecond)
+    {:noreply, update_in(state.parked_swing.inputs, &[{arrived_at, input} | &1])}
+  end
 
-  @doc "Resumes the matching hand; queued inputs run only after the last block and the swing tail."
+  @doc """
+  Queues a hit whose landing timer fired while a swing is parked, at its own
+  landing time rather than when the session read the timer.
+  """
+  @spec defer_landing(SessionState.t(), AutoAttack.landing()) :: {:noreply, SessionState.t()}
+  def defer_landing(state, {:land_at, at, _impact, _land} = landing),
+    do: {:noreply, update_in(state.parked_swing.inputs, &[{at, landing} | &1])}
+
+  @doc """
+  Resumes the matching hand; queued inputs run only after the last block and the
+  swing tail, in arrival order. A resumed hit takes its place among them by its
+  landing time, as do hits carried over from an earlier park or whose timer
+  fired while parked: it lands before the first input that arrived once it was
+  due, and after them all it lands at once if due, else on its timer. An input
+  that ends the session first drops it, as the player had left. An input that
+  parks a new swing carries the rest, the hit included, over to that swing.
+  """
   @spec resume_swing(SessionState.t(), reference()) :: tuple()
   def resume_swing(%{parked_swing: %{token: token} = parked} = state, token) do
     Process.demonitor(parked.monitor, [:flush])
+    queued = parked.inputs |> Enum.reverse() |> Enum.sort_by(&queue_order/1)
 
     case parked.finish.(%{state | parked_swing: nil}) do
       {:await, holder, next_token, finish} ->
         parked = %{parked | monitor: Process.monitor(holder), token: next_token, finish: finish}
         {:noreply, %{state | parked_swing: parked}}
 
+      {:landing, {:land_at, at, _impact, _land} = landing, result} ->
+        {before, later} = Enum.split_while(queued, fn {arrived_at, _} -> arrived_at < at end)
+        replay(before ++ [{at, landing} | later], result)
+
       result ->
-        replay_inputs(Enum.reverse(parked.inputs), result)
+        replay(queued, result)
     end
   end
 
   def resume_swing(state, _stale), do: {:noreply, state}
 
-  defp replay_inputs([input | rest], {:noreply, state}), do: replay_inputs(rest, input.(state))
-  defp replay_inputs(_remaining, result), do: result
+  # Queued work runs by time; a hit lands before an owner input of the same
+  # millisecond, and owner inputs keep their arrival order.
+  defp queue_order({stamp, {:land_at, _at, _impact, _land}}), do: {stamp, 0}
+  defp queue_order({stamp, _input}), do: {stamp, 1}
+
+  defp replay([_ | _] = rest, {:noreply, %SessionState{parked_swing: %{} = parked} = state}),
+    do:
+      {:noreply, %{state | parked_swing: %{parked | inputs: parked.inputs ++ Enum.reverse(rest)}}}
+
+  defp replay([{_at, entry} | rest], {:noreply, state}), do: replay(rest, run_entry(entry, state))
+  defp replay(_rest, result), do: result
+
+  defp run_entry({:land_at, at, impact, land} = landing, state) do
+    if at <= System.monotonic_time(:millisecond) do
+      land_swing(state, impact, land)
+    else
+      send_landing(landing)
+      {:noreply, state}
+    end
+  end
+
+  defp run_entry(input, state), do: input.(state)
 
   # A target status caught this swing before Trifecta and damage: no damage, no
   # combo, no ammo consumed. The attacker's normal cadence continues, and the

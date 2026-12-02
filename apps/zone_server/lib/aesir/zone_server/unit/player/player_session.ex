@@ -903,6 +903,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
+  def handle_info({:combat, {:land_swing, landing}}, %{parked_swing: parked} = state)
+      when not is_nil(parked),
+      do: CombatActionHandler.defer_landing(state, landing)
+
   def handle_info({kind, event} = input, %{parked_swing: parked} = state)
       when not is_nil(parked) and
              (kind in [:message, :attack_intent, :taekwon_combo_timeout] or
@@ -910,13 +914,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
                 {kind, elem(event, 0)} in [
                   {:movement, :delayed_walk},
                   {:combat, :auto_attack},
-                  {:combat, :land_swing},
                   {:skill, :step_action}
                 ]) do
     CombatActionHandler.defer_input(state, &handle_info(input, &1))
   end
 
-  def handle_info({:combat, {:land_swing, impact, land}}, state),
+  def handle_info({:combat, {:land_swing, {:land_at, _at, impact, land}}}, state),
     do: CombatActionHandler.land_swing(state, impact, land)
 
   def handle_info({:combat, {:swing_resume, token}}, state),
