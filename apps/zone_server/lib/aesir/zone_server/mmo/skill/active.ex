@@ -175,13 +175,16 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Active do
               :ok | {:error, term()}
 
   @doc """
-  Optional deferred effect, run later inside the caster's session process.
+  Optional deferred effect, run later inside a unit's own session process.
 
   A skill schedules it with `Skill.defer/3`, which posts the effect back to the
-  caster's session; the session then invokes this callback with the scheduled
-  `payload` and the caster's live state. Its return value is discarded by the
-  session (like today's fire-and-forget delayed impacts) - it exists for the
-  skill's own tests and for symmetry with `cast/4`.
+  caster's session, hands it to another unit's session with `Skill.notify/3`,
+  or attaches it to a monster's push with `Knockback.request_blow/5`'s
+  `:then`, which the monster's session runs right after settling the push. The
+  session invokes this callback with the payload and its own live state. Its
+  return value is discarded by the session (like today's fire-and-forget
+  delayed impacts) - it exists for the skill's own tests and for symmetry with
+  `cast/4`.
   """
   @callback deferred(payload :: term(), caster :: caster()) :: :ok | {:error, atom()}
 

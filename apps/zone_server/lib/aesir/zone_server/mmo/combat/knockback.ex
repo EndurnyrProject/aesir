@@ -101,9 +101,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   after the other, each from the previous landing. The request carries the
   map and `deferred_epoch` the unit had when it was made: the session drops it
   once the unit warped, teleported within the map or died since.
+  `opts[:stamp]` names that `{map_name, deferred_epoch}` when the caller
+  already selected the unit from a state it read.
+
+  `opts[:then]`, a `{module, payload}` whose `module` implements
+  `deferred/2`, is the rest of the step the push belongs to: a monster's
+  session runs `module.deferred(payload, unit_state)` on the state the push
+  settled into, landed or resisted, in the same callback, so no other action
+  of the monster comes between them. A dropped request runs nothing.
 
   Any other unit type (a homunculus) is pushed with `knockback/6` from its
-  indexed cell.
+  indexed cell. `:stamp` applies to players and monsters, `:then` to monsters
+  only.
   """
   @spec request_blow(
           atom(),
@@ -115,12 +124,29 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   def request_blow(unit_type, unit_id, from, distance, opts) when unit_type in [:player, :mob] do
     with {:ok, {_module, %{map_name: map_name, deferred_epoch: epoch}, pid}} <-
            displacement_owner(unit_type, unit_id) do
-      GenServer.cast(pid, {:movement, {:blow, {map_name, epoch}, from, distance, opts}})
+      {stamp, opts} = Keyword.pop(opts, :stamp, {map_name, epoch})
+      GenServer.cast(pid, {:movement, {:blow, stamp, from, distance, opts}})
     end
   end
 
   def request_blow(unit_type, unit_id, {from_x, from_y}, distance, opts),
     do: knockback(unit_type, unit_id, from_x, from_y, distance, opts)
+
+  @doc """
+  Runs a `request_blow/5` push's `:then` step on `unit_state`, the state the
+  monster's own session settled the push into.
+  """
+  @spec after_blow(keyword(), struct()) :: :ok
+  def after_blow(opts, unit_state) do
+    case Keyword.get(opts, :then) do
+      {module, payload} ->
+        _ = module.deferred(payload, unit_state)
+        :ok
+
+      nil ->
+        :ok
+    end
+  end
 
   @doc """
   The cell a unit's own session lands it on for a `request_blow/5` push from
@@ -144,6 +170,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
       blow_path(map_name, x, y, dx, dy, distance)
     end
   end
+
+  @doc """
+  Whether the unit resists a `request_blow/5` push outright (`blow_landing/7`'s
+  immunity), unlike a knockable unit a wall keeps in place, which a push
+  still stops.
+  """
+  @spec blow_resisted?({:player | :mob, integer()}, module(), struct(), keyword()) :: boolean()
+  def blow_resisted?(unit, module, state, opts),
+    do: blown_immune?(unit, state.map_name, module, state, opts)
 
   @doc """
   Whether `ref` resists an offensive forced stop, which halts a unit where it

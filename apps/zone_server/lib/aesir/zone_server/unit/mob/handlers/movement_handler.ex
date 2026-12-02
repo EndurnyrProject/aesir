@@ -332,9 +332,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
 
   @doc """
   Resolves a push asked for with `Knockback.request_blow/5` from the cell the
-  mob stands on now and commits it as a knockback. A request made on another
+  mob stands on now and commits it as a knockback, then runs the request's
+  `:then` step on the settled state. A request made on another
   map or before the mob's last teleport or death (its `deferred_epoch`), or
-  one the mob resists, leaves it where it is.
+  one the mob resists, leaves it where it is. A walking mob a wall keeps in
+  place still stops; one that resists the push walks on.
   """
   @spec handle_blow(
           {String.t(), non_neg_integer()},
@@ -353,10 +355,22 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
     %MobState{instance_id: id, x: x, y: y} = state
     position = {x, y, map_name}
 
-    case CombatKnockback.blow_landing({:mob, id}, MobState, state, position, from, distance, opts) do
-      {^x, ^y} -> {:noreply, state}
-      {dst_x, dst_y} -> handle_knockback(x, y, map_name, dst_x, dst_y, state)
-    end
+    {:noreply, settled} =
+      case CombatKnockback.blow_landing(
+             {:mob, id},
+             MobState,
+             state,
+             position,
+             from,
+             distance,
+             opts
+           ) do
+        {^x, ^y} -> {:noreply, stop_unpushed(state, distance, opts)}
+        {dst_x, dst_y} -> handle_knockback(x, y, map_name, dst_x, dst_y, state)
+      end
+
+    CombatKnockback.after_blow(opts, settled)
+    {:noreply, settled}
   end
 
   def handle_blow(_stamp, _from, _distance, _opts, %MobState{} = state), do: {:noreply, state}
@@ -651,6 +665,17 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
     Movement.set_position(:mob, stopped_state.instance_id, stopped_state, state.map_name)
     stopped_state
   end
+
+  # A push of at least one cell that a wall keeps a knockable walking mob from
+  # moving still ends its walk; a resisted push does not.
+  defp stop_unpushed(%MobState{movement_state: :moving} = state, distance, opts)
+       when distance > 0 do
+    if CombatKnockback.blow_resisted?({:mob, state.instance_id}, MobState, state, opts),
+      do: state,
+      else: stop_walk(state)
+  end
+
+  defp stop_unpushed(state, _distance, _opts), do: state
 
   # A path for the walk's current mode: straight for an easy walk, else around
   # obstacles.
