@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
   alias Aesir.Net.CardComposeRequest
   alias Aesir.Net.CartMountRequest
   alias Aesir.Net.ChatSend
+  alias Aesir.Net.DoridoriRequest
   alias Aesir.Net.EmoteRequest
   alias Aesir.Net.EquipItem
   alias Aesir.Net.GmCommand
@@ -114,6 +115,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.MountHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.NameHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.NavigationHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandler
@@ -212,6 +214,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
   def handle_message(%RankingRequest{} = request, state) do
     FameHandler.handle_request(request, state)
   end
+
+  def handle_message(%DoridoriRequest{}, state), do: NaturalHealHandler.handle_doridori(state)
 
   def handle_message(%HomunculusRequest{} = request, state) do
     HomunculusCommandHandler.request(request, state)

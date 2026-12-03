@@ -40,6 +40,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning, as: Running
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Earthscroll
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Network.MessageRouter
@@ -971,12 +972,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   end
 
   defp consume_pending_item(
-         %{pending_item_skill: %{item_index: index, item_nameid: nameid}} = state,
+         %{pending_item_skill: %{item_index: index, item_nameid: nameid, skill_id: skill_id}} =
+           state,
          caster
        ) do
     case PlayerState.get_by_index(caster.inventory, index) do
-      %{nameid: ^nameid, amount: amount} when amount > 0 ->
-        claim_item(state, caster, index, nameid)
+      %{nameid: ^nameid, amount: amount} = item when amount > 0 ->
+        claim_item(state, caster, index, item, skill_id)
 
       _missing ->
         {:error, :missing_item}
@@ -987,10 +989,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   # branch fails it silently.
   defp consume_pending_item(_state, _caster), do: {:error, :missing_item}
 
-  # A no-consume item is claimed for the cast and stays in the inventory (the
-  # reference's DELAYCONSUME_NOCONSUME); every other claimed item is removed.
-  defp claim_item(state, caster, index, nameid) do
-    if no_consume_item?(nameid) do
+  # The claimed item stays in the inventory when a held Earth Scroll spares an
+  # Earth Spike scroll (its roll comes first), when it is a no-consume item (the
+  # reference's DELAYCONSUME_NOCONSUME), or when it is a rental, which only its
+  # expiry removes; every other claimed item is removed.
+  defp claim_item(state, caster, index, item, skill_id) do
+    if Earthscroll.spares_item?(caster.character_id, skill_id) or
+         no_consume_item?(item.nameid) or not is_nil(Map.get(item, :expire_time)) do
       {:ok, caster}
     else
       with {:ok, inventory, _change} <-

@@ -903,7 +903,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
     state = PetHungerHandler.owner_died(state)
     state = HomunculusCommandHandler.owner_died(state)
-    state = Map.put(state, :regen_timing, Timing.initial())
+    state = Map.put(state, :regen_timing, Timing.after_death(state.regen_timing))
     {:noreply, SkillMenuHandler.clear(state)}
   end
 

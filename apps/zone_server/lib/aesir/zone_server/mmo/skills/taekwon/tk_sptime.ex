@@ -15,7 +15,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkSptime do
     damage_kind: :none,
     damage_type: :damage,
     splash_radius: 1,
-    duration: List.duplicate(1_800_000, 10)
+    duration: List.duplicate(1_800_000, 10),
+    status: :sc_earthscroll
 
   alias Aesir.ZoneServer.Mmo.Skill.Passive
 

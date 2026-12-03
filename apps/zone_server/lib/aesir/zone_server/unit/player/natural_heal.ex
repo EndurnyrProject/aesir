@@ -23,7 +23,9 @@ defmodule Aesir.ZoneServer.Unit.Player.NaturalHeal do
     least one interval old, and restarts its interval whenever it is off.
   - **Skill HP/SP** (HP Recovery, SP Recovery): flat amounts every 10 000 ms of
     accumulated time, the HP accumulator scaled by the skill tick rate. They
-    pause (keeping their progress) while walking or at full HP/SP.
+    pause (keeping their progress) while walking or at full HP/SP. An armed
+    `/doridori` (`Timing.doridori`) is spent on the next skill SP interval,
+    which heals twice its amount (nothing doubled is still nothing).
   - **Sitting skill HP/SP** (Spiritual Cadence, and Peaceful Break and Happy
     Break while the player holds the TaeKwon rest): flat amounts every 10 000 ms
     of accumulated sitting time, half as fast while overweight. They run before
@@ -111,8 +113,9 @@ defmodule Aesir.ZoneServer.Unit.Player.NaturalHeal do
   defmodule Timing do
     @moduledoc """
     Per-session regeneration timing: the session clock, the clock of the last
-    natural HP and SP heal (`nil` before the first, which makes it due), and the
-    millisecond accumulators of the skill and sitting skill channels.
+    natural HP and SP heal (`nil` before the first, which makes it due), the
+    millisecond accumulators of the skill and sitting skill channels, and
+    whether a `/doridori` is armed for the next skill SP interval.
     """
     use TypedStruct
 
@@ -124,11 +127,16 @@ defmodule Aesir.ZoneServer.Unit.Player.NaturalHeal do
       field :skill_sp_acc, non_neg_integer(), default: 0
       field :sitting_hp_acc, non_neg_integer(), default: 0
       field :sitting_sp_acc, non_neg_integer(), default: 0
+      field :doridori, boolean(), default: false
     end
 
     @doc "Timing at session start and after death: every natural heal due, no progress."
     @spec initial() :: t()
     def initial, do: %__MODULE__{}
+
+    @doc "Timing after death: as `initial/0`, keeping an armed `/doridori`."
+    @spec after_death(t()) :: t()
+    def after_death(%__MODULE__{doridori: doridori}), do: %__MODULE__{doridori: doridori}
   end
 
   @typedoc """
@@ -256,7 +264,7 @@ defmodule Aesir.ZoneServer.Unit.Player.NaturalHeal do
     key = sitting_acc(resource)
     acc = Map.fetch!(run.timing, key) + gained
 
-    {value, acc, full?} = heal_loop(Map.fetch!(run, resource), acc, amount, max)
+    {value, acc, full?, _doridori} = heal_loop(Map.fetch!(run, resource), acc, amount, max, false)
     flags = if full?, do: Map.put(run.flags, skill_flag(resource), false), else: run.flags
 
     %{run | timing: Map.put(run.timing, key, acc), flags: flags}
@@ -324,11 +332,14 @@ defmodule Aesir.ZoneServer.Unit.Player.NaturalHeal do
       key = skill_acc(resource)
       acc = Map.fetch!(run.timing, key) + skill_gain(resource, plan, elapsed)
       amount = skill_amount(resource, plan)
+      doridori = resource == :sp and run.timing.doridori
 
-      {value, acc, _full?} =
-        heal_loop(Map.fetch!(run, resource), acc, amount, max_of(resource, vitals))
+      {value, acc, _full?, doridori} =
+        heal_loop(Map.fetch!(run, resource), acc, amount, max_of(resource, vitals), doridori)
 
-      %{run | timing: Map.put(run.timing, key, acc)} |> Map.put(resource, value)
+      timing = Map.put(run.timing, key, acc)
+      timing = if resource == :sp, do: %{timing | doridori: doridori}, else: timing
+      Map.put(%{run | timing: timing}, resource, value)
     else
       run
     end
@@ -338,17 +349,19 @@ defmodule Aesir.ZoneServer.Unit.Player.NaturalHeal do
   defp skill_gain(:sp, _plan, elapsed), do: elapsed
 
   # Heals `amount` per whole skill interval in `acc`, stopping (with the rest
-  # of `acc` kept) as soon as a heal does not fit in full.
-  defp heal_loop(value, acc, amount, max) when acc >= @skill_interval do
+  # of `acc` kept) as soon as a heal does not fit in full. An armed `doridori`
+  # doubles the first interval's heal and is spent there.
+  defp heal_loop(value, acc, amount, max, doridori) when acc >= @skill_interval do
     acc = acc - @skill_interval
-    healed = min(amount, max(max - value, 0))
+    heal = if doridori, do: amount * 2, else: amount
+    healed = min(heal, max(max - value, 0))
 
-    if healed < amount,
-      do: {value + healed, acc, true},
-      else: heal_loop(value + healed, acc, amount, max)
+    if healed < heal,
+      do: {value + healed, acc, true, false},
+      else: heal_loop(value + healed, acc, amount, max, false)
   end
 
-  defp heal_loop(value, acc, _amount, _max), do: {value, acc, false}
+  defp heal_loop(value, acc, _amount, _max, doridori), do: {value, acc, false, doridori}
 
   defp natural_amount(:hp, plan), do: plan.hp
   defp natural_amount(:sp, plan), do: plan.sp

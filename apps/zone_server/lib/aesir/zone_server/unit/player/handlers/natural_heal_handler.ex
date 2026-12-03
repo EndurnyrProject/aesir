@@ -20,11 +20,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandler do
   The `:zone_server, :natural_regen` application flag (default `true`) turns
   natural regeneration off (the equipment tick still runs); integration tests use
   it to keep HP and SP still.
+
+  ## /doridori
+
+  A `DoridoriRequest` arms the one-use bonus (`Timing.doridori`) unless one is
+  already armed: always for a Super Novice (any of its versions), only while
+  holding the TaeKwon rest for a TaeKwon, Star Gladiator or Soul Linker (baby
+  versions included), never for anyone else. The tick that spends it on a skill
+  SP interval starts Earth Scroll at the player's Happy Break level, when it
+  knows Happy Break, before the heal lands.
   """
 
   alias Aesir.Commons.StatusParams
   alias Aesir.ZoneServer.CharacterPersistence
+  alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Passives
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Concealment
@@ -32,9 +44,37 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipRegenHandler
   alias Aesir.ZoneServer.Unit.Player.NaturalHeal
   alias Aesir.ZoneServer.Unit.Player.NaturalHeal.Inputs
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.StateCommit
+  alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.Player.StatusSync
+
+  @happy_break 423
+  @resting_classes Enum.map([:taekwon, :star_gladiator, :soul_linker], &JobMapid.from_job/1)
+  @super_novice JobMapid.from_job(:super_novice)
+
+  @doc """
+  Arms the `/doridori` bonus for the player's next skill SP recovery when its
+  class and rest allow it and none is armed yet.
+  """
+  @spec handle_doridori(SessionState.t()) :: {:noreply, SessionState.t()}
+  def handle_doridori(%SessionState{regen_timing: %{doridori: true}} = state),
+    do: {:noreply, state}
+
+  def handle_doridori(%SessionState{game_state: player, regen_timing: timing} = state) do
+    if doridori_allowed?(player),
+      do: {:noreply, %{state | regen_timing: %{timing | doridori: true}}},
+      else: {:noreply, state}
+  end
+
+  defp doridori_allowed?(%PlayerState{stats: %{progression: %{job_id: job_id}}} = player) do
+    case :erlang.band(JobMapid.from_job(job_id), 0xFFF) do
+      class when class in @resting_classes -> PlayerState.taekwon_rest?(player)
+      @super_novice -> true
+      _other -> false
+    end
+  end
 
   @doc """
   Runs one natural-heal tick of `elapsed_ms` for the player session.
@@ -80,8 +120,24 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandler do
       |> NaturalHeal.plan()
       |> NaturalHeal.tick(state.regen_timing, elapsed_ms, vitals)
 
+    spent? = state.regen_timing.doridori and not timing.doridori
     state = %{state | regen_timing: timing, castle_regen_map: castle_regen_map}
+    if spent?, do: start_earth_scroll(game_state)
     {:noreply, apply_regen(state, hp_delta, sp_delta)}
+  end
+
+  defp start_earth_scroll(%PlayerState{character_id: id, stats: stats}) do
+    case PlayerStats.skill_level(stats, @happy_break) do
+      0 ->
+        :ok
+
+      level ->
+        {:ok, happy_break} = Catalog.by_id(@happy_break)
+        duration = Enum.at(happy_break.duration, level - 1)
+        params = [val1: level, caster_id: id, duration: duration]
+        _started = StatusInterpreter.apply_status(:player, id, :sc_earthscroll, params)
+        :ok
+    end
   end
 
   # The castle bonus holds only on the map that granted it; any other map drops it.
