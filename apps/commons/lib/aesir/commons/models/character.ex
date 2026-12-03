@@ -73,6 +73,8 @@ defmodule Aesir.Commons.Models.Character do
           child: integer(),
           fame: integer(),
           fame_order: integer(),
+          taekwon_mission_mob_id: integer(),
+          taekwon_mission_count: integer(),
           rename: integer(),
           delete_date: NaiveDateTime.t() | nil,
           moves: integer(),
@@ -162,6 +164,8 @@ defmodule Aesir.Commons.Models.Character do
     field :child, :integer, default: 0
     field :fame, :integer, default: 0
     field :fame_order, :integer, default: 0
+    field :taekwon_mission_mob_id, :integer, default: 0
+    field :taekwon_mission_count, :integer, default: 0
     field :rename, :integer, default: 0
     field :delete_date, :naive_datetime
     field :moves, :integer, default: 0
@@ -249,6 +253,8 @@ defmodule Aesir.Commons.Models.Character do
       :mother,
       :child,
       :fame,
+      :taekwon_mission_mob_id,
+      :taekwon_mission_count,
       :rename,
       :delete_date,
       :moves,

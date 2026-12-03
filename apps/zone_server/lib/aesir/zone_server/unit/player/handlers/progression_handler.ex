@@ -9,7 +9,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   rAthena's `pc_jobchange` cleanup (drop out-of-tree skills without refunding,
   reset job level, close vending, unequip what the new job cannot wear, end
   statuses tied to dropped skills) and updates the class sprite for the player and
-  nearby observers. A change (or `reset_skills/1` refund) that would drop
+  nearby observers. Its points settle in the reference's order: a base level
+  above the new job's cap drops to it through a stat reset; entering or leaving
+  a transcendent class adds or takes back 52 status points, and entering or
+  leaving a trait job adds 7 trait points or empties them; when too few points
+  are left to take back, the stats are reset instead (which also ends a held
+  TaeKwon Mission). A change (or `reset_skills/1` refund) that would drop
   `MC_PUSHCART` while a cart is mounted is rejected with `{:error, :cart_active}`
   before any mutation, so the player unloads and removes the cart first. A job
   change into one half of a sex-paired job (Bard/Dancer, Clown/Gypsy, and so on)
@@ -38,6 +43,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Learned
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonMission
   alias Aesir.ZoneServer.Mmo.Skills.Hunter.HtFalcon
   alias Aesir.ZoneServer.Mmo.Skills.Knight.KnRiding
   alias Aesir.ZoneServer.Mmo.Skills.Merchant.McPushcart
@@ -60,7 +66,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Player.StatusSync
-  alias Aesir.ZoneServer.Unit.Stats, as: UnitStats
 
   # Extra status points every transcendent character holds on top of the
   # level table (100 at level 1 is the table's 48 plus this bonus).
@@ -260,6 +265,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   the character holds a transcendent job; trait stats (POW..CRT) drop to `0` and
   `trait_point` is restored to `StatPoint.trait_points_at(base_level)` plus the
   flat `+7` trait-job grant when the character currently holds a trait job.
+  A base level above the job's cap drops to it first. A held TaeKwon Mission
+  ends, and its stored target is cleared (`TaekwonMission.clear/1`).
   Recomputes stats, clamps vitals (a lower VIT/INT can drop max HP/SP below the
   current value), then syncs and persists all twelve stat columns and both pools
   through the shared `commit/4` path.
@@ -267,37 +274,26 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   @spec reset_stats(map()) :: {:ok, map()}
   def reset_stats(%{game_state: game_state} = state) do
     progression = game_state.stats.progression
-    base_level = progression.base_level
-    job_id = progression.job_id
+    {:ok, job} = job_for(progression)
 
-    new_progression = %{
-      progression
-      | status_point: StatPoint.points_at(base_level) + transcendent_reset_bonus(job_id),
-        trait_point: StatPoint.trait_points_at(base_level) + trait_reset_bonus(job_id)
-    }
+    {new_progression, base_stats} =
+      reset_state(progression, game_state.stats.base_stats, job.max_base_level)
 
-    base_stats = %{
-      game_state.stats.base_stats
-      | str: 1,
-        agi: 1,
-        vit: 1,
-        int: 1,
-        dex: 1,
-        luk: 1,
-        pow: 0,
-        sta: 0,
-        wis: 0,
-        spl: 0,
-        con: 0,
-        crt: 0
-    }
+    {mission, mission_persist} = TaekwonMission.clear(game_state.taekwon_mission)
 
     stats =
       %{game_state.stats | progression: new_progression, base_stats: base_stats}
       |> Calculator.calculate_stats(game_state.character_id)
       |> clamp_vitals()
 
-    {:noreply, new_state} = commit(state, %{game_state | stats: stats}, new_progression)
+    {:noreply, new_state} =
+      commit(
+        state,
+        %{game_state | stats: stats, taekwon_mission: mission},
+        new_progression,
+        mission_persist
+      )
+
     {:ok, new_state}
   end
 
@@ -545,12 +541,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
       | job_id: job_id,
         learned_skills: kept_skills,
         job_level: 1,
-        job_exp: 0,
-        status_point: adjust_transcendent_point(progression.status_point, old_job_id, job_id),
-        trait_point: adjust_trait_point(progression.trait_point, old_job_id, job_id)
+        job_exp: 0
     }
 
-    base_stats = adjust_trait_base_stats(game_state.stats.base_stats, old_job_id, job_id)
+    {:ok, job} = job_for(new_progression)
+
+    {new_progression, base_stats, reset?} =
+      settle_job_change_points(
+        new_progression,
+        game_state.stats.base_stats,
+        old_job_id,
+        job.max_base_level
+      )
+
+    {mission, mission_persist} =
+      if reset?,
+        do: TaekwonMission.clear(game_state.taekwon_mission),
+        else: {game_state.taekwon_mission, []}
 
     stats =
       Calculator.calculate_stats(
@@ -558,10 +565,67 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
         game_state.character_id
       )
 
-    %{dismissed_state | game_state: %{game_state | stats: stats}}
+    game_state = %{game_state | stats: stats, taekwon_mission: mission}
+
+    %{dismissed_state | game_state: game_state}
     |> cleanup_dropped_skills(dropped_ids)
     |> enforce_weapon_requirements()
-    |> finish_job_change(job_id, previous_game_state)
+    |> finish_job_change(job_id, previous_game_state, mission_persist)
+  end
+
+  # The job change's point settlement, in the reference's order: a base level
+  # above the new job's cap drops to it, with no base experience, through a
+  # stat reset; then the transcendent and trait pools settle. Returns whether
+  # a stat reset ran.
+  defp settle_job_change_points(progression, base_stats, old_job_id, max_level) do
+    new_job_id = progression.job_id
+
+    settled =
+      if progression.base_level > max_level do
+        capped = %{progression | base_level: max_level, base_exp: 0}
+        {progression, base_stats} = reset_state(capped, base_stats, max_level)
+        {progression, base_stats, true}
+      else
+        {progression, base_stats, false}
+      end
+
+    settled
+    |> settle_transcendent(old_job_id, new_job_id, max_level)
+    |> settle_trait(old_job_id, new_job_id, max_level)
+  end
+
+  # The stat reset (`resetstate`) of the job in `progression`: a base level
+  # above the job's cap drops to it, the status and trait pools refill from the
+  # level tables (plus 52 for a transcendent job and 7 for a trait job), the six
+  # classic stats go to 1 and the six trait stats to 0.
+  defp reset_state(progression, base_stats, max_level) do
+    base_level = min(progression.base_level, max_level)
+    job_id = progression.job_id
+
+    progression = %{
+      progression
+      | base_level: base_level,
+        status_point: StatPoint.points_at(base_level) + transcendent_reset_bonus(job_id),
+        trait_point: StatPoint.trait_points_at(base_level) + trait_reset_bonus(job_id)
+    }
+
+    base_stats = %{
+      base_stats
+      | str: 1,
+        agi: 1,
+        vit: 1,
+        int: 1,
+        dex: 1,
+        luk: 1,
+        pow: 0,
+        sta: 0,
+        wis: 0,
+        spl: 0,
+        con: 0,
+        crt: 0
+    }
+
+    {progression, base_stats}
   end
 
   @spec prune_skills(Learned.t(), non_neg_integer()) :: {Learned.t(), [non_neg_integer()]}
@@ -574,54 +638,46 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
     {kept, Map.keys(dropped)}
   end
 
-  # Grant +52 on entering a transcendent class from a normal one; take up to 52
-  # back when leaving one (floored at zero rather than forcing a full stat
-  # reset, the same simplification `adjust_trait_point/3` makes).
-  @spec adjust_transcendent_point(non_neg_integer(), non_neg_integer(), non_neg_integer()) ::
-          non_neg_integer()
-  defp adjust_transcendent_point(status_point, old_job_id, new_job_id) do
+  # Grant +52 on entering a transcendent class from a normal one, and take the
+  # 52 back when leaving one; with fewer than 52 left the stats are reset instead.
+  defp settle_transcendent({progression, base_stats, reset?}, old_job_id, new_job_id, max_level) do
     cond do
       JobLineage.transcendent?(new_job_id) and not JobLineage.transcendent?(old_job_id) ->
-        status_point + @transcendent_status_points
+        status_point = progression.status_point + @transcendent_status_points
+        {%{progression | status_point: status_point}, base_stats, reset?}
+
+      JobLineage.transcendent?(old_job_id) and not JobLineage.transcendent?(new_job_id) and
+          progression.status_point < @transcendent_status_points ->
+        {progression, base_stats} = reset_state(progression, base_stats, max_level)
+        {progression, base_stats, true}
 
       JobLineage.transcendent?(old_job_id) and not JobLineage.transcendent?(new_job_id) ->
-        max(status_point - @transcendent_status_points, 0)
+        status_point = progression.status_point - @transcendent_status_points
+        {%{progression | status_point: status_point}, base_stats, reset?}
 
       true ->
-        status_point
+        {progression, base_stats, reset?}
     end
   end
 
-  # Grant +7 on entering a trait job from a non-trait job (row 24); zero the pool
-  # when leaving a trait job for a non-trait job. Trait->trait (alt-variant) and
-  # non-trait->non-trait leave the pool untouched.
-  @spec adjust_trait_point(non_neg_integer(), non_neg_integer(), non_neg_integer()) ::
-          non_neg_integer()
-  defp adjust_trait_point(trait_point, old_job_id, new_job_id) do
+  # Grant +7 on entering a trait job from a non-trait job, and empty the pool
+  # when leaving one (the trait stats stay); with fewer than 7 left the stats
+  # are reset instead. Trait->trait and non-trait->non-trait keep the pool.
+  defp settle_trait({progression, base_stats, reset?}, old_job_id, new_job_id, max_level) do
     cond do
       TraitJobs.trait_job?(new_job_id) and not TraitJobs.trait_job?(old_job_id) ->
-        trait_point + 7
+        {%{progression | trait_point: progression.trait_point + 7}, base_stats, reset?}
+
+      TraitJobs.trait_job?(old_job_id) and not TraitJobs.trait_job?(new_job_id) and
+          progression.trait_point < 7 ->
+        {progression, base_stats} = reset_state(progression, base_stats, max_level)
+        {progression, base_stats, true}
 
       TraitJobs.trait_job?(old_job_id) and not TraitJobs.trait_job?(new_job_id) ->
-        0
+        {%{progression | trait_point: 0}, base_stats, reset?}
 
       true ->
-        trait_point
-    end
-  end
-
-  # Leaving a trait job for a non-trait job zeroes the six trait base stats
-  # (deliberate simplification of rAthena's forced resetstate, Section 5.7).
-  @spec adjust_trait_base_stats(
-          UnitStats.BaseStats.t(),
-          non_neg_integer(),
-          non_neg_integer()
-        ) :: UnitStats.BaseStats.t()
-  defp adjust_trait_base_stats(base_stats, old_job_id, new_job_id) do
-    if TraitJobs.trait_job?(old_job_id) and not TraitJobs.trait_job?(new_job_id) do
-      %{base_stats | pow: 0, sta: 0, wis: 0, spl: 0, con: 0, crt: 0}
-    else
-      base_stats
+        {progression, base_stats, reset?}
     end
   end
 
@@ -683,7 +739,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   # straight to StatusStorage without touching `game_state.stats`, so the modifier
   # snapshot is only correct after this recompute. Then full-heals so the
   # deliberate job-change heal reflects the new max HP/SP.
-  defp finish_job_change(state, job_id, previous_game_state) do
+  defp finish_job_change(state, job_id, previous_game_state, mission_persist) do
     %{game_state: game_state} = state = DyeHandler.reconcile(state)
 
     stats =
@@ -703,9 +759,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
     MessageRouter.send_to(state.connection_pid, SkillListView.build(progression))
 
     {:noreply, new_state} =
-      commit_from(previous_game_state, state, game_state, progression,
-        class: job_id,
-        learned_skills: Learned.dump(progression.learned_skills)
+      commit_from(
+        previous_game_state,
+        state,
+        game_state,
+        progression,
+        [class: job_id, learned_skills: Learned.dump(progression.learned_skills)] ++
+          mission_persist
       )
 
     {:ok, new_state}

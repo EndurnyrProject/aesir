@@ -27,6 +27,23 @@ defmodule Aesir.ZoneServer.Mmo.Fame.Store do
     end
   end
 
+  @doc """
+  Stores a Taekwon Mission assignment's target (the kill count column is left
+  as the last kill wrote it).
+  """
+  @spec persist_mission_target(pos_integer(), non_neg_integer()) :: :ok | {:error, term()}
+  def persist_mission_target(character_id, mob_id) do
+    case SQL.query(
+           Repo,
+           "UPDATE characters SET taekwon_mission_mob_id = $1 WHERE id = $2",
+           [mob_id, character_id]
+         ) do
+      {:ok, %{num_rows: 1}} -> :ok
+      {:ok, %{num_rows: 0}} -> {:error, :character_not_found}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
   @doc "Reads up to ten positive scores, including offline characters and all eligible job versions."
   @spec ranking(Fame.category()) :: {:ok, [entry()]} | {:error, term()}
   def ranking(category) do

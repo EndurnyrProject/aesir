@@ -232,6 +232,7 @@
     {"field": 242, "tag": "pet_food_result", "message": "PetFoodResult", "direction": "s2c", "servers": ["zone"], "channel": "gameplay"},
     {"field": 243, "tag": "quest_active_request", "message": "QuestActiveRequest", "direction": "c2s", "servers": ["zone"]},
     {"field": 244, "tag": "read_book", "message": "ReadBook", "direction": "s2c", "servers": ["zone"], "channel": "world"},
-    {"field": 245, "tag": "doridori_request", "message": "DoridoriRequest", "direction": "c2s", "servers": ["zone"]}
+    {"field": 245, "tag": "doridori_request", "message": "DoridoriRequest", "direction": "c2s", "servers": ["zone"]},
+    {"field": 246, "tag": "taekwon_mission_info", "message": "TaekwonMissionInfo", "direction": "s2c", "servers": ["zone"], "channel": "gameplay"}
   ]
 }

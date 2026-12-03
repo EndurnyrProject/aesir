@@ -38,6 +38,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
   alias Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonMission
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning, as: Running
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Earthscroll
@@ -2137,6 +2138,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
 
     state
     |> SpiritSphereHandler.apply_skill_cost_effects(sphere_cost_plan)
+    |> drain_taekwon_mission_info()
     |> drain_hp_loss()
     |> drain_production_result()
     |> drain_forced_movement(skill_id)
@@ -2183,6 +2185,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     if NpcInteractionHandler.continuation_pending?(state),
       do: persist_vitals(state, []),
       else: state
+  end
+
+  # The Mission a Taekwon Mission cast staged: after the spent SP is published
+  # and before the cast shows itself or reports its failure.
+  defp drain_taekwon_mission_info(%{game_state: %{pending_taekwon_mission_info: nil}} = state),
+    do: state
+
+  defp drain_taekwon_mission_info(%{game_state: game_state} = state) do
+    TaekwonMission.notify(state.connection_pid, game_state.pending_taekwon_mission_info)
+    %{state | game_state: %{game_state | pending_taekwon_mission_info: nil}}
   end
 
   # A failed Create Deadly Poison's passive HP loss: it can kill, cancels no cast

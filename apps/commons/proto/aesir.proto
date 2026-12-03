@@ -315,6 +315,8 @@ message Envelope {
     ReadBook read_book = 244;  // s2c zone world
     // 245: /doridori recovery request
     DoridoriRequest doridori_request = 245;  // c2s zone
+    // 246: private TaeKwon Mission target and progress
+    TaekwonMissionInfo taekwon_mission_info = 246;  // s2c zone gameplay
   }
 }
 
@@ -1031,6 +1033,19 @@ message ActionRequest {
 // (a Super Novice, or a resting TaeKwon, Star Gladiator or Soul Linker) and sends
 // no reply; the bonus shows as the later SP recovery and status updates.
 message DoridoriRequest {}
+
+// Server -> client, private to the TaeKwon Mission holder (replaces RO ZC_STARSKILL
+// 0x020E with result 20). Sent when Taekwon Mission assigns a target and, before
+// the skill failure, when it keeps the current one; Mission kills report it only
+// when a completion assigns the next target. Never sent for an empty mission.
+message TaekwonMissionInfo {
+  // Monster id of the mission target.
+  uint32 mob_id = 1;
+  // The target's display name.
+  string mob_name = 2;
+  // Kills of the target counted so far (0 to 255).
+  uint32 count = 3;
+}
 
 // Server -> client, one authoritative basic-attack result (replaces RO ZC_NOTIFY_ACT 0x08C8).
 // `damage` is the settled primary/right-hand aggregate; `damage2` is the settled

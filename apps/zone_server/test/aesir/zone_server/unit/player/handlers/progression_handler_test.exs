@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandlerTest do
   alias Aesir.ZoneServer.Mmo.Option
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonMission
   alias Aesir.ZoneServer.Mmo.SkillTree
   alias Aesir.ZoneServer.Mmo.StatPoint
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -324,7 +325,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandlerTest do
       assert new_state.game_state.stats.progression.status_point == 62
     end
 
-    test "leaving a transcendent class removes up to 52, floored at zero" do
+    test "leaving a transcendent class takes back 52, or resets the stats when fewer are left" do
       state = state_with(job_id: @swordman_high_id, status_point: 60)
 
       assert {:ok, new_state} = ProgressionHandler.apply_job_change(@swordman_id, state)
@@ -333,7 +334,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandlerTest do
       state = state_with(job_id: @swordman_high_id, status_point: 10)
 
       assert {:ok, new_state} = ProgressionHandler.apply_job_change(@swordman_id, state)
-      assert new_state.game_state.stats.progression.status_point == 0
+      assert new_state.game_state.stats.progression.status_point == StatPoint.points_at(50)
+
+      assert %{str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1} =
+               new_state.game_state.stats.base_stats
     end
 
     test "moving between transcendent classes keeps the pool, skill points, and quest skills" do
@@ -1246,5 +1250,111 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandlerTest do
       assert {:noreply, ^original} =
                ProgressionHandler.handle_change_job(@unknown_job_id, original)
     end
+  end
+
+  describe "job change stat resets" do
+    @describetag game_mode: :renewal
+
+    test "a base level above the new cap drops to it through a stat reset" do
+      state =
+        state_with(
+          job_id: @dragon_knight_id,
+          base_level: 210,
+          base_exp: 500,
+          status_point: 1_000,
+          trait_point: 30
+        )
+
+      assert {:ok, new_state} = ProgressionHandler.apply_job_change(@swordman_id, state)
+      progression = new_state.game_state.stats.progression
+
+      assert {progression.base_level, progression.base_exp} == {99, 0}
+      assert progression.status_point == StatPoint.points_at(99)
+      assert progression.trait_point == 0
+      assert new_state.game_state.stats.base_stats.str == 1
+    end
+
+    test "leaving a trait job empties 7 or more trait points, or resets the stats" do
+      kept = ProgressionHandler.apply_job_change(rune_knight_t(), trait_holder(20))
+      assert {:ok, %{game_state: %{stats: kept}}} = kept
+      assert kept.progression.trait_point == 0
+      assert kept.progression.status_point == 1_000
+      assert %{str: 10, pow: 15} = kept.base_stats
+
+      reset = ProgressionHandler.apply_job_change(rune_knight_t(), trait_holder(5))
+      assert {:ok, %{game_state: %{stats: reset}}} = reset
+      assert reset.progression.trait_point == StatPoint.trait_points_at(200)
+      assert reset.progression.status_point == StatPoint.points_at(200) + 52
+      assert %{str: 1, pow: 0} = reset.base_stats
+    end
+  end
+
+  describe "TaeKwon Mission" do
+    setup do
+      test_pid = self()
+
+      stub(CharacterPersistence, :update_character, fn 1000, attrs, _opts ->
+        send(test_pid, {:persisted, attrs})
+        {:ok, %{}}
+      end)
+
+      %{mission: %TaekwonMission{mob_id: 1002, count: 4}}
+    end
+
+    test "a job change ends it only through a stat reset", %{mission: mission} do
+      reset =
+        state_with_gs([job_id: @swordman_high_id, status_point: 10], taekwon_mission: mission)
+
+      assert {:ok, reset} = ProgressionHandler.apply_job_change(@swordman_id, reset)
+      assert reset.game_state.taekwon_mission == %TaekwonMission{}
+      assert_received {:persisted, %{class: @swordman_id, taekwon_mission_mob_id: 0}}
+
+      kept =
+        state_with_gs([job_id: @swordman_high_id, status_point: 60], taekwon_mission: mission)
+
+      assert {:ok, kept} = ProgressionHandler.apply_job_change(@swordman_id, kept)
+      assert kept.game_state.taekwon_mission == mission
+      assert_received {:persisted, %{class: @swordman_id} = attrs}
+      refute Map.has_key?(attrs, :taekwon_mission_mob_id)
+    end
+
+    test "a stat reset ends it and a skill reset keeps it", %{mission: mission} do
+      state = state_with_gs([job_id: @swordman_id, base_level: 50], taekwon_mission: mission)
+
+      assert {:ok, skills} = ProgressionHandler.reset_skills(state)
+      assert skills.game_state.taekwon_mission == mission
+      assert_received {:persisted, attrs}
+      refute Map.has_key?(attrs, :taekwon_mission_mob_id)
+
+      assert {:ok, stats} = ProgressionHandler.reset_stats(state)
+      assert stats.game_state.taekwon_mission == %TaekwonMission{}
+      assert_received {:persisted, %{taekwon_mission_mob_id: 0} = attrs}
+      refute Map.has_key?(attrs, :taekwon_mission_count)
+
+      empty = state_with_gs([job_id: @swordman_id], taekwon_mission: %TaekwonMission{count: 4})
+      assert {:ok, still} = ProgressionHandler.reset_stats(empty)
+      assert still.game_state.taekwon_mission == %TaekwonMission{count: 4}
+      assert_received {:persisted, attrs}
+      refute Map.has_key?(attrs, :taekwon_mission_mob_id)
+    end
+  end
+
+  defp rune_knight_t do
+    {:ok, id} = AvailableJobs.job_name_to_id(:rune_knight_t)
+    id
+  end
+
+  defp trait_holder(trait_point) do
+    %{game_state: game_state} =
+      state =
+      state_with(
+        job_id: @dragon_knight_id,
+        base_level: 200,
+        status_point: 1_000,
+        trait_point: trait_point
+      )
+
+    base_stats = %{game_state.stats.base_stats | pow: 15}
+    put_in(state.game_state.stats.base_stats, base_stats)
   end
 end

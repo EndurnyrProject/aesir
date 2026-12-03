@@ -105,6 +105,18 @@ defmodule Aesir.ZoneServer.Mmo.Fame.StoreTest do
     assert {:ok, []} = Store.ranking(:alchemist)
   end
 
+  test "a mission assignment stores its target and leaves the stored kill count" do
+    character =
+      insert(:character, taekwon_mission_mob_id: 1063, taekwon_mission_count: 40)
+
+    assert :ok = Store.persist_mission_target(character.id, 1002)
+
+    assert %{taekwon_mission_mob_id: 1002, taekwon_mission_count: 40} =
+             Repo.get!(Character, character.id)
+
+    assert {:error, :character_not_found} = Store.persist_mission_target(2_000_000_000, 1002)
+  end
+
   defp character(job, fame) do
     {:ok, class} = AvailableJobs.job_name_to_id(job)
     insert(:character, class: class, fame: fame)
