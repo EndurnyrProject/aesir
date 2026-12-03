@@ -96,6 +96,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Combatant do
     field :advanced_katar_level, integer(), default: 0
     field :faith_level, integer(), default: 0
     field :skin_temper_level, integer(), default: 0
+    field :kihop_level, integer(), default: 0
     # Learned levels that extend flagged skill ranges (0 for non-players).
     field :vulture_eye_level, non_neg_integer(), default: 0
     field :snake_eye_level, non_neg_integer(), default: 0

@@ -5,7 +5,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
   A hit is split at its single post-defense attribute step, which the
   coordinator owns: `pre_element/2` runs the base (the right hand's weapon base
   divided by a split splash's `:splash_divisor`), its critical or positive
-  non-critical equipment bonus, the target's critical reduction on a normal
+  non-critical equipment bonus, Kihop's rate on a weapon base, the target's
+  critical reduction on a normal
   attack, the soft-only mode's soft DEF, skill ratio (with the status ratio
   adds), the equipment skill rates, the ATK percent, defense, refine and
   mastery stages;
@@ -21,14 +22,17 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
 
   @doc """
   Returns the hand's normal-attack base damage: the weapon base with its
-  critical or non-critical equipment rate, as a normal attack rolls it, and on
-  a critical the target's equipment critical reduction.
+  critical or non-critical equipment rate and Kihop's rate, as a normal attack
+  rolls it, and on a critical the target's equipment critical reduction.
   """
   @spec normal_base(PhysicalAttack.parts(), PhysicalAttack.context()) :: integer()
   def normal_base(parts, context) do
+    weapon = %{parts | source: :weapon}
+
     parts
     |> base(context)
-    |> attack_bonus(%{parts | source: :weapon}, context)
+    |> attack_bonus(weapon, context)
+    |> kihop(weapon, context)
     |> critical_defense(context)
   end
 
@@ -73,6 +77,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
       |> base(context)
       |> div(splash_divisor(parts, context))
       |> attack_bonus(parts, context)
+      |> kihop(parts, context)
 
     base =
       if is_nil(Map.get(context, :skill_id)), do: critical_defense(base, context), else: base
@@ -153,6 +158,13 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
   end
 
   defp attack_bonus(damage, _parts, _context), do: damage
+
+  # Kihop's rate joins the ordinary weapon base after its equipment bonus; a
+  # shield skill's own base does not take it.
+  defp kihop(damage, %{source: :weapon}, context),
+    do: PhysicalAttack.add_rate(damage, Map.get(context, :kihop_rate, 0))
+
+  defp kihop(damage, _parts, _context), do: damage
 
   @doc """
   The target's equipment critical reduction (`:crit_def_rate`) on a critical

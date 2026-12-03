@@ -82,6 +82,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack do
 
   `post_card_equip_atk` joins Renewal equipment ATK after its card modifiers
   and before EDP, without contributing to the earlier percentage ATK part.
+  `kihop_rate` is Kihop's percent on the ordinary weapon base, which a
+  shield-sourced hit never takes.
   """
   @type context :: %{
           optional(:defense_mode) => :normal | :simple | :ignore | :soft_only,
@@ -102,6 +104,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack do
           optional(:crit_def_rate) => integer(),
           optional(:non_crit_atk_rate) => integer(),
           optional(:ignore_noncrit_atk_bonus) => boolean(),
+          optional(:kihop_rate) => non_neg_integer(),
           optional(:crate) => integer(),
           optional(:skill_id) => pos_integer() | nil,
           optional(:skill_ratio) => integer(),

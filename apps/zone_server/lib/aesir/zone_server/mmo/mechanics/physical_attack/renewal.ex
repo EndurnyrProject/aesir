@@ -57,8 +57,9 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
   @doc """
   Derives the equipment percentage part from the attribute-adjusted weapon and
   equipment components, divides the right hand's status, weapon, equipment and
-  mastery components by a split splash's `:splash_divisor`, then adds Stave
-  Crasher's rolled MATK to the weapon
+  mastery components by a split splash's `:splash_divisor`, adds Kihop's rate
+  (`:kihop_rate`) to each of those four components of a weapon hand, then adds
+  Stave Crasher's rolled MATK to the weapon
   component. The MATK takes neither the weapon's size and attribute steps nor a
   share of the percentage part, but does take the later weapon cards.
   """
@@ -71,16 +72,23 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
       )
 
     divisor = splash_divisor(components, context)
+    part = &kihop(div(&1, divisor), components, context)
 
     %{
       components
       | percent_atk: percent,
-        status_atk: div(components.status_atk, divisor),
-        weapon_atk: div(components.weapon_atk, divisor) + Map.get(context, :stave_matk, 0),
-        flat_atk: div(components.flat_atk, divisor),
-        mastery_atk: div(components.mastery_atk, divisor)
+        status_atk: part.(components.status_atk),
+        weapon_atk: part.(components.weapon_atk) + Map.get(context, :stave_matk, 0),
+        flat_atk: part.(components.flat_atk),
+        mastery_atk: part.(components.mastery_atk)
     }
   end
+
+  # A shield skill's own base does not take Kihop.
+  defp kihop(part, %{source: :weapon}, context),
+    do: PhysicalAttack.add_rate(part, Map.get(context, :kihop_rate, 0))
+
+  defp kihop(part, _components, _context), do: part
 
   # A split splash divides each right-hand weapon component on its own, after
   # the percentage part is derived from the whole ones.

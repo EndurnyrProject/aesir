@@ -45,6 +45,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   alias Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal, as: RenewalAttack
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscKatar
+  alias Aesir.ZoneServer.Mmo.Skills.Taekwon.TkPower
 
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -55,6 +56,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   @unsplit_plant_skills [263, 267]
   @cart_revolution 153
   @sacrifice 368
+  @spiral_pierce 397
   @meteor_assault 406
 
   @typedoc """
@@ -1487,7 +1489,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
         Map.get(attacker.equip_modifiers, :crit_atk_rate, 0) +
           Map.get(attacker_modifiers, :crit_atk_rate, 0),
       non_crit_atk_rate: EquipmentBonuses.non_crit_atk_rate(attacker),
-      ignore_noncrit_atk_bonus: ignore_noncrit_atk_bonus?(skill_id)
+      ignore_noncrit_atk_bonus: ignore_noncrit_atk_bonus?(skill_id),
+      kihop_rate: kihop_rate(attacker, skill_id)
     })
     |> Map.merge(range_rates(attacker, opts))
   end
@@ -1503,6 +1506,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
         short_atk_rate: Map.get(attacker.equip_modifiers, :short_atk_rate, 0),
         long_atk_rate: 0
       }
+  end
+
+  # Renewal Spiral Pierce builds its own base, which Kihop does not raise.
+  defp kihop_rate(attacker, skill_id) do
+    case GameMode.mode() do
+      :renewal when skill_id == @spiral_pierce -> 0
+      mode -> TkPower.atk_rate(attacker, mode)
+    end
   end
 
   # A skill absent from the catalog cannot carry the flag, so its hit stays
