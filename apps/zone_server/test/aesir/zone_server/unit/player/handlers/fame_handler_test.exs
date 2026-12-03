@@ -230,19 +230,5 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.FameHandlerTest do
                  Enum.map(listed, & &1.character_id)
       end
     end
-
-    test "an award persisted elsewhere is reported privately" do
-      assert FameHandler.notify_taekwon_award(self(), 1, 1_000_000_000) == :ok
-
-      assert_received {:send, :gameplay,
-                       {:fame_update,
-                        %FameUpdate{
-                          category: :RANKING_TAEKWON,
-                          awarded_points: 1,
-                          total_fame: 1_000_000_000
-                        }}}
-
-      assert FameHandler.notify_taekwon_award(nil, 1, 1) == :ok
-    end
   end
 end

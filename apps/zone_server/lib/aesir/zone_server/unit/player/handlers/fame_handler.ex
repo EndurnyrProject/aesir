@@ -25,12 +25,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.FameHandler do
   def drain(connection_pid, %PlayerState{} = player) do
     case Store.persist(player.character_id, player.fame) do
       :ok ->
-        Enum.each(player.pending_fame_awards, &notify(connection_pid, &1))
-
-        if Enum.any?(player.pending_fame_awards, &(&1.category == :taekwon)),
-          do: TaekwonBoard.invalidate()
-
-        %{player | pending_fame_awards: []}
+        publish(connection_pid, player)
 
       {:error, reason} ->
         Logger.error(
@@ -42,12 +37,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.FameHandler do
   end
 
   @doc """
-  Privately notifies a TaeKwon award the caller has already persisted:
-  `points` is the requested award, `total` the capped resulting fame.
+  Publishes staged awards whose total the caller has already persisted:
+  notifies them in event order, refreshes the TaeKwon board after a TaeKwon
+  award and clears the queue.
   """
-  @spec notify_taekwon_award(pid() | nil, pos_integer(), non_neg_integer()) :: :ok
-  def notify_taekwon_award(connection_pid, points, total),
-    do: notify(connection_pid, %{category: :taekwon, awarded_points: points, total_fame: total})
+  @spec publish(pid() | nil, PlayerState.t()) :: PlayerState.t()
+  def publish(connection_pid, %PlayerState{} = player) do
+    Enum.each(player.pending_fame_awards, &notify(connection_pid, &1))
+
+    if Enum.any?(player.pending_fame_awards, &(&1.category == :taekwon)),
+      do: TaekwonBoard.invalidate()
+
+    %{player | pending_fame_awards: []}
+  end
 
   @doc "Commits pending fame and responds with the requested board or an explicit error."
   @spec handle_request(RankingRequest.t(), SessionState.t()) :: {:noreply, SessionState.t()}

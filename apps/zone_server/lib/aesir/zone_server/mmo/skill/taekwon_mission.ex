@@ -8,9 +8,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonMission do
   for a holder without a target. A drawn target starts at no kills. A draw
   with no monster changes nothing.
 
+  A final kill of the target, credited to its holder, counts it (the count is a
+  byte and wraps from 255 to 0). From the hundredth kill on, each counted kill
+  draws a replacement target; one that finds a monster completes the Mission:
+  the replacement starts at no kills and the holder earns 1 fame point.
+
   The two values are stored as the character's own columns, written when the
-  reference writes them: an assignment stores only the target and a stat reset
-  only clears the target, so the stored count is the last one a kill wrote.
+  reference writes them: an assignment stores only the target, a counted kill
+  only the count, a completion both, and a stat reset only clears the target,
+  so the stored count is the last one a kill wrote.
   A character of the TaeKwon lineage (TaeKwon, Star Gladiator, Soul Linker and
   their later and baby versions) loads both at login; any other loads none.
   """
@@ -33,6 +39,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonMission do
 
   @typedoc "The outcome of a Taekwon Mission cast."
   @type assignment :: {:assigned, t()} | {:refused, t()} | :unavailable
+
+  @typedoc "The outcome of a final kill credited to the holder."
+  @type credit :: :ignore | {:progress, t()} | {:completed, t(), pos_integer()}
+
+  @completion_fame 1
 
   @doc "The Mission a character loads at login."
   @spec load(Character.t()) :: t()
@@ -77,6 +88,26 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonMission do
       end
     end
   end
+
+  @doc """
+  Credits a final kill of `killed_mob_id`: `:ignore` unless it is the target.
+  The count goes up by one, wrapping past 255. From 100 kills on `replacement`
+  is called; a monster completes the Mission with its fame award, no monster
+  keeps the new count.
+  """
+  @spec credit(t(), pos_integer(), (-> non_neg_integer())) :: credit()
+  def credit(%__MODULE__{mob_id: mob_id} = mission, mob_id, replacement) when mob_id != 0 do
+    count = rem(mission.count + 1, 256)
+
+    with true <- count >= 100,
+         new_id when new_id != 0 <- replacement.() do
+      {:completed, %__MODULE__{mob_id: new_id}, @completion_fame}
+    else
+      _no_replacement -> {:progress, %{mission | count: count}}
+    end
+  end
+
+  def credit(%__MODULE__{}, _killed_mob_id, _replacement), do: :ignore
 
   @doc """
   A stat reset's effect: a held target and its count are dropped, and the

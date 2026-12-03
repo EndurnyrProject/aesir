@@ -1,20 +1,28 @@
 defmodule Aesir.ZoneServer.Unit.Player.Handlers.LootHandler do
   @moduledoc """
   Kill-reward glue for a player session: drop rolling for the killing blow's
-  reward owner (`{:mob_killed, ...}`) and quest kill credit with its extra
-  quest drops (`{:quest_kill, ...}`).
+  reward owner (`{:mob_killed, ...}`), its TaeKwon Mission credit
+  (`{:mission_kill, ...}`) and quest kill credit with its extra quest drops
+  (`{:quest_kill, ...}`).
   """
+
+  require Logger
 
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
+  alias Aesir.ZoneServer.Mmo.Fame
+  alias Aesir.ZoneServer.Mmo.Fame.Store, as: FameStore
   alias Aesir.ZoneServer.Mmo.ItemDrop.DropCalculator
   alias Aesir.ZoneServer.Mmo.ItemDrop.LootOwnership
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.ItemManagement.Production.OreTable
+  alias Aesir.ZoneServer.Mmo.MobManagement.SummonGroups
   alias Aesir.ZoneServer.Mmo.Skill.Passives
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonMission
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Network.MessageRouter
+  alias Aesir.ZoneServer.Unit.Player.Handlers.FameHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler
@@ -23,6 +31,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.LootHandler do
   alias Aesir.ZoneServer.Unit.Player.QuestLog
   alias Aesir.ZoneServer.Unit.Player.QuestPersistence
   alias Aesir.ZoneServer.Unit.Player.QuestView
+  alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -38,6 +47,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.LootHandler do
   @spec info(term(), map()) :: {:noreply, map()}
   def info({:mob_killed, payload}, state), do: mob_killed(payload, state)
   def info({:kill_gain, payload}, state), do: kill_gain_reward(payload, state)
+  def info({:mission_kill, mob_id}, state), do: mission_kill(mob_id, state)
   def info({:quest_kill, kill}, state), do: quest_kill(kill, state)
 
   @doc """
@@ -161,6 +171,63 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.LootHandler do
   end
 
   def kill_gain_reward(_payload, state), do: {:noreply, state}
+
+  @doc """
+  Credits a final kill of `mob_id` to the holder's TaeKwon Mission
+  (`TaekwonMission.credit/3`; a replacement is drawn for the holder's current
+  base level).
+
+  A counted kill stores the new count and tells nothing. A completion stores
+  the replacement target, its count and the fame award in one row update, then
+  tells the holder its fame (refreshing the TaeKwon board) and its new target.
+  A job no board ranks completes without fame. When the store fails, the
+  Mission and fame stay as they were and nothing is told.
+  """
+  @spec mission_kill(pos_integer(), SessionState.t()) :: {:noreply, SessionState.t()}
+  def mission_kill(mob_id, %{game_state: player} = state) do
+    replacement = fn ->
+      SummonGroups.pick_mission({:replacement, player.stats.progression.base_level})
+    end
+
+    case TaekwonMission.credit(player.taekwon_mission, mob_id, replacement) do
+      :ignore -> {:noreply, state}
+      {:progress, mission} -> count_mission_kill(mission, state)
+      {:completed, mission, points} -> complete_mission(mission, points, state)
+    end
+  end
+
+  defp count_mission_kill(mission, %{game_state: player} = state) do
+    case FameStore.persist_mission_count(player.character_id, mission.count) do
+      :ok -> {:noreply, StateCommit.commit(state, %{player | taekwon_mission: mission})}
+      {:error, reason} -> mission_store_failed(reason, state)
+    end
+  end
+
+  defp complete_mission(mission, points, %{game_state: player} = state) do
+    awarded = Fame.award(player, points)
+
+    total =
+      if awarded.pending_fame_awards == player.pending_fame_awards, do: nil, else: awarded.fame
+
+    case FameStore.complete_mission(player.character_id, mission, total) do
+      :ok ->
+        awarded = if total, do: FameHandler.publish(state.connection_pid, awarded), else: awarded
+        :ok = TaekwonMission.notify(state.connection_pid, mission)
+        {:noreply, StateCommit.commit(state, %{awarded | taekwon_mission: mission})}
+
+      {:error, reason} ->
+        mission_store_failed(reason, state)
+    end
+  end
+
+  defp mission_store_failed(reason, state) do
+    Logger.error(
+      "Failed to store the TaeKwon Mission of character #{state.game_state.character_id}: " <>
+        inspect(reason)
+    )
+
+    {:noreply, state}
+  end
 
   defp kill_gain(:melee, equipment, mob_race) do
     {Map.get(equipment, :hp_gain_value, 0),

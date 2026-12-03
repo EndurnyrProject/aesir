@@ -500,10 +500,12 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
 
   # Distributes typed EXP to every eligible contributor
   # (`KillExp.distribute_typed/7`), grants the MVP reward for an MVP-tier boss,
-  # then sends quest credit and drop rolling to the killing blow's reward-owner
-  # session when one exists. A rootless final source still completes shared
-  # rewards but has no session to receive kill-local rewards. `exp_bonus` is a
-  # percent applied to both rate-scaled amounts before they are shared.
+  # then sends the TaeKwon Mission credit, quest credit and drop rolling to the
+  # killing blow's reward-owner session when one exists. The Mission credit goes
+  # to that owner alone, with or without drops. A rootless final source still
+  # completes shared rewards but has no session to receive kill-local rewards.
+  # `exp_bonus` is a percent applied to both rate-scaled amounts before they are
+  # shared. No status revives a dying monster, so every death here is final.
   defp announce_kill(_state, nil, _reward_owner_id, _kill_blow, _exp_bonus, _drops_suppressed?),
     do: :ok
 
@@ -532,6 +534,12 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
     MvpReward.grant(aggro_list, mob_data, state.map_name, state.x, state.y, ownership)
 
     if is_integer(reward_owner_id) do
+      PubSub.broadcast(
+        Aesir.PubSub,
+        "player:#{reward_owner_id}",
+        {:loot, {:mission_kill, mob_data.id}}
+      )
+
       QuestHuntCredit.credit(
         reward_owner_id,
         QuestHuntCredit.kill(state),
