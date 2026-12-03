@@ -127,7 +127,12 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   @spec reload([module()], GameMode.t()) :: registry()
   def reload(modules, mode) do
     terminate_sessions()
+    registry = compose(modules, mode)
+    :persistent_term.put(@pt_key, registry)
+    registry
+  end
 
+  defp compose(modules, mode) do
     entries =
       for module <- npc_modules(modules),
           ContentScope.active?(module.content_scope(), mode),
@@ -135,9 +140,7 @@ defmodule Aesir.ZoneServer.Npc.Registry do
           ContentScope.active?(placement.scope, mode),
           do: {module, placement}
 
-    registry = entries |> drop_uncached_maps() |> build()
-    :persistent_term.put(@pt_key, registry)
-    registry
+    entries |> drop_uncached_maps() |> build()
   end
 
   @doc """
@@ -283,8 +286,24 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   @spec registry() :: registry()
   defp registry do
     case :persistent_term.get(@pt_key, nil) do
-      nil -> reload()
+      nil -> lazy_load()
       registry -> registry
+    end
+  end
+
+  # Composing the whole corpus takes a while: a registry an explicit reload
+  # stored meanwhile is kept rather than overwritten by this older read.
+  defp lazy_load do
+    terminate_sessions()
+    registry = compose(default_app_modules(), GameMode.mode())
+
+    case :persistent_term.get(@pt_key, nil) do
+      nil ->
+        :persistent_term.put(@pt_key, registry)
+        registry
+
+      loaded ->
+        loaded
     end
   end
 
