@@ -228,6 +228,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
     # so an equip-granted skill is castable while worn.
     field :granted_skills, %{integer() => non_neg_integer()}, default: %{}
 
+    # The TaeKwon ranker's temporary skill levels (`SkillTree.ranker_tree/2`),
+    # rebuilt by every full recalculation from the board as it stands then.
+    # Never persisted: the learned levels underneath are kept.
+    field :ranker_skills, %{integer() => pos_integer()}, default: %{}
+
     # Denormalized copy of the `:riding` bit of `PlayerState.option`, the
     # single writer's authoritative in-memory value. `MountHandler` keeps this
     # field in sync with the option bit before triggering the status-driven
@@ -669,28 +674,49 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
   def granted_skills(%__MODULE__{}), do: %{}
 
   @doc """
+  The skills the player holds for now rather than learned, as
+  `%{skill_id => level}`: the worn equipment's grants and the TaeKwon ranker's
+  levels, the higher level winning. Such a skill is castable at its level and
+  cannot be raised while held.
+
+  Accepts the bare-map `stats` shape some callers carry, where a missing map
+  counts as nothing held.
+  """
+  @spec temporary_skills(t() | map()) :: %{integer() => non_neg_integer()}
+  def temporary_skills(stats) when is_map(stats) do
+    Map.merge(
+      Map.get(stats, :granted_skills) || %{},
+      Map.get(stats, :ranker_skills) || %{},
+      fn _skill_id, granted, ranker -> max(granted, ranker) end
+    )
+  end
+
+  @doc """
   The player's current level in a skill: the higher of its learned level and the
-  level worn equipment grants, `0` when it has neither. Every game rule that asks
-  "what level does the player have" reads this; only learning (skill points,
-  prerequisites, resets, persistence) reads the learned map alone.
+  level it holds for now (`temporary_skills/1`), `0` when it has neither. Every
+  game rule that asks "what level does the player have" reads this; only
+  learning (skill points, prerequisites, resets, persistence) reads the learned
+  map alone.
 
   Accepts the bare-map `stats` shape some callers carry, where a missing
   progression or grant map counts as nothing learned or granted.
   """
   @spec skill_level(t() | map(), integer()) :: non_neg_integer()
   def skill_level(stats, skill_id) when is_map(stats) and is_integer(skill_id),
-    do: max(learned_level(stats, skill_id), Map.get(granted_map(stats), skill_id, 0))
+    do: max(learned_level(stats, skill_id), Map.get(temporary_skills(stats), skill_id, 0))
 
   @doc """
   Every skill the player has at its `skill_level/2`, as `%{skill_id => level}`:
-  the learned map joined with the granted one, the higher level winning, without
+  the learned map joined with the held one, the higher level winning, without
   zero-level entries.
   """
   @spec effective_skills(t() | map()) :: %{integer() => pos_integer()}
   def effective_skills(stats) when is_map(stats) do
     stats
     |> learned_map()
-    |> Map.merge(granted_map(stats), fn _skill_id, learned, granted -> max(learned, granted) end)
+    |> Map.merge(temporary_skills(stats), fn _skill_id, learned, granted ->
+      max(learned, granted)
+    end)
     |> Map.reject(fn {_skill_id, level} -> level in [nil, 0] end)
   end
 
@@ -698,6 +724,4 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
 
   defp learned_map(%{progression: %{learned_skills: learned}}) when is_map(learned), do: learned
   defp learned_map(_stats), do: %{}
-
-  defp granted_map(stats), do: Map.get(stats, :granted_skills) || %{}
 end

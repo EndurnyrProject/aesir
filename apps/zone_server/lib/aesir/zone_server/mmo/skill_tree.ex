@@ -26,10 +26,14 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
 
   require Logger
 
+  import Bitwise
+
   alias Aesir.ZoneServer.Db.Source
   alias Aesir.ZoneServer.Mmo.DataLoader
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
+  alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
+  alias Aesir.ZoneServer.Mmo.JobManagement.Jobs
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Learned
@@ -37,6 +41,11 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
   alias Aesir.ZoneServer.Unit.Player.Stats.PlayerProgression
 
   @pt_key __MODULE__
+  @basic_skill 1
+  @baby_novice 4023
+
+  @typedoc "Temporary skill levels held on top of the learned ones, `%{skill_id => level}`."
+  @type overlay :: %{pos_integer() => pos_integer()}
 
   @typedoc """
   An own-schema entry before skill/job resolution.
@@ -261,6 +270,77 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
     %{progression | learned_skills: kept, skill_point: progression.skill_point + refund}
   end
 
+  @doc """
+  The TaeKwon ranker's skill tree. For `eligible?` (`TaekwonRanker.eligible?/3`)
+  with no unspent skill point, every skill of the tree of the job the spent
+  points reach is held at the player's cap as a temporary level (the overlay),
+  quest skills excepted (no wedding skill, which the rule also leaves out, has a
+  catalog module). Spent points below a Novice's (its job level cap less one)
+  count as a Novice, which gets nothing, or a Baby Novice for a baby.
+
+  Basic Skill is the exception: it is raised to its cap as a learned level,
+  which stays after the rank is lost. Every other learned level is kept as is,
+  so dropping the overlay restores it.
+  """
+  @spec ranker_tree(PlayerProgression.t(), boolean()) :: {PlayerProgression.t(), overlay()}
+  def ranker_tree(%PlayerProgression{skill_point: 0} = progression, true) do
+    case reached_job(progression) do
+      0 -> {progression, %{}}
+      job_id -> rank(progression, tree_for(job_id))
+    end
+  end
+
+  def ranker_tree(%PlayerProgression{} = progression, _eligible?), do: {progression, %{}}
+
+  defp rank(progression, tree) do
+    overlay =
+      for {skill_id, entry} <- tree, not quest_skill?(skill_id), into: %{} do
+        {skill_id, cap(progression.job_id, entry)}
+      end
+
+    {basic, overlay} = Map.pop(overlay, @basic_skill)
+    {raise_basic_skill(progression, basic), overlay}
+  end
+
+  defp raise_basic_skill(progression, nil), do: progression
+
+  defp raise_basic_skill(progression, cap) do
+    learned = Map.update(progression.learned_skills, @basic_skill, cap, &max(&1, cap))
+    %{progression | learned_skills: learned}
+  end
+
+  defp cap(job_id, %Entry{skill_id: skill_id} = entry) do
+    case entry(job_id, skill_id) do
+      {:ok, own} -> own.max_level
+      :error -> entry.max_level
+    end
+  end
+
+  defp quest_skill?(skill_id),
+    do: match?({:ok, %Definition{quest_skill: true}}, Catalog.by_id(skill_id))
+
+  defp reached_job(%PlayerProgression{job_id: job_id, learned_skills: learned}) do
+    {:ok, novice} = Jobs.by_id(0)
+
+    spent =
+      learned
+      |> Enum.reject(fn {skill_id, _level} -> quest_skill?(skill_id) end)
+      |> Enum.map(fn {_skill_id, level} -> level end)
+      |> Enum.sum()
+
+    cond do
+      spent >= novice.max_job_level - 1 -> job_id
+      baby?(job_id) -> @baby_novice
+      true -> 0
+    end
+  end
+
+  defp baby?(job_id) do
+    {:ok, baby} = JobMapid.constant("EAJL_BABY")
+    mapid = JobMapid.from_job(job_id)
+    mapid >= 0 and band(mapid, baby) != 0
+  end
+
   @doc "Returns learned skill IDs whose catalog definitions mark them as permanent quest skills."
   @spec permanent_skill_ids(Learned.t()) :: [non_neg_integer()]
   def permanent_skill_ids(learned_skills) do
@@ -287,12 +367,13 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
     basic ++ permanent_skill_ids(learned_skills)
   end
 
+  # Novice, Novice High and Baby Novice: the Novice second-class mask, which
+  # neither a Super Novice nor a TaeKwon-family job has.
   @spec novice_family?(non_neg_integer()) :: boolean()
   defp novice_family?(job_id) do
-    case AvailableJobs.job_id_to_name(job_id) do
-      {:ok, job} -> JobLineage.base_job(job) == :novice
-      {:error, _unknown} -> false
-    end
+    {:ok, second_mask} = JobMapid.constant("EAJ_UPPERMASK")
+    mapid = JobMapid.from_job(job_id)
+    mapid >= 0 and band(mapid, second_mask) == 0
   end
 
   @spec requirements_met?(Learned.t(), [{non_neg_integer(), pos_integer()}]) :: boolean()

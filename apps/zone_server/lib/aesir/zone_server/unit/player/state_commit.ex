@@ -6,6 +6,8 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
   require Logger
 
   alias Aesir.Commons.StatusParams
+  alias Aesir.ZoneServer.CharacterPersistence
+  alias Aesir.ZoneServer.Mmo.Skill.Learned
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skills.Sage.SaFreecast
   alias Aesir.ZoneServer.Network.MessageRouter
@@ -34,7 +36,10 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
   sent to the client when it differs. Equipment/status Intravision transitions
   refresh only this observer's already-visible concealed units after publication.
   A Tumbling window opening or ending sends the client its skill list again,
-  with Flying Kick's aim (`SkillListView`).
+  with Flying Kick's aim (`SkillListView`), as does a recalculation that changed
+  the TaeKwon ranker's levels (`Stats.ranker_skills`); when that recalculation
+  also changed the learned levels (Basic Skill raised to its cap), they are
+  stored.
 
   The side effects the equipment folds since the last commit queued from the
   active autobonus programs (`Stats.autobonus_restores`) are performed once,
@@ -55,6 +60,7 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
     UnitRegistry.update_unit_state(:player, game_state.character_id, game_state)
     sync_cast_speed(session, previous, game_state)
     sync_tumble_aim(session, previous, game_state)
+    sync_ranker_skills(session, previous, game_state)
 
     case PartySync.sync(previous, game_state) do
       :ok ->
@@ -108,4 +114,33 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
 
     :ok
   end
+
+  defp sync_ranker_skills(session, previous, game_state) do
+    if ranker_skills(previous) != ranker_skills(game_state) do
+      learned = learned_skills(game_state)
+
+      if learned != learned_skills(previous),
+        do:
+          CharacterPersistence.update_character(
+            game_state.character_id,
+            %{learned_skills: Learned.dump(learned)},
+            async: true
+          )
+
+      connection_pid = Map.get(session, :connection_pid)
+
+      if is_pid(connection_pid),
+        do: MessageRouter.send_to(connection_pid, SkillListView.build(game_state))
+    end
+
+    :ok
+  end
+
+  defp ranker_skills(%PlayerState{stats: %{} = stats}), do: Map.get(stats, :ranker_skills) || %{}
+  defp ranker_skills(%PlayerState{}), do: %{}
+
+  defp learned_skills(%PlayerState{stats: %{progression: %{learned_skills: learned}}}),
+    do: learned
+
+  defp learned_skills(%PlayerState{}), do: %{}
 end

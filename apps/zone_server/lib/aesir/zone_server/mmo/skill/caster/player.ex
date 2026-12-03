@@ -94,8 +94,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   # anyone else's request is dropped silently. Nothing is checked again when
   # the cast ends.
   #
-  # A skill granted by worn equipment is authoritative while equipped: it is
-  # castable at its granted level without a learned entry or quest lineage.
+  # A skill held for now (granted by worn equipment, or the TaeKwon ranker's
+  # level) is authoritative while held: it is castable at its level without a
+  # learned entry or quest lineage.
   @impl true
   def knows?(caster, %{id: skill_id} = _definition, level, :begin)
       when skill_id in @guild_skill_range do
@@ -146,12 +147,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
     end
   end
 
-  # Reads the equipment-granted level, tolerating the bare-map `stats` shape used
-  # by handler fixtures (which lack the field) as no grant.
+  # Reads the level the player holds for now (worn equipment's grant or the
+  # TaeKwon ranker's level), tolerating the bare-map `stats` shape used by
+  # handler fixtures (which lack the fields) as nothing held.
   defp granted_level(caster, skill_id) do
     caster.stats
-    |> Map.get(:granted_skills)
-    |> Kernel.||(%{})
+    |> PlayerStats.temporary_skills()
     |> Map.get(skill_id, 0)
   end
 
@@ -691,8 +692,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   defp copied_level(_caster, _skill_id), do: 0
 
   @doc """
-  The caster's level in a skill: the higher of its learned and equipment-granted
-  levels, or the guild's level for a guild skill.
+  The caster's level in a skill: the higher of its learned level and the level
+  it holds for now, or the guild's level for a guild skill.
   """
   @spec skill_level(PlayerState.t(), integer()) :: non_neg_integer()
   def skill_level(%PlayerState{} = caster, skill_id), do: effective_skill_level(caster, skill_id)

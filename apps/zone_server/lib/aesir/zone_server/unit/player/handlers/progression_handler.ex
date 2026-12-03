@@ -44,6 +44,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Learned
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonMission
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonRanker
   alias Aesir.ZoneServer.Mmo.Skills.Hunter.HtFalcon
   alias Aesir.ZoneServer.Mmo.Skills.Knight.KnRiding
   alias Aesir.ZoneServer.Mmo.Skills.Merchant.McPushcart
@@ -248,13 +249,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
 
   Returns `{:error, :cart_active}` without mutating `state` when a cart is mounted
   (a reset refunds `MC_PUSHCART`) — the player must remove the cart first.
+  A TaeKwon ranker (`TaekwonRanker.eligible?/3`) is not reset at all: `state`
+  is returned as it is, before anything else is checked.
   """
   @spec reset_skills(map()) :: {:ok, map()} | {:error, :cart_active}
   def reset_skills(%{game_state: game_state} = state) do
-    if cart_blocks_reset?(game_state) do
-      {:error, :cart_active}
-    else
-      do_reset_skills(state, game_state)
+    cond do
+      taekwon_ranker?(game_state) -> {:ok, state}
+      cart_blocks_reset?(game_state) -> {:error, :cart_active}
+      true -> do_reset_skills(state, game_state)
     end
   end
 
@@ -301,8 +304,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   Applies the four `resetlvl` action types through the player-session writer.
 
   Types `1`, `2`, and `4` reset learned skills and therefore reject an active
-  cart rather than discard its contents. Type `3` changes only base level and
-  base experience. Invalid types return `{:error, :invalid_reset_type}`.
+  cart rather than discard its contents; a TaeKwon ranker keeps its skills.
+  Type `3` changes only base level and base experience. Invalid types return
+  `{:error, :invalid_reset_type}`.
   """
   @spec reset_level(integer(), map()) ::
           {:ok, map()} | {:error, term()}
@@ -337,7 +341,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   defp do_reset_level(type, state, game_state) do
     previous_game_state = game_state
     progression = game_state.stats.progression
-    {progression, dropped_ids} = reset_level_skills(progression, type)
+    {progression, dropped_ids} = reset_level_skills(progression, type, game_state)
 
     state =
       state
@@ -356,13 +360,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
     |> finish_reset_level(previous_game_state, type)
   end
 
-  defp reset_level_skills(progression, 3), do: {progression, []}
+  defp reset_level_skills(progression, 3, _game_state), do: {progression, []}
 
-  defp reset_level_skills(progression, _type) do
-    reset = SkillTree.reset_skills(progression)
-    dropped_ids = Map.keys(progression.learned_skills) -- Map.keys(reset.learned_skills)
-    {reset, dropped_ids}
+  defp reset_level_skills(progression, _type, game_state) do
+    if taekwon_ranker?(game_state) do
+      {progression, []}
+    else
+      reset = SkillTree.reset_skills(progression)
+      dropped_ids = Map.keys(progression.learned_skills) -- Map.keys(reset.learned_skills)
+      {reset, dropped_ids}
+    end
   end
+
+  # A TaeKwon ranker's skills are never reset.
+  defp taekwon_ranker?(%{character_id: id, stats: %{progression: progression}}),
+    do: TaekwonRanker.eligible?(id, progression.job_id, progression.base_level)
 
   defp reset_level_progression(progression, 1) do
     %{

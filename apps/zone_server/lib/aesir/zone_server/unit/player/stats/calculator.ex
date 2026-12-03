@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonRanker
   alias Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsHiltbinding
   alias Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsWeaponresearch
+  alias Aesir.ZoneServer.Mmo.SkillTree
   alias Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags
   alias Aesir.ZoneServer.Mmo.StatusEffect.Defense
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
@@ -124,6 +125,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
       )
 
     stats
+    |> apply_ranker_tree(player_id)
     |> apply_job_bonuses()
     |> apply_super_novice_bonus(character_info)
     |> EquipmentFold.apply_equipment_modifiers(equipped_items, equipment_inputs)
@@ -161,6 +163,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
         stats.base_stats,
         {progression.job_id, progression.base_level, progression.job_level},
         passive_skills(progression.learned_skills),
+        stats.ranker_skills,
         stats.worn_items,
         stats.riding,
         map_name,
@@ -411,6 +414,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
     do: TaekwonRanker.eligible?(player_id, progression.job_id, progression.base_level)
 
   defp ranker?(nil, _progression), do: false
+
+  # The skill tree is settled first, as every later stage reads the levels it
+  # leaves (`SkillTree.ranker_tree/2`).
+  defp apply_ranker_tree(%Stats{progression: progression} = stats, player_id) do
+    if ranker?(player_id, progression) do
+      {progression, overlay} = SkillTree.ranker_tree(progression, true)
+      %{stats | progression: progression, ranker_skills: overlay}
+    else
+      %{stats | ranker_skills: %{}}
+    end
+  end
 
   # MaxAP (formula row 26): trait jobs read the imported base_ap table at the
   # character's base level; a missing row is data corruption and fails loudly

@@ -50,9 +50,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler do
     end
   end
 
-  # Worn equipment granting the skill, at any level, holds its learned level:
-  # the request is dropped without a reply until the grant is gone.
-  defp granted?(stats, skill_id), do: Map.get(Stats.granted_skills(stats), skill_id, 0) > 0
+  # A skill held for now at any level (worn equipment granting it, or the
+  # TaeKwon ranker's level) holds its learned level: the request is dropped
+  # without a reply until it is no longer held.
+  defp granted?(stats, skill_id), do: Map.get(Stats.temporary_skills(stats), skill_id, 0) > 0
 
   @doc "Maxes the current job's inherited skills and lineage quest skills without spending points."
   @spec give_all_skills(map()) :: {:noreply, map()}

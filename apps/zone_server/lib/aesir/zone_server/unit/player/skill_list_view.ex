@@ -13,6 +13,10 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListView do
   A player's Flying Kick shows as aimed at no target (self type) while a
   Tumbling block's window is open (`TaekwonCombo.tumble_aim?/1`), and with its
   catalog type otherwise.
+
+  A skill the player holds for now (`Stats.temporary_skills/1`: a worn
+  equipment grant or the TaeKwon ranker's level) shows at its held level when
+  that is higher, and never as upgradable.
   """
 
   alias Aesir.Net.SkillInfo
@@ -25,6 +29,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListView do
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.SkillTree
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.PlayerProgression
 
   @jump_kick 421
@@ -72,9 +77,9 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListView do
     %SkillList{skills: skills}
   end
 
-  # Reads the equipment-granted skills off the stats, tolerating the bare-map
-  # `stats` shape used by fixtures (which lack the field) as no grants.
-  defp granted_skills(stats), do: Map.get(stats, :granted_skills) || %{}
+  # Reads the held skills off the stats, tolerating the bare-map `stats` shape
+  # used by fixtures (which lack the fields) as nothing held.
+  defp granted_skills(stats), do: Stats.temporary_skills(stats)
 
   defp tumble_aim(%SkillInfo{skill_id: @jump_kick} = info), do: %{info | type: inf_for(:self)}
   defp tumble_aim(info), do: info
