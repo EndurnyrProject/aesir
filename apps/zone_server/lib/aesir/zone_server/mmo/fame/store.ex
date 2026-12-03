@@ -1,5 +1,5 @@
 defmodule Aesir.ZoneServer.Mmo.Fame.Store do
-  @moduledoc "Persists absolute fame totals and reads the current production top-ten rankings."
+  @moduledoc "Persists absolute fame totals and reads the current top-ten rankings."
 
   alias Aesir.Repo
   alias Aesir.ZoneServer.Mmo.Fame
@@ -63,4 +63,6 @@ defmodule Aesir.ZoneServer.Mmo.Fame.Store do
 
   defp jobs(:alchemist),
     do: [:alchemist, :creator, :baby_alchemist, :genetic, :genetic_t, :baby_genetic, :biolo]
+
+  defp jobs(:taekwon), do: [:taekwon, :baby_taekwon]
 end

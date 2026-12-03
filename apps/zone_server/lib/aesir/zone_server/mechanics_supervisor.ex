@@ -71,11 +71,14 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
     children =
       [
         Aesir.ZoneServer.Map.PartitionedSupervisor,
-        Aesir.ZoneServer.Map.MapManager,
-        Aesir.ZoneServer.Unit.Player.PlayerSupervisor,
-        Aesir.ZoneServer.Mmo.StatusTickManager,
-        Aesir.ZoneServer.Mmo.Skill.Unit.Manager
-      ] ++ woe_server_child() ++ clock_scheduler_child() ++ woe_scheduler_child()
+        Aesir.ZoneServer.Map.MapManager
+      ] ++
+        taekwon_board_child() ++
+        [
+          Aesir.ZoneServer.Unit.Player.PlayerSupervisor,
+          Aesir.ZoneServer.Mmo.StatusTickManager,
+          Aesir.ZoneServer.Mmo.Skill.Unit.Manager
+        ] ++ woe_server_child() ++ clock_scheduler_child() ++ woe_scheduler_child()
 
     Supervisor.init(children, strategy: :one_for_one)
   end
@@ -104,6 +107,16 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
     defp clock_scheduler_child, do: []
   else
     defp clock_scheduler_child, do: [Aesir.ZoneServer.Npc.ClockScheduler]
+  end
+
+  # Excluded in test: the board reads the database from its own process, which
+  # a test's sandbox does not reach, and it holds the named table that board
+  # tests claim via `start_supervised!/1`. It starts before players so their
+  # first rank checks see the boot board.
+  if Mix.env() == :test do
+    defp taekwon_board_child, do: []
+  else
+    defp taekwon_board_child, do: [Aesir.ZoneServer.Mmo.Fame.TaekwonBoard]
   end
 
   # Excluded in test: a real scheduler would fire `Woe.Server.start/0`/`stop/0`

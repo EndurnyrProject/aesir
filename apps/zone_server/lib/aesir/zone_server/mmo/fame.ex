@@ -1,5 +1,5 @@
 defmodule Aesir.ZoneServer.Mmo.Fame do
-  @moduledoc "Pure production fame rules and session-owned award staging."
+  @moduledoc "Pure fame rules and session-owned award staging."
 
   import Bitwise
 
@@ -12,8 +12,8 @@ defmodule Aesir.ZoneServer.Mmo.Fame do
   @pharmacy_skills [228, 496, 497, 498]
   @potion_skills @pharmacy_skills ++ [407, 2025]
 
-  @typedoc "The two production ranking professions."
-  @type category :: :blacksmith | :alchemist
+  @typedoc "The three fame boards: the two production professions and TaeKwon."
+  @type category :: :blacksmith | :alchemist | :taekwon
 
   @typedoc "A requested award and its capped total, queued in production order."
   @type award_event :: %{
@@ -22,16 +22,18 @@ defmodule Aesir.ZoneServer.Mmo.Fame do
           total_fame: non_neg_integer()
         }
 
-  @doc "Returns the production profession for a job, or nil for an ineligible job."
+  @doc "Returns the fame board of a job, or nil for a job no board ranks."
   @spec category(integer()) :: category() | nil
   def category(job_id) do
     with mapid when mapid >= 0 <- JobMapid.from_job(job_id),
          {:ok, mask} <- JobMapid.constant("EAJ_UPPERMASK"),
          {:ok, blacksmith} <- JobMapid.constant("EAJ_BLACKSMITH"),
-         {:ok, alchemist} <- JobMapid.constant("EAJ_ALCHEMIST") do
+         {:ok, alchemist} <- JobMapid.constant("EAJ_ALCHEMIST"),
+         {:ok, taekwon} <- JobMapid.constant("EAJ_TAEKWON") do
       case band(mapid, mask) do
         ^blacksmith -> :blacksmith
         ^alchemist -> :alchemist
+        ^taekwon -> :taekwon
         _other -> nil
       end
     else

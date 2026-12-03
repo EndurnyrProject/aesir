@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.FameHandlerTest do
   alias Aesir.Net.RankingResponse
   alias Aesir.ZoneServer.Mmo.Fame
   alias Aesir.ZoneServer.Mmo.Fame.Store
+  alias Aesir.ZoneServer.Mmo.Fame.TaekwonBoard
   alias Aesir.ZoneServer.Unit.Player.Handlers.FameHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -169,5 +170,79 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.FameHandlerTest do
                      {:ranking_response, %RankingResponse{entries: [], result: :UNAVAILABLE}}}
 
     refute_received {:send, _, {:fame_update, _}}
+  end
+
+  describe "TaeKwon" do
+    setup %{player: player} do
+      %{taekwon: put_in(player.stats.progression.job_id, 4046)}
+    end
+
+    test "a persisted award is reported and then refreshes the board", %{taekwon: player} do
+      expect(Store, :persist, fn 7, 1 -> :ok end)
+
+      expect(TaekwonBoard, :invalidate, fn ->
+        assert_received {:send, :gameplay,
+                         {:fame_update,
+                          %FameUpdate{
+                            category: :RANKING_TAEKWON,
+                            awarded_points: 1,
+                            total_fame: 1
+                          }}}
+
+        :ok
+      end)
+
+      assert FameHandler.drain(self(), Fame.award(player, 1)).pending_fame_awards == []
+    end
+
+    test "a failed write or another board's award leaves the board alone", %{
+      taekwon: player,
+      player: alchemist
+    } do
+      reject(TaekwonBoard, :invalidate, 0)
+      player = Fame.award(player, 1)
+      expect(Store, :persist, fn 7, 1 -> {:error, :unavailable} end)
+      capture_log(fn -> assert FameHandler.drain(self(), player) == player end)
+      refute_received {:send, _, _}
+
+      expect(Store, :persist, fn 7, 1 -> :ok end)
+      assert FameHandler.drain(self(), Fame.award(alchemist, 1)).pending_fame_awards == []
+    end
+
+    test "a TaeKwon reads its board and sees its fame on any board", %{taekwon: player} do
+      session = %SessionState{connection_pid: self(), game_state: %{player | fame: 8}}
+      entries = [%{character_id: 7, name: "Kicker", fame: 8}]
+
+      for {wire, category, listed} <- [
+            {:RANKING_TAEKWON, :taekwon, entries},
+            {:RANKING_BLACKSMITH, :blacksmith, []}
+          ] do
+        expect(Store, :ranking, fn ^category -> {:ok, listed} end)
+
+        assert {:noreply, _} =
+                 FameHandler.handle_request(%RankingRequest{category: wire}, session)
+
+        assert_received {:send, :gameplay,
+                         {:ranking_response,
+                          %RankingResponse{category: ^wire, result: :OK, own_fame: 8} = response}}
+
+        assert Enum.map(response.entries, & &1.character_id) ==
+                 Enum.map(listed, & &1.character_id)
+      end
+    end
+
+    test "an award persisted elsewhere is reported privately" do
+      assert FameHandler.notify_taekwon_award(self(), 1, 1_000_000_000) == :ok
+
+      assert_received {:send, :gameplay,
+                       {:fame_update,
+                        %FameUpdate{
+                          category: :RANKING_TAEKWON,
+                          awarded_points: 1,
+                          total_fame: 1_000_000_000
+                        }}}
+
+      assert FameHandler.notify_taekwon_award(nil, 1, 1) == :ok
+    end
   end
 end

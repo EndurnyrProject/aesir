@@ -318,11 +318,13 @@ message Envelope {
   }
 }
 
-// Production rankings available to any authenticated player.
+// Fame rankings available to any authenticated player.
 enum RankingCategory {
   RANKING_UNSPECIFIED = 0;
   RANKING_BLACKSMITH = 1;
   RANKING_ALCHEMIST = 2;
+  // TaeKwon and Baby TaeKwon, ranked by TaeKwon Mission fame.
+  RANKING_TAEKWON = 3;
 }
 
 message RankingRequest {
@@ -345,13 +347,13 @@ message RankingResponse {
   RankingCategory category = 1;
   // Empty on error; at most ten positive scores on success.
   repeated RankingEntry entries = 2;
-  // Requester's own production fame, independent of the requested board.
-  // Meaningful only on success; zero for ineligible professions.
+  // Requester's own fame, independent of the requested board. Meaningful
+  // only on success; zero for a job no board ranks.
   uint32 own_fame = 3;
   Result result = 4;
 }
 
-// Private notification to the maker, emitted after fame persistence succeeds.
+// Private notification to the awarded player, emitted after fame persistence succeeds.
 message FameUpdate {
   RankingCategory category = 1;
   // Requested positive award, even when the total is already capped.

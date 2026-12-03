@@ -73,7 +73,8 @@ defmodule Aesir.ZoneServer.Mmo.FameTest do
   test "award eligibility is separate from streak evolution" do
     for {category, jobs} <- [
           blacksmith: [:blacksmith, :whitesmith, :baby_blacksmith, :mechanic, :meister],
-          alchemist: [:alchemist, :creator, :baby_alchemist, :genetic, :biolo]
+          alchemist: [:alchemist, :creator, :baby_alchemist, :genetic, :biolo],
+          taekwon: [:taekwon, :baby_taekwon]
         ],
         job <- jobs do
       player = player(job)
@@ -87,7 +88,7 @@ defmodule Aesir.ZoneServer.Mmo.FameTest do
              ]
     end
 
-    for job <- [:novice, :merchant, :taekwon, :assassin_cross] do
+    for job <- [:novice, :merchant, :star_gladiator, :soul_linker, :assassin_cross] do
       player = player(job)
       assert Fame.category(player.stats.progression.job_id) == nil
       assert Fame.award(player, 10) == player

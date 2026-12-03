@@ -1,5 +1,5 @@
 defmodule Aesir.ZoneServer.Unit.Player.Handlers.FameHandler do
-  @moduledoc "Persists staged fame before private notifications and serves production ranking requests."
+  @moduledoc "Persists staged fame before private notifications and serves fame ranking requests."
 
   require Logger
 
@@ -9,12 +9,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.FameHandler do
   alias Aesir.Net.RankingResponse
   alias Aesir.ZoneServer.Mmo.Fame
   alias Aesir.ZoneServer.Mmo.Fame.Store
+  alias Aesir.ZoneServer.Mmo.Fame.TaekwonBoard
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.StateCommit
 
-  @doc "Persists the final absolute total once, then notifies in event order; retains failures for retry."
+  @doc """
+  Persists the final absolute total once, then notifies in event order and
+  refreshes the TaeKwon board after a TaeKwon award; retains failures for retry.
+  """
   @spec drain(pid() | nil, PlayerState.t()) :: PlayerState.t()
   def drain(_connection_pid, %PlayerState{pending_fame_awards: []} = player), do: player
 
@@ -22,6 +26,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.FameHandler do
     case Store.persist(player.character_id, player.fame) do
       :ok ->
         Enum.each(player.pending_fame_awards, &notify(connection_pid, &1))
+
+        if Enum.any?(player.pending_fame_awards, &(&1.category == :taekwon)),
+          do: TaekwonBoard.invalidate()
+
         %{player | pending_fame_awards: []}
 
       {:error, reason} ->
@@ -32,6 +40,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.FameHandler do
         player
     end
   end
+
+  @doc """
+  Privately notifies a TaeKwon award the caller has already persisted:
+  `points` is the requested award, `total` the capped resulting fame.
+  """
+  @spec notify_taekwon_award(pid() | nil, pos_integer(), non_neg_integer()) :: :ok
+  def notify_taekwon_award(connection_pid, points, total),
+    do: notify(connection_pid, %{category: :taekwon, awarded_points: points, total_fame: total})
 
   @doc "Commits pending fame and responds with the requested board or an explicit error."
   @spec handle_request(RankingRequest.t(), SessionState.t()) :: {:noreply, SessionState.t()}
@@ -84,8 +100,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.FameHandler do
 
   defp profession(:RANKING_BLACKSMITH), do: :blacksmith
   defp profession(:RANKING_ALCHEMIST), do: :alchemist
+  defp profession(:RANKING_TAEKWON), do: :taekwon
   defp profession(_unknown), do: nil
 
   defp wire_category(:blacksmith), do: :RANKING_BLACKSMITH
   defp wire_category(:alchemist), do: :RANKING_ALCHEMIST
+  defp wire_category(:taekwon), do: :RANKING_TAEKWON
 end

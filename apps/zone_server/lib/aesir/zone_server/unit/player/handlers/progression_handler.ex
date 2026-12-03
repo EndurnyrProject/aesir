@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   alias Aesir.Commons.StatusParams
   alias Aesir.Net.SpriteChange
   alias Aesir.ZoneServer.CharacterPersistence
+  alias Aesir.ZoneServer.Mmo.Fame.TaekwonBoard
   alias Aesir.ZoneServer.Mmo.JobManagement
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
@@ -756,10 +757,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
     new_state = %{state | game_state: game_state}
 
     sync_client(new_state, progression)
-    persist(game_state, extra_persist)
+    persisted = persist(game_state, extra_persist)
     new_state = StateCommit.commit(%{state | game_state: previous_game_state}, game_state)
 
     PlayerEvents.progression_changed(game_state.character_id)
+
+    # A class change refreshes the TaeKwon board only once its row is written.
+    if Keyword.has_key?(extra_persist, :class) and match?({:ok, _}, persisted) do
+      TaekwonBoard.job_changed(
+        game_state.character_id,
+        previous_game_state.stats.progression.job_id,
+        progression.job_id,
+        game_state.fame
+      )
+    end
 
     {:noreply, new_state}
   end
