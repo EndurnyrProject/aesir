@@ -1277,20 +1277,35 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     |> RenewalAttack.finish_attack(context)
   end
 
-  # battle_calc_damage_parts: status ATK of every hand (neutral), the pseudo-element
-  # weapon share, weapon ATK, then equipment ATK, each step over all hands in turn.
+  # battle_calc_damage_parts: status ATK of every hand, the pseudo-element weapon
+  # share, weapon ATK, then equipment ATK, each step over all hands in turn.
   # Right-hand weapon status ATK doubles after its step.
   defp component_elements(hands, elements, hit) do
     step = &element_step(&1, &2, hit)
 
     hands
-    |> Enum.map(&%{&1 | status_atk: step.(&1.status_atk, :neutral)})
+    |> Enum.map(&%{&1 | status_atk: step.(&1.status_atk, status_atk_element(&1, hit))})
     |> pseudo_element_shares(hit)
     |> Enum.zip(elements)
     |> Enum.map(fn {hand, element} -> %{hand | weapon_atk: step.(hand.weapon_atk, element)} end)
     |> Enum.zip(elements)
     |> Enum.map(fn {hand, element} -> %{hand | flat_atk: step.(hand.flat_atk, element)} end)
     |> Enum.map(&double_right_status/1)
+  end
+
+  # Status ATK is neutral, unless Mild Wind gives it the hand's weapon element
+  # with its endow, whatever element the skill itself has.
+  defp status_atk_element(hand, %{attacker: attacker, modifiers: modifiers}) do
+    cond do
+      not Map.get(modifiers, :status_atk_weapon_element, false) ->
+        :neutral
+
+      hand.hand == :left_hand ->
+        DamageShared.endow_element(modifiers) || left_weapon_element(attacker)
+
+      true ->
+        attack_element(attacker, modifiers)
+    end
   end
 
   defp double_right_status(%{hand: :right_hand, source: :weapon} = hand),

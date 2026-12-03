@@ -345,6 +345,7 @@
 420	TK_DODGE	Weapon	true	Weapon	true	none	none	none	0	none	0
 421	TK_JUMPKICK	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0,0,0	none	0,0,0,0,0,0,0
 424	TK_POWER	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
+425	TK_SEVENWIND	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0,0,0	none	0,0,0,0,0,0,0
 426	TK_HIGHJUMP	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 459	BS_ADRENALINE2	Weapon	true	Weapon	true	none	none	none	0	none	0
 473	SM_SELFPROVOKE	None	true	None	true	none	none	none	0	none	0

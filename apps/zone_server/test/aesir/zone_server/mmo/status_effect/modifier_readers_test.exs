@@ -86,6 +86,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierReadersTest do
                :bonus_atk_rate,
                :attack_element,
                :enchant_arms_element,
+               # DamageCalculator renewal status ATK element (SC_SEVENWIND)
+               :status_atk_weapon_element,
                :damage_bonus,
                :damage_multiplier,
                # PhysicalAttack.Renewal weapon component (renewal SC_WATK_ELEMENT)

@@ -21,14 +21,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.EndOnStartTest do
   @unimplemented [
     :sc_acceleration,
     :sc_adoramus,
-    :sc_ghostweapon,
     :sc_gn_cartboost,
     :sc_kaite,
     :sc_magneticfield,
     :sc_merc_quicken,
     :sc_onehand,
-    :sc_offertorium,
-    :sc_shadowweapon
+    :sc_offertorium
   ]
 
   @allowed @unimplemented

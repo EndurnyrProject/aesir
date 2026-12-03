@@ -330,17 +330,25 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas do
     if "Def_Ele" in flags, do: defense_element(calculated, base, held), else: calculated
   end
 
+  # The endows after Weapon Enchant, in their fixed priority.
+  @attack_endows [
+    sc_waterweapon: :water,
+    sc_earthweapon: :earth,
+    sc_fireweapon: :fire,
+    sc_windweapon: :wind,
+    sc_encpoison: :poison,
+    sc_aspersio: :holy,
+    sc_shadowweapon: :shadow,
+    sc_ghostweapon: :ghost
+  ]
+
+  defp attack_element(_base_element, %{sc_enchantarms: _} = held),
+    do: Element.from_id!(value(held, :sc_enchantarms, :val1))
+
   defp attack_element(base_element, held) do
-    cond do
-      Map.has_key?(held, :sc_enchantarms) -> Element.from_id!(value(held, :sc_enchantarms, :val1))
-      Map.has_key?(held, :sc_waterweapon) -> :water
-      Map.has_key?(held, :sc_earthweapon) -> :earth
-      Map.has_key?(held, :sc_fireweapon) -> :fire
-      Map.has_key?(held, :sc_windweapon) -> :wind
-      Map.has_key?(held, :sc_encpoison) -> :poison
-      Map.has_key?(held, :sc_aspersio) -> :holy
-      true -> base_element
-    end
+    Enum.find_value(@attack_endows, base_element, fn {status, element} ->
+      Map.has_key?(held, status) && element
+    end)
   end
 
   defp defense_element(calculated, base, held) do

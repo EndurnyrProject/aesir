@@ -125,6 +125,7 @@ sc_gd_glorywounds	ends	ends
 sc_gd_hawkeyes	ends	ends
 sc_gd_leadership	ends	ends
 sc_gd_soulcold	ends	ends
+sc_ghostweapon	ends	ends
 sc_gloria	ends	ends
 sc_gospel	ends	ends
 sc_gospel_slow	ends	ends
@@ -246,6 +247,8 @@ sc_safetywall	ends	ends
 sc_savage_steak	survives	survives
 sc_scresist	ends	ends
 sc_serviceforyou	survives	survives
+sc_sevenwind	survives	survives
+sc_shadowweapon	ends	ends
 sc_shrink	survives	survives
 sc_siegfried	ends	ends
 sc_sight	ends	ends
