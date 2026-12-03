@@ -252,6 +252,14 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @spec force_stand(pid()) :: :ok
   def force_stand(pid), do: GenServer.cast(pid, {:action, :force_stand})
 
+  @doc """
+  Grants or ends this player's TaeKwon rest, as a neighbor's sit or stand
+  settled it (`SitHandler.handle_rest/2`).
+  """
+  @spec settle_taekwon_rest(pid(), :grant | :end) :: :ok
+  def settle_taekwon_rest(pid, change),
+    do: GenServer.cast(pid, {:action, {:taekwon_rest, change}})
+
   @doc "Gives this player a skill's walk delay of `duration` ms (Guard's block)."
   @spec walk_delay(pid(), pos_integer()) :: :ok
   def walk_delay(pid, duration), do: GenServer.cast(pid, {:movement, {:walk_delay, duration}})
@@ -1710,6 +1718,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     SitHandler.handle_force_stand(state)
   end
 
+  @impl true
+  def handle_cast({:action, {:taekwon_rest, change}}, state) do
+    SitHandler.handle_rest(change, state)
+  end
+
   # Progression: GM base/job level grants (`@baselevelup`/`@joblevelup`).
   @impl true
   def handle_cast({:progression, {:add_base_level, amount}}, state) do
@@ -1991,6 +2004,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     state = HomunculusCommandHandler.terminate(state)
     :ok = PetLifecycleHandler.terminate(state)
     state = TradeHandler.cancel_if_trading(state, :disconnected)
+    state = SitHandler.stand_for_removal(state)
     game_state = state.game_state
 
     # Tear down an open vending shop so the registry entry + board don't leak;

@@ -29,7 +29,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Passive do
           int: non_neg_integer(),
           riding: boolean(),
           learned_skills: %{integer() => non_neg_integer()},
-          statuses_active?: boolean()
+          statuses_active?: boolean(),
+          taekwon_rest?: boolean()
         }
 
   @doc "Returns a flat ATK bonus contributed by this passive at the given level."

@@ -187,6 +187,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     field :homunculus_summary, homunculus_summary()
     field :combo, Combo.t(), default: Combo.new()
     field :taekwon_combo, TaekwonCombo.t()
+    # TaeKwon rest: set while seated beside another seated Break holder, cleared
+    # only by a stand that leaves it without one (`SitHandler`). Session-life only.
+    field :taekwon_rest, boolean(), default: false
     field :pending_swing_impacts, MapSet.t(reference()), default: MapSet.new()
     field :status_recalc, :current | :held, default: :current
     field :spirit_spheres, SpiritSpheres.t(), default: SpiritSpheres.new()
@@ -573,6 +576,13 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
   @doc "Whether this player has an open vending shop."
   @spec vending?(t()) :: boolean()
   def vending?(%__MODULE__{vending_shop: shop}), do: shop != nil
+
+  @doc """
+  Whether this player holds the TaeKwon rest that Peaceful Break and Happy Break
+  recover with while sitting.
+  """
+  @spec taekwon_rest?(t()) :: boolean()
+  def taekwon_rest?(%__MODULE__{taekwon_rest: rest?}), do: rest?
 
   @doc """
   Stops walking and clears the path.

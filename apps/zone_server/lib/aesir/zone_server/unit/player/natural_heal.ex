@@ -24,7 +24,8 @@ defmodule Aesir.ZoneServer.Unit.Player.NaturalHeal do
   - **Skill HP/SP** (HP Recovery, SP Recovery): flat amounts every 10 000 ms of
     accumulated time, the HP accumulator scaled by the skill tick rate. They
     pause (keeping their progress) while walking or at full HP/SP.
-  - **Sitting skill HP/SP** (Spiritual Cadence): flat amounts every 10 000 ms
+  - **Sitting skill HP/SP** (Spiritual Cadence, and Peaceful Break and Happy
+    Break while the player holds the TaeKwon rest): flat amounts every 10 000 ms
     of accumulated sitting time, half as fast while overweight. They run before
     the overweight and walking gates.
 

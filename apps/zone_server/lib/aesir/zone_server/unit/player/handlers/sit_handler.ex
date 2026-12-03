@@ -4,6 +4,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SitHandler do
   actor included, as a `DamageDealt` sit/stand action; clients only change
   posture on that broadcast. Standing up ends Tension Relax and restarts the
   sitting regeneration from nothing.
+
+  ## TaeKwon rest
+
+  Peaceful Break and Happy Break recover only while the player holds the
+  TaeKwon rest (`PlayerState.taekwon_rest?/1`). A player who knows either Break
+  and sits down, with another seated Break holder within one cell, grants the
+  rest to every seated Break holder within one cell of it, itself included.
+  When such a player stands up through a sit or stand request, or by leaving
+  the map while seated (a warp or a logout), every player within one cell of
+  it keeps its rest only while two seated Break holders are within one cell of
+  that player; the others lose it. A forced stand (Tumbling, Auto Guard) and
+  death leave the rest as it is, and a player who knows no Break changes no one's
+  rest. Other players' rest is settled in their own sessions
+  (`PlayerSession.settle_taekwon_rest/2`).
   """
 
   alias Aesir.Commons.Utils.ServerTick
@@ -11,6 +25,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SitHandler do
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.StateCommit
@@ -26,35 +41,65 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SitHandler do
   @status_id :sc_gangsterparadise
   @range 1
 
+  # Peaceful Break and Happy Break, and their one-cell splash.
+  @breaks [422, 423]
+  @rest_range 1
+
   def handle_sit(%{game_state: game_state} = state) do
     if Interpreter.can_sit?(game_state.character_id),
-      do: transition(state, game_state, :sitting),
+      do: transition(state, game_state, :sitting, :settle_rest),
       else: {:noreply, state}
   end
 
   def handle_stand(%{game_state: game_state} = state) do
     if Interpreter.can_stand?(game_state.character_id),
-      do: transition(state, game_state, :idle),
+      do: transition(state, game_state, :idle, :settle_rest),
       else: {:noreply, state}
   end
 
   @doc """
   Stands a seated player up whatever keeps it seated, as Guard's block does.
-  A player not sitting is left as it is.
+  A player not sitting is left as it is. The TaeKwon rest is not settled.
   """
   @spec handle_force_stand(SessionState.t()) :: {:noreply, SessionState.t()}
   def handle_force_stand(%{game_state: %{action_state: :sitting} = game_state} = state),
-    do: transition(state, game_state, :idle)
+    do: transition(state, game_state, :idle, :keep_rest)
 
   def handle_force_stand(state), do: {:noreply, state}
 
-  defp transition(state, game_state, action_state) do
+  @doc """
+  Stands a seated player up as it leaves its map (a warp or a logout), from the
+  cell it leaves, settling the TaeKwon rest as a stand request does. A player
+  not sitting is left as it is.
+  """
+  @spec stand_for_removal(SessionState.t()) :: SessionState.t()
+  def stand_for_removal(%{game_state: %{action_state: :sitting} = game_state} = state) do
+    {:noreply, state} = transition(state, game_state, :idle, :settle_rest)
+    state
+  end
+
+  def stand_for_removal(state), do: state
+
+  @doc """
+  Applies a neighbor's settlement of this player's TaeKwon rest. A grant holds
+  only while the player is still seated and knows a Break; an end always holds.
+  """
+  @spec handle_rest(:grant | :end, SessionState.t()) :: {:noreply, SessionState.t()}
+  def handle_rest(:grant, %{game_state: game_state} = state) do
+    if seated_breaker?(game_state),
+      do: {:noreply, put_rest(state, true)},
+      else: {:noreply, state}
+  end
+
+  def handle_rest(:end, state), do: {:noreply, put_rest(state, false)}
+
+  defp transition(state, game_state, action_state, rest) do
     case PlayerState.transition_to(game_state, action_state) do
       {:ok, updated_game_state} ->
         state = state |> StateCommit.commit(updated_game_state) |> stood_up(action_state)
         broadcast_posture(updated_game_state)
         synchronize_gangster_paradise(updated_game_state)
-        {:noreply, state}
+        {:noreply, settle_rest(state, rest)}
 
       {:error, :invalid_transition} ->
         {:noreply, state}
@@ -113,4 +158,74 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SitHandler do
     do: PlayerStats.skill_level(stats, @skill_id) > 0
 
   defp gangster_sitting?(_player), do: false
+
+  defp settle_rest(state, :keep_rest), do: state
+
+  defp settle_rest(%{game_state: player} = state, :settle_rest) do
+    cond do
+      not breaker?(player) -> state
+      player.action_state == :sitting -> sit_in(state, player)
+      true -> sit_out(state, player)
+    end
+  end
+
+  defp sit_in(state, player) do
+    seated = player |> nearby(player.x, player.y) |> Enum.filter(&seated_breaker?(elem(&1, 0)))
+
+    if length(seated) > 1,
+      do: Enum.reduce(seated, state, &settle_neighbor(&2, &1, :grant)),
+      else: state
+  end
+
+  defp sit_out(state, player) do
+    player
+    |> nearby(player.x, player.y)
+    |> Enum.reduce(state, fn {neighbor, _pid} = entry, state ->
+      if seated_breakers(state.game_state, neighbor) > 1,
+        do: state,
+        else: settle_neighbor(state, entry, :end)
+    end)
+  end
+
+  defp seated_breakers(player, %PlayerState{x: x, y: y}) do
+    player |> nearby(x, y) |> Enum.count(&seated_breaker?(elem(&1, 0)))
+  end
+
+  # The players within the rest range of a cell on the player's map, the player
+  # itself from its own state, the others from their registry snapshots.
+  defp nearby(%PlayerState{character_id: own_id, map_name: map_name} = player, x, y) do
+    map_name
+    |> SpatialIndex.get_players_in_range(x, y, @rest_range)
+    |> Enum.flat_map(fn
+      ^own_id -> [{player, :own}]
+      id -> registered(id)
+    end)
+  end
+
+  defp registered(id) do
+    case UnitRegistry.get_unit(:player, id) do
+      {:ok, {_module, %PlayerState{} = player, pid}} when is_pid(pid) -> [{player, pid}]
+      _missing -> []
+    end
+  end
+
+  defp settle_neighbor(state, {_player, :own}, change), do: put_rest(state, change == :grant)
+
+  defp settle_neighbor(state, {_player, pid}, change) do
+    :ok = PlayerSession.settle_taekwon_rest(pid, change)
+    state
+  end
+
+  defp put_rest(%{game_state: %{taekwon_rest: rest?}} = state, rest?), do: state
+
+  defp put_rest(state, rest?),
+    do: StateCommit.commit(state, %{state.game_state | taekwon_rest: rest?})
+
+  defp seated_breaker?(%PlayerState{action_state: :sitting} = player), do: breaker?(player)
+  defp seated_breaker?(_player), do: false
+
+  defp breaker?(%PlayerState{stats: stats}) when is_map(stats),
+    do: Enum.any?(@breaks, &(PlayerStats.skill_level(stats, &1) > 0))
+
+  defp breaker?(_player), do: false
 end

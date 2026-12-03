@@ -597,13 +597,18 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Passives do
   end
 
   @doc """
-  Merges the sitting-only regeneration contributions of learned passives.
+  Merges the sitting-only regeneration contributions of learned passives. A
+  player's TaeKwon rest reaches them as the context's `taekwon_rest?`; bare
+  stats hold none.
   """
   @spec sitting_regen(PlayerState.t() | PlayerStats.t()) :: sitting_regen()
-  def sitting_regen(%PlayerState{stats: stats}), do: sitting_regen(stats)
+  def sitting_regen(%PlayerState{stats: stats} = player),
+    do: sitting_regen(stats, PlayerState.taekwon_rest?(player))
 
-  def sitting_regen(%PlayerStats{} = stats) do
-    ctx = build_ctx(stats)
+  def sitting_regen(%PlayerStats{} = stats), do: sitting_regen(stats, false)
+
+  defp sitting_regen(stats, rest?) do
+    ctx = %{build_ctx(stats) | taekwon_rest?: rest?}
 
     stats
     |> learned_passives()
@@ -672,7 +677,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Passives do
       int: stats.base_stats.int,
       riding: stats.riding,
       learned_skills: PlayerStats.effective_skills(stats),
-      statuses_active?: Map.get(stats.modifiers, :statuses_active?, false)
+      statuses_active?: Map.get(stats.modifiers, :statuses_active?, false),
+      taekwon_rest?: false
     }
   end
 

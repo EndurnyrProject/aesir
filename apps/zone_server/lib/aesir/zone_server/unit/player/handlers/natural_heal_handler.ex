@@ -56,7 +56,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandler do
       stats: stats,
       modifiers: regen_modifiers(game_state),
       passive_regen: Passives.regen(stats),
-      sitting_regen: Passives.sitting_regen(stats),
+      sitting_regen: Passives.sitting_regen(game_state),
       no_regen_mask: Map.get(stats.modifiers.equipment, :no_regen, 0),
       sitting?: game_state.action_state == :sitting,
       walking?: game_state.movement_state == :moving,

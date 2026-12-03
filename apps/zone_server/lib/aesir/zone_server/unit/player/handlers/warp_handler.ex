@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   alias Aesir.ZoneServer.Unit.Pet.Handlers.LifecycleHandler, as: PetLifecycleHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.GuildStorageHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.SitHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillTextInputHandler
@@ -97,6 +98,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
       state = PetLifecycleHandler.detach_for_warp(state, {dest_map, fx, fy})
       state = close_storage_on_cross_map(state, same_map?)
       state = reconcile_vending(state, dest_map, fx, fy)
+      state = SitHandler.stand_for_removal(state)
       game_state = state.game_state
       TouchHandler.leave_all(game_state)
       leave_current_map(game_state, DespawnReason.teleport())
