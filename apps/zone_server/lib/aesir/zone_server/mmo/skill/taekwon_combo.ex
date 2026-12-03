@@ -8,6 +8,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
   it is open, a stance kick is refused without closing it, and the client shows
   Flying Kick as aimed at no target (`tumble_aim?/1`). A later window always
   replaces the current one.
+
+  A stance window allows its own kick, or any of the four for a TaeKwon ranker
+  (`TaekwonRanker.eligible?/3`); another kick closes it with attack recovery.
+  A delivered kick closes the window with attack recovery, unless the player is
+  on the TaeKwon board: then the window chains, arming that kick again for the
+  window's own span from the kick, with no new attack lock. A chained window
+  allows any kick but the last one, which closes it without attack recovery.
   """
 
   use TypedStruct
@@ -15,10 +22,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
   alias Aesir.Net.SkillEffect
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
+  alias Aesir.ZoneServer.Mmo.Fame.TaekwonBoard
   alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonRanker
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Broadcast
@@ -43,6 +52,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
     field :duration, integer()
     field :generation, reference()
     field :target, Ref.t() | nil, enforce: false, default: nil
+    field :last_kick, pos_integer() | nil, enforce: false, default: nil
   end
 
   @doc "Soul Linkers cannot start the stance cast."
@@ -167,16 +177,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
 
   def expire(%PlayerState{} = player, _token), do: player
 
-  @doc "Requires a matching, unexpired window for a player's ordinary kick attempt."
+  @doc "Requires an unexpired window that allows `skill_id` for a player's ordinary kick attempt."
   @spec kick_attempt(Active.caster(), pos_integer()) ::
           {:ok, Active.caster()} | {:error, :invalid_combo}
-  def kick_attempt(
-        %PlayerState{taekwon_combo: %__MODULE__{skill_id: skill_id, deadline: deadline}} = player,
-        skill_id
-      ) do
-    if deadline > System.monotonic_time(:millisecond) and not soul_linker?(player),
-      do: {:ok, player},
-      else: {:error, :invalid_combo}
+  def kick_attempt(%PlayerState{taekwon_combo: %__MODULE__{} = window} = player, skill_id) do
+    if window.deadline > System.monotonic_time(:millisecond) and not soul_linker?(player) and
+         kick_check(window, player, skill_id) == :ready,
+       do: {:ok, player},
+       else: {:error, :invalid_combo}
   end
 
   def kick_attempt(%PlayerState{}, _skill_id), do: {:error, :invalid_combo}
@@ -210,7 +218,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
 
   @doc """
   Validates a stance kick and resolves its aim against the current attack, not
-  the arming swing. A Tumbling window refuses a stance kick and stays open.
+  the arming swing. A Tumbling window refuses a stance kick and stays open; a
+  chained window's last kick closes it; any other kick the window does not
+  allow closes it with attack recovery.
 
   Flying Kick used while a window is open, when the window armed it or the
   player is no Soul Linker, is aimed at the attacker a Tumbling window holds;
@@ -227,13 +237,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
           {Active.target(), PlayerState.t(), :allow | :refuse}
   def resolve_follow_up(%PlayerState{} = player, skill_id, target, attack_target, now)
       when skill_id in @kicks do
-    with %__MODULE__{skill_id: armed, deadline: deadline} when now < deadline <-
-           player.taekwon_combo,
-         true <- armed != @jump_kick,
+    with %__MODULE__{deadline: deadline} = window when now < deadline <- player.taekwon_combo,
          {:ok, _player} <- stance_attempt(player) do
-      if armed == skill_id,
-        do: {aim(target, attack_target), player, :allow},
-        else: {target, cancel_kick(player, now), :refuse}
+      case kick_check(window, player, skill_id) do
+        :ready -> {aim(target, attack_target), player, :allow}
+        :repeat -> {target, %{player | taekwon_combo: nil}, :refuse}
+        :mismatch -> {target, cancel_kick(player, now), :refuse}
+        :tumble -> {target, player, :refuse}
+      end
     else
       _refused -> {target, player, :refuse}
     end
@@ -257,14 +268,54 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
   defp jump_aim(_window, :self, nil), do: {:unit, 0}
   defp jump_aim(_window, target, attack_target), do: aim(target, attack_target)
 
-  @doc "A delivered stance kick cancels with attack recovery; another direct skill clears the window."
+  defp kick_check(%__MODULE__{skill_id: @jump_kick}, _player, _skill_id), do: :tumble
+  defp kick_check(%__MODULE__{last_kick: skill_id}, _player, skill_id), do: :repeat
+
+  defp kick_check(%__MODULE__{last_kick: nil, skill_id: armed}, player, skill_id) do
+    if armed == skill_id or ranker?(player), do: :ready, else: :mismatch
+  end
+
+  defp kick_check(%__MODULE__{}, _player, _skill_id), do: :ready
+
+  defp ranker?(%PlayerState{character_id: id, stats: %{progression: progression}}),
+    do: TaekwonRanker.eligible?(id, progression.job_id, progression.base_level)
+
+  @doc """
+  Settles the window after a skill attack: a delivered stance kick chains the
+  window for a TaeKwon board member and otherwise closes it with attack
+  recovery; another direct skill clears the window. A window already past its
+  deadline ends with neither.
+  """
   @spec advance(PlayerState.t(), non_neg_integer(), integer()) :: PlayerState.t()
   def advance(%PlayerState{taekwon_combo: nil} = player, _skill_id, _now), do: player
 
-  def advance(%PlayerState{} = player, skill_id, now) when skill_id in @kicks,
-    do: cancel_kick(player, now)
+  def advance(
+        %PlayerState{taekwon_combo: %__MODULE__{deadline: deadline}} = player,
+        skill_id,
+        now
+      )
+      when skill_id in @kicks and now < deadline do
+    if TaekwonBoard.member?(player.character_id),
+      do: chain(player, skill_id, now),
+      else: cancel_kick(player, now)
+  end
 
   def advance(%PlayerState{} = player, _skill_id, _now), do: %{player | taekwon_combo: nil}
+
+  defp chain(%PlayerState{taekwon_combo: window} = player, skill_id, now) do
+    generation = make_ref()
+    Process.send_after(self(), {:taekwon_combo_timeout, generation}, max(window.duration, 0))
+
+    chained = %{
+      window
+      | skill_id: skill_id,
+        last_kick: skill_id,
+        deadline: now + window.duration,
+        generation: generation
+    }
+
+    %{player | taekwon_combo: chained}
+  end
 
   defp cancel_kick(%PlayerState{stats: stats} = player, now) do
     motion = AttackSpeed.amotion_from_stats(stats)
