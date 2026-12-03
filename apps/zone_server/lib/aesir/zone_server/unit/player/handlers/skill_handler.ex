@@ -631,11 +631,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   # yet is remembered; one out of range after the walk is dropped. Every other
   # refusal answers as the cast would and leaves the walk alone.
   defp attempt_use(%{game_state: game_state} = state, skill_id, level, target, locked, opts) do
-    if TaekwonCombo.stance_kick?(skill_id) do
-      attempt_stance_kick(state, skill_id, level, target, locked, opts)
-    else
-      {aimed, combo?} = aim_use(game_state, skill_id, level, target, locked)
-      attempt_aimed_use(state, skill_id, level, aimed, locked, opts, combo?)
+    cond do
+      TaekwonCombo.stance_kick?(skill_id) ->
+        attempt_stance_kick(state, skill_id, level, target, locked, opts)
+
+      TaekwonCombo.jump_kick?(skill_id) ->
+        now = System.monotonic_time(:millisecond)
+
+        {aimed, _player, :allow} =
+          TaekwonCombo.resolve_follow_up(game_state, skill_id, target, locked, now)
+
+        combo? = TaekwonCombo.combo_use?(game_state, skill_id, now)
+        attempt_aimed_use(state, skill_id, level, aimed, locked, opts, combo?)
+
+      true ->
+        {aimed, combo?} = aim_use(game_state, skill_id, level, target, locked)
+        attempt_aimed_use(state, skill_id, level, aimed, locked, opts, combo?)
     end
   end
 

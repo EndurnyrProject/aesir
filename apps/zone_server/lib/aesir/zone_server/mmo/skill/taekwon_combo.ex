@@ -182,6 +182,28 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
   def kick_attempt(%PlayerState{}, _skill_id), do: {:error, :invalid_combo}
   def kick_attempt(caster, _skill_id), do: {:ok, caster}
 
+  @doc "True for Flying Kick."
+  @spec jump_kick?(non_neg_integer()) :: boolean()
+  def jump_kick?(skill_id), do: skill_id == @jump_kick
+
+  @doc """
+  Whether a Flying Kick use at `now` is a combo use: a window is open and
+  either armed Flying Kick or the player is no Soul Linker. A combo use keeps
+  the attack going and, while attacking, has the attack's reach.
+  """
+  @spec combo_use?(PlayerState.t(), non_neg_integer(), integer()) :: boolean()
+  def combo_use?(%PlayerState{} = player, @jump_kick, now) do
+    case player.taekwon_combo do
+      %__MODULE__{skill_id: armed, deadline: deadline} when now < deadline ->
+        armed == @jump_kick or not soul_linker?(player)
+
+      _closed ->
+        false
+    end
+  end
+
+  def combo_use?(%PlayerState{}, _skill_id, _now), do: false
+
   @doc "True for the four stance kicks."
   @spec stance_kick?(non_neg_integer()) :: boolean()
   def stance_kick?(skill_id), do: skill_id in @kicks
@@ -218,15 +240,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
   end
 
   def resolve_follow_up(%PlayerState{} = player, @jump_kick, target, attack_target, now) do
-    case player.taekwon_combo do
-      %__MODULE__{skill_id: armed, deadline: deadline} = window when now < deadline ->
-        if armed == @jump_kick or not soul_linker?(player),
-          do: {jump_aim(window, target, attack_target), player, :allow},
-          else: {target, player, :allow}
-
-      _closed ->
-        {target, player, :allow}
-    end
+    if combo_use?(player, @jump_kick, now),
+      do: {jump_aim(player.taekwon_combo, target, attack_target), player, :allow},
+      else: {target, player, :allow}
   end
 
   def resolve_follow_up(%PlayerState{} = player, _skill_id, target, _attack_target, _now),
