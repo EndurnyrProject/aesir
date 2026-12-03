@@ -12,9 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.Effects do
   A DEF-reduced roll floored to zero deals nothing (the misc path would otherwise
   clamp it to one point).
 
-  Accepted deviation: the reference applies Provoke with an infinite duration;
-  Aesir has no per-instance infinite form, so it lasts 30 minutes like the
-  other long afflictions.
+  The level 10 Provoke affliction has no expiry.
   """
 
   require Logger
@@ -29,7 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.Effects do
 
   @typedoc "One table entry: a status, a status pair, a heal, a cleanse, or a damage roll."
   @type effect ::
-          {:status, atom(), integer(), pos_integer()}
+          {:status, atom(), integer(), pos_integer() | :infinite}
           | {:status_pair, {atom(), integer()}, {atom(), integer()}, pos_integer()}
           | {:heal, Range.t()}
           | :cleanse
@@ -61,7 +59,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.Effects do
     {:status, :sc_curse, 1, @long_affliction},
     {:status, :sc_blind, 1, @long_affliction},
     {:status, :sc_poison, 1, @long_affliction},
-    {:status, :sc_provoke, 10, @long_affliction},
+    {:status, :sc_provoke, 10, :infinite},
     {:status, :sc_incdefrate, -100, 20_000},
     {:status, :sc_incatkrate, -100, 20_000},
     {:status, :sc_incfleerate, -100, 20_000},

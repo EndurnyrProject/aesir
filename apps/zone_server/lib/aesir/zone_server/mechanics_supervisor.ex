@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
   alias Aesir.ZoneServer.Mmo.PetManagement.Catalog, as: PetCatalog
   alias Aesir.ZoneServer.Mmo.Refine.RefineDatabase
   alias Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags
+  alias Aesir.ZoneServer.Mmo.StatusEffect.DurationLookup
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb
   alias Aesir.ZoneServer.Mmo.Woe.CastleStore
@@ -35,6 +36,7 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
     :ok = MapCache.init()
     :ok = Interpreter.init()
     :ok = CalcFlags.reload()
+    :ok = DurationLookup.reload()
     :ok = ItemGroups.reload()
     :ok = ScriptCompiler.compile_all!()
     :ok = NpcVerifier.verify!(NpcRegistry.reload().entries)

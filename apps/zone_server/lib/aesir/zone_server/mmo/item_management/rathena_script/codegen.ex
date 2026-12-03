@@ -636,7 +636,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Codegen do
   defp render_expr(other), do: unsupported({:expression, other})
 
   @spec render_const(String.t()) :: {:ok, String.t()} | {:error, {:unsupported, detail()}}
-  defp render_const("SC_" <> _ = name), do: resolved(Resolver.resolve_status(name), &inspect/1)
+  defp render_const("SC_" <> _ = name), do: npc_constant(name)
   defp render_const("Ele_" <> _ = name), do: resolved(Resolver.resolve_element(name), &inspect/1)
   defp render_const("Job_" <> _ = name), do: resolved(Resolver.resolve_class(name), &inspect/1)
 
@@ -653,14 +653,16 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Codegen do
     end
   end
 
-  defp render_const("W_" <> _ = name) do
+  defp render_const("W_" <> _ = name), do: npc_constant(name)
+
+  defp render_const(name), do: unsupported({:unknown_const, name})
+
+  defp npc_constant(name) do
     case NpcResolver.constant(name) do
       {:ok, source} -> {:ok, source}
       :error -> unsupported({:unknown_const, name})
     end
   end
-
-  defp render_const(name), do: unsupported({:unknown_const, name})
 
   defp resolve_item_expr({:int, id}), do: Resolver.resolve_item(id)
   defp resolve_item_expr({:name, name}), do: Resolver.resolve_item(name)

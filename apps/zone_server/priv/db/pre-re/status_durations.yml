@@ -1,0 +1,2520 @@
+---
+- durations:
+    - 60000
+    - 80000
+    - 100000
+    - 120000
+    - 140000
+    - 160000
+    - 180000
+    - 200000
+    - 220000
+    - 300000
+  id: sc__autoshadowspell
+  skill: SC_AUTOSHADOWSPELL
+- durations:
+    - 10000
+    - 20000
+    - 30000
+  id: sc__bloodylust
+  skill: SC_BLOODYLUST
+- durations:
+    - 5000
+    - 7000
+    - 9000
+    - 11000
+    - 13000
+  id: sc__bodypaint
+  skill: SC_BODYPAINT
+- durations:
+    - 10000
+    - 15000
+    - 20000
+    - 25000
+    - 30000
+  id: sc__deadlyinfect
+  skill: SC_DEADLYINFECT
+- durations:
+    - 10000
+    - 15000
+    - 20000
+  id: sc__enervation
+  skill: SC_ENERVATION
+- durations:
+    - 1500
+  id: sc__feintbomb
+  skill: SC_FEINTBOMB
+- durations:
+    - 10000
+    - 15000
+    - 20000
+  id: sc__groomy
+  skill: SC_GROOMY
+- durations:
+    - 10000
+    - 15000
+    - 20000
+  id: sc__ignorance
+  skill: SC_IGNORANCE
+- durations: []
+  id: sc__invisibility
+  skill: SC_INVISIBILITY
+- durations:
+    - 10000
+    - 15000
+    - 20000
+  id: sc__laziness
+  skill: SC_LAZINESS
+- durations:
+    - 5000
+    - 10000
+    - 15000
+  id: sc__manhole
+  skill: SC_MANHOLE
+- durations:
+    - 300000
+  id: sc__reproduce
+  skill: SC_REPRODUCE
+- durations:
+    - 30000
+    - 40000
+    - 50000
+    - 60000
+    - 70000
+  id: sc__shadowform
+  skill: SC_SHADOWFORM
+- durations:
+    - 60000
+    - 70000
+    - 80000
+    - 90000
+    - 100000
+  id: sc__stripaccessory
+  skill: SC_STRIPACCESSARY
+- durations:
+    - 10000
+    - 15000
+    - 20000
+  id: sc__unlucky
+  skill: SC_UNLUCKY
+- durations:
+    - 10000
+    - 15000
+    - 20000
+  id: sc__weakness
+  skill: SC_WEAKNESS
+- durations:
+    - 180000
+  id: sc_abundance
+  skill: RK_ABUNDANCE
+- durations:
+    - 60000
+    - 90000
+    - 120000
+  id: sc_acceleration
+  skill: NC_ACCELERATION
+- durations:
+    - 30000
+  id: sc_adjustment
+  skill: GS_ADJUSTMENT
+- durations:
+    - 8000
+    - 9000
+    - 10000
+    - 11000
+    - 12000
+    - 13000
+    - 14000
+    - 15000
+    - 16000
+    - 17000
+  id: sc_adoramus
+  skill: AB_ADORAMUS
+- durations:
+    - 30000
+    - 60000
+    - 90000
+    - 120000
+    - 150000
+  id: sc_adrenaline
+  skill: BS_ADRENALINE
+- durations:
+    - 150000
+  id: sc_adrenaline2
+  skill: BS_ADRENALINE2
+- durations:
+    - 600000
+  id: sc_aeterna
+  skill: PR_LEXAETERNA
+- durations:
+    - 10000
+    - 20000
+    - 30000
+    - 40000
+    - 50000
+    - 60000
+    - 70000
+    - 80000
+    - 90000
+    - 100000
+  id: sc_agiup
+  skill: NPC_AGIUP
+- durations:
+    - 10000
+    - 15000
+    - 20000
+    - 25000
+    - 30000
+  id: sc_akaitsuki
+  skill: OB_AKAITSUKI
+- durations:
+    - 20000
+  id: sc_analyze
+  skill: NC_ANALYZE
+- durations:
+    - 30000
+    - 60000
+    - 90000
+    - 120000
+    - 150000
+    - 180000
+    - 210000
+    - 240000
+    - 270000
+    - 300000
+  id: sc_angelus
+  skill: AL_ANGELUS
+- durations:
+    - 30000
+    - 45000
+    - 60000
+    - 75000
+    - 90000
+  id: sc_angriffs_modus
+  skill: MH_ANGRIFFS_MODUS
+- durations:
+    - 250000
+    - 200000
+    - 150000
+    - 100000
+    - 50000
+  id: sc_ankle
+  skill: HT_ANKLESNARE
+- durations: []
+  id: sc_anti_m_blast
+  skill: RL_AM_BLAST
+- durations:
+    - 180000
+  id: sc_appleidun
+  skill: BA_APPLEIDUN
+- durations:
+    - -1
+  id: sc_aquaplay_option
+  skill: EL_AQUAPLAY
+- durations: []
+  id: sc_arclousedash
+  skill: SU_ARCLOUSEDASH
+- durations:
+    - 15000
+  id: sc_armor
+  skill: NPC_DEFENDER
+- durations:
+    - 30000
+    - 30000
+    - 30000
+    - 30000
+    - 30000
+    - 2000
+    - 2000
+    - 2000
+    - 2000
+    - 2000
+  id: sc_armorchange
+  skill: NPC_STONESKIN
+- durations:
+    - 12000
+    - 14000
+    - 16000
+    - 18000
+    - 20000
+  id: sc_ash
+  skill: MH_VOLCANIC_ASH
+- durations:
+    - 60000
+    - 90000
+    - 120000
+    - 150000
+    - 180000
+  id: sc_aspersio
+  skill: PR_ASPERSIO
+- durations:
+    - 120000
+  id: sc_assncros
+  skill: BA_ASSASSINCROSS
+- durations:
+    - 120000
+  id: sc_assncross
+  skill: BA_ASSASSINCROSS
+- durations:
+    - 20000
+    - 40000
+    - 60000
+    - 80000
+    - 100000
+  id: sc_assumptio
+  skill: HP_ASSUMPTIO
+- durations:
+    - 40000
+    - 60000
+    - 80000
+    - 100000
+    - 120000
+  id: sc_aurablade
+  skill: LK_AURABLADE
+- durations:
+    - 400
+    - 800
+    - 1200
+    - 1600
+    - 2000
+  id: sc_auto_counter
+  skill: KN_AUTOCOUNTER
+- durations: []
+  id: sc_autoberserk
+  skill: SM_AUTOBERSERK
+- durations:
+    - 400
+    - 800
+    - 1200
+    - 1600
+    - 2000
+  id: sc_autocounter
+  skill: KN_AUTOCOUNTER
+- durations:
+    - 300000
+  id: sc_autoguard
+  skill: CR_AUTOGUARD
+- durations:
+    - 120000
+    - 150000
+    - 180000
+    - 210000
+    - 240000
+    - 270000
+    - 300000
+    - 330000
+    - 360000
+    - 390000
+  id: sc_autospell
+  skill: SA_AUTOSPELL
+- durations:
+    - 40000
+    - 35000
+    - 30000
+    - 25000
+    - 20000
+  id: sc_avoid
+  skill: HLIF_AVOID
+- durations:
+    - 10000
+  id: sc_b_trap
+  skill: RL_B_TRAP
+- durations:
+    - -1
+  id: sc_banding
+  skill: LG_BANDING
+- durations:
+    - 15000
+  id: sc_barrier
+  skill: NPC_BARRIER
+- durations:
+    - 20000
+    - 25000
+    - 30000
+    - 35000
+    - 40000
+  id: sc_basilica
+  skill: HP_BASILICA
+- durations:
+    - 20000
+    - 25000
+    - 30000
+    - 35000
+    - 40000
+  id: sc_basilica_buff
+  skill: HP_BASILICA
+- durations:
+    - 20000
+    - 25000
+    - 30000
+    - 35000
+    - 40000
+  id: sc_basilica_caster
+  skill: HP_BASILICA
+- durations:
+    - 180000
+  id: sc_battleorder
+  skill: GD_BATTLEORDER
+- durations:
+    - 180000
+  id: sc_battleorders
+  skill: GD_BATTLEORDER
+- durations:
+    - 40000
+    - 80000
+    - 120000
+    - 160000
+    - 200000
+  id: sc_benedictio
+  skill: PR_BENEDICTIO
+- durations:
+    - 300000
+  id: sc_berserk
+  skill: LK_BERSERK
+- durations:
+    - 20000
+    - 30000
+    - 40000
+    - 50000
+    - 60000
+  id: sc_beyondofwarcry
+  skill: WM_BEYOND_OF_WARCRY
+- durations:
+    - 1000
+    - 2000
+    - 3000
+    - 4000
+    - 5000
+  id: sc_bite
+  skill: RA_WUGBITE
+- durations: []
+  id: sc_bitescar
+  skill: SU_SCAROFTAROU
+- durations:
+    - 500
+    - 700
+    - 900
+    - 1100
+    - 1300
+  id: sc_bladestop
+  skill: MO_BLADESTOP
+- durations:
+    - 500
+    - 700
+    - 900
+    - 1100
+    - 1300
+  id: sc_bladestop_wait
+  skill: MO_BLADESTOP
+- durations:
+    - -1
+  id: sc_blast_option
+  skill: EL_BLAST
+- durations: []
+  id: sc_bleeding
+  skill: NPC_BLEEDING
+- durations:
+    - 60000
+    - 80000
+    - 100000
+    - 120000
+    - 140000
+    - 160000
+    - 180000
+    - 200000
+    - 220000
+    - 240000
+  id: sc_blessing
+  skill: AL_BLESSING
+- durations: []
+  id: sc_blind
+  skill: NPC_BLINDATTACK
+- durations:
+    - 60000
+    - 180000
+    - 300000
+  id: sc_bloodlust
+  skill: HAMI_BLOODLUST
+- durations:
+    - 20000
+    - 22000
+    - 24000
+    - 26000
+    - 28000
+  id: sc_bloodsucker
+  skill: GN_BLOOD_SUCKER
+- durations: []
+  id: sc_brokenarmor
+  skill: NPC_ARMORBRAKE
+- durations:
+    - 30000
+  id: sc_brokenweapon
+  skill: NPC_WEAPONBRAKER
+- durations:
+    - 60000
+    - 80000
+    - 100000
+    - 120000
+    - 140000
+    - 160000
+    - 180000
+    - 200000
+    - 220000
+    - 240000
+  id: sc_bunsinjyutsu
+  skill: NJ_BUNSINJYUTSU
+- durations:
+    - 10000
+  id: sc_burning
+  skill: RK_DRAGONBREATH
+- durations:
+    - 30000
+  id: sc_c_marker
+  skill: RL_C_MARKER
+- durations:
+    - 10000
+  id: sc_camouflage
+  skill: RA_CAMOUFLAGE
+- durations:
+    - 60000
+  id: sc_cartboost
+  skill: WS_CARTBOOST
+- durations: []
+  id: sc_catnippowder
+  skill: SU_CN_POWDERING
+- durations: []
+  id: sc_cbc
+  skill: MH_CBC
+- durations:
+    - 60000
+    - 180000
+    - 300000
+  id: sc_change
+  skill: HLIF_CHANGE
+- durations: []
+  id: sc_changeundead
+  skill: NPC_CHANGEUNDEAD
+- durations:
+    - 10000
+  id: sc_chasewalk
+  skill: ST_CHASEWALK
+- durations: []
+  id: sc_chattering
+  skill: SU_CHATTERING
+- durations: []
+  id: sc_cheerup
+  skill: WE_CHEERUP
+- durations:
+    - -1
+  id: sc_chilly_air_option
+  skill: EL_CHILLY_AIR
+- durations:
+    - -1
+  id: sc_circle_of_fire_option
+  skill: EL_CIRCLE_OF_FIRE
+- durations:
+    - 500
+    - 1000
+    - 2000
+    - 3000
+    - 4000
+    - 5000
+    - 6000
+    - 7000
+    - 8000
+    - 9000
+  id: sc_cloaking
+  skill: AS_CLOAKING
+- durations: []
+  id: sc_cloakingexceed
+  skill: GC_CLOAKINGEXCEED
+- durations:
+    - 10000
+  id: sc_closeconfine
+  skill: RG_CLOSECONFINE
+- durations:
+    - 10000
+  id: sc_closeconfine2
+  skill: RG_CLOSECONFINE
+- durations: []
+  id: sc_coma
+  skill: NPC_DARKBLESSING
+- durations:
+    - 60000
+    - 80000
+    - 100000
+    - 120000
+    - 140000
+    - 160000
+    - 180000
+    - 200000
+    - 220000
+    - 240000
+  id: sc_concentrate
+  skill: AC_CONCENTRATION
+- durations:
+    - 25000
+    - 30000
+    - 35000
+    - 40000
+    - 45000
+  id: sc_concentration
+  skill: LK_CONCENTRATION
+- durations: []
+  id: sc_confusion
+  skill: NPC_WIDECONFUSE
+- durations:
+    - -1
+  id: sc_cooler_option
+  skill: EL_COOLER
+- durations:
+    - 120000
+    - 240000
+    - 360000
+    - 480000
+    - 600000
+  id: sc_cp_armor
+  skill: AM_CP_ARMOR
+- durations:
+    - 120000
+    - 240000
+    - 360000
+    - 480000
+    - 600000
+  id: sc_cp_helm
+  skill: AM_CP_HELM
+- durations:
+    - 120000
+    - 240000
+    - 360000
+    - 480000
+    - 600000
+  id: sc_cp_shield
+  skill: AM_CP_SHIELD
+- durations:
+    - 120000
+    - 240000
+    - 360000
+    - 480000
+    - 600000
+  id: sc_cp_weapon
+  skill: AM_CP_WEAPON
+- durations: []
+  id: sc_creatingstar
+  skill: SJ_BOOKOFCREATINGSTAR
+- durations:
+    - 3000
+    - 4000
+    - 5000
+    - 6000
+    - 7000
+  id: sc_crescentelbow
+  skill: SR_CRESCENTELBOW
+- durations: []
+  id: sc_criticalwound
+  skill: NPC_CRITICALWOUND
+- durations:
+    - 30000
+  id: sc_crushstrike
+  skill: RK_CRUSHSTRIKE
+- durations:
+    - 500
+  id: sc_crystalize
+  skill: SO_DIAMONDDUST
+- durations: []
+  id: sc_curse
+  skill: NPC_CURSEATTACK
+- durations:
+    - -1
+  id: sc_cursed_soil_option
+  skill: EL_CURSED_SOIL
+- durations:
+    - 3000
+    - 4000
+    - 5000
+    - 6000
+    - 7000
+  id: sc_cursedcircle_atker
+  skill: SR_CURSEDCIRCLE
+- durations:
+    - 3000
+    - 4000
+    - 5000
+    - 6000
+    - 7000
+  id: sc_cursedcircle_target
+  skill: SR_CURSEDCIRCLE
+- durations:
+    - 30000
+    - 60000
+    - 90000
+    - 120000
+    - 150000
+  id: sc_dancewithwug
+  skill: WM_DANCE_WITH_WUG
+- durations: []
+  id: sc_dancing
+  skill: BD_ENCORE
+- durations:
+    - 5000
+  id: sc_darkcrow
+  skill: GC_DARKCROW
+- durations:
+    - 3000
+  id: sc_deathbound
+  skill: RK_DEATHBOUND
+- durations:
+    - 40000
+    - 50000
+    - 60000
+    - 70000
+    - 80000
+    - 90000
+    - 100000
+    - 110000
+    - 120000
+    - 130000
+    - 130000
+  id: sc_decreaseagi
+  skill: AL_DECAGI
+- durations:
+    - 12000
+    - 14000
+    - 16000
+    - 18000
+    - 20000
+  id: sc_deepsleep
+  skill: WM_LULLABY_DEEPSLEEP
+- durations:
+    - 40000
+    - 35000
+    - 30000
+    - 25000
+    - 20000
+  id: sc_defence
+  skill: HAMI_DEFENCE
+- durations:
+    - 180000
+  id: sc_defender
+  skill: CR_DEFENDER
+- durations:
+    - 60000
+    - 120000
+    - 180000
+    - 240000
+    - 300000
+  id: sc_deluge
+  skill: SA_DELUGE
+- durations: []
+  id: sc_devotion
+  skill: CR_DEVOTION
+- durations: []
+  id: sc_dimension
+  skill: SJ_BOOKOFDIMENSION
+- durations: []
+  id: sc_dodge
+  skill: TK_DODGE
+- durations:
+    - 180000
+  id: sc_dontforgetme
+  skill: DC_DONTFORGETME
+- durations:
+    - 90000
+  id: sc_doublecast
+  skill: PF_DOUBLECASTING
+- durations: []
+  id: sc_dpoison
+  skill: NPC_POISON
+- durations:
+    - 60000
+  id: sc_drumbattle
+  skill: BD_DRUMBATTLEFIELD
+- durations:
+    - 90000
+    - 120000
+    - 150000
+    - 180000
+    - 210000
+    - 240000
+    - 270000
+    - 300000
+    - 330000
+    - 360000
+  id: sc_duplelight
+  skill: AB_DUPLELIGHT
+- durations:
+    - 45000
+    - 60000
+    - 75000
+    - 90000
+    - 105000
+    - 120000
+    - 135000
+    - 150000
+    - 165000
+    - 180000
+  id: sc_e_chain
+  skill: RL_E_CHAIN
+- durations:
+    - 60000
+  id: sc_earth_insignia
+  skill: SO_WIND_INSIGNIA
+- durations:
+    - 3000
+    - 6000
+    - 9000
+    - 12000
+    - 15000
+  id: sc_earthdrive
+  skill: LG_EARTHDRIVE
+- durations:
+    - 1800000
+  id: sc_earthscroll
+  skill: TK_SPTIME
+- durations:
+    - 1200000
+    - 1200000
+    - 1200000
+    - 1200000
+    - 1800000
+  id: sc_earthweapon
+  skill: SA_SEISMICWEAPON
+- durations:
+    - 60000
+  id: sc_echosong
+  skill: MI_ECHOSONG
+- durations:
+    - 40000
+    - 45000
+    - 50000
+    - 55000
+    - 60000
+  id: sc_edp
+  skill: ASC_EDP
+- durations:
+    - 15000
+  id: sc_electricshocker
+  skill: RA_ELECTRICSHOCKER
+- durations:
+    - 1800000
+  id: sc_elementalchange
+  skill: NPC_ATTRICHANGE
+- durations:
+    - 180000
+  id: sc_enchantarms
+  skill: ITEM_ENCHANTARMS
+- durations:
+    - 300000
+  id: sc_enchantblade
+  skill: RK_ENCHANTBLADE
+- durations:
+    - 30000
+    - 45000
+    - 60000
+    - 75000
+    - 90000
+    - 105000
+    - 120000
+    - 135000
+    - 150000
+    - 165000
+  id: sc_encpoison
+  skill: AS_ENCHANTPOISON
+- durations:
+    - 10000
+    - 13000
+    - 16000
+    - 19000
+    - 22000
+    - 25000
+    - 28000
+    - 31000
+    - 34000
+    - 37000
+  id: sc_endure
+  skill: SM_ENDURE
+- durations:
+    - 300000
+  id: sc_energycoat
+  skill: MG_ENERGYCOAT
+- durations:
+    - 18000
+    - 21000
+    - 24000
+    - 27000
+    - 30000
+  id: sc_epiclesis
+  skill: AB_EPICLESIS
+- durations: []
+  id: sc_eqc
+  skill: MH_EQC
+- durations:
+    - 60000
+  id: sc_eternalchaos
+  skill: BD_ETERNALCHAOS
+- durations:
+    - 300000
+  id: sc_exeedbreak
+  skill: LG_EXEEDBREAK
+- durations:
+    - 150000
+    - 180000
+    - 210000
+    - 240000
+    - 270000
+  id: sc_expiatio
+  skill: AB_EXPIATIO
+- durations:
+    - 180000
+  id: sc_explosionspirits
+  skill: MO_EXPLOSIONSPIRITS
+- durations:
+    - 300000
+  id: sc_extremityfist
+  skill: MO_EXTREMITYFIST
+- durations:
+    - 2000
+  id: sc_fallen_angel
+  skill: RL_FALLEN_ANGEL
+- durations: []
+  id: sc_fallingstar
+  skill: SJ_FALLINGSTAR
+- durations:
+    - 15000
+  id: sc_fear
+  skill: RK_WINDCUTTER
+- durations:
+    - 60000
+    - 90000
+    - 120000
+    - 150000
+    - 180000
+  id: sc_fearbreeze
+  skill: RA_FEARBREEZE
+- durations:
+    - 180000
+  id: sc_fightingspirit
+  skill: RK_FIGHTINGSPIRIT
+- durations:
+    - -1
+  id: sc_fire_cloak_option
+  skill: EL_FIRE_CLOAK
+- durations:
+    - 60000
+  id: sc_fire_insignia
+  skill: SO_FIRE_INSIGNIA
+- durations:
+    - 1200000
+    - 1200000
+    - 1200000
+    - 1200000
+    - 1800000
+  id: sc_fireweapon
+  skill: SA_FLAMELAUNCHER
+- durations:
+    - 3000
+  id: sc_flashcombo
+  skill: SR_FLASHCOMBO
+- durations: []
+  id: sc_flashkick
+  skill: SJ_FLASHKICK
+- durations:
+    - 60000
+    - 55000
+    - 50000
+    - 45000
+    - 40000
+  id: sc_fleet
+  skill: HFLI_FLEET
+- durations:
+    - 30000
+  id: sc_fling
+  skill: GS_FLING
+- durations:
+    - 20000
+  id: sc_fogwall
+  skill: PF_FOGWALL
+- durations:
+    - 300000
+  id: sc_forceofvanguard
+  skill: LG_FORCEOFVANGUARD
+- durations:
+    - 120000
+  id: sc_fortune
+  skill: DC_FORTUNEKISS
+- durations:
+    - 120000
+  id: sc_fortunekiss
+  skill: DC_FORTUNEKISS
+- durations: []
+  id: sc_freeze
+  skill: NPC_WIDEFREEZE
+- durations:
+    - 40000
+  id: sc_freezing
+  skill: WL_FROSTMISTY
+- durations: []
+  id: sc_freshshrimp
+  skill: SU_FRESHSHRIMP
+- durations:
+    - 60000
+  id: sc_frigg_song
+  skill: WM_FRIGG_SONG
+- durations:
+    - 10000
+    - 15000
+    - 20000
+    - 25000
+    - 30000
+  id: sc_full_throttle
+  skill: ALL_FULL_THROTTLE
+- durations:
+    - 600000
+  id: sc_fusion
+  skill: SG_FUSION
+- durations:
+    - 30000
+    - 45000
+    - 60000
+    - 75000
+    - 90000
+    - 105000
+    - 120000
+    - 135000
+    - 150000
+    - 165000
+  id: sc_gatlingfever
+  skill: GS_GATLINGFEVER
+- durations:
+    - 300000
+  id: sc_gd_glorywounds
+  skill: GD_GLORYWOUNDS
+- durations:
+    - 300000
+  id: sc_gd_hawkeyes
+  skill: GD_HAWKEYES
+- durations:
+    - 300000
+  id: sc_gd_leadership
+  skill: GD_LEADERSHIP
+- durations:
+    - 300000
+  id: sc_gd_soulcold
+  skill: GD_SOULCOLD
+- durations:
+    - 10000
+    - 15000
+    - 20000
+    - 25000
+    - 30000
+  id: sc_gensou
+  skill: OB_OBOROGENSOU
+- durations:
+    - 300000
+  id: sc_ghostweapon
+  skill: TK_SEVENWIND
+- durations:
+    - 180000
+  id: sc_giantgrowth
+  skill: RK_GIANTGROWTH
+- durations:
+    - 30000
+    - 45000
+    - 60000
+    - 75000
+    - 90000
+  id: sc_gloomyday
+  skill: WM_GLOOMYDAY
+- durations:
+    - 10000
+    - 15000
+    - 20000
+    - 25000
+    - 30000
+  id: sc_gloria
+  skill: PR_GLORIA
+- durations:
+    - 300000
+  id: sc_glorywounds
+  skill: GD_GLORYWOUNDS
+- durations:
+    - 90000
+  id: sc_gn_cartboost
+  skill: GN_CARTBOOST
+- durations:
+    - 30000
+    - 45000
+    - 60000
+    - 75000
+    - 90000
+  id: sc_goldene_ferse
+  skill: MH_GOLDENE_FERSE
+- durations:
+    - 60000
+  id: sc_gospel
+  skill: PA_GOSPEL
+- durations:
+    - 60000
+  id: sc_gospel_neutral
+  skill: PA_GOSPEL
+- durations:
+    - 60000
+  id: sc_gospel_slow
+  skill: PA_GOSPEL
+- durations:
+    - 60000
+  id: sc_granitic_armor
+  skill: MH_GRANITIC_ARMOR
+- durations:
+    - 5000
+    - 6000
+    - 7000
+    - 8000
+    - 9000
+  id: sc_gravitation
+  skill: HW_GRAVITATION
+- durations: []
+  id: sc_gravitycontrol
+  skill: SJ_GRAVITYCONTROL
+- durations: []
+  id: sc_grooming
+  skill: SU_GROOMING
+- durations:
+    - 240000
+  id: sc_gt_change
+  skill: SR_GENTLETOUCH_CHANGE
+- durations:
+    - 240000
+  id: sc_gt_energygain
+  skill: SR_GENTLETOUCH_ENERGYGAIN
+- durations:
+    - 240000
+  id: sc_gt_revitalize
+  skill: SR_GENTLETOUCH_REVITALIZE
+- durations:
+    - -1
+  id: sc_gust_option
+  skill: EL_GUST
+- durations:
+    - 50000
+  id: sc_h_mine
+  skill: RL_H_MINE
+- durations: []
+  id: sc_hallucination
+  skill: NPC_HALLUCINATION
+- durations:
+    - 30000
+    - 35000
+    - 40000
+    - 45000
+    - 50000
+  id: sc_hallucinationwalk
+  skill: GC_HALLUCINATIONWALK
+- durations:
+    - 30000
+    - 35000
+    - 40000
+    - 45000
+    - 50000
+  id: sc_hallucinationwalk_postdelay
+  skill: GC_HALLUCINATIONWALK
+- durations:
+    - 60000
+  id: sc_harmonize
+  skill: MI_HARMONIZE
+- durations:
+    - 300000
+  id: sc_hawkeyes
+  skill: GD_HAWKEYES
+- durations:
+    - 60000
+  id: sc_heat_barrel
+  skill: RL_HEAT_BARREL
+- durations:
+    - -1
+  id: sc_heater_option
+  skill: EL_HEATER
+- durations: []
+  id: sc_hellpower
+  skill: NPC_HELLPOWER
+- durations:
+    - 14000
+    - 21000
+    - 28000
+    - 35000
+    - 42000
+  id: sc_hells_plant
+  skill: GN_HELLS_PLANT
+- durations:
+    - 10000
+    - 15000
+    - 20000
+    - 25000
+    - 30000
+  id: sc_hermode
+  skill: CG_HERMODE
+- durations:
+    - 30000
+    - 60000
+    - 90000
+    - 120000
+    - 150000
+    - 180000
+    - 210000
+    - 240000
+    - 270000
+    - 300000
+  id: sc_hiding
+  skill: TF_HIDING
+- durations: []
+  id: sc_hiss
+  skill: SU_HISS
+- durations:
+    - 90000
+  id: sc_hovering
+  skill: NC_HOVERING
+- durations:
+    - 60000
+  id: sc_humming
+  skill: DC_HUMMING
+- durations:
+    - 10000
+  id: sc_illusiondoping
+  skill: GN_ILLUSIONDOPING
+- durations:
+    - 60000
+  id: sc_impositio
+  skill: PR_IMPOSITIO
+- durations:
+    - 60000
+    - 80000
+    - 100000
+    - 120000
+    - 140000
+    - 160000
+    - 180000
+    - 200000
+    - 220000
+    - 240000
+  id: sc_increaseagi
+  skill: AL_INCAGI
+- durations:
+    - 60000
+  id: sc_increasing
+  skill: GS_INCREASING
+- durations:
+    - 3000
+  id: sc_infraredscan
+  skill: NC_INFRAREDSCAN
+- durations:
+    - 30000
+    - 45000
+    - 60000
+    - 75000
+    - 90000
+  id: sc_inspiration
+  skill: LG_INSPIRATION
+- durations:
+    - 60000
+  id: sc_intoabyss
+  skill: BD_INTOABYSS
+- durations:
+    - 300000
+  id: sc_invincible
+  skill: NPC_INVINCIBLE
+- durations:
+    - 30000
+    - 45000
+    - 60000
+    - 75000
+    - 90000
+  id: sc_izayoi
+  skill: KO_IZAYOI
+- durations: []
+  id: sc_jointbeat
+  skill: LK_JOINTBEAT
+- durations:
+    - 3000
+  id: sc_jyumonjikiri
+  skill: KO_JYUMONJIKIRI
+- durations:
+    - 350000
+  id: sc_kaahi
+  skill: SL_KAAHI
+- durations:
+    - 5000
+    - 6000
+    - 7000
+    - 8000
+    - 9000
+  id: sc_kagehumi
+  skill: KG_KAGEHUMI
+- durations:
+    - 60000
+    - 90000
+    - 120000
+    - 150000
+    - 180000
+  id: sc_kagemusya
+  skill: KG_KAGEMUSYA
+- durations:
+    - 60000
+    - 120000
+    - 180000
+    - 240000
+    - 300000
+    - 360000
+    - 600000
+  id: sc_kaite
+  skill: SL_KAITE
+- durations:
+    - 1800000
+  id: sc_kaizel
+  skill: SL_KAIZEL
+- durations:
+    - 600000
+  id: sc_kaupe
+  skill: SL_KAUPE
+- durations:
+    - 30000
+  id: sc_keeping
+  skill: NPC_KEEPING
+- durations:
+    - 5000
+  id: sc_kings_grace
+  skill: LG_KINGS_GRACE
+- durations:
+    - 600000
+  id: sc_knowledge
+  skill: SG_KNOWLEDGE
+- durations:
+    - 10000
+    - 15000
+    - 20000
+    - 25000
+    - 30000
+  id: sc_kyomu
+  skill: KG_KYOMU
+- durations:
+    - 12000
+    - 14000
+    - 16000
+    - 18000
+    - 20000
+  id: sc_kyougaku
+  skill: KO_KYOUGAKU
+- durations:
+    - 120000
+  id: sc_kyrie
+  skill: PR_KYRIE
+- durations:
+    - 60000
+  id: sc_laudaagnus
+  skill: AB_LAUDAAGNUS
+- durations:
+    - 60000
+  id: sc_laudaramus
+  skill: AB_LAUDARAMUS
+- durations:
+    - 300000
+  id: sc_leadership
+  skill: GD_LEADERSHIP
+- durations:
+    - 20000
+    - 30000
+    - 40000
+    - 50000
+    - 60000
+  id: sc_leradsdew
+  skill: WM_LERADS_DEW
+- durations:
+    - 360000
+    - 420000
+    - 480000
+    - 540000
+    - 600000
+  id: sc_light_of_regene
+  skill: MH_LIGHT_OF_REGENE
+- durations:
+    - 5000
+    - 6000
+    - 7000
+    - 8000
+    - 9000
+  id: sc_lightningwalk
+  skill: SR_LIGHTNINGWALK
+- durations: []
+  id: sc_lightofmoon
+  skill: SJ_LIGHTOFMOON
+- durations: []
+  id: sc_lightofstar
+  skill: SJ_LIGHTOFSTAR
+- durations: []
+  id: sc_lightofsun
+  skill: SJ_LIGHTOFSUN
+- durations:
+    - 180000
+  id: sc_longing
+  skill: CG_LONGINGFREEDOM
+- durations:
+    - 300000
+  id: sc_loud
+  skill: MC_LOUD
+- durations: []
+  id: sc_lunarstance
+  skill: SJ_LUNARSTANCE
+- durations:
+    - 60000
+  id: sc_luxanima
+  skill: RK_LUXANIMA
+- durations:
+    - 15000
+  id: sc_madnesscancel
+  skill: GS_MADNESSCANCEL
+- durations:
+    - 100
+  id: sc_magic_poison
+  skill: WL_COMET
+- durations:
+    - 15000
+  id: sc_magicalattack
+  skill: NPC_MAGICALATTACK
+- durations:
+    - 30000
+    - 30000
+    - 30000
+    - 30000
+    - 30000
+    - 2000
+    - 2000
+    - 2000
+    - 2000
+    - 2000
+  id: sc_magicmirror
+  skill: NPC_MAGICMIRROR
+- durations:
+    - 30000
+  id: sc_magicpower
+  skill: HW_MAGICPOWER
+- durations:
+    - 400
+    - 600
+    - 800
+    - 1000
+    - 1200
+  id: sc_magicrod
+  skill: SA_MAGICROD
+- durations:
+    - 30000
+    - 45000
+    - 60000
+    - 75000
+    - 90000
+  id: sc_magma_flow
+  skill: MH_MAGMA_FLOW
+- durations:
+    - 4000
+    - 6000
+    - 8000
+  id: sc_magneticfield
+  skill: NC_MAGNETICFIELD
+- durations:
+    - 30000
+    - 45000
+    - 60000
+    - 75000
+    - 90000
+  id: sc_magnificat
+  skill: PR_MAGNIFICAT
+- durations:
+    - 10000
+    - 15000
+    - 20000
+    - 25000
+    - 30000
+  id: sc_mandragora
+  skill: GN_MANDRAGORA
+- durations:
+    - 1000
+  id: sc_marionette
+  skill: CG_MARIONETTE
+- durations:
+    - 1000
+  id: sc_marionette2
+  skill: CG_MARIONETTE
+- durations:
+    - 25000
+  id: sc_marshofabyss
+  skill: WL_MARSHOFABYSS
+- durations:
+    - 1000
+    - 2000
+    - 3000
+    - 4000
+    - 5000
+  id: sc_maximizepower
+  skill: BS_MAXIMIZE
+- durations:
+    - 180000
+  id: sc_maxoverthrust
+  skill: WS_OVERTHRUSTMAX
+- durations:
+    - 10000
+  id: sc_maxpain
+  skill: NPC_MAXPAIN
+- durations:
+    - 10000
+  id: sc_meikyousisui
+  skill: KO_MEIKYOUSISUI
+- durations:
+    - 20000
+    - 30000
+    - 40000
+    - 50000
+    - 60000
+  id: sc_melodyofsink
+  skill: WM_MELODYOFSINK
+- durations:
+    - 15000
+    - 20000
+    - 25000
+    - 30000
+    - 35000
+    - 40000
+    - 45000
+    - 50000
+    - 55000
+    - 60000
+  id: sc_meltdown
+  skill: WS_MELTDOWN
+- durations: []
+  id: sc_memorize
+  skill: PF_MEMORIZE
+- durations:
+    - 30000
+    - 60000
+    - 90000
+    - 120000
+    - 150000
+    - 180000
+    - 210000
+    - 240000
+    - 270000
+    - 300000
+  id: sc_merc_quicken
+  skill: MER_QUICKEN
+- durations:
+    - 180000
+  id: sc_millenniumshield
+  skill: RK_MILLENNIUMSHIELD
+- durations:
+    - 30000
+  id: sc_mindbreaker
+  skill: PF_MINDBREAKER
+- durations: []
+  id: sc_modechange
+  skill: NPC_EMOTION
+- durations:
+    - 80000
+    - 160000
+    - 240000
+    - 320000
+  id: sc_moon_comfort
+  skill: SG_MOON_COMFORT
+- durations:
+    - 60000
+  id: sc_moonlitserenade
+  skill: WA_MOONLIT_SERENADE
+- durations:
+    - 30000
+    - 45000
+    - 60000
+    - 75000
+    - 90000
+  id: sc_nen
+  skill: NJ_NEN
+- durations:
+    - 9000
+    - 11000
+    - 13000
+    - 15000
+    - 17000
+  id: sc_netherworld
+  skill: WM_POEMOFNETHERWORLD
+- durations:
+    - 30000
+    - 45000
+    - 60000
+  id: sc_neutralbarrier
+  skill: NC_NEUTRALBARRIER
+- durations: []
+  id: sc_newmoon
+  skill: SJ_NEWMOONKICK
+- durations:
+    - 60000
+  id: sc_nibelungen
+  skill: BD_RINGNIBELUNGEN
+- durations:
+    - 5000
+  id: sc_noaction
+  skill: TK_TURNKICK
+- durations: []
+  id: sc_novaexplosing
+  skill: SJ_NOVAEXPLOSING
+- durations: []
+  id: sc_nyanggrass
+  skill: SU_NYANGGRASS
+- durations:
+    - 60000
+  id: sc_odins_power
+  skill: ALL_ODINS_POWER
+- durations:
+    - 90000
+  id: sc_offertorium
+  skill: AB_OFFERTORIUM
+- durations:
+    - 300000
+  id: sc_onehand
+  skill: KN_ONEHAND
+- durations:
+    - 30000
+  id: sc_oratio
+  skill: AB_ORATIO
+- durations:
+    - 1200000
+  id: sc_orcish
+  skill: SA_REVERSEORCISH
+- durations:
+    - 30000
+    - 45000
+    - 60000
+    - 75000
+    - 90000
+  id: sc_overed_boost
+  skill: MH_OVERED_BOOST
+- durations:
+    - 20000
+    - 40000
+    - 60000
+    - 80000
+    - 100000
+  id: sc_overthrust
+  skill: BS_OVERTHRUST
+- durations:
+    - 42000
+    - 54000
+    - 66000
+    - 78000
+    - 90000
+  id: sc_p_alter
+  skill: RL_P_ALTER
+- durations:
+    - 20000
+    - 30000
+    - 40000
+    - 50000
+    - 60000
+  id: sc_pain_killer
+  skill: MH_PAIN_KILLER
+- durations:
+    - 12000
+    - 14000
+    - 16000
+    - 18000
+    - 20000
+  id: sc_paralysis
+  skill: MH_NEEDLE_OF_PARALYZE
+- durations:
+    - 15000
+    - 20000
+    - 25000
+    - 30000
+    - 35000
+    - 40000
+    - 45000
+    - 50000
+    - 55000
+    - 60000
+  id: sc_parrying
+  skill: LK_PARRYING
+- durations: []
+  id: sc_partyflee
+  skill: ALL_PARTYFLEE
+- durations:
+    - -1
+  id: sc_petrology_option
+  skill: EL_PETROLOGY
+- durations:
+    - 10000
+  id: sc_pneuma
+  skill: AL_PNEUMA
+- durations:
+    - 180000
+  id: sc_poembragi
+  skill: BA_POEMBRAGI
+- durations: []
+  id: sc_poison
+  skill: NPC_POISON
+- durations:
+    - 60000
+    - 120000
+    - 180000
+    - 240000
+    - 300000
+  id: sc_poisoningweapon
+  skill: GC_POISONINGWEAPON
+- durations:
+    - 20000
+    - 25000
+    - 30000
+    - 35000
+    - 40000
+    - 45000
+    - 50000
+    - 55000
+    - 60000
+    - 60000
+  id: sc_poisonreact
+  skill: AS_POISONREACT
+- durations:
+    - 15000
+  id: sc_power_of_gaia
+  skill: EL_POWER_OF_GAIA
+- durations:
+    - 5000
+    - 10000
+    - 15000
+    - 20000
+    - 25000
+  id: sc_powerup
+  skill: NPC_POWERUP
+- durations:
+    - 600000
+  id: sc_preserve
+  skill: ST_PRESERVE
+- durations:
+    - 30000
+    - 45000
+    - 60000
+    - 75000
+    - 90000
+  id: sc_prestige
+  skill: LG_PRESTIGE
+- durations:
+    - 30000
+  id: sc_propertywalk
+  skill: SO_FIREWALK
+- durations:
+    - 300000
+  id: sc_protectexp
+  skill: WE_BABY
+- durations:
+    - 180000
+  id: sc_providence
+  skill: CR_PROVIDENCE
+- durations:
+    - 30000
+  id: sc_provoke
+  skill: SM_PROVOKE
+- durations:
+    - 60000
+    - 90000
+    - 120000
+    - 150000
+    - 180000
+  id: sc_pyroclastic
+  skill: MH_PYROCLASTIC
+- durations:
+    - -1
+  id: sc_pyrotechnic_option
+  skill: EL_PYROTECHNIC
+- durations:
+    - 5000
+    - 10000
+    - 15000
+    - 20000
+    - 25000
+  id: sc_quagmire
+  skill: WZ_QUAGMIRE
+- durations:
+    - 30000
+    - 45000
+    - 60000
+    - 75000
+    - 90000
+    - 105000
+    - 120000
+    - 135000
+    - 150000
+    - 165000
+  id: sc_raisingdragon
+  skill: SR_RAISINGDRAGON
+- durations: []
+  id: sc_readycounter
+  skill: TK_READYCOUNTER
+- durations: []
+  id: sc_readydown
+  skill: TK_READYDOWN
+- durations: []
+  id: sc_readystorm
+  skill: TK_READYSTORM
+- durations: []
+  id: sc_readyturn
+  skill: TK_READYTURN
+- durations: []
+  id: sc_rebirth
+  skill: NPC_REBIRTH
+- durations:
+    - 60000
+    - 90000
+    - 120000
+    - 150000
+    - 180000
+  id: sc_recognizedspell
+  skill: WL_RECOGNIZEDSPELL
+- durations:
+    - 300000
+  id: sc_reflectdamage
+  skill: LG_REFLECTDAMAGE
+- durations:
+    - 300000
+  id: sc_reflectshield
+  skill: CR_REFLECTSHIELD
+- durations:
+    - 60000
+  id: sc_refresh
+  skill: RK_REFRESH
+- durations:
+    - 60000
+  id: sc_regeneration
+  skill: GD_REGENERATION
+- durations:
+    - 300000
+  id: sc_rejectsword
+  skill: ST_REJECTSWORD
+- durations:
+    - 90000
+    - 120000
+    - 150000
+    - 180000
+  id: sc_renovatio
+  skill: AB_RENOVATIO
+- durations:
+    - 60000
+  id: sc_richmankim
+  skill: BD_RICHMANKIM
+- durations:
+    - 15000
+  id: sc_rock_crusher
+  skill: EL_ROCK_CRUSHER
+- durations:
+    - 15000
+  id: sc_rock_crusher_atk
+  skill: EL_ROCK_CRUSHER_ATK
+- durations:
+    - 60000
+  id: sc_rokisweil
+  skill: BD_ROKISWEIL
+- durations:
+    - 3000
+  id: sc_rollingcutter
+  skill: GC_ROLLINGCUTTER
+- durations:
+    - 1000
+  id: sc_run
+  skill: TK_RUN
+- durations:
+    - 60000
+  id: sc_rushwindmill
+  skill: MI_RUSH_WINDMILL
+- durations:
+    - 10000
+  id: sc_ruwach
+  skill: AL_RUWACH
+- durations: []
+  id: sc_sacrifice
+  skill: PA_SACRIFICE
+- durations:
+    - 5000
+    - 10000
+    - 15000
+    - 20000
+    - 25000
+    - 30000
+    - 35000
+    - 40000
+    - 45000
+    - 50000
+  id: sc_safetywall
+  skill: MG_SAFETYWALL
+- durations:
+    - 10000
+    - 15000
+    - 20000
+    - 25000
+    - 30000
+  id: sc_saturdaynightfever
+  skill: WM_SATURDAY_NIGHT_FEVER
+- durations:
+    - 60000
+  id: sc_scresist
+  skill: PA_GOSPEL
+- durations:
+    - 60000
+    - 90000
+    - 120000
+    - 150000
+    - 180000
+  id: sc_secrament
+  skill: AB_SECRAMENT
+- durations:
+    - 180000
+  id: sc_service4u
+  skill: DC_SERVICEFORYOU
+- durations:
+    - 180000
+  id: sc_serviceforyou
+  skill: DC_SERVICEFORYOU
+- durations:
+    - 300000
+  id: sc_sevenwind
+  skill: TK_SEVENWIND
+- durations:
+    - 300000
+  id: sc_shadowweapon
+  skill: TK_SEVENWIND
+- durations:
+    - 300000
+  id: sc_shapeshift
+  skill: NC_SHAPESHIFT
+- durations:
+    - 3000
+    - 30000
+    - 30000
+  id: sc_shieldspell_atk
+  skill: LG_SHIELDSPELL
+- durations:
+    - 3000
+    - 30000
+    - 30000
+  id: sc_shieldspell_hp
+  skill: LG_SHIELDSPELL
+- durations:
+    - 3000
+    - 30000
+    - 30000
+  id: sc_shieldspell_sp
+  skill: LG_SHIELDSPELL
+- durations: []
+  id: sc_shrimp
+  skill: SU_BUNCHOFSHRIMP
+- durations: []
+  id: sc_shrimpblessing
+  skill: SU_SHRIMPARTY
+- durations:
+    - 300000
+  id: sc_shrink
+  skill: CR_SHRINK
+- durations:
+    - 60000
+  id: sc_siegfried
+  skill: BD_SIEGFRIED
+- durations:
+    - 10000
+  id: sc_sight
+  skill: MG_SIGHT
+- durations:
+    - 120000
+  id: sc_sightblaster
+  skill: WZ_SIGHTBLASTER
+- durations: []
+  id: sc_signumcrucis
+  skill: AL_CRUCIS
+- durations: []
+  id: sc_silence
+  skill: NPC_SILENCEATTACK
+- durations:
+    - 60000
+  id: sc_sircleofnature
+  skill: WM_SIRCLEOFNATURE
+- durations:
+    - 10000
+    - 20000
+    - 30000
+  id: sc_ska
+  skill: SL_SKA
+- durations:
+    - 10000
+    - 20000
+    - 30000
+  id: sc_ske
+  skill: SL_SKE
+- durations:
+    - 10000
+  id: sc_skillrate_up
+  skill: SG_FRIEND
+- durations: []
+  id: sc_sleep
+  skill: NPC_SLEEPATTACK
+- durations: []
+  id: sc_slowcast
+  skill: NPC_SLOWCAST
+- durations:
+    - 10000
+    - 20000
+    - 30000
+    - 40000
+  id: sc_slowpoison
+  skill: PR_SLOWPOISON
+- durations:
+    - 3000
+  id: sc_sma
+  skill: SL_SMA
+- durations:
+    - 4000
+  id: sc_smokepowder
+  skill: GN_FIRE_EXPANSION_SMOKE_POWDER
+- durations:
+    - -1
+  id: sc_solid_skin_option
+  skill: EL_SOLID_SKIN
+- durations:
+    - 30000
+    - 60000
+    - 90000
+    - 120000
+    - 150000
+  id: sc_songofmana
+  skill: WM_SONG_OF_MANA
+- durations:
+    - 300000
+  id: sc_soulcold
+  skill: GD_SOULCOLD
+- durations: []
+  id: sc_soulcollect
+  skill: SP_SOULCOLLECT
+- durations: []
+  id: sc_soulcurse
+  skill: SP_SOULCURSE
+- durations: []
+  id: sc_souldivision
+  skill: SP_SOULDIVISION
+- durations: []
+  id: sc_soulfairy
+  skill: SP_SOULFAIRY
+- durations: []
+  id: sc_soulfalcon
+  skill: SP_SOULFALCON
+- durations: []
+  id: sc_soulgolem
+  skill: SP_SOULGOLEM
+- durations: []
+  id: sc_soulreaper
+  skill: SP_SOULREAPER
+- durations: []
+  id: sc_soulshadow
+  skill: SP_SOULSHADOW
+- durations: []
+  id: sc_soulunity
+  skill: SP_SOULUNITY
+- durations: []
+  id: sc_soundofdestruction
+  skill: WM_SOUND_OF_DESTRUCTION
+- durations: []
+  id: sc_sp_sha
+  skill: SP_SHA
+- durations:
+    - 30000
+    - 60000
+    - 90000
+    - 120000
+    - 150000
+    - 180000
+    - 210000
+    - 240000
+    - 270000
+    - 300000
+  id: sc_spearquicken
+  skill: CR_SPEARQUICKEN
+- durations:
+    - 60000
+    - 55000
+    - 50000
+    - 45000
+    - 40000
+  id: sc_speed
+  skill: HFLI_SPEED
+- durations:
+    - 15000
+    - 20000
+    - 25000
+    - 30000
+    - 35000
+    - 40000
+    - 45000
+    - 50000
+    - 55000
+    - 60000
+  id: sc_spellfist
+  skill: SO_SPELLFIST
+- durations:
+    - 16000
+  id: sc_spiderweb
+  skill: PF_SPIDERWEB
+- durations:
+    - 150000
+    - 200000
+    - 250000
+    - 300000
+    - 350000
+  id: sc_spirit
+  skill: SL_HIGH
+- durations:
+    - 11000
+    - 10000
+    - 9000
+    - 8000
+    - 7000
+    - 6000
+    - 5000
+    - 4000
+    - 3000
+    - 2000
+  id: sc_splasher
+  skill: AS_SPLASHER
+- durations: []
+  id: sc_spore_explosion
+  skill: GN_SPORE_EXPLOSION
+- durations:
+    - 1000
+  id: sc_spurt
+  skill: TK_RUN
+- durations:
+    - 80000
+    - 160000
+    - 240000
+    - 320000
+  id: sc_star_comfort
+  skill: SG_STAR_COMFORT
+- durations: []
+  id: sc_starstance
+  skill: SJ_STARSTANCE
+- durations:
+    - 20000
+    - 30000
+    - 40000
+    - 50000
+    - 60000
+  id: sc_stasis
+  skill: WL_STASIS
+- durations:
+    - 15000
+    - 20000
+    - 25000
+  id: sc_stealthfield
+  skill: NC_STEALTHFIELD
+- durations:
+    - 30000
+    - 60000
+    - 90000
+    - 120000
+    - 150000
+  id: sc_steelbody
+  skill: MO_STEELBODY
+- durations:
+    - 100
+  id: sc_stone
+  skill: NPC_PETRIFYATTACK
+- durations:
+    - -1
+  id: sc_stone_shield_option
+  skill: EL_STONE_SHIELD
+- durations:
+    - 180000
+  id: sc_stonehardskin
+  skill: RK_STONEHARDSKIN
+- durations:
+    - 100
+  id: sc_stonewait
+  skill: NPC_PETRIFYATTACK
+- durations:
+    - 15000
+  id: sc_stop
+  skill: NPC_STOP
+- durations:
+    - 180000
+  id: sc_stormblast
+  skill: RK_VITALITYACTIVATION
+- durations:
+    - 60000
+  id: sc_striking
+  skill: SO_STRIKING
+- durations:
+    - 75000
+    - 90000
+    - 105000
+    - 120000
+    - 135000
+  id: sc_striparmor
+  skill: RG_STRIPARMOR
+- durations:
+    - 75000
+    - 90000
+    - 105000
+    - 120000
+    - 135000
+  id: sc_striphelm
+  skill: RG_STRIPHELM
+- durations:
+    - 75000
+    - 90000
+    - 105000
+    - 120000
+    - 135000
+  id: sc_stripshield
+  skill: RG_STRIPSHIELD
+- durations:
+    - 75000
+    - 90000
+    - 105000
+    - 120000
+    - 135000
+  id: sc_stripweapon
+  skill: RG_STRIPWEAPON
+- durations: []
+  id: sc_stun
+  skill: NPC_STUNATTACK
+- durations: []
+  id: sc_style_change
+  skill: MH_STYLE_CHANGE
+- durations: []
+  id: sc_su_stoop
+  skill: SU_STOOP
+- durations:
+    - 30000
+    - 20000
+    - 10000
+  id: sc_suffragium
+  skill: PR_SUFFRAGIUM
+- durations: []
+  id: sc_suhide
+  skill: SU_HIDE
+- durations:
+    - 15000
+    - 20000
+    - 25000
+    - 30000
+    - 35000
+    - 40000
+    - 45000
+    - 50000
+    - 55000
+    - 60000
+  id: sc_suiton
+  skill: NJ_SUITON
+- durations:
+    - 80000
+    - 160000
+    - 240000
+    - 320000
+  id: sc_sun_comfort
+  skill: SG_SUN_COMFORT
+- durations: []
+  id: sc_sunstance
+  skill: SJ_SUNSTANCE
+- durations: []
+  id: sc_sv_roottwist
+  skill: SU_SV_ROOTTWIST
+- durations:
+    - 60000
+  id: sc_swingdance
+  skill: WA_SWING_DANCE
+- durations:
+    - 1000
+    - 2000
+    - 3000
+    - 4000
+    - 5000
+    - 6000
+    - 7000
+  id: sc_swoo
+  skill: SL_SWOO
+- durations:
+    - 60000
+  id: sc_symphonyoflover
+  skill: WA_SYMPHONY_OF_LOVER
+- durations: []
+  id: sc_tarotcard
+  skill: CG_TAROTCARD
+- durations:
+    - 3000
+  id: sc_tatamigaeshi
+  skill: NJ_TATAMIGAESHI
+- durations:
+    - 5000
+  id: sc_teargas
+  skill: GN_FIRE_EXPANSION_TEAR_GAS
+- durations:
+    - 60000
+  id: sc_telekinesis_intense
+  skill: WL_TELEKINESIS_INTENSE
+- durations:
+    - 180000
+  id: sc_tensionrelax
+  skill: LK_TENSIONRELAX
+- durations:
+    - 10000
+    - 12000
+    - 14000
+    - 16000
+    - 18000
+  id: sc_thornstrap
+  skill: GN_THORNS_TRAP
+- durations:
+    - -1
+  id: sc_tidal_weapon_option
+  skill: EL_TIDAL_WEAPON
+- durations: []
+  id: sc_tinder_breaker
+  skill: MH_TINDER_BREAKER
+- durations: []
+  id: sc_tinder_breaker2
+  skill: MH_TINDER_BREAKER
+- durations:
+    - 600000
+  id: sc_trickdead
+  skill: NV_TRICKDEAD
+- durations:
+    - -1
+  id: sc_tropic_option
+  skill: EL_TROPIC
+- durations:
+    - 30000
+  id: sc_truesight
+  skill: SN_SIGHT
+- durations: []
+  id: sc_tunaparty
+  skill: SU_TUNAPARTY
+- durations:
+    - 30000
+    - 60000
+    - 90000
+    - 120000
+    - 150000
+    - 180000
+    - 210000
+    - 240000
+    - 270000
+    - 300000
+    - 300000
+  id: sc_twohandquicken
+  skill: KN_TWOHANDQUICKEN
+- durations: []
+  id: sc_universestance
+  skill: SJ_UNIVERSESTANCE
+- durations:
+    - 60000
+  id: sc_unlimit
+  skill: RA_UNLIMIT
+- durations:
+    - 60000
+    - 90000
+    - 120000
+    - 150000
+    - 180000
+  id: sc_unlimitedhummingvoice
+  skill: WM_UNLIMITED_HUMMING_VOICE
+- durations:
+    - -1
+  id: sc_upheaval_option
+  skill: EL_UPHEAVAL
+- durations:
+    - 20000
+    - 30000
+    - 40000
+    - 50000
+    - 60000
+  id: sc_utsusemi
+  skill: NJ_UTSUSEMI
+- durations:
+    - 4000
+    - 6000
+    - 8000
+    - 10000
+    - 12000
+  id: sc_vacuum_extreme
+  skill: SO_VACUUM_EXTREME
+- durations:
+    - 4000
+    - 6000
+    - 8000
+    - 10000
+    - 12000
+  id: sc_vacuum_extreme_postdelay
+  skill: SO_VACUUM_EXTREME
+- durations:
+    - 10000
+    - 20000
+    - 30000
+    - 40000
+    - 50000
+  id: sc_venomimpress
+  skill: GC_VENOMIMPRESS
+- durations:
+    - 60000
+    - 120000
+    - 180000
+    - 240000
+    - 300000
+  id: sc_violentgale
+  skill: SA_VIOLENTGALE
+- durations:
+    - 180000
+  id: sc_vitalityactivation
+  skill: RK_VITALITYACTIVATION
+- durations:
+    - 15000
+    - 18000
+    - 21000
+    - 24000
+    - 27000
+  id: sc_voiceofsiren
+  skill: WM_VOICEOFSIREN
+- durations:
+    - 60000
+    - 120000
+    - 180000
+    - 240000
+    - 300000
+  id: sc_volcano
+  skill: SA_VOLCANO
+- durations:
+    - 10000
+    - 20000
+    - 60000
+  id: sc_warm
+  skill: SG_SUN_WARM
+- durations:
+    - 40000
+    - 45000
+    - 50000
+    - 55000
+    - 60000
+  id: sc_warmer
+  skill: SO_WARMER
+- durations:
+    - 15000
+  id: sc_water_barrier
+  skill: EL_WATER_BARRIER
+- durations:
+    - -1
+  id: sc_water_drop_option
+  skill: EL_WATER_DROP
+- durations:
+    - 60000
+  id: sc_water_insignia
+  skill: SO_FIRE_INSIGNIA
+- durations:
+    - -1
+  id: sc_water_screen_option
+  skill: EL_WATER_SCREEN
+- durations:
+    - 1200000
+    - 1200000
+    - 1200000
+    - 1200000
+    - 1800000
+  id: sc_waterweapon
+  skill: SA_FROSTWEAPON
+- durations:
+    - 2000
+  id: sc_watk_element
+  skill: MS_MAGNUM
+- durations:
+    - 180000
+  id: sc_weaponblocking
+  skill: GC_WEAPONBLOCKING
+- durations:
+    - 30000
+  id: sc_weaponbreaker
+  skill: NPC_WEAPONBRAKER
+- durations:
+    - 10000
+    - 20000
+    - 30000
+    - 40000
+    - 50000
+  id: sc_weaponperfection
+  skill: BS_WEAPONPERFECT
+- durations:
+    - 60000
+  id: sc_whistle
+  skill: BA_WHISTLE
+- durations:
+    - 6000
+    - 8000
+    - 10000
+    - 12000
+    - 14000
+  id: sc_whiteimprison
+  skill: WL_WHITEIMPRISON
+- durations:
+    - -1
+  id: sc_wild_storm_option
+  skill: EL_WILD_STORM
+- durations:
+    - -1
+  id: sc_wind_curtain_option
+  skill: EL_WIND_CURTAIN
+- durations:
+    - 60000
+  id: sc_wind_insignia
+  skill: SO_WATER_INSIGNIA
+- durations:
+    - -1
+  id: sc_wind_step_option
+  skill: EL_WIND_STEP
+- durations:
+    - 130000
+    - 160000
+    - 190000
+    - 220000
+    - 250000
+    - 280000
+    - 310000
+    - 340000
+    - 370000
+    - 400000
+  id: sc_windwalk
+  skill: SN_WINDWALK
+- durations:
+    - 1200000
+    - 1200000
+    - 1200000
+    - 1200000
+    - 1800000
+  id: sc_windweapon
+  skill: SA_LIGHTNINGLOADER
+- durations:
+    - 30000
+  id: sc_winkcharm
+  skill: DC_WINKCHARM
+- durations: []
+  id: sc_wugdash
+  skill: RA_WUGDASH
+- durations:
+    - 60000
+    - 75000
+    - 90000
+    - 105000
+    - 120000
+  id: sc_zangetsu
+  skill: OB_ZANGETSU
+- durations:
+    - 100
+  id: sc_zenkai
+  skill: KO_ZENKAI
+- durations:
+    - 15000
+  id: sc_zephyr
+  skill: EL_ZEPHYR

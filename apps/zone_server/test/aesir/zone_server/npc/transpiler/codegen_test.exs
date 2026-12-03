@@ -1802,6 +1802,19 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.CodegenTest do
     assert src =~ "sc_end(ctx, -1)"
   end
 
+  test "status and item group constants in value position store the reference's ids" do
+    src =
+      gen!("""
+      .@sc = SC_BLESSING;
+      .@all = SC_ALL;
+      .@group = IG_BlueBox;
+      close;
+      """)
+
+    assert src =~ "set_local(:sc, 30) |> set_local(:all, -1) |> set_local(:group, 1)"
+    refute src =~ ":sc_blessing"
+  end
+
   test "a reference constant Aesir cannot resolve stays a raising stub, matched case-insensitively" do
     src =
       gen!(

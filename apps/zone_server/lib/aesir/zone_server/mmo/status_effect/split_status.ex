@@ -8,6 +8,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.SplitStatus do
   `:reference_status`. A script still names the reference status, so starting
   it starts the variant the reference's values select, and ending it ends
   whichever variant is held. Any other status passes through unchanged.
+
+  A script cannot end a status that survives both buff clearing and forced
+  ends (`:no_clear_buff` with the `:no_forced_end` flag).
   """
 
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
@@ -38,7 +41,21 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.SplitStatus do
     end
   end
 
+  @doc """
+  The statuses a script's `sc_end` of `status` ends: `members/1` without the
+  ones a script cannot end.
+  """
+  @spec script_end(atom()) :: [atom()]
+  def script_end(status), do: status |> members() |> Enum.filter(&script_endable?/1)
+
   defp variants(status), do: status |> Registry.split_variants() |> Enum.sort()
+
+  defp script_endable?(status) do
+    case Registry.get_definition(status) do
+      %{no_clear_buff: true, flags: flags} -> :no_forced_end not in flags
+      _ -> true
+    end
+  end
 
   defp select(variant, holder_id, params) do
     case Registry.get_definition(variant).module.script_variant(holder_id, params) do

@@ -134,6 +134,10 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.CodegenTest do
       assert {:error, {:unsupported, _}} = compile("sc_start SC_NOPE,1,1;")
     end
 
+    test "a status constant in value position is the reference's status id" do
+      assert {:ok, "set_local(ctx, :sc, 30)"} = compile(".@sc = SC_BLESSING;")
+    end
+
     test "char var increment emits a set_char_var/get_char_var round-trip" do
       assert {:ok, "set_char_var(ctx, :RouletteGold, get_char_var(ctx, :RouletteGold, 0) + 1)"} =
                compile("RouletteGold++;")

@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.PushCart do
     overlap_ignore_level: true,
     properties: [:buff],
     calc_flags: [:speed],
+    flags: [:no_forced_end],
     icon: :on_push_cart,
     permanent: true,
     no_save: true

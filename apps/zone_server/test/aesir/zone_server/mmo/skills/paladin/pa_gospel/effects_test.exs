@@ -48,7 +48,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.EffectsTest do
     assert {:damage, :def_reduced, 3_000..7_999} in Effects.afflict_table()
     assert {:damage, :flat, 1_500..5_499} in Effects.afflict_table()
     assert {:status, :sc_curse, 1, 1_800_000} in Effects.afflict_table()
-    assert {:status, :sc_provoke, 10, 1_800_000} in Effects.afflict_table()
+    assert {:status, :sc_provoke, 10, :infinite} in Effects.afflict_table()
     assert {:status, :sc_incdefrate, -100, 20_000} in Effects.afflict_table()
     assert {:status, :sc_incfleerate, -100, 20_000} in Effects.afflict_table()
     assert {:status, :sc_gospel_slow, 1, 20_000} in Effects.afflict_table()

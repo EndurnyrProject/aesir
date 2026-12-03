@@ -42,7 +42,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
       the touch check of a player's cell when the status ends, and
       `:remove_on_move` ends the status on every position change on the
       holder's map, its own cell included, but not on a warp; `:send_look`
-      shows a player holder's saved clothes colour again when the status ends
+      shows a player holder's saved clothes colour again when the status ends;
+      `:no_forced_end` (with `:no_clear_buff`) refuses a script's `sc_end`
     - `:prevented_by` - statuses that prevent this one from being applied
     - `:conflicts_with` - statuses that cannot coexist with this one
     - `:end_on_start` - statuses removed when this one is applied

@@ -6,13 +6,27 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.ItemGroups do
   `reload/0` rebuilds it after the data files change in a long-running session.
   """
 
+  alias Aesir.ZoneServer.Mmo.ItemGroupId
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemGroups.Group
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemGroups.Loader
 
   @pt_key __MODULE__
 
-  @doc "Resolves an item group by its atom key."
-  @spec fetch(atom()) :: {:ok, Group.t()} | :error
+  @typedoc "An item group named by its atom key or by the reference's numeric group id."
+  @type group_ref :: atom() | integer()
+
+  @doc """
+  Resolves an item group by its atom key, or by the reference's numeric group
+  id, as a script passes it from a variable.
+  """
+  @spec fetch(group_ref()) :: {:ok, Group.t()} | :error
+  def fetch(id) when is_integer(id) do
+    case ItemGroupId.name(id) do
+      nil -> :error
+      key -> fetch(key)
+    end
+  end
+
   def fetch(key), do: Map.fetch(index(), key)
 
   @doc "Whether an item appears in any subgroup of the named item group."

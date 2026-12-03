@@ -48,6 +48,7 @@ defmodule Aesir.ZoneServer.Db.Layout do
     "refine/refine.yml" => {:file, false, "aesir.import.refine"},
     "mob_skills/mob_skills.yml" => {:file, false, "aesir.import.mob_skills"},
     "status_calc_flags.yml" => {:file, false, "aesir.import.status_calc_flags"},
+    "status_durations.yml" => {:file, false, "aesir.import.status_durations"},
     "skill_nocast.yml" => {:file, false, "aesir.import.skill_nocast"},
     "arrows.yml" => {:file, true, "aesir.import.arrows"},
     "map_flags.yml" => {:file, true, nil},

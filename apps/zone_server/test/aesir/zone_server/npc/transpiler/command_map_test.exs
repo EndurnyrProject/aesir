@@ -395,7 +395,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.CommandMapTest do
     test "constants resolve booleans and curated symbol maps" do
       assert {:ok, "1"} = Resolver.constant("true")
       assert {:ok, ":thief"} = Resolver.constant("Job_Thief")
-      assert {:ok, ":sc_blessing"} = Resolver.constant("SC_BLESSING")
+      assert {:ok, "30"} = Resolver.constant("SC_BLESSING")
     end
 
     test "emote resolves ET_* tokens to Mmo.Emotion atoms, ints pass through" do

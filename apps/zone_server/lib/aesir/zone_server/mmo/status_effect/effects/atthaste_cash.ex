@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AtthasteCash do
     overlap_ignore_level: true,
     properties: [:buff],
     calc_flags: [:aspd],
+    flags: [:no_forced_end],
     icon: :atthaste_cash
 
   @impl true

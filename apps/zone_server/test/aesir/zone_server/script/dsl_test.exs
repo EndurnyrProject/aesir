@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.ClearBuffs
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Party.Member, as: PartyMember
@@ -183,6 +184,25 @@ defmodule Aesir.ZoneServer.Script.DslTest do
         Dsl.sc_start(build_ctx(), 117, 60_000, 1)
       end
     end
+
+    test "a 0 duration with a positive val1 lasts the lookup skill's duration at that level" do
+      test_pid = self()
+
+      stub(StatusInterpreter, :apply_status_with_events, fn :player, 1, :sc_blessing, params ->
+        send(test_pid, {:started, params[:val1], params[:duration]})
+        {:ok, []}
+      end)
+
+      ctx = build_ctx()
+
+      for {duration, val1} <- [{0, 10}, {0, 11}, {0, 0}, {5_000, 10}],
+          do: Dsl.sc_start(ctx, :sc_blessing, duration, val1)
+
+      assert_received {:started, 10, 240_000}
+      assert_received {:started, 11, 260_000}
+      assert_received {:started, 0, 0}
+      assert_received {:started, 10, 5_000}
+    end
   end
 
   describe "a status Aesir splits into variants" do
@@ -239,6 +259,24 @@ defmodule Aesir.ZoneServer.Script.DslTest do
       ctx = build_ctx()
       assert Dsl.sc_end(ctx, -1) == ctx
       assert Dsl.sc_end(ctx, 1044) == ctx
+    end
+  end
+
+  describe "sc_end/2 of a status that survives buff clearing and forced ends" do
+    test "keeps the status and fails the command while the player holds it" do
+      reject(&StatusInterpreter.remove_status_with_events/4)
+      stub(StatusStorage, :has_status?, fn :player, 1, :sc_push_cart -> true end)
+
+      assert %{failures: [{:sc_end, {:cannot_be_cleared, :sc_push_cart}}]} =
+               Dsl.sc_end(build_ctx(), :sc_push_cart)
+    end
+
+    test "succeeds without ending anything when the player does not hold it" do
+      reject(&StatusInterpreter.remove_status_with_events/4)
+      stub(StatusStorage, :has_status?, fn :player, 1, :sc_atthaste_cash -> false end)
+
+      ctx = build_ctx()
+      assert Dsl.sc_end(ctx, :sc_atthaste_cash) == ctx
     end
   end
 

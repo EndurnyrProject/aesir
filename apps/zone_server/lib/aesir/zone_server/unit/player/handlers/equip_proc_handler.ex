@@ -304,7 +304,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
 
   # An item script names a status the way the reference does; a status Aesir
   # splits into variants starts the one the values select and ends whichever
-  # is held.
+  # is held, and a status a script cannot end stays.
   defp apply_script_status(character_id, status, params) do
     case SplitStatus.script_start(status, character_id, params) do
       {:ok, status, params} -> Interpreter.apply_status(:player, character_id, status, params)
@@ -314,12 +314,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
 
   defp remove_script_status(character_id, status, opts) do
     status
-    |> SplitStatus.members()
+    |> SplitStatus.script_end()
     |> Enum.each(&Interpreter.remove_status(:player, character_id, &1, opts))
   end
 
   defp remove_script_status_with_events(character_id, status, opts) do
-    Enum.flat_map(SplitStatus.members(status), fn member ->
+    Enum.flat_map(SplitStatus.script_end(status), fn member ->
       {:ok, events} = Interpreter.remove_status_with_events(:player, character_id, member, opts)
       events
     end)

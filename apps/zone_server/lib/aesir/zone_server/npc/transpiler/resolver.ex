@@ -19,15 +19,18 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Resolver do
   alias Aesir.ZoneServer.Announcement.Flags
   alias Aesir.ZoneServer.Mmo.EffectId
   alias Aesir.ZoneServer.Mmo.Emotion
+  alias Aesir.ZoneServer.Mmo.ItemGroupId
   alias Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Resolver, as: ItemResolver
   alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
+  alias Aesir.ZoneServer.Mmo.ScType
   alias Aesir.ZoneServer.Script.Rathena
   alias Aesir.ZoneServer.Unit.Storage
 
   @doc """
   Resolves a bare constant to an Elixir literal source string: booleans to
-  `1`/`0` (rAthena semantics), `bc_*` broadcast flags to their integer value,
-  job/status/element constants to their Aesir atoms.
+  `1`/`0` (rAthena semantics), `bc_*` broadcast flags, `SC_*` statuses and
+  `IG_*` item groups to their integer value, job/element constants to their
+  Aesir atoms.
   """
   @spec constant(String.t()) :: {:ok, String.t()} | :error
   def constant("true"), do: {:ok, "1"}
@@ -142,8 +145,39 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Resolver do
   defp integer_constant(symbol) do
     with :error <- weapon_subtype_constant(symbol),
          :error <- Map.fetch(@item_types, symbol),
-         :error <- equip_slot(symbol) do
-      effect_constant(symbol)
+         :error <- equip_slot(symbol),
+         :error <- effect_constant(symbol),
+         :error <- item_group_constant(symbol) do
+      status_constant(symbol)
+    end
+  end
+
+  # An `IG_*` constant in value position (`.@group = IG_BlueBox;`) is its
+  # integer item group id, as the reference stores it.
+  defp item_group_constant(symbol) do
+    Code.ensure_loaded(ItemGroupId)
+
+    with "ig_" <> name <- String.downcase(symbol),
+         {:ok, atom} when atom != :max <- existing_atom(name),
+         id when is_integer(id) <- ItemGroupId.id(atom) do
+      {:ok, id}
+    else
+      _ -> :error
+    end
+  end
+
+  # An `SC_*` constant in value position (`.@sc = SC_BLESSING;`) is its integer
+  # status id, as the reference stores it; `SC_ALL` is `SC_NONE`'s -1.
+  defp status_constant(symbol) do
+    Code.ensure_loaded(ScType)
+
+    with "sc_" <> name <- String.downcase(symbol),
+         name = if(name == "all", do: "none", else: name),
+         {:ok, atom} when atom != :max <- existing_atom(name),
+         id when is_integer(id) <- ScType.id(atom) do
+      {:ok, id}
+    else
+      _ -> :error
     end
   end
 
@@ -166,7 +200,6 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Resolver do
          :error <- emotion_constant(symbol) do
       [
         &ItemResolver.resolve_class/1,
-        &ItemResolver.resolve_status/1,
         &ItemResolver.resolve_element/1
       ]
       |> Enum.find_value(:error, &atom_constant(&1, symbol))

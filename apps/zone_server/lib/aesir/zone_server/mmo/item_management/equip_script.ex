@@ -42,8 +42,10 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   chance into ordered registrations, none for the equipped ammunition. Autobonus
   instructions keep their trigger, battle flag, and nested programs as validated
   data while evaluating rate and duration into ordered registrations.
-  `:infinite` is reserved for status duration; non-positive finite status
-  durations and autobonus rates or durations are omitted.
+  `:infinite` is reserved for status duration. A 0 status duration with a
+  positive value takes the status's lookup duration (`DurationLookup`);
+  non-positive finite status durations left after that, and autobonus rates or
+  durations, are omitted.
 
   ## Skill-aware constructs
 
@@ -125,6 +127,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
   alias Aesir.ZoneServer.Mmo.Skill.Learned
+  alias Aesir.ZoneServer.Mmo.StatusEffect.DurationLookup
   alias Aesir.ZoneServer.Script.Rathena
 
   @type arith_op :: :+ | :- | :* | :div | :min | :max | :pow
@@ -1020,13 +1023,15 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   end
 
   defp eval_instr({:status_start, status, duration_expr, value_expr}, inputs, %Result{} = result) do
-    duration = eval_expr(duration_expr, inputs)
+    value = eval_expr(value_expr, inputs)
 
-    if duration > 0 do
-      effect = {:status_start, status, duration, eval_expr(value_expr, inputs)}
-      %{result | effects: [effect | result.effects]}
-    else
-      result
+    case DurationLookup.script_duration(status, eval_expr(duration_expr, inputs), value) do
+      duration when duration == :infinite or duration > 0 ->
+        effect = {:status_start, status, duration, value}
+        %{result | effects: [effect | result.effects]}
+
+      _none ->
+        result
     end
   end
 

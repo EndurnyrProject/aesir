@@ -296,6 +296,27 @@ defmodule Aesir.ZoneServer.Script.DslItemGroupsTest do
     assert pool_counts(owner) != before_counts
   end
 
+  test "group ops take the reference's numeric group id, as a script passes it from a variable" do
+    install_group(:bluebox, [
+      %SubGroup{number: 1, algorithm: :random, entries: [%Entry{item_id: 501, rate: 1}]}
+    ])
+
+    stub(InventoryOps, :add, fn 1, inventory, _stats, definition, amount, _opts ->
+      index = map_size(inventory)
+      added = %InventoryItem{nameid: definition.id, amount: amount}
+      {:ok, Map.put(inventory, index, added), {:added, index, added}}
+    end)
+
+    result = Dsl.get_rand_group_item(item_ctx(), 1, 1, 1)
+
+    assert result.status == :ok
+    assert %{0 => %InventoryItem{nameid: 501, amount: 1}} = result.game_state.inventory
+    assert Dsl.group_rand_item(item_ctx(), 1, 1) == 501
+
+    assert %{failures: [{:getgroupitem, :unknown_item_group}]} =
+             Dsl.get_group_item(item_ctx(), 0)
+  end
+
   test "unknown groups fail the effects and read the unknown item id for a read op" do
     assert %{status: :ok, failures: [{:getgroupitem, :unknown_item_group}]} =
              Dsl.get_group_item(item_ctx(), :missing)

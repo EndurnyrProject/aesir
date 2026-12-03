@@ -260,6 +260,19 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScriptTest do
       assert EquipScript.evaluate(program, on(5)).effects == []
     end
 
+    test "a 0 status duration with a positive value takes the status's lookup duration" do
+      program = [
+        {:status_start, :sc_blessing, 0, 10},
+        {:status_start, :sc_banding, 0, 1},
+        {:status_start, :sc_blessing, 0, 0}
+      ]
+
+      assert EquipScript.evaluate(program, on(5)).effects == [
+               {:status_start, :sc_blessing, 240_000, 10},
+               {:status_start, :sc_banding, :infinite, 1}
+             ]
+    end
+
     test "evaluates effects in source order without changing modifier folding" do
       program = [
         {:status_start, :sc_stun, {:*, :refine, 1_000}, 3},

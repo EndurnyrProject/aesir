@@ -18,8 +18,10 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.ScType
   alias Aesir.ZoneServer.Mmo.StatusEffect.ClearBuffs
+  alias Aesir.ZoneServer.Mmo.StatusEffect.DurationLookup
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.SplitStatus
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Rathena
   alias Aesir.ZoneServer.Script.Todo
@@ -207,6 +209,9 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   from a variable: an id outside the reference's range, or one naming no
   status, starts nothing; a status Aesir does not model raises as an
   unresolved constant.
+
+  A 0 duration with a positive `val1` lasts the status's lookup duration at
+  level `val1` (`StatusEffect.DurationLookup`).
   """
   @spec sc_start(
           Ctx.t(),
@@ -234,10 +239,13 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
 
   def sc_start(%Ctx{} = ctx, status, duration_ms, val, rate, flag) do
     flag = flag || default_start_flag(ctx.source)
+    values = start_values(val)
+
+    duration_ms =
+      DurationLookup.script_duration(status, duration_ms, Keyword.fetch!(values, :val1))
 
     params =
-      val
-      |> start_values()
+      values
       |> Keyword.merge(
         caster_id: ctx.char_id,
         duration: duration_ms,
@@ -287,7 +295,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
 
   A numeric `status` is the reference's status id: one naming no status ends
   nothing, and one outside the reference's range clears every status that
-  survives a buff clearing.
+  survives a buff clearing. A status that survives buff clearing and refuses
+  forced ends is never ended (`SplitStatus.script_end/1`).
   """
   @spec sc_end(Ctx.t(), atom() | integer()) :: Ctx.t()
   def sc_end(%Ctx{status: {:error, _}} = ctx, _status), do: ctx
@@ -308,8 +317,15 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   end
 
   def sc_end(%Ctx{} = ctx, status) do
+    case SplitStatus.script_end(status) do
+      [] -> refuse_end(ctx, status)
+      members -> end_members(ctx, members)
+    end
+  end
+
+  defp end_members(ctx, members) do
     events =
-      Enum.flat_map(SplitStatus.members(status), fn member ->
+      Enum.flat_map(members, fn member ->
         {:ok, events} =
           StatusInterpreter.remove_status_with_events(:player, ctx.char_id, member, [])
 
@@ -317,6 +333,13 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
       end)
 
     refresh_item_status(ctx, events)
+  end
+
+  # The refusal is a command failure only when the player holds the status.
+  defp refuse_end(ctx, status) do
+    if StatusStorage.has_status?(:player, ctx.char_id, status),
+      do: Ctx.fail(ctx, :sc_end, {:cannot_be_cleared, status}),
+      else: ctx
   end
 
   @doc """

@@ -105,7 +105,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Items do
   def give_item(%Ctx{} = ctx, item_id, qty), do: apply_op(ctx, {:give_item, item_id, qty})
 
   @doc "Rolls and grants every result from an item group."
-  @spec get_group_item(Ctx.t(), atom()) :: Ctx.t()
+  @spec get_group_item(Ctx.t(), ItemGroups.group_ref()) :: Ctx.t()
   def get_group_item(%Ctx{status: {:error, _}} = ctx, _group_key), do: ctx
 
   def get_group_item(%Ctx{} = ctx, group_key) do
@@ -113,7 +113,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Items do
       {:ok, group} ->
         group
         |> Roller.roll_full()
-        |> stamp_group_key(group_key)
+        |> stamp_group_key(group.key)
         |> then(&commit_grants(ctx, &1, false))
 
       :error ->
@@ -131,18 +131,25 @@ defmodule Aesir.ZoneServer.Script.Dsl.Items do
   A refused unit fails the command and the script goes on; units already added
   stay.
   """
-  @spec get_rand_group_item(Ctx.t(), atom(), non_neg_integer(), non_neg_integer()) :: Ctx.t()
+  @spec get_rand_group_item(Ctx.t(), ItemGroups.group_ref(), non_neg_integer(), non_neg_integer()) ::
+          Ctx.t()
   def get_rand_group_item(ctx, group_key, qty, sub),
     do: get_rand_group_item(ctx, group_key, qty, sub, 0, 0)
 
-  @spec get_rand_group_item(Ctx.t(), atom(), non_neg_integer(), non_neg_integer(), term()) ::
+  @spec get_rand_group_item(
+          Ctx.t(),
+          ItemGroups.group_ref(),
+          non_neg_integer(),
+          non_neg_integer(),
+          term()
+        ) ::
           Ctx.t()
   def get_rand_group_item(ctx, group_key, qty, sub, identify),
     do: get_rand_group_item(ctx, group_key, qty, sub, identify, 0)
 
   @spec get_rand_group_item(
           Ctx.t(),
-          atom(),
+          ItemGroups.group_ref(),
           non_neg_integer(),
           non_neg_integer(),
           term(),
@@ -161,7 +168,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Items do
 
     with {:ok, group} <- ItemGroups.fetch(group_key),
          grant when is_map(grant) <- Roller.pick_grant(group, sub, qty, identify?: identify?) do
-      grant = Map.put(grant, :group_key, group_key)
+      grant = Map.put(grant, :group_key, group.key)
       deliver_group(ctx, char_id, grant)
     else
       :error -> Ctx.fail(ctx, :getrandgroupitem, :unknown_item_group)
@@ -210,7 +217,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Items do
   An unknown group or subgroup fails the command and returns the unknown-item
   id (`512`), as the script command does.
   """
-  @spec group_rand_item(Ctx.t(), atom(), non_neg_integer()) :: pos_integer()
+  @spec group_rand_item(Ctx.t(), ItemGroups.group_ref(), non_neg_integer()) :: pos_integer()
   def group_rand_item(%Ctx{} = ctx, group_key, sub) do
     with {:ok, group} <- ItemGroups.fetch(group_key),
          {:ok, item_id} <- Roller.pick_id(group, sub) do

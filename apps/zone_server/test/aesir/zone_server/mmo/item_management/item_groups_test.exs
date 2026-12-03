@@ -61,6 +61,13 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.ItemGroupsTest do
     assert :error = ItemGroups.fetch(:does_not_exist)
   end
 
+  test "a numeric group id resolves the reference group of that id" do
+    assert {:ok, %Group{key: :bluebox}} = ItemGroups.fetch(1)
+    assert {:ok, %Group{key: :ore}} = ItemGroups.fetch(17)
+    assert :error = ItemGroups.fetch(0)
+    assert :error = ItemGroups.fetch(-1)
+  end
+
   test "reload replaces the persistent catalog" do
     :persistent_term.put(ItemGroups, %{})
     assert :error = ItemGroups.fetch(:ore)

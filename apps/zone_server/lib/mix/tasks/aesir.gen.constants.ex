@@ -10,10 +10,11 @@ defmodule Mix.Tasks.Aesir.Gen.Constants do
 
   `<rathena_root>` defaults to the `:rathena_root` application env of
   `:zone_server`, falling back to `../rathena`. The task reads the enum bodies
-  out of `src/map/status.hpp`, `src/map/script.hpp` and `src/map/clif.hpp`,
-  transcribing them in full (`sc_type.ex` mirrors every `SC_*`) so a
-  referenced atom can never be missing. `ScType` also resolves ids back to
-  names, for scripts that pass a status by number.
+  out of `src/map/status.hpp`, `src/map/script.hpp`, `src/map/clif.hpp` and
+  `src/map/itemdb.hpp`, transcribing them in full (`sc_type.ex` mirrors every
+  `SC_*`) so a referenced atom can never be missing. `ScType` and `ItemGroupId`
+  also resolve ids back to names, for scripts that pass a status or an item
+  group by number.
 
   The emitted modules are deterministic (members ordered by integer value) and
   the task is idempotent: re-running produces no git diff. Run only when syncing
@@ -51,7 +52,10 @@ defmodule Mix.Tasks.Aesir.Gen.Constants do
     {"Aesir.ZoneServer.Mmo.Emotion", "emotion.ex", "src/map/clif.hpp", "emotion_type", "ET_",
      "emotion_type (ET_*) emote/emoticon ids shown as a bubble over an entity."},
     {"Aesir.ZoneServer.Mmo.ScType", "sc_type.ex", "src/map/status.hpp", "sc_type", "SC_",
-     "sc_type (SC_*) status change ids, as scripts pass them by number.", names: true}
+     "sc_type (SC_*) status change ids, as scripts pass them by number.", names: true},
+    {"Aesir.ZoneServer.Mmo.ItemGroupId", "item_group_id.ex", "src/map/itemdb.hpp",
+     "e_random_item_group", "IG_",
+     "e_random_item_group (IG_*) item group ids, as scripts pass them by number.", names: true}
   ]
 
   @out_dir Path.join(~w(apps zone_server lib aesir zone_server mmo constants))
