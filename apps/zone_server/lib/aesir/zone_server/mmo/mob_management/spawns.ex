@@ -27,6 +27,13 @@ defmodule Aesir.ZoneServer.Mmo.MobManagement.Spawns do
   def all, do: index().by_map
 
   @doc """
+  The ids of the monsters a map spawn line places (an amount above zero),
+  built with the index rather than by scanning maps on each lookup.
+  """
+  @spec spawned_ids() :: MapSet.t(integer())
+  def spawned_ids, do: index().spawned
+
+  @doc """
   Rebuilds the cached index after editing the data files in a running session.
   """
   @spec reload() :: :ok

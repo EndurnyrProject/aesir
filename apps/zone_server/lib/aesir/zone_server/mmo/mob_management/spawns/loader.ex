@@ -10,7 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.MobManagement.Spawns.Loader do
   alias Aesir.ZoneServer.Mmo.DataLoader
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
 
-  @type index :: %{by_map: %{String.t() => [MobSpawn.t()]}}
+  @type index :: %{by_map: %{String.t() => [MobSpawn.t()]}, spawned: MapSet.t(integer())}
 
   @cache_file "spawns_v2.etf"
 
@@ -29,7 +29,16 @@ defmodule Aesir.ZoneServer.Mmo.MobManagement.Spawns.Loader do
         Map.update(acc, entry.map, entry.spawns, &(&1 ++ entry.spawns))
       end)
 
-    %{by_map: by_map}
+    %{by_map: by_map, spawned: spawned(by_map)}
+  end
+
+  @spec spawned(%{String.t() => [MobSpawn.t()]}) :: MapSet.t(integer())
+  defp spawned(by_map) do
+    for {_map, spawns} <- by_map,
+        %MobSpawn{mob: id, amount: amount} <- spawns,
+        amount > 0,
+        into: MapSet.new(),
+        do: id
   end
 
   @spec to_map_spawns!(map()) :: %{map: String.t(), spawns: [MobSpawn.t()]}

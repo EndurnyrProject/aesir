@@ -5,18 +5,29 @@ defmodule Aesir.ZoneServer.Mmo.MobManagement.SummonGroups do
 
   A pick draws an entry uniformly, then rolls its per-million acceptance rate;
   a monster that does not exist or is a clone is skipped. After three attempts
-  per entry the group's default monster is used. This is rejection sampling,
-  not a weighted-total draw. The monster level cap is not applied (the
-  reference's `random_monster_checklv` ships off).
+  per entry the group's default monster is used if it exists. This is
+  rejection sampling, not a weighted-total draw. The monster level cap is not
+  applied (the reference's `random_monster_checklv` ships off).
+
+  TaeKwon Mission draws share the loop with their own filters and no rate roll
+  (`pick_mission/2`).
   """
 
   alias Aesir.ZoneServer.Mmo.DataLoader
+  alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
+  alias Aesir.ZoneServer.Mmo.MobManagement.Spawns
 
   @typedoc "A default monster and its candidate IDs with per-million acceptance rates."
   @type pool :: %{default: pos_integer(), entries: [{pos_integer(), non_neg_integer()}]}
   @typedoc "An inclusive uniform draw from 1 through the supplied upper bound."
   @type rng :: (pos_integer() -> pos_integer())
+
+  @typedoc """
+  A TaeKwon Mission draw: the initial or rerolled target, or the replacement
+  after a completed mission for a player of the given base level.
+  """
+  @type mission_draw :: :assignment | {:replacement, pos_integer()}
 
   # The `MOBG_*` order: a negative monster id `-1 - type` selects the group at
   # index `type`.
@@ -57,26 +68,67 @@ defmodule Aesir.ZoneServer.Mmo.MobManagement.SummonGroups do
 
   @doc "Chooses from a supplied pool with the bounded rejection recipe."
   @spec choose(pool(), rng()) :: non_neg_integer()
-  def choose(%{entries: []}, _rng), do: 0
+  def choose(pool, rng) do
+    draw(pool, rng, fn {_id, rate}, _mob -> rate >= 1_000_000 or rng.(1_000_000) <= rate end)
+  end
 
-  def choose(%{default: default, entries: entries}, rng) do
+  @doc """
+  Draws a TaeKwon Mission target, or `0` when there is none. An assignment
+  draws from the mission group; a replacement from the Dead Branch group,
+  skipping monsters above `base_level`, status-immune ones and ones no map
+  spawns. Neither rolls the entries' rates, and the group default is taken
+  as is.
+  """
+  @spec pick_mission(mission_draw(), rng()) :: non_neg_integer()
+  def pick_mission(draw, rng \\ &:rand.uniform/1)
+
+  def pick_mission(:assignment = draw, rng), do: pick_group("taekwon_mission", draw, rng)
+
+  def pick_mission({:replacement, _level} = draw, rng),
+    do: pick_group("branch_of_dead_tree", draw, rng)
+
+  defp pick_group(name, draw, rng) do
+    case Map.fetch(index(), name) do
+      {:ok, pool} -> choose_mission(pool, draw, rng)
+      :error -> 0
+    end
+  end
+
+  @doc "Chooses a TaeKwon Mission target from a supplied pool (see `pick_mission/2`)."
+  @spec choose_mission(pool(), mission_draw(), rng()) :: non_neg_integer()
+  def choose_mission(pool, :assignment, rng), do: draw(pool, rng, fn _entry, _mob -> true end)
+
+  def choose_mission(pool, {:replacement, base_level}, rng) do
+    spawned = Spawns.spawned_ids()
+
+    draw(pool, rng, fn _entry, %MobDefinition{} = mob ->
+      mob.level <= base_level and :status_immune not in mob.modes and
+        MapSet.member?(spawned, mob.id)
+    end)
+  end
+
+  defp draw(%{entries: []}, _rng, _accept?), do: 0
+
+  defp draw(%{default: default, entries: entries}, rng, accept?) do
     choices = List.to_tuple(entries)
-    choose(choices, default, tuple_size(choices) * 3, rng)
+    draw(choices, default, tuple_size(choices) * 3, rng, accept?)
   end
 
-  defp choose(_entries, default, 0, _rng) do
-    if valid?(default), do: default, else: 0
+  defp draw(_entries, default, 0, _rng, _accept?) do
+    if match?({:ok, _}, Mobs.by_id(default)), do: default, else: 0
   end
 
-  defp choose(entries, default, attempts, rng) do
-    {id, rate} = elem(entries, rng.(tuple_size(entries)) - 1)
+  defp draw(entries, default, attempts, rng, accept?) do
+    {id, _rate} = entry = elem(entries, rng.(tuple_size(entries)) - 1)
 
-    if valid?(id) and (rate >= 1_000_000 or rng.(1_000_000) <= rate),
-      do: id,
-      else: choose(entries, default, attempts - 1, rng)
+    with false <- id in @clone_ids,
+         {:ok, mob} <- Mobs.by_id(id),
+         true <- accept?.(entry, mob) do
+      id
+    else
+      _rejected -> draw(entries, default, attempts - 1, rng, accept?)
+    end
   end
-
-  defp valid?(id), do: id not in @clone_ids and match?({:ok, _}, Mobs.by_id(id))
 
   @doc "Reloads the groups after their YAML sources change."
   @spec reload() :: :ok

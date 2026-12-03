@@ -41,7 +41,7 @@ defmodule Aesir.ZoneServer.Mmo.MobManagement.Mobs do
   table's order, which no id order reproduces).
   """
   @spec search_name(String.t()) :: non_neg_integer()
-  def search_name(name), do: search_name(name, all(), spawned_ids())
+  def search_name(name), do: search_name(name, all(), Spawns.spawned_ids())
 
   @doc "`search_name/1` over the given monsters and spawned monster ids."
   @spec search_name(String.t(), [MobDefinition.t()], MapSet.t(integer())) :: non_neg_integer()
@@ -65,10 +65,6 @@ defmodule Aesir.ZoneServer.Mmo.MobManagement.Mobs do
 
   defp name_key(name),
     do: name |> binary_part(0, min(byte_size(name), 24)) |> String.downcase(:ascii)
-
-  defp spawned_ids do
-    for {_map, spawns} <- Spawns.all(), spawn <- spawns, into: MapSet.new(), do: spawn.mob
-  end
 
   @doc """
   The drop table a monster of `definition`'s kind drops from and can be stolen
