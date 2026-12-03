@@ -26329,6 +26329,17 @@
   locations:
     - both_accessory
   name: Lesser Elemental Ring
+  on_equip: |-
+    ctx = bonus(ctx, :all_stats, 1)
+    ctx = auto_cast(ctx, %{force: 1, flag: 593, trigger: :attack, skill_id: 93}, 1, 80)
+    ctx = auto_cast(ctx, %{force: 0, flag: 593, trigger: :attack, skill_id: 40}, 1, 50)
+    ctx = auto_cast(ctx, %{force: 0, flag: 593, trigger: :attack, skill_id: 151}, 1, 100)
+    ctx = auto_cast(ctx, %{force: 0, flag: 593, trigger: :attack, skill_id: 1013}, 1, 10)
+    ctx = auto_cast(ctx, %{force: 0, flag: 849, trigger: :when_hit, skill_id: 411}, 5, 20)
+    ctx = auto_cast(ctx, %{force: 0, flag: 849, trigger: :when_hit, skill_id: 426}, 3, 30)
+    ctx = auto_cast(ctx, %{force: 0, flag: 849, trigger: :when_hit, skill_id: 142}, 1, 100)
+    ctx = auto_cast(ctx, %{force: 0, flag: 849, trigger: :when_hit, skill_id: 150}, 1, 50)
+    ctx
   type: armor
   weight: 100
 - aegis_name: Republic_Ring
@@ -47590,6 +47601,11 @@
   locations:
     - both_hand
   name: Huuma Calm Mind
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = bonus(ctx, {:skill_atk, 525}, 30)
+    ctx = bonus(ctx, :no_cast_cancel, 1)
+    ctx
   range: 1
   refineable: true
   slots: 2
@@ -47637,6 +47653,14 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :str, 2)
+    ctx = bonus(ctx, :dex, 1)
+    ctx = bonus(ctx, {:addrace, :demi_human}, 95)
+    ctx = bonus(ctx, {:addrace, :player_human}, 95)
+    ctx = autobonus(ctx, %{primary: [{:bonus, {:skill_atk, 525}, 100}, {:bonus, {:skill_atk, 544}, 100}], trigger: :attack, secondary: [], battle_flag: 849}, 50, 10000)
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx
   range: 1
   refineable: true
   subtype: huuma
@@ -47656,6 +47680,31 @@
   no_guild_storage: true
   no_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, {:addrace, :demi_human}, 95)
+    ctx = bonus(ctx, {:addrace, :player_human}, 95)
+    ctx = bonus(ctx, {:ignore_def_race, :demi_human}, 20)
+    ctx = bonus(ctx, {:ignore_def_race, :player_human}, 20)
+    ctx = bonus(ctx, :matk_rate, 15)
+    ctx = autobonus(ctx, %{primary: [{:bonus, {:skill_atk, 525}, 100}, {:bonus, {:skill_atk, 544}, 100}], trigger: :attack, secondary: [], battle_flag: 849}, 50, 10000)
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = if (refine(ctx) > 5) do
+      ctx = bonus(ctx, {:addrace, :demi_human}, ((refine(ctx) - 3) * (refine(ctx) - 3)))
+      ctx = bonus(ctx, {:addrace, :player_human}, ((refine(ctx) - 3) * (refine(ctx) - 3)))
+      ctx = bonus(ctx, {:ignore_def_race, :demi_human}, 5)
+      ctx = bonus(ctx, {:ignore_def_race, :player_human}, 5)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 8) do
+      ctx = auto_cast(ctx, %{force: 1, flag: 0, trigger: :on_skill, skill_id: 28, trigger_skill: 544}, 10, 1000)
+      ctx = auto_cast(ctx, %{force: 0, flag: 0, trigger: :on_skill, skill_id: 673, trigger_skill: 525}, 2, 200)
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   subtype: huuma

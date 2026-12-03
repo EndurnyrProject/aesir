@@ -32182,6 +32182,13 @@
   locations:
     - shoes
   name: Kuro Akuma Card
+  on_equip: |-
+    ctx = bonus(ctx, :varcast_rate, -3)
+    ctx = bonus(ctx, :long_atk_rate, 5)
+    ctx = bonus(ctx, {:skill_atk, 540}, 5)
+    ctx = bonus(ctx, {:skill_atk, 537}, 5)
+    ctx = bonus(ctx, {:skill_atk, 534}, 5)
+    ctx
   type: card
   weight: 10
 - aegis_name: Hyper_Death_Card
@@ -37073,11 +37080,26 @@
 - aegis_name: NJ_1
   id: 29525
   name: Ninja Essence Lv1
+  on_equip: |-
+    ctx = bonus(ctx, :atk, (3 * skill_lv(ctx, 522)))
+    ctx = bonus(ctx, {:skill_atk, 530}, 20)
+    ctx = bonus(ctx, {:skill_atk, 525}, 20)
+    ctx = bonus(ctx, :max_hp, (100 * div(refine(ctx), 2)))
+    ctx = bonus(ctx, :hit, (5 * div(refine(ctx), 2)))
+    ctx
   subtype: enchant
   type: card
 - aegis_name: NJ_2
   id: 29526
   name: Ninja Essence Lv2
+  on_equip: |-
+    ctx = bonus(ctx, :atk, (5 * skill_lv(ctx, 522)))
+    ctx = bonus(ctx, {:skill_atk, 530}, 20)
+    ctx = bonus(ctx, {:skill_atk, 525}, 20)
+    ctx = bonus(ctx, :max_hp, (100 * div(refine(ctx), 2)))
+    ctx = bonus(ctx, :hit, (5 * div(refine(ctx), 2)))
+    ctx = autobonus(ctx, %{primary: [{:bonus, {:skill_atk, 530}, 20}, {:bonus, {:skill_atk, 525}, 20}], trigger: {:on_skill, 543}, secondary: [], battle_flag: 0}, 1000, 60000)
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Improve_Orb_Def
@@ -37726,6 +37748,7 @@
 - aegis_name: Soullinker_Top
   id: 29651
   name: Soul Linker Stone (Upper)
+  on_equip: bonus(ctx, :matk, (2 * skill_lv(ctx, 423)))
   subtype: enchant
   type: card
 - aegis_name: Soullinker_Middle
@@ -37746,6 +37769,7 @@
 - aegis_name: Gladiator_Top
   id: 29655
   name: Star Gladiator Stone (Upper)
+  on_equip: bonus(ctx, :atk, (2 * skill_lv(ctx, 422)))
   subtype: enchant
   type: card
 - aegis_name: Gladiator_Middle
@@ -37766,16 +37790,26 @@
 - aegis_name: Ninja_Top
   id: 29659
   name: Ninja Stone (Upper)
+  on_equip: |-
+    ctx = bonus(ctx, :matk, (2 * skill_lv(ctx, 533)))
+    ctx = bonus(ctx, :atk, (2 * skill_lv(ctx, 533)))
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Ninja_Middle
   id: 29660
   name: Ninja Stone (Middle)
+  on_equip: bonus(ctx, {:skill_atk, 525}, 20)
   subtype: enchant
   type: card
 - aegis_name: Ninja_Bottom
   id: 29661
   name: Ninja Stone (Bottom)
+  on_equip: |-
+    ctx = bonus(ctx, {:skill_atk, 536}, 20)
+    ctx = bonus(ctx, {:skill_atk, 539}, 20)
+    ctx = bonus(ctx, {:skill_atk, 542}, 20)
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Kagerou_Robe
@@ -37786,6 +37820,7 @@
 - aegis_name: Oboro_Robe
   id: 29663
   name: Oboro Stone (Garment)
+  on_equip: bonus(ctx, {:skill_atk, 534}, 20)
   subtype: enchant
   type: card
 - aegis_name: Gunslinger_Top
@@ -38932,6 +38967,13 @@
   locations:
     - shoes
   name: Dry Rafflesia Card
+  on_equip: |-
+    ctx = bonus(ctx, :agi, 2)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, {:skill_atk, 524}, 15)
+    ctx = bonus(ctx, {:skill_atk, 537}, 15)
+    ctx
   type: card
   weight: 10
 - aegis_name: Dry_Rafflesia_H_Card
@@ -38950,6 +38992,12 @@
   locations:
     - shoes
   name: Special Alnoldi Card
+  on_equip: |-
+    ctx = bonus(ctx, :str, 2)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, :atk, (skill_lv(ctx, 424) * 7))
+    ctx
   type: card
   weight: 10
 - aegis_name: Alnoldi_Ex_H_Card
@@ -39128,6 +39176,17 @@
   locations:
     - garment
   name: Senior Aries Card
+  on_equip: |-
+    ctx = bonus(ctx, :matk, 5)
+    ctx = bonus(ctx, {:skill_atk, 534}, 10)
+    ctx = bonus(ctx, {:skill_atk, 537}, 10)
+    ctx = bonus(ctx, {:skill_atk, 540}, 10)
+    ctx = if (refine(ctx) >= 7) do
+      bonus(ctx, :varcast_rate, -5)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Silva_Papilia_Card
@@ -39263,6 +39322,14 @@
   locations:
     - both_accessory
   name: Elite Bellare Card
+  on_equip: |-
+    ctx = bonus(ctx, :agi, 2)
+    ctx = bonus(ctx, :int, 1)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, {:skill_atk, 534}, 10)
+    ctx = bonus(ctx, {:skill_atk, 537}, 10)
+    ctx = bonus(ctx, {:skill_atk, 540}, 10)
+    ctx
   type: card
   weight: 10
 - aegis_name: Dolor3_Card
@@ -40051,6 +40118,13 @@
   locations:
     - shoes
   name: Arena Kuro Akuma Card
+  on_equip: |-
+    ctx = bonus(ctx, :varcast_rate, -10)
+    ctx = bonus(ctx, {:skill_atk, 534}, 15)
+    ctx = bonus(ctx, {:skill_atk, 537}, 15)
+    ctx = bonus(ctx, {:skill_atk, 540}, 15)
+    ctx = bonus(ctx, :long_atk_rate, 8)
+    ctx
   type: card
   weight: 10
 - aegis_name: MD_Geffen_Hyper_Card
@@ -46298,6 +46372,27 @@
 - aegis_name: Automatic_Orb91
   id: 310172
   name: Automatic Orb(Flame Ice Wind)
+  on_equip: |-
+    ctx = bonus(ctx, {:skill_atk, 534}, 15)
+    ctx = bonus(ctx, {:skill_atk, 537}, 15)
+    ctx = bonus(ctx, {:skill_atk, 540}, 15)
+    ctx = if (refine(ctx) >= 9) do
+      ctx = bonus(ctx, {:skill_atk, 534}, 3)
+      ctx = bonus(ctx, {:skill_atk, 537}, 3)
+      ctx = bonus(ctx, {:skill_atk, 540}, 3)
+      ctx = if (refine(ctx) >= 11) do
+        ctx = bonus(ctx, {:skill_atk, 534}, 7)
+        ctx = bonus(ctx, {:skill_atk, 537}, 7)
+        ctx = bonus(ctx, {:skill_atk, 540}, 7)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Automatic_Orb92
@@ -46308,6 +46403,27 @@
 - aegis_name: Automatic_Orb93
   id: 310174
   name: Automatic Orb(Exploding Flake Wind)
+  on_equip: |-
+    ctx = bonus(ctx, {:skill_atk, 536}, 15)
+    ctx = bonus(ctx, {:skill_atk, 539}, 15)
+    ctx = bonus(ctx, {:skill_atk, 542}, 15)
+    ctx = if (refine(ctx) >= 9) do
+      ctx = bonus(ctx, {:skill_atk, 536}, 3)
+      ctx = bonus(ctx, {:skill_atk, 539}, 3)
+      ctx = bonus(ctx, {:skill_atk, 542}, 3)
+      ctx = if (refine(ctx) >= 11) do
+        ctx = bonus(ctx, {:skill_atk, 536}, 7)
+        ctx = bonus(ctx, {:skill_atk, 539}, 7)
+        ctx = bonus(ctx, {:skill_atk, 542}, 7)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Automatic_Orb94
@@ -49468,6 +49584,35 @@
 - aegis_name: Wolf_Orb_Skill_46
   id: 310561
   name: Wolf Orb (Flame Ice Wind)
+  on_equip: |-
+    ctx = bonus(ctx, {:skill_atk, 534}, 15)
+    ctx = bonus(ctx, {:skill_atk, 537}, 15)
+    ctx = bonus(ctx, {:skill_atk, 540}, 15)
+    ctx = if (refine(ctx) >= 7) do
+      ctx = bonus(ctx, {:skill_atk, 534}, 15)
+      ctx = bonus(ctx, {:skill_atk, 537}, 15)
+      ctx = bonus(ctx, {:skill_atk, 540}, 15)
+      ctx = if (refine(ctx) >= 9) do
+        ctx = bonus(ctx, {:skill_atk, 534}, 15)
+        ctx = bonus(ctx, {:skill_atk, 537}, 15)
+        ctx = bonus(ctx, {:skill_atk, 540}, 15)
+        ctx = if (refine(ctx) >= 11) do
+          ctx = bonus(ctx, {:skill_atk, 534}, 15)
+          ctx = bonus(ctx, {:skill_atk, 537}, 15)
+          ctx = bonus(ctx, {:skill_atk, 540}, 15)
+          ctx
+        else
+          ctx
+        end
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Wolf_Orb_Skill_47
@@ -49478,6 +49623,35 @@
 - aegis_name: Wolf_Orb_Skill_48
   id: 310563
   name: Wolf Orb (Exploding Flake Wind)
+  on_equip: |-
+    ctx = bonus(ctx, {:skill_atk, 536}, 15)
+    ctx = bonus(ctx, {:skill_atk, 539}, 15)
+    ctx = bonus(ctx, {:skill_atk, 542}, 15)
+    ctx = if (refine(ctx) >= 7) do
+      ctx = bonus(ctx, {:skill_atk, 536}, 15)
+      ctx = bonus(ctx, {:skill_atk, 539}, 15)
+      ctx = bonus(ctx, {:skill_atk, 542}, 15)
+      ctx = if (refine(ctx) >= 9) do
+        ctx = bonus(ctx, {:skill_atk, 536}, 15)
+        ctx = bonus(ctx, {:skill_atk, 539}, 15)
+        ctx = bonus(ctx, {:skill_atk, 542}, 15)
+        ctx = if (refine(ctx) >= 11) do
+          ctx = bonus(ctx, {:skill_atk, 536}, 15)
+          ctx = bonus(ctx, {:skill_atk, 539}, 15)
+          ctx = bonus(ctx, {:skill_atk, 542}, 15)
+          ctx
+        else
+          ctx
+        end
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Wolf_Orb_Skill_49
@@ -55454,11 +55628,53 @@
 - aegis_name: Glacier_F_Orb_65
   id: 311256
   name: Glacier Magic Orb (Flame Wind)
+  on_equip: |-
+    ctx = bonus(ctx, {:skill_atk, 536}, (20 + (10 * div(refine(ctx), 3))))
+    ctx = bonus(ctx, {:skill_atk, 539}, (20 + (10 * div(refine(ctx), 3))))
+    ctx = bonus(ctx, {:skill_atk, 542}, (20 + (10 * div(refine(ctx), 3))))
+    ctx = if (refine(ctx) >= 9) do
+      ctx = bonus(ctx, {:skill_atk, 536}, 20)
+      ctx = bonus(ctx, {:skill_atk, 539}, 20)
+      ctx = bonus(ctx, {:skill_atk, 542}, 20)
+      ctx = if (refine(ctx) >= 11) do
+        ctx = bonus(ctx, {:skill_atk, 536}, 20)
+        ctx = bonus(ctx, {:skill_atk, 539}, 20)
+        ctx = bonus(ctx, {:skill_atk, 542}, 20)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Glacier_F_Orb_66
   id: 311257
   name: Glacier Magic Orb (Flame Ice Wind)
+  on_equip: |-
+    ctx = bonus(ctx, {:skill_atk, 534}, (20 + (10 * div(refine(ctx), 3))))
+    ctx = bonus(ctx, {:skill_atk, 537}, (20 + (10 * div(refine(ctx), 3))))
+    ctx = bonus(ctx, {:skill_atk, 540}, (20 + (10 * div(refine(ctx), 3))))
+    ctx = if (refine(ctx) >= 9) do
+      ctx = bonus(ctx, {:skill_atk, 534}, 20)
+      ctx = bonus(ctx, {:skill_atk, 537}, 20)
+      ctx = bonus(ctx, {:skill_atk, 540}, 20)
+      ctx = if (refine(ctx) >= 11) do
+        ctx = bonus(ctx, {:skill_atk, 534}, 20)
+        ctx = bonus(ctx, {:skill_atk, 537}, 20)
+        ctx = bonus(ctx, {:skill_atk, 540}, 20)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Glacier_F_Orb_67

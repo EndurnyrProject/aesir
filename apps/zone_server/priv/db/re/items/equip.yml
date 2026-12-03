@@ -6364,6 +6364,47 @@
   locations:
     - both_hand
   name: Hauyne Huuma
+  on_equip: |-
+    ctx = bonus(ctx, :str, 3)
+    ctx = if (refine(ctx) >= 5) do
+      ctx = bonus(ctx, :atk_rate, 2)
+      ctx = bonus(ctx, :aspd, 1)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 7) do
+      ctx = bonus(ctx, :atk, 10)
+      ctx = bonus(ctx, {:skill_atk, 525}, 10)
+      ctx = bonus(ctx, {:skill_varcast_rate, 525}, -10)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 9) do
+      ctx = bonus(ctx, :atk, 20)
+      ctx = bonus(ctx, {:skill_atk, 525}, 20)
+      ctx = bonus(ctx, {:skill_varcast_rate, 525}, -20)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      ctx = bonus(ctx, :atk_rate, 3)
+      ctx = bonus(ctx, :max_hp, 500)
+      ctx = bonus(ctx, {:addrace, :all}, 2)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 12) do
+      ctx = bonus(ctx, :delay_rate, -5)
+      ctx = bonus(ctx, {:addrace, :all}, 3)
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   slots: 1
@@ -35303,6 +35344,11 @@
   locations:
     - garment
   name: Salvage Cape
+  on_equip: |-
+    ctx = grant_skill(ctx, 531, 1)
+    ctx = bonus(ctx, {:skill_cooldown, 531}, 30000)
+    ctx = bonus(ctx, :sp_cost_rate, 100)
+    ctx
   refineable: true
   type: armor
   weight: 400
@@ -37947,6 +37993,17 @@
   locations:
     - both_accessory
   name: Lesser Elemental Ring
+  on_equip: |-
+    ctx = bonus(ctx, :all_stats, 1)
+    ctx = auto_cast(ctx, %{force: 1, flag: 593, trigger: :attack, skill_id: 93}, 1, 80)
+    ctx = auto_cast(ctx, %{force: 0, flag: 593, trigger: :attack, skill_id: 40}, 1, 50)
+    ctx = auto_cast(ctx, %{force: 0, flag: 593, trigger: :attack, skill_id: 151}, 1, 100)
+    ctx = auto_cast(ctx, %{force: 0, flag: 593, trigger: :attack, skill_id: 1013}, 1, 10)
+    ctx = auto_cast(ctx, %{force: 0, flag: 849, trigger: :when_hit, skill_id: 411}, 5, 20)
+    ctx = auto_cast(ctx, %{force: 0, flag: 849, trigger: :when_hit, skill_id: 426}, 3, 30)
+    ctx = auto_cast(ctx, %{force: 0, flag: 849, trigger: :when_hit, skill_id: 142}, 1, 100)
+    ctx = auto_cast(ctx, %{force: 0, flag: 849, trigger: :when_hit, skill_id: 150}, 1, 50)
+    ctx
   type: armor
   weight: 100
 - aegis_name: Republic_Ring
@@ -44435,6 +44492,12 @@
   no_guild_storage: true
   no_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :max_sp, 100)
+    ctx = grant_skill(ctx, 531, 1)
+    ctx = grant_skill(ctx, 534, 1)
+    ctx = grant_skill(ctx, 523, 1)
+    ctx
   type: armor
   weight: 100
 - aegis_name: Gunslinger_Manual
@@ -44474,6 +44537,11 @@
   no_guild_storage: true
   no_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :max_sp, 100)
+    ctx = grant_skill(ctx, 425, 4)
+    ctx = grant_skill(ctx, 421, 5)
+    ctx
   type: armor
   weight: 100
 - aegis_name: Critical_Ring_
@@ -59398,6 +59466,18 @@
   locations:
     - head_top
   name: Leo Crown
+  on_equip: |-
+    ctx = bonus(ctx, :str, 2)
+    ctx = bonus(ctx, {:subele, :fire}, 5)
+    ctx = if (refine(ctx) > 6) do
+      ctx = bonus(ctx, :def, 1)
+      ctx = bonus(ctx, :flee, 10)
+      ctx = auto_cast(ctx, %{force: 0, flag: 593, trigger: :attack, skill_id: 425}, 4, 50)
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   view: 565
@@ -61070,6 +61150,21 @@
   locations:
     - head_top
   name: Libra Diadem
+  on_equip: |-
+    ctx = bonus(ctx, :atk, 7)
+    ctx = if (refine(ctx) >= 7) do
+      auto_cast(ctx, %{force: 0, flag: 593, trigger: :attack, skill_id: 425}, 2, 5)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 9) do
+      ctx = bonus(ctx, :flee, 5)
+      ctx = bonus(ctx, {:addclass, :all}, 3)
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   view: 594
@@ -61305,6 +61400,33 @@
   locations:
     - head_top
   name: Scorpio Crown
+  on_equip: |-
+    ctx = bonus(ctx, :aspd_rate, 3)
+    ctx = bonus(ctx, {:subele, :water}, 5)
+    ctx = bonus(ctx, :atk, 5)
+    ctx = if (refine(ctx) > 6) do
+      auto_cast(ctx, %{force: 0, flag: 593, trigger: :attack, skill_id: 425}, 3, 20)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 7) do
+      bonus(ctx, :aspd_rate, 2)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 8) do
+      auto_cast(ctx, %{force: 0, flag: 593, trigger: :attack, skill_id: 88}, 5, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 9) do
+      ctx = bonus(ctx, :aspd_rate, 2)
+      ctx = bonus(ctx, :atk, 5)
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   view: 605
@@ -62639,6 +62761,15 @@
   locations:
     - head_top
   name: Capricorn Crown
+  on_equip: |-
+    ctx = bonus(ctx, :vit, 2)
+    ctx = bonus(ctx, :dex, 2)
+    ctx = if (refine(ctx) > 6) do
+      auto_cast(ctx, %{force: 0, flag: 593, trigger: :attack, skill_id: 425}, 1, 20)
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -72931,6 +73062,10 @@
   locations:
     - both_hand
   name: Huuma Calm Mind
+  on_equip: |-
+    ctx = bonus(ctx, {:skill_atk, 525}, 30)
+    ctx = bonus(ctx, :no_cast_cancel, 1)
+    ctx
   range: 1
   refineable: true
   slots: 2
@@ -72982,6 +73117,14 @@
   no_guild_storage: true
   no_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :str, 2)
+    ctx = bonus(ctx, :dex, 1)
+    ctx = bonus(ctx, {:addrace, :demi_human}, 95)
+    ctx = bonus(ctx, {:addrace, :player_human}, 95)
+    ctx = autobonus(ctx, %{primary: [{:bonus, {:skill_atk, 525}, 100}, {:bonus, {:skill_atk, 544}, 100}], trigger: :attack, secondary: [], battle_flag: 849}, 50, 10000)
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx
   range: 1
   refineable: true
   subtype: huuma
@@ -73003,6 +73146,30 @@
   no_guild_storage: true
   no_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, {:addrace, :demi_human}, 95)
+    ctx = bonus(ctx, {:addrace, :player_human}, 95)
+    ctx = bonus(ctx, {:ignore_def_race, :demi_human}, 20)
+    ctx = bonus(ctx, {:ignore_def_race, :player_human}, 20)
+    ctx = autobonus(ctx, %{primary: [{:bonus, {:skill_atk, 525}, 100}, {:bonus, {:skill_atk, 544}, 100}], trigger: :attack, secondary: [], battle_flag: 849}, 50, 10000)
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = if (refine(ctx) > 5) do
+      ctx = bonus(ctx, {:addrace, :demi_human}, pow((min(14, refine(ctx)) - 3), 2))
+      ctx = bonus(ctx, {:addrace, :player_human}, pow((min(14, refine(ctx)) - 3), 2))
+      ctx = bonus(ctx, {:ignore_def_race, :demi_human}, 5)
+      ctx = bonus(ctx, {:ignore_def_race, :player_human}, 5)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 8) do
+      ctx = auto_cast(ctx, %{force: 1, flag: 0, trigger: :on_skill, skill_id: 28, trigger_skill: 544}, 10, 1000)
+      ctx = auto_cast(ctx, %{force: 0, flag: 0, trigger: :on_skill, skill_id: 673, trigger_skill: 525}, 2, 200)
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   subtype: huuma
@@ -73141,6 +73308,10 @@
     - both_hand
   magic_attack: 50
   name: Wave Huuma Shuriken
+  on_equip: |-
+    ctx = set(ctx, :atk_ele, :water)
+    ctx = auto_cast(ctx, %{force: 0, flag: 593, trigger: :attack, skill_id: 539}, max(skill_lv(ctx, 539), 1), 30)
+    ctx
   range: 1
   refineable: true
   subtype: huuma
@@ -73160,6 +73331,11 @@
     - both_hand
   magic_attack: 50
   name: Thunderstorm Huuma Shuriken
+  on_equip: |-
+    ctx = set(ctx, :atk_ele, :wind)
+    ctx = auto_cast(ctx, %{force: 1, flag: 593, trigger: :attack, skill_id: 541}, max(skill_lv(ctx, 541), 1), 30)
+    ctx = bonus(ctx, {:add_eff, :sc_blind}, 500)
+    ctx
   range: 1
   refineable: true
   subtype: huuma
@@ -73232,6 +73408,14 @@
   locations:
     - both_hand
   name: Half BF Huuma Shuriken
+  on_equip: |-
+    ctx = bonus(ctx, :str, 2)
+    ctx = bonus(ctx, :dex, 1)
+    ctx = bonus(ctx, {:addrace, :demi_human}, 40)
+    ctx = bonus(ctx, {:addrace, :player_human}, 40)
+    ctx = autobonus(ctx, %{primary: [{:bonus, {:skill_atk, 525}, 100}, {:bonus, {:skill_atk, 544}, 100}], trigger: :attack, secondary: [], battle_flag: 849}, 50, 10000)
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx
   range: 1
   refineable: true
   subtype: huuma
@@ -86351,6 +86535,85 @@
   locations:
     - head_top
   name: Kuken's Hat
+  on_equip: |-
+    if job_is(ctx, :base_job, :gunslinger) do
+      ctx = bonus(ctx, :atk, (2 * div(stat(ctx, :dex), 9)))
+      ctx = bonus(ctx, :matk, (2 * div(stat(ctx, :int), 9)))
+      ctx = if (refine(ctx) >= 7) do
+        ctx = bonus(ctx, :def, 10)
+        ctx = bonus(ctx, :mdef, 15)
+        ctx = bonus(ctx, {:skill_varcast_rate, 512}, -30)
+        ctx = if (refine(ctx) >= 8) do
+          ctx = bonus(ctx, :delay_rate, -10)
+          ctx = bonus(ctx, :critical, 10)
+          ctx = if (refine(ctx) >= 9) do
+            ctx = auto_cast(ctx, %{force: 1, flag: 593, trigger: :attack, skill_id: 515}, 2, 70)
+            ctx = bonus(ctx, :long_atk_rate, 5)
+            ctx = if (refine(ctx) >= 10) do
+              ctx = bonus(ctx, :all_stats, 2)
+              ctx = bonus(ctx, :max_hp_rate, 3)
+              ctx = bonus(ctx, :max_sp_rate, 3)
+              ctx
+            else
+              ctx
+            end
+            ctx
+          else
+            ctx
+          end
+          ctx
+        else
+          ctx
+        end
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      if job_is(ctx, :base_job, :ninja) do
+        ctx = bonus(ctx, :atk, (2 * div(stat(ctx, :str), 9)))
+        ctx = bonus(ctx, :matk, (2 * div(stat(ctx, :int), 9)))
+        ctx = if (refine(ctx) >= 7) do
+          ctx = bonus(ctx, :def, 10)
+          ctx = bonus(ctx, :mdef, 15)
+          ctx = bonus(ctx, :long_atk_rate, 5)
+          ctx = bonus(ctx, {:skill_atk, 535}, 50)
+          ctx = bonus(ctx, {:skill_atk, 541}, 50)
+          ctx = if (refine(ctx) >= 8) do
+            ctx = bonus(ctx, :matk, 15)
+            ctx = bonus(ctx, :atk, 15)
+            ctx = bonus(ctx, :delay_rate, -10)
+            ctx = if (refine(ctx) >= 9) do
+              ctx = bonus(ctx, :flee, 10)
+              ctx = bonus(ctx, {:skill_varcast_rate, 525}, -20)
+              ctx = bonus(ctx, {:skill_varcast_rate, 535}, -20)
+              ctx = bonus(ctx, {:skill_varcast_rate, 541}, -20)
+              ctx = if (refine(ctx) >= 10) do
+                ctx = bonus(ctx, :all_stats, 2)
+                ctx = bonus(ctx, :max_hp_rate, 3)
+                ctx = bonus(ctx, :max_sp_rate, 3)
+                ctx
+              else
+                ctx
+              end
+              ctx
+            else
+              ctx
+            end
+            ctx
+          else
+            ctx
+          end
+          ctx
+        else
+          ctx
+        end
+        ctx
+      else
+        ctx
+      end
+    end
   refineable: true
   slots: 1
   type: armor
@@ -86529,6 +86792,43 @@
   locations:
     - both_accessory
   name: Kronika's Speller (Phy.)
+  on_equip: |-
+    ctx = bonus(ctx, :str, 3)
+    ctx = bonus(ctx, :agi, 3)
+    ctx = bonus(ctx, :atk_rate, 3)
+    ctx = bonus(ctx, :atk, (5 * div(skill_lv(ctx, 214), 2)))
+    ctx = bonus(ctx, {:skill_atk, 212}, (1 + (3 * div(base_level(ctx), 4))))
+    ctx = if (skill_lv(ctx, 218) == 5) do
+      grant_skill(ctx, 383, 5)
+    else
+      ctx
+    end
+    ctx = if (skill_lv(ctx, 216) == 5) do
+      grant_skill(ctx, 45, 5)
+    else
+      ctx
+    end
+    ctx = if (skill_lv(ctx, 217) == 5) do
+      grant_skill(ctx, 359, 1)
+    else
+      ctx
+    end
+    ctx = if (skill_lv(ctx, 215) == 5) do
+      grant_skill(ctx, 113, 5)
+    else
+      ctx
+    end
+    ctx = if (skill_lv(ctx, 212) == 10) do
+      grant_skill(ctx, 421, 7)
+    else
+      ctx
+    end
+    ctx = if (stat(ctx, :agi) >= 90) do
+      bonus(ctx, {:skill_atk, 214}, 15)
+    else
+      ctx
+    end
+    ctx
   slots: 1
   type: armor
   weight: 100
@@ -93381,6 +93681,14 @@
     - head_mid
     - head_top
   name: Fancy Phantom Mask
+  on_equip: |-
+    ctx = bonus(ctx, :str, 1)
+    ctx = bonus(ctx, :atk_rate, 5)
+    ctx = bonus(ctx, :delay_rate, -1)
+    ctx = bonus(ctx, :max_hp, (refine(ctx) * 100))
+    ctx = bonus(ctx, {:skill_atk, 42}, 20)
+    ctx = bonus(ctx, {:skill_atk, 526}, 20)
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -100031,6 +100339,16 @@
   locations:
     - head_top
   name: Gale Hair Ornament
+  on_equip: |-
+    ctx = bonus(ctx, :int, 2)
+    ctx = grant_skill(ctx, 541, 3)
+    ctx = bonus(ctx, {:subele, :wind}, 15)
+    ctx = if (refine(ctx) >= 8) do
+      bonus(ctx, {:subele, :wind}, 5)
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   view: 809
@@ -102564,6 +102882,11 @@
   locations:
     - head_low
   name: Jiraiya's Pipe
+  on_equip: |-
+    ctx = bonus(ctx, {:skill_use_sp, 534}, -5)
+    ctx = bonus(ctx, {:skill_varcast_rate, 535}, -10)
+    ctx = bonus(ctx, {:skill_atk, 536}, 20)
+    ctx
   type: armor
   view: 1088
   weight: 100
@@ -102576,6 +102899,11 @@
   locations:
     - head_low
   name: Orochimaru's Mask
+  on_equip: |-
+    ctx = bonus(ctx, {:skill_use_sp, 537}, -5)
+    ctx = bonus(ctx, {:skill_varcast_rate, 538}, -10)
+    ctx = bonus(ctx, {:skill_atk, 539}, 20)
+    ctx
   type: armor
   view: 1089
   weight: 100
@@ -102588,6 +102916,11 @@
   locations:
     - head_low
   name: Tsunade's Scroll
+  on_equip: |-
+    ctx = bonus(ctx, {:skill_use_sp, 540}, -5)
+    ctx = bonus(ctx, {:skill_varcast_rate, 541}, -10)
+    ctx = bonus(ctx, {:skill_atk, 542}, 20)
+    ctx
   type: armor
   view: 1090
   weight: 100
@@ -109982,6 +110315,19 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :matk, (15 * div(refine(ctx), 2)))
+    ctx = bonus(ctx, :aspd_rate, (2 * div(refine(ctx), 3)))
+    ctx = bonus(ctx, {:skill_atk, 537}, (30 * div(refine(ctx), 3)))
+    ctx = bonus(ctx, {:skill_atk, 540}, (30 * div(refine(ctx), 3)))
+    ctx = bonus(ctx, {:magic_atk_ele, :wind}, (5 * div(refine(ctx), 4)))
+    ctx = bonus(ctx, {:magic_atk_ele, :water}, (5 * div(refine(ctx), 4)))
+    ctx = if (refine(ctx) >= 11) do
+      bonus(ctx, :matk_rate, 5)
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -137673,6 +138019,14 @@
   locations:
     - shadow_shield
   name: Ninja Shadow Shield
+  on_equip: |-
+    ctx = bonus(ctx, :max_hp, (refine(ctx) * 10))
+    ctx = bonus(ctx, :aspd, 1)
+    ctx = bonus(ctx, :atk, (3 * skill_lv(ctx, 522)))
+    ctx = autobonus(ctx, %{primary: [{:bonus, :aspd, 1}], trigger: {:on_skill, 543}, secondary: [], battle_flag: 0}, 1000, 50000)
+    ctx = bonus(ctx, {:ignore_def_class, :normal}, if((refine(ctx) >= 7), do: if((refine(ctx) >= 9), do: (((4 * refine(ctx)) + 10) + 10), else: ((4 * refine(ctx)) + 10)), else: (4 * refine(ctx))))
+    ctx = bonus(ctx, {:ignore_mdef_class, :normal}, if((refine(ctx) >= 7), do: if((refine(ctx) >= 9), do: (((4 * refine(ctx)) + 10) + 10), else: ((4 * refine(ctx)) + 10)), else: (4 * refine(ctx))))
+    ctx
   refineable: true
   type: shadow_gear
 - aegis_name: S_Taekwon_Shield
@@ -137686,6 +138040,13 @@
   locations:
     - shadow_shield
   name: Taekwon Shadow Shield
+  on_equip: |-
+    ctx = bonus(ctx, :max_hp, (refine(ctx) * 10))
+    ctx = bonus(ctx, {:ignore_def_class, :normal}, (3 * (skill_lv(ctx, 422) + refine(ctx))))
+    ctx = bonus(ctx, {:ignore_mdef_class, :normal}, (3 * (skill_lv(ctx, 423) + refine(ctx))))
+    ctx = bonus(ctx, :atk_rate, if((refine(ctx) >= 7), do: if((refine(ctx) >= 9), do: ((3 + 2) + 3), else: (3 + 2)), else: 3))
+    ctx = bonus(ctx, :matk_rate, if((refine(ctx) >= 7), do: if((refine(ctx) >= 9), do: ((3 + 2) + 3), else: (3 + 2)), else: 3))
+    ctx
   refineable: true
   type: shadow_gear
 - aegis_name: S_DoramPhysical_Shield
@@ -139062,6 +139423,12 @@
   locations:
     - shadow_armor
   name: Oboro Shadow Armor
+  on_equip: |-
+    ctx = bonus(ctx, :max_hp, (refine(ctx) * 10))
+    ctx = bonus(ctx, {:skill_atk, 534}, (20 + (refine(ctx) * 5)))
+    ctx = bonus(ctx, {:skill_atk, 537}, (20 + (refine(ctx) * 5)))
+    ctx = bonus(ctx, {:skill_atk, 540}, (20 + (refine(ctx) * 5)))
+    ctx
   refineable: true
   type: shadow_gear
 - aegis_name: S_Rebellion_Shoes
@@ -143071,6 +143438,28 @@
   locations:
     - shadow_weapon
   name: First Exploding Draft Shadow Weapon
+  on_equip: |-
+    ctx = bonus(ctx, :atk, refine(ctx))
+    ctx = bonus(ctx, :matk, refine(ctx))
+    ctx = if (refine(ctx) >= 9) do
+      ctx = bonus(ctx, {:skill_atk, 536}, 15)
+      ctx = bonus(ctx, {:skill_atk, 539}, 15)
+      ctx = bonus(ctx, {:skill_atk, 542}, 15)
+      ctx
+    else
+      if (refine(ctx) >= 7) do
+        ctx = bonus(ctx, {:skill_atk, 536}, 10)
+        ctx = bonus(ctx, {:skill_atk, 539}, 10)
+        ctx = bonus(ctx, {:skill_atk, 542}, 10)
+        ctx
+      else
+        ctx = bonus(ctx, {:skill_atk, 536}, 5)
+        ctx = bonus(ctx, {:skill_atk, 539}, 5)
+        ctx = bonus(ctx, {:skill_atk, 542}, 5)
+        ctx
+      end
+    end
+    ctx
   refineable: true
   type: shadow_gear
 - aegis_name: S_Kamaenraku_Shield
@@ -143082,6 +143471,12 @@
   locations:
     - shadow_shield
   name: First Exploding Draft Shadow Shield
+  on_equip: |-
+    ctx = bonus(ctx, :max_hp, (refine(ctx) * 10))
+    ctx = bonus(ctx, {:skill_atk, 536}, (5 + (2 * div(refine(ctx), 2))))
+    ctx = bonus(ctx, {:skill_atk, 539}, (5 + (2 * div(refine(ctx), 2))))
+    ctx = bonus(ctx, {:skill_atk, 542}, (5 + (2 * div(refine(ctx), 2))))
+    ctx
   refineable: true
   type: shadow_gear
 - aegis_name: S_Kamaenraku_Armor
@@ -143108,6 +143503,27 @@
   locations:
     - shadow_right_accessory
   name: Wind Spear Petal Shadow Earring
+  on_equip: |-
+    ctx = bonus(ctx, :max_hp, (refine(ctx) * 10))
+    ctx = if (refine(ctx) >= 9) do
+      ctx = bonus(ctx, {:skill_atk, 534}, 10)
+      ctx = bonus(ctx, {:skill_atk, 537}, 10)
+      ctx = bonus(ctx, {:skill_atk, 540}, 10)
+      ctx
+    else
+      if (refine(ctx) >= 7) do
+        ctx = bonus(ctx, {:skill_atk, 534}, 6)
+        ctx = bonus(ctx, {:skill_atk, 537}, 6)
+        ctx = bonus(ctx, {:skill_atk, 540}, 6)
+        ctx
+      else
+        ctx = bonus(ctx, {:skill_atk, 534}, 3)
+        ctx = bonus(ctx, {:skill_atk, 537}, 3)
+        ctx = bonus(ctx, {:skill_atk, 540}, 3)
+        ctx
+      end
+    end
+    ctx
   refineable: true
   type: shadow_gear
 - aegis_name: S_Huusouka_Pendant
@@ -158501,6 +158917,12 @@
   locations:
     - right_hand
   name: Monokage
+  on_equip: |-
+    ctx = bonus(ctx, :flee, (skill_lv(ctx, 528) * 5))
+    ctx = bonus(ctx, :critical, (skill_lv(ctx, 528) * 5))
+    ctx = bonus(ctx, {:skill_atk, 530}, base_level(ctx))
+    ctx = bonus(ctx, {:skill_atk, 528}, (base_level(ctx) * 3))
+    ctx
   range: 1
   refineable: true
   slots: 3
@@ -158893,6 +159315,19 @@
   locations:
     - right_hand
   name: Yodo Koikiri
+  on_equip: |-
+    ctx = bonus(ctx, {:skill_atk, 530}, 5)
+    ctx = if (refine(ctx) >= 7) do
+      bonus(ctx, {:skill_atk, 530}, 5)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 9) do
+      bonus(ctx, {:skill_atk, 530}, 10)
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   slots: 1
@@ -171441,6 +171876,21 @@
   locations:
     - both_accessory
   name: Scorpion's Chain (OSM)
+  on_equip: |-
+    ctx = bonus(ctx, :atk_rate, 3)
+    ctx = bonus(ctx, {:skill_atk, 530}, (1 + div(base_level(ctx), 2)))
+    ctx = bonus(ctx, :atk, (5 * div(skill_lv(ctx, 522), 2)))
+    ctx = if (skill_lv(ctx, 543) == 5) do
+      bonus(ctx, {:skill_varcast_rate, 525}, -25)
+    else
+      ctx
+    end
+    ctx = if (skill_lv(ctx, 525) == 5) do
+      bonus(ctx, {:skill_atk, 525}, 25)
+    else
+      ctx
+    end
+    ctx
   slots: 1
   type: armor
   weight: 100
@@ -225301,6 +225751,33 @@
   no_guild_storage: true
   no_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, {:magic_atk_ele, :fire}, 3)
+    ctx = bonus(ctx, {:magic_atk_ele, :wind}, 3)
+    ctx = bonus(ctx, {:magic_atk_ele, :water}, 3)
+    ctx = bonus(ctx, :atk_rate, 3)
+    ctx = if (refine(ctx) != 0) do
+      ctx = bonus(ctx, :atk, (refine(ctx) * 2))
+      ctx = bonus(ctx, :matk, (refine(ctx) * 2))
+      ctx
+    else
+      ctx
+    end
+    ctx = bonus(ctx, :atk, (div(min(base_level(ctx), 180), 15) * 3))
+    ctx = bonus(ctx, :matk, (div(min(base_level(ctx), 180), 15) * 3))
+    ctx = if (refine(ctx) >= 7) do
+      bonus(ctx, :varcast_rate, (-1 * skill_lv(ctx, 533)))
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 9) do
+      ctx = bonus(ctx, {:addsize, :all}, 10)
+      ctx = bonus(ctx, {:magic_addsize, :all}, 10)
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   slots: 2
@@ -225399,6 +225876,30 @@
     - right_hand
   magic_attack: 170
   name: Wrath Rack
+  on_equip: |-
+    ctx = bonus(ctx, {:skill_atk, 534}, 10)
+    ctx = bonus(ctx, {:skill_atk, 537}, 10)
+    ctx = bonus(ctx, :matk, (6 * div(refine(ctx), 3)))
+    ctx = if (refine(ctx) >= 7) do
+      ctx = bonus(ctx, {:skill_atk, 534}, 10)
+      ctx = bonus(ctx, {:skill_atk, 537}, 10)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 9) do
+      bonus(ctx, :varcast_rate, -10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 11) do
+      ctx = bonus(ctx, {:skill_atk, 534}, 10)
+      ctx = bonus(ctx, {:skill_atk, 537}, 10)
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   slots: 2
@@ -229248,6 +229749,22 @@
   no_guild_storage: true
   no_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, {:addclass, :all}, 5)
+    ctx = bonus(ctx, :atk, (refine(ctx) * 3))
+    ctx = bonus(ctx, :atk, (div(min(base_level(ctx), 180), 15) * 3))
+    ctx = bonus(ctx, :atk_rate, 5)
+    ctx = if (refine(ctx) >= 7) do
+      bonus(ctx, :aspd_rate, skill_lv(ctx, 411))
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 9) do
+      bonus(ctx, :atk_rate, 10)
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   slots: 2
@@ -229763,6 +230280,28 @@
   no_guild_storage: true
   no_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :atk_rate, 3)
+    ctx = if (base_level(ctx) >= 60) do
+      bonus(ctx, :short_atk_rate, 10)
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 75) do
+      ctx = bonus(ctx, {:skill_atk, 413}, 10)
+      ctx = bonus(ctx, {:skill_atk, 417}, 10)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 90) do
+      ctx = bonus(ctx, {:skill_atk, 413}, 15)
+      ctx = bonus(ctx, {:skill_atk, 417}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   subtype: book
   type: weapon
@@ -229780,6 +230319,28 @@
   no_guild_storage: true
   no_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :atk_rate, 3)
+    ctx = if (base_level(ctx) >= 60) do
+      bonus(ctx, :short_atk_rate, 10)
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 75) do
+      ctx = bonus(ctx, {:skill_atk, 415}, 10)
+      ctx = bonus(ctx, {:skill_atk, 419}, 10)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 90) do
+      ctx = bonus(ctx, {:skill_atk, 415}, 15)
+      ctx = bonus(ctx, {:skill_atk, 419}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   subtype: book
   type: weapon
@@ -231091,6 +231652,23 @@
   no_guild_storage: true
   no_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = bonus(ctx, :matk_rate, 2)
+    ctx = bonus(ctx, {:magic_atk_ele, :shadow}, 3)
+    ctx = bonus(ctx, :matk, (refine(ctx) * 3))
+    ctx = bonus(ctx, :matk, (div(min(base_level(ctx), 180), 15) * 3))
+    ctx = if (refine(ctx) >= 7) do
+      bonus(ctx, {:magic_atk_ele, :shadow}, skill_lv(ctx, 411))
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 9) do
+      bonus(ctx, {:magic_addsize, :all}, 10)
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   slots: 2
@@ -243332,6 +243910,31 @@
   locations:
     - both_hand
   name: Lesser Guild Member's Huuma Shuriken
+  on_equip: |-
+    ctx = bonus(ctx, {:addrace, :player_human}, (25 + refine(ctx)))
+    ctx = bonus(ctx, {:addrace, :player_doram}, (25 + refine(ctx)))
+    ctx = bonus(ctx, {:ignore_def_race, :player_human}, 10)
+    ctx = bonus(ctx, {:ignore_def_race, :player_doram}, 10)
+    ctx = if (refine(ctx) >= 7) do
+      ctx = bonus(ctx, {:ignore_def_race, :player_human}, 5)
+      ctx = bonus(ctx, {:ignore_def_race, :player_doram}, 5)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 9) do
+      ctx = bonus(ctx, {:addrace, :player_human}, 15)
+      ctx = bonus(ctx, {:addrace, :player_doram}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      autobonus(ctx, %{primary: [{:bonus, {:ignore_def_race, :player_human}, {:+, 10, {:-, :refine, 10}}}, {:bonus, {:ignore_def_race, :player_doram}, {:+, 10, {:-, :refine, 10}}}], trigger: {:on_skill, 525}, secondary: [], battle_flag: 0}, 1000, 20000)
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   subtype: huuma
@@ -243348,6 +243951,31 @@
   locations:
     - both_hand
   name: Intermediate Guild Member's Huuma Shuriken
+  on_equip: |-
+    ctx = bonus(ctx, {:addrace, :player_human}, (25 + refine(ctx)))
+    ctx = bonus(ctx, {:addrace, :player_doram}, (25 + refine(ctx)))
+    ctx = bonus(ctx, {:ignore_def_race, :player_human}, 10)
+    ctx = bonus(ctx, {:ignore_def_race, :player_doram}, 10)
+    ctx = if (refine(ctx) >= 7) do
+      ctx = bonus(ctx, {:ignore_def_race, :player_human}, 5)
+      ctx = bonus(ctx, {:ignore_def_race, :player_doram}, 5)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 9) do
+      ctx = bonus(ctx, {:addrace, :player_human}, 15)
+      ctx = bonus(ctx, {:addrace, :player_doram}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      autobonus(ctx, %{primary: [{:bonus, {:ignore_def_race, :player_human}, {:+, 10, {:-, :refine, 10}}}, {:bonus, {:ignore_def_race, :player_doram}, {:+, 10, {:-, :refine, 10}}}], trigger: {:on_skill, 525}, secondary: [], battle_flag: 0}, 1000, 20000)
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   slots: 1
@@ -243440,6 +244068,30 @@
   no_guild_storage: true
   no_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :matk_rate, 3)
+    ctx = if (base_level(ctx) >= 60) do
+      bonus(ctx, :varcast_rate, -10)
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 75) do
+      ctx = bonus(ctx, {:skill_atk, 534}, 20)
+      ctx = bonus(ctx, {:skill_atk, 537}, 20)
+      ctx = bonus(ctx, {:skill_atk, 540}, 20)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 90) do
+      ctx = bonus(ctx, {:skill_atk, 536}, 20)
+      ctx = bonus(ctx, {:skill_atk, 539}, 20)
+      ctx = bonus(ctx, {:skill_atk, 542}, 20)
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   subtype: huuma
   type: weapon
@@ -243458,6 +244110,24 @@
   no_guild_storage: true
   no_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :atk_rate, 3)
+    ctx = if (base_level(ctx) >= 60) do
+      bonus(ctx, :long_atk_rate, 10)
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 75) do
+      bonus(ctx, {:skill_atk, 524}, 20)
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 90) do
+      bonus(ctx, {:skill_atk, 525}, 20)
+    else
+      ctx
+    end
+    ctx
   range: 1
   subtype: huuma
   type: weapon
@@ -243477,6 +244147,37 @@
   no_guild_storage: true
   no_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = bonus(ctx, :matk_rate, 5)
+    ctx = bonus(ctx, :varcast_rate, (-1 * skill_lv(ctx, 533)))
+    ctx = if (base_level(ctx) >= 105) do
+      ctx = bonus(ctx, {:magic_atk_ele, :water}, 10)
+      ctx = bonus(ctx, {:magic_atk_ele, :wind}, 10)
+      ctx = bonus(ctx, {:magic_atk_ele, :fire}, 10)
+      ctx = bonus(ctx, {:skill_atk, 534}, 25)
+      ctx = bonus(ctx, {:skill_atk, 537}, 25)
+      ctx = bonus(ctx, {:skill_atk, 540}, 25)
+      ctx = if (base_level(ctx) >= 110) do
+        ctx = bonus(ctx, :varcast_rate, -10)
+        ctx = bonus(ctx, {:magic_addsize, :all}, 15)
+        ctx = if (base_level(ctx) >= 115) do
+          ctx = bonus(ctx, {:skill_atk, 534}, 15)
+          ctx = bonus(ctx, {:skill_atk, 537}, 15)
+          ctx = bonus(ctx, {:skill_atk, 540}, 15)
+          ctx
+        else
+          ctx
+        end
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   subtype: huuma
   type: weapon
@@ -243557,6 +244258,44 @@
   no_guild_storage: true
   no_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = bonus(ctx, :matk_rate, 2)
+    ctx = bonus(ctx, :matk, (3 * refine(ctx)))
+    ctx = bonus(ctx, :matk, (3 * div(min(base_level(ctx), 195), 15)))
+    ctx = if (refine(ctx) >= 7) do
+      ctx = bonus(ctx, :varcast_rate, (0 - skill_lv(ctx, 533)))
+      ctx = if (refine(ctx) >= 9) do
+        ctx = bonus(ctx, {:magic_atk_ele, :fire}, 10)
+        ctx = bonus(ctx, {:magic_atk_ele, :water}, 10)
+        ctx = bonus(ctx, {:magic_atk_ele, :wind}, 10)
+        ctx = bonus(ctx, {:skill_atk, 534}, 25)
+        ctx = bonus(ctx, {:skill_atk, 537}, 25)
+        ctx = bonus(ctx, {:skill_atk, 540}, 25)
+        ctx = if (refine(ctx) >= 11) do
+          ctx = bonus(ctx, {:magic_addsize, :all}, 15)
+          ctx = bonus(ctx, :varcast_rate, -10)
+          ctx = if (refine(ctx) >= 13) do
+            ctx = bonus(ctx, {:skill_atk, 534}, 15)
+            ctx = bonus(ctx, {:skill_atk, 537}, 15)
+            ctx = bonus(ctx, {:skill_atk, 540}, 15)
+            ctx
+          else
+            ctx
+          end
+          ctx
+        else
+          ctx
+        end
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   subtype: huuma
   type: weapon
