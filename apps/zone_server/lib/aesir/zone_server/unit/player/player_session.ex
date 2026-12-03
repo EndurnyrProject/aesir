@@ -261,6 +261,14 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   def parry(pid), do: GenServer.cast(pid, {:combat, :parry})
 
   @doc """
+  Settles this player's Tumbling block of a hit by `attacker` at monotonic
+  time `at`: stands it up if seated, then arms Flying Kick against `attacker`.
+  """
+  @spec tumble_block(pid(), Ref.t() | nil, integer()) :: :ok
+  def tumble_block(pid, attacker, at),
+    do: GenServer.cast(pid, {:combat, {:tumble_block, attacker, at}})
+
+  @doc """
   Runs an attached NPC event for this player session on `module`'s `gid`
   (currently only `Map.Coordinator`'s OnMyMobDead owner-event dispatch, fired
   when a mob tagged with `event:` dies to this player).
@@ -1589,6 +1597,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   def handle_cast({:combat, :parry}, state) do
     CombatActionHandler.handle_parry(state)
+  end
+
+  def handle_cast({:combat, {:tumble_block, attacker, at}}, state) do
+    HealthHandler.handle_tumble_block(attacker, at, state)
   end
 
   @impl true

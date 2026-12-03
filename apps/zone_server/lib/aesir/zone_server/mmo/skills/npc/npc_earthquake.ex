@@ -8,7 +8,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcEarthquake do
   that enemy. A strike is magic damage that ignores MDEF: the monster's
   attack (raised by its attack-percent statuses in pre-renewal) at
   `200 + 100 * level + 100 * (level / 2)` percent, plus 100 from level 5,
-  split evenly among the enemies within the same distance of the cell.
+  split evenly among the enemies within the same distance of the cell. Only the
+  field's first strike, whichever enemy it reaches, can be blocked by Tumbling.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     id: 653,
@@ -68,6 +69,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcEarthquake do
 
   @impl Ground
   def on_unit_hit(%Group{} = group, cell, {unit_type, target_id}, _now) do
+    strikes = Map.get(group.state, :strikes, 0) + 1
+    group = %{group | state: Map.put(group.state, :strikes, strikes)}
+
     with {:ok, caster} <- Combat.resolve_combatant(group.caster_type, group.caster_id),
          {:ok, attack} <- DamageInputs.non_player_base_attack(caster, skill_id: group.skill_id) do
       enemies =
@@ -82,7 +86,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcEarthquake do
         :neutral,
         100,
         base_damage: base_damage(attack, caster, group, enemies),
-        ignore_mdef: true
+        ignore_mdef: true,
+        earthquake_flag: strikes == 1
       )
     end
 

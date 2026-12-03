@@ -342,6 +342,7 @@
 417	TK_TURNKICK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0	none	0,0,0,0,0,0,0
 418	TK_READYCOUNTER	Weapon	true	Weapon	true	none	none	none	0	none	0
 419	TK_COUNTER	Weapon	false	Weapon	false	IgnoreFlee	IgnoreFlee	none	0,0,0,0,0,0,0	none	0,0,0,0,0,0,0
+420	TK_DODGE	Weapon	true	Weapon	true	none	none	none	0	none	0
 426	TK_HIGHJUMP	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 459	BS_ADRENALINE2	Weapon	true	Weapon	true	none	none	none	0	none	0
 473	SM_SELFPROVOKE	None	true	None	true	none	none	none	0	none	0

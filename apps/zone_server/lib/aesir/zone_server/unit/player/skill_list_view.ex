@@ -9,6 +9,10 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListView do
   castable `Definition` from `Skill.Catalog` for the display fields (`type`,
   `range`, `name`, cast `sp`, and the per-level base `cast_time` and `cooldown`)
   and packs the lot into `Aesir.Net.SkillInfo`.
+
+  A player's Flying Kick shows as aimed at no target (self type) while a
+  Tumbling block's window is open (`TaekwonCombo.tumble_aim?/1`), and with its
+  catalog type otherwise.
   """
 
   alias Aesir.Net.SkillInfo
@@ -18,9 +22,12 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListView do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Cooldown
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.SkillTree
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats.PlayerProgression
+
+  @jump_kick 421
 
   @doc """
   Builds the `SkillList` for `progression`'s job tree.
@@ -29,7 +36,10 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListView do
   already filters these, so this is belt-and-suspenders).
   """
   @spec build(PlayerProgression.t() | PlayerState.t()) :: SkillList.t()
-  def build(%PlayerState{stats: %{progression: progression} = stats, plagiarized: plagiarized}) do
+  def build(
+        %PlayerState{stats: %{progression: progression} = stats, plagiarized: plagiarized} =
+          player
+      ) do
     %SkillList{skills: tree_skills} = build(progression)
     job_id = progression.job_id
     granted = granted_skills(stats)
@@ -41,7 +51,11 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListView do
       |> Enum.reject(fn {id, _level} -> Enum.any?(tree_skills, &(&1.skill_id == id)) end)
       |> Enum.flat_map(fn {id, level} -> standalone_skill_info(id, level, job_id) end)
 
-    %SkillList{skills: tree_skills ++ appended ++ plagiarized_skill(plagiarized, job_id)}
+    skills = tree_skills ++ appended ++ plagiarized_skill(plagiarized, job_id)
+
+    if TaekwonCombo.tumble_aim?(player),
+      do: %SkillList{skills: Enum.map(skills, &tumble_aim/1)},
+      else: %SkillList{skills: skills}
   end
 
   def build(%PlayerProgression{} = progression) do
@@ -61,6 +75,9 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListView do
   # Reads the equipment-granted skills off the stats, tolerating the bare-map
   # `stats` shape used by fixtures (which lack the field) as no grants.
   defp granted_skills(stats), do: Map.get(stats, :granted_skills) || %{}
+
+  defp tumble_aim(%SkillInfo{skill_id: @jump_kick} = info), do: %{info | type: inf_for(:self)}
+  defp tumble_aim(info), do: info
 
   # Overrides a tree entry with the equipment-granted level when the grant is
   # higher than what the player has learned, so the list matches the level the

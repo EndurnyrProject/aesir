@@ -52,16 +52,17 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
     :sc_basilica_caster,
     :sc_autoguard,
     :sc_tatamigaeshi,
-    :sc_parrying
+    :sc_parrying,
+    :sc_dodge
   ]
   # Blockers whose stop is not a block: the hit reached the holder for nothing
-  # (Kyrie Eleison absorbing it, a Guard or Parrying roll, Improvised Defense
-  # stopping a long-range hit), so its additional
+  # (Kyrie Eleison absorbing it, a Guard, Parrying or Tumbling roll, Improvised
+  # Defense stopping a long-range hit), so its additional
   # and counter stages are skipped like a miss rather than run as a block.
   # Only Guard classifies the stop as a miss itself (`:miss`); the others leave
   # the hit unclassified (`:hit`), which matters when a swing's other hand was
   # classified.
-  @stop_as_miss [:sc_kyrie, :sc_autoguard, :sc_tatamigaeshi, :sc_parrying]
+  @stop_as_miss [:sc_kyrie, :sc_autoguard, :sc_tatamigaeshi, :sc_parrying, :sc_dodge]
   @classified_miss [:sc_autoguard]
   # After the blockers: the Cicada evasion (see `StatusEffect.Cicada`), an engine
   # step reading these statuses by id rather than an absorb_damage hook.
@@ -698,7 +699,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
   step running even when an earlier one left nothing; then, only for damage left
   above zero, the attacker's Add ATK Damage (weapon hits) or Add MATK Damage
   (magic hits) and the blockers (Kyrie Eleison, Safety Wall, Pneuma, Basilica,
-  Guard, Parrying), stopping at the first that leaves nothing; last, a hit
+  Guard, Parrying, Tumbling), stopping at the first that leaves nothing; last, a hit
   still dealing damage may be evaded by Cicada Skin Sheeding or Mirror Image
   (`StatusEffect.Cicada.evade/3`), the caller handing the block it reserved
   to the holder (`StatusEffect.Cicada.block/5`). Storage order never matters.
@@ -717,8 +718,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
   Like `absorb_damage/4`, also classifying the hit: `:block` when Safety Wall,
   Pneuma or Basilica stopped it, `:miss` when Guard did, the
   `t:Cicada.evasion/0` when the Cicada step evaded it, `:hit` otherwise. A hit
-  Kyrie Eleison, Improvised Defense, Parrying or the common stages reduced to
-  nothing is left
+  Kyrie Eleison, Improvised Defense, Parrying, Tumbling or the common stages
+  reduced to nothing is left
   unclassified, so it is a miss only by its damage.
   """
   @spec absorb_hit(unit_type(), integer(), integer(), map()) ::
@@ -735,7 +736,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
 
   @doc """
   Runs only the blocking statuses (Kyrie Eleison, Safety Wall, Pneuma,
-  Basilica, Guard, Improvised Defense, Parrying) and then the Cicada step over a single point of
+  Basilica, Guard, Improvised Defense, Parrying, Tumbling) and then the Cicada step over a single point of
   damage, for a weapon contact on an infinite-defense target. A Kyrie Eleison
   barrier loses that one point. Returns the damage left (`0` or `1`) and the
   `absorb_hit/4` classification.

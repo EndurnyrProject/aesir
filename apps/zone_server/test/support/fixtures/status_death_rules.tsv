@@ -84,6 +84,7 @@ sc_defender	ends	ends
 sc_deluge	ends	ends
 sc_devotion	ends	ends
 sc_dexfood	ends	ends
+sc_dodge	survives	survives
 sc_dontforgetme	survives	survives
 sc_doublecast	ends	ends
 sc_drocera_herb_steamed	survives	survives

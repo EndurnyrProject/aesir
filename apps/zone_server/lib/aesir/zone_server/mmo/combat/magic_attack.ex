@@ -428,7 +428,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   amount is already formula-complete: element, defense, scaling and hit division
   are not recalculated. Element and level options describe the hit to its recipients.
   `:additional_effect` and `:report_hit` behave as `apply_skill_unit_damage/8`
-  documents.
+  documents. `:earthquake_flag` (default `false`) marks the first strike of an
+  Earthquake field, the only one Tumbling may block.
   """
   @spec deliver_skill_unit_hit(prepared_ground_hit(), non_neg_integer(), keyword()) ::
           :ok | {:ok, hit_report()}
@@ -462,8 +463,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
       )
 
     hit_info =
-      Map.put(
-        Map.put(hit_info, :div, packet_divisions),
+      hit_info
+      |> Map.put(:div, packet_divisions)
+      |> mark_earthquake_flag(Keyword.get(opts, :earthquake_flag, false))
+      |> Map.put(
         :proc,
         EquipProcDispatch.spec(caster, target, target_state, magic_attack_flag(hit_info),
           divisions: packet_divisions,
@@ -1121,6 +1124,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
       result -> result
     end
   end
+
+  defp mark_earthquake_flag(hit_info, true), do: Map.put(hit_info, :earthquake_flag?, true)
+  defp mark_earthquake_flag(hit_info, false), do: hit_info
 
   # The hit's skill and origin are retained through preparation. A direct cast,
   # including its splash, originates at the caster; a placed skill unit or status

@@ -31,6 +31,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skills.Rogue.PlagiarismCopyable
   alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -49,6 +50,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.SitHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillTextInputHandler
@@ -186,6 +188,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
       equip_modifiers: game_state.stats.modifiers.equipment,
       equip_autobonuses: game_state.stats.equip_autobonuses
     }
+  end
+
+  @doc """
+  Settles a Tumbling block in the holder's own session: a seated holder stands
+  up through its sit owner first, then Flying Kick is armed against `attacker`
+  for 2000 ms from `at`, the block's time (`TaekwonCombo.open_from_tumble/3`).
+  """
+  @spec handle_tumble_block(Ref.t() | nil, integer(), SessionState.t()) ::
+          {:noreply, SessionState.t()}
+  def handle_tumble_block(attacker, at, state) do
+    {:noreply, %SessionState{game_state: game_state} = state} =
+      SitHandler.handle_force_stand(state)
+
+    {:noreply, StateCommit.commit(state, TaekwonCombo.open_from_tumble(game_state, attacker, at))}
   end
 
   @doc """

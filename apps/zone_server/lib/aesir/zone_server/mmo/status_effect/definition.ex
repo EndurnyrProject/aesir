@@ -445,6 +445,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
     * `:is_short` - whether the hit is melee-ranged;
     * `:element` - the hit's attack element;
     * `:skill_id` / `:skill_level` - the incoming skill, `nil` for a basic attack;
+    * `:earthquake_flag?` - true only on an Earthquake field's first strike;
     * `:from_caster?` - true when the damage source is the caster themselves
       (rAthena's `src == dsrc`): a direct cast including its splash, or a basic
       attack. False for a placed skill unit's tick and status DoTs. Asserted on

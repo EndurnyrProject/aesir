@@ -6,7 +6,9 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
   require Logger
 
   alias Aesir.Commons.StatusParams
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skills.Sage.SaFreecast
+  alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Player.GuildSync
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.FameHandler
@@ -15,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
   alias Aesir.ZoneServer.Unit.Player.PartySync
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SkillListView
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.StatusSync
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -30,6 +33,8 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
   current walk speed (`StatusManager.current_walk_speed/1`); the new speed is
   sent to the client when it differs. Equipment/status Intravision transitions
   refresh only this observer's already-visible concealed units after publication.
+  A Tumbling window opening or ending sends the client its skill list again,
+  with Flying Kick's aim (`SkillListView`).
 
   The side effects the equipment folds since the last commit queued from the
   active autobonus programs (`Stats.autobonus_restores`) are performed once,
@@ -49,6 +54,7 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
     game_state = FameHandler.drain(Map.get(session, :connection_pid), game_state)
     UnitRegistry.update_unit_state(:player, game_state.character_id, game_state)
     sync_cast_speed(session, previous, game_state)
+    sync_tumble_aim(session, previous, game_state)
 
     case PartySync.sync(previous, game_state) do
       :ok ->
@@ -91,4 +97,15 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
   end
 
   defp sync_cast_speed(_session, _previous, _game_state), do: :ok
+
+  # A Tumbling window opening or ending turns Flying Kick's aim for the client.
+  defp sync_tumble_aim(session, previous, game_state) do
+    connection_pid = Map.get(session, :connection_pid)
+
+    if is_pid(connection_pid) and
+         TaekwonCombo.tumble_aim?(previous) != TaekwonCombo.tumble_aim?(game_state),
+       do: MessageRouter.send_to(connection_pid, SkillListView.build(game_state))
+
+    :ok
+  end
 end
