@@ -81,6 +81,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpBasilica do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.SplitStatus
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit, as: AesirUnit
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -246,14 +247,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpBasilica do
     end
   end
 
+  # The sanctuary ending ends its caster's Basilica, whichever side it holds by
+  # then: a script can have rewritten the lock into an occupant.
   @impl Ground
   @spec on_expire(Group.t()) :: :ok
   def on_expire(%Group{caster_id: caster_id}) do
-    StatusInterpreter.remove_status(:player, caster_id, :sc_basilica_caster,
+    StatusInterpreter.remove_statuses(:player, caster_id, SplitStatus.members(:sc_basilica),
       owner_refresh: :notify
     )
-
-    :ok
   end
 
   defp bless_self(%PlayerState{character_id: id} = caster, level, definition) do

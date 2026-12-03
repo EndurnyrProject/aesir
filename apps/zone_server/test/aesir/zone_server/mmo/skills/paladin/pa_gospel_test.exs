@@ -7,7 +7,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospelTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel
   alias Aesir.ZoneServer.Mmo.StatusEffect.ClearBuffs
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Gospel
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
+  alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.PlayerStateFixture
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -76,7 +78,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospelTest do
     assert length(cells) == 33
   end
 
-  test "casting plants the field, starts the chant, and wipes the caster's statuses", %{
+  test "casting plants the field and starts the chant", %{
     caster: caster,
     definition: definition
   } do
@@ -92,13 +94,32 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospelTest do
       :ok
     end)
 
-    expect(ClearBuffs, :clear, fn {:player, @caster_id}, families, opts ->
-      assert families == [:buffs, :debuffs, :chem_protect]
-      assert opts[:except] == [:sc_gospel]
+    assert {:ok, ^caster} = PaGospel.cast(caster, :self, 4, definition)
+  end
+
+  test "the chant's start wipes the caster's buffs, debuffs and chemical protection" do
+    expect(ClearBuffs, :clear, fn {:player, @caster_id}, [:buffs, :debuffs, :chem_protect] ->
       :ok
     end)
 
-    assert {:ok, ^caster} = PaGospel.cast(caster, :self, 4, definition)
+    entry = %StatusEntry{type: :sc_gospel, val1: 4}
+    assert {:ok, ^entry} = Gospel.on_apply({:player, @caster_id}, entry, %{loaded: false})
+  end
+
+  test "casting ends a Gospel held from someone else's field, whatever its level", %{
+    caster: caster,
+    definition: definition
+  } do
+    :ok = StatusStorage.apply_status(:player, @caster_id, :sc_gospel_neutral, val1: 10)
+
+    stub(Unit, :place, fn _c, _n, _l, _cell ->
+      {:ok, %Group{group_id: 505, skill_name: :pa_gospel}}
+    end)
+
+    stub(Interpreter, :apply_status, fn :player, @caster_id, :sc_gospel, _params -> :ok end)
+
+    assert {:ok, ^caster} = PaGospel.cast(caster, :self, 1, definition)
+    refute StatusStorage.has_status?(:player, @caster_id, :sc_gospel_neutral)
   end
 
   test "a refused chant status keeps the field and leaves the caster's statuses alone", %{

@@ -173,12 +173,20 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BasilicaTest do
   end
 
   describe "duration" do
-    test "a grant from stepping onto a sanctuary never runs out; a timer grant keeps its own" do
-      stepped = %StatusEntry{type: :sc_basilica, val4: 0}
-      timed = %StatusEntry{type: :sc_basilica, val4: 1}
+    test "an occupant started with val4 0, as a script starts it, keeps its given duration" do
+      :ok =
+        Interpreter.apply_status(:player, @holder_id, :sc_basilica,
+          val1: 1,
+          val4: 0,
+          duration: 20_000,
+          caster_id: 1,
+          source_type: :player
+        )
 
-      assert {nil, ^stepped} = Basilica.resolve_duration(stepped, 1)
-      assert {20_000, ^timed} = Basilica.resolve_duration(timed, 20_000)
+      assert %StatusEntry{expires_at: expires_at} =
+               StatusStorage.get_status(:player, @holder_id, :sc_basilica)
+
+      assert is_integer(expires_at)
     end
 
     @tag game_mode: :pre_renewal

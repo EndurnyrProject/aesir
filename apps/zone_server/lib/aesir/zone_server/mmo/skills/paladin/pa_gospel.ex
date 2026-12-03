@@ -43,8 +43,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel do
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.Tick
-  alias Aesir.ZoneServer.Mmo.StatusEffect.ClearBuffs
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.SplitStatus
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit, as: AesirUnit
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -143,21 +143,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel do
     end
   end
 
+  # A Gospel held from someone else's field ends first, whatever its level.
   # A refused chant status keeps the field and the requirement: the reference
-  # ignores the status result, and its wipe runs inside the status start, so a
-  # refused status leaves the caster's buffs and debuffs alone. The wipe spares
-  # the chant, which the reference stores only after the wipe has run.
+  # ignores the status result, and the chant's own start wipes the buffs, so a
+  # refused status leaves the caster's buffs and debuffs alone.
   defp lock(%PlayerState{character_id: id} = caster, level, %Group{group_id: group_id}) do
+    StatusInterpreter.remove_statuses(:player, id, SplitStatus.members(:sc_gospel))
     params = [val1: level, val2: group_id, duration: @duration, caster_id: id]
-
-    case StatusInterpreter.apply_status(:player, id, :sc_gospel, params) do
-      :ok ->
-        ClearBuffs.clear({:player, id}, [:buffs, :debuffs, :chem_protect], except: [:sc_gospel])
-
-        {:ok, caster}
-
-      {:error, _reason} ->
-        {:ok, caster}
-    end
+    _result = StatusInterpreter.apply_status(:player, id, :sc_gospel, params)
+    {:ok, caster}
   end
 end

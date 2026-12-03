@@ -6,7 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Basilica do
   Granted by the Basilica sanctuary: by its 300 ms unit pass to every non-enemy
   of its caster standing on it (any unit type), for the sanctuary's full
   lifetime, and to a player stepping or warping onto one of its cells, enemy or
-  not, indefinitely (`val4` 0 marks that grant). As the last blocker, after Kyrie
+  not, indefinitely (with `val4` 0). As the last blocker, after Kyrie
   Eleison and Safety Wall, it blocks every attack still carrying damage unless
   the attacker is status-immune (a boss-class monster or one with the
   status-immune mode). The holder cannot attack or cast; it may still walk out.
@@ -17,6 +17,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Basilica do
   Renewal Basilica is the `sc_basilica_buff` self buff; this status is only
   granted in pre-renewal. `absorb_damage/4` is shared with the caster lock,
   `sc_basilica_caster`.
+
+  The reference keeps caster and occupant on one status told apart by `val4`
+  (the caster's own id on the caster), so a script's pre-renewal start with any
+  other `val4` starts this status for its given duration. A unit holds one of
+  the two: the held one stays only when its `val1` is greater, and an occupant
+  replacing a caster lock leaves that caster's sanctuary standing.
   """
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
     id: :sc_basilica,
@@ -28,7 +34,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Basilica do
     bypass_resistance: true,
     target_types: [:player, :mob, :homunculus],
     properties: [:prevents_attack, :prevents_skills],
-    icon: :basilica
+    icon: :basilica,
+    reference_status: :sc_basilica
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
@@ -40,10 +47,29 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Basilica do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  @doc "A player's grant on stepping onto a sanctuary cell (`val4` 0) never runs out."
   @impl true
-  def resolve_duration(%StatusEntry{val4: 0} = instance, _duration), do: {nil, instance}
-  def resolve_duration(instance, duration), do: {duration, instance}
+  def script_variant(holder_id, params) do
+    if GameMode.mode() == :pre_renewal and Keyword.get(params, :val4, 0) != holder_id,
+      do: {:ok, params},
+      else: :other
+  end
+
+  # A caster lock this occupant replaces keeps its sanctuary: the reference
+  # rewrites the one status in place, so the lock's end never runs.
+  @impl true
+  def before_overlap({unit_type, unit_id}, %StatusEntry{val1: level}, _context) do
+    case StatusStorage.get_status(unit_type, unit_id, :sc_basilica_caster) do
+      %StatusEntry{val1: held} when held > level ->
+        :continue
+
+      %StatusEntry{} ->
+        StatusStorage.update_status(unit_type, unit_id, :sc_basilica_caster, &%{&1 | val2: 0})
+        :continue
+
+      nil ->
+        :continue
+    end
+  end
 
   @doc """
   Blocks the hit unless its source is status-immune. A hit with no known source
@@ -93,12 +119,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Basilica do
   defp sync_caster(id, false),
     do: StatusInterpreter.remove_status(:player, id, :sc_basilica_caster, owner_refresh: :notify)
 
-  # `duration` only satisfies the application; `val4: 0` makes
-  # `resolve_duration/2` store the grant without an end.
   defp sync_status(id, true, false) do
     StatusInterpreter.apply_status(:player, id, :sc_basilica,
       val4: 0,
-      duration: 1,
+      duration: :infinite,
       caster_id: id,
       owner_refresh: :notify
     )

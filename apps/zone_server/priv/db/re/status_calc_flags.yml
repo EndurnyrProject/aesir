@@ -1863,6 +1863,12 @@
   flags:
     - Aspd
     - Speed
+  id: sc_gospel_neutral
+  scripted: false
+- available: true
+  flags:
+    - Aspd
+    - Speed
   id: sc_gospel_slow
   scripted: false
 - available: true

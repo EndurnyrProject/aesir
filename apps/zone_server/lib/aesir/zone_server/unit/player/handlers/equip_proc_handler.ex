@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
 
   alias Aesir.ZoneServer.Mmo.ItemManagement.EquipScript
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.SplitStatus
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Pet.Clock
   alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
@@ -108,7 +109,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
           no_tick_def: true
         ]
 
-        case Interpreter.apply_status(:player, character_id, status, params) do
+        case apply_script_status(character_id, status, params) do
           :ok ->
             :ok
 
@@ -122,9 +123,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
         state
 
       {:status_end, status}, state ->
-        Interpreter.remove_status(:player, state.game_state.character_id, status,
-          owner_refresh: :notify
-        )
+        remove_script_status(state.game_state.character_id, status, owner_refresh: :notify)
 
         state
 
@@ -214,7 +213,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
         no_tick_def: true
       ]
 
-    case Interpreter.apply_status(:player, character_id, status, params) do
+    case apply_script_status(character_id, status, params) do
       :ok ->
         :ok
 
@@ -228,8 +227,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
   # The owner settles the removal's events in this turn, so an end that draws
   # the palette is ordered against the owner's other palette writes.
   defp remove_equip_status(status, %{game_state: %{character_id: character_id}} = state) do
-    {:ok, events} =
-      Interpreter.remove_status_with_events(:player, character_id, status, owner_refresh: :defer)
+    events = remove_script_status_with_events(character_id, status, owner_refresh: :defer)
 
     DyeHandler.settle_events(state, events)
   end
@@ -244,7 +242,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
         no_tick_def: true
       ]
 
-    case Interpreter.apply_status(:player, character_id, status, params) do
+    case apply_script_status(character_id, status, params) do
       :ok ->
         :ok
 
@@ -269,7 +267,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
             no_tick_def: true
           ]
 
-        case Interpreter.apply_status(:player, character_id, status, params) do
+        case apply_script_status(character_id, status, params) do
           :ok ->
             :ok
 
@@ -284,12 +282,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
         state
 
       {:status_end, status}, state ->
-        Interpreter.remove_status(
-          :player,
-          state.game_state.character_id,
-          status,
-          owner_refresh: :defer
-        )
+        remove_script_status(state.game_state.character_id, status, owner_refresh: :defer)
 
         state
 
@@ -307,5 +300,28 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
     end
 
     state
+  end
+
+  # An item script names a status the way the reference does; a status Aesir
+  # splits into variants starts the one the values select and ends whichever
+  # is held.
+  defp apply_script_status(character_id, status, params) do
+    case SplitStatus.script_start(status, character_id, params) do
+      {:ok, status, params} -> Interpreter.apply_status(:player, character_id, status, params)
+      :none -> {:error, :no_variant}
+    end
+  end
+
+  defp remove_script_status(character_id, status, opts) do
+    status
+    |> SplitStatus.members()
+    |> Enum.each(&Interpreter.remove_status(:player, character_id, &1, opts))
+  end
+
+  defp remove_script_status_with_events(character_id, status, opts) do
+    Enum.flat_map(SplitStatus.members(status), fn member ->
+      {:ok, events} = Interpreter.remove_status_with_events(:player, character_id, member, opts)
+      events
+    end)
   end
 end

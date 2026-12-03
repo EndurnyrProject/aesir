@@ -429,7 +429,11 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Resolver do
     "SC_GLORYWOUNDS" => :sc_gd_glorywounds,
     "SC_HAWKEYES" => :sc_gd_hawkeyes,
     "SC_LEADERSHIP" => :sc_gd_leadership,
-    "SC_SOULCOLD" => :sc_gd_soulcold
+    "SC_SOULCOLD" => :sc_gd_soulcold,
+    # Aesir splits these into variants; scripts reach the right one through
+    # `StatusEffect.SplitStatus`.
+    "SC_BASILICA" => :sc_basilica,
+    "SC_GOSPEL" => :sc_gospel
   }
 
   @elements %{

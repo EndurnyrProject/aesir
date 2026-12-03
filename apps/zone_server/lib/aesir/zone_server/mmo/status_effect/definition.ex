@@ -118,6 +118,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
     - `:overlap_ignore_level` - when true, a new application always replaces the
       held one, whatever its level (mirrors the `OverlapIgnoreLevel` flag of
       `status.yml`); otherwise `c:overlap/3` decides
+    - `:reference_status` - for one of the variants Aesir splits a single
+      reference status into (the reference tells them apart by a value): the
+      status id every variant of that reference status names, its own included.
+      A unit holds at most one variant: a new one meets the held one through
+      `c:overlap/3` as the same status would, and replaces it there. A script
+      naming the reference status starts the variant `c:script_variant/2`
+      selects and ends whichever is held (`StatusEffect.SplitStatus`).
 
   `:end_on_start`, `:end_on_end`, `:end_return`, `:prevented_by`, `:no_save`, `:duration`,
   `:no_dispel`, `:no_clear_buff`, `:clear_buff_flags` and `:immunity` also accept `[renewal: value, pre_renewal: value]` for mode-specific values.
@@ -296,6 +303,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
   @callback ends_on_death?(StatusEntry.t()) :: boolean()
 
   @optional_callbacks resolve_duration: 3, ends_on_death?: 1
+
+  @doc """
+  For a variant of a split reference status (`:reference_status`), whether a
+  script starting that reference status on `holder_id` with the reference's
+  `params` (`val1`-`val4`, `duration`, ...) starts this variant, and with which
+  params in this variant's value layout. Exactly one variant of a family
+  answers `{:ok, params}` for any params in each game mode. Defaults to
+  `:other`.
+  """
+  @callback script_variant(integer(), keyword()) :: {:ok, keyword()} | :other
 
   @doc """
   Invoked only when the status runs out its duration naturally, after it was removed.
@@ -544,7 +561,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
     option: nil,
     opt3: nil,
     on_apply_effect: nil,
-    overlap_ignore_level: false
+    overlap_ignore_level: false,
+    reference_status: nil
   }
 
   @metadata_schema %{
@@ -584,7 +602,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
     option: {:either, {:atom, {:list, :atom}}},
     opt3: :atom,
     on_apply_effect: :atom,
-    overlap_ignore_level: :boolean
+    overlap_ignore_level: :boolean,
+    reference_status: :atom
   }
 
   @typedoc """
@@ -668,7 +687,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
       @impl true
       def defense_step(_channel, _entry, value, _context), do: value
 
+      @impl true
+      def script_variant(_holder_id, _params), do: :other
+
       defoverridable defense_step: 4,
+                     script_variant: 2,
                      modifiers: 2,
                      before_overlap: 3,
                      on_apply: 3,

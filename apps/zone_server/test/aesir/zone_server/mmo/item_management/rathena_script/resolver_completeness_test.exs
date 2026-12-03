@@ -23,9 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.ResolverCompleteness
            "resolver symbols with no registered effect module: #{inspect(missing)}"
   end
 
-  # Statuses no single script constant names: Aesir-only bookkeeping with no
-  # reference status, and the variants Aesir splits one reference status into
-  # (Basilica and Gospel are one status each, told apart by their values).
+  # Aesir-only bookkeeping: statuses with no reference status a script could name.
   @unnamed_by_scripts [
     :sc_arcane_charge,
     :sc_devoted_by,
@@ -34,12 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.ResolverCompleteness
     :sc_guild_aura_source,
     :sc_intimidate,
     :sc_riding,
-    :sc_soulchange_marker,
-    :sc_basilica,
-    :sc_basilica_buff,
-    :sc_basilica_caster,
-    :sc_gospel,
-    :sc_gospel_slow
+    :sc_soulchange_marker
   ]
 
   test "every registered status a script can name resolves from a status symbol" do
@@ -47,8 +40,9 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.ResolverCompleteness
 
     unnamed =
       for module <- Effects.all(),
-          id = module.metadata().id,
-          id not in @unnamed_by_scripts and not MapSet.member?(resolvable, id),
+          %{id: id} = metadata = module.metadata(),
+          id not in @unnamed_by_scripts,
+          not MapSet.member?(resolvable, metadata.reference_status || id),
           do: id
 
     assert unnamed == [], "registered statuses no SC_ symbol resolves to: #{inspect(unnamed)}"

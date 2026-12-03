@@ -75,7 +75,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Registry do
   def register_module(module) do
     definition = Map.put(module.metadata(), :module, module)
     :ets.insert(table_for(:status_effect_definitions), {module.id(), definition})
-    index_capabilities(module, definition.flags)
+    index_capabilities(module, definition.flags, definition[:reference_status])
     :ok
   end
 
@@ -87,7 +87,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Registry do
   call per status. Returns an empty set when nothing implements it - the common
   case on the combat hot path.
   """
-  @spec statuses_implementing(Definition.capability() | {:flag, atom()}) :: MapSet.t(atom())
+  @spec statuses_implementing(
+          Definition.capability()
+          | {:flag, atom()}
+          | {:reference_status, atom()}
+        ) :: MapSet.t(atom())
   def statuses_implementing(capability) do
     case :ets.lookup(table_for(:status_effect_definitions), @capabilities_key) do
       [{_, capabilities}] -> Map.get(capabilities, capability, @no_statuses)
@@ -99,8 +103,19 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Registry do
   @spec statuses_with_flag(atom()) :: MapSet.t(atom())
   def statuses_with_flag(flag), do: statuses_implementing({:flag, flag})
 
-  defp index_capabilities(module, flags) do
-    capabilities = module.__status_capabilities__() ++ Enum.map(flags, &{:flag, &1})
+  @doc """
+  Returns the ids of the registered variants Aesir splits the reference status
+  `reference_status` into (definitions naming it as `:reference_status`), or an
+  empty set when it is not split.
+  """
+  @spec split_variants(atom()) :: MapSet.t(atom())
+  def split_variants(reference_status),
+    do: statuses_implementing({:reference_status, reference_status})
+
+  defp index_capabilities(module, flags, reference_status) do
+    capabilities =
+      module.__status_capabilities__() ++
+        Enum.map(flags, &{:flag, &1}) ++ reference_capability(reference_status)
 
     case capabilities do
       [] ->
@@ -116,6 +131,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Registry do
         :ok
     end
   end
+
+  defp reference_capability(nil), do: []
+  defp reference_capability(reference_status), do: [{:reference_status, reference_status}]
 
   defp current_capabilities do
     case :ets.lookup(table_for(:status_effect_definitions), @capabilities_key) do

@@ -15,6 +15,7 @@ defmodule Mix.Tasks.Aesir.Import.StatusCalcFlagsTest do
     assert Enum.map(result, & &1["id"]) == [
              "sc_blessing",
              "sc_gospel",
+             "sc_gospel_neutral",
              "sc_gospel_slow",
              "sc_strfood"
            ]

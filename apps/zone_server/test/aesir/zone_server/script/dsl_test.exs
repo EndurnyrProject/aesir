@@ -185,6 +185,36 @@ defmodule Aesir.ZoneServer.Script.DslTest do
     end
   end
 
+  describe "a status Aesir splits into variants" do
+    test "sc_start starts the variant the reference's val4 selects" do
+      expect(StatusInterpreter, :apply_status_with_events, fn :player,
+                                                              1,
+                                                              :sc_gospel_slow,
+                                                              params ->
+        assert params[:val1] == 1
+        {:ok, []}
+      end)
+
+      ctx = build_ctx()
+      assert Dsl.sc_start(ctx, :sc_gospel, 20_000, [1, 0, 0, 0x020000]) == ctx
+    end
+
+    test "sc_end ends whichever variant is held" do
+      test_pid = self()
+
+      stub(StatusInterpreter, :remove_status_with_events, fn :player, 1, status, [] ->
+        send(test_pid, {:ended, status})
+        {:ok, []}
+      end)
+
+      ctx = build_ctx()
+      assert Dsl.sc_end(ctx, :sc_gospel) == ctx
+
+      for status <- [:sc_gospel, :sc_gospel_neutral, :sc_gospel_slow],
+          do: assert_received({:ended, ^status})
+    end
+  end
+
   describe "sc_end/2 with a numeric status id" do
     test "ends the reference's status of that id" do
       expect(StatusInterpreter, :remove_status_with_events, fn :player, 1, :sc_blessing, [] ->

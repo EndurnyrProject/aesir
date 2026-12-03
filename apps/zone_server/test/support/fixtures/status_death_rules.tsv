@@ -129,6 +129,7 @@ sc_gd_soulcold	ends	ends
 sc_ghostweapon	ends	ends
 sc_gloria	ends	ends
 sc_gospel	ends	ends
+sc_gospel_neutral	ends	ends
 sc_gospel_slow	ends	ends
 sc_gravitation	absent	ends
 sc_hallucination	ends	ends

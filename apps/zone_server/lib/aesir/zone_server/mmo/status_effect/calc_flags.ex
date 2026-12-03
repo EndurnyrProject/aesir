@@ -23,7 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags do
   @engine_only ~w(sc_arcane_charge sc_riding sc_falcon sc_gangsterparadise
     sc_guild_aura_source sc_intimidate sc_soulchange_marker sc_devoted_by)
   @aliases %{
-    "sc_gospel" => ["sc_gospel_slow"],
+    "sc_gospel" => ["sc_gospel_slow", "sc_gospel_neutral"],
     "sc_basilica" => ["sc_basilica_buff", "sc_basilica_caster"],
     "sc_fortune" => ["sc_fortunekiss"],
     "sc_service4u" => ["sc_serviceforyou"],

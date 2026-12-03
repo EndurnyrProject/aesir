@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   alias Aesir.ZoneServer.Mmo.ScType
   alias Aesir.ZoneServer.Mmo.StatusEffect.ClearBuffs
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.SplitStatus
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Rathena
   alias Aesir.ZoneServer.Script.Todo
@@ -199,6 +200,9 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   modifiers. A detached ctx has no unit to start it on, so the command does
   nothing and the script goes on.
 
+  A status Aesir splits into variants starts the one the values select, and
+  `sc_end/2` ends whichever is held (`StatusEffect.SplitStatus`).
+
   `status` may also be the reference's numeric status id, as a script passes it
   from a variable: an id outside the reference's range, or one naming no
   status, starts nothing; a status Aesir does not model raises as an
@@ -244,9 +248,13 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
       |> put_start_flag(:no_rate_def, flag, @scstart_noratedef)
 
     events =
-      case StatusInterpreter.apply_status_with_events(:player, ctx.char_id, status, params) do
-        {:ok, committed} -> committed
+      with {:ok, status, params} <- SplitStatus.script_start(status, ctx.char_id, params),
+           {:ok, committed} <-
+             StatusInterpreter.apply_status_with_events(:player, ctx.char_id, status, params) do
+        committed
+      else
         {:error, _reason, committed} -> committed
+        :none -> []
       end
 
     refresh_item_status(ctx, events)
@@ -300,7 +308,14 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   end
 
   def sc_end(%Ctx{} = ctx, status) do
-    {:ok, events} = StatusInterpreter.remove_status_with_events(:player, ctx.char_id, status, [])
+    events =
+      Enum.flat_map(SplitStatus.members(status), fn member ->
+        {:ok, events} =
+          StatusInterpreter.remove_status_with_events(:player, ctx.char_id, member, [])
+
+        events
+      end)
+
     refresh_item_status(ctx, events)
   end
 

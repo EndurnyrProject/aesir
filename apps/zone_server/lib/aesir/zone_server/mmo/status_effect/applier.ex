@@ -335,6 +335,19 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Applier do
     held = held_instance(unit_type, unit_id, status_id, definition)
 
     case overlap(definition, {unit_type, unit_id}, held, instance) do
+      {:replace, adjusted} when is_struct(held) and held.type != status_id ->
+        # The held variant of the same reference status gives way to this one.
+        {:ok, events} =
+          Removal.remove_statuses_with_events(unit_type, unit_id, [held.type], status_params)
+
+        unit_type
+        |> start_application(unit_id, status_id, status_params, definition, duration, {
+          adjusted,
+          nil,
+          instance
+        })
+        |> prepend_events(events)
+
       {:replace, adjusted} ->
         start_application(unit_type, unit_id, status_id, status_params, definition, duration, {
           adjusted,
@@ -412,10 +425,22 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Applier do
     end
   end
 
+  # A variant of a split reference status meets whichever variant is held.
   defp held_instance(unit_type, unit_id, status_id, definition) do
-    if status_id in definition.end_on_start,
-      do: nil,
-      else: StatusStorage.get_status(unit_type, unit_id, status_id)
+    cond do
+      status_id in definition.end_on_start -> nil
+      held = StatusStorage.get_status(unit_type, unit_id, status_id) -> held
+      true -> held_variant(unit_type, unit_id, status_id, definition[:reference_status])
+    end
+  end
+
+  defp held_variant(_unit_type, _unit_id, _status_id, nil), do: nil
+
+  defp held_variant(unit_type, unit_id, status_id, reference_status) do
+    reference_status
+    |> Registry.split_variants()
+    |> MapSet.delete(status_id)
+    |> Enum.find_value(&StatusStorage.get_status(unit_type, unit_id, &1))
   end
 
   defp overlap(_definition, _target, nil, instance), do: {:replace, instance}
