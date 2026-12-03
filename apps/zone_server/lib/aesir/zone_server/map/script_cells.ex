@@ -10,17 +10,40 @@ defmodule Aesir.ZoneServer.Map.ScriptCells do
   @source_kind :npc_script
   @source_id 0
 
+  # The reference's cell type ids, in id order.
+  @cell_types [
+    :walkable,
+    :shootable,
+    :water,
+    :npc,
+    :basilica,
+    :landprotector,
+    :novending,
+    :nochat,
+    :maelstrom,
+    :icewall,
+    :nobuyingstore
+  ]
+
   @doc """
   Applies a `setcell` buildin over a rectangular region.
 
-  `type` selects the trait mapping (`:walkable`, `:shootable`, `:icewall`);
-  `flag` is `1` to set and `0` to clear. Unknown maps, types, or flags warn
-  loudly and change nothing. Out-of-bounds cells are skipped with a warning.
+  `type` selects the trait mapping (`:walkable`, `:shootable`, `:icewall`), or
+  is the reference's numeric cell type id; any non-zero `flag` sets the trait
+  and `0` clears it. Unknown maps or types warn loudly and change nothing.
+  Out-of-bounds cells are skipped with a warning.
   """
-  @spec set(String.t(), {integer(), integer()}, {integer(), integer()}, atom(), integer()) :: :ok
+  @spec set(
+          String.t(),
+          {integer(), integer()},
+          {integer(), integer()},
+          atom() | integer(),
+          integer()
+        ) ::
+          :ok
   def set(map_name, {x1, y1}, {x2, y2}, type, flag) do
     with {:ok, %MapData{} = map_data} <- MapCache.get(map_name),
-         {:ok, action} <- action_for(type, flag) do
+         {:ok, action} <- action_for(cell_type(type), flag_value(flag)) do
       apply_rect(map_name, map_data, {x1, y1}, {x2, y2}, action)
     else
       _ ->
@@ -73,4 +96,10 @@ defmodule Aesir.ZoneServer.Map.ScriptCells do
   end
 
   defp in_bounds?(%MapData{xs: xs, ys: ys}, x, y), do: x >= 0 and x < xs and y >= 0 and y < ys
+
+  defp cell_type(id) when is_integer(id) and id >= 0, do: Enum.at(@cell_types, id, id)
+  defp cell_type(type), do: type
+
+  defp flag_value(0), do: 0
+  defp flag_value(_set), do: 1
 end

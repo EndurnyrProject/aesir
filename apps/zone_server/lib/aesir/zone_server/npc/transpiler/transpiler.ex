@@ -70,6 +70,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler do
     active_ownership_failures = active_ownership_failures(active_groups)
     manifest = Map.merge(active_manifest, stale_manifest)
     sprites = load_sprites(rathena_root)
+    constants = Resolver.load_constants(rathena_root)
 
     entries = parse_files(sources)
     {functions, scripts, duplicates, skipped, file_errors} = partition(entries)
@@ -113,6 +114,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler do
       force: Keyword.get(opts, :force, false),
       functions: function_index,
       sprites: sprites,
+      constants: constants,
       written: [],
       skipped: 0,
       conflicts: [],
@@ -1006,6 +1008,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler do
       functions: state.functions,
       scope: entry.scope,
       sprites: state.sprites,
+      constants: state.constants,
       source: "#{entry.file}:#{entry.line} (#{entry[:name]})"
     }
 

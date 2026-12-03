@@ -7,6 +7,7 @@ defmodule Mix.Tasks.Aesir.Gen.ConstantsTest do
   alias Aesir.ZoneServer.Mmo.Opt1
   alias Aesir.ZoneServer.Mmo.Opt2
   alias Aesir.ZoneServer.Mmo.Option
+  alias Aesir.ZoneServer.Mmo.ScType
   alias Mix.Tasks.Aesir.Gen.Constants
 
   describe "parse_enum/3" do
@@ -48,6 +49,22 @@ defmodule Mix.Tasks.Aesir.Gen.ConstantsTest do
 
       assert {:ok, %{none: -1, hit1: 0, hit2: 1}} =
                Constants.parse_enum(source, "e_demo", "DEMO_")
+    end
+
+    test "resolves references to earlier members and drops aliases" do
+      source = """
+      enum e_demo : int16 {
+        DEMO_STONE = 0,
+        DEMO_FIRST = DEMO_STONE,
+        DEMO_FREEZE,
+        DEMO_STOMP = 10,
+        DEMO_MACHINE = DEMO_STOMP + 2,
+        DEMO_NEXT,
+      };
+      """
+
+      assert {:ok, members} = Constants.parse_enum(source, "e_demo", "DEMO_")
+      assert members == %{stone: 0, freeze: 1, stomp: 10, machine: 12, next: 13}
     end
 
     test "strips line and block comments" do
@@ -93,6 +110,8 @@ defmodule Mix.Tasks.Aesir.Gen.ConstantsTest do
       assert Opt2.id(:poison) == 1
       assert Efst.id(:provoke) == 0
       assert Emotion.id(:surprise) == 0
+      assert ScType.id(:d_machine) == ScType.id(:axe_stomp) + 2
+      assert ScType.name(0) == :stone
     end
 
     test "an unknown atom resolves to nil" do

@@ -380,10 +380,11 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.CodegenTest do
     refute src =~ "Todo.call!(:groupranditem"
   end
 
-  test "an unknown item group emits the standard unresolved constant call" do
+  test "an item group name that is no reference constant reads as a character variable" do
     src = gen!("getgroupitem IG_Not_A_Group;")
 
-    assert src =~ "Todo.const!(:IG_Not_A_Group)"
+    assert src =~ "get_group_item(ctx, get_char_var(ctx, :IG_Not_A_Group, 0))"
+    refute src =~ "Todo.const!"
   end
 
   test "getitembound resolves the supported bound constant" do
@@ -1756,7 +1757,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.CodegenTest do
     refute src =~ "todo(ctx, :navigateto"
   end
 
-  test "navigateto drops the optional char_id tail and resolves an unknown flag as a const todo" do
+  test "navigateto drops the optional char_id tail and reads an unknown flag as a character variable" do
     src =
       gen!("""
       navigateto("einbroch",267,268,NAV_NONE,1,0,getcharid(0));
@@ -1764,19 +1765,57 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.CodegenTest do
       close;
       """)
 
-    assert src =~ ~S|navigateto("einbroch", 267, 268, 0, true, 0)|
+    assert src =~ ~S|navigateto(ctx, "einbroch", 267, 268, 0, true, 0)|
     refute src =~ "getcharid"
-    assert src =~ "navigateto(\"einbroch\", 267, 268, Todo.const!(:NAV_NOPE)"
+    assert src =~ "navigateto(\"einbroch\", 267, 268, get_char_var(ctx, :NAV_NOPE, 0)"
   end
 
-  test "an unresolvable ET_* token becomes a const todo" do
+  test "an ET_* name that is no reference constant reads as a character variable" do
     src =
       gen!("""
       emotion ET_NOPE;
       close;
       """)
 
-    assert src =~ "emotion(Todo.const!(:ET_NOPE))"
+    assert src =~ "emotion(get_char_var(ctx, :ET_NOPE, 0))"
+  end
+
+  test "a typed name that is no reference constant reads as a character variable" do
+    src =
+      gen!("""
+      if (Class == Job_Magician) jobchange Job_Magician;
+      sc_start SC_TYPO, 1000, 1;
+      setcell "prontera", 1, 1, 2, 2, cell_typo, 1;
+      close;
+      """)
+
+    assert src =~ "get_char_var(ctx, :Job_Magician, 0)"
+    assert src =~ "jobchange(ctx, get_char_var(ctx, :Job_Magician, 0))"
+    assert src =~ "sc_start(ctx, get_char_var(ctx, :SC_TYPO, 0), 1000, 1)"
+    assert src =~ "get_char_var(ctx, :cell_typo, 0)"
+    refute src =~ "Todo.const!"
+  end
+
+  test "SC_ALL ends every status through the reference's out-of-range id" do
+    src = gen!("sc_end SC_All;")
+
+    assert src =~ "sc_end(ctx, -1)"
+  end
+
+  test "a reference constant Aesir cannot resolve stays a raising stub, matched case-insensitively" do
+    src =
+      gen!(
+        """
+        sc_start SC_Unmodelled, 1000, 1;
+        jobchange Job_Unmodelled;
+        close;
+        """,
+        constants: MapSet.new(["sc_unmodelled", "job_unmodelled"])
+      )
+
+    assert src =~ "Todo.const!(:SC_Unmodelled)"
+    assert src =~ "Todo.const!(:Job_Unmodelled)"
+    refute src =~ "get_char_var"
   end
 
   test "callfunc resolves static scoped helpers directly and keeps unknown helpers as stubs" do

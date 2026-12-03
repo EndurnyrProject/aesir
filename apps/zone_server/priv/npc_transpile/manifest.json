@@ -56351,17 +56351,63 @@
   },
   "quests/quests_nameless.txt|floating|::Dorian_izlude|-": {
     "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsNameless.DorianIzlude",
-    "output_hash": "76fbf89595e4cb7782cf67493e2da2662f694be753d7c05362ede620f1c6ce17",
+    "output_hash": "e0d120f4841d0550adad2c89b0fd26018591f873950263c2679a80a07b203eca",
     "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_nameless/dorian_izlude.ex",
-    "source_hash": "c015640f5b36bd05a18b4ae189566918b3e0c89a401ea66c9aeb1a1518bc6c5d",
-    "spawns": []
+    "source_hash": "1eea262d87894bd749efaa2af3342e736c9a6259f8015db7d4869c7e2adc5082",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "izlude_in",
+        "name": "Dorian",
+        "scope": "pre_renewal",
+        "sprite": 878,
+        "trigger": [
+          2,
+          2
+        ],
+        "x": 110,
+        "y": 64
+      },
+      {
+        "dir": 3,
+        "map": "izlude_in",
+        "name": "Dorian",
+        "scope": "renewal",
+        "sprite": 878,
+        "trigger": [
+          2,
+          2
+        ],
+        "x": 57,
+        "y": 92
+      }
+    ]
   },
   "quests/quests_nameless.txt|floating|::StrangeMachine_izlude|-": {
     "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsNameless.StrangemachineIzlude",
-    "output_hash": "759f65ff9889884fbb964598deb4ebac83b8ef82a3b63bdc6d4b2cde3a30a409",
+    "output_hash": "122cef894e175edd678d873042b16ce43d05766c9de0ccd58aaf148b5188c833",
     "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_nameless/strangemachine_izlude.ex",
-    "source_hash": "98e33b6d59804799bd924fa34035662748e00c6208b0cdfe2a72d64a1aeceb5a",
-    "spawns": []
+    "source_hash": "be8ca02d260d1eef5d69653704efbdc7bfd062ff122e11f276716bb449b03ed8",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "izlude_in",
+        "name": "Strange Machine",
+        "scope": "pre_renewal",
+        "sprite": 111,
+        "x": 113,
+        "y": 66
+      },
+      {
+        "dir": 1,
+        "map": "izlude_in",
+        "name": "Strange Machine",
+        "scope": "renewal",
+        "sprite": 111,
+        "x": 58,
+        "y": 90
+      }
+    ]
   },
   "quests/quests_nameless.txt|script|#CallGhost|gef_fild08:182:182": {
     "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsNameless.Callghost",

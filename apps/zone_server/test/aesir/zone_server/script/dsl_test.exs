@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
   alias Aesir.ZoneServer.Mmo.MobManagement
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter, as: SkillInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.ClearBuffs
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
@@ -157,6 +158,57 @@ defmodule Aesir.ZoneServer.Script.DslTest do
       assert_received {:applied, params}
       assert params[:val1] == 10
       assert params[:duration] == 60_000
+    end
+
+    test "a numeric status id starts the reference's status of that id" do
+      expect(StatusInterpreter, :apply_status_with_events, fn :player, 1, :sc_stone, _params ->
+        {:ok, []}
+      end)
+
+      ctx = build_ctx()
+      assert Dsl.sc_start(ctx, 0, 60_000, 1) == ctx
+    end
+
+    test "a numeric id out of the reference's range or naming no status starts nothing" do
+      reject(&StatusInterpreter.apply_status_with_events/4)
+      ctx = build_ctx()
+
+      for id <- [-1, 12, 1044] do
+        assert Dsl.sc_start(ctx, id, 60_000, 1) == ctx
+      end
+    end
+
+    test "a numeric id of a status no script resolves raises like its unresolved constant" do
+      assert_raise Aesir.ZoneServer.Script.NotImplementedError, ~r/SC_PROVOKE/, fn ->
+        Dsl.sc_start(build_ctx(), 20, 60_000, 1)
+      end
+    end
+  end
+
+  describe "sc_end/2 with a numeric status id" do
+    test "ends the reference's status of that id" do
+      expect(StatusInterpreter, :remove_status_with_events, fn :player, 1, :sc_blessing, [] ->
+        {:ok, []}
+      end)
+
+      ctx = build_ctx()
+      assert Dsl.sc_end(ctx, 30) == ctx
+    end
+
+    test "an id naming no status ends nothing" do
+      reject(&StatusInterpreter.remove_status_with_events/4)
+      reject(&ClearBuffs.clear/2)
+
+      ctx = build_ctx()
+      assert Dsl.sc_end(ctx, 12) == ctx
+    end
+
+    test "an id out of the reference's range clears every clearable status" do
+      expect(ClearBuffs, :clear, 2, fn {:player, 1}, [:buffs, :debuffs] -> :ok end)
+
+      ctx = build_ctx()
+      assert Dsl.sc_end(ctx, -1) == ctx
+      assert Dsl.sc_end(ctx, 1044) == ctx
     end
   end
 
@@ -1066,6 +1118,14 @@ defmodule Aesir.ZoneServer.Script.DslTest do
     test "is a no-op on an errored ctx" do
       ctx = %{build_ctx() | npc_gid: 42, status: {:error, :boom}}
       assert Dsl.emotion(ctx, :money) == ctx
+    end
+
+    test "a numeric id outside the reference's emotions fails the command and shows nothing" do
+      reject(&Emote.show/2)
+      ctx = %{build_ctx() | npc_gid: 42}
+
+      assert %Ctx{failures: [{:emotion, {:unknown_emotion, 88}}]} = Dsl.emotion(ctx, 88)
+      assert %Ctx{failures: [{:emotion, {:unknown_emotion, -1}}]} = Dsl.emotion(ctx, -1, 2_000)
     end
   end
 

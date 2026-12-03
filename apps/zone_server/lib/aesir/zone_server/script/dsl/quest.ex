@@ -14,6 +14,9 @@ defmodule Aesir.ZoneServer.Script.Dsl.Quest do
   alias Aesir.ZoneServer.Unit.Player.QuestLog
   alias Aesir.ZoneServer.Unit.Player.QuestLog.Giver
 
+  # The reference's quest check type ids, in id order.
+  @quest_check_types [:havequest, :playtime, :hunting]
+
   @doc """
   Accepts quest `quest_id` through the session seam (`setquest`, `quest_add`),
   recording the calling NPC as its giver. Halts `:already_started`/`:unknown_quest`
@@ -57,14 +60,20 @@ defmodule Aesir.ZoneServer.Script.Dsl.Quest do
   Checks quest `quest_id`'s state, `mode` defaulting to `:havequest`
   (`checkquest`, `QuestLog.check/4`). Pure read over the ctx snapshot; a
   never-started quest returns `-1` - the normal "not started yet" branch, not
-  an error.
+  an error. A numeric `mode` is the reference's check type id (`0` have, `1`
+  play time, `2` hunting); any other id returns `-1`.
   """
-  @spec checkquest(Ctx.t(), QuestLog.quest_id(), :havequest | :playtime | :hunting) ::
+  @spec checkquest(Ctx.t(), QuestLog.quest_id(), :havequest | :playtime | :hunting | integer()) ::
           -1 | 0 | 1 | 2
   def checkquest(ctx, quest_id, mode \\ :havequest)
 
   def checkquest(%Ctx{game_state: nil} = ctx, _quest_id, _mode),
     do: no_player!(ctx, "checkquest/3")
+
+  def checkquest(%Ctx{} = ctx, quest_id, mode) when mode in 0..2,
+    do: checkquest(ctx, quest_id, Enum.at(@quest_check_types, mode))
+
+  def checkquest(%Ctx{}, _quest_id, mode) when is_integer(mode), do: -1
 
   def checkquest(%Ctx{game_state: gs}, quest_id, mode),
     do: QuestLog.check(gs.quest_log, quest_id, mode, System.os_time(:second))
@@ -73,7 +82,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Quest do
   Alias of `checkquest/2,3` over the same `QuestLog.check/4` core (rAthena
   `questprogress`).
   """
-  @spec questprogress(Ctx.t(), QuestLog.quest_id(), :havequest | :playtime | :hunting) ::
+  @spec questprogress(Ctx.t(), QuestLog.quest_id(), :havequest | :playtime | :hunting | integer()) ::
           -1 | 0 | 1 | 2
   def questprogress(ctx, quest_id, mode \\ :havequest)
   def questprogress(%Ctx{} = ctx, quest_id, mode), do: checkquest(ctx, quest_id, mode)

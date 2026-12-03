@@ -10,8 +10,10 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Resolver do
   same table rAthena itself uses (script sprite names are the enum entries
   minus their `JT_` prefix).
 
-  A symbol that resolves nowhere returns `:error`; the codegen then emits a
-  raising `Todo.const!/1` and the report lists it.
+  A symbol that resolves nowhere returns `:error`. The codegen then emits a
+  raising `Todo.const!/1` when the symbol is one of the reference's constants
+  (`load_constants/1`), and the report lists it; any other name reads as a
+  character variable, as the reference parses it.
   """
 
   alias Aesir.ZoneServer.Announcement.Flags
@@ -243,11 +245,15 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Resolver do
     end
   end
 
-  @spec status(String.t()) :: {:ok, atom()} | :error
+  @doc """
+  Resolves a status constant to its Aesir status atom. `SC_ALL` is the
+  reference's out-of-range id `-1`, which `sc_end` takes as "every status".
+  """
+  @spec status(String.t()) :: {:ok, atom() | -1} | :error
   def status(symbol) do
     case ItemResolver.resolve_status(symbol) do
       {:ok, atom} -> {:ok, atom}
-      {:error, _} -> :error
+      {:error, _} -> if String.upcase(symbol) == "SC_ALL", do: {:ok, -1}, else: :error
     end
   end
 
@@ -418,6 +424,52 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Resolver do
   """
   @spec quest_mode(String.t()) :: {:ok, :havequest | :playtime | :hunting} | :error
   def quest_mode(symbol) when is_binary(symbol), do: Map.fetch(@quest_modes, symbol)
+
+  # -- reference constants -----------------------------------------------------
+
+  @doc """
+  Loads the names rAthena registers as script constants or parameters: every
+  export in `src/map/script_constants.hpp` and every `Name` in `db/const.yml`,
+  downcased, since the reference looks names up case-insensitively.
+
+  A name outside this set is not a constant to the reference: its script
+  parser reads it as a character variable. A missing file contributes nothing.
+  """
+  @spec load_constants(Path.t()) :: MapSet.t(String.t())
+  def load_constants(rathena_root) do
+    [
+      {Path.join([rathena_root, "src", "map", "script_constants.hpp"]), &exported_names/1},
+      {Path.join([rathena_root, "db", "const.yml"]), &const_db_names/1}
+    ]
+    |> Enum.flat_map(fn {path, parse} ->
+      case File.read(path) do
+        {:ok, source} -> parse.(source)
+        {:error, _} -> []
+      end
+    end)
+    |> MapSet.new(&String.downcase/1)
+  end
+
+  @doc """
+  Lists the constant and parameter names a `script_constants.hpp` source
+  exports. A sprite (`export_constant_npc(JT_X)`) is exported without its `JT_`
+  prefix.
+  """
+  @spec exported_names(String.t()) :: [String.t()]
+  def exported_names(source) do
+    ~r/^\s*export_(\w+?)\(\s*"?(\w+)/m
+    |> Regex.scan(source, capture: :all_but_first)
+    |> Enum.map(fn
+      ["constant_npc", "JT_" <> name] -> name
+      [_kind, name] -> name
+    end)
+  end
+
+  defp const_db_names(source) do
+    ~r/^\s*-\s*Name:\s*(\w+)/m
+    |> Regex.scan(source, capture: :all_but_first)
+    |> List.flatten()
+  end
 
   # -- sprites -----------------------------------------------------------------
 

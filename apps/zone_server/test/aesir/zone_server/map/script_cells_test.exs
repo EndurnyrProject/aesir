@@ -46,6 +46,14 @@ defmodule Aesir.ZoneServer.Map.ScriptCellsTest do
     refute Cell.icewall?("script_cells_test", 0, 0)
   end
 
+  test "set/5 takes the reference's numeric cell type ids and any non-zero flag sets" do
+    :ok = ScriptCells.set("script_cells_test", {0, 0}, {1, 1}, 9, 2)
+    assert Cell.icewall?("script_cells_test", 0, 0)
+
+    :ok = ScriptCells.set("script_cells_test", {0, 0}, {1, 1}, 0, 0)
+    refute Cell.traversable?("script_cells_test", 0, 0)
+  end
+
   test "set/5 normalizes reversed corners" do
     :ok = ScriptCells.set("script_cells_test", {2, 2}, {0, 0}, :icewall, 1)
 

@@ -19,6 +19,23 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.ResolverTest do
     end
   end
 
+  describe "exported_names/1" do
+    test "lists every export kind, a sprite without its JT_ prefix, and skips the macros" do
+      source = """
+      #define export_constant(a) script_set_constant(#a,a,false,false)
+      #if !defined(export_constant_npc)
+      \texport_constant(SC_STONE);
+      \texport_constant2("Job_Mage", JOB_MAGE);
+      \texport_parameter("BaseJob", SP_BASEJOB);
+      \texport_deprecated_constant3("Old_Name", 1, "New_Name");
+      \t\texport_constant_npc(JT_4_F_KAFRA1);
+      """
+
+      assert Resolver.exported_names(source) ==
+               ["SC_STONE", "Job_Mage", "BaseJob", "Old_Name", "4_F_KAFRA1"]
+    end
+  end
+
   describe "value-position constants" do
     test "MAX_LEVEL is the base level cap and ET_* are their emotion ids" do
       assert Resolver.constant("MAX_LEVEL") == {:ok, "275"}

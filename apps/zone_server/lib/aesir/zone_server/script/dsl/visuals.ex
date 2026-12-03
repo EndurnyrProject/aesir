@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   alias Aesir.Net.SoundEffect
   alias Aesir.Net.Viewpoint
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.Mmo.Emotion
   alias Aesir.ZoneServer.Npc.Placement
   alias Aesir.ZoneServer.Npc.QuestInfo, as: NpcQuestInfo
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
@@ -29,6 +30,9 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.SpecialEffect
   alias Aesir.ZoneServer.Unit.UnitRegistry
+
+  # One past the last emotion id the reference accepts.
+  @et_max Emotion.id(:max)
 
   @doc """
   Returns the attached player's current look value for a rAthena look type
@@ -449,8 +453,12 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   `npc_gid` to originate the emote from) is a silent no-op rather than a halt —
   a missing emote bubble must never abort the surrounding script.
   """
-  @spec emotion(Ctx.t(), atom() | non_neg_integer()) :: Ctx.t()
+  @spec emotion(Ctx.t(), atom() | integer()) :: Ctx.t()
   def emotion(%Ctx{status: {:error, _}} = ctx, _emote), do: ctx
+
+  def emotion(%Ctx{} = ctx, emote) when is_integer(emote) and (emote < 0 or emote >= @et_max),
+    do: Ctx.fail(ctx, :emotion, {:unknown_emotion, emote})
+
   def emotion(%Ctx{npc_gid: nil} = ctx, _emote), do: ctx
 
   def emotion(%Ctx{npc_gid: gid} = ctx, emote) do
@@ -468,8 +476,12 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   self-anchored form this is cosmetic and best-effort: an unknown target sends
   nothing and never halts the script.
   """
-  @spec emotion(Ctx.t(), atom() | non_neg_integer(), non_neg_integer()) :: Ctx.t()
+  @spec emotion(Ctx.t(), atom() | integer(), non_neg_integer()) :: Ctx.t()
   def emotion(%Ctx{status: {:error, _}} = ctx, _emote, _target_id), do: ctx
+
+  def emotion(%Ctx{} = ctx, emote, _target_id)
+      when is_integer(emote) and (emote < 0 or emote >= @et_max),
+      do: Ctx.fail(ctx, :emotion, {:unknown_emotion, emote})
 
   def emotion(%Ctx{} = ctx, emote, target_id) when is_integer(target_id) do
     case UnitRegistry.unit_type_for(target_id) do

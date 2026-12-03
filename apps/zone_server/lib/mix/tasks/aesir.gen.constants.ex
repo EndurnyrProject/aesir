@@ -10,9 +10,10 @@ defmodule Mix.Tasks.Aesir.Gen.Constants do
 
   `<rathena_root>` defaults to the `:rathena_root` application env of
   `:zone_server`, falling back to `../rathena`. The task reads the enum bodies
-  out of `src/map/status.hpp` and `src/map/script.hpp`, transcribing them in
-  full (like `status_types.ex` mirrors every `SC_*`) so a referenced atom can
-  never be missing.
+  out of `src/map/status.hpp`, `src/map/script.hpp` and `src/map/clif.hpp`,
+  transcribing them in full (`sc_type.ex` mirrors every `SC_*`) so a
+  referenced atom can never be missing. `ScType` also resolves ids back to
+  names, for scripts that pass a status by number.
 
   The emitted modules are deterministic (members ordered by integer value) and
   the task is idempotent: re-running produces no git diff. Run only when syncing
@@ -24,6 +25,9 @@ defmodule Mix.Tasks.Aesir.Gen.Constants do
 
     * drops `//` line comments and `/* */` block comments,
     * honors an explicit `NAME = value` (hex `0x..`, decimal or negative),
+    * honors a reference to an earlier member, `NAME = OTHER` or
+      `NAME = OTHER + n`; a reference landing on an already used value is an
+      alias and adds no key,
     * auto-increments a bare `NAME` from the previous value + 1,
     * resets the running counter at the start of each enum,
     * keys each entry by its name with the per-enum prefix stripped and
@@ -45,7 +49,9 @@ defmodule Mix.Tasks.Aesir.Gen.Constants do
     {"Aesir.ZoneServer.Mmo.EffectId", "effect_id.ex", "src/map/script.hpp", "e_special_effects",
      "EF_", "e_special_effects (EF_*) one-shot special-effect ids."},
     {"Aesir.ZoneServer.Mmo.Emotion", "emotion.ex", "src/map/clif.hpp", "emotion_type", "ET_",
-     "emotion_type (ET_*) emote/emoticon ids shown as a bubble over an entity."}
+     "emotion_type (ET_*) emote/emoticon ids shown as a bubble over an entity."},
+    {"Aesir.ZoneServer.Mmo.ScType", "sc_type.ex", "src/map/status.hpp", "sc_type", "SC_",
+     "sc_type (SC_*) status change ids, as scripts pass them by number.", names: true}
   ]
 
   @out_dir Path.join(~w(apps zone_server lib aesir zone_server mmo constants))
@@ -55,13 +61,14 @@ defmodule Mix.Tasks.Aesir.Gen.Constants do
     rathena = List.first(args) || rathena_root()
     File.mkdir_p!(@out_dir)
 
-    Enum.each(@specs, fn {module, file, header, enum, prefix, doc} ->
+    Enum.each(@specs, fn spec ->
+      {module, file, header, enum, prefix, doc, opts} = with_opts(spec)
       source = File.read!(Path.join(rathena, header))
 
       case parse_enum(source, enum, prefix) do
         {:ok, members} ->
           out = Path.join(@out_dir, file)
-          File.write!(out, render_module(module, doc, members))
+          File.write!(out, render_module(module, doc, members, opts))
           Mix.shell().info("  wrote #{map_size(members)} entries -> #{out}")
 
         {:error, reason} ->
@@ -84,14 +91,19 @@ defmodule Mix.Tasks.Aesir.Gen.Constants do
         body
         |> strip_comments()
         |> String.split(",")
-        |> Enum.reduce({%{}, -1}, fn entry, {acc, prev} ->
-          reduce_member(entry, prefix, acc, prev)
+        |> Enum.reduce({%{}, %{}, -1}, fn entry, {acc, names, prev} ->
+          reduce_member(entry, prefix, acc, names, prev)
         end)
         |> elem(0)
 
       {:ok, members}
     end
   end
+
+  defp with_opts({module, file, header, enum, prefix, doc}),
+    do: {module, file, header, enum, prefix, doc, []}
+
+  defp with_opts({_module, _file, _header, _enum, _prefix, _doc, _opts} = spec), do: spec
 
   @spec rathena_root() :: String.t()
   defp rathena_root do
@@ -115,59 +127,90 @@ defmodule Mix.Tasks.Aesir.Gen.Constants do
     |> String.replace(~r{//[^\n]*}, "")
   end
 
-  @spec reduce_member(String.t(), String.t(), %{atom() => integer()}, integer()) ::
-          {%{atom() => integer()}, integer()}
-  defp reduce_member(entry, prefix, acc, prev) do
-    case parse_member(String.trim(entry), prefix) do
-      {:ok, key, :auto} -> {Map.put(acc, key, prev + 1), prev + 1}
-      {:ok, key, value} -> {Map.put(acc, key, value), value}
-      :skip -> {acc, prev}
+  # `names` maps every member name seen so far (prefixed, as written) to its
+  # value, so a later `NAME = OTHER + n` can resolve against it.
+  @spec reduce_member(String.t(), String.t(), %{atom() => integer()}, map(), integer()) ::
+          {%{atom() => integer()}, map(), integer()}
+  defp reduce_member(entry, prefix, acc, names, prev) do
+    case parse_member(String.trim(entry), prefix, names) do
+      {:ok, name, key, :auto} -> put_member(acc, names, name, key, prev + 1)
+      {:ok, name, key, {:ref, value}} -> put_reference(acc, names, name, key, value)
+      {:ok, name, key, value} -> put_member(acc, names, name, key, value)
+      :skip -> {acc, names, prev}
     end
   end
 
-  @spec parse_member(String.t(), String.t()) ::
-          {:ok, atom(), integer() | :auto} | :skip
-  defp parse_member("", _prefix), do: :skip
+  defp put_member(acc, names, name, key, value),
+    do: {Map.put(acc, key, value), Map.put(names, name, value), value}
 
-  defp parse_member(entry, prefix) do
+  defp put_reference(acc, names, name, key, value) do
+    if value in Map.values(acc),
+      do: {acc, Map.put(names, name, value), value},
+      else: put_member(acc, names, name, key, value)
+  end
+
+  @spec parse_member(String.t(), String.t(), map()) ::
+          {:ok, String.t(), atom(), integer() | :auto | {:ref, integer()}} | :skip
+  defp parse_member("", _prefix, _names), do: :skip
+
+  defp parse_member(entry, prefix, names) do
     case String.split(entry, "=", parts: 2) do
       [name] -> with_name(name, prefix, :auto)
-      [name, value] -> with_value(name, prefix, value)
+      [name, value] -> with_value(name, prefix, value, names)
     end
   end
 
-  @spec with_value(String.t(), String.t(), String.t()) :: {:ok, atom(), integer()} | :skip
-  defp with_value(name, prefix, value) do
-    with {:ok, parsed} <- parse_value(String.trim(value)) do
+  @spec with_value(String.t(), String.t(), String.t(), map()) ::
+          {:ok, String.t(), atom(), integer() | {:ref, integer()}} | :skip
+  defp with_value(name, prefix, value, names) do
+    with {:ok, parsed} <- parse_value(String.trim(value), names) do
       with_name(name, prefix, parsed)
     end
   end
 
-  @spec with_name(String.t(), String.t(), integer() | :auto) ::
-          {:ok, atom(), integer() | :auto} | :skip
+  @spec with_name(String.t(), String.t(), value) :: {:ok, String.t(), atom(), value} | :skip
+        when value: integer() | :auto | {:ref, integer()}
   defp with_name(name, prefix, value) do
     name = String.trim(name)
 
     if String.starts_with?(name, prefix) and Regex.match?(~r/^[A-Z0-9_]+$/, name) do
       key = name |> String.replace_prefix(prefix, "") |> String.downcase() |> String.to_atom()
-      {:ok, key, value}
+      {:ok, name, key, value}
     else
       :skip
     end
   end
 
-  @spec parse_value(String.t()) :: {:ok, integer()} | :skip
-  defp parse_value("0x" <> hex), do: {:ok, String.to_integer(hex, 16)}
+  @spec parse_value(String.t(), map()) :: {:ok, integer() | {:ref, integer()}} | :skip
+  defp parse_value("0x" <> hex, _names), do: {:ok, String.to_integer(hex, 16)}
 
-  defp parse_value(value) do
+  defp parse_value(value, names) do
     case Integer.parse(value) do
       {int, ""} -> {:ok, int}
-      _ -> :skip
+      _ -> parse_reference(value, names)
     end
   end
 
-  @spec render_module(String.t(), String.t(), %{atom() => integer()}) :: String.t()
-  defp render_module(module, doc, members) do
+  defp parse_reference(value, names) do
+    case Regex.run(~r/^([A-Z0-9_]+)\s*(?:([+-])\s*(\d+))?$/, value, capture: :all_but_first) do
+      [name] -> reference(names, name, 0)
+      [name, sign, offset] -> reference(names, name, signed(sign, offset))
+      nil -> :skip
+    end
+  end
+
+  defp reference(names, name, offset) do
+    case Map.fetch(names, name) do
+      {:ok, base} -> {:ok, {:ref, base + offset}}
+      :error -> :skip
+    end
+  end
+
+  defp signed("-", offset), do: -String.to_integer(offset)
+  defp signed(_plus, offset), do: String.to_integer(offset)
+
+  @spec render_module(String.t(), String.t(), %{atom() => integer()}, keyword()) :: String.t()
+  defp render_module(module, doc, members, opts) do
     entries =
       members
       |> Enum.sort_by(fn {_key, value} -> value end)
@@ -189,11 +232,27 @@ defmodule Mix.Tasks.Aesir.Gen.Constants do
       \"\"\"
       @spec id(atom()) :: integer() | nil
       def id(atom) when is_atom(atom), do: Map.get(@ids, atom)
+    #{if Keyword.get(opts, :names, false), do: names_function(), else: ""}
     end
     """
     |> Code.format_string!()
     |> then(&[&1, ?\n])
     |> IO.iodata_to_binary()
+  end
+
+  # Every member value is unique once aliases are dropped, so the reverse map
+  # is total over the ids.
+  defp names_function do
+    """
+
+    @names Map.new(@ids, fn {atom, id} -> {id, atom} end)
+
+    @doc \"\"\"
+    Resolves a numeric rAthena id to its constant atom, or `nil` when unknown.
+    \"\"\"
+    @spec name(integer()) :: atom() | nil
+    def name(id) when is_integer(id), do: Map.get(@names, id)
+    """
   end
 
   @spec underscore_int(integer()) :: String.t()

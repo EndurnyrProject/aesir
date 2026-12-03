@@ -14,10 +14,14 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   require Logger
 
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items
+  alias Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Resolver, as: ItemResolver
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
+  alias Aesir.ZoneServer.Mmo.ScType
+  alias Aesir.ZoneServer.Mmo.StatusEffect.ClearBuffs
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Rathena
+  alias Aesir.ZoneServer.Script.Todo
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.ScriptVitals
@@ -194,10 +198,15 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   owning session immediately, so later reads and heals see the new maxima and
   modifiers. A detached ctx has no unit to start it on, so the command does
   nothing and the script goes on.
+
+  `status` may also be the reference's numeric status id, as a script passes it
+  from a variable: an id outside the reference's range, or one naming no
+  status, starts nothing; a status Aesir does not model raises as an
+  unresolved constant.
   """
   @spec sc_start(
           Ctx.t(),
-          atom(),
+          atom() | integer(),
           non_neg_integer(),
           integer() | [integer()],
           0..10_000,
@@ -210,6 +219,14 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
     do: ctx
 
   def sc_start(%Ctx{game_state: nil} = ctx, _status, _duration_ms, _val, _rate, _flag), do: ctx
+
+  def sc_start(%Ctx{} = ctx, status_id, duration_ms, val, rate, flag)
+      when is_integer(status_id) do
+    case status_for_id(status_id) do
+      {:ok, status} -> sc_start(ctx, status, duration_ms, val, rate, flag)
+      _no_status -> ctx
+    end
+  end
 
   def sc_start(%Ctx{} = ctx, status, duration_ms, val, rate, flag) do
     flag = flag || default_start_flag(ctx.source)
@@ -259,10 +276,28 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
 
   Canonical status-removal op, pairing with `sc_start/4`. A detached ctx has no
   unit to remove it from, so the command does nothing and the script goes on.
+
+  A numeric `status` is the reference's status id: one naming no status ends
+  nothing, and one outside the reference's range clears every status that
+  survives a buff clearing.
   """
-  @spec sc_end(Ctx.t(), atom()) :: Ctx.t()
+  @spec sc_end(Ctx.t(), atom() | integer()) :: Ctx.t()
   def sc_end(%Ctx{status: {:error, _}} = ctx, _status), do: ctx
   def sc_end(%Ctx{game_state: nil} = ctx, _status), do: ctx
+
+  def sc_end(%Ctx{} = ctx, status_id) when is_integer(status_id) do
+    case status_for_id(status_id) do
+      {:ok, status} ->
+        sc_end(ctx, status)
+
+      :unknown ->
+        ctx
+
+      :out_of_range ->
+        :ok = ClearBuffs.clear({:player, ctx.char_id}, [:buffs, :debuffs])
+        ctx
+    end
+  end
 
   def sc_end(%Ctx{} = ctx, status) do
     {:ok, events} = StatusInterpreter.remove_status_with_events(:player, ctx.char_id, status, [])
@@ -274,8 +309,25 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
 
   Inherits `sc_end/2`'s no-op on a detached ctx (pure delegation).
   """
-  @spec cure(Ctx.t(), atom()) :: Ctx.t()
+  @spec cure(Ctx.t(), atom() | integer()) :: Ctx.t()
   def cure(%Ctx{} = ctx, status), do: sc_end(ctx, status)
+
+  defp status_for_id(id) do
+    cond do
+      id <= ScType.id(:none) or id >= ScType.id(:max) -> :out_of_range
+      name = ScType.name(id) -> {:ok, modelled_status(name)}
+      true -> :unknown
+    end
+  end
+
+  defp modelled_status(name) do
+    symbol = "SC_" <> String.upcase(Atom.to_string(name))
+
+    case ItemResolver.resolve_status(symbol) do
+      {:ok, status} -> status
+      {:error, _} -> Todo.const!(String.to_atom(symbol))
+    end
+  end
 
   @doc """
   Sets the player's save (respawn) point to `map`,`x`,`y` — the destination

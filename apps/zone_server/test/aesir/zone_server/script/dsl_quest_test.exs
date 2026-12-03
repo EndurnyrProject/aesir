@@ -248,6 +248,16 @@ defmodule Aesir.ZoneServer.Script.DslQuestTest do
       assert Dsl.checkquest(ctx, 7393, :playtime) == -1
       assert Dsl.checkquest(ctx, 7393, :hunting) == -1
     end
+
+    test "a numeric mode is the reference's check type id; any other id reads -1" do
+      ctx = build_ctx(quest_log: %{7393 => entry(:active, [3])})
+
+      assert Dsl.checkquest(ctx, 7393, 0) == 1
+      assert Dsl.checkquest(ctx, 7393, 1) == 2
+      assert Dsl.checkquest(ctx, 7393, 2) == 1
+      assert Dsl.checkquest(ctx, 7393, 3) == -1
+      assert Dsl.checkquest(ctx, 7393, -1) == -1
+    end
   end
 
   describe "questprogress/2,3 (alias of checkquest, same core)" do

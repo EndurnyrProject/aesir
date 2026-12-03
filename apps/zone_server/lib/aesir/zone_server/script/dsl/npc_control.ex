@@ -175,7 +175,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.NpcControl do
           integer(),
           integer(),
           integer(),
-          atom(),
+          atom() | integer(),
           integer()
         ) ::
           Ctx.t()

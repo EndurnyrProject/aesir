@@ -27,8 +27,10 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
     `callfunc`, local functions, `++`) are hoisted into bindings above the
     statement, so expression rendering stays pure.
   - Unsupported buildins emit `todo(ctx, name, args)` (statement) or
-    `Todo.call!(name, args)` (expression); unresolved constants emit
-    `Todo.const!(name)`. All raise `NotImplementedError` when reached.
+    `Todo.call!(name, args)` (expression). A reference constant with no Aesir
+    resolution emits `Todo.const!(name)`. All raise `NotImplementedError` when
+    reached. A name that is no reference constant reads as a character
+    variable, as the reference parses it.
 
   The emitter keeps its per-run state (temp counter, deferred function
   definitions, usage flags) in the process dictionary; `generate/2` resets it,
@@ -144,7 +146,9 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
   (`:script | :floating | :function`), `:scope` (body content scope, defaults
   to `:shared`), `:functions` (scoped global helper index), `:source`
   (file:line provenance for the moduledoc and helper-link failures), and
-  `:sprites` (the sprite constant lookup table).
+  `:sprites` (the sprite constant lookup table), and `:constants` (the
+  reference's constant names, downcased; a name outside it reads as a
+  character variable, as the reference parses it).
   """
   @type opts :: %{
           required(:module) => String.t(),
@@ -153,7 +157,8 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
           required(:spawns) => [spawn()],
           optional(:scope) => ContentScope.t(),
           optional(:functions) => FunctionIndex.t(),
-          optional(:sprites) => %{optional(String.t()) => integer()}
+          optional(:sprites) => %{optional(String.t()) => integer()},
+          optional(:constants) => MapSet.t(String.t())
         }
 
   @spec generate(String.t(), opts()) :: {:ok, String.t()} | {:error, term()}
@@ -173,7 +178,8 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
         break: nil,
         loop: nil,
         catch_return: false,
-        sprites: Map.get(opts, :sprites, %{})
+        sprites: Map.get(opts, :sprites, %{}),
+        constants: Map.get(opts, :constants, MapSet.new())
       }
 
       source = build_module(ast, env, opts)
@@ -1946,10 +1952,10 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
   end
 
   # A NAV_* flag resolves through `@nav_flags`; a raw int renders as-is.
-  defp nav_flag_arg({:name, symbol}, _env) do
+  defp nav_flag_arg({:name, symbol}, env) do
     case Map.fetch(@nav_flags, String.upcase(symbol)) do
       {:ok, value} -> to_string(value)
-      :error -> const_todo(symbol)
+      :error -> unresolved_name(symbol, env)
     end
   end
 
@@ -2061,15 +2067,15 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
   defp typed_arg(arg, :item, env) do
     case arg do
       {:str, s} -> resolve_or_const(&Resolver.item/1, s)
-      {:name, s} -> resolve_or_const(&Resolver.item/1, s)
+      {:name, s} -> resolve_or_name(&Resolver.item/1, s, env)
       other -> render(other, env)
     end
   end
 
-  defp typed_arg({:name, symbol}, :item_group, _env) do
+  defp typed_arg({:name, symbol}, :item_group, env) do
     case Resolver.item_group(symbol) do
       {:ok, key} -> inspect(key)
-      :error -> const_todo(symbol)
+      :error -> unresolved_name(symbol, env)
     end
   end
 
@@ -2086,17 +2092,17 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
     end
   end
 
-  defp typed_arg({:name, s}, :status, _env) do
+  defp typed_arg({:name, s}, :status, env) do
     case Resolver.status(s) do
       {:ok, atom} -> inspect(atom)
-      :error -> const_todo(s)
+      :error -> unresolved_name(s, env)
     end
   end
 
-  defp typed_arg({:name, s}, :emote, _env) do
+  defp typed_arg({:name, s}, :emote, env) do
     case Resolver.emote(s) do
       {:ok, atom} -> inspect(atom)
-      :error -> const_todo(s)
+      :error -> unresolved_name(s, env)
     end
   end
 
@@ -2112,47 +2118,47 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
     end
   end
 
-  defp typed_arg({:name, s}, :quest_mode, _env) do
+  defp typed_arg({:name, s}, :quest_mode, env) do
     case Resolver.quest_mode(s) do
       {:ok, atom} -> inspect(atom)
-      :error -> const_todo(s)
+      :error -> unresolved_name(s, env)
     end
   end
 
-  defp typed_arg({:name, s}, :bound, _env) do
+  defp typed_arg({:name, s}, :bound, env) do
     case Resolver.bound(s) do
       {:ok, value} -> to_string(value)
-      :error -> const_todo(s)
+      :error -> unresolved_name(s, env)
     end
   end
 
-  defp typed_arg({:name, s}, :equip_slot, _env) do
+  defp typed_arg({:name, s}, :equip_slot, env) do
     case Resolver.equip_slot(s) do
       {:ok, idx} -> to_string(idx)
-      :error -> const_todo(s)
+      :error -> unresolved_name(s, env)
     end
   end
 
-  defp typed_arg({:name, s}, :look, _env) do
+  defp typed_arg({:name, s}, :look, env) do
     case Resolver.look(s) do
       {:ok, id} -> to_string(id)
-      :error -> const_todo(s)
+      :error -> unresolved_name(s, env)
     end
   end
 
-  defp typed_arg({:name, s}, :cell_type, _env) do
+  defp typed_arg({:name, s}, :cell_type, env) do
     case Resolver.cell_type(s) do
       {:ok, atom} -> ":" <> Atom.to_string(atom)
-      :error -> const_todo(s)
+      :error -> unresolved_name(s, env)
     end
   end
 
   # A `Job_*` constant handed to a job-taking op stays the job atom; every
   # other job expression (a variable, an arithmetic result) renders as usual.
-  defp typed_arg({:name, "Job_" <> _ = symbol}, :job, _env) do
+  defp typed_arg({:name, "Job_" <> _ = symbol}, :job, env) do
     case Resolver.constant(symbol) do
       {:ok, atom} -> atom
-      :error -> const_todo(symbol)
+      :error -> unresolved_name(symbol, env)
     end
   end
 
@@ -2165,6 +2171,21 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
       {:ok, value} -> to_string(value)
       :error -> const_todo(symbol)
     end
+  end
+
+  defp resolve_or_name(resolver, symbol, env) do
+    case resolver.(symbol) do
+      {:ok, value} -> to_string(value)
+      :error -> unresolved_name(symbol, env)
+    end
+  end
+
+  # The reference parses a name that is none of its constants as a character
+  # variable; a reference constant Aesir cannot resolve stays a raising stub.
+  defp unresolved_name(symbol, env) do
+    if MapSet.member?(env.constants, String.downcase(symbol)),
+      do: const_todo(symbol),
+      else: read_var({:name, symbol}, name_default(symbol), env)
   end
 
   defp skill_arg(symbol) do
@@ -3297,14 +3318,14 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
   defp render_numeric({:name, "Job_" <> _} = expr, env), do: render_job_id(expr, env)
   defp render_numeric(expr, env), do: render(expr, env)
 
-  defp render_job_id({:name, "Job_" <> _ = symbol}, _env) do
+  defp render_job_id({:name, "Job_" <> _ = symbol}, env) do
     case Resolver.constant(symbol) do
       {:ok, atom} ->
         flag(:rathena)
         "Rathena.job_id(#{atom})"
 
       :error ->
-        const_todo(symbol)
+        unresolved_name(symbol, env)
     end
   end
 
