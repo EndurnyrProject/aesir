@@ -193,8 +193,21 @@ defmodule Aesir.ZoneServer.Content.Npc.Quests.QuestsAyothaya.Shaman do
 
     case choice do
       1 -> offer_advice(ctx, items)
-      _ -> ctx
+      _ -> not_afraid(ctx)
     end
+  end
+
+  defp not_afraid(ctx) do
+    ctx
+    |> mes("[Boonthom]")
+    |> mes("Hmmm...")
+    |> mes("Not afraid")
+    |> mes("of it, are you?")
+    |> next()
+    |> mes("[Boonthom]")
+    |> mes("............")
+    |> mes("............")
+    |> close()
   end
 
   defp offer_advice(ctx, items) do

@@ -90,7 +90,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.M11.Acolyte.Ascetic do
               |> next()
               |> mes("[Father Rubalkabara]")
               |> mes("Farewell.")
-              |> close()
+              |> close2()
               |> savepoint("prt_fild03", 361, 255)
               |> set_char_var(:job_acolyte_q, 6)
 

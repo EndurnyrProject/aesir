@@ -359,7 +359,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.TrainingInstructor
       |> mes("[Training Instructor]")
       |> mes("The training grounds have been revised.")
       |> mes("I will send you to Izlude.")
-      |> close()
+      |> close2()
       |> set_local(:i, 7117)
       |> loop_1()
 

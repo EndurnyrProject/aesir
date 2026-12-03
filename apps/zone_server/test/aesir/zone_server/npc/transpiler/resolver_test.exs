@@ -27,6 +27,21 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.ResolverTest do
       assert Resolver.constant("ET_DICE6") == {:ok, "63"}
       assert Resolver.constant("ET_NOT_AN_EMOTION") == :error
     end
+
+    test "EF_*, IT_* and EQI_* are their integer ids and build constants are the default build's" do
+      assert Resolver.constant("EF_CHANGECOLD") == {:ok, "174"}
+      assert Resolver.constant("EF_CHANGEWIND") == {:ok, "175"}
+      assert Resolver.constant("EF_CHANGEEARTH") == {:ok, "177"}
+      assert Resolver.constant("EF_NOT_AN_EFFECT") == :error
+      assert Resolver.constant("IT_ARMOR") == {:ok, "4"}
+      assert Resolver.constant("IT_WEAPON") == {:ok, "5"}
+      assert Resolver.constant("IT_CASH") == {:ok, "18"}
+      assert Resolver.constant("EQI_HEAD_TOP") == {:ok, "6"}
+      assert Resolver.constant("PACKETVER") == {:ok, "20211103"}
+      assert Resolver.constant("VIP_SCRIPT") == {:ok, "0"}
+      assert Resolver.constant("MAX_STORAGE") == {:ok, "600"}
+      assert Resolver.constant("MIN_STORAGE") == {:ok, "600"}
+    end
   end
 
   describe "refine cost constants" do

@@ -90,7 +90,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ArcherTeacher do
             |> mes("[Marlbron]")
             |> mes("You were never trained by me.")
             |> mes("Then, I have no interest in you.")
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})
@@ -107,7 +107,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ArcherTeacher do
               |> next()
               |> mes("[Marlbron]")
               |> mes("Either way, there is nothing I can teach you.")
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -123,7 +123,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ArcherTeacher do
               |> next()
               |> mes("[Marlbron]")
               |> mes("Because of my teachings, you have grown very fast!")
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -164,7 +164,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ArcherTeacher do
                           |> mes(
                             "If you are bored, walk around and punch a monster in the face and see what happens."
                           )
-                          |> close()
+                          |> close2()
                           |> cutin("", 255)
 
                         throw({:script_end, ctx})
@@ -195,7 +195,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ArcherTeacher do
                         |> mes("[Marlbron]")
                         |> mes("Why are you still here? Are you not going to become an Archer?")
                         |> mes("Are you going to pursue a different job?")
-                        |> close()
+                        |> close2()
                         |> cutin("", 255)
 
                       throw({:script_end, ctx})
@@ -206,7 +206,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ArcherTeacher do
                         |> mes("[Marlbron]")
                         |> mes("Well? How is it being an Archer?")
                         |> mes("The student has surpassed the teacher, as the saying goes.")
-                        |> close()
+                        |> close2()
                         |> cutin("", 255)
 
                       throw({:script_end, ctx})
@@ -222,7 +222,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ArcherTeacher do
                     |> mes("[Marlbron]")
                     |> mes("You don't seem to be fully registered at the Academy yet.")
                     |> mes("Hurry and complete your registration.")
-                    |> close()
+                    |> close2()
                     |> cutin("", 255)
 
                   throw({:script_end, ctx})
@@ -237,7 +237,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ArcherTeacher do
                     |> mes(
                       "You are too in a hurry. Rush to go to the 1st floor for application, and come back to me."
                     )
-                    |> close()
+                    |> close2()
                     |> cutin("", 255)
 
                   throw({:script_end, ctx})
@@ -254,7 +254,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ArcherTeacher do
               |> next()
               |> mes("[Marlbron]")
               |> mes("Don't snoop around and get out of here!!")
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -375,7 +375,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ArcherTeacher do
               "<NAVI>^4D4DFF[Battle Trainer Subino]^000000<INFO>iz_ac01,59,83,</INFO></NAVI>"
             )
             |> mes("You may visit him.")
-            |> close()
+            |> close2()
 
           ctx =
             if isbegin_quest(ctx, 14158) != 2 do
@@ -475,7 +475,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ArcherTeacher do
                   |> next()
                   |> mes("[Marlbron]")
                   |> mes("Now then, I wish you success in becoming an Archer. Until next time!")
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
                   |> set_char_var(:nov_3_archer, 1)
                   |> setquest(14142)
@@ -491,7 +491,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ArcherTeacher do
               |> cutin("gnor.bmp", 2)
               |> mes("[Marlbron]")
               |> mes("Yes, come back and see me after reconsideration.")
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -508,7 +508,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ArcherTeacher do
                 "Visit <NAVI>^4D4DFF[Battle Trainer Subino]^000000<INFO>iz_ac01,59,83,</INFO></NAVI>"
               )
               |> mes("at Armory on the 1st floor.")
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -520,7 +520,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ArcherTeacher do
             |> cutin("gnor.bmp", 2)
             |> mes("[Marlbron]")
             |> mes("Really? Then, don't be lazy but get some training.")
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})

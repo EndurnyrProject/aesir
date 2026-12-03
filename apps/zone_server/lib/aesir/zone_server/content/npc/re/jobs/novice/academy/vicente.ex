@@ -81,7 +81,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
           |> mes("Mayssel will give you the details about it.")
           |> mes("But, you must be a student of Criatura Academy.")
           |> cutin("sc_vicente01.bmp", 2)
-          |> close()
+          |> close2()
           |> cutin("", 255)
 
         throw({:script_end, ctx})
@@ -192,7 +192,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
                 |> mes("Important thing is not theory like what we are talking about.")
                 |> mes("Actual fighting!! Actual fighting is key!!")
                 |> setquest(7481)
-                |> close()
+                |> close2()
                 |> cutin("", 255)
 
               throw({:script_end, ctx})
@@ -220,7 +220,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
                 |> mes("Do you agree?")
                 |> setquest(7481)
                 |> give_item(569, 30)
-                |> close()
+                |> close2()
                 |> cutin("", 255)
 
               throw({:script_end, ctx})
@@ -277,7 +277,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
                   |> mes(".. Hng..")
                   |> setquest(7486)
                   |> completequest(7486)
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -298,7 +298,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
                   |> mes("Haha.. To me, Master is good enough, doing the same thing to me.")
                   |> setquest(7486)
                   |> completequest(7486)
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -310,7 +310,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
                 |> mes("Keung....")
                 |> mes("I am losing my excitement.")
                 |> cutin("sc_vicente04.bmp", 2)
-                |> close()
+                |> close2()
                 |> cutin("", 255)
 
               throw({:script_end, ctx})
@@ -324,7 +324,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
               |> mes("If you wish to continue along the path of the Thief, speak to Mayssel.")
               |> mes("Her information should be helpful.")
               |> cutin("sc_vicente01.bmp", 2)
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -410,7 +410,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
                         )
                         |> setquest(7484)
                         |> completequest(7484)
-                        |> close()
+                        |> close2()
                         |> cutin("", 255)
 
                       throw({:script_end, ctx})
@@ -430,7 +430,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
                               |> mes("[Vicente]")
                               |> mes("Anyway, you seem to be skilled enough to continue.")
                               |> mes("Go speak to Mayssel.")
-                              |> close()
+                              |> close2()
                               |> cutin("", 255)
 
                             throw({:script_end, ctx})
@@ -511,7 +511,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
                               )
                               |> setquest(7484)
                               |> completequest(7484)
-                              |> close()
+                              |> close2()
                               |> cutin("", 255)
 
                             throw({:script_end, ctx})
@@ -562,7 +562,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
                   |> setquest(7484)
                   |> npcskill(34, 10, 60, 60)
                   |> percent_heal(hp: 0, sp: 100)
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -585,7 +585,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
                       |> mes(
                         "If you haven't finished Mr. Verkhasel's assignment, keep going with it."
                       )
-                      |> close()
+                      |> close2()
                       |> cutin("", 255)
 
                     throw({:script_end, ctx})
@@ -610,7 +610,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
                         |> donpcevent("#nbacStone03::OnReset")
                         |> npcskill(34, 10, 60, 60)
                         |> percent_heal(hp: 0, sp: 100)
-                        |> close()
+                        |> close2()
                         |> cutin("", 255)
 
                       throw({:script_end, ctx})
@@ -622,7 +622,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
                         |> mes("This is not your aptitude.")
                         |> mes("I see. This mission is now cancelled.")
                         |> erasequest(7484)
-                        |> close()
+                        |> close2()
                         |> cutin("", 255)
 
                       throw({:script_end, ctx})
@@ -685,7 +685,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
                 |> mes("[Vicente]")
                 |> mes("Perhaps, I won't forget you...")
                 |> mes("Haha...")
-                |> close()
+                |> close2()
                 |> cutin("", 255)
 
               throw({:script_end, ctx})
@@ -706,7 +706,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
           |> next()
           |> mes("[Vicente]")
           |> mes("Though only novices can register...")
-          |> close()
+          |> close2()
           |> cutin("", 255)
 
         throw({:script_end, ctx})
@@ -744,7 +744,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
             |> next()
             |> cutin("", 255)
             |> mes("The atmosphere became very tense.")
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})
@@ -759,7 +759,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente do
             |> mes("[Vicente]")
             |> mes("So, in other words, I am handling the Novices wanting to be thieves.")
             |> mes("Haha...")
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})

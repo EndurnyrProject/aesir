@@ -187,7 +187,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.AcademyStudent do
           |> mes("[Lumin]")
           |> mes("Ah... see it's growing back.")
 
-        ctx |> enablenpc(Rathena.concat("Cultivated Red Plant#", strnpcinfo(ctx, 2))) |> close()
+        ctx |> enablenpc(Rathena.concat("Cultivated Red Plant#", strnpcinfo(ctx, 2))) |> close2()
       else
         ctx =
           if Rathena.job_id(class(ctx)) == Rathena.job_id(:novice) do
@@ -198,7 +198,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.AcademyStudent do
                 |> mes("I guess you should go back to the Therapist.")
                 |> mes("He's probably waiting for you..")
                 |> cutin("nov_lumin01.bmp", 2)
-                |> close()
+                |> close2()
               else
                 ctx =
                   ctx

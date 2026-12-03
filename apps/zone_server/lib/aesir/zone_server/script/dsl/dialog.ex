@@ -79,11 +79,34 @@ defmodule Aesir.ZoneServer.Script.Dsl.Dialog do
   def select(%Ctx{game_state: nil} = ctx, _options), do: Ctx.halt(ctx, :no_player)
 
   def select(%Ctx{} = ctx, options) do
+    {ctx, visible} = show_menu(ctx, options)
+    pick(ctx, visible, await(ctx, :choice))
+  end
+
+  @doc """
+  Shows a menu like `select/2`, but a cancel/ESC does not end the interaction:
+  the script goes on with `255`, also stored in the temporary `menu` variable.
+  """
+  @spec prompt(Ctx.t(), [String.t()]) :: {Ctx.t(), pos_integer()}
+  def prompt(%Ctx{game_state: nil} = ctx, _options), do: Ctx.halt(ctx, :no_player)
+
+  def prompt(%Ctx{} = ctx, options) do
+    {ctx, visible} = show_menu(ctx, options)
+
+    case await(ctx, :prompt) do
+      :cancel -> {Variables.set_temp_var(%{ctx | page: []}, :menu, 255), 255}
+      choice -> pick(ctx, visible, choice)
+    end
+  end
+
+  defp show_menu(ctx, options) do
     visible = options |> Enum.with_index(1) |> Enum.reject(fn {label, _} -> label == "" end)
     ctx = pause(ctx)
     flush(ctx, :MENU, Enum.map(visible, &elem(&1, 0)))
-    choice = await(ctx, :choice)
+    {ctx, visible}
+  end
 
+  defp pick(ctx, visible, choice) do
     if is_integer(choice) and choice > 0 and choice <= length(visible) do
       {_label, logical} = Enum.at(visible, choice - 1)
       ctx = Variables.set_temp_var(%{ctx | page: []}, :menu, logical)
@@ -201,23 +224,32 @@ defmodule Aesir.ZoneServer.Script.Dsl.Dialog do
   # The single shared blocking receive for every suspending dialog primitive.
   #
   # Blocks until an NpcInteract for this NPC carrying the expected response arm
-  # arrives, returning the arm's value. A message for a different npc_id, or
+  # arrives, returning the arm's value (`:prompt` takes a `:choice`, or a cancel
+  # as `:cancel`). A message for a different npc_id, or
   # carrying an unexpected response arm, is dropped and the wait continues.
   # Three paths end the wait by exiting the interaction process (which, via the
   # session's monitor, clears the lock): a `cancel`/ESC for this NPC at any
-  # suspension point (design §Part 2 "cancel/ESC … clear the lock" — promptly,
+  # suspension point but a `prompt` menu (design §Part 2 "cancel/ESC … clear the lock" — promptly,
   # not only on menus), the session dying — observed through the monitor the
   # interaction holds in `ctx.session_ref` — and the idle deadline for an
   # abandoned window. (Sphinx Mask's "No deal" is an explicit menu option, a
   # `:choice`, not an ESC, so uniform exit-on-cancel does not lose any flow.)
   # Cancel and idle timeout clear any displayed cutin first (rAthena
   # `pc_close_npc`), since the script's own `cutin "", 255` never runs.
-  @spec await(Ctx.t(), :continue | :choice | :number | :input | :progress | :close) ::
-          boolean() | integer() | String.t()
+  @spec await(Ctx.t(), :continue | :choice | :prompt | :number | :input | :progress | :close) ::
+          boolean() | integer() | String.t() | :cancel
   defp await(%Ctx{npc_gid: gid, session_ref: session_ref} = ctx, expected) do
     receive do
       {:npc_interact, %NpcInteract{npc_id: ^gid, response: {^expected, value}}} ->
         value
+
+      {:npc_interact, %NpcInteract{npc_id: ^gid, response: {:choice, value}}}
+      when expected == :prompt ->
+        value
+
+      {:npc_interact, %NpcInteract{npc_id: ^gid, response: {:cancel, _}}}
+      when expected == :prompt ->
+        :cancel
 
       {:npc_interact, %NpcInteract{npc_id: ^gid, response: {:cancel, _}}} ->
         abandon(ctx)

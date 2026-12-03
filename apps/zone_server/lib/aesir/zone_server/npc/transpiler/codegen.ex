@@ -1077,7 +1077,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
 
   defp emit_stmt({:cmd, select, args}, env) when select in ["select", "prompt"] do
     {pre, args} = hoist_all(args, env)
-    {pre ++ ["{ctx, _} = select(ctx, #{options(args, env)})"], :cont}
+    {pre ++ ["{ctx, _} = #{select}(ctx, #{options(args, env)})"], :cont}
   end
 
   defp emit_stmt({:cmd, "input", [target]}, env) do
@@ -2805,7 +2805,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
   defp hoist_walk({:call, select, args}, env, pre) when select in ["select", "prompt"] do
     {args, pre} = hoist_list(args, env, pre)
     tmp = tmp_var()
-    {{:temp, tmp}, ["{ctx, #{tmp}} = select(ctx, #{options(args, env)})" | pre]}
+    {{:temp, tmp}, ["{ctx, #{tmp}} = #{select}(ctx, #{options(args, env)})" | pre]}
   end
 
   # Same resolution order as the statement form: a CommandMap-mapped read

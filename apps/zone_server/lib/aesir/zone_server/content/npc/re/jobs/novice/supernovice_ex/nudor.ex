@@ -71,7 +71,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.SupernoviceEx.Nudor do
               |> mes("- crying -")
               |> mes("I hate Nodor --- !")
               |> mes("I hate you too --- !")
-              |> close()
+              |> close2()
               |> warp("airplane", 70, 93)
 
             throw({:script_end, ctx})

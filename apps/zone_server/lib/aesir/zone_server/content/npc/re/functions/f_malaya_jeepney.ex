@@ -145,7 +145,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Functions.FMalayaJeepney do
           ctx
 
         _ ->
-          throw({:script_end, ctx})
+          ctx
       end
 
     ctx = ctx |> mes("[Jeepney Driver]") |> mes("Have a nice trip.") |> close()

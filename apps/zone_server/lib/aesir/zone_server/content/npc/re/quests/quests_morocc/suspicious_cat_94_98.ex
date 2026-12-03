@@ -44,7 +44,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Quests.QuestsMorocc.SuspiciousCat9498 
           ctx
           |> mes("[Suspicious Cat]")
           |> mes("Right right... let's go back.")
-          |> close()
+          |> close2()
           |> warp("moc_prydb1", 100, 57)
 
         throw({:script_end, ctx})

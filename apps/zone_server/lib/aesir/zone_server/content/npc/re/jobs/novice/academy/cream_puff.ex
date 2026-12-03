@@ -81,7 +81,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.CreamPuff do
           |> emotion(:ohno)
           |> mes("[Cream Puff]")
           |> mes("Class aptitude test is nonsense for those who already have a job.")
-          |> close()
+          |> close2()
           |> cutin("", 255)
 
         throw({:script_end, ctx})
@@ -105,7 +105,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.CreamPuff do
           |> next()
           |> mes("[Cream Puff]")
           |> mes("I wanted you to take the Class aptitude test for fun...")
-          |> close()
+          |> close2()
           |> cutin("", 255)
 
         throw({:script_end, ctx})
@@ -846,7 +846,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.CreamPuff do
                                         ctx =
                                           ctx
                                           |> mes("An error occurred.")
-                                          |> close()
+                                          |> close2()
                                           |> cutin("", 255)
 
                                         throw({:script_end, ctx})
@@ -910,7 +910,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.CreamPuff do
           ctx
           |> mes("[Cream Puff]")
           |> mes("Ok, you know what you want I guess.")
-          |> close()
+          |> close2()
           |> cutin("", 255)
 
         throw({:script_end, ctx})
@@ -928,7 +928,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.CreamPuff do
           ". I will send you to where you can talk to that job professional."
         )
       )
-      |> close()
+      |> close2()
 
     v34 = get_local(ctx, :who_job, 0)
 
@@ -1009,7 +1009,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.CreamPuff do
                 |> emotion(:hng)
                 |> mes("[Cream Puff]")
                 |> mes("All right. Good bye.")
-                |> close()
+                |> close2()
                 |> cutin("", 255)
 
               throw({:script_end, ctx})

@@ -392,7 +392,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Guides.GuidesEinbroch.EinbrochGuide do
             ctx
             |> mes("[Einbroch Guide]")
             |> mes("Have a safe journey!")
-            |> close()
+            |> close2()
             |> cutin("ein_soldier", 255)
 
           throw({:script_end, ctx})

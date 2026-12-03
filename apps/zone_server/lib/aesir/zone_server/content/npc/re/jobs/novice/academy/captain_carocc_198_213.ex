@@ -602,7 +602,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.CaptainCarocc19821
                             |> mes("[Carocc]")
                             |> mes("Let us travel with the wing in our hair.")
                             |> pay_zeny(2800)
-                            |> close()
+                            |> close2()
                             |> warp("cmd_fild07", 92, 129)
 
                           throw({:script_end, ctx})
@@ -675,7 +675,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.CaptainCarocc19821
                       |> mes("[Carocc]")
                       |> mes("Let us travel with the wind in our hair.")
                       |> pay_zeny(2800)
-                      |> close()
+                      |> close2()
                       |> cutin("", 255)
                       |> warp("cmd_fild07", 92, 129)
 
@@ -698,7 +698,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.CaptainCarocc19821
         ctx
       end
 
-    ctx |> close() |> cutin("", 255)
+    ctx |> close2() |> cutin("", 255)
   catch
     :throw, {:script_end, ctx} -> ctx
   end

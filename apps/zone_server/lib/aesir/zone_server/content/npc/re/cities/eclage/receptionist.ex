@@ -78,7 +78,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Cities.Eclage.Receptionist do
               ctx
               |> mes("[Receptionist]")
               |> mes("Make yourself at home~")
-              |> close()
+              |> close2()
               |> delitem(6081, 1)
               |> percent_heal(hp: 100, sp: 100)
               |> warp("ecl_in02", 167, 49)
@@ -105,7 +105,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Cities.Eclage.Receptionist do
               ctx
               |> mes("[Receptionist]")
               |> mes("Make yourself at home~")
-              |> close()
+              |> close2()
               |> pay_zeny(5000)
               |> percent_heal(hp: 100, sp: 100)
               |> warp("ecl_in02", 167, 49)

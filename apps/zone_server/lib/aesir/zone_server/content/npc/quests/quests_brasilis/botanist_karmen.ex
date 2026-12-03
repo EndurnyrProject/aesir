@@ -5,7 +5,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Quests.QuestsBrasilis.BotanistKarmen do
   ## Behavior
 
   - Introduces the Water Lily quest and directs adventurers to Marta.
-  - Completes the quest and awards experience based on VIP status and game mode.
+  - Completes the quest and awards experience based on game mode.
 
   ## Credits
 
@@ -124,13 +124,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Quests.QuestsBrasilis.BotanistKarmen do
       |> set_char_var(:brazil_regia, 10)
       |> completequest(2207)
 
-    ctx =
-      if Rathena.truthy?(get_char_var(ctx, :VIP_SCRIPT, 0)) and
-           Rathena.truthy?(vip_status(ctx, 1)) do
-        getexp(ctx, 75_000, if(Rathena.truthy?(checkre(ctx, 0)), do: 15_000, else: 0))
-      else
-        getexp(ctx, 50_000, if(Rathena.truthy?(checkre(ctx, 0)), do: 10_000, else: 0))
-      end
+    ctx = getexp(ctx, 50_000, if(Rathena.truthy?(checkre(ctx, 0)), do: 10_000, else: 0))
 
     close(ctx)
   end

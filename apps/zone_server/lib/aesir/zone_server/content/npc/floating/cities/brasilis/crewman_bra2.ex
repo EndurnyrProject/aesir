@@ -4,7 +4,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Floating.Cities.Brasilis.CrewmanBra2 do
 
   ## Behavior
 
-  - Quotes the round trip at 10,000 zeny, or 1,000 zeny for an active VIP.
+  - Quotes the round trip at 10,000 zeny.
   - Charges the fare and warps the player to Brasilis, or ends the
     conversation without charging when they cannot pay.
 
@@ -46,10 +46,6 @@ defmodule Aesir.ZoneServer.Content.Npc.Floating.Cities.Brasilis.CrewmanBra2 do
       }
     ]
 
-  alias Aesir.ZoneServer.Script.Rathena
-
-  @vip_status_active 1
-
   @impl true
   def on_talk(ctx) do
     {ctx, answer} =
@@ -74,17 +70,9 @@ defmodule Aesir.ZoneServer.Content.Npc.Floating.Cities.Brasilis.CrewmanBra2 do
   end
 
   defp quote_fare(ctx) do
-    if Rathena.truthy?(get_char_var(ctx, :VIP_SCRIPT, 0)) do
-      fare = if Rathena.truthy?(vip_status(ctx, @vip_status_active)), do: 1000, else: 10_000
-
-      ctx
-      |> set_local(:cost, fare)
-      |> mes("It's just 10,000 zeny for a round trip, and 1,000 for VIP! So do you want to go?")
-    else
-      ctx
-      |> set_local(:cost, 10_000)
-      |> mes("It's just 10,000 zeny for a round trip! So do you want to go?")
-    end
+    ctx
+    |> set_local(:cost, 10_000)
+    |> mes("It's just 10,000 zeny for a round trip! So do you want to go?")
   end
 
   defp sail_to_brasilis(ctx) do

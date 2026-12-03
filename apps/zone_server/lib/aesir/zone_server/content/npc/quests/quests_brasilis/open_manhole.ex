@@ -37,8 +37,6 @@ defmodule Aesir.ZoneServer.Content.Npc.Quests.QuestsBrasilis.OpenManhole do
       }
     ]
 
-  alias Aesir.ZoneServer.Script.Rathena
-
   @impl true
   def on_talk(ctx) do
     if get_char_var(ctx, :brazil_ghost, 0) == 7 do
@@ -77,14 +75,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Quests.QuestsBrasilis.OpenManhole do
         |> mes("Thank you friend.")
         |> set_char_var(:brazil_ghost, 8)
         |> completequest(60_355)
-
-      ctx =
-        if Rathena.truthy?(get_char_var(ctx, :VIP_SCRIPT, 0)) and
-             Rathena.truthy?(vip_status(ctx, 1)) do
-          getexp(ctx, 135_000, 0)
-        else
-          getexp(ctx, 90_000, 0)
-        end
+        |> getexp(90_000, 0)
 
       ctx |> disablenpc("Ghost#bra_end") |> close()
     else

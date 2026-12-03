@@ -195,7 +195,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.AdeptAdventurer do
             ctx
             |> mes("[Adept Adventurer]")
             |> mes("All right, come this way.")
-            |> close()
+            |> close2()
             |> warp("new_1-3", 95, 171)
 
           throw({:script_end, ctx})

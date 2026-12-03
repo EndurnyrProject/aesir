@@ -15,10 +15,12 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Resolver do
   """
 
   alias Aesir.ZoneServer.Announcement.Flags
+  alias Aesir.ZoneServer.Mmo.EffectId
   alias Aesir.ZoneServer.Mmo.Emotion
   alias Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Resolver, as: ItemResolver
   alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
   alias Aesir.ZoneServer.Script.Rathena
+  alias Aesir.ZoneServer.Unit.Storage
 
   @doc """
   Resolves a bare constant to an Elixir literal source string: booleans to
@@ -84,6 +86,13 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Resolver do
   # The server's compile-time base level cap, the same in both modes.
   def constant("MAX_LEVEL"), do: {:ok, "275"}
 
+  # Build constants at the reference's default build: the VIP system is off, so
+  # `VIP_SCRIPT` is 0 and the base storage size equals the maximum.
+  def constant("PACKETVER"), do: {:ok, "20211103"}
+  def constant("VIP_SCRIPT"), do: {:ok, "0"}
+  def constant("MAX_STORAGE"), do: {:ok, Integer.to_string(Storage.capacity())}
+  def constant("MIN_STORAGE"), do: {:ok, Integer.to_string(Storage.capacity())}
+
   # `convertpcinfo` value selectors.
   def constant("CPC_NAME"), do: {:ok, "0"}
   def constant("CPC_CHAR"), do: {:ok, "1"}
@@ -105,12 +114,47 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Resolver do
         {:ok, Integer.to_string(value)}
 
       :error ->
-        case weapon_subtype_constant(symbol) do
+        case integer_constant(symbol) do
           {:ok, value} -> {:ok, Integer.to_string(value)}
           :error -> constant_fallback(symbol)
         end
     end
   end
+
+  # rAthena `enum item_types` ids, the `getiteminfo(.., ITEMINFO_TYPE)` value.
+  @item_types %{
+    "IT_HEALING" => 0,
+    "IT_USABLE" => 2,
+    "IT_ETC" => 3,
+    "IT_ARMOR" => 4,
+    "IT_WEAPON" => 5,
+    "IT_CARD" => 6,
+    "IT_PETEGG" => 7,
+    "IT_PETARMOR" => 8,
+    "IT_AMMO" => 10,
+    "IT_DELAYCONSUME" => 11,
+    "IT_SHADOWGEAR" => 12,
+    "IT_CASH" => 18
+  }
+
+  defp integer_constant(symbol) do
+    with :error <- weapon_subtype_constant(symbol),
+         :error <- Map.fetch(@item_types, symbol),
+         :error <- equip_slot(symbol) do
+      effect_constant(symbol)
+    end
+  end
+
+  # An `EF_*` constant in value position (`setarray .@fx[0], EF_CHANGECOLD, ...`)
+  # is its integer effect id, as the reference stores it.
+  defp effect_constant("EF_" <> _ = symbol) do
+    case ItemResolver.resolve_effect(symbol) do
+      {:ok, atom} -> {:ok, EffectId.id(atom)}
+      {:error, _} -> :error
+    end
+  end
+
+  defp effect_constant(_symbol), do: :error
 
   # `EAJ_*`/`EAJL_*` job-system constants, delegated to `JobMapid`.
   defp job_mapid_constant(symbol), do: JobMapid.constant(symbol)

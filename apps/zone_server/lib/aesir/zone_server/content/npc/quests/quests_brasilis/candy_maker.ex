@@ -183,16 +183,9 @@ defmodule Aesir.ZoneServer.Content.Npc.Quests.QuestsBrasilis.CandyMaker do
       |> give_item(12_414, 1)
 
     ctx =
-      if Rathena.truthy?(checkre(ctx, 0)) do
-        if Rathena.truthy?(get_char_var(ctx, :VIP_SCRIPT, 0)) and
-             Rathena.truthy?(vip_status(ctx, 1)) do
-          getexp(ctx, 105_000, 15_000)
-        else
-          getexp(ctx, 70_000, 10_000)
-        end
-      else
-        ctx
-      end
+      if Rathena.truthy?(checkre(ctx, 0)),
+        do: getexp(ctx, 70_000, 10_000),
+        else: ctx
 
     close(ctx)
   end

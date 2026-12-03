@@ -352,7 +352,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.TrainerMainz do
                   |> next()
                   |> mes("[Mainz]")
                   |> mes("Should I just take it for myself then?")
-                  |> close()
+                  |> close2()
                   |> emotion(:ohno)
 
                 throw({:script_end, ctx})
@@ -448,7 +448,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.TrainerMainz do
               |> mes("[Mainz]")
               |> mes("Don't decline it! Being ready to learn so speak to me again.")
               |> setquest(15000)
-              |> close()
+              |> close2()
               |> emotion(:sorry)
 
             throw({:script_end, ctx})
@@ -680,7 +680,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.TrainerMainz do
             |> mes("[Mainz]")
             |> mes("Haaaaa...")
             |> mes("What should I do with this lunchbox?")
-            |> close()
+            |> close2()
             |> emotion(:ohno)
 
           throw({:script_end, ctx})

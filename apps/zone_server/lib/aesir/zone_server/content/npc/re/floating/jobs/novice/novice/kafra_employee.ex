@@ -63,8 +63,6 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Floating.Jobs.Novice.Novice.KafraEmplo
       }
     ]
 
-  alias Aesir.ZoneServer.Script.Rathena
-
   @impl true
   def on_talk(ctx) do
     ctx =
@@ -346,65 +344,12 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Floating.Jobs.Novice.Novice.KafraEmplo
             |> next()
 
           ctx =
-            if get_char_var(ctx, :MIN_STORAGE, 0) != get_char_var(ctx, :MAX_STORAGE, 0) do
-              ctx = mes(ctx, "[Kafra Employee]")
-
-              ctx =
-                ctx
-                |> mes(
-                  Rathena.concat(
-                    Rathena.concat(
-                      Rathena.concat(
-                        Rathena.concat(
-                          "There are a maximum of ",
-                          get_char_var(ctx, :MIN_STORAGE, 0)
-                        ),
-                        " Inventory Slots in Kafra Storage, meaning you can have up to "
-                      ),
-                      get_char_var(ctx, :MIN_STORAGE, 0)
-                    ),
-                    " different kinds of items in Storage."
-                  )
-                )
-                |> next()
-                |> mes("[Kafra Employee]")
-
-              ctx
-              |> mes(
-                Rathena.concat(
-                  Rathena.concat(
-                    "If you have a Premium Subscription, the maximum Inventory Slots in Kafra Storage is ",
-                    get_char_var(ctx, :MAX_STORAGE, 0)
-                  ),
-                  "!"
-                )
-              )
-              |> mes(
-                "Remember though, that in the case of Equipment, each item takes up one Inventory Slot."
-              )
-              |> mes("The maximum number of items that can be placed in Kafra Storage is 30,000.")
-              |> next()
-            else
-              ctx = mes(ctx, "[Kafra Employee]")
-
-              ctx
-              |> mes(
-                Rathena.concat(
-                  Rathena.concat(
-                    Rathena.concat(
-                      Rathena.concat(
-                        "There are a maximum of ",
-                        get_char_var(ctx, :MAX_STORAGE, 0)
-                      ),
-                      " Inventory Slots in Kafra Storage, meaning you can have up to "
-                    ),
-                    get_char_var(ctx, :MAX_STORAGE, 0)
-                  ),
-                  " different kinds of items in Storage."
-                )
-              )
-              |> next()
-            end
+            ctx
+            |> mes("[Kafra Employee]")
+            |> mes(
+              "There are a maximum of 600 Inventory Slots in Kafra Storage, meaning you can have up to 600 different kinds of items in Storage."
+            )
+            |> next()
 
           ctx
           |> mes("[Kafra Employee]")

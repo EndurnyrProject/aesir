@@ -98,11 +98,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Quests.Skills.RogueSkills.Killer do
       |> mes("backward, it will be pale red.")
       |> next()
 
-    auras = {
-      get_char_var(ctx, :EF_CHANGECOLD, 0),
-      get_char_var(ctx, :EF_CHANGEWIND, 0),
-      get_char_var(ctx, :EF_CHANGEEARTH, 0)
-    }
+    auras = {:changecold, :changewind, :changeearth}
 
     1..10
     |> Enum.reduce(ctx, fn _, ctx -> predict_move(ctx, auras) end)

@@ -458,7 +458,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Guides.GuidesAlberta.Guide do
             ctx
             |> mes("[Alberta Guide]")
             |> mes("Enjoy your stay.")
-            |> close()
+            |> close2()
             |> cutin("prt_soldier", 255)
 
           throw({:script_end, ctx})

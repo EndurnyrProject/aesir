@@ -419,7 +419,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Dacquoise do
                       :think,
                       getnpcid(ctx, Rathena.concat("Mille Feuille#", strnpcinfo(ctx, 2)))
                     )
-                    |> close()
+                    |> close2()
 
                   ctx =
                     if isbegin_quest(ctx, 14154) == 1 do
@@ -490,7 +490,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Dacquoise do
                       :throb,
                       getnpcid(ctx, Rathena.concat("Mille Feuille#", strnpcinfo(ctx, 2)))
                     )
-                    |> close()
+                    |> close2()
                     |> delitem(705, 1)
                     |> delitem(511, 1)
                     |> delitem(507, 1)
@@ -535,7 +535,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Dacquoise do
                       :throb,
                       getnpcid(ctx, Rathena.concat("Mille Feuille#", strnpcinfo(ctx, 2)))
                     )
-                    |> close()
+                    |> close2()
                     |> delitem(512, 1)
                     |> delitem(515, 2)
                     |> give_item(11552, 1)
@@ -581,7 +581,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Dacquoise do
                       :throb,
                       getnpcid(ctx, Rathena.concat("Mille Feuille#", strnpcinfo(ctx, 2)))
                     )
-                    |> close()
+                    |> close2()
                     |> delitem(909, 1)
                     |> delitem(914, 1)
                     |> delitem(949, 1)
@@ -626,7 +626,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Dacquoise do
                       :throb,
                       getnpcid(ctx, Rathena.concat("Mille Feuille#", strnpcinfo(ctx, 2)))
                     )
-                    |> close()
+                    |> close2()
                     |> delitem(512, 1)
                     |> delitem(705, 1)
                     |> give_item(11554, 1)
@@ -770,7 +770,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Dacquoise do
                 |> cutin("", 255)
                 |> mes("[Mille Feuille]")
                 |> mes("We can cook once you bring all the ingredients.")
-                |> close()
+                |> close2()
                 |> set_char_var(:new_cook, 2)
                 |> setquest(14154)
 
@@ -803,7 +803,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Dacquoise do
                 |> cutin("", 255)
                 |> mes("[Mille Feuille]")
                 |> mes("If you bring all the ingredients we can cook.")
-                |> close()
+                |> close2()
                 |> set_char_var(:new_cook, 2)
                 |> setquest(14155)
 
@@ -838,7 +838,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Dacquoise do
                 |> cutin("", 255)
                 |> mes("[Dacquoise]")
                 |> mes("When you bring all the ingredients I'll make them for you.")
-                |> close()
+                |> close2()
                 |> set_char_var(:new_cook, 2)
                 |> setquest(14156)
 
@@ -871,7 +871,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Dacquoise do
                 |> cutin("", 255)
                 |> mes("[Mille Feuille]")
                 |> mes("When you bring all the ingredients I'll make them for you.")
-                |> close()
+                |> close2()
                 |> set_char_var(:new_cook, 2)
                 |> setquest(14157)
 

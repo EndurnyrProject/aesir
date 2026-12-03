@@ -80,7 +80,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.M11.Acolyte.Ascetic41355 do
               |> next()
               |> mes("[Mother Mathilda]")
               |> mes("Please return to the Prontera Sanctuary and speak to the Priest in charge.")
-              |> close()
+              |> close2()
               |> savepoint("moc_fild07", 35, 355)
               |> set_char_var(:job_acolyte_q, 7)
 

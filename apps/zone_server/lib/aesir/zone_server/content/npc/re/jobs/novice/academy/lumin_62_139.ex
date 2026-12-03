@@ -116,7 +116,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lumin62139 do
             |> mes(".... Eh...")
             |> mes("Coward!")
             |> cutin("nov_lumin02.bmp", 2)
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})
@@ -129,7 +129,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lumin62139 do
               "Now, ^4d4dffspeak to me once you finish hunting 4 porings in 30 seconds.^000000"
             )
             |> setquest(7487)
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})
@@ -144,7 +144,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lumin62139 do
           |> next()
           |> mes("[Lumin]")
           |> mes(".. Why do Porings turn their back?")
-          |> close()
+          |> close2()
           |> cutin("", 255)
 
         throw({:script_end, ctx})
@@ -163,7 +163,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lumin62139 do
             |> mes("If you don't like do it... no way.")
             |> mes("As I am generous, I disregard the bet this time.")
             |> erasequest(7487)
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})
@@ -174,7 +174,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lumin62139 do
             |> mes("You may be too busy in^4d4dff hunting 4 porings in 30 seconds.^000000")
             |> mes("Hey, time passes now...")
             |> cutin("nov_lumin01.bmp", 2)
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})
@@ -198,7 +198,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lumin62139 do
               |> give_item(511, 2)
               |> give_item(569, 22)
               |> give_item(622, 1)
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -226,7 +226,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lumin62139 do
               |> mes("You spent time with me.")
               |> mes("Get it free. I stole them from Porings.")
               |> cutin("nov_lumin05.bmp", 2)
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -242,7 +242,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lumin62139 do
               |> next()
               |> mes("[Lumin]")
               |> mes("... It may be in trouble if it dies upfront...")
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -276,7 +276,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lumin62139 do
                 "Forget what you saw today, as I have to introduce to the way of Thief Guild as many people as possible."
               )
               |> cutin("thf_lumin05.bmp", 2)
-              |> close()
+              |> close2()
               |> specialeffect2(:sphere)
               |> specialeffect2(:sphere)
 

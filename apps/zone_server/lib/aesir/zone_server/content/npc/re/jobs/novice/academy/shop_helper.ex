@@ -496,7 +496,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ShopHelper do
           throw({:script_end, ctx})
 
         _ ->
-          throw({:script_end, ctx})
+          ctx
       end
 
     loop_2(ctx)

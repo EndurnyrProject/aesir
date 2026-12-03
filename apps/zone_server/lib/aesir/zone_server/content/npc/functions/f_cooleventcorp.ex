@@ -6,8 +6,8 @@ defmodule Aesir.ZoneServer.Content.Npc.Functions.FCooleventcorp do
 
   The menu comes from the NPC, which decides whether save, storage, teleport, pushcart and the
   storage password service are offered. Saving stores the respawn point the NPC passes in, storage
-  costs 40 zeny once the Basic Skill requirement is met, teleport costs 2200 zeny (4400 without an
-  active VIP status) to the NPC's destination, and the pushcart is free with a ticket or 800 zeny.
+  costs 40 zeny once the Basic Skill requirement is met, teleport costs 2200 zeny to the NPC's
+  destination, and the pushcart is free with a ticket or 800 zeny.
   The password service hands over to `F_SetKafCode`, and the last option is a feedback message.
 
   ## Credits
@@ -34,7 +34,6 @@ defmodule Aesir.ZoneServer.Content.Npc.Functions.FCooleventcorp do
   @storage_fee 40
   @cart_fee 800
   @warp_fee 2200
-  @warp_fee_no_vip 4400
   @warp_ticket 7060
   @cart_ticket 7061
   @pushcart_skill 39
@@ -143,7 +142,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Functions.FCooleventcorp do
   defp teleport(ctx, args) do
     ctx = ctx |> mes("Please choose") |> mes("your destination.") |> next()
 
-    cost = if no_vip_surcharge?(ctx), do: @warp_fee_no_vip, else: @warp_fee
+    cost = @warp_fee
     destination = Enum.at(args, 5, 0)
 
     {ctx, choice} = select(ctx, String.split("#{destination} -> #{cost} z:Cancel", ":"))
@@ -267,10 +266,6 @@ defmodule Aesir.ZoneServer.Content.Npc.Functions.FCooleventcorp do
 
   defp feedback(ctx) do
     Enum.reduce(@feedback, mes(ctx, @staff), &mes(&2, &1)) |> close()
-  end
-
-  defp no_vip_surcharge?(ctx) do
-    Rathena.truthy?(get_char_var(ctx, :VIP_SCRIPT, 0)) and not Rathena.truthy?(vip_status(ctx, 1))
   end
 
   defp brk(ctx), do: throw({:brk_1, ctx})

@@ -232,7 +232,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.InstructorArgos do
         |> next()
         |> mes("[Instructor Argos]")
         |> mes("Start!")
-        |> close()
+        |> close2()
         |> setquest(15001)
 
       throw({:script_end, ctx})
@@ -247,7 +247,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.InstructorArgos do
           |> mes("[Instructor Argos]")
           |> mes("Hold breath for 20 seconds again!")
           |> mes("Then talk to me.")
-          |> close()
+          |> close2()
           |> erasequest(15001)
           |> setquest(15001)
 

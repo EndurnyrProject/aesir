@@ -129,7 +129,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                 |> mes("[Mayssel]")
                 |> mes("If you want it....")
                 |> cutin("gc_mayssel05.bmp", 1)
-                |> close()
+                |> close2()
                 |> cutin("", 255)
 
               throw({:script_end, ctx})
@@ -211,7 +211,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
             |> mes("Anyway, these two gentlemen will help you.")
             |> mes("^4d4dffCome back to me after speaking to Verkhasel and Vicente.^000000")
             |> setquest(7480)
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})
@@ -279,7 +279,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                   |> give_item(2820, 1)
                 end
 
-              ctx = ctx |> close() |> cutin("", 255)
+              ctx = ctx |> close2() |> cutin("", 255)
               throw({:script_end, ctx})
             else
               {ctx, v2} =
@@ -310,7 +310,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                   |> erasequest(7480)
                 end
 
-              ctx = ctx |> close() |> cutin("", 255)
+              ctx = ctx |> close2() |> cutin("", 255)
               throw({:script_end, ctx})
             end
           else
@@ -376,7 +376,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                   |> give_item(2820, 1)
                 end
 
-              ctx = ctx |> close() |> cutin("", 255)
+              ctx = ctx |> close2() |> cutin("", 255)
               throw({:script_end, ctx})
             else
               if isbegin_quest(ctx, 7483) == 1 do
@@ -415,7 +415,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                     |> getexp(800, 50)
                     |> give_item(569, 30)
                     |> give_item(12325, 20)
-                    |> close()
+                    |> close2()
                     |> cutin("", 255)
 
                   throw({:script_end, ctx})
@@ -442,7 +442,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                       |> mes("[Mayssel]")
                       |> mes("I will compensate for you when your mission is complete.")
                       |> mes("Come back to me after listening to Verkhasel and Vicente.")
-                      |> close()
+                      |> close2()
                       |> cutin("", 255)
 
                     throw({:script_end, ctx})
@@ -463,7 +463,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                           |> mes("[Mayssel]")
                           |> mes("Fortunately...")
                           |> mes("Good to see you have patience.")
-                          |> close()
+                          |> close2()
                           |> cutin("", 255)
 
                         throw({:script_end, ctx})
@@ -490,7 +490,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                       |> erasequest(7483)
                       |> erasequest(7484)
                       |> erasequest(7485)
-                      |> close()
+                      |> close2()
                       |> cutin("", 255)
 
                     throw({:script_end, ctx})
@@ -540,7 +540,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                             |> mes(
                               "Yes, after a sufficient survey of other jobs, you may make a decision."
                             )
-                            |> close()
+                            |> close2()
                             |> cutin("", 255)
 
                           throw({:script_end, ctx})
@@ -554,7 +554,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                         |> mes(
                           "^4d4dffFind the Pyramid^000000 in the ^4d4dffNorthwest^000000 of Morocc."
                         )
-                        |> close()
+                        |> close2()
                         |> cutin("", 255)
                         |> warp("morocc", 30, 290)
 
@@ -572,7 +572,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                         |> mes("[Mayssel]")
                         |> mes("^4d4dffThe 1st job condition condition is job level 10.^000000")
                         |> mes("You need more experience so fight more and level up first.")
-                        |> close()
+                        |> close2()
                         |> cutin("", 255)
 
                       throw({:script_end, ctx})
@@ -610,7 +610,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                       |> mes(
                         "Hope you find the right stats that are suitable to your fighting style."
                       )
-                      |> close()
+                      |> close2()
                       |> cutin("", 255)
 
                     throw({:script_end, ctx})
@@ -628,7 +628,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                       |> mes("Like other job guilds, there is a limit learned through theory.")
                       |> mes("I would like to recommend you to experience battle first-hand.")
                       |> cutin("gc_mayssel01.bmp", 1)
-                      |> close()
+                      |> close2()
                       |> cutin("", 255)
 
                     throw({:script_end, ctx})
@@ -641,7 +641,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                       |> mes("Like other job guilds, there is a limit learned through theory.")
                       |> mes("I would like to recommend you to experience battle first-hand.")
                       |> cutin("gc_mayssel01.bmp", 1)
-                      |> close()
+                      |> close2()
                       |> cutin("", 255)
 
                     throw({:script_end, ctx})
@@ -716,7 +716,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                   |> mes(
                     "Hope you find the right stats that are suitable to your fighting style."
                   )
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -733,7 +733,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                     "After you register as a student, you can take lessons and gain more experience."
                   )
                   |> cutin("gc_mayssel01.bmp", 1)
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -746,7 +746,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                     "After you register as a student, you can take lessons and gain more experience."
                   )
                   |> cutin("gc_mayssel01.bmp", 1)
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -770,7 +770,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                     "It would be better to think of whether becoming  a Log or an Assassin now."
                   )
                   |> cutin("gc_mayssel02.bmp", 1)
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -826,7 +826,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                         |> mes(
                           "Hope you find the right stats that are suitable to your fighting style."
                         )
-                        |> close()
+                        |> close2()
                         |> cutin("", 255)
 
                       throw({:script_end, ctx})
@@ -846,7 +846,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
                           "After you register as a student, you can take lessons and gain more experience."
                         )
                         |> cutin("gc_mayssel01.bmp", 1)
-                        |> close()
+                        |> close2()
                         |> cutin("", 255)
 
                       throw({:script_end, ctx})
@@ -938,7 +938,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
             |> mes("[Mayssel]")
             |> mes("It is good you have enough knowledge.")
             |> mes("Supplementary the field experiences will make you perfect.")
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})
@@ -1007,7 +1007,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
             |> mes("It is good you have enough knowledge.")
             |> mes("Supplementary the field experiences will make you perfect.")
             |> cutin("gc_mayssel05.bmp", 1)
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})
@@ -1075,7 +1075,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayss
             |> mes("[Mayssel]")
             |> mes("It is good you have enough knwledge.")
             |> mes("Supplementary the field experiences will make you perfect.")
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})

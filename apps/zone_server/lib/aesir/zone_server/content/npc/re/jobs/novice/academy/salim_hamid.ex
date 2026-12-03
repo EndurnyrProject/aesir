@@ -94,7 +94,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
           |> mes(
             "Looking at you, you seem like you need some help. How about going to another place?"
           )
-          |> close()
+          |> close2()
           |> cutin("", 255)
 
         throw({:script_end, ctx})
@@ -117,7 +117,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
           |> mes(
             "If you want to look around this area without physical prohibiton, you would better register first at the info desk at the Academy entrance."
           )
-          |> close()
+          |> close2()
           |> cutin("", 255)
 
         throw({:script_end, ctx})
@@ -151,7 +151,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
               |> mes(
                 "Well, there is no way. Our Criatura Academy put the priority to the adventurer's choice."
               )
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -177,7 +177,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
             ctx
             |> mes("[Salim Hamid]")
             |> mes("Yes, I understand. When you are ready, let me see you again.")
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})
@@ -186,7 +186,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
             ctx
             |> mes("[Salim Hamid]")
             |> mes("Good~ Please go to the Forge and find me.")
-            |> close()
+            |> close2()
             |> setquest(12307)
             |> warp("pay_fild03", 388, 68)
 
@@ -237,7 +237,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
           )
           |> setquest(12302)
           |> completequest(12302)
-          |> close()
+          |> close2()
           |> cutin("", 255)
 
         throw({:script_end, ctx})
@@ -265,7 +265,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
               |> mes(
                 "Oh~ though it is a bit hard, it is worth learning. Sadly, there's no other way."
               )
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -287,7 +287,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
               |> cutin("aca_salim03.bmp", 2)
               |> mes("[Salim Hamid]")
               |> mes("Resistance from the beginning? This isn't the way to start training.")
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -329,7 +329,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
             "Of course, that money won't be taken. It is only A test to see your basic mindset to being a Merchant. Good luck."
           )
           |> setquest(12303)
-          |> close()
+          |> close2()
           |> cutin("", 255)
 
         throw({:script_end, ctx})
@@ -361,7 +361,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
                 )
                 |> give_item(2823, 1)
                 |> completequest(12303)
-                |> close()
+                |> close2()
                 |> cutin("", 255)
 
               throw({:script_end, ctx})
@@ -379,7 +379,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
                   ctx
                   |> mes("[Salim Hamid]")
                   |> mes("Will you? 100 zeny isn't hard to get pal.")
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -389,7 +389,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
                   |> mes("[Salim Hamid]")
                   |> mes("Yes, come back to me when you change your mind.")
                   |> erasequest(12303)
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -417,7 +417,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
             "This might be better for you to learn from the steward working on the field next door. Go to him for the Merchant theory course, then return to me."
           )
           |> setquest(12304)
-          |> close()
+          |> close2()
           |> cutin("", 255)
 
         throw({:script_end, ctx})
@@ -431,7 +431,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
               |> mes(
                 "Haven't you gone to him for the class? Go to the steward next to me and return after completing the Merchant skill theory."
               )
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -487,7 +487,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
                   "."
                 )
               )
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -502,7 +502,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
             "Is that so? OK, now how about learning the major effects of Merchant's stats? If you are ready, speak to me."
           )
           |> setquest(12305)
-          |> close()
+          |> close2()
           |> cutin("", 255)
 
         throw({:script_end, ctx})
@@ -537,7 +537,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
               |> mes("Then, it is the end of this class.")
               |> mes("If you have more questions about Merchants, please make other visits.")
               |> completequest(12305)
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -589,7 +589,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
               ctx
               |> mes("[Salim Hamid]")
               |> mes("OK. Then you challenge it next time.")
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -602,7 +602,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
           |> mes("[Salim Hamid]")
           |> mes("Good~ I will see you later.")
           |> setquest(12306)
-          |> close()
+          |> close2()
           |> cutin("", 255)
 
         throw({:script_end, ctx})
@@ -629,7 +629,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
                   ctx
                   |> mes("[Salim Hamid]")
                   |> mes("OK. You come back after rechecking them in detail.")
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -658,7 +658,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
                   |> mes("[Salim Hamid]")
                   |> mes("Now the Merchant training at the Academy is finished.")
                   |> completequest(12306)
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -669,7 +669,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
                   |> cutin("aca_salim03", 2)
                   |> mes("[Salim Hamid]")
                   |> mes("Did you correctly check them?")
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -710,7 +710,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid do
         " will be serviced when you reach job level 10. Good luck."
       )
     )
-    |> close()
+    |> close2()
     |> cutin("", 255)
   catch
     :throw, {:script_end, ctx} -> ctx

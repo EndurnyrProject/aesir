@@ -482,7 +482,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.AcademyReceptionis
           throw({:script_end, ctx})
 
         _ ->
-          throw({:script_end, ctx})
+          ctx
       end
 
     loop_1(ctx)

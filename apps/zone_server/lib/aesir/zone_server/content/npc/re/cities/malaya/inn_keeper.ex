@@ -89,7 +89,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Cities.Malaya.InnKeeper do
           ctx
           |> mes("[Inn Keeper]")
           |> mes("Hope you enjoy your stay.")
-          |> close()
+          |> close2()
           |> pay_zeny(5000)
           |> percent_heal(hp: 100, sp: 100)
           |> warp("ma_in01", 43, 98)

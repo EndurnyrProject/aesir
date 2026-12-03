@@ -75,7 +75,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.NinjaGuide do
             ctx
             |> mes("[Ninja Guide]")
             |> mes("I do not wish to speak to you. Leave now...")
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})
@@ -89,7 +89,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.NinjaGuide do
                   "If you want to be trained as a Ninja, just visit Hono O, who is at the room next to where you upgraded."
                 )
                 |> setquest(4268)
-                |> close()
+                |> close2()
                 |> cutin("", 255)
 
               throw({:script_end, ctx})
@@ -101,7 +101,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.NinjaGuide do
                   |> mes(
                     "If you want to be trained as a Ninja, just visit Hono O, who is at the room next to where you upgraded."
                   )
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -111,7 +111,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.NinjaGuide do
                   |> mes("[Ko Ori]")
                   |> mes("How was it?")
                   |> mes("Although he is very blunt, he does care very deeply about newcomers.")
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -126,7 +126,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.NinjaGuide do
               |> mes("[Ninja Guide]")
               |> mes("I am not interested in the people who are already on their path.")
               |> mes("Take your leave now...")
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -140,7 +140,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.NinjaGuide do
               |> mes("[Ninja Guide]")
               |> mes("A child cannot accept the life of the Ninja.")
               |> mes("It is not easy to qualify for such a life, so do not feel sorry...")
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -157,7 +157,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.NinjaGuide do
               |> mes(
                 "Everything has to follow the correct procedures and being clumsy is no excuse."
               )
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -198,7 +198,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.NinjaGuide do
                   |> mes(
                     "you need to come back after reaching the novice's job level 9. Then, I will accept you."
                   )
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -221,7 +221,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.NinjaGuide do
                       ctx
                       |> mes("[Ninja Guide]")
                       |> mes("Well thought actions can often bring good results.")
-                      |> close()
+                      |> close2()
                       |> cutin("", 255)
 
                     throw({:script_end, ctx})
@@ -264,7 +264,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.NinjaGuide do
                   end
 
                 ctx =
-                  ctx |> mes("[Ninja Guide]") |> mes("............") |> close() |> cutin("", 255)
+                  ctx |> mes("[Ninja Guide]") |> mes("............") |> close2() |> cutin("", 255)
 
                 throw({:script_end, ctx})
               end
@@ -277,7 +277,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.NinjaGuide do
                 |> next()
                 |> mes("[Ninja Guide]")
                 |> mes("I have no words to say, if you don't have any business with me.")
-                |> close()
+                |> close2()
                 |> cutin("", 255)
 
               throw({:script_end, ctx})
@@ -419,7 +419,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.NinjaGuide do
             |> mes("[Ninja Guide]")
             |> mes("Do you understand everything I told you?")
             |> mes("That's all... You don't have any questions?")
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})

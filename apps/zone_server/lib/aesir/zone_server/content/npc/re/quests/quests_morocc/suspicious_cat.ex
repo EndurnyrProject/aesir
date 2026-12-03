@@ -133,7 +133,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Quests.QuestsMorocc.SuspiciousCat do
             "Bah, what's up with this old money... you don't have anything sparkly or shiny?!"
           )
           |> mes("Ahh, just follow me!")
-          |> close()
+          |> close2()
           |> warp("moc_prydn1", 93, 96)
 
         throw({:script_end, ctx})

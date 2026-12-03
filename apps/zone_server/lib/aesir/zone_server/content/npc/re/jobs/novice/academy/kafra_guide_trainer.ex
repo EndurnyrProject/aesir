@@ -188,7 +188,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.KafraGuideTrainer 
           |> mes("If you go to the first floor,")
           |> mes("there'll be someone")
           |> mes("to take your registration.")
-          |> close()
+          |> close2()
           |> cutin("", 255)
 
         throw({:script_end, ctx})
@@ -312,7 +312,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.KafraGuideTrainer 
                           |> mes("[Kafra Guide Trainer]")
                           |> mes("I'll open the storage~.")
                           |> mes("Thanks for using~!")
-                          |> close()
+                          |> close2()
                           |> cutin("", 255)
                           |> openstorage()
 
@@ -504,7 +504,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.KafraGuideTrainer 
                 "Our Kafra service is doing our best to give you the best satisfaction that you deserve as a customer."
               )
               |> mes("Thanks for using us.")
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})

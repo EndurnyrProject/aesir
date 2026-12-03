@@ -5,8 +5,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Functions.FKafset do
   ## Behavior
 
   Clears the previous menu arrays, then fills them from the table for the NPC's map: destination
-  names, their prices, and up to four viewpoints. Characters on a server that scripts `VIP_SCRIPT`
-  pay double unless their VIP status is active. The menu labels combine destination and price,
+  names, their prices, and up to four viewpoints. The menu labels combine destination and price,
   with `Cancel` appended last.
 
   ## Credits
@@ -109,32 +108,11 @@ defmodule Aesir.ZoneServer.Content.Npc.Functions.FKafset do
     destinations = get_temp_var(ctx, @warp_destinations, [])
 
     ctx =
-      if vip_surcharge?(ctx),
-        do: double_prices(ctx, length(destinations)),
-        else: ctx
-
-    ctx =
       destinations
       |> build_menu(ctx, get_temp_var(ctx, @warp_prices, []))
       |> then(&set_temp_var(&1, @warp_menu, append_cancel(&1, length(destinations))))
 
     {ctx, nil}
-  end
-
-  defp vip_surcharge?(ctx) do
-    Rathena.truthy?(get_char_var(ctx, :VIP_SCRIPT, 0)) and not Rathena.truthy?(vip_status(ctx, 1))
-  end
-
-  defp double_prices(ctx, count) do
-    Enum.reduce(0..(count - 1)//1, ctx, fn index, ctx ->
-      prices = get_temp_var(ctx, @warp_prices, [])
-
-      set_temp_var(
-        ctx,
-        @warp_prices,
-        Rathena.put_at(prices, index, Enum.at(prices, index, 0) * 2, 0)
-      )
-    end)
   end
 
   defp build_menu(destinations, ctx, prices) do

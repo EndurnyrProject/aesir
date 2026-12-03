@@ -83,7 +83,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Cities.Malaya.OptamaraCrew do
           |> mes("Great!")
           |> mes("Heading for Port Malaya!!")
           |> pay_zeny(10000)
-          |> close()
+          |> close2()
           |> warp("malaya", 271, 55)
 
         throw({:script_end, ctx})

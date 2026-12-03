@@ -130,7 +130,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lumin do
           |> mes("[Captain Carocc]")
           |> mes("Oh boy.")
           |> mes("What a cute reaction.")
-          |> close()
+          |> close2()
           |> cutin("", 255)
 
         throw({:script_end, ctx})
@@ -169,7 +169,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lumin do
     |> mes("[Captain Carocc]")
     |> mes("From now on I'll be sailing the ship around the island.")
     |> mes("Let's go, shall we?")
-    |> close()
+    |> close2()
     |> cutin("", 255)
   catch
     :throw, {:script_end, ctx} -> ctx

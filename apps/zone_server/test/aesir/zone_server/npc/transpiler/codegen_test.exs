@@ -252,6 +252,22 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.CodegenTest do
     refute src =~ "Unreachable"
   end
 
+  test "a switch on a prompt runs prompt/2 and goes on even with every option covered" do
+    src =
+      gen!("""
+      switch (prompt("A:B")) {
+      case 1: close;
+      case 2: close;
+      }
+      mes "Cancelled";
+      close;
+      """)
+
+    assert src =~ "= prompt(ctx, [\"A\", \"B\"])"
+    assert src =~ ~r/\n\s+_ ->\n\s+ctx\n/
+    assert src =~ "Cancelled"
+  end
+
   test "a switch on a plain value falls through when no case matches" do
     src =
       gen!("""

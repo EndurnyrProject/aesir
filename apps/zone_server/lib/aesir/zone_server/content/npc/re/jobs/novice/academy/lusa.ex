@@ -86,7 +86,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
               |> mes(
                 "Oh! I am sorry but in order to take the class, y'all have to register first. Ya come back here after registration at that there counter on the 1st floor, ya hear?"
               )
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -123,221 +123,224 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
 
         {ctx, v1} = select(ctx, String.split(get_local(ctx, :"menu$", ""), ":"))
 
-        case v1 do
-          1 ->
-            ctx =
-              ctx
-              |> emotion(:throb)
-              |> mes("[Lusa]")
-              |> mes(
-                "You're so cute! A ^ff0000Gunslinger^000000 who has true grit wield his weapons bringing justice in these wild times."
-              )
-              |> next()
-              |> mes("[Lusa]")
-
-            ctx =
-              if sex(ctx) == 1 do
-                mes(
-                  ctx,
-                  "Ya, know you remind me of my little brother, that varmint couldn't shoot the broadside of a barn.. at least not until I taught him."
-                )
-              else
-                mes(
-                  ctx,
-                  "Ya, know you remind me of my little sister, that scamp couldn't shoot the broadside of barn.. At least not until I taught her."
-                )
-              end
-
-            ctx =
-              ctx
-              |> next()
-              |> mes("[Lusa]")
-              |> mes(
-                "Now y'all need to understand, guns aren't some little thing that you just swing at an animal, you don't wiggle those there fingers and shock them to death."
-              )
-              |> next()
-              |> mes("[Lusa]")
-              |> mes(
-                "No! You shoot things, which means ya need to aim straight. This takes a lot of ^ff0000dexterity^000000 on the part of the gunslinger."
-              )
-              |> next()
-              |> mes("[Lusa]")
-              |> mes(
-                "Now before ya go running off shooting dem guns in the air, all high fallootin and dancing around. Ya need to understand that this isn't an easy job!"
-              )
-              |> next()
-              |> mes("[Lusa]")
-              |> mes(
-                "Bullets cost zeny so you need to be sure that everything you shoot is worth the price! We attack at range so that nasty cur with the pig sticker doesn't rustle your jimmies!"
-              )
-              |> next()
-              |> mes("[Lusa]")
-              |> mes("Y'all understand?")
-              |> next()
-              |> loop_3()
-              |> mes("[Lusa]")
-              |> mes("Y'all can come back now if you gets any more questions.")
-              |> close()
-              |> cutin("", 255)
-
-            throw({:script_end, ctx})
-
-          2 ->
-            {ctx, v3} =
-              ctx
-              |> mes("[Lusa]")
-              |> mes(
-                "They tell me Criatura Academy is for the novices not yet decided what job to take."
-              )
-              |> next()
-              |> mes("[Lusa]")
-              |> mes("They hired me, gun and all, to show you how to be a gunslinger!")
-              |> next()
-              |> mes("[Lusa]")
-              |> mes("Would you like me to show you how?")
-              |> next()
-              |> select(["Yes mam!", "No, thanks."])
-
-            ctx =
-              if v3 == 2 do
-                ctx =
-                  ctx
-                  |> mes("[Lusa]")
-                  |> mes("Hrmm, you didn't look like you had the grit any how.")
-                  |> close()
-                  |> cutin("", 255)
-
-                throw({:script_end, ctx})
-              else
+        ctx =
+          case v1 do
+            1 ->
+              ctx =
                 ctx
-              end
-
-            ctx = mes(ctx, "[Lusa]")
-
-            ctx =
-              if Rathena.truthy?(isequippedcnt(ctx, [2941])) or
-                   Rathena.truthy?(count_item(ctx, 2941)) do
-                mes(ctx, "Hey! What kind of con is this?! You already had a manual!")
-              else
-                ctx
-                |> give_item(2941, 1)
+                |> emotion(:throb)
+                |> mes("[Lusa]")
                 |> mes(
-                  "Here take this manual, I ain't too good at that there book learnin' but I can answer your questions."
+                  "You're so cute! A ^ff0000Gunslinger^000000 who has true grit wield his weapons bringing justice in these wild times."
                 )
-              end
+                |> next()
+                |> mes("[Lusa]")
 
-            ctx =
-              ctx
-              |> next()
-              |> mes("[Lusa]")
-              |> mes(
-                "If you need the battle training, visit <NAVI>[Subino]<INFO>iz_ac01,59,83</INFO></NAVI>."
-              )
-              |> close()
-              |> cutin("", 255)
-
-            throw({:script_end, ctx})
-
-          3 ->
-            ctx =
-              if upper(ctx) == 2 do
-                ctx =
-                  ctx
-                  |> emotion(:sexy)
-                  |> mes("[Lusa]")
-                  |> mes("Oh, sorry! Children cannot become Gunslingers!")
-                  |> next()
-                  |> mes("[Lusa]")
-                  |> mes("Perhaps you should talk to your parents about other professions.")
-                  |> close()
-                  |> cutin("", 255)
-
-                throw({:script_end, ctx})
-              else
-                ctx
-              end
-
-            ctx =
-              ctx
-              |> mes("[Lusa]")
-              |> mes("Are you going to learn to shoot as a gunslinger?")
-              |> next()
-
-            ctx =
-              if job_level(ctx) < 10 do
-                ctx =
-                  ctx
-                  |> mes("[Lusa]")
-                  |> mes("Wooo doggy! You aren't ready for the big city yet!")
-                  |> next()
-                  |> mes("[Lusa]")
-                  |> mes(
-                    "Get to ^ff0000Job Level: ^0000ff10^000000 and come back here and I will help ya!"
+              ctx =
+                if sex(ctx) == 1 do
+                  mes(
+                    ctx,
+                    "Ya, know you remind me of my little brother, that varmint couldn't shoot the broadside of a barn.. at least not until I taught him."
                   )
-                  |> close()
-                  |> cutin("", 255)
+                else
+                  mes(
+                    ctx,
+                    "Ya, know you remind me of my little sister, that scamp couldn't shoot the broadside of barn.. At least not until I taught her."
+                  )
+                end
 
-                throw({:script_end, ctx})
-              else
+              ctx =
+                ctx
+                |> next()
+                |> mes("[Lusa]")
+                |> mes(
+                  "Now y'all need to understand, guns aren't some little thing that you just swing at an animal, you don't wiggle those there fingers and shock them to death."
+                )
+                |> next()
+                |> mes("[Lusa]")
+                |> mes(
+                  "No! You shoot things, which means ya need to aim straight. This takes a lot of ^ff0000dexterity^000000 on the part of the gunslinger."
+                )
+                |> next()
+                |> mes("[Lusa]")
+                |> mes(
+                  "Now before ya go running off shooting dem guns in the air, all high fallootin and dancing around. Ya need to understand that this isn't an easy job!"
+                )
+                |> next()
+                |> mes("[Lusa]")
+                |> mes(
+                  "Bullets cost zeny so you need to be sure that everything you shoot is worth the price! We attack at range so that nasty cur with the pig sticker doesn't rustle your jimmies!"
+                )
+                |> next()
+                |> mes("[Lusa]")
+                |> mes("Y'all understand?")
+                |> next()
+                |> loop_3()
+                |> mes("[Lusa]")
+                |> mes("Y'all can come back now if you gets any more questions.")
+                |> close2()
+                |> cutin("", 255)
+
+              throw({:script_end, ctx})
+
+            2 ->
+              {ctx, v3} =
                 ctx
                 |> mes("[Lusa]")
-                |> mes("Y'all ready to take the test to become a gunslinger?")
+                |> mes(
+                  "They tell me Criatura Academy is for the novices not yet decided what job to take."
+                )
                 |> next()
-              end
+                |> mes("[Lusa]")
+                |> mes("They hired me, gun and all, to show you how to be a gunslinger!")
+                |> next()
+                |> mes("[Lusa]")
+                |> mes("Would you like me to show you how?")
+                |> next()
+                |> select(["Yes mam!", "No, thanks."])
 
-            {ctx, v4} = select(ctx, ["Wait a moment.", "Send me."])
+              ctx =
+                if v3 == 2 do
+                  ctx =
+                    ctx
+                    |> mes("[Lusa]")
+                    |> mes("Hrmm, you didn't look like you had the grit any how.")
+                    |> close2()
+                    |> cutin("", 255)
 
-            ctx =
-              if v4 == 1 do
-                ctx =
+                  throw({:script_end, ctx})
+                else
                   ctx
-                  |> cutin("aca_gung_02.bmp", 2)
-                  |> mes("[Lusa]")
-                  |> mes("When ya are ready, come to me!")
-                  |> close()
-                  |> cutin("", 255)
+                end
 
-                throw({:script_end, ctx})
-              else
+              ctx = mes(ctx, "[Lusa]")
+
+              ctx =
+                if Rathena.truthy?(isequippedcnt(ctx, [2941])) or
+                     Rathena.truthy?(count_item(ctx, 2941)) do
+                  mes(ctx, "Hey! What kind of con is this?! You already had a manual!")
+                else
+                  ctx
+                  |> give_item(2941, 1)
+                  |> mes(
+                    "Here take this manual, I ain't too good at that there book learnin' but I can answer your questions."
+                  )
+                end
+
+              ctx =
                 ctx
-              end
+                |> next()
+                |> mes("[Lusa]")
+                |> mes(
+                  "If you need the battle training, visit <NAVI>[Subino]<INFO>iz_ac01,59,83</INFO></NAVI>."
+                )
+                |> close2()
+                |> cutin("", 255)
 
-            ctx =
+              throw({:script_end, ctx})
+
+            3 ->
+              ctx =
+                if upper(ctx) == 2 do
+                  ctx =
+                    ctx
+                    |> emotion(:sexy)
+                    |> mes("[Lusa]")
+                    |> mes("Oh, sorry! Children cannot become Gunslingers!")
+                    |> next()
+                    |> mes("[Lusa]")
+                    |> mes("Perhaps you should talk to your parents about other professions.")
+                    |> close2()
+                    |> cutin("", 255)
+
+                  throw({:script_end, ctx})
+                else
+                  ctx
+                end
+
+              ctx =
+                ctx
+                |> mes("[Lusa]")
+                |> mes("Are you going to learn to shoot as a gunslinger?")
+                |> next()
+
+              ctx =
+                if job_level(ctx) < 10 do
+                  ctx =
+                    ctx
+                    |> mes("[Lusa]")
+                    |> mes("Wooo doggy! You aren't ready for the big city yet!")
+                    |> next()
+                    |> mes("[Lusa]")
+                    |> mes(
+                      "Get to ^ff0000Job Level: ^0000ff10^000000 and come back here and I will help ya!"
+                    )
+                    |> close2()
+                    |> cutin("", 255)
+
+                  throw({:script_end, ctx})
+                else
+                  ctx
+                  |> mes("[Lusa]")
+                  |> mes("Y'all ready to take the test to become a gunslinger?")
+                  |> next()
+                end
+
+              {ctx, v4} = select(ctx, ["Wait a moment.", "Send me."])
+
+              ctx =
+                if v4 == 1 do
+                  ctx =
+                    ctx
+                    |> cutin("aca_gung_02.bmp", 2)
+                    |> mes("[Lusa]")
+                    |> mes("When ya are ready, come to me!")
+                    |> close2()
+                    |> cutin("", 255)
+
+                  throw({:script_end, ctx})
+                else
+                  ctx
+                end
+
+              ctx =
+                ctx
+                |> mes("[Lusa]")
+                |> mes(
+                  "Okay then, you should find a^ff0000 Mr. Master Miller^000000 and ask him about the test."
+                )
+                |> next()
+                |> mes("[Lusa]")
+                |> mes(
+                  "Remember, if you find yourself in a hole, the first thing to do is stop digging!"
+                )
+                |> close2()
+                |> warp("que_ng", 150, 167)
+
+              throw({:script_end, ctx})
+
+            4 ->
+              ctx =
+                ctx
+                |> mes("[Lusa]")
+                |> mes("Y'all need help with that book?")
+                |> loop_5()
+                |> mes("[Lusa]")
+                |> mes("If ya need more questions you can always come back ta me.")
+                |> close2()
+                |> cutin("", 255)
+
+              throw({:script_end, ctx})
+
+            5 ->
+              ctx = ctx |> close2() |> cutin("", 255)
+              throw({:script_end, ctx})
+
+            _ ->
               ctx
-              |> mes("[Lusa]")
-              |> mes(
-                "Okay then, you should find a^ff0000 Mr. Master Miller^000000 and ask him about the test."
-              )
-              |> next()
-              |> mes("[Lusa]")
-              |> mes(
-                "Remember, if you find yourself in a hole, the first thing to do is stop digging!"
-              )
-              |> close()
-              |> warp("que_ng", 150, 167)
+          end
 
-            throw({:script_end, ctx})
-
-          4 ->
-            ctx =
-              ctx
-              |> mes("[Lusa]")
-              |> mes("Y'all need help with that book?")
-              |> loop_5()
-              |> mes("[Lusa]")
-              |> mes("If ya need more questions you can always come back ta me.")
-              |> close()
-              |> cutin("", 255)
-
-            throw({:script_end, ctx})
-
-          5 ->
-            ctx = ctx |> close() |> cutin("", 255)
-            throw({:script_end, ctx})
-
-          _ ->
-            throw({:script_end, ctx})
-        end
+        ctx
       else
         ctx =
           if Rathena.job_id(class(ctx)) == Rathena.job_id(:gunslinger) do
@@ -364,7 +367,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
                       |> next()
                       |> mes("[Lusa]")
                       |> mes("Get over there ya scamp!")
-                      |> close()
+                      |> close2()
                       |> warp("que_ng", 150, 167)
 
                     throw({:script_end, ctx})
@@ -376,7 +379,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
                   ctx
                   |> mes("[Lusa]")
                   |> mes("Oh, I am glad to hear that you are so strong!")
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -408,7 +411,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
                           |> next()
                           |> mes("[Lusa]")
                           |> mes("Get over there ya scamp!")
-                          |> close()
+                          |> close2()
                           |> warp("que_ng", 150, 167)
 
                         throw({:script_end, ctx})
@@ -423,7 +426,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
                         "Oh, is that so? If you wish to go to Einbroch but not take the Airship, come speak to me."
                       )
                       |> mes("Because you're still training, I will send you there for free.")
-                      |> close()
+                      |> close2()
                       |> cutin("", 255)
 
                     throw({:script_end, ctx})
@@ -515,7 +518,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
                           |> mes(
                             "Well that's all! If a task proves to be too difficult you can cancel at any time, so please don't worry."
                           )
-                          |> close()
+                          |> close2()
                           |> cutin("", 255)
 
                         throw({:script_end, ctx})
@@ -559,7 +562,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
                                       |> mes(
                                         "You must've thought that the training would be pretty low because this is still the beginning."
                                       )
-                                      |> close()
+                                      |> close2()
                                       |> cutin("", 255)
 
                                     throw({:script_end, ctx})
@@ -574,7 +577,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
                                       |> mes(
                                         "You can choose any task you wish from the requests on my desk near the entrance."
                                       )
-                                      |> close()
+                                      |> close2()
                                       |> cutin("", 255)
 
                                     throw({:script_end, ctx})
@@ -597,13 +600,13 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
                                       |> mes(
                                         "This training is not mandatory if you do not want to do it."
                                       )
-                                      |> close()
+                                      |> close2()
                                       |> cutin("", 255)
 
                                     throw({:script_end, ctx})
 
                                   4 ->
-                                    ctx = ctx |> close() |> cutin("", 255)
+                                    ctx = ctx |> close2() |> cutin("", 255)
                                     throw({:script_end, ctx})
 
                                   _ ->
@@ -747,7 +750,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
                                       ctx
                                       |> mes("[Lusa]")
                                       |> mes("Okay, good luck continuing your training!")
-                                      |> close()
+                                      |> close2()
                                       |> cutin("", 255)
 
                                     throw({:script_end, ctx})
@@ -778,7 +781,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
                                       |> mes(
                                         "Huh? You do not have any assignments to cancel. Are you sure you have them?"
                                       )
-                                      |> close()
+                                      |> close2()
                                       |> cutin("", 255)
 
                                     throw({:script_end, ctx})
@@ -1006,7 +1009,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
                                   |> mes(
                                     "I have cancelled all the assignments you wished to cancel. If you have a hard time with any others, please come see me."
                                   )
-                                  |> close()
+                                  |> close2()
                                   |> cutin("", 255)
 
                                 throw({:script_end, ctx})
@@ -1063,7 +1066,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
                                         ctx
                                         |> mes("[Lusa]")
                                         |> mes("Take care!")
-                                        |> close()
+                                        |> close2()
                                         |> cutin("", 255)
 
                                       throw({:script_end, ctx})
@@ -1151,7 +1154,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
                                 |> set_char_var(:nov_3_guns, 9)
                                 |> mes("[Lusa]")
                                 |> mes("Your Gunslinger basic training is now over.")
-                                |> close()
+                                |> close2()
                                 |> cutin("", 255)
 
                               throw({:script_end, ctx})
@@ -1175,7 +1178,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
                                   |> mes(
                                     "Oh yeah! My brother said he hasn't seen you for a long time. Be sure to take some time to visit him."
                                   )
-                                  |> close()
+                                  |> close2()
                                   |> cutin("", 255)
 
                                 throw({:script_end, ctx})
@@ -1184,7 +1187,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
                                   ctx
                                   |> mes("[Lusa]")
                                   |> mes("Howdy! It's nice to see you again.")
-                                  |> close()
+                                  |> close2()
                                   |> cutin("", 255)
 
                                 throw({:script_end, ctx})
@@ -1220,7 +1223,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
                   |> cutin("aca_gung_02.bmp", 2)
                   |> mes("[Lusa]")
                   |> mes("Huh? Huh? Where are you going?")
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -1261,7 +1264,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
               |> next()
               |> mes("[Lusa]")
               |> mes("Take care!")
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -1504,7 +1507,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa do
             |> next()
             |> mes("[Lusa]")
             |> mes("Take care!")
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})

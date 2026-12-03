@@ -16,7 +16,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Functions.FNavi do
   defp run(ctx, args) do
     try do
       ctx =
-        if get_char_var(ctx, :PACKETVER, 0) < 20_111_010 do
+        if 20_211_103 < 20_111_010 do
           set_local(ctx, :disabled, 1)
         else
           ctx

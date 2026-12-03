@@ -78,7 +78,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Cities.Mora.Innkeeper do
               ctx
               |> mes("[Innkeeper]")
               |> mes("Make yourself at home.")
-              |> close()
+              |> close2()
               |> pay_zeny(5000)
               |> percent_heal(hp: 100, sp: 100)
               |> warp("mora", 32, 123)

@@ -68461,7 +68461,7 @@
   },
   "re/cities/dewata.txt|script|Alberta Sailor#dewata|dewata:229:49": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Cities.Dewata.AlbertaSailor",
-    "output_hash": "87646e25631bd0c7eb8e0f202343b266706673520bafd081725ca6cf7827c7c7",
+    "output_hash": "038f3636088abc0062cfef27c5aeb2e273e5a45001150f95aff347ea80462726",
     "output_path": "lib/aesir/zone_server/content/npc/re/cities/dewata/alberta_sailor.ex",
     "source_hash": "29908209029f9b54c92ec9a359609be016228a99fc71429d0772a1117731fd65",
     "spawns": [
@@ -68479,7 +68479,7 @@
   },
   "re/cities/dewata.txt|script|Dewata Sailor#alberta|alberta:212:202": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Cities.Dewata.DewataSailor",
-    "output_hash": "1d08937e47aae0ae0a0e8134f1bf02b8a25f3503277b0be461335914123fb3f2",
+    "output_hash": "114941cc522df32c7cd38b71a6220c06c8b1278ea4a30d22c49ef2b44231fc8f",
     "output_path": "lib/aesir/zone_server/content/npc/re/cities/dewata/dewata_sailor.ex",
     "source_hash": "ef8934055b8c862a8f9c1888f196ca8b082349848446390c1b356b2aa73c0a59",
     "spawns": [
@@ -70045,7 +70045,7 @@
   },
   "re/cities/eclage.txt|script|Receptionist#Laphine|ecl_in02:164:56": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Cities.Eclage.Receptionist",
-    "output_hash": "543cd9ab51bab01ea584ce7e0804da5d12125e3f36082de1d227b90ef6f8b4ee",
+    "output_hash": "6fde12ae051c45fe4e49f0795baffd15916d135cef703a238087f6b217f1c24d",
     "output_path": "lib/aesir/zone_server/content/npc/re/cities/eclage/receptionist.ex",
     "source_hash": "dfed4b29fd87c951f76883d2ce92a2c242452e2a5d888f6681dde422e37e8ddb",
     "spawns": [
@@ -70861,7 +70861,7 @@
   },
   "re/cities/malaya.txt|function|F_Malaya_Jeepney|-": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Functions.FMalayaJeepney",
-    "output_hash": "96a979d9745905af889602a59b1cfde896cc465096091c939c29d8feca58a1d8",
+    "output_hash": "b93b80087f32e0f5ced86599b6631923b07f4713bef58676ce535cc04ba5a3c1",
     "output_path": "lib/aesir/zone_server/content/npc/re/functions/f_malaya_jeepney.ex",
     "source_hash": "1473a3b01a8b6d50fbd122603077fd1536aab62142027e75b1919d2cc6127724",
     "spawns": []
@@ -70904,7 +70904,7 @@
   },
   "re/cities/malaya.txt|script|Inn Keeper#ma|ma_in01:30:94": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Cities.Malaya.InnKeeper",
-    "output_hash": "60f7c51a729c30c77d43eb0765a76a22f088c9d1070c52f753f8631cd365ae87",
+    "output_hash": "d2176314a107e0321c14706ce8c13d878cb80079c1762c84dcb04531f9913c1b",
     "output_path": "lib/aesir/zone_server/content/npc/re/cities/malaya/inn_keeper.ex",
     "source_hash": "6d46f7dc8cf8f2ed094230ae552a978683fef501d1ecc50889aba36ee0122cca",
     "spawns": [
@@ -71156,7 +71156,7 @@
   },
   "re/cities/malaya.txt|script|Optamara Crew#alberta|alberta:196:202": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Cities.Malaya.OptamaraCrew",
-    "output_hash": "abf92b4c6e7184b430562862e242cacdbed91e525640ec91ca62b1619c285e2e",
+    "output_hash": "8db069470b0ac604b5c2235087f0b2ab8062a18946f94eb56dd24de9bf1a6511",
     "output_path": "lib/aesir/zone_server/content/npc/re/cities/malaya/optamara_crew.ex",
     "source_hash": "d3c16852644fae30959f695bdea224906394ee5cb6f44698ab175e5737ce4119",
     "spawns": [
@@ -71174,7 +71174,7 @@
   },
   "re/cities/malaya.txt|script|Optamara Crew#malaya|malaya:276:55": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Cities.Malaya.OptamaraCrew27655",
-    "output_hash": "b06f067827bb18bb793874317533c8ed7ea22b64ff88659c7f1123f8cfd71193",
+    "output_hash": "c5bca1cba3f2193c53e7412f88aec81b6cf31c619bb7be58c04dd2969241aafc",
     "output_path": "lib/aesir/zone_server/content/npc/re/cities/malaya/optamara_crew_276_55.ex",
     "source_hash": "92ca2a05d142f7312b4fda2093ade3f2f3247579b0d3bbda42232fb5c19e70ce",
     "spawns": [
@@ -71392,7 +71392,7 @@
   },
   "re/cities/mora.txt|script|Innkeeper#mora_inn|mora:43:127": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Cities.Mora.Innkeeper",
-    "output_hash": "e755dd99b8368494969ac2403b51717b85b40d87b8954831a9402a622dbf47df",
+    "output_hash": "019b9d4eed4e9f4532f2914fa677be94ee92aa42c1660950d1c57268bc2ec40f",
     "output_path": "lib/aesir/zone_server/content/npc/re/cities/mora/innkeeper.ex",
     "source_hash": "8b79168fd3f9d5c8d13ac91152096cb365adab35fc34c27d11b43163393d3ea0",
     "spawns": [
@@ -71913,7 +71913,7 @@
   },
   "re/guides/guides_alberta.txt|script|Guide#01alberta::AlbertaGuide|alberta:23:238": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Guides.GuidesAlberta.Guide",
-    "output_hash": "7d3e20a94f9a5a7562a0206abe3e76d3bf4f29b44cf70dc974bf4fdb85b9aef2",
+    "output_hash": "3c8f0c9470f2504c70078502260bbbf104aa53d5ff4840894d27559be0314a16",
     "output_path": "lib/aesir/zone_server/content/npc/re/guides/guides_alberta/guide.ex",
     "source_hash": "71de5f68094a0628fcaa6e731b404c1f7dad028efb424ceacb23118df5616142",
     "spawns": [
@@ -72181,7 +72181,7 @@
   },
   "re/guides/guides_einbroch.txt|script|Einbech Guide#einbech01::GuideEinbech|einbech:67:37": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Guides.GuidesEinbroch.EinbechGuide",
-    "output_hash": "bf8a19add61be8ef19f367459df95508191876de998314fc1b4a3e5909fb95fb",
+    "output_hash": "60d7efafd066844b6a2441ff4ac270a83885878e5f41efe7c3462280b49ebb00",
     "output_path": "lib/aesir/zone_server/content/npc/re/guides/guides_einbroch/einbech_guide.ex",
     "source_hash": "0059fd99cecb241b825a81997c7a27ff630fc3d0f66eafba969f0b405a87f536",
     "spawns": [
@@ -72210,7 +72210,7 @@
   },
   "re/guides/guides_einbroch.txt|script|Einbroch Guide#ein01::GuideEinbroch|einbroch:72:202": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Guides.GuidesEinbroch.EinbrochGuide",
-    "output_hash": "ade5531d15976c118271d4d90ead1e0453d0e133e8e8264ae751a2b012b7417a",
+    "output_hash": "54715fecd1d3aa37981d4f354b95edbf1ac439c6c589b8ed27259dce32dd820c",
     "output_path": "lib/aesir/zone_server/content/npc/re/guides/guides_einbroch/einbroch_guide.ex",
     "source_hash": "bbcdf37e6335982f2a79aaa3230b71f9c23a1e640762f65e0dc9229b81be5a62",
     "spawns": [
@@ -72906,7 +72906,7 @@
   },
   "re/guides/guides_payon.txt|script|Guide#05payon|pay_arche:86:33": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Guides.GuidesPayon.Guide8633",
-    "output_hash": "a28b4e6797138fc604a2995ca73fe5ca8877f092a2d00f77fb8f744526d5742b",
+    "output_hash": "101ef18161096215f802dd86f3ccaabc65e811b9f0d19bf206d7c0232fd901a2",
     "output_path": "lib/aesir/zone_server/content/npc/re/guides/guides_payon/guide_86_33.ex",
     "source_hash": "75e53b975a5ed023aa978223c47e0ed513b3c88283e15918df5facd5e2db8bcd",
     "spawns": [
@@ -73228,14 +73228,14 @@
   },
   "re/guides/navigation.txt|function|F_Navi|-": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Functions.FNavi",
-    "output_hash": "1f83078e59a922b9b417d22d2e987f919cb5d319d44303ac00e8d1aee754b1a5",
+    "output_hash": "b476cafc7969fb3115959f39cd72bf739a05d514ade6e475bafdeb2b538b957b",
     "output_path": "lib/aesir/zone_server/content/npc/re/functions/f_navi.ex",
     "source_hash": "f22fbc36583f33ee2b7499ed2f86c74e9d9cca82d29d3d839430a01be22a872a",
     "spawns": []
   },
   "re/jobs/1-1/acolyte.txt|script|Ascetic#2aco|moc_fild07:41:355": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.M11.Acolyte.Ascetic41355",
-    "output_hash": "411f83db1e328d03872574a44b5d1dd97a9086c084a72f2479c92345a5cb0c93",
+    "output_hash": "87d5a431b1d019445bf741ef5490fe72de409ddbac3bd724199d755ea463d6d6",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/1_1/acolyte/ascetic_41_355.ex",
     "source_hash": "c379ad3eb238f9451af11c03c9b28a1910fa24c9a723761f3f445a041421daa2",
     "spawns": [
@@ -73253,7 +73253,7 @@
   },
   "re/jobs/1-1/acolyte.txt|script|Ascetic#3aco|prt_fild00:208:218": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.M11.Acolyte.Ascetic208218",
-    "output_hash": "68513b8974765f9213612851d7a42daa50b34b991ec41288ff28c795cf8117fc",
+    "output_hash": "7aa83c63adf3ec5ecfc7a93001bc22f757d42320e5b8e98b2625a311c80f08ba",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/1_1/acolyte/ascetic_208_218.ex",
     "source_hash": "1c68300563f930da75cc9bf8014979ece9181ae6fb48031bed4919164c891fd3",
     "spawns": [
@@ -73271,7 +73271,7 @@
   },
   "re/jobs/1-1/acolyte.txt|script|Ascetic#aco|prt_fild03:365:255": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.M11.Acolyte.Ascetic",
-    "output_hash": "cbffe830ca9ed8b1b7d580ac10b3741e8668b3fb2cba5649f4714840fb493840",
+    "output_hash": "3d65f1fb9582db9395158c96cd5f7844107f99b9d2670ebd90c1ce4e66fdbd1b",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/1_1/acolyte/ascetic.ex",
     "source_hash": "e88885cda37dfb454b0d4134c60d28779e4ca1473aef09240c8a233bc5597d3a",
     "spawns": [
@@ -74657,9 +74657,9 @@
   },
   "re/jobs/novice/academy.txt|script|Academy Receptionist#1|iz_ac01:100:39": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.AcademyReceptionist",
-    "output_hash": "f0d3d84dcae1bb4575e26949ae99885bbb3be24fbd474e1455d766a27b0d5565",
+    "output_hash": "a2d3adfa3699895cc26b849bed38528ebff4679b34e21e2bff396ce6e16548dc",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/academy_receptionist.ex",
-    "source_hash": "dc38e8892c75aaed0f9ea5dbcbedb6744004fd747e160588926fda05afd3c7af",
+    "source_hash": "1912b062ff94f3ba8eda07ec01356f265b80c20011569f4906b99f662ac28757",
     "spawns": [
       {
         "dir": 5,
@@ -74715,9 +74715,9 @@
   },
   "re/jobs/novice/academy.txt|script|Academy Student#0|izlude:140:249": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.AcademyStudent",
-    "output_hash": "cfe30adec729e5789871d6a7dd40542faab72d495fd065f1759b8450835eab65",
+    "output_hash": "fb856293ecaa6cc5107787ee44d4fd6e1f759313845f79558afb3d837ce5187c",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/academy_student.ex",
-    "source_hash": "e6d3d938365516a2f0f1864180db646430e7d4a9f736f3e610e9fb992fb0fcfc",
+    "source_hash": "b34d2195e55dd5caaa64a869ea461028d7e63507c79cfd8f0dd01cb529f05299",
     "spawns": [
       {
         "dir": 7,
@@ -74773,9 +74773,9 @@
   },
   "re/jobs/novice/academy.txt|script|Acolyte Leader Alice#2|iz_ac02:156:169": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.AcolyteLeaderAlice",
-    "output_hash": "bd3850271e720b6030452c03ea37e1e8a980ec79cf9611de62888342cc624fac",
+    "output_hash": "277c92c4e1ac45207c3b941b43c6e5846f6e92532f979313cc089b27c33e5355",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/acolyte_leader_alice.ex",
-    "source_hash": "7d56dd22aded1177716f5d5dfcb8cfd0c42818a3b4761595f7cd72681e5dd671",
+    "source_hash": "864f700265e8493ebf51594117d9c680bafad5227a67c450551b1c85b4621dc9",
     "spawns": [
       {
         "dir": 5,
@@ -74831,9 +74831,9 @@
   },
   "re/jobs/novice/academy.txt|script|Adept Adventurer#ac|iz_ac01:45:80": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.AdeptAdventurer",
-    "output_hash": "92d61f5ad5cc8322305dad3ef007bec6c714b725cda602989e8ec2bf5eb85c08",
+    "output_hash": "37071c73a754275fb0a005f487b9d4bbb2f52fe0daa6cff1983c4966c9f3ca51",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/adept_adventurer.ex",
-    "source_hash": "cc7765c864adbe8161100a69912efee2c7c7f298b7931978607bb4d964cce9c3",
+    "source_hash": "4ae44ec0dd732cc66006e3cafc75d8e6e7b0ef1890519932d471c76efa60505b",
     "spawns": [
       {
         "dir": 5,
@@ -75043,9 +75043,9 @@
   },
   "re/jobs/novice/academy.txt|script|Arang#ac|iz_ac02:70:85": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Arang",
-    "output_hash": "5ac04dfb4c43d43e4ced7e448be0e502038ff847df11291a9c89965e4b9d1535",
+    "output_hash": "593dc1a1b3c923924bf1f109afb267625214bbae5f8415c6deab53cce5423d69",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/arang.ex",
-    "source_hash": "c60da13d5e2a411ad0cb24fb7e15f8263bcedd16faaa81329ca8d0203a610814",
+    "source_hash": "f01ebd63c81f84314935456539f85dc6c042840cc5781b6ccb96e15e447c4553",
     "spawns": [
       {
         "dir": 5,
@@ -75101,9 +75101,9 @@
   },
   "re/jobs/novice/academy.txt|script|Archer Teacher#ac|iz_ac02:65:109": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ArcherTeacher",
-    "output_hash": "f935018c29f9d2a3bdfe97b33fa2fba12e0510d637750ec3fe2835ca8560f382",
+    "output_hash": "0963585400a36e2e767c5e2bb1751eabab273930eb00e686660947cfb243301e",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/archer_teacher.ex",
-    "source_hash": "98f480070e742e78064f523ace1c4d29c25e26e738bd8bdd61cc1be15d6bb2b9",
+    "source_hash": "20422dc2d20042bcd879c0959cf3b605ba81709138cafaad5621f87e1cd6e3b7",
     "spawns": [
       {
         "dir": 5,
@@ -75547,9 +75547,9 @@
   },
   "re/jobs/novice/academy.txt|script|Captain Carocc#iz|izlude:198:213": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.CaptainCarocc198213",
-    "output_hash": "954d776fa2f8d5a7a80ff5847f05db235ffe5141699956191bffe0dd67b35c09",
+    "output_hash": "2f38cb29a0456ac8703df8a9c013d1402d8b9497e37fead02b0924c25fd79726",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/captain_carocc_198_213.ex",
-    "source_hash": "54c3519fbfc8149638256d3b613b1b5b82afe6c4a54cc61719912f0a5ebe5e99",
+    "source_hash": "1b48119e1ffb12f46dff1689aa7dc10735cf9d52a3bf05572cc218cdfafb8ad9",
     "spawns": [
       {
         "dir": 3,
@@ -75701,9 +75701,9 @@
   },
   "re/jobs/novice/academy.txt|script|Cream Puff#ac|iz_ac02:143:55": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.CreamPuff",
-    "output_hash": "39c91ba56a04c67aa283c908dca3c368653484c6061e694148aefa838bb068d5",
+    "output_hash": "38c285ac29fed64804eae8725d00d171d253ff761e6c898c1b01bd9191336f32",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/cream_puff.ex",
-    "source_hash": "37f1b35ff4074e7f30ce2a334b5f96c43731e33137bc054a8851047c9202a487",
+    "source_hash": "880c108ffb6ef1fd09c61ae49358e99aecb5ff7d4e3344d40dd16e7d86257a6b",
     "spawns": [
       {
         "dir": 3,
@@ -75915,9 +75915,9 @@
   },
   "re/jobs/novice/academy.txt|script|Dacquoise#ac|iz_ac01:147:50": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Dacquoise",
-    "output_hash": "fd7673662725d63b6f1f8d9a40bd1cbc2ce572fc25f80d1078a257033989ff0d",
+    "output_hash": "f7a9f5a7be0852aae11fac8ca593b264a19a7c60bcea19463bea8c5e2a268560",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/dacquoise.ex",
-    "source_hash": "be21ef741cfc426e982b398ae4eceb5719ffeca2240d9fa2cc409a852dfb8edc",
+    "source_hash": "fc75d47ea38741cc86bcd00a0634a2cee926c0469890695e959e6494df58a733",
     "spawns": [
       {
         "dir": 3,
@@ -76433,9 +76433,9 @@
   },
   "re/jobs/novice/academy.txt|script|Guest Lecturer Mayssel#0|iz_ac02:52:136": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.GuestLecturerMayssel",
-    "output_hash": "5435d707fd00343c2a57b707201b823387f5ad3d96a0c507c458ac76519fe87a",
+    "output_hash": "3d6e4bb978ea77ff66e887d12b54959c91a0176c8f7c7a39ccd238458335089e",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/guest_lecturer_mayssel.ex",
-    "source_hash": "3db3c6209c54ea8894faf367259cd879ee4c96c247b105e96b86eaaa272d564e",
+    "source_hash": "f85d6d2244e0cbf5c46d61a450449261c9e888f1b482328df27fbaee57083cc5",
     "spawns": [
       {
         "dir": 3,
@@ -76665,9 +76665,9 @@
   },
   "re/jobs/novice/academy.txt|script|Instructor Argos#iz|izlude:140:260": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.InstructorArgos",
-    "output_hash": "82296cd5ab3e64660e2370e4e807f9b55e87623e7bf8c30b7c0739edbe2ee725",
+    "output_hash": "a12c8231013efb9067227cbdfee90ff2449b191fcc27239f88a87484f4b2e891",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/instructor_argos.ex",
-    "source_hash": "87624ee33278f6beaf46d7d0bd992059c84199986868c0a1bb06b2bd5ab612a7",
+    "source_hash": "832fd7be257d3de26615e571f0ac116766fc23bb35164d6369c16cdd007678bc",
     "spawns": [
       {
         "dir": 3,
@@ -76723,9 +76723,9 @@
   },
   "re/jobs/novice/academy.txt|script|Kafra Guide Trainer#ac|iz_ac01:95:46": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.KafraGuideTrainer",
-    "output_hash": "b1bcf86f54493a5c7d95b8bd39cc0d94d7d69bc072b9176ad5de447afb460f03",
+    "output_hash": "307826736440204cb9eeef715874a9983ab120e1328c81f9bd48958104e61b27",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/kafra_guide_trainer.ex",
-    "source_hash": "bee87501e160cbe117b70fe73d3f4b5bc4464b61ee0a67535723c4b69651d643",
+    "source_hash": "d6f62f0ea7d9976e987cb9b27a4174d5064746f91bae2ab686ee18a4addd9f0a",
     "spawns": [
       {
         "dir": 5,
@@ -77015,9 +77015,9 @@
   },
   "re/jobs/novice/academy.txt|script|Lumin#ac|iz_ac02:62:139": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lumin62139",
-    "output_hash": "8356cf499345696322e0e8517f4b9233a128769c02eb1a9fba2a81fdf57f3ad2",
+    "output_hash": "6f8f6fd0fa469457d8c327d8194d20466e168d9a4d093441c78654e34ed7ab11",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/lumin_62_139.ex",
-    "source_hash": "b1649cc920564909abb5ba79b1543b8eb25beff8fd458d9f1cc0800abdbc8b94",
+    "source_hash": "cf541855fc10768e02101fb9b92ea2f8290bf96d41b464b88492abaca3ccc49a",
     "spawns": [
       {
         "dir": 3,
@@ -77073,9 +77073,9 @@
   },
   "re/jobs/novice/academy.txt|script|Lumin#new_ship|int_land:73:100": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lumin",
-    "output_hash": "651e8875667e76369885517011d62e6a4cbbba3adbce78889cf250496bd06c55",
+    "output_hash": "aa004232f830254123ab5df0fb1dfc0f3657e42da25cc7ad6a2f1839520f060a",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/lumin.ex",
-    "source_hash": "951b9c89057d4af6b4eba3af0a12c1539325940aa15d33880d3e1f4193b3be78",
+    "source_hash": "8d316e86ac7a4ff2231421922405115650dcb71d4c508f2eea44f567e45c4ce4",
     "spawns": [
       {
         "dir": 3,
@@ -77131,9 +77131,9 @@
   },
   "re/jobs/novice/academy.txt|script|Lusa#ac|iz_ac02:142:85": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Lusa",
-    "output_hash": "16d5c9e7ad4a73982f46695012dc09ab91c5715562b46854dc10476cd96f2ac4",
+    "output_hash": "0fa44f99c0049273a93327c53abc6ecc1e628d2a2c204e3d62e9a987422dc54a",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/lusa.ex",
-    "source_hash": "bf854d4a0368cf7bc5ea5e7acc35610b3b0f39db388c573024e195baaf3236ee",
+    "source_hash": "9a91ceddb138a95fd892d74f292549f859b133f1f6b8a488afb7ca25816c148e",
     "spawns": [
       {
         "dir": 6,
@@ -77189,9 +77189,9 @@
   },
   "re/jobs/novice/academy.txt|script|Lusa's Desk#ac|iz_ac02:131:82": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.LusaSDesk",
-    "output_hash": "d033e74835789110add1b4a1bed49da2568964c3508abd0ec48845aceba65b76",
+    "output_hash": "69e6a3628bf6a405945d292923ffac7c9f78cadb8291e56a0709e4f891d8a0f7",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/lusa_s_desk.ex",
-    "source_hash": "1b0757b88c08a617598b7154955943b99330ff542ed3c9e0eba77430a4582840",
+    "source_hash": "d3d7844df70b421aa8be342841457d77133b3d9201f25aa50e2f4fadb8cbd7f1",
     "spawns": [
       {
         "dir": 4,
@@ -77247,9 +77247,9 @@
   },
   "re/jobs/novice/academy.txt|script|Mage Chuck#ac|iz_ac02:148:110": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.MageChuck",
-    "output_hash": "ffa5c91c19df843d88569e1e00c7376729ad47046658bbc7bdad80f5af0fef9b",
+    "output_hash": "2ca23afe674cf6abb1d7c4519ba733d088350a61d04c632f690a6f304b6ab5d4",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/mage_chuck.ex",
-    "source_hash": "3bc139ab99d976e1462509a6e4d6e7f989f0fe7f001233c1486bd0c75f19dde1",
+    "source_hash": "b27a31be0210ff05f308eb20100dd6f688a5d1ccdb8f678baa421241affa8c84",
     "spawns": [
       {
         "dir": 3,
@@ -77515,9 +77515,9 @@
   },
   "re/jobs/novice/academy.txt|script|Ninja Guide#ac|iz_ac02:140:139": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.NinjaGuide",
-    "output_hash": "a801d84985271d264c1fa85d0e05451183ae874d4fe3861ac0652e2be747008e",
+    "output_hash": "4d2f31505a060f34c0e472ff1b8fdc0c16787266f83fa1a51b541b3b97eabe42",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/ninja_guide.ex",
-    "source_hash": "3df2fb6fe662d15ec56d1cd3d19ac7dc74d6e7ab0de4ac3c57cb032c05e9622a",
+    "source_hash": "c55ecd9997d6df306a243e3482cf19eeb946c19bdc32fb56b001bc5d0f5e628b",
     "spawns": [
       {
         "dir": 5,
@@ -78289,9 +78289,9 @@
   },
   "re/jobs/novice/academy.txt|script|Salim Hamid#ac|iz_ac02:50:169": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.SalimHamid",
-    "output_hash": "e8c36c56516d73d36eed0d6df607478bb42e63bb6ca463af50393f9e21b57e35",
+    "output_hash": "90354c4e5276a0d54cafbfbb9946641009cf2dcfa46f28576ca704203d19b9f2",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/salim_hamid.ex",
-    "source_hash": "f54414dc26738a2ad3dee8a54bd951b61abe1514bba1261017e6607cc43a37c1",
+    "source_hash": "3f101bc008d09b074a0e64a0c163917d76e9fc1e2480a7a6cbd0d338c3a7fb4f",
     "spawns": [
       {
         "dir": 3,
@@ -78405,9 +78405,9 @@
   },
   "re/jobs/novice/academy.txt|script|Shop Helper#iz|izlude:115:181": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.ShopHelper",
-    "output_hash": "1eca5ac2fe3132dbf52d60d6a69790cb6089c90bb872103eb9d1176fc4c6786b",
+    "output_hash": "9150a0b18c7e6c188dab9be796ff52209f223e6b21fc34b9ffc9bb3a00d728a7",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/shop_helper.ex",
-    "source_hash": "ee27b75593e67847fd7a20a903a623b64430564cc8cd3239c876bf9172483ccb",
+    "source_hash": "0539679a401171a5c93d3c668e02cd6bd9fc8cc3554e15931da4881b9d584eb1",
     "spawns": [
       {
         "dir": 5,
@@ -78695,9 +78695,9 @@
   },
   "re/jobs/novice/academy.txt|script|Therapist#ac|iz_ac01:59:43": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Therapist",
-    "output_hash": "75b97da24d3fa554972f8a533a962c54231096f02604e0b5b9c7eefc0e95492f",
+    "output_hash": "eaf7b919a7ac69b2dbab4eecb388135e38b8b5249fa8bf5191ca04ee5d4f1a5f",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/therapist.ex",
-    "source_hash": "6618fdd4796df9a7d4695aac7cd51699e295f05c60235bfd8c2a251ceec384fd",
+    "source_hash": "45dc8dd115563c52f78a88b20bdf3a49356e5267e014e8c81f39235acc45405d",
     "spawns": [
       {
         "dir": 3,
@@ -78753,9 +78753,9 @@
   },
   "re/jobs/novice/academy.txt|script|Trainer Mainz#ac|iz_ac01:134:47": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.TrainerMainz",
-    "output_hash": "de78b8b85ea35def246f5289508f32ab1561394d3da6b4b58583f9247561595c",
+    "output_hash": "73d9030305cd8f8b9d69526f9d0a497c0ea1854c44da538ed3fa3d6d156a27db",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/trainer_mainz.ex",
-    "source_hash": "99b3625a8566a6faef24204e16151419df916782033206a916412c422589acd4",
+    "source_hash": "37fcb5ee8fdee7de8214adb5239e57b9cfe9aa9d9f25143aa337b17cfc9a07fc",
     "spawns": [
       {
         "dir": 5,
@@ -78831,9 +78831,9 @@
   },
   "re/jobs/novice/academy.txt|script|Training Instructor#1a|new_1-1:53:114": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.TrainingInstructor",
-    "output_hash": "d4ff0618f218f51231dc8b8b052a0b4ea8f1673ba483613bb4b299e850fe5d26",
+    "output_hash": "559935c9a118a4382a0305a6c7803b5ade58d0d3b2c545013f738b232a0075d9",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/training_instructor.ex",
-    "source_hash": "68cf923f63bf5eae91a777c6a63188f7850f0f1ebc9560eccc24c30c585cecd2",
+    "source_hash": "f0ed7319f05e9d6c84c014e10f14b7d2da0f8948340bc0b7f31b24c7a9beb43b",
     "spawns": [
       {
         "dir": 3,
@@ -79197,9 +79197,9 @@
   },
   "re/jobs/novice/academy.txt|script|Verkhasel#ac|iz_ac02:55:134": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Verkhasel",
-    "output_hash": "1061acc856fe923461140859f3e18b0fd8187a1c94166f322b4ed7b4a99d29bb",
+    "output_hash": "3b6b89d713dba37f3979bf05f89b5f88786457a21d05ab5dd4ec916b1b7f3b73",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/verkhasel.ex",
-    "source_hash": "d0f9fbe1c3aa48f66ab7fbcb6ba0f6235937fe8d45a69def99dbdb194b831fb4",
+    "source_hash": "58ae552dad1845a5725222301d348d6c40fec7ab438c6967c4711fab80c3d449",
     "spawns": [
       {
         "dir": 3,
@@ -79255,9 +79255,9 @@
   },
   "re/jobs/novice/academy.txt|script|Vicente#ac|iz_ac02:49:134": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Vicente",
-    "output_hash": "1637b34807fe9d35057bab17226118ee9cb44178abc812349543ec325bb5cd51",
+    "output_hash": "f7d9c21c69a6b736e994eed3f9b02db2d7bfb93cfd6f1780e315ef84587782e8",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/vicente.ex",
-    "source_hash": "36e2df04f5e87639d903b8433c7002418d67b1ed82c7b11d5b204ca9891bd1ee",
+    "source_hash": "daa461226fe374e1a70ebc5cb14dede7593f97440b78c1553f7692d15907b6ac",
     "spawns": [
       {
         "dir": 5,
@@ -79449,9 +79449,9 @@
   },
   "re/jobs/novice/academy.txt|script|Wounded Swordsman#intro_npc02_iz_int|iz_int:56:32": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.WoundedSwordsman5632",
-    "output_hash": "d2b2b12ae3d019890006ea4878ea2b1fe027367701f1b475cef6197212d8fa84",
+    "output_hash": "e782ceff77bc1afd8e1c8f4e1f9b04aacc40d8fe0831e3eb89e066f48f0535a9",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/academy/wounded_swordsman_56_32.ex",
-    "source_hash": "547bdf33290ad2dd82b46feea78ae0eed017dc72e6b4447075bcf9c372c99f72",
+    "source_hash": "55e709d9173b7055ec2c906ba982c54926719edcc2331a0df483156975022816",
     "spawns": [
       {
         "dir": 3,
@@ -81029,7 +81029,7 @@
   },
   "re/jobs/novice/supernovice_ex.txt|script|Nudor#sp2|airplane:33:47": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.SupernoviceEx.Nudor",
-    "output_hash": "0faef2ae96451da3672247e10999fb2cd812f3259d9930deb3e9d4f930dfed2a",
+    "output_hash": "fc9ef902040f62726456d063ea8facb15dded6e0f1a65752ff9127dfb4140e2d",
     "output_path": "lib/aesir/zone_server/content/npc/re/jobs/novice/supernovice_ex/nudor.ex",
     "source_hash": "217b21ed1815c48d42516d8468e8937594aee3f384836d4b68dc84a929a010a3",
     "spawns": [
@@ -81145,7 +81145,7 @@
   },
   "re/quests/quests_morocc.txt|script|Suspicious Cat#night2|moc_prydn1:94:98": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Quests.QuestsMorocc.SuspiciousCat9498",
-    "output_hash": "ce5ca84f402791e8dad02109ed0d37837d41ac532ab1cb09b79287201e4bde28",
+    "output_hash": "a05e6682d2d49ec51f9794f6d062e5cafc25824e7bb2f3bc7ba78f39a2416ed6",
     "output_path": "lib/aesir/zone_server/content/npc/re/quests/quests_morocc/suspicious_cat_94_98.ex",
     "source_hash": "5c432dab960dfba9696c29a3dc3530335ca28a65adee2271e179feaf63f171ad",
     "spawns": [
@@ -81163,7 +81163,7 @@
   },
   "re/quests/quests_morocc.txt|script|Suspicious Cat#night|moc_prydb1:103:54": {
     "module": "Aesir.ZoneServer.Content.Npc.Re.Quests.QuestsMorocc.SuspiciousCat",
-    "output_hash": "1daa8420beb74640765fa74bf5b2b5d4f81410cd54f10c297587093c02754a1d",
+    "output_hash": "5c49ab4a848ed20e893897db387c514d22944540ea1ccf06db2e1ec07cfde24c",
     "output_path": "lib/aesir/zone_server/content/npc/re/quests/quests_morocc/suspicious_cat.ex",
     "source_hash": "aa0df66619f7b3abfb446aa79fa62ed54d017589f4c26d1f1a6c47692f8cbe8a",
     "spawns": [

@@ -362,7 +362,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Floating.Jobs.Novice.Academy.Izludewag
       )
 
     ctx =
-      if get_local(ctx, :itemtype, 0) == get_char_var(ctx, :IT_ARMOR, 0) do
+      if get_local(ctx, :itemtype, 0) == 4 do
         ctx =
           ctx
           |> set_local(:equip_lv, getequiparmorlv(ctx, get_local(ctx, :part, 0)))
@@ -383,7 +383,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Floating.Jobs.Novice.Academy.Izludewag
         ctx
       else
         ctx =
-          if get_local(ctx, :itemtype, 0) == get_char_var(ctx, :IT_WEAPON, 0) do
+          if get_local(ctx, :itemtype, 0) == 5 do
             ctx = set_local(ctx, :equip_lv, getequipweaponlv(ctx, get_local(ctx, :part, 0)))
 
             ctx =

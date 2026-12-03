@@ -39,7 +39,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Cities.Dewata.AlbertaSailor do
           |> mes("I hope you had a lot of fun on")
           |> mes("your trip to ^8B4513Dewata^000000 Island.")
           |> mes("Please come again!")
-          |> close()
+          |> close2()
           |> warp("alberta", 192, 215)
 
         throw({:script_end, ctx})

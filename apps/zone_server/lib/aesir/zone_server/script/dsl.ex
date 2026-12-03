@@ -16,7 +16,7 @@ defmodule Aesir.ZoneServer.Script.Dsl do
 
   Implementations live in the domain modules under `Dsl.`:
 
-  - `Dsl.Dialog` — mes/next/select/input/close, sleep, sleep2, progressbar
+  - `Dsl.Dialog` — mes/next/select/prompt/input/close, sleep, sleep2, progressbar
   - `Dsl.PlayerEffects` — heal/sc_*, homunculus staging, exp, job, mounts,
     savepoint, storage, attachrid
   - `Dsl.Skills` — npcskill, skilleffect, itemskill, produce, skill grants/reset
@@ -94,6 +94,7 @@ defmodule Aesir.ZoneServer.Script.Dsl do
   defdelegate mes(ctx, text), to: Dialog
   defdelegate next(ctx), to: Dialog
   defdelegate select(ctx, options), to: Dialog
+  defdelegate prompt(ctx, options), to: Dialog
   defdelegate input(ctx, kind), to: Dialog
   defdelegate close(ctx), to: Dialog
   defdelegate close2(ctx), to: Dialog

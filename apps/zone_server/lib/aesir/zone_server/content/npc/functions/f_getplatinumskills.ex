@@ -72,11 +72,9 @@ defmodule Aesir.ZoneServer.Content.Npc.Functions.FGetplatinumskills do
   end
 
   defp grant_merchant_skills(ctx) do
-    ctx = grant(ctx, @merchant_skills)
-
-    if get_char_var(ctx, :PACKETVER, 0) >= 20_150_826,
-      do: skill(ctx, :mc_cartdecorate, 1, :permanent),
-      else: ctx
+    ctx
+    |> grant(@merchant_skills)
+    |> skill(:mc_cartdecorate, 1, :permanent)
   end
 
   defp grant_job_skills(ctx), do: grant(ctx, Map.get(@job_skills, base_job(ctx), []))

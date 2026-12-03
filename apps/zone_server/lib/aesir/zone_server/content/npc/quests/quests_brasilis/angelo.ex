@@ -89,13 +89,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Quests.QuestsBrasilis.Angelo do
       |> mes("Thanks a lot.")
       |> mes("I hope this is useful to you. hoho.")
 
-    ctx =
-      if Rathena.truthy?(get_char_var(ctx, :VIP_SCRIPT, 0)) and
-           Rathena.truthy?(vip_status(ctx, 1)) do
-        getexp(ctx, 75_000, 0)
-      else
-        getexp(ctx, 50_000, 0)
-      end
+    ctx = getexp(ctx, 50_000, 0)
 
     ctx = ctx |> erasequest(9031) |> setquest(9032) |> specialeffect2(:assumptio)
     ctx = if Rathena.truthy?(checkre(ctx, 0)), do: renewal_reward(ctx), else: ctx

@@ -83,7 +83,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.M11.Acolyte.Ascetic208218 do
               |> next()
               |> mes("[Father Yosuke]")
               |> mes("Now go back to the Santuary and finish becoming an Acolyte, kid.")
-              |> close()
+              |> close2()
               |> savepoint("prt_fild00", 206, 230)
               |> set_char_var(:job_acolyte_q, 8)
 

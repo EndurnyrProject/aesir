@@ -127,7 +127,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Arang do
                       )
                       |> set_char_var(:nov_3_taekwon, 1)
                       |> emotion(:smile)
-                      |> close()
+                      |> close2()
                       |> cutin("", 255)
 
                     throw({:script_end, ctx})
@@ -155,7 +155,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Arang do
                   |> sc_start(:sc_stun, 10000, 0)
                   |> percent_heal(hp: -90, sp: 0)
                   |> setquest(13102)
-                  |> close()
+                  |> close2()
                   |> warp("iz_ac01", 53, 49)
 
                 throw({:script_end, ctx})
@@ -169,7 +169,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Arang do
               |> mes(
                 "You look like a naive beginner? If you want to get in the class, come after registering on the 1st floor."
               )
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -186,7 +186,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Arang do
                 |> mes(
                   "Are you diligently training? Once you are trained well, you could become a Taekwon Master or a Soul Linker."
                 )
-                |> close()
+                |> close2()
               else
                 ctx =
                   if Rathena.job_id(class(ctx)) == Rathena.job_id(:star_gladiator) do
@@ -195,7 +195,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Arang do
                     |> mes(
                       "You became a nice Taekwon Master!? Please keep in mind power is followed by responsibility."
                     )
-                    |> close()
+                    |> close2()
                   else
                     ctx =
                       if Rathena.job_id(class(ctx)) == Rathena.job_id(:soul_linker) do
@@ -204,14 +204,14 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Arang do
                         |> mes(
                           "Handling spirits is a very delicate job to do, I heard. Excellent! The adventurer led by me has grown up like this."
                         )
-                        |> close()
+                        |> close2()
                       else
                         ctx
                         |> mes("[Arang]")
                         |> mes(
                           "Ehra! I thought you followed the Taekwon way~~ it is regretful but everyone has their own life, hehe."
                         )
-                        |> close()
+                        |> close2()
                       end
 
                     ctx
@@ -222,7 +222,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Arang do
 
             ctx
           else
-            ctx |> mes("[Arang]") |> mes("I am propagating the way of Taekwons!") |> close()
+            ctx |> mes("[Arang]") |> mes("I am propagating the way of Taekwons!") |> close2()
           end
 
         ctx
@@ -392,7 +392,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Arang do
           |> next()
 
         4 ->
-          ctx = ctx |> mes("[Arang]") |> mes("Have a good day!") |> close() |> cutin("", 255)
+          ctx = ctx |> mes("[Arang]") |> mes("Have a good day!") |> close2() |> cutin("", 255)
           throw({:script_end, ctx})
 
         _ ->

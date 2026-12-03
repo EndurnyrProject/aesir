@@ -181,7 +181,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Guides.GuidesPayon.Guide8633 do
 
         9 ->
           ctx =
-            ctx |> mes("[Payon Guide]") |> mes("Enjoy your stay.") |> close() |> cutin("", 255)
+            ctx |> mes("[Payon Guide]") |> mes("Enjoy your stay.") |> close2() |> cutin("", 255)
 
           throw({:script_end, ctx})
 

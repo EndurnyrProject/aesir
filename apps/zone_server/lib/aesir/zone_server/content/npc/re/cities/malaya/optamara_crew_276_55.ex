@@ -59,7 +59,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Cities.Malaya.OptamaraCrew27655 do
           ctx
           |> mes("[Optamara Crew]")
           |> mes("Great! Let's leave now for Alberta!!")
-          |> close()
+          |> close2()
           |> warp("alberta", 192, 217)
 
         throw({:script_end, ctx})

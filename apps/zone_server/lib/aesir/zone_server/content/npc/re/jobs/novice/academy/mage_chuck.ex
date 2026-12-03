@@ -129,7 +129,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.MageChuck do
         |> mes("I don't have anything to teach you~!")
       end
 
-    ctx |> close() |> cutin("", 255)
+    ctx |> close2() |> cutin("", 255)
   catch
     :throw, {:script_end, ctx} -> ctx
   end

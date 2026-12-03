@@ -79,7 +79,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Verkhasel do
           |> mes("[Verkhasel]")
           |> mes("What? It interrupts me.")
           |> cutin("gc_verkhasel01.bmp", 0)
-          |> close()
+          |> close2()
           |> cutin("", 255)
 
         throw({:script_end, ctx})
@@ -131,7 +131,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Verkhasel do
               |> mes("[Verkhasel]")
               |> mes("I mean it is good enough now.")
               |> setquest(7482)
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -156,7 +156,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Verkhasel do
               |> mes("[Verkhasel]")
               |> mes(".......You........")
               |> mes("Zt.. I don't know the enemy..")
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -192,7 +192,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Verkhasel do
                       |> mes("Check with Mayssel.")
                       |> setquest(7485)
                       |> completequest(7485)
-                      |> close()
+                      |> close2()
                       |> cutin("", 255)
 
                     throw({:script_end, ctx})
@@ -214,7 +214,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Verkhasel do
                             |> mes("Check it with Mayssel.")
                             |> completequest(7485)
                             |> getexp(800, 0)
-                            |> close()
+                            |> close2()
                             |> cutin("", 255)
 
                           throw({:script_end, ctx})
@@ -239,7 +239,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Verkhasel do
                             |> mes("Let's finish the skill experience.")
                             |> mes("Check with Mayssel.")
                             |> completequest(7485)
-                            |> close()
+                            |> close2()
                             |> cutin("", 255)
 
                           throw({:script_end, ctx})
@@ -323,7 +323,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Verkhasel do
                     |> mes("Check it with Mayssel.")
                     |> completequest(7485)
                     |> getexp(800, 0)
-                    |> close()
+                    |> close2()
                     |> cutin("", 255)
 
                   throw({:script_end, ctx})
@@ -346,7 +346,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Verkhasel do
                           "OK. Until you kill all the porings in the cage, attack them with venom."
                         )
                         |> percent_heal(hp: 0, sp: 100)
-                        |> close()
+                        |> close2()
                         |> cutin("", 255)
 
                       throw({:script_end, ctx})
@@ -371,7 +371,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Verkhasel do
                         |> mes("[Verkhasel]")
                         |> mes("Cancel the mission to hunt poring with envenom.")
                         |> erasequest(7485)
-                        |> close()
+                        |> close2()
                         |> cutin("", 255)
 
                       throw({:script_end, ctx})
@@ -387,7 +387,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Verkhasel do
                       "Then, until you kill all the poring in the cage, keep attacking them with envenom."
                     )
                     |> percent_heal(hp: 0, sp: 100)
-                    |> close()
+                    |> close2()
                     |> cutin("", 255)
 
                   throw({:script_end, ctx})
@@ -399,7 +399,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Verkhasel do
                   |> mes("Now you fully understand what skill venom is..")
                   |> mes("As you completed my assignment, go and check it with Mayssel.")
                   |> cutin("gc_verkhasel01.bmp", 0)
-                  |> close()
+                  |> close2()
                   |> cutin("", 255)
 
                 throw({:script_end, ctx})
@@ -417,7 +417,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Verkhasel do
               |> mes("[Verkhasel]")
               |> mes("If you become a thief, we may meet together in far future..")
               |> mes("If you become an assassin.")
-              |> close()
+              |> close2()
               |> cutin("", 255)
 
             throw({:script_end, ctx})
@@ -517,7 +517,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.Verkhasel do
             |> mes("You are the guy knows everything you need.")
             |> mes("Are you coming to watch only? Emmm?")
             |> mes("Why don't you help the juniors without watch only?")
-            |> close()
+            |> close2()
             |> cutin("", 255)
 
           throw({:script_end, ctx})

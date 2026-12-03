@@ -99,7 +99,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Jobs.Novice.Academy.WoundedSwordsman56
     ctx
     |> mes("^4d4dffQuestinfo Shortcut is Alt + U^000000")
     |> mes("You can check your quest status there anytime.")
-    |> close()
+    |> close2()
     |> cutin("", 255)
   end
 

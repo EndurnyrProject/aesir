@@ -33,7 +33,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Cities.Dewata.DewataSailor do
       |> mes("With its dazzling waves and charming vistas it's a great place to relax.")
 
     ctx =
-      if Rathena.truthy?(get_char_var(ctx, :VIP_SCRIPT, 0)) do
+      if Rathena.truthy?(0) do
         ctx
         |> set_local(:cost, if(Rathena.truthy?(vip_status(ctx, 1)), do: 1000, else: 10000))
         |> mes("The transit fee is 10,000 Zeny and 1,000 for VIP.")
@@ -51,7 +51,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Re.Cities.Dewata.DewataSailor do
             |> mes("[Dewata Sailor]")
             |> mes("^8B4513Dewata^000000 is a beautiful and peaceful island country.")
             |> mes("Have a nice trip~")
-            |> close()
+            |> close2()
 
           ctx = ctx |> pay_zeny(get_local(ctx, :cost, 0)) |> warp("dewata", 232, 53)
           throw({:script_end, ctx})

@@ -70,6 +70,27 @@ defmodule Aesir.ZoneServer.Script.DialogTest do
     end
   end
 
+  describe "prompt/2" do
+    test "returns the routed choice like select" do
+      ctx = build_ctx()
+      {result_ctx, choice} = run_blocking(fn -> Dsl.prompt(ctx, ["A", "B"]) end, {:choice, 2})
+
+      assert_received {:send, _ch, {:npc_dialog, %NpcDialog{expect: :MENU, options: ["A", "B"]}}}
+      assert choice == 2
+      assert result_ctx.game_state.temp_vars["menu"] == 2
+    end
+
+    test "a cancel goes on with 255, also stored in menu" do
+      ctx = build_ctx() |> Dsl.mes("pick one")
+      {result_ctx, choice} = run_blocking(fn -> Dsl.prompt(ctx, ["A"]) end, {:cancel, true})
+
+      assert choice == 255
+      assert result_ctx.page == []
+      assert result_ctx.game_state.temp_vars["menu"] == 255
+      refute_received {:send, _ch, {:cutin, %Cutin{}}}
+    end
+  end
+
   describe "input/2" do
     test "INPUT_INT returns the routed number" do
       ctx = build_ctx()
@@ -166,6 +187,10 @@ defmodule Aesir.ZoneServer.Script.DialogTest do
     send(pid, {:npc_interact, %NpcInteract{npc_id: @gid, response: response}})
 
     case response do
+      {:cancel, _} ->
+        assert_receive {:"$gen_call", from, {:npc, {:script_apply, {:set_temp_var, :menu, 255}}}}
+        GenServer.reply(from, {:ok, %{build_ctx().game_state | temp_vars: %{"menu" => 255}}})
+
       {:choice, choice} ->
         assert_receive {:"$gen_call", from,
                         {:npc, {:script_apply, {:set_temp_var, :menu, ^choice}}}}
