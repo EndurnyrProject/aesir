@@ -98,6 +98,7 @@ defmodule Aesir.ZoneServer.Integration.TaekwonFlyingKickIntegrationTest do
         learned_skills: %{"421" => 7}
       )
 
-    {character, start_player_session(character: character, position: {150, 150})}
+    {character,
+     start_player_session(character: character, position: {150, 150}, map_name: "prontera")}
   end
 end

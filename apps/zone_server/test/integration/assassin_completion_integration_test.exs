@@ -538,6 +538,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
          duration: mode_value(List.duplicate(18_000, 10), List.duplicate(60_000, 10)),
          duration2: mode_value(List.duplicate(18_000, 10), List.duplicate(60_000, 10)),
          hit_interval: 1_000,
+         unit_range: 1,
          unit_duration: Enum.to_list(5_000..50_000//5_000),
          sp_cost: List.duplicate(20, 10),
          item_cost: [%{id: 716, amount: 1}],

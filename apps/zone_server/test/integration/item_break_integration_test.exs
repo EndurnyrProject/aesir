@@ -219,12 +219,15 @@ defmodule Aesir.ZoneServer.Integration.ItemBreakIntegrationTest do
   # exhausts the bound and fails the caller's assertion.
   defp wait_for_break(pid), do: wait_until(pid, fn item -> item.attribute == 1 end)
 
+  # A swing's hit lands after its delay, so the break is polled for, not read
+  # right after the attack request.
   defp wait_until(pid, predicate) do
-    Enum.reduce_while(1..30, nil, fn _, _acc ->
+    find = fn ->
       item = pid |> get_player_state() |> Map.fetch!(:inventory) |> item_by_nameid(@sword)
+      if item && predicate.(item), do: item
+    end
 
-      if item && predicate.(item), do: {:halt, item}, else: {:cont, nil}
-    end)
+    if Aesir.TestWait.eventually(find), do: find.()
   end
 
   defp start_session(character, position \\ @player_pos) do

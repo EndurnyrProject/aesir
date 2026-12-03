@@ -105,6 +105,8 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
 
     simulate_incoming_message(attacker.pid, %ActionRequest{target_id: unit_id, action: 0})
     assert_receive {:packet_sent, %DamageDealt{} = packet, _}, 1000
+    # The packet goes out at the swing; the HP falls when the hit lands.
+    assert_eventually(fn -> get_mob_state(mob_pid).hp < mob.hp end)
     loss = mob.hp - get_mob_state(mob_pid).hp
     assert packet.target_id == unit_id
     assert packet.damage + packet.damage2 == loss

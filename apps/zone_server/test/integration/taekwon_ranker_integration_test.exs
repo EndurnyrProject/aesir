@@ -4,8 +4,8 @@ defmodule Aesir.ZoneServer.Integration.TaekwonRankerIntegrationTest do
   @moduletag :capture_log
 
   alias Aesir.Commons.Models.Character
+  alias Aesir.Net.MapLoaded
   alias Aesir.Net.SkillCast
-  alias Aesir.Net.SkillCastFailed
   alias Aesir.Net.SkillList
   alias Aesir.Repo
   alias Aesir.ZoneServer.Mmo.Fame.Store
@@ -18,8 +18,6 @@ defmodule Aesir.ZoneServer.Integration.TaekwonRankerIntegrationTest do
   @tornado_stance 412
 
   test "eviction restores earned levels only at the skill-tree recalculation boundary" do
-    start_supervised!(TaekwonBoard)
-
     character =
       Aesir.Factory.insert(:character,
         class: @taekwon,
@@ -32,9 +30,20 @@ defmodule Aesir.ZoneServer.Integration.TaekwonRankerIntegrationTest do
         learned_skills: %{"1" => 9, "411" => 3}
       )
 
-    holder = start_player_session(character: character, position: {150, 150})
+    start_supervised!(TaekwonBoard)
+
+    holder =
+      start_player_session(character: character, position: {150, 150}, map_name: "prontera")
+
     on_exit(fn -> if Process.alive?(holder.pid), do: end_player_session(holder) end)
-    assert get_player_state(holder.pid).stats.ranker_skills[@tornado_stance] == 1
+
+    # The login's first full calculation, at the map load, holds the tree.
+    simulate_incoming_message(holder.pid, %MapLoaded{})
+
+    assert_eventually(fn ->
+      get_player_state(holder.pid).stats.ranker_skills[@tornado_stance] == 1
+    end)
+
     flush_packets()
 
     # A held skill casts; a ranker's skill reset changes nothing.
@@ -61,15 +70,21 @@ defmodule Aesir.ZoneServer.Integration.TaekwonRankerIntegrationTest do
     assert {levels[@running], levels[@tornado_stance]} == {3, 0}
     assert get_player_state(holder.pid).stats.ranker_skills == %{}
 
+    # The stance is no longer held: a request for it is dropped, so it does not
+    # toggle the stance off.
+    sp = get_player_state(holder.pid).stats.current_state.sp
     cast(holder, character, @tornado_stance)
-    assert_receive {:packet_sent, %SkillCastFailed{skill_id: @tornado_stance}, _channel}, 2_000
+    assert get_player_state(holder.pid).stats.current_state.sp == sp
+    assert StatusStorage.has_status?(:player, character.id, :sc_readystorm)
 
     stored = Repo.get!(Character, character.id)
     assert {stored.learned_skills, stored.skill_point} == {%{"1" => 9, "411" => 3}, 0}
 
     GenServer.stop(holder.pid, :normal)
-    restarted = start_player_session(character: stored)
+    restarted = start_player_session(character: stored, map_name: "prontera")
     on_exit(fn -> end_player_session(restarted) end)
+    simulate_incoming_message(restarted.pid, %MapLoaded{})
+    assert_eventually(fn -> get_player_state(restarted.pid).pending_map_load == nil end)
 
     %{stats: stats} = get_player_state(restarted.pid)
     assert {stats.ranker_skills, stats.progression.learned_skills} == {%{}, %{1 => 9, 411 => 3}}

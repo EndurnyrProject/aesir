@@ -19,7 +19,9 @@ defmodule Aesir.ZoneServer.Integration.TaekwonStanceIntegrationTest do
         learned_skills: %{"418" => 1, "419" => 1}
       )
 
-    player = start_player_session(character: character, position: {150, 150})
+    player =
+      start_player_session(character: character, position: {150, 150}, map_name: "prontera")
+
     mob = start_mob_session(position: {151, 150}, hp: 1_000, max_hp: 1_000)
 
     cast = %SkillCast{skill_id: 419, target_id: character.id, level: 1}

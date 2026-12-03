@@ -74,6 +74,7 @@ defmodule Aesir.ZoneServer.Integration.TaekwonMissionIntegrationTest do
     holder = start_player_session(character: character, position: {150, 150})
     on_exit(fn -> end_player_session(holder) end)
     flush_packets()
+    before_sp = get_player_state(holder.pid).stats.current_state.sp
 
     simulate_incoming_message(holder.pid, %SkillCast{
       skill_id: 493,
@@ -85,7 +86,7 @@ defmodule Aesir.ZoneServer.Integration.TaekwonMissionIntegrationTest do
                    2_000
 
     assert_receive {:packet_sent, %SkillCastFailed{skill_id: 493}, _channel}, 2_000
-    assert get_player_state(holder.pid).stats.current_state.sp == 290
+    assert get_player_state(holder.pid).stats.current_state.sp == before_sp - 10
   end
 
   test "final kills count silently, then complete with fame, a stored replacement and a board entry" do

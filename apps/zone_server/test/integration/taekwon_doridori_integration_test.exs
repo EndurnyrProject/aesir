@@ -56,9 +56,10 @@ defmodule Aesir.ZoneServer.Integration.TaekwonDoridoriIntegrationTest do
         job_level: 30,
         hp: 300,
         sp: 10,
-        learned_skills: %{"422" => 3, "423" => 5}
+        learned_skills: %{"1" => 9, "422" => 3, "423" => 5}
       )
 
-    {character, start_player_session(character: character, position: position)}
+    {character,
+     start_player_session(character: character, position: position, map_name: "prontera")}
   end
 end

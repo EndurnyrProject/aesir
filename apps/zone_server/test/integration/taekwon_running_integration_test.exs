@@ -17,7 +17,9 @@ defmodule Aesir.ZoneServer.Integration.TaekwonRunningIntegrationTest do
         learned_skills: %{"411" => 7}
       )
 
-    player = start_player_session(character: character, position: {150, 150})
+    player =
+      start_player_session(character: character, position: {150, 150}, map_name: "prontera")
+
     run = %SkillCast{skill_id: 411, target_id: character.id, level: 7}
 
     simulate_incoming_message(player.pid, run)
