@@ -154,7 +154,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
     stats =
       game_state.stats
       |> Calculator.apply_status_effects(game_state.character_id)
-      |> Calculator.calculate_derived_stats()
+      |> Calculator.calculate_derived_stats(game_state.character_id)
       |> Calculator.calculate_combat_stats(source_map)
 
     commit_recalculated_stats(state, stats)

@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
   alias Aesir.ZoneServer.Mmo.Mechanics.StatusAttack
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Passives
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonRanker
   alias Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsHiltbinding
   alias Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsWeaponresearch
   alias Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags
@@ -105,7 +106,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
       calculated =
         if MapSet.size(selection.combat) > 0 or MapSet.size(selection.derived) > 0 do
           status_stats
-          |> calculate_derived_stats()
+          |> calculate_derived_stats(player_id)
           |> calculate_combat_stats(calculation_map(character_info(player_id)))
         else
           status_stats
@@ -128,7 +129,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
     |> EquipmentFold.apply_equipment_modifiers(equipped_items, equipment_inputs)
     |> apply_status_effects(player_id)
     |> apply_passive_modifiers()
-    |> calculate_derived_stats()
+    |> calculate_derived_stats(player_id)
     |> calculate_combat_stats(map_name)
     |> advance_generation(player_id, map_name)
   end
@@ -346,9 +347,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
     stats
   end
 
-  @doc "Calculates mode-specific derived stats from prepared job and modifier inputs."
-  @spec calculate_derived_stats(Stats.t()) :: Stats.t()
-  def calculate_derived_stats(%Stats{} = stats) do
+  @doc """
+  Calculates mode-specific derived stats from prepared job and modifier inputs.
+  With `player_id`, a TaeKwon ranker (`TaekwonRanker.eligible?/3`, read from
+  the current board) gets its ranker's maximum HP and SP.
+  """
+  @spec calculate_derived_stats(Stats.t(), integer() | nil) :: Stats.t()
+  def calculate_derived_stats(%Stats{} = stats, player_id \\ nil) do
     effective_vit = Stats.get_effective_stat(stats, :vit)
     effective_int = Stats.get_effective_stat(stats, :int)
     base_level = stats.progression.base_level
@@ -359,13 +364,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
         job_stats = get_job_stats_for_level(job_name, base_level)
 
         # Calculate HP/SP with modifiers
-        transcendent? = JobLineage.transcendent?(stats.progression.job_id)
+        pool_class = %{
+          transcendent?: JobLineage.transcendent?(stats.progression.job_id),
+          ranker?: ranker?(player_id, stats.progression)
+        }
 
         max_hp =
-          calculate_max_hp(job_stats.hp, effective_vit, transcendent?, stats)
+          calculate_max_hp(job_stats.hp, effective_vit, pool_class, stats)
 
         max_sp =
-          calculate_max_sp(job_stats.sp, effective_int, transcendent?, stats)
+          calculate_max_sp(job_stats.sp, effective_int, pool_class, stats)
 
         # Calculate ASPD
         aspd = calculate_aspd(stats)
@@ -398,6 +406,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
   end
 
   defp clamp_current_to_max(stats, _max_hp, _max_sp), do: stats
+
+  defp ranker?(player_id, progression) when is_integer(player_id),
+    do: TaekwonRanker.eligible?(player_id, progression.job_id, progression.base_level)
+
+  defp ranker?(nil, _progression), do: false
 
   # MaxAP (formula row 26): trait jobs read the imported base_ap table at the
   # character's base level; a missing row is data corruption and fails loudly
@@ -759,8 +772,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
     end
   end
 
-  defp calculate_max_hp(base_hp, effective_vit, transcendent?, stats) do
-    Mechanics.player_formulas().max_hp(%{
+  defp calculate_max_hp(base_hp, effective_vit, pool_class, stats) do
+    inputs = %{
       base_hp: base_hp,
       vit: effective_vit,
       equipment_vit: equipment_primary_stat_bonus(stats, :vit),
@@ -768,13 +781,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
       equipment_rate:
         Stats.get_equipment_modifier(stats, :max_hp_rate) +
           Stats.get_status_modifier(stats, :max_hp_equip_rate),
-      modifier_rate: Stats.get_status_modifier(stats, :max_hp_rate),
-      transcendent?: transcendent?
-    })
+      modifier_rate: Stats.get_status_modifier(stats, :max_hp_rate)
+    }
+
+    Mechanics.player_formulas().max_hp(Map.merge(inputs, pool_class))
   end
 
-  defp calculate_max_sp(base_sp, effective_int, transcendent?, stats) do
-    Mechanics.player_formulas().max_sp(%{
+  defp calculate_max_sp(base_sp, effective_int, pool_class, stats) do
+    inputs = %{
       base_sp: base_sp,
       int: effective_int,
       equipment_int: equipment_primary_stat_bonus(stats, :int),
@@ -784,9 +798,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
           Stats.get_status_modifier(stats, :max_sp_equip_rate),
       item_rate: Stats.get_status_modifier(stats, :max_sp_item_rate),
       modifier_rate:
-        Stats.get_status_modifier(stats, :max_sp_rate) + stats.modifiers.passive.max_sp_rate,
-      transcendent?: transcendent?
-    })
+        Stats.get_status_modifier(stats, :max_sp_rate) + stats.modifiers.passive.max_sp_rate
+    }
+
+    Mechanics.player_formulas().max_sp(Map.merge(inputs, pool_class))
   end
 
   # Percentage bonuses that accumulate as a delta off 100 (`bAtkRate`,

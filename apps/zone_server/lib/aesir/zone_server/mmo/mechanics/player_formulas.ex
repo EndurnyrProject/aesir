@@ -3,7 +3,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulas do
   Pure player-stat leaves over effective stats and inputs prepared by shared orchestration.
 
   Maximum HP and SP share their arithmetic in both modes: scale the job table
-  by VIT/INT and the upper-job bonus, add flat bonuses and equipment VIT/INT,
+  by VIT/INT and then by the upper-job bonus or, for another class, the
+  TaeKwon ranker's triple, add flat bonuses and equipment VIT/INT,
   calculate equipment and item percentages from that same amount, then add
   the truncated ordinary status-rate contribution before the final truncation.
   """
@@ -60,6 +61,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulas do
           max_aspd: 190 | 193
         }
   @type max_hp_inputs :: %{
+          optional(:ranker?) => boolean(),
           base_hp: non_neg_integer(),
           vit: integer(),
           equipment_vit: integer(),
@@ -70,6 +72,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulas do
         }
   @type max_sp_inputs :: %{
           optional(:item_rate) => number(),
+          optional(:ranker?) => boolean(),
           base_sp: non_neg_integer(),
           int: integer(),
           equipment_int: integer(),
@@ -107,7 +110,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulas do
   @spec max_hp(max_hp_inputs()) :: pos_integer()
   def max_hp(inputs) do
     value =
-      base_pool(inputs.base_hp, inputs.vit, inputs.transcendent?) + inputs.flat_bonus +
+      base_pool(inputs.base_hp, inputs.vit, inputs) + inputs.flat_bonus +
         inputs.equipment_vit
 
     apply_max_rates(value, inputs, 0)
@@ -117,14 +120,21 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulas do
   @spec max_sp(max_sp_inputs()) :: pos_integer()
   def max_sp(inputs) do
     value =
-      base_pool(inputs.base_sp, inputs.int, inputs.transcendent?) + inputs.flat_bonus +
+      base_pool(inputs.base_sp, inputs.int, inputs) + inputs.flat_bonus +
         inputs.equipment_int
 
     apply_max_rates(value, inputs, Map.get(inputs, :item_rate, 0))
   end
 
-  defp base_pool(base, stat, true), do: base_pool(base, stat, false) * 1.25
-  defp base_pool(base, stat, false), do: base * (1.0 + max(stat, 0) * 0.01)
+  defp base_pool(base, stat, inputs) do
+    pool = base * (1.0 + max(stat, 0) * 0.01)
+
+    cond do
+      inputs.transcendent? -> pool * 1.25
+      Map.get(inputs, :ranker?, false) -> pool * 3
+      true -> pool
+    end
+  end
 
   defp apply_max_rates(value, inputs, item_rate) do
     adjusted =
