@@ -179,8 +179,8 @@ defmodule Aesir.ZoneServer.Script.DslTest do
     end
 
     test "a numeric id of a status no script resolves raises like its unresolved constant" do
-      assert_raise Aesir.ZoneServer.Script.NotImplementedError, ~r/SC_PROVOKE/, fn ->
-        Dsl.sc_start(build_ctx(), 20, 60_000, 1)
+      assert_raise Aesir.ZoneServer.Script.NotImplementedError, ~r/SC_GUILDAURA/, fn ->
+        Dsl.sc_start(build_ctx(), 117, 60_000, 1)
       end
     end
   end

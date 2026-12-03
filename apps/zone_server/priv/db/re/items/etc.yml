@@ -38023,11 +38023,13 @@
 - aegis_name: Wepon_Property_Darkness
   id: 29695
   name: Dark Attribute (Weapon)
+  on_equip: status_start(ctx, :sc_shadowweapon, 180000, 1)
   subtype: enchant
   type: card
 - aegis_name: Wepon_Property_Telekine
   id: 29696
   name: Spirit Attribute (Weapon)
+  on_equip: status_start(ctx, :sc_ghostweapon, 180000, 1)
   subtype: enchant
   type: card
 - aegis_name: Wepon_Property_Poison
@@ -42023,6 +42025,10 @@
   locations:
     - both_accessory
   name: Poe Richard (Sign Stamp) Card
+  on_equip: |-
+    ctx = bonus(ctx, :no_knockback, 1)
+    ctx = autobonus(ctx, %{primary: [{:status_start, :sc_cp_armor, 60000, 1}, {:status_start, :sc_cp_weapon, 60000, 1}, {:status_start, :sc_cp_shield, 60000, 1}, {:status_start, :sc_cp_helm, 60000, 1}], trigger: :attack, secondary: [], battle_flag: 851}, 50, 60000)
+    ctx
   type: card
   weight: 10
 - aegis_name: L_Issac_Card
