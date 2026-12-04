@@ -12,18 +12,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.Effects do
   A DEF-reduced roll floored to zero deals nothing (the misc path would otherwise
   clamp it to one point).
 
-  The level 10 Provoke affliction has no expiry.
+  The level 10 Provoke affliction has no expiry. It shows a level 10 Provoke
+  effect with no source around the afflicted unit, flagged with whether the
+  status started.
+
+  A blessed player is told which blessing they received, except for the heal,
+  Blessing and Increase AGI, which carry no message.
   """
 
   require Logger
 
   alias Aesir.Commons.GameMode
+  alias Aesir.Net.SkillEffect
+  alias Aesir.Net.SystemNotice
+  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.StatusEffect.ClearBuffs
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Broadcast
 
   @typedoc "One table entry: a status, a status pair, a heal, a cleanse, or a damage roll."
   @type effect ::
@@ -34,6 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.Effects do
           | {:damage, :def_reduced | :flat, Range.t()}
 
   @skill_id 369
+  @provoke_skill_id 6
   @duration 60_000
   @long_affliction 1_800_000
 
@@ -85,20 +95,35 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.Effects do
 
   @doc "Applies one table entry to `target`."
   @spec apply(effect(), Group.t(), struct() | nil, {atom(), integer()}) :: :ok
-  def apply({:status, status_id, value, duration}, group, _caster, {type, id}) do
-    apply_status(group, type, id, status_id, value, duration)
+  def apply({:status, :sc_provoke, level, duration}, group, _caster, {type, id} = target) do
+    result = apply_status(group, type, id, :sc_provoke, level, duration)
+    show_provoke(target, level, result)
   end
 
-  def apply({:status_pair, {first, v1}, {second, v2}, duration}, group, _caster, {type, id}) do
+  def apply({:status, status_id, value, duration} = entry, group, _caster, {type, id} = target) do
+    apply_status(group, type, id, status_id, value, duration)
+    notify(entry, target)
+  end
+
+  def apply(
+        {:status_pair, {first, v1}, {second, v2}, duration} = entry,
+        group,
+        _caster,
+        {type, id} = target
+      ) do
     apply_status(group, type, id, first, v1, duration)
     apply_status(group, type, id, second, v2, duration)
+    notify(entry, target)
   end
 
   def apply({:heal, range}, %Group{caster_id: caster_id}, _caster, {type, id}) do
     DamageApplication.apply_heal(type, id, Enum.random(range), caster_id)
   end
 
-  def apply(:cleanse, _group, _caster, target), do: ClearBuffs.clear(target, [:debuffs, :refresh])
+  def apply(:cleanse, _group, _caster, target) do
+    ClearBuffs.clear(target, [:debuffs, :refresh])
+    notify(:cleanse, target)
+  end
 
   def apply({:damage, kind, range}, %Group{level: level} = group, caster, target) do
     case roll_damage(kind, Enum.random(range), target) do
@@ -152,14 +177,48 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.Effects do
          v,
          d
        ) do
-    _ =
-      StatusInterpreter.apply_status(type, id, status,
-        val1: v,
-        duration: d,
-        caster_id: caster_id,
-        source_type: caster_type
-      )
-
-    :ok
+    StatusInterpreter.apply_status(type, id, status,
+      val1: v,
+      duration: d,
+      caster_id: caster_id,
+      source_type: caster_type
+    )
   end
+
+  defp show_provoke({_type, id} = target, level, result) do
+    case Combat.resolve_target_position(target) do
+      {:ok, _type, {x, y, map_name}} ->
+        Broadcast.to_in_range(map_name, x, y, Config.view_range(), %SkillEffect{
+          skill_id: @provoke_skill_id,
+          level: level,
+          src_id: 0,
+          target_id: id,
+          result: if(result == :ok, do: 1, else: 0)
+        })
+
+      {:error, _gone} ->
+        :ok
+    end
+  end
+
+  defp notify(entry, {:player, character_id}) do
+    case notice(entry) do
+      nil -> :ok
+      id -> Broadcast.to_player(character_id, %SystemNotice{id: id})
+    end
+  end
+
+  defp notify(_entry, _target), do: :ok
+
+  defp notice(:cleanse), do: :SYSTEM_NOTICE_ID_GOSPEL_CLEANSE
+  defp notice({:status, :sc_scresist, _, _}), do: :SYSTEM_NOTICE_ID_GOSPEL_STATUS_IMMUNITY
+  defp notice({:status, :sc_incmhprate, _, _}), do: :SYSTEM_NOTICE_ID_GOSPEL_MAX_HP
+  defp notice({:status, :sc_incmsprate, _, _}), do: :SYSTEM_NOTICE_ID_GOSPEL_MAX_SP
+  defp notice({:status, :sc_incallstatus, _, _}), do: :SYSTEM_NOTICE_ID_GOSPEL_ALL_STATS
+  defp notice({:status, :sc_aspersio, _, _}), do: :SYSTEM_NOTICE_ID_GOSPEL_HOLY_WEAPON
+  defp notice({:status, :sc_benedictio, _, _}), do: :SYSTEM_NOTICE_ID_GOSPEL_HOLY_ARMOR
+  defp notice({:status, :sc_incdefrate, v, _}) when v > 0, do: :SYSTEM_NOTICE_ID_GOSPEL_DEF
+  defp notice({:status, :sc_incatkrate, v, _}) when v > 0, do: :SYSTEM_NOTICE_ID_GOSPEL_ATK
+  defp notice({:status_pair, {:sc_inchit, _}, _, _}), do: :SYSTEM_NOTICE_ID_GOSPEL_HIT_FLEE
+  defp notice(_entry), do: nil
 end

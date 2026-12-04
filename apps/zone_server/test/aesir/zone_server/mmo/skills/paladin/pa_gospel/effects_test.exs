@@ -2,6 +2,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.EffectsTest do
   use ExUnit.Case, async: false
   use Mimic
 
+  alias Aesir.Net.SkillEffect
+  alias Aesir.Net.SystemNotice
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
@@ -11,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.EffectsTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.ClearBuffs
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
+  alias Aesir.ZoneServer.Unit.Broadcast
 
   @caster_id 48_001
   @group %Group{group_id: 9, skill_name: :pa_gospel, caster_id: @caster_id, caster_type: :player}
@@ -181,6 +184,109 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.EffectsTest do
                %{},
                {:mob, 42}
              )
+  end
+
+  describe "blessing messages" do
+    test "a blessed player is told which blessing they received" do
+      stub(Interpreter, :apply_status, fn _type, _id, _status, _params -> :ok end)
+      stub(ClearBuffs, :clear, fn _target, _flags -> :ok end)
+      test_pid = self()
+
+      stub(Broadcast, :to_player, fn 7, packet ->
+        send(test_pid, {:sent, packet})
+        :ok
+      end)
+
+      expected = %{
+        :cleanse => :SYSTEM_NOTICE_ID_GOSPEL_CLEANSE,
+        {:status, :sc_scresist, 100, 60_000} => :SYSTEM_NOTICE_ID_GOSPEL_STATUS_IMMUNITY,
+        {:status, :sc_incmhprate, 100, 60_000} => :SYSTEM_NOTICE_ID_GOSPEL_MAX_HP,
+        {:status, :sc_incmsprate, 100, 60_000} => :SYSTEM_NOTICE_ID_GOSPEL_MAX_SP,
+        {:status, :sc_incallstatus, 20, 60_000} => :SYSTEM_NOTICE_ID_GOSPEL_ALL_STATS,
+        {:status, :sc_aspersio, 1, 60_000} => :SYSTEM_NOTICE_ID_GOSPEL_HOLY_WEAPON,
+        {:status, :sc_benedictio, 1, 60_000} => :SYSTEM_NOTICE_ID_GOSPEL_HOLY_ARMOR,
+        {:status, :sc_incdefrate, 25, 10_000} => :SYSTEM_NOTICE_ID_GOSPEL_DEF,
+        {:status, :sc_incatkrate, 100, 60_000} => :SYSTEM_NOTICE_ID_GOSPEL_ATK,
+        {:status_pair, {:sc_inchit, 50}, {:sc_incflee, 50}, 60_000} =>
+          :SYSTEM_NOTICE_ID_GOSPEL_HIT_FLEE
+      }
+
+      for {entry, notice} <- expected do
+        assert :ok = Effects.apply(entry, @group, nil, {:player, 7})
+        assert_received {:sent, %SystemNotice{id: ^notice}}
+      end
+
+      for entry <- [
+            {:status, :sc_blessing, 10, 240_000},
+            {:status, :sc_increaseagi, 10, 240_000}
+          ] do
+        assert :ok = Effects.apply(entry, @group, nil, {:player, 7})
+        refute_received {:sent, _packet}
+      end
+    end
+
+    test "the heal blessing and a blessed homunculus get no message" do
+      stub(Interpreter, :apply_status, fn _type, _id, _status, _params -> :ok end)
+      stub(DamageApplication, :apply_heal, fn _type, _id, _amount, _source -> :ok end)
+      reject(&Broadcast.to_player/2)
+
+      assert :ok = Effects.apply({:heal, 1_000..9_999}, @group, nil, {:player, 7})
+
+      assert :ok =
+               Effects.apply(
+                 {:status, :sc_incatkrate, 100, 60_000},
+                 @group,
+                 nil,
+                 {:homunculus, 7}
+               )
+    end
+
+    test "the DEF and ATK afflictions send no blessing message" do
+      stub(Interpreter, :apply_status, fn _type, _id, _status, _params -> :ok end)
+      reject(&Broadcast.to_player/2)
+
+      assert :ok =
+               Effects.apply({:status, :sc_incdefrate, -100, 20_000}, @group, nil, {:player, 7})
+
+      assert :ok =
+               Effects.apply({:status, :sc_incatkrate, -100, 20_000}, @group, nil, {:player, 7})
+    end
+  end
+
+  describe "the Provoke affliction" do
+    setup do
+      stub(Combat, :resolve_target_position, fn {:mob, 42} ->
+        {:ok, :mob, {80, 90, "prontera"}}
+      end)
+
+      :ok
+    end
+
+    test "shows a sourceless level 10 Provoke effect around the target when it starts" do
+      expect(Interpreter, :apply_status, fn :mob, 42, :sc_provoke, params ->
+        assert params[:val1] == 10
+        assert params[:duration] == :infinite
+        :ok
+      end)
+
+      expect(Broadcast, :to_in_range, fn "prontera", 80, 90, _range, packet ->
+        assert packet == %SkillEffect{skill_id: 6, level: 10, src_id: 0, target_id: 42, result: 1}
+        :ok
+      end)
+
+      assert :ok = Effects.apply({:status, :sc_provoke, 10, :infinite}, @group, %{}, {:mob, 42})
+    end
+
+    test "shows the effect as failed when the status does not start" do
+      stub(Interpreter, :apply_status, fn :mob, 42, :sc_provoke, _params -> {:error, :immune} end)
+
+      expect(Broadcast, :to_in_range, fn "prontera", 80, 90, _range, packet ->
+        assert %SkillEffect{skill_id: 6, level: 10, result: 0} = packet
+        :ok
+      end)
+
+      assert :ok = Effects.apply({:status, :sc_provoke, 10, :infinite}, @group, %{}, {:mob, 42})
+    end
   end
 
   defp defender(hard, soft), do: %{combat_stats: %{def: hard, soft_def: soft}}
