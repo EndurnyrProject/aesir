@@ -105,7 +105,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFirewall do
     case Combat.resolve_combatant(group.caster_type, group.caster_id) do
       {:ok, caster} ->
         strikes = div(Manager.tick_interval(), group.interval)
-        left = burn(group, caster, target, Map.fetch!(budgets, cell), strikes, 0)
+        left = burn(group, caster, target, Map.fetch!(budgets, cell), strikes, prior_damage: 0)
         group = %{group | state: %{state | cell_budget: Map.put(budgets, cell, left)}}
 
         if left <= 0,
@@ -119,17 +119,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFirewall do
 
   # Strikes again while the cell has budget and strikes left this pass and the
   # target was neither killed nor moved. Each strike spends one budget, even one
-  # the target was not open to.
-  defp burn(group, caster, target, budget, strikes, prior_damage) do
-    report = strike(group, caster, target, prior_damage)
+  # the target was not open to. `sequence` carries what the pass's earlier
+  # strikes dealt and the HP the target had when they began.
+  defp burn(group, caster, target, budget, strikes, sequence) do
+    report = strike(group, caster, target, sequence)
     budget = budget - 1
 
     if budget > 0 and strikes > 1 and report.survives? and not report.moved?,
-      do: burn(group, caster, target, budget, strikes - 1, prior_damage + report.damage),
+      do: burn(group, caster, target, budget, strikes - 1, next_strike(sequence, report)),
       else: budget
   end
 
-  defp strike(%Group{} = group, caster, {unit_type, target_id} = target, prior_damage) do
+  defp next_strike(sequence, report) do
+    sequence = Keyword.update!(sequence, :prior_damage, &(&1 + report.damage))
+
+    case report do
+      %{hp_before: hp} when is_integer(hp) -> Keyword.put_new(sequence, :hp_before, hp)
+      _unknown -> sequence
+    end
+  end
+
+  defp strike(%Group{} = group, caster, {unit_type, target_id} = target, sequence) do
     definition = definition()
 
     case Combat.apply_skill_unit_damage(
@@ -140,12 +150,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFirewall do
            group.level,
            definition.element,
            @skill_ratio,
-           base_distance: definition.knockback,
-           origin: ahead_of(target),
-           native_enabled: not fire_or_undead?(target),
-           additional_effect: &endure_fire_or_undead/2,
-           report_hit: true,
-           prior_damage: prior_damage
+           [
+             base_distance: definition.knockback,
+             origin: ahead_of(target),
+             native_enabled: not fire_or_undead?(target),
+             additional_effect: &endure_fire_or_undead/2,
+             report_hit: true
+           ] ++ sequence
          ) do
       {:ok, report} -> report
       _refused -> %{damage: 0, survives?: true, moved?: false}

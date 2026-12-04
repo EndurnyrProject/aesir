@@ -138,6 +138,24 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
     assert_received :coma_rolled
   end
 
+  test "a skill attack that misses rolls its coma when it would have landed" do
+    caster = caster()
+    mob = mob(9315)
+    test_pid = self()
+    stub(HitCalculations, :calculate_hit_result, fn _, _ -> :miss end)
+
+    stub(EquipComa, :trigger?, fn _, _ ->
+      send(test_pid, :coma_rolled)
+      false
+    end)
+
+    assert {:ok, %{hit?: false}} = bash(caster, mob)
+    refute_received :coma_rolled
+    assert_receive {:combat, {:land_hits, at}}, 2_000
+    land(caster, at)
+    assert_received :coma_rolled
+  end
+
   test "a weapon skill does not strike a target that changed maps" do
     caster = caster()
     mob = mob(9307)

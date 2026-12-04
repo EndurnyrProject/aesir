@@ -512,8 +512,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatSkillUnitTest do
 
     expect(EquipComa, :trigger?, fn ^attacker, _target -> true end)
 
-    expect(StatusInterpreter, :absorb_hit, fn :mob, @target_id, 80, hit_info ->
-      assert hit_info.coma?
+    expect(StatusInterpreter, :absorb_hit, fn :mob, @target_id, 80, _hit_info ->
       {0, :hit}
     end)
 

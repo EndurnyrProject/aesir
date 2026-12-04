@@ -45,7 +45,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.DamageInputs
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
-  alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Combat.EquipComa
   alias Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
@@ -56,6 +55,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   alias Aesir.ZoneServer.Mmo.Combat.MiscDamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
+  alias Aesir.ZoneServer.Mmo.Combat.SkillLanding
   alias Aesir.ZoneServer.Mmo.Combat.SkillRange
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
@@ -502,7 +502,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         push =
           maybe_apply_skill_knockback(attacker, target, skill_id, hit, result, knockback_options)
 
-        {:delivered, settle_hit(attacker, hit, push), result}
+        {:delivered, SkillLanding.settle(attacker, hit, push), result}
       end
 
     prepared_delivery_result(delivery, Keyword.get(opts, :report_hit, false))
@@ -624,7 +624,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
           knockback_options(opts)
         )
 
-      hit = settle_hit(attacker, hit, push)
+      hit = SkillLanding.settle(attacker, hit, push)
 
       if report_hit?, do: {:ok, hit_report(hit, result)}, else: :ok
     else
@@ -1049,7 +1049,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         maybe_apply_skill_knockback(attacker, target, skill_id, hit, result, knockback_options)
 
       attacker
-      |> settle_hit(hit, push)
+      |> SkillLanding.settle(hit, push)
       |> listed?(Map.get(result_opts, :results, :hit))
       |> connected_target_result(target_ref, typed_results?)
     else
@@ -1510,8 +1510,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
       hit =
         damage
-        |> connected_hit(hit_info, divisions, immediate?)
-        |> pending(%{
+        |> SkillLanding.connected_hit(hit_info, divisions, immediate?)
+        |> SkillLanding.pending(%{
           target_type: target_type,
           target_pid: target_pid,
           target: target,
@@ -1538,7 +1538,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
           misc_opts.knockback_options
         )
 
-      hit = settle_hit(attacker, hit, push)
+      hit = SkillLanding.settle(attacker, hit, push)
       delivery = Map.get_lazy(hit, :delivery, fn -> settled_delivery(hit_info) end)
       misc_hit_result(delivery, misc_opts, hit_report(hit, result), calculated)
     end
@@ -1558,7 +1558,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     coma? = landing_coma?(hit_info, attacker, target, %{coma?: nil}, immediate?)
 
     hit_info =
-      hit_info |> refresh_proc(attacker, target, target_state) |> Map.put(:coma?, coma?)
+      hit_info
+      |> SkillLanding.refresh_proc(attacker, target, target_state)
+      |> Map.put(:coma?, coma?)
 
     delivery =
       DamageApplication.apply_unit_damage(
@@ -1571,7 +1573,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       )
 
     if delivery == :ok do
-      note_remaining({target_type, target.unit_id}, target_state, damage, coma?)
+      SkillLanding.note_remaining({target_type, target.unit_id}, target_state, damage, coma?)
       OnHitEffects.after_hit(hit_info, damage)
     end
 
@@ -1760,7 +1762,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
        ) do
     case fled_damage(:miss, attacker, target, {skill_id, skill_level}, calc_context, hit_opts) do
       :none ->
-        {missed_hit(hit_opts), missed_coma(attacker, target_context)}
+        {missed_hit(hit_opts), missed_coma(attacker, target_context, skill_id, hit_opts)}
 
       {:ok, _fled} ->
         resolve_skill_hit(
@@ -1794,30 +1796,20 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
   # An attack that reaches the target for nothing (a miss, a perfect dodge)
   # still rolls the attacker's coma; returns that decision.
-  defp missed_coma(attacker, {target_type, target_pid, target}),
-    do:
-      DamageApplication.apply_missed_coma(
-        attacker,
-        target,
-        target_pid,
-        damage_source(attacker, target_type)
-      )
+  # A miss rolls the attacker's coma when it would have landed.
+  defp missed_coma(attacker, {target_type, target_pid, target}, skill_id, hit_opts) do
+    SkillLanding.land_miss(
+      attacker,
+      target,
+      target_pid,
+      [skill_id: skill_id, delivery: Map.get(hit_opts, :delivery, :direct)],
+      &DamageApplication.apply_missed_coma(&1, &2, target_pid, damage_source(&1, target_type))
+    )
+  end
 
   defp missed_hit(%{hit_divisions: hit_divisions}) do
     {0, divisions} = DamageShared.normalize_damage_divisions(0, hit_divisions)
     %{hit?: false, damage: 0, taken: 0, divisions: divisions, class: :miss}
-  end
-
-  # A delivered hit: `taken` is what the target lost, the total and class come
-  # from the prepared hit (the total before Devotion forwarding).
-  defp connected_hit(taken, hit_info, divisions, immediate?) do
-    %{
-      hit?: true,
-      damage: DamageShared.settled_total(hit_info, taken),
-      taken: taken,
-      divisions: divisions,
-      class: DamageShared.hit_class(hit_info, taken, immediate?)
-    }
   end
 
   defp resolve_skill_hit(
@@ -1855,7 +1847,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
           )
         end
 
-        {missed_hit(hit_opts), missed_coma(attacker, target_context)}
+        {missed_hit(hit_opts), missed_coma(attacker, target_context, skill_id, hit_opts)}
 
       {:perfect_dodge, _fled} ->
         DamageApplication.broadcast_nearby(
@@ -1863,7 +1855,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
           PacketFactory.build_perfect_dodge_packet(attacker, target)
         )
 
-        {missed_hit(hit_opts), missed_coma(attacker, target_context)}
+        {missed_hit(hit_opts), missed_coma(attacker, target_context, skill_id, hit_opts)}
 
       {:hit, _fled} ->
         deliver_skill_hit(
@@ -2154,9 +2146,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         {&1, &2, &3}
       )
 
-    hit = connected_hit(damage, hit_info, divisions, immediate?)
+    hit = SkillLanding.connected_hit(damage, hit_info, divisions, immediate?)
 
-    pending(hit, %{
+    SkillLanding.pending(hit, %{
       target_type: target_type,
       target_pid: target_pid,
       target: target,
@@ -2170,114 +2162,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       land: land,
       attacker: attacker
     })
-  end
-
-  # An immediate hit (a ground skill, a skill unit's) on a target without a
-  # Devotion link lands at once, before its push. A devoted target's immediate
-  # hit runs its effects now for nothing and is forwarded or dealt after the
-  # push. Every other hit lands after its push (`settle_hit/3`).
-  defp pending(hit, %{immediate?: true} = p) do
-    if DamageApplication.devotion_deferred?(p.target_type, p.target.unit_id, p.hit_info, p.source) do
-      forwarded = DamageApplication.forwarded(Map.delete(p.hit_info, :defer_devotion?), p.damage)
-      {delivery, coma?} = p.land.(0, forwarded, p.target_state, p.attacker)
-
-      Map.merge(hit, %{
-        pending: Map.put(p, :mode, :forward_only),
-        coma?: coma?,
-        delivery: delivery,
-        taken: 0
-      })
-    else
-      {delivery, coma?} =
-        p.land.(p.damage, Map.delete(p.hit_info, :defer_devotion?), p.target_state, p.attacker)
-
-      Map.merge(hit, %{pending: nil, coma?: coma?, delivery: delivery})
-    end
-  end
-
-  defp pending(hit, p), do: Map.put(hit, :pending, Map.put(p, :mode, :land))
-
-  # After the push: Devotion decides from the cell the target was pushed to,
-  # then the hit lands now or after the attacker's attack motion.
-  defp settle_hit(attacker, %{pending: %{} = p} = hit, push) do
-    cell =
-      case push do
-        {:ok, {_x, _y} = cell} -> cell
-        _not_pushed -> nil
-      end
-
-    {damage, hit_info} =
-      DamageApplication.forward_devotion(
-        p.target_type,
-        p.target.unit_id,
-        p.damage,
-        p.hit_info,
-        p.source,
-        cell
-      )
-
-    delivery = settle(p.mode, attacker, p, {damage, hit_info}, cell)
-
-    hit
-    |> Map.merge(%{
-      pending: nil,
-      taken: damage,
-      class: DamageShared.hit_class(hit_info, damage, p.immediate?),
-      survives?: damage == 0 or known_target_survives?(p.target_state, damage)
-    })
-    |> put_delivery(delivery)
-  end
-
-  defp settle_hit(_attacker, hit, _push), do: hit
-
-  # A hit that lands later, or whose delivery was already decided, keeps the
-  # delivery its cast reports.
-  defp put_delivery(hit, :unchanged), do: hit
-
-  defp put_delivery(hit, {:landed, delivery, coma?}),
-    do: Map.merge(hit, %{delivery: delivery, coma?: coma?})
-
-  defp settle(:forward_only, _attacker, _p, {0, _hit_info}, _cell), do: :unchanged
-
-  # Out of the Crusader's range, the devotee takes the hit, without effects:
-  # they already ran when it was dealt for nothing.
-  defp settle(:forward_only, _attacker, p, {damage, hit_info}, _cell) do
-    plain = Map.drop(hit_info, [:proc, :notify_on_survive])
-
-    _ =
-      DamageApplication.apply_unit_damage(
-        p.target_type,
-        p.target_pid,
-        p.target.unit_id,
-        damage,
-        plain,
-        p.source
-      )
-
-    :unchanged
-  end
-
-  defp settle(:land, attacker, p, {damage, hit_info}, cell) do
-    case DelayedHit.delay(attacker, skill_id: p.skill_id, delivery: p.delivery) do
-      0 ->
-        {delivery, coma?} = p.land.(damage, hit_info, p.target_state, attacker)
-        {:landed, delivery, coma?}
-
-      delay ->
-        impact = DelayedHit.capture(attacker, cell || p.target.position, p.target, p.target_pid)
-
-        DelayedHit.schedule(%DelayedHit.Landing{
-          at: impact.started_at + delay,
-          caster: {attacker.unit_type, attacker.unit_id},
-          impact: impact,
-          land: fn caster, target_state ->
-            _ = p.land.(damage, hit_info, target_state, caster.__struct__.to_combatant(caster))
-            caster
-          end
-        })
-
-        :unchanged
-    end
   end
 
   # A hit's landing: the coma roll, the HP loss and the hit's effects, against
@@ -2305,7 +2189,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       )
 
     if delivery == :ok do
-      note_remaining({target_type, target.unit_id}, target_state, damage, hit_info.coma?)
+      SkillLanding.note_remaining(
+        {target_type, target.unit_id},
+        target_state,
+        damage,
+        hit_info.coma?
+      )
+
       event = EquipProcDispatch.hit_event(hit_info, damage)
 
       OnHitEffects.after_hit(attacker, target, event,
@@ -2328,22 +2218,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
   # The proc spec reads the target as it stands at landing, and the coma roll
   # happens there, unless the hit was prepared with its decision.
-  defp landing_hit_info(hit_info, attacker, target, target_state, hit_metadata, immediate?) do
-    hit_info
-    |> refresh_proc(attacker, target, target_state)
-    |> Map.put(:coma?, landing_coma?(hit_info, attacker, target, hit_metadata, immediate?))
-  end
-
-  # What the landing leaves the target with, for a later landing of the same
-  # batch: a coma leaves 1 HP.
-  defp note_remaining(ref, target_state, damage, coma?) do
-    case DelayedHit.hp(target_state) do
-      nil -> :ok
-      _hp when coma? -> DelayedHit.record_remaining(ref, 1)
-      hp -> DelayedHit.record_remaining(ref, hp - damage)
-    end
-  end
-
   defp landing_coma?(%{devotion_rerouted?: true}, _attacker, _target, _metadata, true), do: false
 
   defp landing_coma?(_hit_info, attacker, target, %{coma?: nil}, _immediate?),
@@ -2351,18 +2225,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
   defp landing_coma?(hit_info, _attacker, _target, _metadata, _immediate?), do: hit_info.coma?
 
-  # The procs at landing are the ones both sides have then.
-  defp refresh_proc(%{proc: proc} = hit_info, attacker, target, target_state) do
-    opts = proc |> Map.take([:divisions, :skill_id, :immediate?, :arrow_attack?]) |> Map.to_list()
-
-    Map.put(
-      hit_info,
-      :proc,
-      EquipProcDispatch.spec(attacker, target, target_state, proc.attack_flag, opts)
-    )
+  defp landing_hit_info(hit_info, attacker, target, target_state, hit_metadata, immediate?) do
+    hit_info
+    |> SkillLanding.refresh_proc(attacker, target, target_state)
+    |> Map.put(:coma?, landing_coma?(hit_info, attacker, target, hit_metadata, immediate?))
   end
-
-  defp refresh_proc(hit_info, _attacker, _target, _target_state), do: hit_info
 
   defp put_survival_rider(
          hit_info,

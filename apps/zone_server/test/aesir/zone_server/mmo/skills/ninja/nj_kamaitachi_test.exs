@@ -1,6 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKamaitachiTest do
   use ExUnit.Case, async: true
   use Mimic
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
 
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
@@ -29,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKamaitachiTest do
 
   setup :setup_ets_tables
   setup :set_mimic_from_context
+  setup :disable_delay
 
   setup do
     true = :ets.insert(EtsTable.table_for(:map_cache), {@map, MapData.new(@map, 40, 40)})

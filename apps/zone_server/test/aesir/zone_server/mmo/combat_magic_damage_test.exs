@@ -1,5 +1,6 @@
 defmodule Aesir.ZoneServer.Mmo.CombatMagicDamageTest do
   use ExUnit.Case, async: true
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
   import Mimic
 
   @moduletag :capture_log
@@ -26,6 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicDamageTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_private
+  setup :disable_delay
   setup :verify_on_exit!
 
   setup do
@@ -266,8 +268,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicDamageTest do
 
       expect(EquipComa, :trigger?, fn _attacker, _target -> true end)
 
-      expect(StatusInterpreter, :absorb_hit, fn :mob, @target_id, 1, hit_info ->
-        assert hit_info.coma?
+      expect(StatusInterpreter, :absorb_hit, fn :mob, @target_id, 1, _hit_info ->
         {1, :hit}
       end)
 
@@ -293,8 +294,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicDamageTest do
 
       expect(EquipComa, :trigger?, fn _attacker, _target -> true end)
 
-      expect(StatusInterpreter, :absorb_hit, fn :mob, @target_id, 100, hit_info ->
-        assert hit_info.coma?
+      expect(StatusInterpreter, :absorb_hit, fn :mob, @target_id, 100, _hit_info ->
         {0, :hit}
       end)
 

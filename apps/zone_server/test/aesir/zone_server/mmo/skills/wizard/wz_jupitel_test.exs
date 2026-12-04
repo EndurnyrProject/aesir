@@ -1,5 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzJupitelTest do
   use ExUnit.Case, async: true
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+  setup :disable_delay
 
   import Aesir.TestEtsSetup
   import Mimic

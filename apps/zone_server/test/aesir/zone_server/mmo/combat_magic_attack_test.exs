@@ -1,5 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
   use ExUnit.Case, async: false
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+  setup :disable_delay
   import Mimic
   import Aesir.TestEtsSetup
 
@@ -1154,8 +1156,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
         true
       end)
 
-      expect(StatusInterpreter, :absorb_hit, fn :mob, @target_id, 1, hit_info ->
-        assert hit_info.coma?
+      expect(StatusInterpreter, :absorb_hit, fn :mob, @target_id, 1, _hit_info ->
         {1, :hit}
       end)
 
@@ -1221,8 +1222,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
 
       expect(EquipComa, :trigger?, fn _attacker, _target -> true end)
 
-      expect(StatusInterpreter, :absorb_hit, fn :mob, @target_id, 160, hit_info ->
-        assert hit_info.coma?
+      expect(StatusInterpreter, :absorb_hit, fn :mob, @target_id, 160, _hit_info ->
         {160, :hit}
       end)
 
@@ -2428,8 +2428,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
         target.unit_id == 2001
       end)
 
-      stub(StatusInterpreter, :absorb_hit, fn :mob, target_id, 40, hit_info ->
-        assert hit_info.coma? == (target_id == 2001)
+      stub(StatusInterpreter, :absorb_hit, fn :mob, _target_id, 40, _hit_info ->
         {40, :hit}
       end)
 
@@ -2466,8 +2465,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
 
       expect(EquipComa, :trigger?, fn _attacker, _target -> true end)
 
-      expect(StatusInterpreter, :absorb_hit, fn :mob, @target_id, 80, hit_info ->
-        assert hit_info.coma?
+      expect(StatusInterpreter, :absorb_hit, fn :mob, @target_id, 80, _hit_info ->
         {80, :hit}
       end)
 

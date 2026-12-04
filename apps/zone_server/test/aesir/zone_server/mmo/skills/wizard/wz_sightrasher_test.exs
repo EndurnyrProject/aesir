@@ -1,5 +1,6 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzSightrasherTest do
   use ExUnit.Case, async: true
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
 
   import Aesir.TestEtsSetup
   import Mimic
@@ -62,6 +63,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzSightrasherTest do
   end
 
   setup :set_mimic_from_context
+  setup :disable_delay
   setup :setup_ets_tables
   setup :verify_on_exit!
 

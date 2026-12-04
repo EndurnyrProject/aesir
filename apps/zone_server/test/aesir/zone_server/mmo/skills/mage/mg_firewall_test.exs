@@ -179,6 +179,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFirewallTest do
       assert Enum.map(opts, & &1[:prior_damage]) == [0, 10, 20, 30, 40]
     end
 
+    test "reads every later strike of the pass from the HP the first one started from" do
+      stub_world(:fire)
+      stub_strikes(report(hp_before: 100))
+
+      MgFirewall.on_unit_hit(burning(7), @cell, @target, 0)
+
+      assert Enum.map(strikes(), & &1[:hp_before]) == [nil, 100, 100, 100, 100]
+    end
+
     test "stops striking a target its strike moved" do
       stub_world()
       stub_strikes(report(moved?: true))
