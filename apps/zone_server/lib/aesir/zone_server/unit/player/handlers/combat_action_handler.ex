@@ -33,6 +33,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   alias Aesir.ZoneServer.Unit.Inventory.Ammo
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.InventoryView
   alias Aesir.ZoneServer.Unit.Player.Logout
@@ -433,11 +434,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
 
     if WeaponTypes.requires_ammo?(weapon_type) and
          Ammo.check(transitioned_state.inventory, allowed, 1) != :ok do
-      handle_attack_failure(state, transitioned_state, :no_ammo)
+      reason = ammo_failure(weapon_type)
+      SkillHandler.report_cast_failure(0, transitioned_state.character_id, reason)
+      handle_attack_failure(state, transitioned_state, reason)
     else
       do_execute_attack(state, target_id, transitioned_state, weapon_type)
     end
   end
+
+  # A bow without usable arrows reports the missing ammunition; a gun reports
+  # the bullet shortfall, whether the slot is empty or holds the wrong subtype.
+  defp ammo_failure(:bow), do: :no_ammo
+  defp ammo_failure(_gun), do: :need_more_bullet
 
   defp do_execute_attack(state, target_id, transitioned_state, weapon_type) do
     recalculate = fn game_state ->

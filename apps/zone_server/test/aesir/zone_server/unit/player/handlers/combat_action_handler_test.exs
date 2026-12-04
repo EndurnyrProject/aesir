@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandlerTest do
   alias Aesir.Net.ActionRequest
   alias Aesir.Net.ItemRemoved
   alias Aesir.Net.MoveStop
+  alias Aesir.Net.SkillCastFailed
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
   alias Aesir.ZoneServer.Mmo.ItemManagement.EquipLocation
@@ -17,6 +18,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandlerTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Inventory.Ammo
   alias Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
@@ -695,6 +697,43 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandlerTest do
       assert_received :done
       assert log =~ "no_ammo"
       refute_received {:send, :gameplay, {:item_removed, _}}
+    end
+
+    test "an ammo failure tells the attacker: no ammo for a bow, more bullets for a gun" do
+      stub_target_in_range()
+      reject(&Combat.execute_attack/4)
+
+      stub(Broadcast, :to_player, fn 1000, packet ->
+        send(self(), {:to_player, packet})
+        :ok
+      end)
+
+      stub(Items, :by_id, fn 1750 ->
+        {:ok,
+         %ItemDefinition{
+           id: 1750,
+           aegis_name: "Arrow",
+           name: "Arrow",
+           type: :ammo,
+           subtype: :arrow
+         }}
+      end)
+
+      arrows = %{0 => %InventoryItem{nameid: 1750, amount: 10, equip: @ammo_bit}}
+
+      for {weapon, inventory, reason} <- [
+            {:bow, %{}, :SKILL_CAST_FAILURE_REASON_NO_AMMO},
+            {:revolver, %{}, :SKILL_CAST_FAILURE_REASON_NEED_MORE_BULLET},
+            {:revolver, arrows, :SKILL_CAST_FAILURE_REASON_NEED_MORE_BULLET}
+          ] do
+        stub(Stats, :weapon_type, fn _equipment -> weapon end)
+
+        capture_log(fn ->
+          CombatActionHandler.handle_attack_request(combat_state(inventory), 2000, 0)
+        end)
+
+        assert_received {:to_player, %SkillCastFailed{skill_id: 0, reason: ^reason}}
+      end
     end
 
     test "a bow attack decrementing a stack strikes, consumes one, persists, syncs without recalc" do
