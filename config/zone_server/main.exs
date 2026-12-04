@@ -126,6 +126,10 @@ config :zone_server, boss_respawn_reconcile_on_boot: config_env() != :test
 # unowned mobs those tests do not expect.
 config :zone_server, woe_castle_mobs_on_boot: config_env() != :test
 
+# A disbanded guild's castle is repopulated 7 s after the release in play;
+# immediately under test.
+if config_env() == :test, do: config(:zone_server, woe_castle_release_ms: 0)
+
 # Server rate multipliers and progression caps live in dedicated files to keep
 # this one focused
 import_config "rates.exs"

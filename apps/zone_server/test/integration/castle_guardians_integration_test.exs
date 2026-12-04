@@ -122,7 +122,7 @@ defmodule Aesir.ZoneServer.Integration.CastleGuardiansIntegrationTest do
     assert CastleStore.guardians(@castle_id) == []
   end
 
-  test "a researched conqueror keeps the hired slots and respawns them under the new owner", %{
+  test "a researched conqueror still finds every hired slot freed", %{
     castle: castle
   } do
     {_owner, owner_guild} = guild_player(castle)
@@ -147,18 +147,10 @@ defmodule Aesir.ZoneServer.Integration.CastleGuardiansIntegrationTest do
     break_emperium(conqueror)
 
     assert_eventually(fn -> CastleStore.owner(@castle_id) == conqueror_guild end)
-    assert_eventually(fn -> Enum.sort(Guardians.live_slots(@castle_id)) == [0, 1] end)
-    assert CastleStore.guardians(@castle_id) == [0, 1]
-
-    new_ids = live_unit_ids([0, 1])
-    assert new_ids != old_ids
+    assert_eventually(fn -> Guardians.live_slots(@castle_id) == [] end)
+    assert CastleStore.guardians(@castle_id) == []
 
     Enum.each(old_ids, fn id -> assert {:error, :not_found} = UnitRegistry.get_unit(:mob, id) end)
-
-    Enum.each(new_ids, fn id ->
-      {:ok, {_module, mob, _pid}} = UnitRegistry.get_unit(:mob, id)
-      assert mob.guild_id == conqueror_guild
-    end)
   end
 
   test "an unresearched conqueror clears the hired slots on capture", %{castle: castle} do

@@ -68,8 +68,8 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
   test "Approval gates real attacks and eligible hits use the imported mode profile", %{
     castle: castle
   } do
-    {attacker, guild_id} = guild_player(castle)
     :ok = WoeServer.start()
+    {attacker, guild_id} = guild_player(castle)
     unit_id = CastleStore.get(@castle_id).emperium_unit_id
     {:ok, {_module, mob, mob_pid}} = UnitRegistry.get_unit(:mob, unit_id)
     assert mob.calculated.max_hp == if(GameMode.mode() == :renewal, do: 100, else: 68_430)
@@ -121,6 +121,9 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
 
   test "a legal break captures, persists, replaces and ejects outsiders including pending map loads",
        %{castle: castle} do
+    :ok = ServerPubSub.subscribe_to_announcements()
+    :ok = WoeServer.start()
+    assert_receive {:announcement, %Announcement{text: "WoE has begun"}}, 1000
     {attacker, guild_id} = guild_player(castle)
     grant_approval(guild_id)
     owner_character = character_fixture(castle.map, castle.respawn)
@@ -132,9 +135,6 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
     :ok = PlayerSession.warp(loading.pid, castle.map, x, y)
     assert_eventually(fn -> get_player_state(loading.pid).pending_map_load == :warp end)
     assert {:error, :not_found} = SpatialIndex.get_unit_position(:player, loading.character.id)
-    :ok = ServerPubSub.subscribe_to_announcements()
-    :ok = WoeServer.start()
-    assert_receive {:announcement, %Announcement{text: "WoE has begun"}}, 1000
     old_id = CastleStore.get(@castle_id).emperium_unit_id
 
     legal_break(attacker, old_id)
@@ -182,11 +182,11 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
     assert CastleStore.owner(@castle_id) == guild_id
   end
 
-  test "queued conquest ejection is invalidated across siege restart", %{castle: castle} do
+  test "queued conquest ejection is invalidated once the siege ends", %{castle: castle} do
+    :ok = WoeServer.start()
     {attacker, guild_id} = guild_player(castle)
     grant_approval(guild_id)
     outsider = start_player_session(character: character_fixture(castle.map, castle.respawn))
-    :ok = WoeServer.start()
     old_id = CastleStore.get(@castle_id).emperium_unit_id
     source_map = castle.map
     flush_packets()
@@ -208,8 +208,8 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
         end)
       end)
 
+      # A new siege start would send the outsider out again on its own account.
       :ok = WoeServer.stop()
-      :ok = WoeServer.start()
     after
       :ok = :sys.resume(outsider.pid)
     end
@@ -220,10 +220,10 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
 
   test "sampled lethal credit survives logout before processing and duplicates cannot claim a new siege",
        %{castle: castle, server: server} do
-    {attacker, guild_id} = guild_player(castle)
-    grant_approval(guild_id)
     :ok = Lifecycle.subscribe()
     :ok = WoeServer.start()
+    {attacker, guild_id} = guild_player(castle)
+    grant_approval(guild_id)
     old_id = CastleStore.get(@castle_id).emperium_unit_id
     :ok = :sys.suspend(server)
 
@@ -268,9 +268,11 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
 
   test "Triple Attack keeps its mode exception and staged objective hits recheck current siege",
        %{castle: castle} do
+    :ok = WoeServer.start()
     {attacker, guild_id} = guild_player(castle)
     grant_approval(guild_id)
-    :ok = WoeServer.start()
+    # Owned by another guild, so the siege end takes the Emperium with it.
+    :ok = CastleStore.hydrate(%{@castle_id => owner_row(guild_id + 1)})
     id = CastleStore.get(@castle_id).emperium_unit_id
     {:ok, {_module, original, pid}} = UnitRegistry.get_unit(:mob, id)
     state = get_player_state(attacker.pid)
@@ -332,11 +334,11 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
     grant_approval(guild_id)
     :ok = Persistence.persist(@castle_id, guild_id)
     :ok = CastleStore.hydrate(Persistence.load_all())
-    outsider = start_player_session(character: character_fixture(castle.map, castle.respawn))
     :ok = Lifecycle.subscribe()
     :ok = ServerPubSub.subscribe_to_announcements()
     :ok = WoeServer.start()
     assert_receive {:announcement, %Announcement{text: "WoE has begun"}}, 1000
+    outsider = start_player_session(character: character_fixture(castle.map, castle.respawn))
     old_id = CastleStore.get(@castle_id).emperium_unit_id
     {:ok, {_module, mob, pid}} = UnitRegistry.get_unit(:mob, old_id)
 
@@ -395,6 +397,9 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
     player = start_player_session(character: character)
     {player, guild.guild_id}
   end
+
+  defp owner_row(guild_id),
+    do: %{guild_id: guild_id, economy: 0, defense: 0, invested_economy: 0, invested_defense: 0}
 
   defp grant_approval(guild_id) do
     {1, nil} =

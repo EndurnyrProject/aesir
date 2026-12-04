@@ -237,8 +237,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   @doc """
   Conditionally ejects a castle outsider to this session's current save point.
 
-  Current session and castle state are authoritative: stale map, epoch, siege,
-  ownership, and owner-occupant requests are ignored.
+  Current session and castle state are authoritative: a request from another
+  map or a later castle epoch is ignored, and so is a member of the owning
+  guild. With no owner, every player is an outsider.
   """
   @spec handle_castle_ejection(
           non_neg_integer(),
@@ -250,9 +251,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
     game_state = state.game_state
     castle_state = CastleStore.get(castle_id)
 
-    if game_state.map_name == source_map and castle_state.siege_active? and
-         castle_state.epoch == capture_epoch and is_integer(castle_state.owner_guild_id) and
-         castle_state.owner_guild_id > 0 and game_state.guild_id != castle_state.owner_guild_id do
+    if game_state.map_name == source_map and castle_state.epoch == capture_epoch and
+         CastleStore.outsider?(game_state.guild_id, castle_state.owner_guild_id) do
       handle_warp(game_state.save_map, game_state.save_x, game_state.save_y, state)
     else
       {:noreply, state}

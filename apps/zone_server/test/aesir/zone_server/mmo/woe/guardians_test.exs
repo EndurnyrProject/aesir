@@ -104,14 +104,15 @@ defmodule Aesir.ZoneServer.Mmo.Woe.GuardiansTest do
       assert_receive {:persisted, ^castle_id, [2, 5]}
     end
 
-    test "does not spawn outside a siege" do
+    test "spawns the slot at once outside a siege too" do
       [castle | _] = CastleDb.all()
       :ok = CastleStore.hydrate(%{castle.id => row(1)})
       stub(GuildManager, :get, fn 1 -> {:ok, researched_guild(1)} end)
       stub(Persistence, :persist_guardians, fn _, _ -> :ok end)
-      stub(Coordinator, :summon_mob, fn _, _, _, _, _ -> raise "should not summon" end)
+      stub(Coordinator, :summon_mob, fn _, _, _, _, _ -> {:ok, 55_556} end)
 
       assert Guardians.hire(castle.id, 2, 1) == :ok
+      assert Guardians.live_slots(castle.id) == [2]
     end
 
     test "spawns the slot exactly once when the castle is under siege" do
@@ -222,9 +223,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.GuardiansTest do
   end
 
   describe "spawn_slot/2" do
-    test "does not summon when the siege is not active and inserts no live row" do
+    test "does not summon for a castle without an owner and inserts no live row" do
       [castle | _] = CastleDb.all()
-      :ok = CastleStore.hydrate(%{castle.id => row(1)})
       reject(&Coordinator.summon_mob/5)
 
       assert Guardians.spawn_slot(castle, 0) == :ok
@@ -284,24 +284,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.GuardiansTest do
     end
   end
 
-  describe "on_conquest/2" do
-    test "a researched guild despawns and respawns the same slots" do
-      [castle | _] = CastleDb.all()
-      :ok = CastleStore.hydrate(%{castle.id => row(2)})
-      :ok = CastleStore.set_siege(castle.id, true)
-      :ok = CastleStore.put_guardians(castle.id, [0, 2])
-      stub(GuildManager, :get, fn 2 -> {:ok, researched_guild(2)} end)
-
-      stub(Coordinator, :summon_mob, fn _, _, _, _, _ ->
-        {:ok, System.unique_integer([:positive])}
-      end)
-
-      assert Guardians.on_conquest(castle, 2) == :ok
-      assert Enum.sort(Guardians.live_slots(castle.id)) == [0, 2]
-      assert CastleStore.guardians(castle.id) == [0, 2]
-    end
-
-    test "an unresearched guild despawns, clears, and persists an empty list" do
+  describe "on_conquest/1" do
+    test "despawns every guardian and frees every slot, whatever the conqueror's research" do
       [castle | _] = CastleDb.all()
       :ok = CastleStore.hydrate(%{castle.id => row(2)})
       :ok = CastleStore.put_guardians(castle.id, [0, 2])
@@ -309,7 +293,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.GuardiansTest do
       :ets.insert(table, {{castle.id, 0}, 111})
 
       stub(UnitRegistry, :get_unit, fn :mob, 111 -> {:error, :not_found} end)
-      stub(GuildManager, :get, fn 2 -> {:error, :not_found} end)
+      stub(GuildManager, :get, fn 2 -> {:ok, researched_guild(2)} end)
+      reject(&Coordinator.summon_mob/5)
 
       test_pid = self()
 
@@ -318,7 +303,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.GuardiansTest do
         :ok
       end)
 
-      assert Guardians.on_conquest(castle, 2) == :ok
+      assert Guardians.on_conquest(castle) == :ok
       assert Guardians.live_slots(castle.id) == []
       assert CastleStore.guardians(castle.id) == []
 

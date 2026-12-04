@@ -43,9 +43,9 @@ defmodule Aesir.ZoneServer.Integration.GuildAlliancesIntegrationTest do
   alias Aesir.Repo
   alias Aesir.ZoneServer.Guild.Manager, as: GuildManager
   alias Aesir.ZoneServer.Guild.Relations
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb
-  alias Aesir.ZoneServer.Mmo.Woe.CastleMobs
   alias Aesir.ZoneServer.Mmo.Woe.CastleStore
   alias Aesir.ZoneServer.Mmo.Woe.Guardians
   alias Aesir.ZoneServer.Mmo.Woe.Persistence
@@ -219,23 +219,19 @@ defmodule Aesir.ZoneServer.Integration.GuildAlliancesIntegrationTest do
     guild_b: guild_b,
     member_b: member_b
   } do
-    # Stopping the agit reseeds an unowned castle's monster pack, whose
-    # aggressive monsters would attack the members between the agits; the pack
-    # plays no part in the hostility under test.
-    woe = start_supervised!({WoeServer, []})
-    stub(CastleMobs, :seed, fn _castle -> :ok end)
-    Mimic.allow(CastleMobs, self(), woe)
-    :ok = WoeServer.start()
+    # Siege ground without the WoE lifecycle: a siege start would send both
+    # guilds' members out of the castle.
+    :ok = MapFlags.set_agit(true)
 
     assert :ok = attack(member_a, member_b.character.id)
 
-    :ok = WoeServer.stop()
+    :ok = MapFlags.set_agit(false)
     :ok = form_alliance(master_a, guild_a, master_b, master_b.character.id)
-    :ok = WoeServer.start()
+    :ok = MapFlags.set_agit(true)
 
     assert {:error, :invalid_target} = attack(member_a, member_b.character.id)
 
-    :ok = WoeServer.stop()
+    :ok = MapFlags.set_agit(false)
 
     simulate_incoming_message(master_a.pid, %GuildAllianceBreakRequest{guild_id: guild_b})
 
@@ -248,7 +244,7 @@ defmodule Aesir.ZoneServer.Integration.GuildAlliancesIntegrationTest do
                    1_000
 
     flush_packets()
-    :ok = WoeServer.start()
+    :ok = MapFlags.set_agit(true)
 
     assert :ok = attack(member_a, member_b.character.id)
   end
@@ -258,8 +254,7 @@ defmodule Aesir.ZoneServer.Integration.GuildAlliancesIntegrationTest do
     master_a: master_a,
     guild_a: guild_a,
     master_b: master_b,
-    guild_b: guild_b,
-    member_b: member_b
+    guild_b: guild_b
   } do
     :ok = form_alliance(master_a, guild_a, master_b, master_b.character.id)
 
@@ -274,19 +269,24 @@ defmodule Aesir.ZoneServer.Integration.GuildAlliancesIntegrationTest do
     :ok = WoeServer.start()
     :ok = Guardians.hire(@castle_id, 0, guild_a)
 
-    emperium_unit_id = CastleStore.get(@castle_id).emperium_unit_id
-    assert {:error, :owner_guild} = attack(member_b, emperium_unit_id)
-
     [{{@castle_id, 0}, guardian_unit_id}] =
       :ets.lookup(table_for(:castle_guardians), {@castle_id, 0})
 
     {gx, gy} = Enum.at(castle.guardians, 0).cell
 
+    # Guild B's members are sent out when the siege starts; these arrive after.
     raider_char = character_fixture("RaiderB", castle.map, {gx + 1, gy})
     {:ok, _guild_b_state} = GuildManager.add_member(guild_b, raider_char)
     raider_char = Repo.get!(Character, raider_char.id)
     raider = start_player_session(character: raider_char)
 
+    emperium_unit_id = CastleStore.get(@castle_id).emperium_unit_id
+    {ex, ey} = castle.emperium
+    sieger_char = character_fixture("SiegerB", castle.map, {ex + 1, ey})
+    {:ok, _guild_b_state} = GuildManager.add_member(guild_b, sieger_char)
+    sieger = start_player_session(character: Repo.get!(Character, sieger_char.id))
+
+    assert {:error, :owner_guild} = attack(sieger, emperium_unit_id)
     assert {:error, :owner_guild} = attack(raider, guardian_unit_id)
 
     {:ok, {_module, _mob, guardian_pid}} = UnitRegistry.get_unit(:mob, guardian_unit_id)
@@ -398,12 +398,11 @@ defmodule Aesir.ZoneServer.Integration.GuildAlliancesIntegrationTest do
 
     assert b_info.relations == []
 
-    start_supervised!({WoeServer, []})
-    :ok = WoeServer.start()
+    :ok = MapFlags.set_agit(true)
 
     assert :ok = attack(member_a, member_b.character.id)
 
-    :ok = WoeServer.stop()
+    :ok = MapFlags.set_agit(false)
 
     simulate_incoming_message(master_a.pid, %GuildAntagonistRemoveRequest{guild_id: guild_b})
 

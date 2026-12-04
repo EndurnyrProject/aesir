@@ -3,8 +3,9 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
   Finite siege-ground rules shared by WoE consumers.
 
   A guild-owned mob (a hired guardian) is hostile to every guild but its own
-  and its allies: it is only targetable during an active siege, and neither
-  side may hit the other when they are friendly (same or allied guild).
+  and its allies: it is only targetable, and only attacks, during an active
+  siege, and neither side may hit the other when they are friendly (same or
+  allied guild).
   """
 
   alias Aesir.ZoneServer.Guild.Manager, as: GuildManager
@@ -43,7 +44,6 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
   @typedoc "Why siege rules disallow a hit on an Emperium or guild-owned unit."
   @type rejection ::
           :siege_inactive
-          | :stale_emperium
           | :guild_required
           | :approval_required
           | :owner_guild
@@ -52,8 +52,10 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
   @doc """
   Validates a siege hit. On active siege ground, a standalone Emperium needs
   guild membership but not Guild Approval; elsewhere it is an enemy of every
-  attacker. Castle objectives also require a live siege objective and an
-  eligible attacking guild.
+  attacker. A castle Emperium is hit only by an eligible guild with Approval,
+  and only on active siege ground: outside the siege no castle Emperium is a
+  target, not even an unowned castle's (a project ruling: unowned castles are
+  not conquerable between sieges).
 
   An unresolved attacker at damage settlement is represented by an empty map.
   """
@@ -145,23 +147,25 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
     end
   end
 
-  defp validate_guild_relation(%{unit_type: :mob, guild_id: guild_id}, target)
-       when is_integer(guild_id) and guild_id > 0,
-       do: ensure_not_friendly(guild_id, guild_id_of(target))
+  defp validate_guild_relation(%{unit_type: :mob, guild_id: guild_id} = attacker, target)
+       when is_integer(guild_id) and guild_id > 0 do
+    with :ok <- ensure_active(attacker.map_name),
+         do: ensure_not_friendly(guild_id, guild_id_of(target))
+  end
 
   defp validate_guild_relation(_attacker, _target), do: :ok
 
-  # A castle Emperium returns its castle state and is a target only in its
-  # live siege. A standalone one has none: on active GvG ground it needs a
-  # guild, elsewhere it is anyone's enemy.
+  # A castle Emperium returns its castle state; any Emperium on a castle map
+  # counts, whichever spawned it. Off active GvG ground no castle Emperium is a
+  # target, owned or not. A standalone one has no castle state: on active GvG
+  # ground it needs a guild, elsewhere it is anyone's enemy.
   defp emperium_relation(attacker, target) do
     case CastleDb.by_map(target.map_name) do
       :error ->
         standalone_relation(active?(target.map_name), guild_id_of(attacker))
 
       {:ok, castle} ->
-        with :ok <- ensure_active(target.map_name),
-             do: castle_relation(castle, target, attacker)
+        with :ok <- ensure_active(target.map_name), do: castle_relation(castle, attacker)
     end
   end
 
@@ -171,13 +175,9 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
 
   defp standalone_relation(false, guild_id), do: {:ok, nil, guild_id}
 
-  defp castle_relation(castle, target, attacker) do
-    castle_state = CastleStore.get(castle.id)
-
-    with :ok <- ensure_live_emperium(castle_state, target.unit_id),
-         guild_id = guild_id_of(attacker),
-         :ok <- ensure_guild(guild_id),
-         do: {:ok, castle_state, guild_id}
+  defp castle_relation(castle, attacker) do
+    guild_id = guild_id_of(attacker)
+    with :ok <- ensure_guild(guild_id), do: {:ok, CastleStore.get(castle.id), guild_id}
   end
 
   defp ensure_castle_approval(nil, _guild_id), do: :ok
@@ -194,12 +194,6 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
 
   defp ensure_not_castle_owner(castle_state, guild_id),
     do: ensure_not_friendly(castle_state.owner_guild_id, guild_id)
-
-  defp ensure_live_emperium(%{siege_active?: false}, _unit_id),
-    do: {:error, :siege_inactive}
-
-  defp ensure_live_emperium(%{emperium_unit_id: unit_id}, unit_id), do: :ok
-  defp ensure_live_emperium(_castle_state, _unit_id), do: {:error, :stale_emperium}
 
   defp guild_id_of(%Combatant{
          unit_type: :homunculus,

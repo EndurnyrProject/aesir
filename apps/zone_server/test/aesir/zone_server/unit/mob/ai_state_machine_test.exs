@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineTest do
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn.SpawnArea
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Pathfinding
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.AIStateMachine
@@ -668,6 +669,32 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineTest do
   end
 
   describe "owner-aware hostility in the aggro scan" do
+    # A guild-owned mob only fights on active siege ground.
+    setup do
+      stub(Rules, :active?, fn "prontera" -> true end)
+      :ok
+    end
+
+    test "a guild-owned mob acquires nothing off active siege ground" do
+      stub(Rules, :active?, fn "prontera" -> false end)
+
+      stub(SpatialIndex, :units_in_area, fn "prontera", _x1, _y1, _x2, _y2 ->
+        [{:player, 2}]
+      end)
+
+      stub(SpatialIndex, :get_unit_position, fn :player, 2 ->
+        {:ok, {101, 101, "prontera"}}
+      end)
+
+      stub(UnitRegistry, :get_unit, fn :player, 2 ->
+        {:ok, {PlayerState, %PlayerState{living_player_state() | guild_id: 8}, nil}}
+      end)
+
+      result = think(%MobState{aggressive_idle_mob_state() | guild_id: 7})
+
+      assert result.target_ref == nil
+    end
+
     test "a mob does not acquire a living player from its own guild" do
       stub(SpatialIndex, :units_in_area, fn "prontera", _x1, _y1, _x2, _y2 ->
         [{:player, 2}]

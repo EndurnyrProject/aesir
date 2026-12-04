@@ -48,6 +48,16 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
 
     stub(CastleMobs, :wipe, fn _castle -> :ok end)
     stub(CastleMobs, :seed, fn _castle -> :ok end)
+    stub(CastleMobs, :clear, fn _castle -> :ok end)
+
+    previous_release_ms = Application.get_env(:zone_server, :woe_castle_release_ms)
+    Application.put_env(:zone_server, :woe_castle_release_ms, 0)
+
+    on_exit(fn ->
+      if is_nil(previous_release_ms),
+        do: Application.delete_env(:zone_server, :woe_castle_release_ms),
+        else: Application.put_env(:zone_server, :woe_castle_release_ms, previous_release_ms)
+    end)
 
     {:ok, server: server}
   end
@@ -68,10 +78,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
         {:ok, System.unique_integer([:positive])}
       end)
 
-      expect(Guardians, :spawn_all, castle_count(), fn castle ->
-        send(test_pid, {:guardians_spawn, castle.id})
-        :ok
-      end)
+      reject(&Guardians.spawn_all/1)
 
       expect(Announcement, :to_all, 1, fn opts ->
         send(test_pid, {:announcement, opts})
@@ -92,9 +99,6 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
         assert map == castle.map
         assert {x, y} == castle.emperium
         refute is_nil(CastleStore.get(castle.id).emperium_unit_id)
-
-        assert_receive {:guardians_spawn, castle_id}, 200
-        assert castle_id == castle.id
       end
 
       assert_receive {:announcement, opts}, 200
@@ -112,7 +116,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
       assert Server.active?()
     end
 
-    test "skips a castle whose Emperium summon fails, leaving it non-gvg and inactive" do
+    test "arms a castle whose Emperium summon fails, without an Emperium" do
       [failed_castle | rest] = CastleDb.all()
       ok_castle = hd(rest)
 
@@ -124,14 +128,13 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
         end
       end)
 
-      expect(Guardians, :spawn_all, castle_count() - 1, fn _castle -> :ok end)
       expect(Announcement, :to_all, 1, fn _opts -> :ok end)
 
       assert :ok = Server.start()
       assert Server.active?()
 
-      refute MapFlags.get(failed_castle.map, :gvg)
-      refute CastleStore.get(failed_castle.id).siege_active?
+      assert MapFlags.get(failed_castle.map, :gvg)
+      assert CastleStore.get(failed_castle.id).siege_active?
       assert is_nil(CastleStore.get(failed_castle.id).emperium_unit_id)
 
       assert MapFlags.get(ok_castle.map, :gvg)
@@ -139,11 +142,12 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
       refute is_nil(CastleStore.get(ok_castle.id).emperium_unit_id)
     end
 
-    test "wipes every castle before summoning its Emperium" do
+    test "clears every castle, sparing guardians and the Emperium, before raising its Emperium" do
       test_pid = self()
+      reject(&CastleMobs.wipe/1)
 
-      expect(CastleMobs, :wipe, castle_count(), fn castle ->
-        send(test_pid, {:wipe, castle.id})
+      expect(CastleMobs, :clear, castle_count(), fn castle ->
+        send(test_pid, {:clear, castle.id})
         :ok
       end)
 
@@ -153,22 +157,50 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
         {:ok, System.unique_integer([:positive])}
       end)
 
-      expect(Guardians, :spawn_all, castle_count(), fn _castle -> :ok end)
       expect(Announcement, :to_all, 1, fn _opts -> :ok end)
 
       assert :ok = Server.start()
 
       for castle <- CastleDb.all() do
-        assert_receive {:wipe, castle_id}, 200
+        assert_receive {:clear, castle_id}, 200
         assert castle_id == castle.id
         assert_receive {:summon, ^castle_id}, 200
       end
     end
+
+    test "keeps an Emperium that still lives instead of raising another" do
+      [kept_castle | _] = CastleDb.all()
+      :ok = UnitRegistry.register_unit(:mob, 77_001, Map, %{}, self())
+      :ok = CastleStore.set_emperium(kept_castle.id, 77_001)
+      kept_map = kept_castle.map
+
+      expect(Coordinator, :summon_mob, castle_count() - 1, fn map, _, _, _, _opts ->
+        refute map == kept_map
+        {:ok, System.unique_integer([:positive])}
+      end)
+
+      stub(Announcement, :to_all, fn _opts -> :ok end)
+
+      assert :ok = Server.start()
+      assert CastleStore.get(kept_castle.id).emperium_unit_id == 77_001
+    end
   end
 
   describe "stop/0" do
-    test "clears gvg, despawns live Emperiums, and broadcasts the end and roll-call" do
+    test "clears gvg, kills only owned castles' Emperiums, and broadcasts the end and roll-call" do
       test_pid = self()
+      [owned_castle | unowned_castles] = CastleDb.all()
+
+      :ok =
+        CastleStore.hydrate(%{
+          owned_castle.id => %{
+            guild_id: 9,
+            economy: 0,
+            defense: 0,
+            invested_economy: 0,
+            invested_defense: 0
+          }
+        })
 
       stub(Coordinator, :summon_mob, fn map, mob_id, x, y, opts ->
         unit_id = System.unique_integer([:positive])
@@ -178,23 +210,21 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
       end)
 
       stub(Announcement, :to_all, fn opts -> send(test_pid, {:announcement, opts.text}) end)
-
-      stub(Guardians, :spawn_all, fn _castle -> :ok end)
+      stub(Manager, :get, fn 9 -> {:error, :not_found} end)
 
       assert :ok = Server.start()
       for _ <- 1..castle_count(), do: assert_receive({:summon, _, _, _, _, _}, 200)
       assert_receive {:announcement, "WoE has begun"}, 200
 
-      expect(MobSupervisor, :terminate_mob, castle_count(), fn map, pid ->
+      owned_map = owned_castle.map
+
+      expect(MobSupervisor, :terminate_mob, 1, fn ^owned_map, pid ->
         assert pid == self()
-        send(test_pid, {:despawn, map})
+        send(test_pid, {:despawn, owned_map})
         :ok
       end)
 
-      expect(Guardians, :despawn_all, castle_count(), fn castle ->
-        send(test_pid, {:guardians_despawn, castle.id})
-        :ok
-      end)
+      reject(&Guardians.despawn_all/1)
 
       assert :ok = Server.stop()
       refute Server.active?()
@@ -202,19 +232,23 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
       for castle <- CastleDb.all() do
         refute MapFlags.get(castle.map, :gvg)
         refute CastleStore.get(castle.id).siege_active?
-        assert is_nil(CastleStore.get(castle.id).emperium_unit_id)
-        assert_receive {:despawn, map}, 200
-        assert map == castle.map
-        assert_receive {:guardians_despawn, castle_id}, 200
-        assert castle_id == castle.id
+      end
+
+      assert_receive {:despawn, ^owned_map}, 200
+      assert is_nil(CastleStore.get(owned_castle.id).emperium_unit_id)
+
+      for castle <- unowned_castles do
+        refute is_nil(CastleStore.get(castle.id).emperium_unit_id)
       end
 
       assert_receive {:announcement, "WoE has ended"}, 200
 
-      for castle <- CastleDb.all() do
-        assert_receive {:announcement, text}, 200
-        assert text =~ castle.name
-        assert text =~ "unoccupied"
+      owned_text = "#{owned_castle.name}: Guild #9"
+      assert_receive {:announcement, ^owned_text}, 200
+
+      for castle <- unowned_castles do
+        text = "#{castle.name}: unoccupied"
+        assert_receive {:announcement, ^text}, 200
       end
     end
 
@@ -230,41 +264,17 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
       refute Server.active?()
     end
 
-    test "seeds only castles with no owner" do
-      owned_castle = hd(CastleDb.all())
-
-      :ok =
-        CastleStore.hydrate(%{
-          owned_castle.id => %{
-            guild_id: 9,
-            economy: 0,
-            defense: 0,
-            invested_economy: 0,
-            invested_defense: 0
-          }
-        })
-
+    test "leaves the mob pack and the guardians as they are" do
       stub(Coordinator, :summon_mob, fn _, _, _, _, _opts -> {:ok, 1} end)
       stub(Announcement, :to_all, fn _opts -> :ok end)
 
       assert :ok = Server.start()
 
-      test_pid = self()
-
-      expect(CastleMobs, :seed, castle_count() - 1, fn castle ->
-        send(test_pid, {:seed, castle.id})
-        :ok
-      end)
+      reject(&CastleMobs.seed/1)
+      reject(&CastleMobs.wipe/1)
+      reject(&Guardians.despawn_all/1)
 
       assert :ok = Server.stop()
-
-      seeded_ids =
-        for _ <- 1..(castle_count() - 1) do
-          assert_receive {:seed, castle_id}, 200
-          castle_id
-        end
-
-      refute owned_castle.id in seeded_ids
     end
   end
 
@@ -273,6 +283,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
       server: server
     } do
       [castle_a1, castle_a2, castle_b | _] = CastleDb.all()
+      stub(Coordinator, :summon_mob, fn _, _, _, _, _opts -> {:ok, 1} end)
 
       :ok =
         CastleStore.hydrate(%{
@@ -344,7 +355,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
       assert CastleStore.owner(castle_b.id) == 7
     end
 
-    test "does not seed released castles while the agit is active", %{server: server} do
+    test "repopulates a released castle even while the agit is active", %{server: server} do
       castle = hd(CastleDb.all())
 
       :ok =
@@ -363,11 +374,19 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
       stub(Guardians, :despawn_all, fn _castle -> :ok end)
       stub(Services, :on_release, fn _castle -> :ok end)
       stub(Persistence, :persist_release, fn _castle_id -> :ok end)
+      stub(Manager, :get, fn 5 -> {:error, :not_found} end)
 
       assert :ok = Server.start()
-      reject(&CastleMobs.seed/1)
+      test_pid = self()
+
+      expect(CastleMobs, :seed, 1, fn released ->
+        send(test_pid, {:seed, released.id})
+        :ok
+      end)
 
       send(server, {:guild_lifecycle, {:disbanded, 5}})
+      castle_id = castle.id
+      assert_receive {:seed, ^castle_id}, 200
       assert Server.active?()
     end
 
@@ -384,24 +403,56 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
   end
 
   describe "maps-initialized lifecycle event" do
-    test "seeds unowned castles when the agit is inactive", %{server: server} do
+    test "seeds unowned castles with an Emperium and raises owned castles' guardians", %{
+      server: server
+    } do
       test_pid = self()
+      [owned_castle | unowned_castles] = CastleDb.all()
 
-      expect(CastleMobs, :seed, castle_count(), fn castle ->
+      :ok =
+        CastleStore.hydrate(%{
+          owned_castle.id => %{
+            guild_id: 9,
+            economy: 0,
+            defense: 0,
+            invested_economy: 0,
+            invested_defense: 0
+          }
+        })
+
+      expect(CastleMobs, :seed, length(unowned_castles), fn castle ->
         send(test_pid, {:seed, castle.id})
+        :ok
+      end)
+
+      expect(Coordinator, :summon_mob, length(unowned_castles), fn map,
+                                                                   @emperium_mob_id,
+                                                                   _,
+                                                                   _,
+                                                                   _ ->
+        send(test_pid, {:emperium, map})
+        {:ok, System.unique_integer([:positive])}
+      end)
+
+      expect(Guardians, :spawn_all, 1, fn castle ->
+        send(test_pid, {:guardians_spawn, castle.id})
         :ok
       end)
 
       refute Server.active?()
       send(server, {:map_lifecycle, :initialized})
 
-      seeded_ids =
-        for _ <- 1..castle_count() do
-          assert_receive {:seed, castle_id}, 200
-          castle_id
-        end
+      owned_id = owned_castle.id
+      assert_receive {:guardians_spawn, ^owned_id}, 200
 
-      assert Enum.sort(seeded_ids) == Enum.sort(Enum.map(CastleDb.all(), & &1.id))
+      for castle <- unowned_castles do
+        castle_id = castle.id
+        map = castle.map
+        assert_receive {:seed, ^castle_id}, 200
+        assert_receive {:emperium, ^map}, 200
+      end
+
+      refute_received {:seed, ^owned_id}
     end
 
     test "does nothing when the agit is active", %{server: server} do
@@ -490,9 +541,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
       assert :ok = Server.start()
       live_unit_id = CastleStore.get(castle.id).emperium_unit_id
 
-      expect(Guardians, :on_conquest, 1, fn conquered_castle, guild_id ->
+      expect(Guardians, :on_conquest, 1, fn conquered_castle ->
         assert conquered_castle.id == castle.id
-        assert guild_id == 7
 
         assert CastleStore.economy(castle.id) == %{
                  economy: 15,
@@ -536,7 +586,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
       end)
 
       stub(Announcement, :to_all, fn _opts -> :ok end)
-      stub(Guardians, :on_conquest, fn _castle, _guild_id -> :ok end)
+      stub(Guardians, :on_conquest, fn _castle -> :ok end)
       stub(Services, :on_conquest, fn _castle -> :ok end)
       stub(Persistence, :persist, fn _castle_id, _guild_id -> :ok end)
       stub(Persistence, :persist_economy, fn _castle_id, _state -> :ok end)
@@ -585,17 +635,17 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
   end
 
   describe "retained ownership skips guardian transfer" do
-    test "an Emperium break without eligible guild credit never calls Guardians.on_conquest/2" do
+    test "an Emperium break without eligible guild credit keeps the owner and respawns at once" do
       stub(Coordinator, :summon_mob, fn _map, _mob_id, _x, _y, _opts ->
         {:ok, System.unique_integer([:positive])}
       end)
 
       stub(Announcement, :to_all, fn _opts -> :ok end)
-      stub(Guardians, :spawn_all, fn _castle -> :ok end)
-      reject(&Guardians.on_conquest/2)
+      reject(&Guardians.on_conquest/1)
 
       castle = hd(CastleDb.all())
       assert :ok = Server.start()
+      reject(&CastleMobs.clear/1)
       live_unit_id = CastleStore.get(castle.id).emperium_unit_id
 
       assert :ok =
@@ -604,7 +654,10 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
                  character_id: 501
                })
 
-      assert_eventually(fn -> is_nil(CastleStore.get(castle.id).emperium_unit_id) end)
+      assert_eventually(fn ->
+        CastleStore.get(castle.id).emperium_unit_id not in [nil, live_unit_id]
+      end)
+
       assert is_nil(CastleStore.owner(castle.id))
     end
   end
@@ -673,7 +726,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
 
       stub(Persistence, :persist, fn _castle_id, _guild_id -> :ok end)
       stub(Persistence, :persist_economy, fn _castle_id, _state -> :ok end)
-      stub(Guardians, :on_conquest, fn _castle, _guild_id -> :ok end)
+      stub(Guardians, :on_conquest, fn _castle -> :ok end)
       stub(Services, :on_conquest, fn _castle -> :ok end)
 
       castle = hd(CastleDb.all())

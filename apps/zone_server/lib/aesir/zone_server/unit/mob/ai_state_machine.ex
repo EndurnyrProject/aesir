@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Pathfinding
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.HitStop
@@ -216,16 +217,23 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     AttackPositioning.adjacent_attack_cell({state.x, state.y}, target, walkable?)
   end
 
-  defp can_target?(%MobState{} = state, {:player, _target_id} = target_ref) do
+  # A guild's guardian fights nothing off active siege ground.
+  defp can_target?(%MobState{guild_id: guild_id, map_name: map_name} = state, target_ref)
+       when guild_id > 0,
+       do: Rules.active?(map_name) and target_allowed?(state, target_ref)
+
+  defp can_target?(%MobState{} = state, target_ref), do: target_allowed?(state, target_ref)
+
+  defp target_allowed?(%MobState{} = state, {:player, _target_id} = target_ref) do
     enemy?(state, target_ref) and not gangster_protected?(state, target_ref) and
       attack_visible?(state, target_ref)
   end
 
-  defp can_target?(%MobState{guild_id: 0} = state, {:homunculus, _id} = target_ref) do
+  defp target_allowed?(%MobState{guild_id: 0} = state, {:homunculus, _id} = target_ref) do
     living_enemy?(state, target_ref)
   end
 
-  defp can_target?(%MobState{guild_id: guild_id} = state, {:homunculus, id})
+  defp target_allowed?(%MobState{guild_id: guild_id} = state, {:homunculus, id})
        when guild_id > 0 do
     case UnitRegistry.get_unit(:homunculus, id) do
       {:ok, {module, target, _pid}} ->
@@ -240,7 +248,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     end
   end
 
-  defp can_target?(_state, _target_ref), do: false
+  defp target_allowed?(_state, _target_ref), do: false
 
   # Whether the mob may fight `target_ref` at all: a living, non-allied unit
   # that is not invincible.
@@ -256,7 +264,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     end
   end
 
-  defp enemy?(state, {:homunculus, _id} = target_ref), do: can_target?(state, target_ref)
+  defp enemy?(state, {:homunculus, _id} = target_ref), do: target_allowed?(state, target_ref)
   defp enemy?(_state, _target_ref), do: false
 
   # Whether the mob can act on an enemy it may fight: the enemy is targetable

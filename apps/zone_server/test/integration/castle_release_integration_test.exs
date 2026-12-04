@@ -42,6 +42,7 @@ defmodule Aesir.ZoneServer.Integration.CastleReleaseIntegrationTest do
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
   alias Aesir.ZoneServer.Npc.Session, as: NpcSession
   alias Aesir.ZoneServer.Unit.Mob.MobSupervisor
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @castle_id 0
   @research_skill_id 10_002
@@ -107,8 +108,9 @@ defmodule Aesir.ZoneServer.Integration.CastleReleaseIntegrationTest do
     assert_receive {:announcement, %AnnouncementMsg{text: text}}, 1_000
     assert text =~ "has been abandoned"
 
+    # The unowned castle's mob pack and its Emperium.
     assert_eventually(fn ->
-      MobSupervisor.count_by_event(castle.map, :all) == expected_count
+      MobSupervisor.count_by_event(castle.map, :all) == expected_count + 1
     end)
   end
 
@@ -123,17 +125,19 @@ defmodule Aesir.ZoneServer.Integration.CastleReleaseIntegrationTest do
     disband_by_leaving(master, guild_id)
 
     assert_eventually(fn ->
-      MobSupervisor.count_by_event(castle.map, :all) == expected_count
+      MobSupervisor.count_by_event(castle.map, :all) == expected_count + 1
     end)
 
+    emperium_unit_id = CastleStore.get(@castle_id).emperium_unit_id
     :ok = WoeServer.start()
 
-    assert_eventually(fn -> is_integer(CastleStore.get(@castle_id).emperium_unit_id) end)
+    assert CastleStore.get(@castle_id).emperium_unit_id == emperium_unit_id
     assert_eventually(fn -> MobSupervisor.count_by_event(castle.map, :all) == 1 end)
   end
 
-  test "a disband during an active agit keeps the Emperium and seeds nothing", %{
-    castle: castle
+  test "a disband during an active agit replaces the Emperium and seeds the pack", %{
+    castle: castle,
+    expected_count: expected_count
   } do
     {master, guild_id} = guild_player(castle.map, offset(castle.emperium))
     :ok = own_castle(guild_id)
@@ -147,8 +151,13 @@ defmodule Aesir.ZoneServer.Integration.CastleReleaseIntegrationTest do
     disband_by_leaving(master, guild_id)
 
     assert_eventually(fn -> CastleStore.owner(@castle_id) == nil end)
-    assert CastleStore.get(@castle_id).emperium_unit_id == emperium_unit_id
-    assert_eventually(fn -> MobSupervisor.count_by_event(castle.map, :all) == 1 end)
+
+    assert_eventually(fn ->
+      CastleStore.get(@castle_id).emperium_unit_id not in [nil, emperium_unit_id] and
+        MobSupervisor.count_by_event(castle.map, :all) == expected_count + 1
+    end)
+
+    assert {:error, :not_found} = UnitRegistry.get_unit(:mob, emperium_unit_id)
   end
 
   defp disband_by_leaving(master, guild_id) do

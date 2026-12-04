@@ -4,10 +4,13 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Guardians do
 
   Each castle has eight guardian slots (defined by the castle DB). A slot is
   hired once for `@hire_cost` zeny, gated on the owning guild's Guardian
-  Research skill, and stays hired across sieges until the castle falls to an
-  unresearched (or guildless) conqueror. Hired slots come alive only while
-  the castle is under siege; `Strengthen Guardians` scales a live guardian's
-  HP, DEF/MDEF, ATK, and attack speed by the owning guild's skill level.
+  Research skill, and its guardian lives, siege or not, for as long as the
+  castle stays owned: it comes alive when hired and when the castle's map
+  loads. A guardian's death frees its slot. A conquest kills every guardian
+  and frees every slot, whatever the conqueror's research. Off active siege
+  ground a guardian is neither a target nor an attacker (`Woe.Rules`).
+  `Strengthen Guardians` scales a live guardian's HP, DEF/MDEF, ATK, and
+  attack speed by the owning guild's skill level.
   """
 
   require Logger
@@ -69,8 +72,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Guardians do
 
   @doc """
   Hires slot `slot` at `castle_id` for `guild_id`: on success, adds the slot
-  to the castle's hired list (stored sorted, persisted), and when the castle
-  is currently under siege, spawns it immediately.
+  to the castle's hired list (stored sorted, persisted) and spawns it
+  immediately.
   """
   @spec hire(non_neg_integer(), 0..7, non_neg_integer()) ::
           :ok | {:error, :not_owner | :research_required | :invalid_slot | :already_hired}
@@ -80,11 +83,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Guardians do
         guardians = Enum.sort([slot | CastleStore.guardians(castle_id)])
         CastleStore.put_guardians(castle_id, guardians)
         Persistence.persist_guardians(castle_id, guardians)
-
-        if CastleStore.get(castle_id).siege_active? do
-          {:ok, castle} = CastleDb.by_id(castle_id)
-          spawn_slot(castle, slot)
-        end
+        {:ok, castle} = CastleDb.by_id(castle_id)
+        spawn_slot(castle, slot)
 
         :ok
 
@@ -162,39 +162,40 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Guardians do
   Spawns one guardian `slot` of `castle`, scaled from the owner's defense
   level and `Strengthen Guardians` skill level, and records the live unit id.
 
-  Re-checks the castle's live siege flag first and summons nothing when the
-  siege is no longer active, closing the race where the siege ends between a
-  caller reading the flag and this call reaching the map.
+  Re-checks the castle's owner first and summons nothing for a castle that
+  lost its owner, closing the race where the castle is released between a
+  hire and this call reaching the map.
 
   A summon failure logs a warning and leaves the slot empty for a later
   attempt.
   """
   @spec spawn_slot(Castle.t(), 0..7) :: :ok
   def spawn_slot(%Castle{id: castle_id, map: map, guardians: slots}, slot) do
-    if CastleStore.get(castle_id).siege_active? do
-      owner = CastleStore.owner(castle_id)
-      defense = CastleStore.economy(castle_id).defense
-      slot_def = Enum.at(slots, slot)
-      mob_id = Map.fetch!(@mob_ids, slot_def.type)
-      {x, y} = slot_def.cell
+    case CastleStore.owner(castle_id) do
+      nil -> :ok
+      owner -> summon_slot(castle_id, map, Enum.at(slots, slot), slot, owner)
+    end
+  end
 
-      opts =
-        summon_opts(slot_def, defense, guardup_level(owner), owner, GameMode.mode(), castle_id)
+  defp summon_slot(castle_id, map, slot_def, slot, owner) do
+    defense = CastleStore.economy(castle_id).defense
+    mob_id = Map.fetch!(@mob_ids, slot_def.type)
+    {x, y} = slot_def.cell
 
-      case Coordinator.summon_mob(map, mob_id, x, y, opts) do
-        {:ok, unit_id} ->
-          :ets.insert(table_for(:castle_guardians), {{castle_id, slot}, unit_id})
-          :ok
+    opts =
+      summon_opts(slot_def, defense, guardup_level(owner), owner, GameMode.mode(), castle_id)
 
-        {:error, reason} ->
-          Logger.warning(
-            "Failed to summon guardian for castle #{castle_id} slot #{slot} on #{map}: #{inspect(reason)}"
-          )
+    case Coordinator.summon_mob(map, mob_id, x, y, opts) do
+      {:ok, unit_id} ->
+        :ets.insert(table_for(:castle_guardians), {{castle_id, slot}, unit_id})
+        :ok
 
-          :ok
-      end
-    else
-      :ok
+      {:error, reason} ->
+        Logger.warning(
+          "Failed to summon guardian for castle #{castle_id} slot #{slot} on #{map}: #{inspect(reason)}"
+        )
+
+        :ok
     end
   end
 
@@ -254,23 +255,14 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Guardians do
   end
 
   @doc """
-  Applies conquest to `castle`'s guardians: always despawns the previous
-  owner's live guardians, then either respawns the same hired slots for
-  `new_guild_id` when it has learned Guardian Research, or clears the hired
-  list when it has not (or does not exist).
+  Applies conquest to `castle`'s guardians: every live guardian dies and
+  every hired slot is freed, whatever the new owner's Guardian Research.
   """
-  @spec on_conquest(Castle.t(), non_neg_integer()) :: :ok
-  def on_conquest(%Castle{id: castle_id} = castle, new_guild_id) do
+  @spec on_conquest(Castle.t()) :: :ok
+  def on_conquest(%Castle{id: castle_id} = castle) do
     despawn_all(castle)
-
-    if researched?(new_guild_id) do
-      spawn_all(castle)
-    else
-      CastleStore.put_guardians(castle_id, [])
-      Persistence.persist_guardians(castle_id, [])
-    end
-
-    :ok
+    CastleStore.put_guardians(castle_id, [])
+    Persistence.persist_guardians(castle_id, [])
   end
 
   @doc """

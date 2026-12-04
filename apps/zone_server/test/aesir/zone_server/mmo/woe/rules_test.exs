@@ -135,6 +135,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.RulesTest do
     end
 
     test "a guild-owned mob attacking its own guild's player is rejected" do
+      :ok = MapFlags.set_runtime("aldeg_cas01", :gvg, true)
       attacker = guardian_combatant(guild_id: 7)
       target = player_combatant(guild_id: 7)
 
@@ -142,10 +143,22 @@ defmodule Aesir.ZoneServer.Mmo.Woe.RulesTest do
     end
 
     test "a guild-owned mob attacking a different guild's player is allowed" do
+      :ok = MapFlags.set_runtime("aldeg_cas01", :gvg, true)
       attacker = guardian_combatant(guild_id: 7)
       target = player_combatant(guild_id: 8)
 
       assert Rules.validate_target(attacker, target, %{skill_id: nil}) == :ok
+    end
+
+    test "a guild-owned mob attacks nobody off active siege ground" do
+      :ok = MapFlags.set_runtime("aldeg_cas01", :gvg, false)
+      attacker = guardian_combatant(guild_id: 7)
+
+      for guild_id <- [8, 0] do
+        assert Rules.validate_target(attacker, player_combatant(guild_id: guild_id), %{
+                 skill_id: nil
+               }) == {:error, :siege_inactive}
+      end
     end
   end
 
@@ -191,6 +204,30 @@ defmodule Aesir.ZoneServer.Mmo.Woe.RulesTest do
       target = player_combatant(guild_id: 9)
 
       assert Rules.validate_target(attacker, target, %{skill_id: nil}) == {:error, :owner_guild}
+    end
+  end
+
+  describe "a castle Emperium outside the siege" do
+    setup do
+      :ok = CastleDb.reload()
+      :ok = CastleStore.init()
+      {:ok, castle} = CastleDb.by_map("aldeg_cas01")
+      :ok = MapFlags.set_runtime(castle.map, :gvg, false)
+      %{castle: castle, target: emperium_combatant(castle)}
+    end
+
+    test "is no target, owned or not", ctx do
+      stub(GuildManager, :get, fn 8 -> {:ok, guild_state(8)} end)
+
+      for owner_row <- [nil, castle_owner_row(7)] do
+        if owner_row, do: :ok = CastleStore.hydrate(%{ctx.castle.id => owner_row})
+
+        for guild_id <- [8, 0] do
+          assert Rules.validate_target(player_combatant(guild_id: guild_id), ctx.target, %{
+                   skill_id: nil
+                 }) == {:error, :siege_inactive}
+        end
+      end
     end
   end
 

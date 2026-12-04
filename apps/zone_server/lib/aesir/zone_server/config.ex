@@ -74,7 +74,8 @@ defmodule Aesir.ZoneServer.Config do
   @default_drop_max 10_000
   @default_max_base_level 999
   @default_max_job_level 999
-  @default_woe_emperium_respawn_ms 3000
+  @default_woe_emperium_respawn_ms 500
+  @default_woe_castle_release_ms 7000
   @default_woe_schedule [{2, {21, 0}, {23, 0}}, {4, {21, 0}, {23, 0}}, {6, {16, 0}, {18, 0}}]
 
   @doc """
@@ -277,11 +278,12 @@ defmodule Aesir.ZoneServer.Config do
       )
 
   @doc """
-  Whether unowned castles seed their PvE mob spawns during the boot map sweep.
+  Whether castles are populated during the boot map sweep: an unowned castle
+  gets its PvE mob pack and its Emperium, an owned one its hired guardians.
 
   Disabled under test: WoE integration tests boot their own per-test castle
-  servers, and seeding the boot-global maps from `MapManager`'s sweep would
-  spawn duplicate, unowned mobs those tests do not expect.
+  servers, and populating the boot-global maps from `MapManager`'s sweep would
+  spawn duplicate mobs those tests do not expect.
   """
   @spec woe_castle_mobs_on_boot?() :: boolean()
   def woe_castle_mobs_on_boot?,
@@ -403,7 +405,8 @@ defmodule Aesir.ZoneServer.Config do
     do: Application.get_env(:zone_server, :max_job_level, @default_max_job_level)
 
   @doc """
-  Delay before a captured castle's Emperium respawns, in milliseconds.
+  Delay before a captured castle's Emperium respawns during the siege, in
+  milliseconds.
   """
   @spec woe_emperium_respawn_ms() :: pos_integer()
   def woe_emperium_respawn_ms,
@@ -413,6 +416,14 @@ defmodule Aesir.ZoneServer.Config do
         :woe_emperium_respawn_ms,
         @default_woe_emperium_respawn_ms
       )
+
+  @doc """
+  Delay between a disbanded guild losing its castle and the castle being
+  announced abandoned and repopulated as unowned, in milliseconds.
+  """
+  @spec woe_castle_release_ms() :: non_neg_integer()
+  def woe_castle_release_ms,
+    do: Application.get_env(:zone_server, :woe_castle_release_ms, @default_woe_castle_release_ms)
 
   @doc """
   Weekly WoE auto start/stop windows, as `{day, {h, m}, {h, m}}` tuples where

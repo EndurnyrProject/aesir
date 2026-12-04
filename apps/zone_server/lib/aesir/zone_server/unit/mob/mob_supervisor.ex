@@ -171,14 +171,23 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSupervisor do
   Runs in the caller's process; a mob that dies concurrently is skipped.
   """
   @spec kill_by_event(String.t(), :all | String.t()) :: :ok
-  def kill_by_event(map_name, filter) do
+  def kill_by_event(map_name, filter), do: kill_where(map_name, &kill_match?(&1, filter))
+
+  @doc """
+  Kills every mob on `map_name` whose state satisfies `kill?`, exactly as
+  `kill_by_event/2` does: no death event, no respawn.
+
+  Runs in the caller's process; a mob that dies concurrently is skipped.
+  """
+  @spec kill_where(String.t(), (MobState.t() -> boolean())) :: :ok
+  def kill_where(map_name, kill?) do
     map_name
     |> get_mob_processes()
     |> Enum.each(fn pid ->
       try do
         mob = MobSession.get_state(pid)
 
-        if kill_match?(mob, filter), do: MobSession.script_kill(pid)
+        if kill?.(mob), do: MobSession.script_kill(pid)
       catch
         :exit, _ -> :ok
       end

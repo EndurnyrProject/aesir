@@ -181,4 +181,22 @@ defmodule Aesir.ZoneServer.Mmo.Woe.CastleMobsTest do
       assert CastleMobs.wipe(castle) == :ok
     end
   end
+
+  describe "clear/1" do
+    test "kills every mob on the castle map but guardians and Emperiums" do
+      test_pid = self()
+
+      expect(MobSupervisor, :kill_where, fn "aldeg_cas01", kill? ->
+        send(test_pid, {:kill?, kill?})
+        :ok
+      end)
+
+      assert CastleMobs.clear(build(:castle)) == :ok
+      assert_received {:kill?, kill?}
+
+      assert kill?.(build(:mob_state, mob_id: 1117))
+      refute kill?.(build(:mob_state, mob_id: 1288))
+      refute kill?.(%{build(:mob_state, mob_id: 1286) | guild_id: 7})
+    end
+  end
 end

@@ -142,6 +142,15 @@ defmodule Aesir.ZoneServer.Mmo.Woe.CastleStore do
   def owned_by_guild?(_map, _guild_id), do: false
 
   @doc """
+  Whether a player of `guild_id` is an outsider to a castle owned by
+  `owner_guild_id` (`nil` when unowned): guildless, or of another guild. A
+  siege start and a conquest send outsiders to their save point.
+  """
+  @spec outsider?(non_neg_integer() | nil, non_neg_integer() | nil) :: boolean()
+  def outsider?(guild_id, owner_guild_id),
+    do: not (is_integer(guild_id) and guild_id > 0 and guild_id == owner_guild_id)
+
+  @doc """
   Returns the castle's economy state, or zeros when unknown.
   """
   @spec economy(non_neg_integer()) :: economy_state()

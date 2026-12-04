@@ -80,7 +80,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   # damage was calculated or paid; the rest reject after calculation.
   @cast_end_refusals [
     :siege_inactive,
-    :stale_emperium,
     :guild_required,
     :owner_guild,
     :skill_not_allowed

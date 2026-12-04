@@ -5,16 +5,20 @@ defmodule Aesir.ZoneServer.Mmo.Woe.CastleMobs do
   Each castle map resolves to one of four region mob sets by its map-name
   prefix (`"aldeg_cas01"` resolves to `"aldeg"`). A set holds roaming mobs,
   summoned to random walkable cells across the map, and room mobs, summoned
-  at the Emperium cell. The pack is present exactly while a castle is
-  unowned and has no active siege: `seed/1` runs at boot, agit end, and
-  castle release; `wipe/1` runs at agit start.
+  at the Emperium cell. `seed/1` clears the whole map and seeds the pack when
+  a castle has no owner: at boot and on castle release. A siege start and a
+  conquest clear every mob but the castle's guardians and Emperium
+  (`clear/1`), the pack included; a siege end leaves the map as it is.
   """
 
   require Logger
 
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb.Castle
+  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Mob.MobSupervisor
+
+  @emperium_mob_id 1288
 
   @type region_set :: %{
           roaming: [{pos_integer(), pos_integer()}],
@@ -132,6 +136,16 @@ defmodule Aesir.ZoneServer.Mmo.Woe.CastleMobs do
   """
   @spec wipe(Castle.t()) :: :ok
   def wipe(%Castle{map: map}), do: MobSupervisor.kill_all(map)
+
+  @doc """
+  Kills every mob on `castle`'s map except guardians and Emperiums, without
+  rewards, as a siege start or a conquest does.
+  """
+  @spec clear(Castle.t()) :: :ok
+  def clear(%Castle{map: map}), do: MobSupervisor.kill_where(map, &(not castle_unit?(&1)))
+
+  defp castle_unit?(%MobState{mob_id: @emperium_mob_id}), do: true
+  defp castle_unit?(%MobState{guild_id: guild_id}), do: guild_id > 0
 
   defp summon_all(castle, {mob_id, amount}, x, y) do
     Enum.each(1..amount, fn _ ->

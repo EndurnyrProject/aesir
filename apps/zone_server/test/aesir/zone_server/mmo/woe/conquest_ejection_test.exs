@@ -96,6 +96,47 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ConquestEjectionTest do
     refute_receive {:cast, 4, _message}, 100
   end
 
+  test "an unowned castle's Emperium dying outside the siege conquers nothing" do
+    castle = hd(CastleDb.all())
+    live_emperium_id = 90_003
+    recipient = collector(31)
+    on_exit(fn -> Process.exit(recipient, :kill) end)
+    register_player(31, castle.map, 8, nil, recipient)
+
+    :ok = CastleStore.set_emperium(castle.id, live_emperium_id)
+    refute CastleStore.get(castle.id).siege_active?
+
+    assert :ok =
+             Lifecycle.publish_death(:mob, live_emperium_id, castle.map, %{
+               attacker: {:player, 99},
+               character_id: 99,
+               guild_id: @new_owner_guild_id
+             })
+
+    refute_receive {:cast, 31, _message}, 100
+    assert is_nil(CastleStore.owner(castle.id))
+  end
+
+  test "a siege start sends every player out of an unowned castle" do
+    castle = hd(CastleDb.all())
+    recipients = for id <- 40..41, into: %{}, do: {id, collector(id)}
+    on_exit(fn -> Enum.each(recipients, fn {_id, pid} -> Process.exit(pid, :kill) end) end)
+
+    register_player(40, castle.map, 8, nil, recipients[40])
+    register_player(41, castle.map, 0, nil, recipients[41])
+
+    capture_log(fn -> assert :ok = Server.start() end)
+
+    castle_id = castle.id
+    source_map = castle.map
+
+    for id <- [40, 41] do
+      assert_receive {:cast, ^id,
+                      {:"$gen_cast", {:movement, {:castle_ejection, ^castle_id, ^source_map, 0}}}},
+                     200
+    end
+  end
+
   test "valid current conquest ejects an outsider to the session's current save point" do
     castle = hd(CastleDb.all())
     capture_epoch = claim_castle(castle.id, @new_owner_guild_id)

@@ -59,7 +59,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.EmperiumEligibilityTest do
     %{castle: castle}
   end
 
-  test "target policy retains raw mob identity and rejects an unrecorded Emperium", %{
+  test "an unrecorded Emperium on a castle map follows the castle's rules", %{
     castle: castle
   } do
     attacker = %{
@@ -79,7 +79,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.EmperiumEligibilityTest do
       is_dead: false
     }
 
-    assert Targeting.validate_enemy(attacker, target) == {:error, :stale_emperium}
+    # A standalone Emperium would accept any guild; the castle's needs Approval.
+    assert Targeting.validate_enemy(attacker, target) == {:error, :approval_required}
   end
 
   test "a guild without Approval cannot attack the live Emperium", %{castle: castle} do
@@ -448,17 +449,12 @@ defmodule Aesir.ZoneServer.Mmo.Woe.EmperiumEligibilityTest do
   test "every normal eligibility denial precedes committed offensive effects", %{castle: castle} do
     attacker = player_combatant(7, castle)
     live_target = emperium_combatant(castle)
-    stale_target = emperium_combatant(castle, @emperium_unit_id + 1)
     caster_state = %TestUnit{combatant: attacker, stats: %{}, hp: 100}
     live_state = %TestUnit{combatant: live_target, hp: 100}
-    stale_state = %TestUnit{combatant: stale_target, hp: 100}
 
     stub(GuildManager, :get, fn 7 -> {:ok, Process.get(:task4_guild)} end)
 
-    stub(TargetResolver, :resolve, fn
-      @emperium_unit_id -> {:ok, self(), live_state, :mob}
-      id when id == @emperium_unit_id + 1 -> {:ok, self(), stale_state, :mob}
-    end)
+    stub(TargetResolver, :resolve, fn @emperium_unit_id -> {:ok, self(), live_state, :mob} end)
 
     stub(TargetResolver, :ensure_targetable, fn _target_state, :mob -> :ok end)
     stub(AttackValidator, :validate, fn ^attacker, _target, [projectile?: true] -> :ok end)
@@ -479,17 +475,6 @@ defmodule Aesir.ZoneServer.Mmo.Woe.EmperiumEligibilityTest do
 
     assert {{:error, :siege_inactive}, ^caster_state} =
              AutoAttack.execute_attack(%{}, caster_state, @emperium_unit_id, &Function.identity/1)
-
-    :ok = MapFlags.set_runtime(castle.map, :gvg, true)
-    :ok = CastleStore.hydrate(%{castle.id => castle_owner_row(8)})
-
-    assert {{:error, :stale_emperium}, ^caster_state} =
-             AutoAttack.execute_attack(
-               %{},
-               caster_state,
-               @emperium_unit_id + 1,
-               &Function.identity/1
-             )
   end
 
   test "guildless normal attacks are denied before committing offensive effects", %{
