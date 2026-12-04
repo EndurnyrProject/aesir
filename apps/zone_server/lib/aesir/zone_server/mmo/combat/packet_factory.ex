@@ -43,6 +43,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
   @dmg_multi_hit_critical 13
   @dmg_splash_endure 14
 
+  # The damage value the client shows no number for.
+  @dmgval_ignore -30_000
+
   @typedoc """
   Result of damage calculation containing final damage and critical hit status.
   """
@@ -169,6 +172,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
   ## Options
     - `:div` - the attack's normalized, non-negative division count (default
       `1`); display metadata only, never multiplied back into the damage
+    - `:type` - the display type, `:single` (default) or `:multi_hit`
 
   ## Returns
     - SkillDamage packet ready for broadcasting
@@ -206,6 +210,31 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
       dst_delay: 500,
       damage: damage_result.damage,
       div: Keyword.get(opts, :div, 1),
+      type: skill_display_type(Keyword.get(opts, :type, :single))
+    }
+  end
+
+  defp skill_display_type(:single), do: @dmg_single
+  defp skill_display_type(:multi_hit), do: @dmg_multi_hit
+
+  @doc """
+  Builds the attack-motion preamble a skill shows on its target before its
+  splash (renewal Throw Huuma Shuriken): no damage number (the client's ignore
+  value) and one division, after the caster's `amotion`.
+  """
+  @spec build_skill_motion_packet(Combatant.t(), Combatant.t(), integer(), integer()) ::
+          SkillDamage.t()
+  def build_skill_motion_packet(attacker, defender, skill_id, skill_level) do
+    %SkillDamage{
+      skill_id: skill_id,
+      level: skill_level,
+      src_id: attacker.unit_id,
+      target_id: defender.unit_id,
+      server_tick: ServerTick.now(),
+      src_delay: attacker.amotion,
+      dst_delay: 0,
+      damage: @dmgval_ignore,
+      div: 1,
       type: @dmg_single
     }
   end

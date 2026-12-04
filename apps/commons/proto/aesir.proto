@@ -1163,6 +1163,8 @@ message SkillDamage {
   uint32 src_id = 3;
   uint32 target_id = 4;
   uint64 server_tick = 5;
+  // -30000 shows the skill's motion on the target with no damage number
+  // (renewal Throw Huuma Shuriken's throw before its splash).
   sint32 damage = 6;
   uint32 div = 7;
   uint32 type = 8;

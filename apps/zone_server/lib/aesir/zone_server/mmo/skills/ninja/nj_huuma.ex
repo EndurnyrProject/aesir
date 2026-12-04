@@ -5,9 +5,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHuuma do
   negative hit count. It needs an equipped Huuma Shuriken and throws no ammo.
 
   Renewal strikes for `100 + (-150 + 250 * level)` percent over a radius of 1
-  (2 from level 4). Pre-renewal strikes for `150 + 150 * level` percent over a
+  (2 from level 4), first showing the caster's throw on its target with no
+  damage number. Pre-renewal strikes for `150 + 150 * level` percent over a
   radius of 1 and first divides each target's base damage by the enemy
-  characters counted around the target, walls ignored, at least one.
+  characters counted around the target, walls ignored, at least one. Each hit
+  shows as a multi-hit.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     id: 525,
@@ -32,6 +34,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHuuma do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
+  alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -50,6 +54,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHuuma do
   defp strike(caster, target, level, definition) do
     with {:ok, %{position: center} = primary} <- Combat.resolve_combatant(target) do
       mode = GameMode.mode()
+      show_throw(mode, caster, primary, level, definition)
 
       _ =
         Combat.execute_splash_attack(
@@ -65,12 +70,21 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHuuma do
           hits_ice_wall: true,
           shoot_range_los: true,
           split: mode == :pre_renewal,
-          delivery: {:splash, {primary.unit_type, primary.unit_id}}
+          delivery: {:splash, {primary.unit_type, primary.unit_id}},
+          display_type: :multi_hit
         )
 
       :ok
     end
   end
+
+  defp show_throw(:renewal, caster, primary, level, definition) do
+    attacker = caster.__struct__.to_combatant(caster)
+    packet = PacketFactory.build_skill_motion_packet(attacker, primary, definition.id, level)
+    DamageApplication.broadcast_nearby(primary, packet)
+  end
+
+  defp show_throw(:pre_renewal, _caster, _primary, _level, _definition), do: :ok
 
   defp ratio(:renewal, level), do: 100 + (-150 + 250 * level)
   defp ratio(:pre_renewal, level), do: 150 + 150 * level

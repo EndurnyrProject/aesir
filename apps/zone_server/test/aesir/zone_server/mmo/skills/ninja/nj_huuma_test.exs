@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHuumaTest do
   import Aesir.ZoneServer.Factory
 
   alias Aesir.Commons.Models.Character
+  alias Aesir.Net.SkillDamage
   alias Aesir.TestMob
   alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.Cell
@@ -16,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHuumaTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.Skills.Ninja.NjHuuma
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -52,6 +54,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHuumaTest do
       assert :ok = NjHuuma.mob_cast(caster(atk: 90, atk2: 90), primary.ref, 5, definition(), %{})
 
       for pid <- [primary.pid, second.pid, third.pid], do: assert_received({:damage, ^pid, 270})
+    end
+
+    test "each hit shows as a multi-hit, with no throw shown first" do
+      capture_skill_packets()
+      primary = enemy(2_001, 15, 10)
+      enemy(2_002, 16, 10)
+
+      assert :ok = NjHuuma.mob_cast(caster(atk: 90, atk2: 90), primary.ref, 5, definition(), %{})
+
+      assert [%SkillDamage{type: 8, div: 5}, %SkillDamage{type: 8, div: 5}] = shown_packets()
     end
 
     test "a trap primary with no character around is struck, its count raised to one" do
@@ -100,6 +112,32 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHuumaTest do
       walled_pid = walled.pid
       refute_received {:damage, ^walled_pid, _damage}
     end
+
+    test "the throw shows on the primary with no number before each hit shows as a multi-hit" do
+      capture_skill_packets()
+      primary = enemy(2_001, 15, 10)
+      enemy(2_002, 16, 10)
+      mob = caster(atk: 90, atk2: 90)
+      amotion = MobState.to_combatant(mob).amotion
+
+      assert :ok = NjHuuma.mob_cast(mob, primary.ref, 5, definition(), %{})
+
+      assert [throw | hits] = shown_packets()
+
+      assert %SkillDamage{
+               skill_id: 525,
+               level: 5,
+               src_id: 3_000,
+               target_id: 2_001,
+               src_delay: ^amotion,
+               dst_delay: 0,
+               damage: -30_000,
+               div: 1,
+               type: 6
+             } = throw
+
+      assert [%SkillDamage{type: 8, div: 5}, %SkillDamage{type: 8, div: 5}] = hits
+    end
   end
 
   test "the cast refuses without a Huuma weapon when it begins and when it ends" do
@@ -116,6 +154,23 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHuumaTest do
   end
 
   defp definition, do: NjHuuma.definition()
+
+  defp capture_skill_packets do
+    test_pid = self()
+
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, packet ->
+      if is_struct(packet, SkillDamage), do: send(test_pid, {:shown, packet})
+      :ok
+    end)
+  end
+
+  defp shown_packets do
+    receive do
+      {:shown, packet} -> [packet | shown_packets()]
+    after
+      0 -> []
+    end
+  end
 
   defp caster(definition) do
     build(:mob_state, instance_id: 3_000, mob_data: TestMob.definition(definition), x: 10, y: 10)

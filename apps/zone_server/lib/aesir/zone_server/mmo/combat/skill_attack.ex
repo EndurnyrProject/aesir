@@ -680,6 +680,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       at least 1) (default `false`)
     - `:delivery` - how the splash reached each target (default `:direct`, see
       `execute_skill_attack/3`)
+    - `:display_type` - how each hit's damage packet shows, `:single` (default)
+      or `:multi_hit`
     - `:base_distance`, `:origin`, `:native_enabled`, `:native_target_types`, and
       `:native_requires_survival` - combined knockback options documented by
       `execute_skill_attack/3`
@@ -782,7 +784,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       hit_rate_bonus_flat: Keyword.get(opts, :hit_rate_bonus_flat, 0),
       hit_divisions: Keyword.get(opts, :hit_divisions, 1),
       splash_center: center,
-      delivery: Keyword.get(opts, :delivery, :direct)
+      delivery: Keyword.get(opts, :delivery, :direct),
+      display_type: Keyword.get(opts, :display_type, :single)
     }
 
     selection_opts =
@@ -1017,7 +1020,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         hit_rate_bonus_flat: Map.get(result_opts, :hit_rate_bonus_flat, 0),
         ignore_flee: ignore_flee?,
         target_state: target_state,
-        delivery: Map.get(result_opts, :delivery, :direct)
+        delivery: Map.get(result_opts, :delivery, :direct),
+        display_type: Map.get(result_opts, :display_type, :single)
       }
 
       calc_opts = resolve_distance_ratio(calc_opts, result_opts, target_state)
@@ -1924,6 +1928,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
               coma?: coma?,
               target_state: Map.get(hit_opts, :target_state),
               delivery: Map.get(hit_opts, :delivery, :direct),
+              display_type: Map.get(hit_opts, :display_type, :single),
               dmg_type: Map.get(hit_opts, :dmg_type, :physical),
               notify_on_survive: Map.get(hit_opts, :notify_on_survive)
             }
@@ -2051,7 +2056,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         skill_id,
         skill_level,
         %{damage_result | damage: damage},
-        div: DamageShared.display_divisions(attacker, hit_info, damage, divisions)
+        div: DamageShared.display_divisions(attacker, hit_info, damage, divisions),
+        type: Map.get(hit_metadata, :display_type, :single)
       )
 
     DamageApplication.broadcast_nearby(target, packet)
