@@ -635,7 +635,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
 
       assert {:noreply, resumed} = resume(holder, dead)
       assert_received {:"$gen_cast", {:unit, {:apply_damage, 3, _, _}}}
-      refute_received {:combat, {:land_swing, _}}
 
       assert {:stop, :normal, _state} =
                PlayerSession.handle_info({:message, %Respawn{type: 1}}, resumed)
@@ -682,7 +681,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
       stub(CharacterPersistence, :update_character, fn _, _, _ -> :ok end)
 
       {:noreply, swung} = CombatActionHandler.handle_attack_request(state, @holder + 2, 0)
-      assert_receive {:combat, {:land_swing, _landing}} = timer, 1_000
+      assert_receive {:combat, {:land_hits, _at}} = timer, 1_000
       {:noreply, parked} = CombatActionHandler.handle_attack_request(swung, @holder, 0)
       assert parked.parked_swing
 

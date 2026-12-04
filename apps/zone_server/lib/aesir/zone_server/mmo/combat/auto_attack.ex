@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
+  alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Combat.EquipComa
   alias Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
@@ -33,7 +34,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Combat.SpDrain
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
-  alias Aesir.ZoneServer.Mmo.Combat.SwingImpact
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Passives
@@ -89,8 +89,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
           {:ok, {:combo, atom(), non_neg_integer()}} | {:ok, {:act_delay, non_neg_integer()}}
 
   @typedoc "A launched swing's hit: when it lands, its target and what landing does."
-  @type landing ::
-          {:land_at, integer(), SwingImpact.t(), (PlayerState.t(), struct() -> PlayerState.t())}
+  @type landing :: DelayedHit.Landing.t()
 
   @type attack_result ::
           :ok
@@ -133,6 +132,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
           commit_normal_attack(player_state, validation_combatant.unit_id, recalculate)
 
         attacker = player_state.__struct__.to_combatant(player_state)
+        delivery = swing_delivery(delivery, attacker)
 
         result =
           resolve_player_attack_or_intercept(
@@ -152,6 +152,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         {error, player_state}
     end
   end
+
+  defp swing_delivery(:launch, attacker) do
+    if DelayedHit.delay(attacker, []) > 0, do: :launch, else: :resolve_now
+  end
+
+  defp swing_delivery(delivery, _attacker), do: delivery
 
   defp player_result({:snatcher, updated}, _previous), do: {:ok, updated}
   defp player_result({:launched, updated, impact}, _previous), do: {impact, updated}
@@ -840,12 +846,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          %{amotion: amotion} = attacker,
          {type, id, pid, target} = destination,
          :launch
-       )
-       when amotion > 1 do
+       ) do
     flag = normal_attack_flag(attacker)
     proc = EquipProcDispatch.spec(attacker, target, target_state, flag)
-    impact = SwingImpact.capture(attacker.position, target, pid)
-    at = impact.started_at + amotion
+    impact = DelayedHit.capture(attacker, target.position, target, pid)
     source = player_damage_source(type, attacker.unit_id)
 
     hit_info = %{
@@ -866,33 +870,32 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
     run_launch_effects(attacker, destination, damage, attacker.weapon.element)
 
-    {:land_at, at, impact,
-     fn player, live_target ->
-       target_at_impact = live_target.__struct__.to_combatant(live_target)
-       coma? = equipment_coma?(PlayerState.to_combatant(player), target_at_impact, type, damage)
+    landing(impact, amotion, attacker, fn player, live_target ->
+      target_at_impact = live_target.__struct__.to_combatant(live_target)
+      coma? = equipment_coma?(PlayerState.to_combatant(player), target_at_impact, type, damage)
 
-       info =
-         info
-         |> Map.put(:proc, EquipProcDispatch.spec(attacker, target, live_target, flag))
-         |> Map.put(:coma?, coma?)
+      info =
+        info
+        |> Map.put(:proc, EquipProcDispatch.spec(attacker, target, live_target, flag))
+        |> Map.put(:coma?, coma?)
 
-       delivery = DamageApplication.apply_unit_damage(type, pid, id, damage, info, source)
+      delivery = DamageApplication.apply_unit_damage(type, pid, id, damage, info, source)
 
-       with {:ok, stages} <- delivered_swing(delivery, [{damage, info}]),
-            {:snatcher, updated} <-
-              finish_single_hit(
-                player,
-                attacker,
-                destination,
-                live_target,
-                {:impact, damage_result.damage},
-                stages
-              ) do
-         updated
-       else
-         _undelivered -> player
-       end
-     end}
+      with {:ok, stages} <- delivered_swing(delivery, [{damage, info}]),
+           {:snatcher, updated} <-
+             finish_single_hit(
+               player,
+               attacker,
+               destination,
+               live_target,
+               {:impact, damage_result.damage},
+               stages
+             ) do
+        updated
+      else
+        _undelivered -> player
+      end
+    end)
   end
 
   defp resolve_player_attack(
@@ -933,21 +936,28 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     end
   end
 
-  defp land_miss(:launch, %{amotion: amotion} = attacker, {type, _id, pid, target})
-       when amotion > 1 do
-    impact = SwingImpact.capture(attacker.position, target, pid)
+  defp land_miss(:launch, %{amotion: amotion} = attacker, {type, _id, pid, target}) do
+    impact = DelayedHit.capture(attacker, target.position, target, pid)
 
-    {:land_at, impact.started_at + amotion, impact,
-     fn player, target_state ->
-       source = PlayerState.to_combatant(player)
-       target = target_state.__struct__.to_combatant(target_state)
-       missed_coma(source, target, pid, type)
-       player
-     end}
+    landing(impact, amotion, attacker, fn player, target_state ->
+      source = PlayerState.to_combatant(player)
+      target = target_state.__struct__.to_combatant(target_state)
+      missed_coma(source, target, pid, type)
+      player
+    end)
   end
 
   defp land_miss(_delivery, attacker, {type, _id, pid, target}),
     do: missed_coma(attacker, target, pid, type)
+
+  defp landing(%DelayedHit.Impact{} = impact, delay, attacker, land) do
+    %DelayedHit.Landing{
+      at: impact.started_at + delay,
+      caster: {:player, attacker.unit_id},
+      impact: impact,
+      land: land
+    }
+  end
 
   defp prepare_single_hit(:skill_unit, _id, damage, info, _source),
     do: {damage, Map.put(info, :pre_delivery_prepared?, true)}
@@ -1049,7 +1059,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
     settlement =
       case {override, Map.get(hit_info, :swing_impact)} do
-        {{:sp, amount}, %SwingImpact{} = impact} ->
+        {{:sp, amount}, %DelayedHit.Impact{} = impact} ->
           {swing, {:in_flight_sp, impact, amount}}
 
         {{:sp, _amount}, nil} ->
@@ -1088,8 +1098,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
   defp swing_coma_at_launch({:sp, _}, _delivery, _attacker, _target, _type), do: false
 
-  defp swing_coma_at_launch(_override, :launch, %{amotion: amotion}, _target, _type)
-       when amotion > 1, do: false
+  defp swing_coma_at_launch(_override, :launch, _attacker, _target, _type), do: false
 
   defp swing_coma_at_launch(_override, _delivery, attacker, target, type),
     do: equipment_coma?(attacker, target, type, 0)
@@ -1109,10 +1118,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   defp apply_evasion_effects(player, {%HandedAttack{evasion_effects: effects}, _delivery}),
     do: Enum.reduce(effects, player, fn effect, current -> effect.(current) end)
 
-  defp put_swing_impact(info, :launch, %{amotion: amotion} = attacker, target, pid)
-       when amotion > 1 do
-    Map.put(info, :swing_impact, SwingImpact.capture(attacker.position, target, pid))
-  end
+  defp put_swing_impact(info, :launch, attacker, target, pid),
+    do: Map.put(info, :swing_impact, DelayedHit.capture(attacker, target.position, target, pid))
 
   defp put_swing_impact(info, _delivery, _attacker, _target, _pid), do: info
 
@@ -1160,11 +1167,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
        ) do
     broadcast_weapon_swing(attacker, target, settled, override)
 
-    {:land_at, impact.started_at + attacker.amotion, impact,
-     fn player, _target ->
-       Resource.drain_sp({type, id}, amount)
-       player
-     end}
+    landing(impact, attacker.amotion, attacker, fn player, _target ->
+      Resource.drain_sp({type, id}, amount)
+      player
+    end)
   end
 
   defp finish_player_swing(
@@ -1181,22 +1187,21 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     run_launch_effects(attacker, target_context, launch_damage, settled.primary_element)
 
     {:launched, player_state,
-     {:land_at, impact.started_at + attacker.amotion, impact,
-      fn player, target_state ->
-        {resolved, delivery} = land.(target_state)
+     landing(impact, attacker.amotion, attacker, fn player, target_state ->
+       {resolved, delivery} = land.(target_state)
 
-        case finish_landed_swing(
-               {resolved, delivery},
-               player,
-               attacker,
-               target_context,
-               target_state,
-               {attack_flag, :impact}
-             ) do
-          {:snatcher, updated} -> updated
-          _error -> player
-        end
-      end}}
+       case finish_landed_swing(
+              {resolved, delivery},
+              player,
+              attacker,
+              target_context,
+              target_state,
+              {attack_flag, :impact}
+            ) do
+         {:snatcher, updated} -> updated
+         _error -> player
+       end
+     end)}
   end
 
   defp finish_player_swing(

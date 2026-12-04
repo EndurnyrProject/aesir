@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.Net.VendingBuy
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Constants.DespawnReason
+  alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Basilica
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -943,9 +944,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
-  def handle_info({:combat, {:land_swing, landing}}, %{parked_swing: parked} = state)
+  def handle_info({:combat, {:land_hits, at}}, %{parked_swing: parked} = state)
       when not is_nil(parked),
-      do: CombatActionHandler.defer_landing(state, landing)
+      do: CombatActionHandler.defer_landing(state, at)
 
   def handle_info({kind, event} = input, %{parked_swing: parked} = state)
       when not is_nil(parked) and
@@ -959,8 +960,13 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     CombatActionHandler.defer_input(state, &handle_info(input, &1))
   end
 
-  def handle_info({:combat, {:land_swing, {:land_at, _at, impact, land}}}, state),
-    do: CombatActionHandler.land_swing(state, impact, land)
+  def handle_info({:combat, {:land_hits, at}}, state),
+    do: CombatActionHandler.land_hits(state, at)
+
+  def handle_info({:combat, {:schedule_hit, landing}}, state) do
+    :ok = DelayedHit.track(landing)
+    {:noreply, state}
+  end
 
   def handle_info({:combat, {:swing_resume, token}}, state),
     do: CombatActionHandler.resume_swing(state, token)

@@ -18,8 +18,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.AttackPositioning
   alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
-  alias Aesir.ZoneServer.Mmo.Combat.AutoAttack
-  alias Aesir.ZoneServer.Mmo.Combat.SwingImpact
+  alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
+  alias Aesir.ZoneServer.Mmo.Combat.DelayedHit.Landing
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning, as: Running
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
@@ -468,9 +468,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
         state = state |> StateCommit.commit(transitioned_state) |> Logout.stamp()
         park_swing(state, holder, token, finish)
 
-      {:land_at, _, _, _} = impact ->
-        player = schedule_impact(transitioned_state, impact)
-        handle_successful_attack(state, target_id, player, weapon_type, nil)
+      %Landing{} = landing ->
+        :ok = DelayedHit.track(landing)
+        handle_successful_attack(state, target_id, transitioned_state, weapon_type, nil)
 
       :ok ->
         handle_successful_attack(state, target_id, transitioned_state, weapon_type, nil)
@@ -506,13 +506,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
 
   defp finish_parked_attack(current, continue, target_id, weapon_type, swing_time) do
     case continue.(current.game_state) do
-      {{:land_at, _, _, _} = landing, updated} ->
-        player = track_impact(updated, landing)
+      {%Landing{at: at} = landing, updated} ->
+        :ok = DelayedHit.track(landing)
 
         result =
-          handle_successful_attack(current, target_id, player, weapon_type, nil, swing_time)
+          handle_successful_attack(current, target_id, updated, weapon_type, nil, swing_time)
 
-        {:landing, landing, result}
+        {:landing, at, result}
 
       {:ok, updated} ->
         handle_successful_attack(current, target_id, updated, weapon_type, nil, swing_time)
@@ -526,45 +526,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
     end
   end
 
-  defp schedule_impact(player, landing) do
-    send_landing(landing)
-    track_impact(player, landing)
-  end
-
-  defp send_landing({:land_at, at, _impact, _land} = landing),
-    do: Process.send_after(self(), {:combat, {:land_swing, landing}}, at, abs: true)
-
-  defp track_impact(player, {:land_at, _at, impact, _land}),
-    do: %{player | pending_swing_impacts: MapSet.put(player.pending_swing_impacts, impact.token)}
-
-  @doc "Settles a launched swing only if its original target is still eligible."
-  @spec land_swing(SessionState.t(), SwingImpact.t(), (PlayerState.t(), struct() ->
-                                                         PlayerState.t())) ::
-          {:noreply, SessionState.t()}
-  def land_swing(%SessionState{game_state: player} = state, impact, land) do
-    if MapSet.member?(player.pending_swing_impacts, impact.token) do
-      updated = resolve_impact(player, impact, land)
-      pending = MapSet.delete(updated.pending_swing_impacts, impact.token)
-      updated = %{updated | pending_swing_impacts: pending}
-      {:noreply, commit_impact(state, updated)}
+  @doc """
+  Lands the hits due at `at` whose targets are still eligible, then releases
+  a held recalculation once no landing of the player is pending.
+  """
+  @spec land_hits(SessionState.t(), integer()) :: {:noreply, SessionState.t()}
+  def land_hits(%SessionState{game_state: player} = state, at) do
+    if DelayedHit.pending?({:player, player.character_id}) do
+      landed = DelayedHit.land_due(at, state)
+      {:noreply, commit_impact(state, landed.game_state)}
     else
       {:noreply, state}
     end
   end
 
-  defp resolve_impact(player, impact, land) do
-    case SwingImpact.resolve(impact, player) do
-      {:ok, _pid, target, _kind} -> land.(player, target)
-      :discard -> player
-    end
-  end
-
   defp commit_impact(state, player) do
-    if player.status_recalc == :held and MapSet.size(player.pending_swing_impacts) == 0 do
-      StatusManager.recalculate_after_status_change(%{
-        state
-        | game_state: %{player | status_recalc: :current}
-      })
+    if player.status_recalc == :held and not DelayedHit.pending?({:player, player.character_id}) do
+      StatusManager.recalculate_from(state, %{player | status_recalc: :current})
     else
       StateCommit.commit(state, player)
     end
@@ -590,9 +568,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   Queues a hit whose landing timer fired while a swing is parked, at its own
   landing time rather than when the session read the timer.
   """
-  @spec defer_landing(SessionState.t(), AutoAttack.landing()) :: {:noreply, SessionState.t()}
-  def defer_landing(state, {:land_at, at, _impact, _land} = landing),
-    do: {:noreply, update_in(state.parked_swing.inputs, &[{at, landing} | &1])}
+  @spec defer_landing(SessionState.t(), integer()) :: {:noreply, SessionState.t()}
+  def defer_landing(state, at),
+    do: {:noreply, update_in(state.parked_swing.inputs, &[{at, {:land_hits, at}} | &1])}
 
   @doc """
   Resumes the matching hand; queued inputs run only after the last block and the
@@ -613,9 +591,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
         parked = %{parked | monitor: Process.monitor(holder), token: next_token, finish: finish}
         {:noreply, %{state | parked_swing: parked}}
 
-      {:landing, {:land_at, at, _impact, _land} = landing, result} ->
+      {:landing, at, result} ->
         {before, later} = Enum.split_while(queued, fn {arrived_at, _} -> arrived_at < at end)
-        replay(before ++ [{at, landing} | later], result)
+        replay(before ++ [{at, {:land_hits, at}} | later], result)
 
       result ->
         replay(queued, result)
@@ -626,7 +604,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
 
   # Queued work runs by time; a hit lands before an owner input of the same
   # millisecond, and owner inputs keep their arrival order.
-  defp queue_order({stamp, {:land_at, _at, _impact, _land}}), do: {stamp, 0}
+  defp queue_order({stamp, {:land_hits, _at}}), do: {stamp, 0}
   defp queue_order({stamp, _input}), do: {stamp, 1}
 
   defp replay([_ | _] = rest, {:noreply, %SessionState{parked_swing: %{} = parked} = state}),
@@ -636,13 +614,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   defp replay([{_at, entry} | rest], {:noreply, state}), do: replay(rest, run_entry(entry, state))
   defp replay(_rest, result), do: result
 
-  defp run_entry({:land_at, at, impact, land} = landing, state) do
-    if at <= System.monotonic_time(:millisecond) do
-      land_swing(state, impact, land)
-    else
-      send_landing(landing)
-      {:noreply, state}
-    end
+  # A hit not yet due lands on its own timer, armed when it was recorded.
+  defp run_entry({:land_hits, at}, state) do
+    if at <= System.monotonic_time(:millisecond),
+      do: land_hits(state, at),
+      else: {:noreply, state}
   end
 
   defp run_entry(input, state), do: input.(state)

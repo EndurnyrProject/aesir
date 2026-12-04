@@ -87,6 +87,13 @@ defmodule Aesir.ZoneServer.Config do
   @spec view_range() :: pos_integer()
   def view_range, do: Application.get_env(:zone_server, :view_range, @default_view_range)
 
+  @doc """
+  Whether a hit a unit deals in person lands after the attacker's attack motion
+  (`true`, the official setting) or at once, as soon as it is calculated.
+  """
+  @spec delay_battle_damage?() :: boolean()
+  def delay_battle_damage?, do: Application.get_env(:zone_server, :delay_battle_damage, true)
+
   @doc "Runtime vending price, listing balance, tax and buyer-name policy."
   @spec vending_rules() :: Vending.rules()
   def vending_rules do

@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.DamageDisplay
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
+  alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Combat.Endure
   alias Aesir.ZoneServer.Mmo.Combat.EquipComa
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
@@ -22,7 +23,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
-  alias Aesir.ZoneServer.Mmo.Combat.SwingImpact
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -339,7 +339,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   @type swing_result ::
           {HandedAttack.t(),
            delivery_result()
-           | {:in_flight, SwingImpact.t(), (struct() -> {HandedAttack.t(), delivery_result()})}}
+           | {:in_flight, DelayedHit.Impact.t(),
+              (struct() -> {HandedAttack.t(), delivery_result()})}}
 
   @typedoc "A hand was evaded; the swing is waiting for that hand's block turn."
   @type suspended_swing ::

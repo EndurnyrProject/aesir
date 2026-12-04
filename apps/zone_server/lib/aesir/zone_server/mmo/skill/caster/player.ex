@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Guild.Manager, as: GuildManager
   alias Aesir.ZoneServer.Guild.State, as: GuildState
+  alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.CastTime
@@ -569,7 +570,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
 
   defp refresh_status_event({status_id, event}, current) do
     flags = CalcFlags.for_event(status_id, event)
-    pending? = MapSet.size(current.pending_swing_impacts) > 0
+    pending? = DelayedHit.pending?({:player, current.character_id})
 
     cond do
       not pending? ->

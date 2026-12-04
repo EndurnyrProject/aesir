@@ -132,10 +132,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
   or partial selection does not accidentally trigger a full recalculation.
   """
   @spec recalculate_after_status_change(map()) :: map()
-  def recalculate_after_status_change(%{game_state: game_state} = state) do
+  def recalculate_after_status_change(%{game_state: game_state} = state),
+    do: recalculate_from(state, game_state)
+
+  @doc """
+  Recalculates `player`, a newer state of the session's player, in full and
+  publishes the result once, against the session's committed state.
+  """
+  @spec recalculate_from(SessionState.t(), PlayerState.t()) :: SessionState.t()
+  def recalculate_from(state, player) do
     commit_recalculated_stats(
       state,
-      Calculator.calculate_stats(game_state.stats, game_state.character_id)
+      player,
+      Calculator.calculate_stats(player.stats, player.character_id)
     )
   end
 
@@ -157,22 +166,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
       |> Calculator.calculate_derived_stats(game_state.character_id)
       |> Calculator.calculate_combat_stats(source_map)
 
-    commit_recalculated_stats(state, stats)
+    commit_recalculated_stats(state, game_state, stats)
   end
 
-  defp commit_recalculated_stats(%{game_state: game_state} = state, updated_stats) do
+  defp commit_recalculated_stats(%{game_state: previous} = state, player, updated_stats) do
     updated_walk_speed = walk_speed_for(updated_stats)
 
-    if Stats.changed?(updated_stats, game_state.stats) do
+    if Stats.changed?(updated_stats, previous.stats) do
       StatusSync.send_stat_updates(state.connection_pid, updated_stats)
     end
 
-    if updated_walk_speed != game_state.walk_speed do
+    if updated_walk_speed != previous.walk_speed do
       StatusSync.send_param(state.connection_pid, StatusParams.speed(), updated_walk_speed)
     end
 
-    updated_game_state = %{game_state | stats: updated_stats, walk_speed: updated_walk_speed}
-    StateCommit.commit(state, updated_game_state)
+    StateCommit.commit(state, %{player | stats: updated_stats, walk_speed: updated_walk_speed})
   end
 
   @doc """
