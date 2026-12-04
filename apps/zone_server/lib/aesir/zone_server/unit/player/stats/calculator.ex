@@ -134,6 +134,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
     |> calculate_derived_stats(player_id)
     |> calculate_combat_stats(map_name)
     |> advance_generation(player_id, map_name)
+    |> Map.put(:recalc_held, false)
   end
 
   defp temporary_card_input(player_id) when is_integer(player_id) do

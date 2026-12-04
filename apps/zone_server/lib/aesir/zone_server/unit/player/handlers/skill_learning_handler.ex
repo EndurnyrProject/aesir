@@ -30,10 +30,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler do
   alias Aesir.ZoneServer.Mmo.SkillTree
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Player.Handlers.MountHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.SkillListView
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats
-  alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Player.StatusSync
 
   @doc """
@@ -84,13 +84,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler do
 
     progression = %{progression | learned_skills: learned_skills}
 
-    stats =
-      %{game_state.stats | progression: progression}
-      |> Calculator.calculate_stats(game_state.character_id)
+    learned =
+      StatusManager.recalculate_stats(%{
+        game_state
+        | stats: %{game_state.stats | progression: progression}
+      })
 
     new_state =
       state
-      |> StateCommit.commit(%{game_state | stats: stats})
+      |> StateCommit.commit(learned)
       |> maybe_recompute_riding(KnCavaliermastery.definition().id)
 
     persist(game_state.character_id, new_state.game_state.stats)
@@ -108,11 +110,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler do
   defp commit(skill_id, progression, state, game_state) do
     char_id = game_state.character_id
 
-    stats =
-      %{game_state.stats | progression: progression}
-      |> Calculator.calculate_stats(char_id)
+    new_game_state =
+      StatusManager.recalculate_stats(%{
+        game_state
+        | stats: %{game_state.stats | progression: progression}
+      })
 
-    new_game_state = %{game_state | stats: stats}
+    stats = new_game_state.stats
 
     new_state =
       state

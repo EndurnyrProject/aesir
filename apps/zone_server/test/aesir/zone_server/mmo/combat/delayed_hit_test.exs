@@ -506,7 +506,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHitTest do
     drain = fn player, _target -> put_in(player.stats.current_state.hp, hp - 1) end
     landing = landing(source, impact, 1_000, drain)
     :ok = DelayedHit.track(landing)
-    held = %{source | status_recalc: :held}
+    held = put_in(source.stats.recalc_held, true)
 
     CombatActionHandler.land_hits(build(:session_state, game_state: held), landing.at)
 

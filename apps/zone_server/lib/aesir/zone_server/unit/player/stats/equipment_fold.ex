@@ -101,6 +101,24 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
 
   def apply_equipment_modifiers(%Stats{} = stats, equipped_items, extra_inputs)
       when is_list(equipped_items) or is_map(equipped_items) do
+    worn = wear(stats, equipped_items, Map.get(extra_inputs, :map_name))
+
+    worn
+    |> fold_equipment(worn.worn_items, extra_inputs)
+    |> put_weapon_hands(worn.worn_items)
+  end
+
+  @doc """
+  Records `equipped_items` as the worn equipment, without folding their
+  bonuses: the next calculation without explicit items folds them. `map_name`
+  is the map a newly worn item is put on.
+  """
+  @spec wear(
+          Stats.t(),
+          [InventoryItem.t()] | %{optional(any()) => InventoryItem.t()},
+          String.t() | nil
+        ) :: Stats.t()
+  def wear(%Stats{} = stats, equipped_items, map_name) do
     worn_items =
       equipped_items
       |> Stats.normalize_items()
@@ -116,15 +134,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
           card3: &1.card3,
           craft: &1.craft,
           random_options: &1.random_options,
-          equipped_on: equipped_on(stats.worn_items, &1, Map.get(extra_inputs, :map_name))
+          equipped_on: equipped_on(stats.worn_items, &1, map_name)
         }
       )
 
-    stats
-    |> Map.put(:equipment, Stats.equipment_from_inventory(equipped_items))
-    |> Map.put(:worn_items, worn_items)
-    |> fold_equipment(worn_items, extra_inputs)
-    |> put_weapon_hands(worn_items)
+    %{stats | equipment: Stats.equipment_from_inventory(equipped_items), worn_items: worn_items}
   end
 
   # The map an item was put on: a row already worn keeps the map it was put on

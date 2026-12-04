@@ -11,12 +11,14 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skills.Sage.SaFreecast
   alias Aesir.ZoneServer.Network.MessageRouter
+  alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.Player.GuildSync
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.FameHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.VisibilityHandler
   alias Aesir.ZoneServer.Unit.Player.PartySync
+  alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SkillListView
@@ -57,10 +59,12 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
 
   def commit(%{game_state: %PlayerState{} = previous} = session, %PlayerState{} = game_state) do
     game_state = FameHandler.drain(Map.get(session, :connection_pid), game_state)
+    game_state = released_walk_speed(session, previous, game_state)
     UnitRegistry.update_unit_state(:player, game_state.character_id, game_state)
     sync_cast_speed(session, previous, game_state)
     sync_tumble_aim(session, previous, game_state)
     sync_ranker_skills(session, previous, game_state)
+    sync_released_hold(session, previous, game_state)
 
     case PartySync.sync(previous, game_state) do
       :ok ->
@@ -135,6 +139,53 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
 
     :ok
   end
+
+  # A held recalculation released by any full fold takes the walk speed that
+  # fold implies, which an equipment change made meanwhile could not set.
+  # It owns that publication: the effective speed (Free Cast included) the
+  # previous commit implied against the released one.
+  defp released_walk_speed(
+         session,
+         %PlayerState{stats: %{recalc_held: true}} = previous,
+         %PlayerState{stats: %{recalc_held: false} = stats} = game_state
+       ) do
+    released = %{game_state | walk_speed: StatusManager.walk_speed_for(stats)}
+    effective = StatusManager.current_walk_speed(released)
+    connection_pid = Map.get(session, :connection_pid)
+
+    if effective != StatusManager.current_walk_speed(previous) and is_pid(connection_pid),
+      do: StatusSync.send_param(connection_pid, StatusParams.speed(), effective)
+
+    released
+  end
+
+  defp released_walk_speed(_session, _previous, game_state), do: game_state
+
+  # The full recalculation a pending landing held, now run, folded any
+  # equipment change made meanwhile: publish its granted skills and maximum
+  # weight, and reconcile its equipment statuses and card cleanups.
+  defp sync_released_hold(
+         session,
+         %PlayerState{stats: %{recalc_held: true} = before},
+         %PlayerState{stats: %{recalc_held: false} = now} = game_state
+       ) do
+    connection_pid = Map.get(session, :connection_pid)
+
+    if is_pid(connection_pid) do
+      if Stats.granted_skills(before) != Stats.granted_skills(now),
+        do: MessageRouter.send_to(connection_pid, SkillListView.build(game_state))
+
+      if Weight.max_weight(before) != Weight.max_weight(now),
+        do:
+          StatusSync.send_params(connection_pid, %{
+            StatusParams.max_weight() => Weight.max_weight(now)
+          })
+    end
+
+    PlayerEvents.inventory_changed(game_state.character_id)
+  end
+
+  defp sync_released_hold(_session, _previous, _game_state), do: :ok
 
   defp ranker_skills(%PlayerState{stats: %{} = stats}), do: Map.get(stats, :ranker_skills) || %{}
   defp ranker_skills(%PlayerState{}), do: %{}

@@ -60,6 +60,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.FalconHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.MountHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.Player.SkillListView
@@ -284,15 +285,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
 
     {mission, mission_persist} = TaekwonMission.clear(game_state.taekwon_mission)
 
-    stats =
-      %{game_state.stats | progression: new_progression, base_stats: base_stats}
-      |> Calculator.calculate_stats(game_state.character_id)
-      |> clamp_vitals()
+    reset =
+      StatusManager.recalculate_stats(%{
+        game_state
+        | stats: %{game_state.stats | progression: new_progression, base_stats: base_stats}
+      })
 
     {:noreply, new_state} =
       commit(
         state,
-        %{game_state | stats: stats, taekwon_mission: mission},
+        %{reset | stats: clamp_vitals(reset.stats), taekwon_mission: mission},
         new_progression,
         mission_persist
       )

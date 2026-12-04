@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatsManager do
   Extracted from PlayerSession to improve modularity and maintainability.
   """
 
+  alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
@@ -50,25 +51,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatsManager do
     - {:noreply, updated_state} - Updated state with recalculated stats
   """
   def handle_recalculate_stats(%{game_state: game_state} = state) do
-    # Recalculate stats with player ID for status effects
-    updated_stats =
-      Calculator.calculate_stats(
-        game_state.stats,
-        game_state.character_id,
-        nil,
-        game_state.map_name
-      )
+    updated = StatusManager.recalculate_stats(game_state, map_name: game_state.map_name)
 
     cond do
-      updated_stats == game_state.stats ->
+      updated == game_state ->
         {:noreply, state}
 
-      Stats.changed?(updated_stats, game_state.stats) ->
-        StatusSync.send_stat_updates(state.connection_pid, updated_stats)
-        {:noreply, StateCommit.commit(state, %{game_state | stats: updated_stats})}
+      Stats.changed?(updated.stats, game_state.stats) ->
+        StatusSync.send_stat_updates(state.connection_pid, updated.stats)
+        {:noreply, StateCommit.commit(state, updated)}
 
       true ->
-        {:noreply, StateCommit.commit(state, %{game_state | stats: updated_stats})}
+        {:noreply, StateCommit.commit(state, updated)}
     end
   end
 
@@ -109,15 +103,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatsManager do
     - {:reply, updated_stats, updated_state} - Returns recalculated stats
   """
   def handle_sync_recalculate_stats(%{game_state: game_state} = state) do
-    updated_stats =
-      Calculator.calculate_stats(
-        game_state.stats,
-        game_state.character_id,
-        nil,
-        game_state.map_name
-      )
+    updated_game_state =
+      StatusManager.recalculate_stats(game_state, map_name: game_state.map_name)
 
-    updated_game_state = %{state.game_state | stats: updated_stats}
+    updated_stats = updated_game_state.stats
     updated_state = StateCommit.commit(state, updated_game_state)
 
     StatusSync.send_stat_updates(state.connection_pid, updated_stats)

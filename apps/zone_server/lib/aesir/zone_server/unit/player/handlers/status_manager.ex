@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
   """
 
   alias Aesir.Commons.StatusParams
+  alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Skill.Caster.Player, as: PlayerCaster
   alias Aesir.ZoneServer.Mmo.Skill.Passives
   alias Aesir.ZoneServer.Mmo.Skills.Sage.SaFreecast
@@ -18,6 +19,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
+  alias Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold
   alias Aesir.ZoneServer.Unit.Player.StatusSync
 
   @doc """
@@ -113,9 +115,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
       StatusSync.send_stat_updates(state.connection_pid, updated.stats)
     end
 
-    if updated.walk_speed != previous.walk_speed do
-      StatusSync.send_param(state.connection_pid, StatusParams.speed(), updated.walk_speed)
-    end
+    publish_speed(state, previous, updated)
 
     state
     |> StateCommit.commit(updated)
@@ -132,8 +132,66 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
   or partial selection does not accidentally trigger a full recalculation.
   """
   @spec recalculate_after_status_change(map()) :: map()
-  def recalculate_after_status_change(%{game_state: game_state} = state),
+  def recalculate_after_status_change(%{game_state: game_state} = state) do
+    if DelayedHit.pending?({:player, game_state.character_id}),
+      do: StateCommit.commit(state, hold(game_state)),
+      else: recalculate_from(state, game_state)
+  end
+
+  @doc """
+  Recalculates the session's player in full even while landings are pending,
+  clearing a held recalculation.
+  """
+  @spec force_recalculate(SessionState.t()) :: SessionState.t()
+  def force_recalculate(%{game_state: game_state} = state),
     do: recalculate_from(state, game_state)
+
+  @doc """
+  Recalculates `player`'s stats in full, unless a pending landing of the player
+  holds it: then only the worn equipment is recorded (`:equipped`), the stats
+  keep their values and the recalculation is marked held, to run once the last
+  landing lands.
+
+  ## Options
+    - `:equipped` - the equipped inventory rows to fold, when they changed.
+    - `:map_name` - the map to calculate for, when it is not the registered one.
+  """
+  @spec recalculate_stats(PlayerState.t(), keyword()) :: PlayerState.t()
+  def recalculate_stats(%PlayerState{} = player, opts \\ []) do
+    equipped = Keyword.get(opts, :equipped)
+
+    cond do
+      not DelayedHit.pending?({:player, player.character_id}) ->
+        %{player | stats: calculate(player, equipped, Keyword.fetch(opts, :map_name))}
+
+      is_nil(equipped) ->
+        hold(player)
+
+      true ->
+        hold(%{player | stats: EquipmentFold.wear(player.stats, equipped, player.map_name)})
+    end
+  end
+
+  @doc "Marks `player`'s full recalculation as held by a pending landing."
+  @spec hold(PlayerState.t()) :: PlayerState.t()
+  def hold(%PlayerState{} = player), do: put_in(player.stats.recalc_held, true)
+
+  @doc """
+  Recalculates `player`'s stats in full even while landings are pending,
+  folding `:equipped` when given.
+  """
+  @spec force_recalculate_stats(PlayerState.t(), keyword()) :: PlayerState.t()
+  def force_recalculate_stats(%PlayerState{} = player, opts \\ []),
+    do: %{player | stats: calculate(player, Keyword.get(opts, :equipped), :error)}
+
+  defp calculate(player, equipped, {:ok, map_name}),
+    do: Calculator.calculate_stats(player.stats, player.character_id, equipped, map_name)
+
+  defp calculate(player, nil, :error),
+    do: Calculator.calculate_stats(player.stats, player.character_id)
+
+  defp calculate(player, equipped, :error),
+    do: Calculator.calculate_stats(player.stats, player.character_id, equipped)
 
   @doc """
   Recalculates `player`, a newer state of the session's player, in full and
@@ -176,11 +234,24 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
       StatusSync.send_stat_updates(state.connection_pid, updated_stats)
     end
 
-    if updated_walk_speed != previous.walk_speed do
-      StatusSync.send_param(state.connection_pid, StatusParams.speed(), updated_walk_speed)
-    end
+    updated = %{player | stats: updated_stats, walk_speed: updated_walk_speed}
+    publish_speed(state, previous, updated)
+    StateCommit.commit(state, updated)
+  end
 
-    StateCommit.commit(state, %{player | stats: updated_stats, walk_speed: updated_walk_speed})
+  # A released hold's speed is published by its commit (`StateCommit`).
+  defp publish_speed(
+         _state,
+         %PlayerState{stats: %{recalc_held: true}},
+         %PlayerState{stats: %{recalc_held: false}}
+       ),
+       do: :ok
+
+  defp publish_speed(state, previous, updated) do
+    speed = current_walk_speed(updated)
+
+    if speed != current_walk_speed(previous),
+      do: StatusSync.send_param(state.connection_pid, StatusParams.speed(), speed)
   end
 
   @doc """

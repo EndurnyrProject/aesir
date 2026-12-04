@@ -41,7 +41,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats
-  alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
 
   @doc """
   Handles an attack request, initiating move-to-range if necessary.
@@ -541,8 +540,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   end
 
   defp commit_impact(state, player) do
-    if player.status_recalc == :held and not DelayedHit.pending?({:player, player.character_id}) do
-      StatusManager.recalculate_from(state, %{player | status_recalc: :current})
+    if player.stats.recalc_held and not DelayedHit.pending?({:player, player.character_id}) do
+      StatusManager.recalculate_from(state, player)
     else
       StateCommit.commit(state, player)
     end
@@ -761,9 +760,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   # rebuild from the now-current equipped items to drop the arrow's ATK/element. A
   # plain decrement ({:reduced, ...}) leaves equipment identical, so the per-shot
   # recalc is skipped on the attack hot path.
-  defp recalc_after_consume(game_state, char_id, {:removed, _index}) do
+  defp recalc_after_consume(game_state, _char_id, {:removed, _index}) do
     equipped = Map.values(Inventory.equipped_items(game_state.inventory))
-    %{game_state | stats: Calculator.calculate_stats(game_state.stats, char_id, equipped)}
+    StatusManager.recalculate_stats(game_state, equipped: equipped)
   end
 
   defp recalc_after_consume(game_state, _char_id, {:reduced, _index, _left}), do: game_state

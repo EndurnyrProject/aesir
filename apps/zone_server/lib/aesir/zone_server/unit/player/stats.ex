@@ -218,6 +218,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
     # publishes the stats (`Player.StateCommit`).
     field :autobonus_restores, [EquipScript.effect()], default: []
     field :equip_statuses, %{atom() => equip_status()}, default: %{}
+    # A full recalculation a pending delayed hit is holding: set instead of
+    # recalculating, cleared by the next full calculation (`Calculator`).
+    field :recalc_held, boolean(), default: false
     field :card_unequip_effects, %{card_source_key() => card_cleanup()}, default: %{}
     field :right_hand, WeaponHand.t()
     field :left_hand, WeaponHand.t()

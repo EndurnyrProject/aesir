@@ -52,6 +52,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
   alias Aesir.ZoneServer.Unit.Inventory.Persistence
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
+  alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
@@ -511,11 +512,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
 
     if item.equip != 0 and recalculates_stats?(outcome) do
       equipped = Map.values(Inventory.equipped_items(final_inventory))
-      %{state | stats: Calculator.calculate_stats(state.stats, state.character_id, equipped)}
+      recalculate_refined(state, equipped, outcome)
     else
       state
     end
   end
+
+  # A break takes the item off at once and recalculates even while hits are
+  # pending; a refined or downgraded item is put back on, which waits for them.
+  defp recalculate_refined(state, equipped, {:break}),
+    do: %{state | stats: Calculator.calculate_stats(state.stats, state.character_id, equipped)}
+
+  defp recalculate_refined(state, equipped, _outcome),
+    do: StatusManager.recalculate_stats(state, equipped: equipped)
 
   @spec recalculates_stats?(Refine.result()) :: boolean()
   defp recalculates_stats?({:success, _new_level}), do: true

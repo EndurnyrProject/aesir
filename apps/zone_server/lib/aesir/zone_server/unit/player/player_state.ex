@@ -191,7 +191,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     # TaeKwon rest: set while seated beside another seated Break holder, cleared
     # only by a stand that leaves it without one (`SitHandler`). Session-life only.
     field :taekwon_rest, boolean(), default: false
-    field :status_recalc, :current | :held, default: :current
     field :spirit_spheres, SpiritSpheres.t(), default: SpiritSpheres.new()
     # The sphere count a skill's cast-begin requirement check recorded for its
     # own damage (Finger Offensive, Asura Strike); kept until the next one.

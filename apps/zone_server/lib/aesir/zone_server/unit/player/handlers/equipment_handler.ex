@@ -48,7 +48,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   alias Aesir.ZoneServer.Unit.Player.SkillListView
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats
-  alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Player.StatusSync
 
   @equip_result_ok 0
@@ -296,7 +295,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
     StripCommon.report_outcome(stripped?, Keyword.put(opts, :origin, origin))
 
     if stripped?,
-      do: {:noreply, StatusManager.recalculate_after_status_change(state)},
+      do: {:noreply, StatusManager.force_recalculate(state)},
       else: {:noreply, state}
   end
 
@@ -469,14 +468,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
           item -> Map.put(persisted, index, %{item | equip: 0})
         end
 
-      unequipped = advance_unequipped(previous, taken_off, [index])
+      unequipped =
+        advance_unequipped(previous, taken_off, [index], &StatusManager.force_recalculate_stats/2)
+
       enforce_weapon_requirements(unequipped)
 
       if Map.has_key?(persisted, index), do: advance(unequipped, persisted), else: unequipped
     end
   end
 
-  defp advance_unequipped(game_state, persisted, removed) do
+  defp advance_unequipped(
+         game_state,
+         persisted,
+         removed,
+         recalculate \\ &StatusManager.recalculate_stats/2
+       ) do
     if weapon_unequipped?(game_state.inventory, removed) do
       remove_statuses_with_flag(game_state.character_id, :remove_on_unequip_weapon)
     end
@@ -489,7 +495,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
       remove_statuses_with_flag(game_state.character_id, :remove_on_unequip_armor)
     end
 
-    updated = advance(game_state, persisted)
+    updated = advance(game_state, persisted, recalculate)
 
     if shield_removed?(game_state.inventory, removed, updated.stats.equipment) do
       remove_statuses_with_flag(game_state.character_id, :remove_on_unequip_shield)
@@ -520,16 +526,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   # Advances the in-memory state: install the persisted inventory, recompute
   # stats from the now-current equipped items, and refresh the walk speed, which
   # equipment can change through the `bSpeedRate` bonus.
-  defp advance(game_state, persisted) do
+  defp advance(game_state, persisted, recalculate \\ &StatusManager.recalculate_stats/2) do
     equipped = Map.values(Inventory.equipped_items(persisted))
-    stats = Calculator.calculate_stats(game_state.stats, game_state.character_id, equipped)
-
-    %{
-      game_state
-      | inventory: persisted,
-        stats: stats,
-        walk_speed: StatusManager.walk_speed_for(stats)
-    }
+    updated = recalculate.(game_state, equipped: equipped)
+    %{updated | inventory: persisted, walk_speed: StatusManager.walk_speed_for(updated.stats)}
   end
 
   # Equip/unequip can add or drop an equipment-granted skill (`skill <id>,<lv>`
@@ -547,7 +547,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
     StatusSync.send_params(connection_pid, %{
       StatusParams.weight() => Weight.current_weight(game_state.inventory),
       StatusParams.max_weight() => Weight.max_weight(game_state.stats),
-      StatusParams.speed() => game_state.walk_speed
+      StatusParams.speed() => StatusManager.current_walk_speed(game_state)
     })
   end
 

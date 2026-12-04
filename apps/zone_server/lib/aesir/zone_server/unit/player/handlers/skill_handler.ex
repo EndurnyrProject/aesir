@@ -43,6 +43,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Earthscroll
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Pathfinding
@@ -80,7 +81,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Unit.Player.SkillRequest
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats
-  alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Player.StatusSync
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -1134,18 +1134,31 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   end
 
   defp dispatch_committed_action(state, game_state, skill_id) do
+    amplified? = StatusStorage.has_status?(:player, game_state.character_id, :sc_magicpower)
+
     case StatusInterpreter.on_committed_action(
            :player,
            game_state.character_id,
            {:skill, skill_id}
          ) do
       :changed ->
-        StatusManager.recalculate_after_status_change(%{state | game_state: game_state}).game_state
+        recalculate_committed(%{state | game_state: game_state}, amplified?).game_state
 
       :unchanged ->
         game_state
     end
   end
+
+  # Ending Mystical Amplification recalculates at once even while hits are
+  # pending (user ruling: in full); any other committed-action change waits.
+  defp recalculate_committed(%{game_state: game_state} = state, true = _amplified?) do
+    if StatusStorage.has_status?(:player, game_state.character_id, :sc_magicpower),
+      do: StatusManager.recalculate_after_status_change(state),
+      else: StatusManager.force_recalculate(state)
+  end
+
+  defp recalculate_committed(state, false),
+    do: StatusManager.recalculate_after_status_change(state)
 
   @doc "Sets the Encore memory an ensemble partner receives from the caster's cast."
   @spec remember_song(SessionState.t(), integer(), pos_integer()) :: {:noreply, SessionState.t()}
@@ -2101,9 +2114,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     new_game_state = stamp_vending_cost(state.game_state, new_game_state)
     equipped = Map.values(Inventory.equipped_items(new_game_state.inventory))
 
-    updated_stats =
-      Calculator.calculate_stats(new_game_state.stats, new_game_state.character_id, equipped)
-
+    new_game_state = StatusManager.recalculate_stats(new_game_state, equipped: equipped)
+    updated_stats = new_game_state.stats
     walk_speed = StatusManager.walk_speed_for(updated_stats)
 
     prepare_snapshot_commit(state, %{

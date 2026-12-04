@@ -15,8 +15,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatAllocationHandler do
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Mmo.StatPoint
   alias Aesir.ZoneServer.Network.MessageRouter
+  alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.StateCommit
-  alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Player.StatusSync
 
   # status_id => {base-stat key, per-stat cost-indicator StatusParam id}
@@ -82,12 +82,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatAllocationHandler do
     progression = %{game_state.stats.progression | status_point: available - needed}
     base_stats = Map.put(game_state.stats.base_stats, stat, new_value)
 
-    stats =
-      %{game_state.stats | base_stats: base_stats, progression: progression}
-      |> Calculator.calculate_stats(char_id)
-      |> clamp_resources()
+    allocated =
+      StatusManager.recalculate_stats(%{
+        game_state
+        | stats: %{game_state.stats | base_stats: base_stats, progression: progression}
+      })
 
-    new_game_state = %{game_state | stats: stats}
+    stats = clamp_resources(allocated.stats)
+    new_game_state = %{allocated | stats: stats}
     new_state = StateCommit.commit(state, new_game_state)
 
     persist(char_id, stat, new_value, stats)
@@ -125,12 +127,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatAllocationHandler do
     progression = %{game_state.stats.progression | trait_point: available - needed}
     base_stats = Map.put(game_state.stats.base_stats, stat, new_value)
 
-    stats =
-      %{game_state.stats | base_stats: base_stats, progression: progression}
-      |> Calculator.calculate_stats(char_id)
-      |> clamp_resources()
+    allocated =
+      StatusManager.recalculate_stats(%{
+        game_state
+        | stats: %{game_state.stats | base_stats: base_stats, progression: progression}
+      })
 
-    new_game_state = %{game_state | stats: stats}
+    stats = clamp_resources(allocated.stats)
+    new_game_state = %{allocated | stats: stats}
     new_state = StateCommit.commit(state, new_game_state)
 
     persist_trait(char_id, stat, new_value, stats)

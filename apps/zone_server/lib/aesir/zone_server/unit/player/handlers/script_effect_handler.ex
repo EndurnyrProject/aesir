@@ -158,6 +158,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
 
       _ok_reply ->
         announce_change(op, new_state.game_state.character_id)
+
         {:reply, reply, StateCommit.commit(new_state, new_state.game_state)}
     end
   end
@@ -655,7 +656,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
   def apply_op({:refine, index, nameid, cost_type, use_blessing?}, %{game_state: gs} = state) do
     {new_gs, result} = RefineOps.apply(gs, index, nameid, cost_type, use_blessing?)
     push_refine_view(state.connection_pid, new_gs, index, result)
-    {result, %{state | game_state: new_gs}}
+
+    case result do
+      {:error, _reason} -> {result, state}
+      _refined -> {result, StateCommit.commit(state, new_gs)}
+    end
   end
 
   def apply_op({:repair, ordinal}, %{game_state: gs} = state) do

@@ -47,9 +47,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.WeaponTypes
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
-  alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.Resource
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -181,9 +181,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     end
   end
 
-  defp recalculate_player_state(%{character_id: character_id, stats: stats} = player_state) do
-    %{player_state | stats: Calculator.calculate_stats(stats, character_id)}
-  end
+  defp recalculate_player_state(%PlayerState{} = player_state),
+    do: StatusManager.recalculate_stats(player_state)
 
   defp recalculate_player_state(player_state), do: player_state
 

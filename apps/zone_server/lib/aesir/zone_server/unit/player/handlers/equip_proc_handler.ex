@@ -293,7 +293,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
   end
 
   defp recalculate_and_sync_skills(state, previous_granted_skills) do
-    state = StatusManager.recalculate_after_status_change(state)
+    state = StatusManager.force_recalculate(state)
 
     if Stats.granted_skills(state.game_state.stats) != previous_granted_skills do
       MessageRouter.send_to(state.connection_pid, SkillListView.build(state.game_state))

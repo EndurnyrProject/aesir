@@ -108,7 +108,7 @@ defmodule Aesir.ZoneServer.Unit.Pet.StateCommit do
 
     session
     |> PlayerStateCommit.commit(%{owner | stats: Stats.force_full_recalculation(stats)})
-    |> StatusManager.recalculate_after_status_change()
+    |> StatusManager.force_recalculate()
   end
 
   defp publish_owner_bonus(%SessionState{game_state: %{stats: stats}} = session, previous) do

@@ -536,10 +536,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   """
   @impl true
   def on_cast_start(%PlayerState{character_id: id} = caster, skill_id) do
+    amplified? = StatusStorage.has_status?(:player, id, :sc_magicpower)
+
     case StatusInterpreter.on_committed_action(:player, id, {:skill, skill_id}) do
       :changed ->
-        stats = Calculator.calculate_stats(caster.stats, id)
-        %{caster | stats: stats, walk_speed: StatusManager.walk_speed_for(stats)}
+        updated = recalculate_started(caster, amplified?)
+        %{updated | walk_speed: StatusManager.walk_speed_for(updated.stats)}
 
       :unchanged ->
         caster
@@ -579,14 +581,22 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
       flags == [] ->
         current
 
-      event == :apply and
-          status_id in [:sc_berserk, :sc_extremityfist, :sc_merc_hpup, :sc_merc_spup] ->
-        recalculate_status(%{current | status_recalc: :current}, status_id, event, flags)
+      forced_status_event?(status_id, event) ->
+        recalculate_status(put_in(current.stats.recalc_held, false), status_id, event, flags)
 
       true ->
-        %{current | status_recalc: :held}
+        put_in(current.stats.recalc_held, true)
     end
   end
+
+  # These statuses recalculate at once even while hits are pending: the ones
+  # that adjust HP or SP as they start, and, in pre-renewal, Mystical
+  # Amplification's end.
+  defp forced_status_event?(status_id, :apply),
+    do: status_id in [:sc_berserk, :sc_extremityfist, :sc_merc_hpup, :sc_merc_spup]
+
+  defp forced_status_event?(:sc_magicpower, :removed), do: GameMode.mode() == :pre_renewal
+  defp forced_status_event?(_status_id, _event), do: false
 
   defp recalculate_status(current, status_id, event, flags) do
     selection = StatusSelection.affected_fields(flags, GameMode.mode())
@@ -602,11 +612,21 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
     %{current | stats: stats, walk_speed: speed}
   end
 
+  # Ending Mystical Amplification recalculates at once even while hits are
+  # pending (user ruling: in full); any other cast-start change waits.
+  defp recalculate_started(%PlayerState{character_id: id} = caster, true = _amplified?) do
+    if StatusStorage.has_status?(:player, id, :sc_magicpower),
+      do: StatusManager.recalculate_stats(caster),
+      else: StatusManager.force_recalculate_stats(caster)
+  end
+
+  defp recalculate_started(caster, false), do: StatusManager.recalculate_stats(caster)
+
   @doc "Refreshes the owning player's snapshot after cast-time status consumption."
   @spec refresh_after_cast_reactions(PlayerState.t()) :: PlayerState.t()
   def refresh_after_cast_reactions(%PlayerState{stats: %PlayerStats{}} = caster) do
-    stats = Calculator.calculate_stats(caster.stats, caster.character_id)
-    %{caster | stats: stats, walk_speed: StatusManager.walk_speed_for(stats)}
+    updated = StatusManager.recalculate_stats(caster)
+    %{updated | walk_speed: StatusManager.walk_speed_for(updated.stats)}
   end
 
   def refresh_after_cast_reactions(caster), do: caster
