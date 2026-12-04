@@ -1,6 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSpreadattackTest do
   use ExUnit.Case, async: true
   use Mimic
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
 
   import Aesir.TestEtsSetup
 
@@ -25,6 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSpreadattackTest do
 
   setup :setup_ets_tables
   setup :set_mimic_private
+  setup :disable_delay
 
   @grenade_launcher 13_160
   @shotgun 13_155

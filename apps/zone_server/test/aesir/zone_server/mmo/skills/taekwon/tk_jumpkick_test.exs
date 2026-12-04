@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkJumpkickTest do
   """
   use ExUnit.Case, async: true
   use Mimic
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
 
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
@@ -39,6 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkJumpkickTest do
 
   setup :setup_ets_tables
   setup :set_mimic_from_context
+  setup :disable_delay
 
   @map "tkjumpkick"
   @mob 9_720

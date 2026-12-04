@@ -1,6 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjZenynageTest do
   use ExUnit.Case, async: true
   use Mimic
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
 
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
@@ -28,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjZenynageTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_from_context
+  setup :disable_delay
   setup :setup_ets_tables
 
   setup do

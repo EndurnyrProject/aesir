@@ -1,6 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSpreadattackTrapTest do
   use ExUnit.Case, async: false
   use Mimic
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
 
   import Aesir.TestEtsSetup
 
@@ -17,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSpreadattackTrapTest do
 
   setup :setup_ets_tables
   setup :set_mimic_private
+  setup :disable_delay
 
   test "spread_trap_test: a targetable enemy trap takes splash damage" do
     map = "spread_trap"

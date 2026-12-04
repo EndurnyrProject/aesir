@@ -31,6 +31,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   @travel_tolerance 14
   @ledger {__MODULE__, :ledger}
   @landing {__MODULE__, :landing}
+  @dealt {__MODULE__, :dealt}
 
   @typedoc "The unit whose session owns a landing."
   @type caster :: {:player | :mob | :homunculus, integer()}
@@ -65,7 +66,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   land at once.
   """
   @spec delay(Combatant.t(), keyword()) :: non_neg_integer()
-  def delay(%Combatant{unit_type: :player, amotion: amotion}, opts) when amotion > 1 do
+  def delay(%Combatant{unit_type: :player, amotion: amotion}, opts)
+      when is_integer(amotion) and amotion > 1 do
     if Config.delay_battle_damage?() and in_person?(opts), do: amotion, else: 0
   end
 
@@ -142,6 +144,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   """
   @spec land_due(integer(), SessionState.t()) :: SessionState.t()
   def land_due(at, session) do
+    started? = is_nil(Process.get(@dealt))
+    if started?, do: Process.put(@dealt, %{})
+    landed = land_batch(at, session)
+    if started?, do: Process.delete(@dealt)
+    landed
+  end
+
+  defp land_batch(at, session) do
     case Process.get(@ledger, %{}) do
       %{^at => [landing | rest]} = ledger ->
         Process.put(
@@ -152,7 +162,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
         previous = Process.put(@landing, landing)
         landed = land(landing, session)
         Process.put(@landing, previous)
-        land_due(at, landed)
+        land_batch(at, landed)
 
       _none_due ->
         session
@@ -160,10 +170,49 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   end
 
   defp land(%Landing{caster: {:player, _id}} = landing, %SessionState{game_state: player} = state) do
-    case resolve(landing.impact, player) do
-      {:ok, _pid, target, _kind} -> %{state | game_state: landing.land.(player, target)}
-      :discard -> state
+    with {:ok, _pid, target, _kind} <- resolve(landing.impact, player),
+         {:ok, target} <- batch_view(landing.impact.target, target) do
+      %{state | game_state: landing.land.(player, target)}
+    else
+      _discarded -> state
     end
+  end
+
+  # An earlier landing of the batch may have hit the target before its own
+  # session took that hit (and published it): the target then has the lower
+  # of the two HP values, and is dead at 0.
+  defp batch_view(ref, target) do
+    with hp when is_integer(hp) <- hp(target),
+         remaining when is_integer(remaining) <- Map.get(Process.get(@dealt, %{}), ref) do
+      if min(hp, remaining) > 0, do: {:ok, put_hp(target, min(hp, remaining))}, else: :dead
+    else
+      _unknown -> {:ok, target}
+    end
+  end
+
+  @doc "The HP a unit state carries, nil when it carries none."
+  @spec hp(struct()) :: integer() | nil
+  def hp(%{stats: %{current_state: %{hp: hp}}}) when is_integer(hp), do: hp
+  def hp(%{hp: hp}) when is_integer(hp), do: hp
+  def hp(_target), do: nil
+
+  defp put_hp(%{stats: %{current_state: %{hp: _}}} = target, hp),
+    do: put_in(target.stats.current_state.hp, hp)
+
+  defp put_hp(target, hp), do: %{target | hp: hp}
+
+  @doc """
+  Notes the HP a landing left `target` with (1 after a coma), so a later
+  landing of the same batch reads it. Outside a batch it does nothing.
+  """
+  @spec record_remaining(Ref.t(), integer()) :: :ok
+  def record_remaining(target, hp) do
+    case Process.get(@dealt) do
+      nil -> :ok
+      remaining -> Process.put(@dealt, Map.put(remaining, target, hp))
+    end
+
+    :ok
   end
 
   @doc "Whether this process holds a pending (or landing) hit of `caster`."

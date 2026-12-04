@@ -1,6 +1,8 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterrorTest do
   use ExUnit.Case, async: true
   use Mimic
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+  setup :disable_delay
 
   import Aesir.TestEtsSetup
 

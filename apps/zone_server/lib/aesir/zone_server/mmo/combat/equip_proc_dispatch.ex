@@ -216,14 +216,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
 
   @doc """
   Whether a hit of `skill_id` delivered as `delivery` resolves immediately: a
-  ground skill's hits and every hit whose actual source is a field do; a
-  targeted skill's land after the attack motion.
+  ground skill's hits, Self-Destruction's and every hit whose actual source is
+  a field do; a targeted skill's land after the attack motion.
   """
   @spec immediate?(pos_integer(), atom() | tuple()) :: boolean()
   def immediate?(_skill_id, :unit), do: true
 
-  def immediate?(skill_id, _delivery),
-    do: match?({:ok, %{target_type: :ground}}, Catalog.by_id(skill_id))
+  def immediate?(skill_id, _delivery) do
+    case Catalog.by_id(skill_id) do
+      {:ok, %{target_type: :ground}} -> true
+      {:ok, %{name: :npc_selfdestruction}} -> true
+      _targeted -> false
+    end
+  end
 
   @typedoc """
   One hit's target as the natural break roll needs it: its identity, its live

@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatDealtDamageTest do
   """
   use ExUnit.Case, async: true
   use Mimic
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
 
   import Aesir.TestEtsSetup
 
@@ -67,6 +68,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatDealtDamageTest do
   end
 
   setup :set_mimic_from_context
+  setup :disable_delay
   setup :verify_on_exit!
   setup :setup_ets_tables
 

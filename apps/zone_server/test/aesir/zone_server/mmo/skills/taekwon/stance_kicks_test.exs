@@ -1,6 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.StanceKicksTest do
   use ExUnit.Case, async: true
   use Mimic
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
 
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
@@ -34,6 +35,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.StanceKicksTest do
 
   setup :setup_ets_tables
   setup :set_mimic_from_context
+  setup :disable_delay
 
   describe "weapon delivery" do
     setup do

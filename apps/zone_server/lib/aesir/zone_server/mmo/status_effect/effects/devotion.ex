@@ -64,11 +64,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Devotion do
       tear both sides down and apply damage normally);
     * `:none` when the devotee holds no devotion link.
   """
-  @spec redirect_target(non_neg_integer()) :: {:ok, non_neg_integer()} | :stale | :none
-  def redirect_target(devotee_id) do
+  @spec redirect_target(non_neg_integer(), {integer(), integer()} | nil) ::
+          {:ok, non_neg_integer()} | :stale | :none
+  def redirect_target(devotee_id, cell \\ nil) do
     case StatusStorage.get_status(:player, devotee_id, :sc_devotion) do
       %StatusEntry{state: %{peer: {:player, crusader_id}, range: _} = state} ->
-        if link_valid?(devotee_id, state), do: {:ok, crusader_id}, else: :stale
+        if link_valid?(devotee_id, state, cell), do: {:ok, crusader_id}, else: :stale
 
       _ ->
         :none
@@ -138,17 +139,24 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Devotion do
 
   defp crusader_dead?(_state), do: false
 
-  defp link_valid?(devotee_id, %{peer: {:player, crusader_id}, link_id: link_id, range: range}) do
+  defp link_valid?(
+         devotee_id,
+         %{peer: {:player, crusader_id}, link_id: link_id, range: range},
+         cell
+       ) do
     alive?(crusader_id) and provider_matches?(crusader_id, devotee_id, link_id) and
-      within_range?(devotee_id, crusader_id, range)
+      within_range?(devotee_id, crusader_id, range, cell)
   end
 
   # Same-map, within-range pull-check. The pinned map on the Crusader lookup
   # makes a cross-map pairing fail the match, so a warped-away Crusader reads as
   # out of range and the link is treated as stale.
-  defp within_range?(devotee_id, crusader_id, range) do
+  # `cell` is where the devotee stands after a push its own session has not
+  # applied yet.
+  defp within_range?(devotee_id, crusader_id, range, cell) do
     with {:ok, {dx, dy, map}} <- SpatialIndex.get_unit_position(:player, devotee_id),
          {:ok, {cx, cy, ^map}} <- SpatialIndex.get_unit_position(:player, crusader_id) do
+      {dx, dy} = cell || {dx, dy}
       Geometry.chebyshev_distance(dx, dy, cx, cy) <= range
     else
       _ -> false

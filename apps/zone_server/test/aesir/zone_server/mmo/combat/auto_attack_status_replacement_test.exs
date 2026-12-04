@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttackStatusReplacementTest do
   """
   use ExUnit.Case, async: true
   use Mimic
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
 
   import ExUnit.CaptureLog
   import Aesir.ZoneServer.Factory
@@ -62,6 +63,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttackStatusReplacementTest do
   @target_id 42_001
 
   setup :set_mimic_from_context
+  setup :disable_delay
   setup :verify_on_exit!
 
   setup do

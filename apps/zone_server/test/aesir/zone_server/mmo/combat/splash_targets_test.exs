@@ -1,5 +1,6 @@
 defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargetsTest do
   use ExUnit.Case, async: true
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
   import Mimic
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
@@ -29,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargetsTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_from_context
+  setup :disable_delay
   setup :verify_on_exit!
 
   @caster_id 1000

@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.RankerComboTest do
   # the database from its own process through the shared sandbox.
   use Aesir.DataCase, async: false
   use Mimic
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
 
   import Aesir.TestEtsSetup
   import Aesir.TestWait
@@ -34,6 +35,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.RankerComboTest do
 
   setup :setup_ets_tables
   setup :set_mimic_from_context
+  setup :disable_delay
 
   @taekwon 4046
   @star_gladiator 4047

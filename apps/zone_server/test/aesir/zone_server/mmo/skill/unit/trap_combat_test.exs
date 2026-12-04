@@ -1,11 +1,13 @@
 defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTest do
   use ExUnit.Case, async: false
   use Mimic
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
 
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
 
   alias Aesir.Commons.Models.Character
+  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Map.GatType
@@ -29,6 +31,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -36,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTest do
   @map "trap_combat"
   setup :setup_ets_tables
   setup :set_mimic_private
+  setup :disable_delay
 
   setup do
     :ets.insert(EtsTable.table_for(:map_cache), {@map, MapData.new(@map, 40, 40)})
@@ -189,6 +193,38 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTest do
            ) == [ref]
 
     assert Storage.get_cell(cell.cell_id).hp == 3_500
+  end
+
+  test "a delayed hit on an Ice Wall cell lands, and a destroyed cell discards it", %{
+    manager: manager,
+    player: player
+  } do
+    stub(Config, :delay_battle_damage?, fn -> true end)
+    stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
+    player = %{player | pending_map_load: nil}
+    assert {:ok, group} = Unit.place(player, :wz_icewall, 1, {9, 8})
+    cell = Enum.find(Storage.get_cells_by_group(group.group_id), &(&1.x == 9 and &1.y == 8))
+    bash = [skill_id: 5, skill_level: 1, skill_ratio: 130, skip_range: true]
+
+    assert :ok = Combat.execute_skill_attack(player, {:skill_unit, cell.cell_id}, bash)
+    assert Storage.get_cell(cell.cell_id).hp == cell.hp
+    assert_receive {:combat, {:land_hits, at}}, 2_000
+
+    {:noreply, _landed} =
+      CombatActionHandler.land_hits(build(:session_state, game_state: player), at)
+
+    worn = Storage.get_cell(cell.cell_id).hp
+    assert worn < cell.hp
+
+    assert :ok = Combat.execute_skill_attack(player, {:skill_unit, cell.cell_id}, bash)
+    assert_receive {:combat, {:land_hits, at}}, 2_000
+    :ok = Manager.destroy(manager, group.group_id)
+    reject(&Manager.damage_targetable_cell/4)
+
+    {:noreply, _landed} =
+      CombatActionHandler.land_hits(build(:session_state, game_state: player), at)
+
+    assert Storage.get_cell(cell.cell_id) == nil
   end
 
   test "Magnum Break strikes an Ice Wall for any caster; only a player wears it down", %{

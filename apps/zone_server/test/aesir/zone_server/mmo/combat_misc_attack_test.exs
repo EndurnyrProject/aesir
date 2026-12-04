@@ -1,5 +1,6 @@
 defmodule Aesir.ZoneServer.Mmo.CombatMiscAttackTest do
   use ExUnit.Case, async: true
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
   import Bitwise
   import Mimic
 
@@ -31,6 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMiscAttackTest do
   end
 
   setup :set_mimic_from_context
+  setup :disable_delay
   setup :verify_on_exit!
 
   setup do
@@ -145,8 +147,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMiscAttackTest do
         true
       end)
 
-      expect(StatusInterpreter, :absorb_hit, fn :mob, @target_id, 80, hit_info ->
-        assert hit_info.coma?
+      expect(StatusInterpreter, :absorb_hit, fn :mob, @target_id, 80, _hit_info ->
         {80, :hit}
       end)
 
@@ -364,8 +365,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMiscAttackTest do
 
       expect(EquipComa, :trigger?, fn _attacker, _target -> true end)
 
-      expect(StatusInterpreter, :absorb_hit, fn :mob, @target_id, 80, hit_info ->
-        assert hit_info.coma?
+      expect(StatusInterpreter, :absorb_hit, fn :mob, @target_id, 80, _hit_info ->
         {0, :hit}
       end)
 

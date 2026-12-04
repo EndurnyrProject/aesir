@@ -1,5 +1,6 @@
 defmodule Aesir.ZoneServer.Mmo.CombatSplashTest do
   use ExUnit.Case, async: true
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
   import Mimic
 
   alias Aesir.ZoneServer.Mmo.Combat
@@ -20,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatSplashTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_private
+  setup :disable_delay
   setup :verify_on_exit!
 
   @caster_id 1000

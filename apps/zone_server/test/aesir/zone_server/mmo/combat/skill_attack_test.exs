@@ -1,6 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
   use ExUnit.Case, async: true
   use Mimic
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
 
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
@@ -60,6 +61,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
   end
 
   setup :set_mimic_from_context
+  setup :disable_delay
   setup :verify_on_exit!
   setup :setup_ets_tables
 
@@ -653,15 +655,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
 
     assert event_sequence(10) == [
              :calculate,
-             :coma,
              :vanish,
              :prepare,
              {:packet, 120, 3},
+             :knockback,
+             :coma,
              :damage,
              :after_damage,
              :on_hit,
-             :attacker_procs,
-             :knockback
+             :attacker_procs
            ]
   end
 
@@ -1090,8 +1092,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
 
     expect(EquipComa, :trigger?, fn ^attacker, ^target -> true end)
 
-    expect(StatusInterpreter, :absorb_hit, fn :mob, 2001, 160, hit_info ->
-      assert hit_info.coma?
+    expect(StatusInterpreter, :absorb_hit, fn :mob, 2001, 160, _hit_info ->
       {160, :hit}
     end)
 
@@ -1100,7 +1101,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
     expect(MobSession, :apply_coma, fn _pid, {:player, 1001}, _metadata -> :ok end)
 
     expect(Knockback, :skill, fn ^attacker, ^target, 7, result, options ->
-      assert result == %{hit?: true, target_survives?: true, coma?: true}
+      assert result == %{hit?: true, target_survives?: false, coma?: false}
 
       assert options == [
                base_distance: 3,
@@ -1154,8 +1155,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
       true
     end)
 
-    expect(StatusInterpreter, :absorb_hit, fn :mob, 2001, 60, hit_info ->
-      assert hit_info.coma?
+    expect(StatusInterpreter, :absorb_hit, fn :mob, 2001, 60, _hit_info ->
       {60, :hit}
     end)
 
@@ -1231,8 +1231,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
       target.unit_id == 2001
     end)
 
-    stub(StatusInterpreter, :absorb_hit, fn :mob, target_id, 40, hit_info ->
-      assert hit_info.coma? == (target_id == 2001)
+    stub(StatusInterpreter, :absorb_hit, fn :mob, _target_id, 40, _hit_info ->
       {40, :hit}
     end)
 
@@ -1244,7 +1243,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
       assert result == %{
                hit?: true,
                target_survives?: true,
-               coma?: target.unit_id == 2001
+               coma?: false
              }
 
       send(test_pid, {:knockback, target.unit_id})
@@ -1443,8 +1442,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
 
     expect(EquipComa, :trigger?, fn ^attacker, ^target -> true end)
 
-    expect(StatusInterpreter, :absorb_hit, fn :mob, 2001, 50, hit_info ->
-      assert hit_info.coma?
+    expect(StatusInterpreter, :absorb_hit, fn :mob, 2001, 50, _hit_info ->
       {0, :hit}
     end)
 
@@ -1548,8 +1546,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
 
     expect(EquipComa, :trigger?, fn ^attacker, ^target -> true end)
 
-    expect(StatusInterpreter, :absorb_hit, fn :player, 2001, 30, hit_info ->
-      assert hit_info.coma?
+    expect(StatusInterpreter, :absorb_hit, fn :player, 2001, 30, _hit_info ->
       {30, :hit}
     end)
 
@@ -1598,8 +1595,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
 
     expect(EquipComa, :trigger?, fn ^attacker, ^target -> true end)
 
-    expect(StatusInterpreter, :absorb_hit, fn :homunculus, 2001, 30, hit_info ->
-      assert hit_info.coma?
+    expect(StatusInterpreter, :absorb_hit, fn :homunculus, 2001, 30, _hit_info ->
       {30, :hit}
     end)
 
@@ -1780,7 +1776,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
     end)
 
     expect(Knockback, :skill, fn ^attacker, ^target, 1004, result, [] ->
-      assert_received :delivered
+      refute_received :delivered
       assert result == %{hit?: true, target_survives?: false, coma?: false}
       :ok
     end)
@@ -1794,6 +1790,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
                report_hit: true,
                skip_range: true
              )
+
+    assert_received :delivered
   end
 
   test "no-card delivery omits every attacker card, Dragonology included, but retains DEF-ignore and global hooks" do

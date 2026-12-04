@@ -107,7 +107,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
          attacker_id
        ) do
     case reroute_to_crusader(target_type, target_id, damage, hit_info, attacker_id) do
-      {:rerouted, _delivery} -> {0, rerouted(hit_info, damage)}
+      {:rerouted, _delivery} -> {0, forwarded(hit_info, damage)}
       :not_rerouted -> {damage, Map.put(hit_info, :pre_delivery_prepared?, true)}
     end
   end
@@ -124,15 +124,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     hit_info = mark_misc_settled(hit_info, settled - weapon)
 
     case reroute_to_crusader(target_type, target_id, settled, hit_info, attacker_id) do
-      {:rerouted, _delivery} -> {0, rerouted(hit_info, settled)}
+      {:rerouted, _delivery} -> {0, forwarded(hit_info, settled)}
       :not_rerouted -> {settled, Map.put(hit_info, :pre_delivery_prepared?, true)}
     end
   end
 
-  # The devotee takes nothing, but the hit still connected: its additional
-  # effects apply to the devotee as if the damage had landed. The forwarded
-  # amount is kept for the counter stage of an immediate hit.
-  defp rerouted(hit_info, forwarded) do
+  @doc """
+  Marks a hit `forwarded` to the Crusader: the devotee takes nothing, but the
+  hit still connected, so its additional effects apply to the devotee as if
+  the damage had landed. The forwarded amount is kept for the counter stage of
+  an immediate hit.
+  """
+  @spec forwarded(map(), non_neg_integer()) :: map()
+  def forwarded(hit_info, forwarded) do
     hit_info
     |> Map.merge(%{
       pre_delivery_prepared?: true,
@@ -268,7 +272,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     prepared_hit = Map.put(hit_info, :status_return_basis, settled)
 
     case reroute_to_crusader(target_type, target_id, settled, prepared_hit, attacker) do
-      {:rerouted, _delivery} -> {0, rerouted(prepared_hit, settled)}
+      {:rerouted, _delivery} -> {0, forwarded(prepared_hit, settled)}
       :not_rerouted -> {settled, prepared_hit}
     end
   end
@@ -510,12 +514,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
           target_pid,
           target_id,
           0,
-          rerouted(hit_info, final_damage),
+          forwarded(hit_info, final_damage),
           attacker
         )
 
       {:rerouted, delivery} ->
-        rerouted_hit = rerouted(hit_info, final_damage)
+        rerouted_hit = forwarded(hit_info, final_damage)
         dispatch_swing_procs(delivery, rerouted_hit, 0)
         {with_stages(settle_components(settled, 0), rerouted_hit, 0), delivery}
 
@@ -810,22 +814,101 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   # zero damage; a normal swing needs positive damage. Only non-reflected,
   # non-redirected damage from a distinct attacker is eligible;
   # self-damage (Grand Cross) carries `attacker_id == target_id` and is skipped.
-  defp reroute_to_crusader(:player, target_id, damage, hit_info, attacker)
-       when not is_nil(attacker) do
-    skill? = is_integer(hit_info[:skill_id]) and hit_info[:skill_id] > 0
+  defp reroute_to_crusader(type, target_id, damage, hit_info, attacker, cell \\ nil)
 
-    if (damage > 0 or skill?) and attacker_id(attacker) != target_id and reroutable?(hit_info) do
-      dispatch_reroute(target_id, damage, hit_info, attacker)
-    else
-      :not_rerouted
+  defp reroute_to_crusader(
+         _type,
+         _target_id,
+         _damage,
+         %{defer_devotion?: true},
+         _attacker,
+         _cell
+       ),
+       do: :not_rerouted
+
+  defp reroute_to_crusader(:player, target_id, damage, hit_info, attacker, cell)
+       when not is_nil(attacker) do
+    if devotion_eligible?(target_id, damage, hit_info, attacker),
+      do: dispatch_reroute(target_id, damage, hit_info, attacker, cell),
+      else: :not_rerouted
+  end
+
+  defp reroute_to_crusader(_target_type, _target_id, _damage, _hit_info, _attacker_id, _cell),
+    do: :not_rerouted
+
+  defp devotion_eligible?(target_id, damage, hit_info, attacker) do
+    skill? = is_integer(hit_info[:skill_id]) and hit_info[:skill_id] > 0
+    (damage > 0 or skill?) and attacker_id(attacker) != target_id and reroutable?(hit_info)
+  end
+
+  @doc """
+  Whether a skill hit prepared with `defer_devotion?: true` meets a Devotion
+  link on its target, in any range: its damage waits for the push, after which
+  `forward_devotion/6` decides it.
+  """
+  @spec devotion_deferred?(atom(), integer(), map(), integer() | Ref.t() | nil) :: boolean()
+  def devotion_deferred?(:player, target_id, hit_info, attacker) when not is_nil(attacker) do
+    devotion_eligible?(target_id, 1, Map.delete(hit_info, :defer_devotion?), attacker) and
+      StatusStorage.has_status?(:player, target_id, :sc_devotion)
+  end
+
+  def devotion_deferred?(_target_type, _target_id, _hit_info, _attacker), do: false
+
+  @doc """
+  Forwards a skill hit prepared with `defer_devotion?: true`, once its push was
+  requested, from the target's cell after the push (`cell`, nil when it was
+  not pushed). A Crusader in range of that cell takes `damage` at once and the
+  devotee's share is 0, with the hit marked forwarded; a link out of range ends
+  and the devotee keeps the hit.
+  """
+  @spec forward_devotion(
+          atom(),
+          integer(),
+          non_neg_integer(),
+          map(),
+          integer() | Ref.t() | nil,
+          {integer(), integer()} | nil
+        ) :: {non_neg_integer(), map()}
+  def forward_devotion(target_type, target_id, damage, hit_info, attacker, cell) do
+    hit_info = Map.delete(hit_info, :defer_devotion?)
+
+    case reroute_to_crusader(target_type, target_id, damage, hit_info, attacker, cell) do
+      {:rerouted, _delivery} -> {0, forwarded(hit_info, damage)}
+      :not_rerouted -> {damage, hit_info}
     end
   end
 
-  defp reroute_to_crusader(_target_type, _target_id, _damage, _hit_info, _attacker_id),
-    do: :not_rerouted
+  @doc """
+  Records a Plagiarism copy of a skill hit on a player when it is dealt, if it
+  deals damage and leaves the target's HP before it (`target_state`) above it.
+  The delivery then records nothing more.
+  """
+  @spec record_skill_copy(atom(), pid(), map(), integer(), term()) :: map()
+  def record_skill_copy(
+        :player,
+        target_pid,
+        %{skill_id: skill_id, skill_level: skill_level} = hit_info,
+        damage,
+        target_state
+      )
+      when is_integer(skill_id) and is_integer(skill_level) do
+    hp =
+      case target_state do
+        %{stats: %{current_state: %{hp: hp}}} -> hp
+        _unknown -> nil
+      end
 
-  defp dispatch_reroute(target_id, damage, hit_info, attacker_id) do
-    case Devotion.redirect_target(target_id) do
+    if damage > 0 and is_integer(hp) and damage < hp,
+      do: PlayerSession.record_skill_hit(target_pid, skill_id, skill_level)
+
+    Map.put(hit_info, :copy_recorded?, true)
+  end
+
+  def record_skill_copy(_target_type, _target_pid, hit_info, _damage, _target_state),
+    do: hit_info
+
+  defp dispatch_reroute(target_id, damage, hit_info, attacker_id, cell) do
+    case redirect_target(target_id, cell) do
       {:ok, crusader_id} ->
         {:rerouted, redirect_damage(crusader_id, damage, hit_info, attacker_id)}
 
@@ -837,6 +920,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
         :not_rerouted
     end
   end
+
+  defp redirect_target(target_id, nil), do: Devotion.redirect_target(target_id)
+  defp redirect_target(target_id, cell), do: Devotion.redirect_target(target_id, cell)
 
   defp reroutable?(hit_info) do
     not Map.get(hit_info, :reflected, false) and
@@ -1582,7 +1668,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
        )
        when is_integer(skill_id) and is_integer(skill_level) do
     PlayerSession.apply_damage(target_pid, damage, typed_attacker(attacker), hit_info)
-    PlayerSession.record_skill_hit(target_pid, skill_id, skill_level)
+
+    if Map.get(hit_info, :copy_recorded?, false),
+      do: :ok,
+      else: PlayerSession.record_skill_hit(target_pid, skill_id, skill_level)
   end
 
   defp deliver_unit_damage(:player, target_pid, _target_id, damage, hit_info, attacker) do
@@ -1598,7 +1687,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
        )
        when is_integer(skill_id) and is_integer(skill_level) do
     PlayerSession.apply_coma(target_pid, typed_attacker(attacker), hit_info)
-    PlayerSession.record_skill_hit(target_pid, skill_id, skill_level)
+
+    if Map.get(hit_info, :copy_recorded?, false),
+      do: :ok,
+      else: PlayerSession.record_skill_hit(target_pid, skill_id, skill_level)
   end
 
   defp deliver_coma(:player, target_pid, _target_id, hit_info, attacker) do

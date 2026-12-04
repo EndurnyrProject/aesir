@@ -1,5 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtoothTest do
   use ExUnit.Case, async: false
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+  setup :disable_delay
 
   import Aesir.TestEtsSetup
   import Mimic

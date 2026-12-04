@@ -1,5 +1,6 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnSpearstabTest do
   use ExUnit.Case, async: true
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
   import Mimic
 
   alias Aesir.Commons.Models.InventoryItem
@@ -23,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnSpearstabTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_private
+  setup :disable_delay
   setup :verify_on_exit!
 
   @target_id 2000

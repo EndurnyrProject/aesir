@@ -1,5 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.CombatHunterSkillAttackTest do
   use ExUnit.Case, async: true
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+  setup :disable_delay
   import Mimic
 
   alias Aesir.ZoneServer.Mmo.Combat
