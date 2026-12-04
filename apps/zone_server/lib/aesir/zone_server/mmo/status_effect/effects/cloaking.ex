@@ -21,8 +21,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Cloaking do
 
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Mmo.StatusEffect.Definition
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Upkeep
   alias Aesir.ZoneServer.Mmo.StatusEntry
-  alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -117,12 +117,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Cloaking do
   @impl true
   @spec on_tick(Definition.target(), StatusEntry.t(), Definition.context()) ::
           {:ok, StatusEntry.t()} | :remove
-  def on_tick({:player, unit_id}, instance, _context) do
-    with {:ok, {_module, _state, pid}} when is_pid(pid) <- UnitRegistry.get_unit(:player, unit_id),
-         :ok <- PlayerSession.try_consume_sp(pid, 1) do
-      {:ok, instance}
-    else
-      {:error, _reason} -> :remove
+  def on_tick({:player, _unit_id} = target, instance, _context) do
+    case Upkeep.charge(target, instance, 1) do
+      :ok -> {:ok, instance}
+      {:error, :not_found} -> :remove
     end
   end
 

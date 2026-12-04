@@ -37,10 +37,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Dancing do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.StatusEffect.Definition
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Upkeep
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
-  alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -68,12 +68,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Dancing do
     updated = %{entry | state: %{entry.state | ticks: ticks + 1}}
 
     if rem(ticks + 1, upkeep) == 0 do
-      with :ok <- pay_upkeep(type, id, entry),
-           {:ok, {_module, state, _pid}} <- UnitRegistry.get_unit(type, id),
-           true <- sp(state) > 0 do
-        {:ok, updated}
-      else
-        _ -> :remove
+      case pay_upkeep(type, id, entry) do
+        :ok -> {:ok, updated}
+        :remove -> :remove
       end
     else
       {:ok, updated}
@@ -83,16 +80,23 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Dancing do
   defp pay_upkeep(:player, id, entry) do
     amount = Map.get(entry.state, :upkeep_sp, 1) * if(longing?(:player, id), do: 3, else: 1)
 
-    case UnitRegistry.get_unit(:player, id) do
-      {:ok, {_module, _state, pid}} when is_pid(pid) -> PlayerSession.try_consume_sp(pid, amount)
-      _gone -> {:error, :target_unavailable}
+    case Upkeep.charge({:player, id}, entry, amount) do
+      :ok -> :ok
+      {:error, :not_found} -> :remove
     end
   end
 
-  defp pay_upkeep(_type, _id, _entry), do: :ok
+  defp pay_upkeep(type, id, _entry) do
+    case UnitRegistry.get_unit(type, id) do
+      {:ok, {_module, %MobState{sp: sp}, _pid}} when sp > 0 -> :ok
+      _no_sp -> :remove
+    end
+  end
 
-  defp sp(%MobState{sp: sp}), do: sp
-  defp sp(%{stats: %{current_state: %{sp: sp}}}), do: sp
+  @doc "A paid upkeep that leaves the player performer no SP stops the performance."
+  @impl true
+  def after_upkeep(_target, _entry, 0), do: :remove
+  def after_upkeep(_target, _entry, _sp_left), do: :ok
 
   @impl true
   @spec after_damage_taken(Definition.target(), StatusEntry.t(), map(), Definition.context()) ::

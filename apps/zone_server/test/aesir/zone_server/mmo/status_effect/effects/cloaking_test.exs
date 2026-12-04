@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.CloakingTest do
   alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Cloaking
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Upkeep
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -107,8 +108,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.CloakingTest do
     refute StatusStorage.has_status?(:player, 5, :sc_cloaking)
   end
 
-  test "ticks pay one SP atomically, remove on failure, and ignore stale generations" do
-    paying_pid = start_payer(1)
+  test "ticks charge one SP in the holder's session, end it unpaid, and ignore stale generations" do
+    paying_pid = start_payer(6, 1)
     paying = register_player(6, paying_pid)
     apply_cloaking(paying, 5, false)
     paying_entry = StatusStorage.get_status(:player, 6, :sc_cloaking)
@@ -121,20 +122,21 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.CloakingTest do
                paying_entry.generation
              )
 
-    assert_receive {:sp_paid, ^paying_pid, 0}
+    assert_receive {:upkeep, ^paying_pid, {:paid, 0}}
     assert StatusStorage.has_status?(:player, 6, :sc_cloaking)
 
-    empty_pid = start_payer(0)
+    empty_pid = start_payer(7, 0)
     empty = register_player(7, empty_pid)
     apply_cloaking(empty, 5, false)
     empty_entry = StatusStorage.get_status(:player, 7, :sc_cloaking)
 
-    assert :stop =
+    assert :continue =
              Interpreter.process_tick_if_current(:player, 7, :sc_cloaking, empty_entry.generation)
 
+    assert_receive {:upkeep, ^empty_pid, :unpaid}
     refute StatusStorage.has_status?(:player, 7, :sc_cloaking)
 
-    stale_pid = start_payer(1)
+    stale_pid = start_payer(8, 1)
     stale = register_player(8, stale_pid)
     apply_cloaking(stale, 5, false)
     stale_generation = StatusStorage.get_status(:player, 8, :sc_cloaking).generation
@@ -145,15 +147,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.CloakingTest do
              Interpreter.process_tick_if_current(:player, 8, :sc_cloaking, stale_generation)
 
     assert StatusStorage.get_status(:player, 8, :sc_cloaking) == current
-    refute_receive {:sp_paid, ^stale_pid, _balance}
+    refute_receive {:upkeep, ^stale_pid, _outcome}
   end
 
-  test "a tick that loses its generation cannot remove the replacement" do
+  test "a charge settled after its generation was replaced cannot remove the replacement" do
     payer_pid = start_replacing_payer(9)
     player = register_player(9, payer_pid)
     apply_cloaking(player, 5, false)
 
     assert :ok = Interpreter.process_tick(:player, 9, :sc_cloaking)
+    assert_receive {:upkeep, ^payer_pid, :stale}
     assert %{val1: 6} = StatusStorage.get_status(:player, 9, :sc_cloaking)
   end
 
@@ -232,39 +235,41 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.CloakingTest do
     player
   end
 
-  defp start_payer(sp) do
+  defp start_payer(player_id, sp) do
     test_pid = self()
-    spawn(fn -> payer_loop(sp, test_pid) end)
+    spawn(fn -> payer_loop(player_id, sp, test_pid) end)
   end
 
   defp start_replacing_payer(player_id) do
-    spawn(fn -> replacing_payer_loop(player_id) end)
+    test_pid = self()
+    spawn(fn -> replacing_payer_loop(player_id, test_pid) end)
   end
 
-  defp replacing_payer_loop(player_id) do
+  defp replacing_payer_loop(player_id, test_pid) do
     receive do
-      {:"$gen_call", from, {:unit, {:try_consume_sp, 1}}} ->
+      {:"$gen_cast", {:unit, {:status_upkeep, status_id, generation, 1}}} ->
         :ok =
           StatusStorage.apply_status(:player, player_id, :sc_cloaking,
             val1: 6,
             state: %{adjacent_impassable?: false}
           )
 
-        GenServer.reply(from, {:error, :insufficient_sp})
-        replacing_payer_loop(player_id)
+        outcome = Upkeep.settle(player_id, status_id, generation, 1, 0)
+        send(test_pid, {:upkeep, self(), outcome})
+        replacing_payer_loop(player_id, test_pid)
     end
   end
 
-  defp payer_loop(sp, test_pid) do
+  defp payer_loop(player_id, sp, test_pid) do
     receive do
-      {:"$gen_call", from, {:unit, {:try_consume_sp, 1}}} when sp > 0 ->
-        GenServer.reply(from, :ok)
-        send(test_pid, {:sp_paid, self(), sp - 1})
-        payer_loop(sp - 1, test_pid)
+      {:"$gen_cast", {:unit, {:status_upkeep, status_id, generation, cost}}} ->
+        outcome = Upkeep.settle(player_id, status_id, generation, cost, sp)
+        send(test_pid, {:upkeep, self(), outcome})
 
-      {:"$gen_call", from, {:unit, {:try_consume_sp, 1}}} ->
-        GenServer.reply(from, {:error, :insufficient_sp})
-        payer_loop(sp, test_pid)
+        case outcome do
+          {:paid, sp_left} -> payer_loop(player_id, sp_left, test_pid)
+          _unpaid_or_stale -> payer_loop(player_id, sp, test_pid)
+        end
     end
   end
 end

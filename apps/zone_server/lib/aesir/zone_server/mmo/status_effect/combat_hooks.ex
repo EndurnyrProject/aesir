@@ -871,8 +871,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
     end
   end
 
+  # An unchanged instance is not written back: the hook may have claimed its
+  # own change on the stored entry (Energy Coat), which this copy predates.
   defp settle_absorb({:ok, new_damage, new_instance}, unit_type, unit_id, instance, _, _) do
-    store_instance_changes(unit_type, unit_id, instance.type, new_instance)
+    unless new_instance.state == instance.state and new_instance.phase == instance.phase,
+      do: store_instance_changes(unit_type, unit_id, instance.type, new_instance)
+
     new_damage
   end
 

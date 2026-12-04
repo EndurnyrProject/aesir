@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ChaseWalkTest do
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Upkeep
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -16,7 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ChaseWalkTest do
   setup :setup_ets_tables
 
   test "a paid drain keeps it and grants the STR buff once, which it does not renew" do
-    pid = start_payer(1_000)
+    pid = start_payer(1, 1_000)
     register_player(1, "prontera", pid)
     :ok = Interpreter.apply_status(:player, 1, :sc_chasewalk, val1: 3)
 
@@ -41,10 +42,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ChaseWalkTest do
   end
 
   test "a drain the holder cannot pay ends it without the STR buff" do
-    register_player(2, "prontera", start_payer(0))
+    register_player(2, "prontera", start_payer(2, 0))
     :ok = Interpreter.apply_status(:player, 2, :sc_chasewalk, val1: 5)
 
-    assert :stop = tick(2)
+    assert :continue = tick(2)
+    assert_receive {:upkeep, :unpaid}
     refute StatusStorage.has_status?(:player, 2, :sc_chasewalk)
     refute StatusStorage.has_status?(:player, 2, :sc_chasewalk2)
   end
@@ -130,21 +132,23 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ChaseWalkTest do
     player
   end
 
-  defp start_payer(sp) do
+  defp start_payer(player_id, sp) do
     test_pid = self()
-    spawn(fn -> payer_loop(sp, test_pid) end)
+    spawn(fn -> payer_loop(player_id, sp, test_pid) end)
   end
 
-  defp payer_loop(sp, test_pid) do
+  defp payer_loop(player_id, sp, test_pid) do
     receive do
-      {:"$gen_call", from, {:unit, {:try_consume_sp, cost}}} when sp >= cost ->
-        send(test_pid, {:sp_paid, cost})
-        GenServer.reply(from, :ok)
-        payer_loop(sp - cost, test_pid)
+      {:"$gen_cast", {:unit, {:status_upkeep, status_id, generation, cost}}} ->
+        case Upkeep.settle(player_id, status_id, generation, cost, sp) do
+          {:paid, sp_left} ->
+            send(test_pid, {:sp_paid, cost})
+            payer_loop(player_id, sp_left, test_pid)
 
-      {:"$gen_call", from, {:unit, {:try_consume_sp, _cost}}} ->
-        GenServer.reply(from, {:error, :insufficient_sp})
-        payer_loop(sp, test_pid)
+          outcome ->
+            send(test_pid, {:upkeep, outcome})
+            payer_loop(player_id, sp, test_pid)
+        end
     end
   end
 end

@@ -165,6 +165,14 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     GenServer.cast(pid, {:unit, {:drain_sp, amount}})
   end
 
+  @doc """
+  Debits an Energy Coat charge of `amount` SP the coat's `generation` claimed,
+  fire-and-forget, recording it in the published SP so later charges see it.
+  """
+  @spec debit_energy_coat(pid(), pos_integer(), pos_integer()) :: :ok
+  def debit_energy_coat(pid, generation, amount),
+    do: GenServer.cast(pid, {:unit, {:energy_coat_debit, generation, amount}})
+
   @doc "Sets this player's Encore memory, as an ensemble partner does."
   @spec remember_song(pid(), integer(), pos_integer()) :: :ok
   def remember_song(pid, skill_id, level) do
@@ -183,6 +191,14 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @spec try_consume_sp(pid(), non_neg_integer()) ::
           :ok | {:error, :insufficient_sp | :target_unavailable}
   def try_consume_sp(pid, amount), do: call_session(pid, {:unit, {:try_consume_sp, amount}})
+
+  @doc """
+  Charges this player a ticking status's SP upkeep, fire-and-forget; see
+  `Aesir.ZoneServer.Mmo.StatusEffect.Upkeep`.
+  """
+  @spec pay_status_upkeep(pid(), atom(), pos_integer(), pos_integer()) :: :ok
+  def pay_status_upkeep(pid, status_id, generation, cost),
+    do: GenServer.cast(pid, {:unit, {:status_upkeep, status_id, generation, cost}})
 
   @doc """
   Attempts to deduct an HP and SP upkeep together, all or nothing; the HP
@@ -1691,6 +1707,16 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @impl true
   def handle_cast({:unit, {:drain_sp, amount}}, state) do
     HealthHandler.consume_sp(amount, state)
+  end
+
+  @impl true
+  def handle_cast({:unit, {:energy_coat_debit, generation, amount}}, state) do
+    HealthHandler.debit_energy_coat(generation, amount, state)
+  end
+
+  @impl true
+  def handle_cast({:unit, {:status_upkeep, status_id, generation, cost}}, state) do
+    HealthHandler.pay_status_upkeep(status_id, generation, cost, state)
   end
 
   @impl true

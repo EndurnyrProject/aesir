@@ -152,7 +152,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.AbsorbDamageTest do
     test "Energy Coat covers weapon-flagged misc in both modes and magic only in renewal" do
       target_id = 105
       pid = setup_player_mock(target_id, 100)
-      stub(PlayerSession, :consume_sp, fn ^pid, _ -> :ok end)
+      stub(PlayerSession, :debit_energy_coat, fn ^pid, _generation, _ -> :ok end)
       :ok = Interpreter.apply_status(:player, target_id, :sc_energycoat)
 
       assert 35 =
@@ -235,8 +235,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.AbsorbDamageTest do
 
       # 81/100 SP is the 80-99 band: the right hand pays 3 and keeps 70 of 100.
       # The 78 SP left is the 60-79 band: the left hand pays 2 and keeps 38 of 50.
-      expect(PlayerSession, :consume_sp, fn ^target_pid, 3 -> :ok end)
-      expect(PlayerSession, :consume_sp, fn ^target_pid, 2 -> :ok end)
+      expect(PlayerSession, :debit_energy_coat, fn ^target_pid, _generation, 3 -> :ok end)
+      expect(PlayerSession, :debit_energy_coat, fn ^target_pid, _generation, 2 -> :ok end)
 
       expect(PlayerSession, :apply_damage, fn ^target_pid, 108, {:player, 99}, _metadata ->
         :ok

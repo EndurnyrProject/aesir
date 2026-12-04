@@ -101,7 +101,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DamageStageOrderTest do
       apply!(:sc_steelbody)
       apply!(:sc_energycoat)
       apply!(:sc_aeterna)
-      expect(PlayerSession, :consume_sp, fn ^pid, 3 -> :ok end)
+      expect(PlayerSession, :debit_energy_coat, fn ^pid, _generation, 3 -> :ok end)
 
       assert Interpreter.absorb_damage(:player, @target, 19, @melee) == 2
       refute StatusStorage.has_status?(:player, @target, :sc_aeterna)
@@ -119,7 +119,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DamageStageOrderTest do
     test "Energy Coat that cannot charge still reduces the hit and ends" do
       player(sp: 1, max_sp: 1_000)
       apply!(:sc_energycoat)
-      reject(PlayerSession, :consume_sp, 2)
+      reject(PlayerSession, :debit_energy_coat, 3)
 
       assert Interpreter.absorb_damage(:player, @target, 101, @melee) == 95
       refute StatusStorage.has_status?(:player, @target, :sc_energycoat)
@@ -128,7 +128,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DamageStageOrderTest do
     test "Energy Coat whose charge rounds to zero SP ends after reducing" do
       player(sp: 30, max_sp: 30)
       apply!(:sc_energycoat)
-      reject(PlayerSession, :consume_sp, 2)
+      reject(PlayerSession, :debit_energy_coat, 3)
 
       assert Interpreter.absorb_damage(:player, @target, 100, @melee) == 70
       refute StatusStorage.has_status?(:player, @target, :sc_energycoat)
@@ -160,7 +160,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DamageStageOrderTest do
     test "Add ATK Damage adds its percent to a weapon hit after the target's common stage" do
       pid = player(sp: 100, max_sp: 100)
       apply!(:sc_energycoat)
-      stub(PlayerSession, :consume_sp, fn ^pid, _amount -> :ok end)
+      stub(PlayerSession, :debit_energy_coat, fn ^pid, _generation, _amount -> :ok end)
       :ok = StatusStorage.apply_status(:mob, 9_001, :sc_add_atk_damage, val1: 50)
 
       # Energy Coat takes 100 to 70 first, then the attacker's 50% makes 105.
@@ -234,7 +234,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DamageStageOrderTest do
       pid = player(sp: 100, max_sp: 100)
       apply!(:sc_kyrie, val2: 1_000, val3: 5)
       apply!(:sc_energycoat)
-      expect(PlayerSession, :consume_sp, fn ^pid, 3 -> :ok end)
+      expect(PlayerSession, :debit_energy_coat, fn ^pid, _generation, 3 -> :ok end)
 
       assert Interpreter.absorb_damage(:player, @target, 100, @melee) == 0
 

@@ -267,6 +267,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
   """
   @callback on_tick(target(), StatusEntry.t(), context()) :: hook_result()
 
+  @doc """
+  Invoked in a player holder's session right after it paid the SP upkeep a
+  tick charged (`StatusEffect.Upkeep`), with the SP it has left; `:remove`
+  ends the status. Defaults to `:ok`.
+  """
+  @callback after_upkeep(target(), StatusEntry.t(), non_neg_integer()) :: :ok | :remove
+
   @typedoc """
   How a new application meets the instance its holder already has: `:replace`
   it (optionally with the instance adjusted, e.g. merged values), `:keep` the
@@ -667,6 +674,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
       def on_tick(_target, instance, _context), do: {:ok, instance}
 
       @impl true
+      def after_upkeep(_target, _instance, _sp_left), do: :ok
+
+      @impl true
       def resolve_duration(instance, duration), do: {duration, instance}
 
       @impl true
@@ -698,6 +708,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
                      on_apply: 3,
                      on_expire: 3,
                      on_tick: 3,
+                     after_upkeep: 3,
                      resolve_duration: 2,
                      on_contact: 4,
                      dynamic_option: 1,

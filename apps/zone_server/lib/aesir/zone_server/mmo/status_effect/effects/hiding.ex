@@ -31,9 +31,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Hiding do
 
   import Aesir.ZoneServer.Mmo.StatusEffect.Helpers
 
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Upkeep
   alias Aesir.ZoneServer.Mmo.StatusStorage
-  alias Aesir.ZoneServer.Unit.Player.PlayerSession
-  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @impl true
   def resolve_duration(instance, duration) do
@@ -51,10 +50,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Hiding do
   def second(_seconds, _interval), do: :end
 
   @impl true
-  def on_tick({:player, id}, instance, _context) do
+  def on_tick({:player, _id} = target, instance, _context) do
     with {:continue, remaining, charge?} <- second(instance.val2, instance.val4),
-         :ok <- charge(id, charge?) do
-      continue({:player, id}, instance, remaining)
+         :ok <- charge(target, instance, charge?) do
+      continue(target, instance, remaining)
     else
       _ -> :remove
     end
@@ -87,16 +86,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Hiding do
     end
   end
 
-  defp charge(_id, false), do: :ok
-
-  defp charge(id, true) do
-    with {:ok, {_module, _state, pid}} when is_pid(pid) <- UnitRegistry.get_unit(:player, id),
-         :ok <- PlayerSession.try_consume_sp(pid, 1) do
-      :ok
-    else
-      {:error, reason} -> {:error, reason}
-    end
-  end
+  defp charge(_target, _instance, false), do: :ok
+  defp charge(target, instance, true), do: Upkeep.charge(target, instance, 1)
 
   @impl true
   def modifiers(_instance, _context), do: %{hiding: true}

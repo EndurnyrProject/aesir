@@ -15,23 +15,26 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.HidingLifecycleTest do
   defmodule Payer do
     use GenServer
 
-    def start_link(sp), do: GenServer.start_link(__MODULE__, sp)
-    @impl true
-    def init(sp), do: {:ok, sp}
-    @impl true
-    def handle_cast(_message, sp), do: {:noreply, sp}
-    @impl true
-    def handle_call({:unit, {:try_consume_sp, 1}}, _from, sp) when sp > 0,
-      do: {:reply, :ok, sp - 1}
+    alias Aesir.ZoneServer.Mmo.StatusEffect.Upkeep
 
-    def handle_call({:unit, {:try_consume_sp, 1}}, _from, sp),
-      do: {:reply, {:error, :insufficient_sp}, sp}
+    def start_link({player_id, sp}), do: GenServer.start_link(__MODULE__, {player_id, sp})
+    @impl true
+    def init(state), do: {:ok, state}
+    @impl true
+    def handle_cast({:unit, {:status_upkeep, status_id, generation, cost}}, {id, sp}) do
+      case Upkeep.settle(id, status_id, generation, cost, sp) do
+        {:paid, sp_left} -> {:noreply, {id, sp_left}}
+        _unpaid_or_stale -> {:noreply, {id, sp}}
+      end
+    end
+
+    def handle_cast(_message, state), do: {:noreply, state}
   end
 
   setup :setup_ets_tables
 
   test "sp exhaustion ends hiding on the fourth charge" do
-    {:ok, pid} = start_supervised({Payer, 3})
+    {:ok, pid} = start_supervised({Payer, {102, 3}})
     player = build(:player_state, character_id: 102, stats: %{combat_stats: %CombatStats{}})
     :ok = UnitRegistry.register_player(player, pid)
 
@@ -46,10 +49,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.HidingLifecycleTest do
       assert :ok = Interpreter.process_tick(:player, 102, :sc_hiding)
       assert %{val2: remaining} = StatusStorage.get_status(:player, 102, :sc_hiding)
       assert remaining == 30 - second
-      assert :sys.get_state(pid) == 3 - Enum.count([2, 6, 10], &(&1 <= second))
+      assert :sys.get_state(pid) == {102, 3 - Enum.count([2, 6, 10], &(&1 <= second))}
     end
 
     assert :ok = Interpreter.process_tick(:player, 102, :sc_hiding)
+    assert {102, 0} = :sys.get_state(pid)
     refute StatusStorage.has_status?(:player, 102, :sc_hiding)
   end
 

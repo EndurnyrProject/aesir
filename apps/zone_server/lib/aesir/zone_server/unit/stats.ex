@@ -104,6 +104,9 @@ defmodule Aesir.ZoneServer.Unit.Stats do
       field :hp, non_neg_integer()
       field :sp, non_neg_integer()
       field :ap, non_neg_integer(), default: 0
+      # The Energy Coat charges `sp` already includes: the coat's generation and
+      # the SP they took.
+      field :coat_debits, {pos_integer(), non_neg_integer()} | nil
     end
   end
 

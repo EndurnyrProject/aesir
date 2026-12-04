@@ -35,11 +35,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ChaseWalk do
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.StatusEffect.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Upkeep
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
-  alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.SpatialIndex
-  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @str_duration 30_000
 
@@ -66,28 +65,36 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ChaseWalk do
   @impl true
   @spec on_tick(Definition.target(), StatusEntry.t(), Definition.context()) ::
           {:ok, StatusEntry.t()} | :remove
-  def on_tick({:player, unit_id}, %StatusEntry{val1: level, val4: cost} = instance, _context) do
-    with {:ok, {_module, _state, pid}} when is_pid(pid) <- UnitRegistry.get_unit(:player, unit_id),
-         :ok <- PlayerSession.try_consume_sp(pid, cost) do
-      grant_str(:player, unit_id, level)
-      {:ok, instance}
-    else
-      _unpaid -> :remove
+  def on_tick({:player, _unit_id} = target, %StatusEntry{val4: cost} = instance, _context) do
+    case Upkeep.charge(target, instance, cost) do
+      :ok -> {:ok, instance}
+      {:error, :not_found} -> :remove
     end
   end
 
   def on_tick({:mob, unit_id}, %StatusEntry{val1: level} = instance, _context) do
-    grant_str(:mob, unit_id, level)
+    grant_str(:mob, unit_id, level, [])
     {:ok, instance}
   end
 
-  defp grant_str(unit_type, unit_id, level) do
+  @doc "Grants the STR bonus once the player holder paid the drain, in its session."
+  @impl true
+  @spec after_upkeep(Definition.target(), StatusEntry.t(), non_neg_integer()) :: :ok
+  def after_upkeep({:player, unit_id}, %StatusEntry{val1: level}, _sp_left),
+    do: grant_str(:player, unit_id, level, owner_refresh: :notify)
+
+  defp grant_str(unit_type, unit_id, level, opts) do
     unless StatusStorage.has_status?(unit_type, unit_id, :sc_chasewalk2) do
-      Interpreter.apply_status(unit_type, unit_id, :sc_chasewalk2,
-        val1: 1 <<< (level - 1),
-        duration: @str_duration,
-        caster_id: unit_id,
-        source_type: unit_type
+      Interpreter.apply_status(
+        unit_type,
+        unit_id,
+        :sc_chasewalk2,
+        [
+          val1: 1 <<< (level - 1),
+          duration: @str_duration,
+          caster_id: unit_id,
+          source_type: unit_type
+        ] ++ opts
       )
     end
 

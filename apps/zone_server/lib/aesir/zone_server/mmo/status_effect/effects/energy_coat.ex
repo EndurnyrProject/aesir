@@ -12,10 +12,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat do
   makes a full SP bar the topmost band.
 
   A charge the holder cannot pay, or one that rounds to zero SP, takes nothing
-  and ends the status, but the hit is still reduced. Each hand of a weapon
-  swing is charged on its own, the left hand on the SP the right hand's charge
-  left (the charge reaches the holder's session after the swing settles, so
-  the swing's charges so far are kept in the entry state under its `:swing`).
+  and ends the status, but the hit is still reduced. Each charge is decided on
+  the SP left by every earlier charge, even one the holder's session has not
+  debited yet: the entry's state keeps the SP its charges took (`:charged`),
+  and the holder's published SP records how much of it it already includes
+  (`coat_debits`). So each hand of a weapon swing, and each of several hits
+  landing together, is charged on what the earlier ones left.
   Cart Termination is never covered; other hits it does not cover pass through
   unchanged.
 
@@ -33,10 +35,14 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat do
     icon: :energycoat,
     opt3: :energycoat
 
-  import Aesir.ZoneServer.Mmo.StatusEffect.Helpers, only: [consume_sp: 2, put_state: 3]
+  import Aesir.ZoneServer.Mmo.StatusEffect.Helpers, only: [put_state: 3]
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
+  alias Aesir.ZoneServer.Mmo.StatusEntry
+  alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Player.PlayerSession
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @doc """
   Whether a hit of `dmg_type` is covered by the coat in `mode`.
@@ -56,7 +62,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat do
       }) do
     if (DamageShared.weapon_hit?(hit) or (dmg_type == :magic and GameMode.mode() == :renewal)) and
          Map.get(hit, :skill_id) != @cart_termination do
-      soak(target, instance, damage, stats, Map.get(hit, :swing))
+      soak(target, instance, damage, stats)
     else
       {:ok, damage, instance}
     end
@@ -64,31 +70,48 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat do
 
   def absorb_damage(_target, instance, %{damage: damage}, _context), do: {:ok, damage, instance}
 
-  @spec soak(tuple(), map(), integer(), map(), reference() | nil) ::
-          {:remove, integer()} | {:ok, integer(), map()}
-  defp soak(target, instance, damage, %{sp: sp, max_sp: max_sp}, swing) do
-    charged = charged_in_swing(instance, swing)
-    sp = sp - charged
-    per = div(div(100 * sp, max_sp) - 1, 20)
-    charge = div((10 + 5 * per) * max_sp, 1_000)
-    reduced = damage - div(damage * 6 * (1 + per), 100)
+  # The charge is claimed on the entry before the debit is sent, so a
+  # concurrent hit either sees it or loses the compare-and-swap and retries.
+  @spec soak({:player, integer()}, StatusEntry.t(), integer(), map()) ::
+          {:remove, integer()} | {:ok, integer(), StatusEntry.t()}
+  defp soak({:player, id} = target, instance, damage, %{sp: sp, max_sp: max_sp} = stats) do
+    case StatusStorage.get_status(:player, id, :sc_energycoat) do
+      %StatusEntry{generation: generation} = current ->
+        charged = Map.get(current.state, :charged, 0)
+        sp = max(0, sp - (charged - debited(stats, generation)))
+        per = div(div(100 * sp, max_sp) - 1, 20)
+        charge = div((10 + 5 * per) * max_sp, 1_000)
+        reduced = damage - div(damage * 6 * (1 + per), 100)
 
-    if charge > 0 and charge <= sp do
-      consume_sp(target, charge)
-      {:ok, reduced, record_charge(instance, swing, charged + charge)}
-    else
-      {:remove, reduced}
+        cond do
+          charge <= 0 or charge > sp ->
+            {:remove, reduced}
+
+          claim(id, current, charged + charge) ->
+            debit(id, generation, charge)
+            {:ok, reduced, instance}
+
+          true ->
+            soak(target, instance, damage, stats)
+        end
+
+      nil ->
+        {:ok, damage, instance}
     end
   end
 
-  defp charged_in_swing(%{state: %{swing_charge: {swing, charged}}}, swing)
-       when is_reference(swing),
-       do: charged
+  defp debited(%{coat_debits: {generation, total}}, generation), do: total
+  defp debited(_stats, _generation), do: 0
 
-  defp charged_in_swing(_instance, _swing), do: 0
+  defp claim(id, current, charged) do
+    updated = put_state(current, :charged, charged)
+    StatusStorage.replace_status_if_current(:player, id, :sc_energycoat, current, updated)
+  end
 
-  defp record_charge(instance, nil, _charged), do: instance
-
-  defp record_charge(instance, swing, charged),
-    do: put_state(instance, :swing_charge, {swing, charged})
+  defp debit(id, generation, charge) do
+    case UnitRegistry.get_unit(:player, id) do
+      {:ok, {_module, _state, pid}} -> PlayerSession.debit_energy_coat(pid, generation, charge)
+      {:error, :not_found} -> :ok
+    end
+  end
 end

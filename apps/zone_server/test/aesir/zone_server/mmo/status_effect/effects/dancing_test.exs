@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DancingTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Dancing
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Upkeep
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -21,12 +22,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DancingTest do
   setup :set_mimic_private
   setup :verify_on_exit!
 
-  test "upkeep pays on every fifth tick and ends when payment fails" do
+  test "upkeep charges the holder's session on every fifth tick" do
     player = player(17)
     :ok = UnitRegistry.register_player(player, self())
     test_pid = self()
 
-    stub(PlayerSession, :try_consume_sp, fn _pid, 1 ->
+    stub(PlayerSession, :pay_status_upkeep, fn _pid, :sc_dancing, _generation, 1 ->
       send(test_pid, :paid)
       :ok
     end)
@@ -54,11 +55,15 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DancingTest do
     assert {:ok, twice} = Dancing.on_tick({:player, 17}, updated, %{})
     assert_received :paid
     assert twice.state.ticks == 10
+  end
 
-    stub(PlayerSession, :try_consume_sp, fn _pid, 1 -> {:error, :insufficient_sp} end)
+  test "an upkeep the player cannot pay ends the performance and keeps its SP" do
+    :ok = UnitRegistry.register_player(player(17), self())
+    :ok = StatusStorage.apply_status(:player, 17, :sc_dancing, state: %{upkeep: 1, ticks: 0})
+    %{generation: generation} = StatusStorage.get_status(:player, 17, :sc_dancing)
 
-    assert :remove =
-             Dancing.on_tick({:player, 17}, %{twice | state: %{upkeep: 1, ticks: 10}}, %{})
+    assert :unpaid = Upkeep.settle(17, :sc_dancing, generation, 3, 2)
+    refute StatusStorage.has_status?(:player, 17, :sc_dancing)
   end
 
   test "a single hit above a quarter of maximum HP ends the performance" do
@@ -163,16 +168,19 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DancingTest do
   end
 
   test "a player whose upkeep leaves no SP stops performing" do
-    player = put_in(player(17).stats.current_state.sp, 0)
-    :ok = UnitRegistry.register_player(player, self())
-    stub(PlayerSession, :try_consume_sp, fn _pid, 1 -> :ok end)
+    :ok = UnitRegistry.register_player(player(17), self())
+    :ok = StatusStorage.apply_status(:player, 17, :sc_dancing, state: %{upkeep: 1, ticks: 0})
+    %{generation: generation} = StatusStorage.get_status(:player, 17, :sc_dancing)
 
-    entry = %StatusEntry{type: :sc_dancing, state: %{upkeep: 1, ticks: 0}}
-    assert :remove = Dancing.on_tick({:player, 17}, entry, %{})
+    assert {:paid, 1} = Upkeep.settle(17, :sc_dancing, generation, 1, 2)
+    assert StatusStorage.has_status?(:player, 17, :sc_dancing)
+
+    assert {:paid, 0} = Upkeep.settle(17, :sc_dancing, generation, 1, 1)
+    refute StatusStorage.has_status?(:player, 17, :sc_dancing)
   end
 
   test "a monster pays no upkeep and stops on the upkeep beat only without SP" do
-    reject(&PlayerSession.try_consume_sp/2)
+    reject(&PlayerSession.pay_status_upkeep/4)
     entry = %StatusEntry{type: :sc_dancing, state: %{upkeep: 3, ticks: 0}}
 
     :ok = UnitRegistry.register_unit(:mob, 42, MobState, mob(42, 0), self())
@@ -187,7 +195,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DancingTest do
   test "configured upkeep pays four SP on the tenth tick" do
     :ok = UnitRegistry.register_player(player(17), self())
 
-    expect(PlayerSession, :try_consume_sp, fn _pid, amount ->
+    expect(PlayerSession, :pay_status_upkeep, fn _pid, :sc_dancing, _generation, amount ->
       assert amount == 4
       :ok
     end)
@@ -208,7 +216,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DancingTest do
     :ok = UnitRegistry.register_player(dancer, self())
     :ok = StatusStorage.apply_status(:player, 17, :sc_longing, val1: 1)
 
-    expect(PlayerSession, :try_consume_sp, fn _pid, amount ->
+    expect(PlayerSession, :pay_status_upkeep, fn _pid, :sc_dancing, _generation, amount ->
       assert amount == 12
       :ok
     end)

@@ -17,10 +17,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.HidingLateTickTest do
     @impl true
     def init(count), do: {:ok, count}
     @impl true
+    def handle_cast({:unit, {:status_upkeep, :sc_hiding, _generation, 1}}, count),
+      do: {:noreply, count + 1}
+
     def handle_cast(_message, count), do: {:noreply, count}
-    @impl true
-    def handle_call({:unit, {:try_consume_sp, 1}}, _from, count),
-      do: {:reply, :ok, count + 1}
   end
 
   setup :setup_ets_tables

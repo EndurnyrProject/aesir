@@ -369,6 +369,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
       max_sp: stats.derived_stats.max_sp,
       hp: stats.current_state.hp,
       sp: stats.current_state.sp,
+      coat_debits: stats.current_state.coat_debits,
       # Level - use base_level from progression
       level: stats.progression.base_level,
       base_level: stats.progression.base_level,

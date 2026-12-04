@@ -145,7 +145,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
 
     # Full SP is the top band: a 30% soak charging 3 SP. Three divisions of 19
     # arrive as one 57 total, settling to 40 for one charge, not 3 x 14 = 42.
-    expect(PlayerSession, :consume_sp, fn ^target_pid, 3 -> :ok end)
+    expect(PlayerSession, :debit_energy_coat, fn ^target_pid, _generation, 3 -> :ok end)
 
     assert {40, %{pre_delivery_prepared?: true}} =
              DamageApplication.prepare_unit_damage(

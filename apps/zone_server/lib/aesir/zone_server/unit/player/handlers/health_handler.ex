@@ -37,6 +37,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Berserk
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Upkeep
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb
   alias Aesir.ZoneServer.Network.MessageRouter
@@ -609,6 +610,32 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   def consume_sp(_amount, state), do: {:noreply, state}
 
   @doc """
+  Debits an Energy Coat charge, clamping SP at zero, and records it with the
+  SP in one commit (`coat_debits`): the running total of the coat
+  `generation`'s debits. A debit from an older generation than the one
+  recorded leaves the record alone.
+  """
+  @spec debit_energy_coat(pos_integer(), pos_integer(), SessionState.t()) ::
+          {:noreply, SessionState.t()}
+  def debit_energy_coat(generation, amount, state) do
+    state =
+      update_in(
+        state.game_state.stats.current_state.coat_debits,
+        &record_coat_debit(&1, generation, amount)
+      )
+
+    {:noreply, put_sp(state, max(0, current_sp(state) - amount))}
+  end
+
+  defp record_coat_debit({generation, total}, generation, amount),
+    do: {generation, total + amount}
+
+  defp record_coat_debit({newer, _total} = debits, generation, _amount) when newer > generation,
+    do: debits
+
+  defp record_coat_debit(_older_or_none, generation, amount), do: {generation, amount}
+
+  @doc """
   Attempts to deduct SP without allowing the value to underflow.
 
   Unlike `consume_sp/2`, this synchronous operation leaves state unchanged when
@@ -627,6 +654,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   end
 
   def try_consume_sp(_amount, state), do: {:reply, {:error, :insufficient_sp}, state}
+
+  @doc """
+  Settles a ticking status's SP upkeep (`StatusEffect.Upkeep.settle/5`) and
+  commits the SP a paid charge leaves.
+  """
+  @spec pay_status_upkeep(atom(), pos_integer(), pos_integer(), SessionState.t()) ::
+          {:noreply, SessionState.t()}
+  def pay_status_upkeep(status_id, generation, cost, state) do
+    player_id = state.game_state.character_id
+
+    case Upkeep.settle(player_id, status_id, generation, cost, current_sp(state)) do
+      {:paid, sp_left} -> {:noreply, put_sp(state, sp_left)}
+      _unpaid_or_stale -> {:noreply, state}
+    end
+  end
 
   @doc """
   Attempts to deduct an HP and SP upkeep together, all or nothing.

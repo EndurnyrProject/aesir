@@ -1259,6 +1259,65 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
     end
   end
 
+  describe "debit_energy_coat/3" do
+    test "debits SP and sums the generation's debits in the same commit" do
+      {:noreply, state} = HealthHandler.debit_energy_coat(7, 3, build_state(100, :idle))
+      {:noreply, state} = HealthHandler.debit_energy_coat(7, 2, state)
+
+      assert state.game_state.stats.current_state.sp == 5
+      assert state.game_state.stats.current_state.coat_debits == {7, 5}
+    end
+
+    test "a newer generation restarts the total and an older one leaves it" do
+      {:noreply, state} = HealthHandler.debit_energy_coat(7, 3, build_state(100, :idle))
+      {:noreply, state} = HealthHandler.debit_energy_coat(9, 2, state)
+      {:noreply, state} = HealthHandler.debit_energy_coat(7, 4, state)
+
+      assert state.game_state.stats.current_state.sp == 1
+      assert state.game_state.stats.current_state.coat_debits == {9, 2}
+    end
+
+    test "clamps SP at zero" do
+      {:noreply, state} = HealthHandler.debit_energy_coat(7, 12, build_state(100, :idle))
+
+      assert state.game_state.stats.current_state.sp == 0
+      assert state.game_state.stats.current_state.coat_debits == {7, 12}
+    end
+  end
+
+  describe "pay_status_upkeep/4" do
+    setup do
+      :ok = StatusStorage.apply_status(:player, 1, :sc_hiding, val1: 1)
+      %{generation: StatusStorage.get_status(:player, 1, :sc_hiding).generation}
+    end
+
+    test "commits the SP a paid charge of the held generation leaves", %{generation: generation} do
+      assert {:noreply, %{game_state: game_state}} =
+               HealthHandler.pay_status_upkeep(:sc_hiding, generation, 3, build_state(100, :idle))
+
+      assert game_state.stats.current_state.sp == 7
+      assert StatusStorage.has_status?(:player, 1, :sc_hiding)
+    end
+
+    test "keeps SP and ends the status when the charge cannot be paid", %{generation: generation} do
+      state = build_state(100, :idle)
+
+      assert {:noreply, ^state} =
+               HealthHandler.pay_status_upkeep(:sc_hiding, generation, 11, state)
+
+      refute StatusStorage.has_status?(:player, 1, :sc_hiding)
+    end
+
+    test "charges nothing for a generation that is no longer held", %{generation: generation} do
+      state = build_state(100, :idle)
+
+      assert {:noreply, ^state} =
+               HealthHandler.pay_status_upkeep(:sc_hiding, generation + 1, 3, state)
+
+      assert StatusStorage.has_status?(:player, 1, :sc_hiding)
+    end
+  end
+
   describe "try_consume_vitals/2" do
     test "deducts HP and SP together when both are available" do
       assert {:reply, :ok, %{game_state: game_state}} =
