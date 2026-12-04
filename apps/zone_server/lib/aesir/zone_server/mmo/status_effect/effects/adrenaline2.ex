@@ -34,6 +34,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Adrenaline2 do
       :book,
       :katar
     ],
+    conflicts_with: [:sc_quagmire, :sc_decreaseagi],
     icon: :adrenaline2
 
   alias Aesir.ZoneServer.Mmo.StatusEffect.Definition

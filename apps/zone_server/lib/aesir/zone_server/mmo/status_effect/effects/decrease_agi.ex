@@ -28,7 +28,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DecreaseAgi do
       :sc_acceleration
     ],
     conflicts_with: [:sc_speedup1],
-    prevented_by: [:sc_refresh, :sc_inspiration],
     no_save: true,
     icon: :dec_agi
 

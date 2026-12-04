@@ -17,6 +17,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Poison do
     cleanse: [:sc_slowpoison, :sc_poisoningweapon],
     end_on_start: [:sc_concentrate, :sc_truesight],
     tick_interval: 1_000,
+    prevented_by: [
+      renewal: [:sc_refresh, :sc_inspiration, :sc_poison, :sc_dpoison, :sc_protection],
+      pre_renewal: [:sc_refresh, :sc_inspiration, :sc_poison, :sc_dpoison]
+    ],
     opt2: :poison
 
   import Aesir.ZoneServer.Mmo.StatusEffect.Helpers

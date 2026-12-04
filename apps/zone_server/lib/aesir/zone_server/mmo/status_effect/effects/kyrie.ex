@@ -18,7 +18,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Kyrie do
     no_clear_buff: false,
     clear_buff_flags: [:remove_on_hermode],
     properties: [:buff],
-    prevented_by: [:sc_refresh, :sc_inspiration],
     end_on_start: [renewal: [], pre_renewal: [:sc_assumptio]],
     icon: :kyrie
 

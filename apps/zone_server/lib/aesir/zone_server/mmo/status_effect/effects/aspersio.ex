@@ -22,7 +22,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Aspersio do
       :sc_ghostweapon,
       :sc_enchantarms
     ],
-    prevented_by: [:sc_refresh, :sc_inspiration],
     icon: :aspersio
 
   @impl true

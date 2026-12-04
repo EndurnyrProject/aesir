@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AssassinCross do
     no_save: [renewal: false, pre_renewal: true],
     properties: [:buff],
     calc_flags: [:aspd, :aspd_rate],
+    conflicts_with: [:sc_quagmire],
     end_on_start: [
       renewal: [:sc_whistle, :sc_assncross, :sc_poembragi, :sc_appleidun],
       pre_renewal: []

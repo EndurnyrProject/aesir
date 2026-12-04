@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Berserk do
     ],
     target_types: [:player],
     tick_interval: 10_000,
+    prevented_by: [:sc_saturdaynightfever, :sc__bloodylust],
     icon: :berserk,
     opt3: :berserk
 

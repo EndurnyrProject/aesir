@@ -37,7 +37,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnchantPoison do
         :sc_enchantarms
       ]
     ],
-    prevented_by: [:sc_refresh, :sc_inspiration],
     icon: :enchantpoison
 
   alias Aesir.ZoneServer.Mmo.StatusEffect.Definition

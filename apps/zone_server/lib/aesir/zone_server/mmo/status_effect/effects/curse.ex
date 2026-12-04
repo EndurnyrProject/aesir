@@ -14,7 +14,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Curse do
     no_clear_buff: false,
     properties: [:debuff],
     calc_flags: [:luk, :atk, :speed],
-    prevented_by: [:sc_refresh, :sc_inspiration, :sc_curse, :sc_protection],
+    prevented_by: [
+      renewal: [:sc_refresh, :sc_inspiration, :sc_gvg_curse, :sc_curse, :sc_protection],
+      pre_renewal: [:sc_refresh, :sc_inspiration, :sc_gvg_curse, :sc_curse]
+    ],
     opt2: :curse
 
   @impl true

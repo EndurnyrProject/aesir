@@ -19,7 +19,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Endure do
     no_save_infinite: true,
     properties: [:buff],
     calc_flags: [:mdef],
-    prevented_by: [:sc_refresh, :sc_inspiration],
     icon: :endure
 
   import Aesir.ZoneServer.Mmo.StatusEffect.Helpers

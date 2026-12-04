@@ -22,7 +22,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Angelus do
     clear_buff_flags: [:remove_on_hermode],
     properties: [:buff],
     calc_flags: [:def2, :maxhp],
-    prevented_by: [:sc_refresh, :sc_inspiration],
     icon: :angelus,
     opt2: :angelus
 

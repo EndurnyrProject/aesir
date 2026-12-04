@@ -70,6 +70,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.MarionetteTest do
       end)
 
     assert :remove = Marionette.on_tick({:player, 17}, entry, %{})
+    StatusStorage.remove_status(:player, 17, :sc_marionette)
+    StatusStorage.remove_status(:player, 18, :sc_marionette2)
     pair(link)
     {:ok, {_, player, _}} = UnitRegistry.get_unit(:player, 18)
     :ok = UnitRegistry.update_unit_state(:player, 18, put_in(player.stats.current_state.hp, 0))

@@ -3,8 +3,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DefSet do
   Timed numeric DEF replacement (SC_DEFSET).
 
   While active, both hard and soft physical defense use `val1`; ordinary
-  defense status modifiers do not alter the replacement. A second application
-  is rejected until the current one expires.
+  defense status modifiers do not alter the replacement. In renewal a second application
+  is rejected until the current one expires; pre-renewal treats it as an
+  ordinary re-application.
   """
 
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
@@ -14,7 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DefSet do
     bypass_resistance: true,
     properties: [:debuff],
     calc_flags: [:def],
-    prevented_by: [:sc_defset],
+    prevented_by: [renewal: [:sc_defset], pre_renewal: []],
     target_types: [:player],
     icon: :set_num_def
 

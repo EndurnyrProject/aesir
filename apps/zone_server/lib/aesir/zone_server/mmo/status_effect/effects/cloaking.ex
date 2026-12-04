@@ -16,7 +16,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Cloaking do
     properties: [:buff, :conceals],
     calc_flags: [:cri, :speed],
     flags: [:cloak, :no_pick_item, :stop_attacking, :remove_on_damaged, :on_touch],
-    prevented_by: [:sc_refresh, :sc_inspiration],
     icon: :cloaking,
     option: :cloak
 

@@ -44,8 +44,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Stone do
         :sc_freeze,
         :sc_stun,
         :sc_sleep,
-        :sc_burning,
-        :sc_protection
+        :sc_burning
       ]
     ],
     end_return: [:sc_stonewait, :sc_stone],

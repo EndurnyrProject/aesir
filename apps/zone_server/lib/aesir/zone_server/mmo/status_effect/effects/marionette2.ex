@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Marionette2 do
     remove_on_map_change: true,
     target_types: [:player, :homunculus],
     tick_interval: 1_000,
+    prevented_by: [:sc_marionette2],
     icon: :marionette
 
   alias Aesir.ZoneServer.Mmo.Skills.Clown.MarionetteLink

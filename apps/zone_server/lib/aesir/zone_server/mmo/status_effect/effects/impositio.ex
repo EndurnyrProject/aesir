@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Impositio do
     properties: [:buff],
     calc_flags: [:watk, :matk],
     end_on_start: [:sc_impositio],
-    prevented_by: [:sc_refresh, :sc_inspiration],
     icon: :impositio
 
   alias Aesir.Commons.GameMode

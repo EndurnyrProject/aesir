@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Benedictio do
     clear_buff_flags: [:remove_on_hermode],
     properties: [:buff],
     calc_flags: [:def_ele],
-    prevented_by: [:sc_refresh, :sc_inspiration],
     no_save: true,
     icon: :benedictio
 

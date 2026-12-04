@@ -47,6 +47,20 @@ defmodule Aesir.ZoneServer.Integration.PaladinSkillsTest do
 
   describe "Battle Chant" do
     test "plants a 33-cell field, locks the caster, blesses the party and afflicts enemies" do
+      # Only the forced tick below may strike: an automatic pass landing before the
+      # HP baselines are read would hide its damage roll and skip the forced one.
+      stop_supervised!({:integration_default, SkillUnitManager})
+
+      manager =
+        start_supervised!(%{
+          id: :gospel_manager,
+          start:
+            {SkillUnitManager, :start_link,
+             [[name: nil, schedule_tick: fn _pid, _interval -> make_ref() end]]}
+        })
+
+      Process.put({SkillUnitManager, :server}, manager)
+
       %{paladin: paladin, ally: ally} = party_pair()
       # VIT 0 so a rolled debuff cannot be resisted (status resistance scales with VIT).
       mob = target_mob(position: {150, 151}, vit: 0)
@@ -75,7 +89,6 @@ defmodule Aesir.ZoneServer.Integration.PaladinSkillsTest do
 
       ally_hp = get_player_state(ally.pid).stats.current_state.hp
       mob_hp = get_mob_state(mob.pid).hp
-      manager = ProcessTree.get({SkillUnitManager, :server})
       :ok = SkillUnitManager.update_state(manager, group_id, %{rng: fn _ -> 1 end})
       :ok = SkillUnitManager.tick(manager, SkillUnitStorage.get(group_id).next_tick_at)
 

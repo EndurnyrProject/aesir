@@ -11,6 +11,5 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.CpHelm do
     clear_buff_flags: [:remove_chemical_protect, :remove_on_hermode],
     properties: [:buff],
     end_on_start: [:sc_cp_helm],
-    prevented_by: [:sc_refresh, :sc_inspiration],
     icon: :protecthelm
 end

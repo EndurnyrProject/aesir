@@ -15,7 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.TwoHandQuicken do
     calc_flags: [:aspd, :aspd_rate, :hit, :cri],
     require_weapon: [:two_handed_sword],
     conflicts_with: [:sc_decreaseagi],
-    prevented_by: [:sc_refresh, :sc_inspiration],
     icon: :twohandquicken,
     opt3: :quicken
 

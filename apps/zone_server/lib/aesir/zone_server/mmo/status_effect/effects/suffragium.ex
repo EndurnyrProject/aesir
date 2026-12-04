@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Suffragium do
     no_clear_buff: false,
     clear_buff_flags: [:remove_on_hermode],
     properties: [:buff],
-    prevented_by: [:sc_refresh, :sc_inspiration],
     icon: :suffragium
 
   import Aesir.ZoneServer.Mmo.StatusEffect.Helpers

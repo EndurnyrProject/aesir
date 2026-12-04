@@ -13,7 +13,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Blind do
     no_clear_buff: false,
     properties: [:debuff],
     calc_flags: [:hit, :flee],
-    prevented_by: [:sc_refresh, :sc_inspiration, :sc_blind, :sc_protection],
+    prevented_by: [
+      renewal: [:sc_refresh, :sc_inspiration, :sc_fear, :sc_gvg_blind, :sc_blind, :sc_protection],
+      pre_renewal: [:sc_refresh, :sc_inspiration, :sc_fear, :sc_gvg_blind, :sc_blind]
+    ],
     opt2: :blind
 
   alias Aesir.ZoneServer.Mmo.StatusEffect.Definition

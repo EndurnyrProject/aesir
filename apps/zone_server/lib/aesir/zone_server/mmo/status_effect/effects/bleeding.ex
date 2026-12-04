@@ -13,7 +13,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Bleeding do
     clear_buff_flags: [:remove_on_hermode],
     properties: [:debuff, :damage_over_time],
     calc_flags: [:regen],
-    prevented_by: [:sc_refresh, :sc_inspiration, :sc_protection],
+    prevented_by: [
+      renewal: [:sc_refresh, :sc_inspiration, :sc_protection],
+      pre_renewal: [:sc_refresh, :sc_inspiration]
+    ],
     tick_interval: 10_000,
     no_save: true,
     icon: :blooding,

@@ -11,6 +11,5 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SlowPoison do
     clear_buff_flags: [:remove_on_hermode],
     properties: [:buff],
     calc_flags: [:regen],
-    prevented_by: [:sc_refresh, :sc_inspiration],
     icon: :slowpoison
 end

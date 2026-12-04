@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Marionette do
     remove_on_map_change: true,
     target_types: [:player],
     tick_interval: 1_000,
+    prevented_by: [:sc_marionette],
     icon: :marionette_master,
     opt3: :marionette
 

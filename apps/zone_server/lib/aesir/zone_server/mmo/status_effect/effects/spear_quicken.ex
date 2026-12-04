@@ -14,8 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SpearQuicken do
     properties: [:buff],
     calc_flags: [:aspd, :aspd_rate, :flee, :cri],
     require_weapon: [:one_handed_spear, :two_handed_spear],
-    conflicts_with: [:sc_decreaseagi],
-    prevented_by: [:sc_refresh, :sc_inspiration],
+    conflicts_with: [:sc_quagmire],
     icon: :spearquicken,
     opt3: :quicken
 
