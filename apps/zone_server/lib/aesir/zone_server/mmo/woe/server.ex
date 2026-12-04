@@ -201,19 +201,28 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Server do
     {:noreply, state}
   end
 
+  # The released castles are received together after one delay, in castle
+  # order: one timer per castle could fire in either order within a millisecond.
   def handle_info({:guild_lifecycle, {:disbanded, guild_id}}, state) do
-    CastleDb.all()
-    |> Enum.filter(&(CastleStore.owner(&1.id) == guild_id))
-    |> Enum.each(&release_castle(&1, guild_id))
+    released =
+      CastleDb.all()
+      |> Enum.filter(&release_castle(&1, guild_id))
+      |> Enum.map(& &1.id)
+
+    if released != [],
+      do:
+        Process.send_after(self(), {:castles_released, released}, Config.woe_castle_release_ms())
 
     {:noreply, state}
   end
 
-  def handle_info({:castle_released, castle_id}, state) do
-    with {:ok, castle} <- CastleDb.by_id(castle_id) do
-      announce_woe("Guild Base [#{castle.name}] has been abandoned")
-      receive_castle(castle)
-    end
+  def handle_info({:castles_released, castle_ids}, state) do
+    Enum.each(castle_ids, fn castle_id ->
+      with {:ok, castle} <- CastleDb.by_id(castle_id) do
+        announce_woe("Guild Base [#{castle.name}] has been abandoned")
+        receive_castle(castle)
+      end
+    end)
 
     {:noreply, state}
   end
@@ -390,17 +399,18 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Server do
   defp log_conquest(%Castle{name: name}, guild_id, previous_owner),
     do: Persistence.persist_conquest_activity(name, guild_id, previous_owner)
 
-  # The castle is announced abandoned and received as unowned a while later.
+  # The castle is announced abandoned and received as unowned a while later
+  # (see the disband handler). Returns whether it was released.
   defp release_castle(%Castle{id: castle_id} = castle, guild_id) do
     case CastleStore.release(castle_id, guild_id) do
       :ok ->
         Guardians.despawn_all(castle)
         Services.on_release(castle)
         Persistence.persist_release(castle_id)
-        Process.send_after(self(), {:castle_released, castle_id}, Config.woe_castle_release_ms())
+        true
 
       {:error, :not_owner} ->
-        :ok
+        false
     end
   end
 
