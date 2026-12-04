@@ -476,6 +476,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
           {stage, duration}
         )
 
+      {:ok, {:act_delay, delay}} ->
+        handle_successful_attack(
+          state,
+          target_id,
+          transitioned_state,
+          weapon_type,
+          {:act_delay, delay}
+        )
+
       :intercepted ->
         handle_intercepted_attack(state, target_id, transitioned_state)
 
@@ -678,6 +687,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   end
 
   defp maybe_open_combo(game_state, nil, _now, _amotion), do: game_state
+
+  # A proc whose target refused the skill arms its skill delay and earns nothing.
+  defp maybe_open_combo(game_state, {:act_delay, delay}, now, _amotion),
+    do: PlayerState.delay_acts_until(game_state, now + delay)
 
   # A Raging Trifecta Blow proc arms its own skill delay before the swing's
   # attack delay, then earns its window from it.

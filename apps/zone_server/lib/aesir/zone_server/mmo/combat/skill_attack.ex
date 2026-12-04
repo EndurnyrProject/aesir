@@ -410,6 +410,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
     with {:ok, _target_pid, target_state, target_type} <- TargetResolver.resolve(target_id),
          :ok <- TargetResolver.ensure_targetable(target_state, target_type),
+         :ok <- Targeting.ensure_skill_vulnerable(target_state),
          target <- target_state.__struct__.to_combatant(target_state),
          :ok <- AttackValidator.validate(attacker, target, validator_opts),
          :ok <- Targeting.validate_enemy(attacker, target),
@@ -570,6 +571,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
     with {:ok, target_pid, target_state, target_type} <- TargetResolver.resolve(target_id),
          :ok <- TargetResolver.ensure_targetable(target_state, target_type),
+         :ok <- Targeting.ensure_skill_vulnerable(target_state),
          target <- target_state.__struct__.to_combatant(target_state),
          :ok <- AttackValidator.validate(attacker, target, validator_opts),
          :ok <- authorize_target.(attacker, target),
@@ -996,6 +998,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
        ) do
     with {:ok, target_pid, target_state, target_type} <- TargetResolver.resolve(target_ref),
          :ok <- TargetResolver.ensure_targetable(target_state, target_type),
+         :ok <- Targeting.ensure_skill_vulnerable(target_state),
          target <- target_state.__struct__.to_combatant(target_state),
          :ok <- authorize_target.(attacker, target),
          :ok <- Rules.validate_target(attacker, target, %{skill_id: skill_id}),
@@ -1389,6 +1392,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
        ) do
     with {:ok, target_pid, target_state, target_type} <- TargetResolver.resolve(target_ref),
          :ok <- TargetResolver.ensure_targetable(target_state, target_type),
+         :ok <- Targeting.ensure_skill_vulnerable(target_state),
          {:ok, target} <-
            misc_target_combatant(target_state, misc_opts.owner_derived_trap?),
          target_id <- target.unit_id,

@@ -15,7 +15,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttackStatusReplacementTest do
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.EquipBreak
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
+  alias Aesir.ZoneServer.Mmo.MobManagement.MobMode
   alias Aesir.ZoneServer.Mmo.Skill.Passives
+  alias Aesir.ZoneServer.Mmo.Skills.Monk.MoTripleattack
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Autoguard
   alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -210,6 +212,21 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttackStatusReplacementTest do
     end
   end
 
+  describe "execute_attack/3 against a skill-immune target" do
+    test "Triple Attack is refused before rolling: nothing lands or shows, only its skill delay",
+         %{attacker: attacker, player_state: player_state} do
+      skill_immune_target()
+      stub_passive_replacement()
+      reject(&HitCalculations.calculate_hit_result/2)
+      reject(&MobSession.apply_damage/4)
+      reject(&Broadcast.to_in_range/5)
+      delay = MoTripleattack.delay(player_state, 5)
+
+      assert {:ok, {:act_delay, ^delay}} =
+               Combat.execute_attack(attacker, player_state, @target_id)
+    end
+  end
+
   describe "execute_attack/3 with Sacrifice" do
     setup do
       stub(Helpers, :deal_damage, fn {:player, @attacker_id}, _amount -> :ok end)
@@ -239,6 +256,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttackStatusReplacementTest do
       dodging = put_in(target_combatant().combat_stats.perfect_dodge, 1_000)
       stub(MobState, :to_combatant, fn _target_state -> dodging end)
       reject(&MobSession.apply_damage/4)
+
+      assert :ok = Combat.execute_attack(attacker, player_state, @target_id)
+
+      assert %{val2: 4} = StatusStorage.get_status(:player, @attacker_id, :sc_sacrifice)
+    end
+
+    test "a skill-immune target refuses the strike, which still spends the swing and the HP",
+         %{attacker: attacker, player_state: player_state} do
+      skill_immune_target()
+      expect(Helpers, :deal_damage, fn {:player, @attacker_id}, 900 -> :ok end)
+      reject(&MobSession.apply_damage/4)
+      reject(&Broadcast.to_in_range/5)
 
       assert :ok = Combat.execute_attack(attacker, player_state, @target_id)
 
@@ -279,6 +308,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttackStatusReplacementTest do
 
       assert :ok = Combat.execute_attack(attacker, player_state, @target_id)
     end
+  end
+
+  defp skill_immune_target do
+    mob =
+      build(:mob_state, instance_id: @target_id, map_name: "prontera", x: 150, y: 150, hp: 100)
+
+    mob = put_in(mob.calculated.mode, MobMode.mask([:skill_immune]))
+    target = target_combatant()
+
+    stub(MobState, :to_combatant, fn _target_state -> target end)
+    stub(UnitRegistry, :get_unit, fn :mob, @target_id -> {:ok, {FakeUnit, mob, self()}} end)
   end
 
   defp hold_guard(block_chance) do

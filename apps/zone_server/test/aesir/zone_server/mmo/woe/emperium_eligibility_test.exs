@@ -139,7 +139,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.EmperiumEligibilityTest do
       :renewal ->
         reject(&SkillAttack.execute_skill_attack/3)
 
-        assert {{:error, :skill_not_allowed}, ^caster_state} =
+        assert {{:ok, {:act_delay, _delay}}, ^caster_state} =
                  AutoAttack.execute_attack(
                    %{},
                    caster_state,

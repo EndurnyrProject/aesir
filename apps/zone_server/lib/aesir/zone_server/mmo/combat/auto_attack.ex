@@ -81,7 +81,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     - :ok if attack was successful
     - {:error, reason} if attack failed
   """
-  @type combo_result :: {:ok, {:combo, atom(), non_neg_integer()}}
+  @typedoc """
+  A Raging Trifecta Blow proc: the combo stage it opens and the skill delay it
+  arms, or only the delay when its target refused the skill.
+  """
+  @type combo_result ::
+          {:ok, {:combo, atom(), non_neg_integer()}} | {:ok, {:act_delay, non_neg_integer()}}
 
   @typedoc "A launched swing's hit: when it lands, its target and what landing does."
   @type landing ::
@@ -254,19 +259,30 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         )
 
       {:skill_attack, opts} ->
-        resolve_attack_replacement(player_state, attacker, target, target_id, opts)
+        case resolve_attack_replacement(
+               player_state,
+               attacker,
+               {target_state, target},
+               target_id,
+               opts
+             ) do
+          :refused -> :ok
+          result -> result
+        end
 
       {:skill_attack, opts, next_stage} ->
-        with :ok <-
-               resolve_attack_replacement(
-                 player_state,
-                 attacker,
-                 target,
-                 target_id,
-                 opts
-               ) do
-          level = Keyword.fetch!(opts, :skill_level)
-          {:ok, {:combo, next_stage, MoTripleattack.delay(player_state, level)}}
+        delay = MoTripleattack.delay(player_state, Keyword.fetch!(opts, :skill_level))
+
+        case resolve_attack_replacement(
+               player_state,
+               attacker,
+               {target_state, target},
+               target_id,
+               opts
+             ) do
+          :ok -> {:ok, {:combo, next_stage, delay}}
+          :refused -> {:ok, {:act_delay, delay}}
+          error -> error
         end
     end
   end
@@ -346,10 +362,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
   # A replacement swing rolls its one hit/flee check here, so the skill attack
   # is delivered without rolling it again. A fled one still lands what a fled
-  # attack deals; one that deals nothing shows the zero-damage swing.
-  defp resolve_attack_replacement(player_state, attacker, target, target_id, opts) do
-    with :ok <-
-           Rules.validate_target(attacker, target, %{skill_id: Keyword.fetch!(opts, :skill_id)}) do
+  # attack deals; one that deals nothing shows the zero-damage swing. A target
+  # the skill cannot hit (skill-immune, or the Emperium for a skill that cannot
+  # target it) refuses it before any roll: the swing ends as a miss that shows
+  # nothing and starts no combo, and auto attack goes on.
+  defp resolve_attack_replacement(player_state, attacker, {target_state, target}, target_id, opts) do
+    skill_id = Keyword.fetch!(opts, :skill_id)
+
+    with :ok <- Targeting.ensure_skill_vulnerable(target_state),
+         :ok <- Rules.validate_target(attacker, target, %{skill_id: skill_id}) do
       case replacement_hit_result(attacker, target, opts) do
         :hit ->
           SkillAttack.execute_skill_attack(
@@ -363,6 +384,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       end
 
       :ok
+    else
+      {:error, :skill_not_allowed} -> :refused
+      error -> error
     end
   end
 

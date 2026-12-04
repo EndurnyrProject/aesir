@@ -344,12 +344,32 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   defp bare_id({_type, id}), do: id
   defp bare_id(id), do: id
 
-  @doc "Whether a non-damaging cast is silently refused by the Emperium at cast end."
+  @doc """
+  Whether a non-damaging cast is silently refused at cast end: aimed at a
+  skill-immune monster, or at the Emperium by a skill that cannot target it.
+  A monster casting on itself is never refused.
+  """
   @spec castend_immune?(Ref.t(), term(), Definition.t()) :: boolean()
-  def castend_immune?(caster, target, %Definition{} = definition),
-    do:
-      Definition.cast_type(definition) == :no_damage and
-        emperium_refuses?(caster, target, definition)
+  def castend_immune?(caster, target, %Definition{} = definition) do
+    with :no_damage <- Definition.cast_type(definition),
+         {:ok, %MobState{instance_id: id} = mob} <- mob_target(target),
+         true <- caster != {:mob, id} do
+      MobState.mode?(mob, :skill_immune) or emperium_refuses?(mob, definition)
+    else
+      _not_refused -> false
+    end
+  end
+
+  @doc """
+  Refuses a skill hit on a skill-immune monster, checked once as the hit starts.
+  Every other target is vulnerable.
+  """
+  @spec ensure_skill_vulnerable(struct()) :: :ok | {:error, :skill_not_allowed}
+  def ensure_skill_vulnerable(%MobState{} = mob) do
+    if MobState.mode?(mob, :skill_immune), do: {:error, :skill_not_allowed}, else: :ok
+  end
+
+  def ensure_skill_vulnerable(_target), do: :ok
 
   @doc """
   How a player's damaging cast at a monster ends before the skill strikes.
@@ -373,23 +393,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
     with :ok <- validate_counted_enemy(caster, mob), do: {:error, :skill_not_allowed}
   end
 
-  defp damage_target_refusal(_caster, %MobState{} = mob, _definition) do
-    if MobState.mode?(mob, :skill_immune), do: {:error, :skill_not_allowed}, else: :ok
-  end
+  defp damage_target_refusal(_caster, %MobState{} = mob, _definition),
+    do: ensure_skill_vulnerable(mob)
 
-  defp emperium_refuses?(caster, target, definition) do
-    case emperium_target(target) do
-      {:ok, %MobState{instance_id: id}} -> caster != {:mob, id} and not definition.target_emperium
-      :error -> false
-    end
-  end
+  defp emperium_refuses?(%MobState{mob_id: @emperium}, definition),
+    do: not definition.target_emperium
 
-  defp emperium_target(target) do
-    case mob_target(target) do
-      {:ok, %MobState{mob_id: @emperium}} = found -> found
-      _other -> :error
-    end
-  end
+  defp emperium_refuses?(_mob, _definition), do: false
 
   defp mob_target({:unit, target_id}) do
     case TargetResolver.resolve(target_id) do
