@@ -1206,6 +1206,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
       state = build_state(100, :idle)
       assert {:noreply, ^state} = HealthHandler.zap_hp(100, state)
     end
+
+    test "ends Berserk once it leaves 100 HP or less" do
+      :ok = StatusStorage.apply_status(:player, 1, :sc_berserk)
+
+      on_exit(fn ->
+        StatusStorage.remove_status(:player, 1, :sc_berserk)
+        StatusStorage.remove_status(:player, 1, :sc_regeneration)
+      end)
+
+      assert {:noreply, _state} = HealthHandler.zap_hp(49, build_state(150, :idle))
+      assert StatusStorage.has_status?(:player, 1, :sc_berserk)
+
+      assert {:noreply, _state} = HealthHandler.zap_hp(50, build_state(150, :idle))
+      refute StatusStorage.has_status?(:player, 1, :sc_berserk)
+    end
   end
 
   describe "restore_sp/2" do

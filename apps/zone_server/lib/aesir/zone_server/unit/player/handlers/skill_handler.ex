@@ -2651,6 +2651,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   defp failure_reason(:insufficient_sp), do: :SKILL_CAST_FAILURE_REASON_INSUFFICIENT_SP
   defp failure_reason(:insufficient_zeny), do: :SKILL_CAST_FAILURE_REASON_INSUFFICIENT_ZENY
   defp failure_reason(:no_ammo), do: :SKILL_CAST_FAILURE_REASON_NO_AMMO
+  defp failure_reason(:need_more_bullet), do: :SKILL_CAST_FAILURE_REASON_NEED_MORE_BULLET
   defp failure_reason(:overweight), do: :SKILL_CAST_FAILURE_REASON_OVERWEIGHT
 
   defp failure_reason(reason) when reason in [:on_cooldown, :skill_interval],

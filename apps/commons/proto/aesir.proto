@@ -2951,6 +2951,8 @@ enum SkillCastFailureReason {
   SKILL_CAST_FAILURE_REASON_STUFF_INSUFFICIENT = 21;
   // Coin or spirit-ball shortfall for Gunslinger-classed casters.
   SKILL_CAST_FAILURE_REASON_COINS = 22;
+  // The equipped bullet, grenade or shell stack is shorter than the skill needs.
+  SKILL_CAST_FAILURE_REASON_NEED_MORE_BULLET = 23;
 }
 
 // Server -> client, caster-only feedback when an attempted skill cast is rejected.

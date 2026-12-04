@@ -34,6 +34,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skills.Rogue.PlagiarismCopyable
   alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Berserk
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -791,14 +792,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
   @doc """
   Takes `amount` HP without source, reaction or kill: applied only while the
-  player is alive and `amount` is below current HP.
+  player is alive and `amount` is below current HP. Leaving 100 HP or less
+  ends Berserk.
   """
   @spec zap_hp(integer(), SessionState.t()) :: {:noreply, SessionState.t()}
   def zap_hp(_amount, %{game_state: %{action_state: :dead}} = state), do: {:noreply, state}
 
   def zap_hp(amount, state) when is_integer(amount) and amount > 0 do
     hp = current_hp(state)
-    if amount < hp, do: {:noreply, put_hp(state, hp - amount)}, else: {:noreply, state}
+
+    if amount < hp do
+      state = put_hp(state, hp - amount)
+      Berserk.end_on_hp_loss(:player, state.game_state.character_id, hp, hp - amount)
+      {:noreply, state}
+    else
+      {:noreply, state}
+    end
   end
 
   def zap_hp(_amount, state), do: {:noreply, state}

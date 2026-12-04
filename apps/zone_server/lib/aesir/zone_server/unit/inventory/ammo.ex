@@ -46,21 +46,32 @@ defmodule Aesir.ZoneServer.Unit.Inventory.Ammo do
   @doc """
   Checks a skill's cast-end ammunition requirement.
 
-  The ammo slot must hold an item whose subtype is one of `allowed` and whose
-  stack holds at least `needed` units. A missing slot, an unknown item and a
-  foreign subtype refuse with `{:error, :no_ammo}`, the reference's no-ammo
-  failure; a short stack refuses with the same reason, though the reference
-  names its own message for a short bullet, grenade, shell or kunai stack,
-  which the wire protocol does not distinguish yet.
+  The ammo slot must hold an item whose stack holds at least `needed` units and
+  whose subtype is one of `allowed`, checked in that order. A missing slot, an
+  unknown item and a foreign subtype refuse with `{:error, :no_ammo}`. A short
+  stack refuses with `{:error, :need_more_bullet}` when `allowed` includes
+  bullets, grenades or shells, whatever the equipped subtype, and with
+  `{:error, :no_ammo}` otherwise.
   """
-  @spec check(Inventory.t(), [atom()], pos_integer()) :: :ok | {:error, :no_ammo}
+  @spec check(Inventory.t(), [atom()], pos_integer()) ::
+          :ok | {:error, :no_ammo | :need_more_bullet}
   def check(inventory, allowed, needed) when is_map(inventory) do
     with {:ok, row, definition} <- equipped_ammo(inventory),
-         true <- row.amount >= needed and definition.subtype in allowed do
+         :ok <- check_amount(row.amount, allowed, needed),
+         true <- definition.subtype in allowed do
       :ok
     else
+      {:error, :need_more_bullet} = refused -> refused
       _refused -> {:error, :no_ammo}
     end
+  end
+
+  defp check_amount(amount, _allowed, needed) when amount >= needed, do: :ok
+
+  defp check_amount(_amount, allowed, _needed) do
+    if Enum.any?(allowed, &(&1 in [:bullet, :grenade, :shell])),
+      do: {:error, :need_more_bullet},
+      else: {:error, :no_ammo}
   end
 
   @doc """

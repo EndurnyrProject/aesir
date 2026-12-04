@@ -63,6 +63,21 @@ defmodule Aesir.ZoneServer.Unit.Inventory.AmmoTest do
       assert {:error, :no_ammo} = Ammo.check(%{1 => item(1750, 4, @ammo_bit)}, [:arrow], 5)
     end
 
+    test "names the bullet shortfall when the skill takes bullets, grenades or shells" do
+      assert {:error, :need_more_bullet} =
+               Ammo.check(%{1 => item(13_200, 4, @ammo_bit)}, [:bullet], 5)
+
+      assert {:error, :need_more_bullet} =
+               Ammo.check(%{1 => item(13_203, 1, @ammo_bit)}, [:grenade], 2)
+    end
+
+    test "checks the stack size before the subtype" do
+      assert {:error, :need_more_bullet} =
+               Ammo.check(%{1 => item(1750, 4, @ammo_bit)}, [:bullet], 5)
+
+      assert {:error, :no_ammo} = Ammo.check(%{1 => item(1750, 30, @ammo_bit)}, [:bullet], 5)
+    end
+
     test "refuses an empty ammo slot" do
       assert {:error, :no_ammo} = Ammo.check(%{}, [:arrow], 1)
       assert {:error, :no_ammo} = Ammo.check(%{1 => item(1750, 30, 0)}, [:arrow], 1)

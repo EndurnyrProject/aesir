@@ -65,7 +65,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDesperadoTest do
     test "fewer than ten bullets refuse the cast end with nothing spent" do
       caster = caster(9)
 
-      assert {:error, :no_ammo} =
+      assert {:error, :need_more_bullet} =
                Caster.Player.castend_cost(caster, GsDesperado, :self, GsDesperado.definition(), 1)
     end
 
