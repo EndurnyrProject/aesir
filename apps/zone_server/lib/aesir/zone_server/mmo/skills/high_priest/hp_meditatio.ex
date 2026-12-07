@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpMeditatio do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 363,
     name: :hp_meditatio,
+    hit: :normal,
     display_name: "Meditatio",
     max_level: 10,
     target_type: :passive,

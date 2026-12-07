@@ -6,7 +6,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFlasher do
   Pre-renewal: blinds for 30 s, costs one trap. Both last 150 s down to 30 s by
   level.
 
-  The blindness starts 1 s after the trap fires.
+  The blindness starts 1 s after the trap fires. The flash shows on its target
+  as a zero-damage splash hit.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     id: 120,
@@ -29,8 +30,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFlasher do
     damage_kind: :misc
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
+  alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
+  alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skills.Hunter.Trap
@@ -71,11 +75,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFlasher do
     with true <- Trap.armed?(group),
          {:ok, caster} <- Trap.resolve_caster(group),
          false <- plant_boss?(target) do
+      show_flash(group, target)
       OnHitEffects.direct(caster, target, BattleFlags.type_bit(:misc), group.skill_id)
       blind(group, type, id)
       {:ok, Trap.spring(group, now)}
     else
       _inert -> {:ok, group}
+    end
+  end
+
+  defp show_flash(%Group{} = group, {type, id}) do
+    with {:ok, target} <- Combat.resolve_combatant(type, id) do
+      packet =
+        PacketFactory.build_splash_damage_packet(
+          group.caster_id,
+          id,
+          group.skill_id,
+          group.level,
+          0
+        )
+
+      DamageApplication.broadcast_nearby(target, packet)
     end
   end
 

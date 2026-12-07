@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgGangster do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 223,
     name: :rg_gangster,
+    hit: :normal,
     display_name: "Slyness",
     max_level: 1,
     target_type: :passive,

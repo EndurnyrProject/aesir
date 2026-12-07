@@ -55,6 +55,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   alias Aesir.ZoneServer.Mmo.Combat.MiscDamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
+  alias Aesir.ZoneServer.Mmo.Combat.SkillHitDisplay
   alias Aesir.ZoneServer.Mmo.Combat.SkillLanding
   alias Aesir.ZoneServer.Mmo.Combat.SkillRange
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
@@ -243,6 +244,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     - `:delivery` - how the hit reached the target (`t:Targeting.delivery/0`,
       default `:direct`); a recipient refused by
       `Targeting.validate_delivery/4` is neither calculated nor struck
+    - `:display_type`, `:level_display`, `:splash_recipient` and
+      `:display_skill_id` - display overrides (see `SkillHitDisplay`)
 
   A hit the caster's own Gravitation Field suppresses
   (`StatusInterpreter.can_deal_skill_damage?/4`) is not calculated either: it
@@ -605,6 +608,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         fled: Keyword.get(opts, :fled, false),
         target_state: target_state,
         delivery: Keyword.get(opts, :delivery, :direct),
+        display: display_overrides(opts),
         dmg_type: Keyword.get(opts, :dmg_type, :physical),
         notify_on_survive: Keyword.get(opts, :notify_on_survive),
         notify_on_block: Keyword.get(opts, :notify_on_block, false),
@@ -696,8 +700,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       at least 1) (default `false`)
     - `:delivery` - how the splash reached each target (default `:direct`, see
       `execute_skill_attack/3`)
-    - `:display_type` - how each hit's damage packet shows, `:single` (default)
-      or `:multi_hit`
+    - `:display_type`, `:level_display`, `:splash_recipient` and
+      `:display_skill_id` - display overrides (see `SkillHitDisplay`)
     - `:notify_on_survive` - a `{pid, module, payload}` notice, sent for each
       target as `execute_skill_attack/3` documents with `{payload, target_ref}`
       as its payload
@@ -757,6 +761,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
             hit_rate_bonus_flat: Keyword.get(opts, :hit_rate_bonus_flat, 0),
             hit_divisions: Keyword.get(opts, :hit_divisions, 1),
             delivery: Keyword.get(opts, :delivery, :unit),
+            display: display_overrides(opts),
             notify_on_survive: Keyword.get(opts, :notify_on_survive)
           },
           &Targeting.validate_field_target(group, &1, &2)
@@ -805,7 +810,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       hit_divisions: Keyword.get(opts, :hit_divisions, 1),
       splash_center: center,
       delivery: Keyword.get(opts, :delivery, :direct),
-      display_type: Keyword.get(opts, :display_type, :single),
+      display: display_overrides(opts),
       notify_on_survive: Keyword.get(opts, :notify_on_survive)
     }
 
@@ -853,6 +858,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     - `:delivery` - `:direct` (default), `:splash` or `:area`: how the line
       reached each target, as the same-named `t:Targeting.delivery/0` whose
       primary is the line's own target
+    - `:display_type`, `:level_display`, `:splash_recipient` and
+      `:display_skill_id` - display overrides (see `SkillHitDisplay`)
     - `:notify_on_survive` - a per-target survival notice, as
       `execute_splash_attack/4` documents
     - `:base_distance`, `:origin`, `:native_enabled`, `:native_target_types`, and
@@ -885,6 +892,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
           hit_rate_bonus_flat: Keyword.get(opts, :hit_rate_bonus_flat, 0),
           hit_divisions: Keyword.get(opts, :hit_divisions, 1),
           delivery: line_delivery(Keyword.get(opts, :delivery, :direct), primary),
+          display: display_overrides(opts),
           notify_on_survive: Keyword.get(opts, :notify_on_survive)
         })
 
@@ -898,6 +906,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
   defp line_delivery(:direct, _primary), do: :direct
   defp line_delivery(kind, primary) when kind in [:splash, :area], do: {kind, primary}
+
+  defp display_overrides(opts), do: SkillHitDisplay.overrides(opts)
 
   # Resolves the shield damage base for a `damage_base: :shield` skill: the worn
   # shield contributes `4×refine + weight/10` on top of the caster's stat batk,
@@ -1045,7 +1055,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         ignore_flee: ignore_flee?,
         target_state: target_state,
         delivery: Map.get(result_opts, :delivery, :direct),
-        display_type: Map.get(result_opts, :display_type, :single),
+        display: Map.get(result_opts, :display, []),
         notify_on_survive: target_notice(Map.get(result_opts, :notify_on_survive), target_ref)
       }
 
@@ -1143,6 +1153,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       A siege refusal of a target ineligible at cast end stays an error
     - `:delivery` - how the hit reached the target (default `:direct`, see
       `execute_skill_attack/3`)
+    - `:display_type`, `:level_display`, `:splash_recipient` and
+      `:display_skill_id` - display overrides (see `SkillHitDisplay`)
     - `:same_map` - refuse the hit with `{:error, :different_map}` when the
       target snapshot it would strike, or the target's placement, is not on the
       caster's map, and with `{:error, :target_not_found}` when the target is no
@@ -1225,6 +1237,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
              bypass_reductions?: Keyword.get(opts, :bypass_reductions, false),
              knockback_options: knockback_options(opts),
              delivery: Keyword.get(opts, :delivery, :direct),
+             display: display_overrides(opts),
              fix_damage?: Keyword.get(opts, :fix_damage, false),
              max_damage: Keyword.get(opts, :max_damage),
              notify_on_survive: Keyword.get(opts, :notify_on_survive)
@@ -1268,6 +1281,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     - `:delivery` - how the splash reached each target (default `:direct`, see
       `execute_skill_attack/3`); the split divisor counts every selected target,
       refused or not
+    - `:display_type`, `:level_display`, `:splash_recipient` and
+      `:display_skill_id` - display overrides (see `SkillHitDisplay`)
     - `:base_distance`, `:origin`, `:native_enabled`, `:native_target_types`, and
       `:native_requires_survival` - combined knockback options documented by
       `execute_skill_attack/3`
@@ -1308,6 +1323,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
                owner_derived_trap?: target_skill_units?,
                knockback_options: knockback_options(opts),
                delivery: Keyword.get(opts, :delivery, :direct),
+               display: display_overrides(opts),
                damage_source: Keyword.get(opts, :damage_source)
              }
            ) do
@@ -1371,7 +1387,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
             authorize_target: authorize_target,
             owner_derived_trap?: false,
             knockback_options: knockback_options(opts),
-            delivery: Keyword.get(opts, :delivery, :unit)
+            delivery: Keyword.get(opts, :delivery, :unit),
+            display: display_overrides(opts)
           }
         )
       end)
@@ -1505,15 +1522,33 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
           source
         )
 
-      packet =
-        PacketFactory.build_splash_damage_packet(
-          attacker.unit_id,
-          target_id,
+      shown_divisions = DamageShared.display_divisions(attacker, hit_info, damage, divisions)
+
+      display =
+        SkillHitDisplay.resolve(
           skill_id,
-          skill_level,
-          damage,
-          div: DamageShared.display_divisions(attacker, hit_info, damage, divisions)
+          target,
+          misc_opts.delivery,
+          shown_divisions,
+          Map.get(misc_opts, :display, [])
         )
+
+      packet =
+        if display[:type] == :attack,
+          do:
+            PacketFactory.build_attack_packet(attacker, target, %{
+              damage: damage,
+              is_critical: false
+            }),
+          else:
+            PacketFactory.build_splash_damage_packet(
+              attacker.unit_id,
+              target_id,
+              skill_id,
+              skill_level,
+              damage,
+              [div: shown_divisions] ++ display
+            )
 
       DamageApplication.broadcast_nearby(target, packet)
 
@@ -1658,11 +1693,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
     case {hit_result, fled_damage(hit_result, attacker, target, skill, calc_opts, hit_opts)} do
       {:miss, :none} ->
-        DamageApplication.broadcast_nearby(
-          target,
-          PacketFactory.build_miss_packet(attacker, target)
-        )
-
+        {0, divisions} = DamageShared.normalize_damage_divisions(0, hit_divisions)
+        broadcast_skill_miss(attacker, target, skill, divisions, {:direct, []})
         {:ok, :miss}
 
       {:perfect_dodge, _fled} ->
@@ -1834,6 +1866,34 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     )
   end
 
+  # A missed skill hit shows as a zero-damage skill hit of one division for a
+  # player, or as a missed normal attack for a skill shown as one.
+  defp broadcast_skill_miss(
+         attacker,
+         target,
+         {skill_id, skill_level},
+         divisions,
+         {delivery, overrides}
+       ) do
+    shown_divisions = DamageShared.display_divisions(attacker, %{}, 0, divisions)
+    display = SkillHitDisplay.resolve(skill_id, target, delivery, shown_divisions, overrides)
+
+    packet =
+      if display[:type] == :attack,
+        do: PacketFactory.build_miss_packet(attacker, target),
+        else:
+          PacketFactory.build_skill_damage_packet(
+            attacker,
+            target,
+            skill_id,
+            skill_level,
+            %{damage: 0, is_critical: false},
+            [div: shown_divisions, missed: true] ++ display
+          )
+
+    DamageApplication.broadcast_nearby(target, packet)
+  end
+
   defp missed_hit(%{hit_divisions: hit_divisions}) do
     {0, divisions} = DamageShared.normalize_damage_divisions(0, hit_divisions)
     %{hit?: false, damage: 0, taken: 0, divisions: divisions, class: :miss}
@@ -1867,14 +1927,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         )
 
       {:miss, :none} ->
+        missed = missed_hit(hit_opts)
+
         unless Map.get(hit_opts, :fled, false) do
-          DamageApplication.broadcast_nearby(
+          broadcast_skill_miss(
+            attacker,
             target,
-            PacketFactory.build_miss_packet(attacker, target)
+            skill,
+            missed.divisions,
+            {Map.get(hit_opts, :delivery, :direct), Map.get(hit_opts, :display, [])}
           )
         end
 
-        {missed_hit(hit_opts), missed_coma(attacker, target_context, skill_id, hit_opts)}
+        {missed, missed_coma(attacker, target_context, skill_id, hit_opts)}
 
       {:perfect_dodge, _fled} ->
         DamageApplication.broadcast_nearby(
@@ -2020,7 +2085,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
               coma?: nil,
               target_state: Map.get(hit_opts, :target_state),
               delivery: Map.get(hit_opts, :delivery, :direct),
-              display_type: Map.get(hit_opts, :display_type, :single),
+              display: Map.get(hit_opts, :display, []),
               dmg_type: Map.get(hit_opts, :dmg_type, :physical),
               notify_on_survive: Map.get(hit_opts, :notify_on_survive),
               notify_on_block: Map.get(hit_opts, :notify_on_block, false),
@@ -2108,9 +2173,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       )
 
     if fled_misc_miss?(damage_result, damage, hit_info) do
-      DamageApplication.broadcast_nearby(
+      broadcast_skill_miss(
+        attacker,
         target,
-        PacketFactory.build_miss_packet(attacker, target)
+        {skill_id, skill_level},
+        divisions,
+        {hit_metadata.delivery, Map.get(hit_metadata, :display, [])}
       )
 
       %{hit?: false, damage: 0, taken: 0, divisions: divisions, class: :miss}
@@ -2144,16 +2212,30 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
          {attack_flag, divisions, immediate?, source},
          hit_metadata
        ) do
-    packet =
-      PacketFactory.build_skill_damage_packet(
-        attacker,
-        target,
+    shown_divisions = DamageShared.display_divisions(attacker, hit_info, damage, divisions)
+
+    display =
+      SkillHitDisplay.resolve(
         skill_id,
-        skill_level,
-        %{damage_result | damage: damage},
-        div: DamageShared.display_divisions(attacker, hit_info, damage, divisions),
-        type: Map.get(hit_metadata, :display_type, :single)
+        target,
+        hit_metadata.delivery,
+        shown_divisions,
+        Map.get(hit_metadata, :display, [])
       )
+
+    packet =
+      if display[:type] == :attack,
+        do:
+          PacketFactory.build_attack_packet(attacker, target, %{damage_result | damage: damage}),
+        else:
+          PacketFactory.build_skill_damage_packet(
+            attacker,
+            target,
+            skill_id,
+            skill_level,
+            %{damage_result | damage: damage},
+            [div: shown_divisions] ++ display
+          )
 
     DamageApplication.broadcast_nearby(target, packet)
 

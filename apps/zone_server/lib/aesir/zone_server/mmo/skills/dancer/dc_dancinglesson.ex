@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcDancinglesson do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 323,
     name: :dc_dancinglesson,
+    hit: :normal,
     display_name: "Dancing Lesson",
     max_level: 10,
     target_type: :passive,

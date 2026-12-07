@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifChange do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 8_004,
     name: :hlif_change,
+    hit: :normal,
     display_name: "Mental Change",
     max_level: 3,
     target_type: :self,

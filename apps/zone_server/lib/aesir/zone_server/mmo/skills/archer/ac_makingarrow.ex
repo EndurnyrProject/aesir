@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcMakingarrow do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 147,
     name: :ac_makingarrow,
+    hit: :normal,
     display_name: "Arrow Crafting",
     max_level: 1,
     target_type: :self,

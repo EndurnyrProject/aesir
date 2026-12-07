@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnFalconassault do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 381,
     name: :sn_falconassault,
+    hit: :multi_hit,
     requires: [],
     display_name: "Falcon Assault",
     max_level: 5,

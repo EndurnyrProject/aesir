@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McDiscount do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 37,
     name: :mc_discount,
+    hit: :normal,
     display_name: "Discount",
     max_level: 10,
     target_type: :passive,

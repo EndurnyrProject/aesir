@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzJupitel do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 84,
     name: :wz_jupitel,
+    hit: :multi_hit,
     requires: [],
     display_name: "Jupitel Thunder",
     max_level: 10,

@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdEmergencycall do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 10_013,
     name: :gd_emergencycall,
+    hit: :normal,
     display_name: "Urgent Call",
     max_level: 1,
     duration2: [renewal: [0], pre_renewal: [300_000]],

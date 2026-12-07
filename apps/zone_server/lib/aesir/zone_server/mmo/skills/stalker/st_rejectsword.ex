@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StRejectsword do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 390,
     name: :st_rejectsword,
+    hit: :normal,
     requires: [],
     status: :sc_rejectsword,
     display_name: "Counter Instinct",

@@ -100,7 +100,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjTatamigaeshi do
         skill_level: group.level,
         skill_ratio: skill_ratio(group.level),
         base_distance: definition().knockback,
-        skip_range: true
+        skip_range: true,
+        splash_recipient: true
       )
     end
 

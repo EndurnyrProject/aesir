@@ -1107,7 +1107,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
       assert {:ok, {:combo, :quadruple, 596}} =
                Combat.execute_attack(stats, player_state, 2001)
 
-      assert_received {:packet, %SkillDamage{skill_id: 263, div: 3, damage: 0}}
+      assert_received {:packet, %SkillDamage{skill_id: 263, div: 1, damage: 0}}
       refute_received {:packet, %DamageDealt{}}
     end
   end
@@ -1494,7 +1494,16 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
 
       # The primary swing lands on the mob; the equipment splash reaches the
       # player exactly once.
-      assert_receive {:packet, %DamageDealt{src_id: 1001, target_id: 3001, damage: 50}}
+      assert_receive {:packet,
+                      %SkillDamage{
+                        skill_id: 0,
+                        src_id: 1001,
+                        target_id: 3001,
+                        damage: 50,
+                        type: 5,
+                        level_display: :SKILL_LEVEL_DISPLAY_UNLEVELED
+                      }}
+
       assert_receive {:"$gen_cast", {:unit, {:apply_damage, 50, {:player, 1001}, _metadata}}}
       refute_received {:"$gen_cast", {:unit, {:apply_damage, _, _, _metadata}}}
     end

@@ -33,6 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoFingeroffensive do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 267,
     name: :mo_fingeroffensive,
+    hit: :multi_hit,
     cast_cancel: false,
     # Player-coupled at runtime (character_id), but accepted by the previous mob gate.
     # Kept mob-selectable with [] to preserve exact pre-migration behaviour; a mob caster

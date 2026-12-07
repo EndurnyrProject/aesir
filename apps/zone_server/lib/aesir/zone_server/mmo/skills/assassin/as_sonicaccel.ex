@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicaccel do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 1003,
     name: :as_sonicaccel,
+    hit: :normal,
     display_name: "Sonic Acceleration",
     max_level: 1,
     target_type: :passive,

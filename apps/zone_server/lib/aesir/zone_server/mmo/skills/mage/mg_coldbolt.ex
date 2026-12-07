@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgColdbolt do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 14,
     name: :mg_coldbolt,
+    hit: :multi_hit,
     requires: [],
     display_name: "Cold Bolt",
     max_level: 10,

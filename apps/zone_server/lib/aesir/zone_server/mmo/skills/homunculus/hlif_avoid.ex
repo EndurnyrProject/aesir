@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifAvoid do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 8_002,
     name: :hlif_avoid,
+    hit: :normal,
     display_name: "Urgent Escape",
     max_level: 5,
     target_type: :self,

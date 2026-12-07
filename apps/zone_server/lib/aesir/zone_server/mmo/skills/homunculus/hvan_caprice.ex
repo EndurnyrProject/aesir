@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HvanCaprice do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 8_013,
     name: :hvan_caprice,
+    hit: :normal,
     display_name: "Caprice",
     max_level: 5,
     target_type: :target_enemy,

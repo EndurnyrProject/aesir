@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlDemonbane do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 23,
     name: :al_demonbane,
+    hit: :normal,
     display_name: "Demon Bane",
     max_level: 10,
     target_type: :passive,

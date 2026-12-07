@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrTrust do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 248,
     name: :cr_trust,
+    hit: :normal,
     display_name: "Faith",
     max_level: 10,
     target_type: :passive,

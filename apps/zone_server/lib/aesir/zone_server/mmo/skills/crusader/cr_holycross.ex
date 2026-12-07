@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycross do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 253,
     name: :cr_holycross,
+    hit: :multi_hit,
     requires: [],
     display_name: "Holy Cross",
     max_level: 10,

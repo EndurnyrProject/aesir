@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiCastle do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 8005,
     name: :hami_castle,
+    hit: :normal,
     display_name: "Castling",
     max_level: 5,
     target_type: :self,

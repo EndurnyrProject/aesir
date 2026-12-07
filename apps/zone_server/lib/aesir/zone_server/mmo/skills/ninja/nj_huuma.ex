@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHuuma do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 525,
     name: :nj_huuma,
+    hit: :multi_hit,
     display_name: "Throw Huuma Shuriken",
     max_level: 5,
     requires: [],
@@ -71,7 +72,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHuuma do
           shoot_range_los: true,
           split: mode == :pre_renewal,
           delivery: {:splash, {primary.unit_type, primary.unit_id}},
-          display_type: :multi_hit
+          display_type: display_type(mode)
         )
 
       :ok
@@ -85,6 +86,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHuuma do
   end
 
   defp show_throw(:pre_renewal, _caster, _primary, _level, _definition), do: :ok
+
+  # Pre-renewal shows every recipient as a multi-hit at the cast level; renewal
+  # shows the skill's own display.
+  defp display_type(:renewal), do: nil
+  defp display_type(:pre_renewal), do: :multi_hit
 
   defp ratio(:renewal, level), do: 100 + (-150 + 250 * level)
   defp ratio(:pre_renewal, level), do: 150 + 150 * level

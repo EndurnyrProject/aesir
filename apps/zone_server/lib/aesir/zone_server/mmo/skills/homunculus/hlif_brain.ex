@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifBrain do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 8_003,
     name: :hlif_brain,
+    hit: :normal,
     display_name: "Brain Surgery",
     max_level: 5,
     target_type: :passive,

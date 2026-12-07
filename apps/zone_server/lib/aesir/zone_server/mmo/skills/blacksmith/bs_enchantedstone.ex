@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsEnchantedstone do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 96,
     name: :bs_enchantedstone,
+    hit: :normal,
     display_name: "Enchanted Stone Craft",
     max_level: 5,
     target_type: :passive,

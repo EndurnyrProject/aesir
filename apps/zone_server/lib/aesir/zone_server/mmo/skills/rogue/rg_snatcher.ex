@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgSnatcher do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 210,
     name: :rg_snatcher,
+    hit: :normal,
     display_name: "Gank",
     max_level: 10,
     target_type: :passive,

@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChChaincrush do
     id: 372,
     no_target_self: true,
     name: :ch_chaincrush,
+    hit: :multi_hit,
     display_name: "Chain Crush Combo",
     ignore_status_delay: true,
     max_level: 10,

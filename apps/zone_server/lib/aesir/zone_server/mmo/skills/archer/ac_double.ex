@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcDouble do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 46,
     name: :ac_double,
+    hit: :multi_hit,
     requires: [],
     display_name: "Double Strafe",
     max_level: 10,

@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDragonology do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 284,
     name: :sa_dragonology,
+    hit: :normal,
     display_name: "Dragonology",
     max_level: 5,
     target_type: :passive,

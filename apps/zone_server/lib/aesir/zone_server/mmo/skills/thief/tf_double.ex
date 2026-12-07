@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfDouble do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 48,
     name: :tf_double,
+    hit: :multi_hit,
     display_name: "Double Attack",
     max_level: 10,
     target_type: :passive,

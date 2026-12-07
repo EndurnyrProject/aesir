@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcEarthquake do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 653,
     name: :npc_earthquake,
+    hit: :multi_hit,
     unit_range: [5, 7, 9, 11, 13, 5, 7, 9, 11, 13],
     requires: [],
     display_name: "NPC Earthquake",
@@ -87,7 +88,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcEarthquake do
         100,
         base_damage: base_damage(attack, caster, group, enemies),
         ignore_mdef: true,
-        earthquake_flag: strikes == 1
+        earthquake_flag: strikes == 1,
+        display_type: :splash,
+        level_display: :unleveled
       )
     end
 

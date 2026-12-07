@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcOwl do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 43,
     name: :ac_owl,
+    hit: :normal,
     display_name: "Owl's Eye",
     max_level: 10,
     target_type: :passive,

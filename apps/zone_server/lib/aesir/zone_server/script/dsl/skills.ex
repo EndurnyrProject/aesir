@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Skills do
   alias Aesir.Net.SkillEffect
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
+  alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter, as: SkillInterpreter
@@ -130,12 +131,12 @@ defmodule Aesir.ZoneServer.Script.Dsl.Skills do
 
   defp skill_visual(ctx, skill_id, level) do
     case Catalog.by_id(skill_id) do
-      {:ok, definition} -> visual_packet(Definition.cast_type(definition), ctx, skill_id, level)
-      :error -> visual_packet(:no_damage, ctx, skill_id, level)
+      {:ok, definition} -> visual_packet(Definition.cast_type(definition), ctx, definition, level)
+      :error -> visual_packet(:no_damage, ctx, %{id: skill_id}, level)
     end
   end
 
-  defp visual_packet(:ground, ctx, skill_id, level) do
+  defp visual_packet(:ground, ctx, %{id: skill_id}, level) do
     %GroundSkill{
       skill_id: skill_id,
       level: level,
@@ -146,7 +147,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Skills do
     }
   end
 
-  defp visual_packet(:damage, ctx, skill_id, level) do
+  defp visual_packet(:damage, ctx, %Definition{id: skill_id, hit: hit}, level) do
     agi = PlayerStats.to_formula_map(ctx.game_state.stats).total_stats.agi
 
     %SkillDamage{
@@ -159,11 +160,11 @@ defmodule Aesir.ZoneServer.Script.Dsl.Skills do
       dst_delay: min(800, max(400, 800 - 4 * agi)),
       damage: 0,
       div: 1,
-      type: 6
+      type: PacketFactory.display_type_value(hit)
     }
   end
 
-  defp visual_packet(:no_damage, ctx, skill_id, level) do
+  defp visual_packet(:no_damage, ctx, %{id: skill_id}, level) do
     %SkillEffect{
       skill_id: skill_id,
       level: level,

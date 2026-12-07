@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrMacemastery do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 65,
     name: :pr_macemastery,
+    hit: :normal,
     display_name: "Mace Mastery",
     max_level: 10,
     target_type: :passive,

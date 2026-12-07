@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdLeadership do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 10_006,
     name: :gd_leadership,
+    hit: :normal,
     display_name: "Great Leadership",
     max_level: 5,
     target_type: :passive,

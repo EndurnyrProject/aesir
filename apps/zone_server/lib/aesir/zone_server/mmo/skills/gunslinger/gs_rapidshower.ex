@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsRapidshower do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 515,
     name: :gs_rapidshower,
+    hit: :multi_hit,
     display_name: "Rapid Shower",
     max_level: 10,
     requires: [],

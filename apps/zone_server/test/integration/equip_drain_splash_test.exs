@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Integration.EquipDrainSplashTest do
   @moduletag :capture_log
 
   alias Aesir.Net.DamageDealt
+  alias Aesir.Net.SkillDamage
   alias Aesir.ZoneServer.Mmo.Combat
 
   @map "prontera"
@@ -117,7 +118,10 @@ defmodule Aesir.ZoneServer.Integration.EquipDrainSplashTest do
       stats = with_equip_modifiers(get_player_stats(player.pid), equip_modifiers)
       assert Combat.execute_attack(stats, get_player_state(player.pid), target_id) == :ok
 
-      packets = collect_packets_of_type(DamageDealt, @packet_quiet_ms)
+      # A swing shows as a normal attack, a splashed neighbour as a skill splash.
+      packets =
+        collect_packets_of_type(DamageDealt, @packet_quiet_ms) ++
+          collect_packets_of_type(SkillDamage)
 
       case damage_for(packets, target_id) do
         [] -> {:cont, nil}

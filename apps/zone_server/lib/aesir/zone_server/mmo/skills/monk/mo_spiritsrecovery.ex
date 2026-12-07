@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoSpiritsrecovery do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 260,
     name: :mo_spiritsrecovery,
+    hit: :normal,
     display_name: "Spiritual Cadence",
     max_level: 5,
     target_type: :passive,

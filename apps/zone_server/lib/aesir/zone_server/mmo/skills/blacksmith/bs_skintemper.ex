@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsSkintemper do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 109,
     name: :bs_skintemper,
+    hit: :normal,
     display_name: "Skin Tempering",
     max_level: 5,
     target_type: :passive,

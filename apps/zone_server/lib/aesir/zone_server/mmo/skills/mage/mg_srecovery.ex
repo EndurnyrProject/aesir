@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSrecovery do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 9,
     name: :mg_srecovery,
+    hit: :normal,
     display_name: "Increase SP Recovery",
     max_level: 10,
     target_type: :passive,

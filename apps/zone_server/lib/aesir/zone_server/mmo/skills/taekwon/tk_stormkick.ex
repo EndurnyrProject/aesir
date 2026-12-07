@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkStormkick do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 413,
     name: :tk_stormkick,
+    hit: :multi_hit,
     display_name: "Tornado Kick",
     requires: [],
     max_level: 7,

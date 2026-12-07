@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiBloodlust do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 8008,
     name: :hami_bloodlust,
+    hit: :normal,
     display_name: "Blood Lust",
     max_level: 3,
     target_type: :self,

@@ -419,6 +419,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
        definition(
          id: 132,
          name: :as_right,
+         hit: :normal,
          display_name: "Righthand Mastery",
          max_level: 5,
          target_type: :passive,
@@ -428,6 +429,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
        definition(
          id: 133,
          name: :as_left,
+         hit: :normal,
          display_name: "Lefthand Mastery",
          max_level: 5,
          target_type: :passive,
@@ -437,6 +439,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
        definition(
          id: 134,
          name: :as_katar,
+         hit: :normal,
          display_name: "Katar Mastery",
          max_level: 10,
          target_type: :passive,
@@ -458,6 +461,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
        definition(
          id: 136,
          name: :as_sonicblow,
+         hit: :multi_hit,
          display_name: "Sonic Blow",
          ignore_status_delay: true,
          max_level: 10,
@@ -572,6 +576,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
        definition(
          id: 1_003,
          name: :as_sonicaccel,
+         hit: :normal,
          display_name: "Sonic Acceleration",
          max_level: 1,
          target_type: :passive,
@@ -583,6 +588,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
        definition(
          id: 1_004,
          name: :as_venomknife,
+         hit: :multi_hit,
          display_name: "Throw Venom Knife",
          max_level: 1,
          target_type: :target_enemy,

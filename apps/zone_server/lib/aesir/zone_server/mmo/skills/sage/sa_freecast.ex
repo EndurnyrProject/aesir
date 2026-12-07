@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaFreecast do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 278,
     name: :sa_freecast,
+    hit: :normal,
     display_name: "Free Cast",
     max_level: 10,
     target_type: :passive,

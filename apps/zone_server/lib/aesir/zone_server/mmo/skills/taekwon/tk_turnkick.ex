@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkTurnkick do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 417,
     name: :tk_turnkick,
+    hit: :multi_hit,
     display_name: "Roundhouse Kick",
     requires: [],
     max_level: 7,

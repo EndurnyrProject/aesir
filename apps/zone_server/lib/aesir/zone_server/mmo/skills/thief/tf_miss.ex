@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfMiss do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 49,
     name: :tf_miss,
+    hit: :normal,
     display_name: "Improve Dodge",
     max_level: 10,
     target_type: :passive,

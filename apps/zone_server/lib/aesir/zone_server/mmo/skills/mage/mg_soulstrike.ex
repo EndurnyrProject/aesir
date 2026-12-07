@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSoulstrike do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 13,
     name: :mg_soulstrike,
+    hit: :multi_hit,
     requires: [],
     display_name: "Soul Strike",
     max_level: 10,

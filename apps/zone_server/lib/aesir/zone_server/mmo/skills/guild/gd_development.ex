@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdDevelopment do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 10_014,
     name: :gd_development,
+    hit: :normal,
     display_name: "Permanent Development",
     max_level: 1,
     target_type: :passive,

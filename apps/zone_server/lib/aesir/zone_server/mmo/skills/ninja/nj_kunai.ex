@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKunai do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 524,
     name: :nj_kunai,
+    hit: :multi_hit,
     display_name: "Throw Kunai",
     max_level: 5,
     requires: [],

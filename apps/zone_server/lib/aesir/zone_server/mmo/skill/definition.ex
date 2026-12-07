@@ -214,6 +214,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   """
   @type hit_count :: integer() | [integer()]
 
+  @typedoc """
+  How the skill's damage shows by default (the skill DB `Hit`): `:normal`
+  (a row without `Hit`), `:single` or `:multi_hit`. Resolved per hit by
+  `Combat.SkillHitDisplay`.
+  """
+  @type hit :: :normal | :single | :multi_hit
+
   typedstruct do
     field :id, integer(), enforce: true
     field :name, atom(), enforce: true
@@ -225,6 +232,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :element, element(), default: :neutral
     field :knockback, non_neg_integer() | [non_neg_integer()], default: 0
     field :hit_count, hit_count(), default: 1
+    field :hit, hit(), default: :single
     field :splash_radius, non_neg_integer() | [non_neg_integer()], default: 0
     field :hit_interval, non_neg_integer(), default: 0
     field :unit_duration, [non_neg_integer()], default: []
@@ -318,6 +326,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     element: :atom,
     knockback: {:oneof, [:integer, {:list, :integer}]},
     hit_count: {:oneof, [{:integer, {:neq, 0}}, {:list, {:integer, {:neq, 0}}}]},
+    hit: {:enum, [:normal, :single, :multi_hit]},
     splash_radius: {:oneof, [:integer, {:list, :integer}]},
     hit_interval: :integer,
     unit_duration: {:list, :integer},
@@ -397,6 +406,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     :damage_kind,
     :knockback,
     :hit_count,
+    :hit,
     :splash_radius,
     :hit_interval,
     :unit_duration,

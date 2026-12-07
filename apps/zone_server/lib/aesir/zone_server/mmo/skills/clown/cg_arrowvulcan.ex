@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgArrowvulcan do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 394,
     name: :cg_arrowvulcan,
+    hit: :multi_hit,
     display_name: "Arrow Vulcan",
     ignore_status_delay: true,
     max_level: 10,

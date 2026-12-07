@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfMemorize do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 403,
     name: :pf_memorize,
+    hit: :normal,
     status: :sc_memorize,
     display_name: "Foresight",
     max_level: 1,

@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFalcon do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 127,
     name: :ht_falcon,
+    hit: :normal,
     display_name: "Falconry Mastery",
     max_level: 1,
     target_type: :passive,

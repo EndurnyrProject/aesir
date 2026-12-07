@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjIssen do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 544,
     name: :nj_issen,
+    hit: [renewal: :multi_hit, pre_renewal: :single],
     display_name: "Final Strike",
     requires: [],
     max_level: 10,

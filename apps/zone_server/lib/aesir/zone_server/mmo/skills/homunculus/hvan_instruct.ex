@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HvanInstruct do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 8_015,
     name: :hvan_instruct,
+    hit: :normal,
     display_name: "Instruction Change",
     max_level: 5,
     target_type: :passive,

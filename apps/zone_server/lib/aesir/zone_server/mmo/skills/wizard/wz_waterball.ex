@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterball do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 86,
     name: :wz_waterball,
+    hit: :multi_hit,
     requires: [],
     dummy_unit: true,
     display_name: "Water Ball",

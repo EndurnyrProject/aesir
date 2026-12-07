@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmRest do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 244,
     name: :am_rest,
+    hit: :normal,
     display_name: "Vaporize",
     max_level: 1,
     target_type: :self,

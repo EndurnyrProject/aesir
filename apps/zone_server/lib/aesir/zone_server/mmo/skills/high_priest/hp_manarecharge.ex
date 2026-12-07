@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpManarecharge do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 481,
     name: :hp_manarecharge,
+    hit: :normal,
     display_name: "Mana Recharge",
     max_level: 5,
     target_type: :passive,

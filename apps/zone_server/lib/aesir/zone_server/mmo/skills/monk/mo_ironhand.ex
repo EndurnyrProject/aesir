@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoIronhand do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 259,
     name: :mo_ironhand,
+    hit: :normal,
     display_name: "Iron Fists",
     max_level: 10,
     target_type: :passive,

@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdRestore do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 10_012,
     name: :gd_restore,
+    hit: :normal,
     display_name: "Restoration",
     max_level: 1,
     duration2: [renewal: [0], pre_renewal: [300_000]],

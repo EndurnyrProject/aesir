@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StPreserve do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 475,
     name: :st_preserve,
+    hit: :normal,
     requires: [],
     status: :sc_preserve,
     display_name: "Preserve",

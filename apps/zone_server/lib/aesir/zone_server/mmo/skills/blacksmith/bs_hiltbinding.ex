@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsHiltbinding do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 105,
     name: :bs_hiltbinding,
+    hit: :normal,
     display_name: "Hilt Binding",
     max_level: 1,
     target_type: :passive,

@@ -288,7 +288,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
     assert {:ok, cast} =
              CastingHandler.begin(session, @sbr44, 2, {:unit, {:mob, @mob_gid}})
 
-    assert_receive {:miss_packet, %DamageDealt{}}
+    assert_receive {:miss_packet, %SkillDamage{skill_id: @sbr44, damage: 0, missed: true}}
     refute_receive {:"$gen_cast", {:combat, {:apply_damage, _, _, _metadata}}}
     assert cast.homunculus.intimacy_hundredths == 40_000
     assert cast.homunculus.sp == 99

@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnRiding do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 63,
     name: :kn_riding,
+    hit: :normal,
     display_name: "Peco Peco Riding",
     max_level: 1,
     target_type: :passive,

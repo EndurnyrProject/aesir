@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsRight do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 132,
     name: :as_right,
+    hit: :normal,
     display_name: "Righthand Mastery",
     max_level: 5,
     target_type: :passive,

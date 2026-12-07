@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsLeft do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 133,
     name: :as_left,
+    hit: :normal,
     display_name: "Lefthand Mastery",
     max_level: 5,
     target_type: :passive,

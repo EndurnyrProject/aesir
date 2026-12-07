@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmBioethics do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 238,
     name: :am_bioethics,
+    hit: :normal,
     display_name: "Bioethics",
     max_level: 1,
     target_type: :passive,

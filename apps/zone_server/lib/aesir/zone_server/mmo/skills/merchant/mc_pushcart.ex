@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McPushcart do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 39,
     name: :mc_pushcart,
+    hit: :normal,
     display_name: "Pushcart",
     max_level: 10,
     target_type: :passive,

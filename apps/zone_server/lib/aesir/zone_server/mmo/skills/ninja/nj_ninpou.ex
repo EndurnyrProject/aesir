@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjNinpou do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 533,
     name: :nj_ninpou,
+    hit: :normal,
     display_name: "Spirit of the Blade",
     max_level: 10,
     target_type: :passive,

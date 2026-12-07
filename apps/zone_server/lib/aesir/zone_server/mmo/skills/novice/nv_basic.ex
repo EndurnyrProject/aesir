@@ -31,6 +31,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Novice.NvBasic do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 1,
     name: :nv_basic,
+    hit: :normal,
     display_name: "Basic Skill",
     max_level: 9,
     target_type: :passive,

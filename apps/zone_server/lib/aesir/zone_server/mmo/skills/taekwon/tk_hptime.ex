@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkHptime do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 422,
     name: :tk_hptime,
+    hit: :normal,
     display_name: "Peaceful Break",
     max_level: 10,
     target_type: :passive,

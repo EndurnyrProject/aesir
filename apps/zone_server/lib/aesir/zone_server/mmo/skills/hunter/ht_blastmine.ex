@@ -91,7 +91,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtBlastmine do
           skill_level: group.level,
           base_damage: Trap.roll_damage(base_damage),
           element: definition.element,
-          split: GameMode.mode() == :renewal
+          split: GameMode.mode() == :renewal,
+          display_type: :splash
         )
 
         :ok

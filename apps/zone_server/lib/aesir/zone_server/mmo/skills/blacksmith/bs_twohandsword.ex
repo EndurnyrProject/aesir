@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsTwohandsword do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 100,
     name: :bs_twohandsword,
+    hit: :normal,
     display_name: "Smith Two-handed Sword",
     max_level: 3,
     target_type: :passive,

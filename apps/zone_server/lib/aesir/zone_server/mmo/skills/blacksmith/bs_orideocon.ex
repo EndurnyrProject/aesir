@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsOrideocon do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 97,
     name: :bs_orideocon,
+    hit: :normal,
     display_name: "Oridecon Research",
     max_level: 5,
     target_type: :passive,

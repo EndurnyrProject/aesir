@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcVulture do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 44,
     name: :ac_vulture,
+    hit: :normal,
     display_name: "Vulture's Eye",
     max_level: 10,
     target_type: :passive,

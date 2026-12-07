@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsIron do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 94,
     name: :bs_iron,
+    hit: :normal,
     display_name: "Iron Tempering",
     max_level: 5,
     target_type: :passive,

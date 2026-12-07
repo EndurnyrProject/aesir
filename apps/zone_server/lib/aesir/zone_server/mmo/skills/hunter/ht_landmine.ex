@@ -94,7 +94,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtLandmine do
         skill_level: group.level,
         base_damage: Trap.roll_damage(base_damage),
         element: definition.element,
-        notify_on_survive: Trap.notice(group, __MODULE__, {type, id, group.level})
+        notify_on_survive: Trap.notice(group, __MODULE__, {type, id, group.level}),
+        level_display: :unleveled
       )
 
     _ = result

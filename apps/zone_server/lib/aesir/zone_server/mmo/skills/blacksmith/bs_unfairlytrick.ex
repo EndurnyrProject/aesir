@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsUnfairlytrick do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 1012,
     name: :bs_unfairlytrick,
+    hit: :normal,
     display_name: "Unfair Trick",
     max_level: 1,
     target_type: :passive,

@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjTobidougu do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 522,
     name: :nj_tobidougu,
+    hit: :normal,
     display_name: "Shuriken Training",
     max_level: 10,
     target_type: :passive,

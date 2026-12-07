@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgTunneldrive do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 213,
     name: :rg_tunneldrive,
+    hit: :normal,
     display_name: "Stalk",
     max_level: 5,
     target_type: :passive,

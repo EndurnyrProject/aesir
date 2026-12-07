@@ -672,18 +672,18 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
          do: validate_skill_use(caster, target, definition, :splash)
   end
 
-  def validate_delivery(caster, target, %Definition{} = definition, {:splash, primary}) do
-    if primary?(target, primary) or definition.is_npc or not definition.damage_splash,
-      do: :ok,
-      else: validate_skill_use(caster, target, definition, :splash)
+  def validate_delivery(caster, target, %Definition{} = definition, {:splash, _} = delivery) do
+    if definition.damage_splash and splash_recipient?(target, definition, delivery),
+      do: validate_skill_use(caster, target, definition, :splash),
+      else: :ok
   end
 
-  def validate_delivery(caster, target, %Definition{} = definition, {:area, primary}) do
+  def validate_delivery(caster, target, %Definition{} = definition, {:area, primary} = delivery) do
     cond do
       primary?(target, primary) ->
         :ok
 
-      definition.damage_splash and definition.id != @frost_nova ->
+      definition.damage_splash and splash_recipient?(target, definition, delivery) ->
         with :ok <- validate_skill_use(nil, target, definition, :splash),
              do: validate_skill_use(caster, target, definition, :splash)
 
@@ -691,6 +691,22 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
         validate_skill_use(nil, target, definition, :splash)
     end
   end
+
+  @doc """
+  Whether a hit of `definition` reached `target` as a splash recipient, with
+  the skill's animation disabled (see `t:delivery/0`): a target other than the
+  primary of an animated splash (never for an NPC skill), or of an area attack
+  that keeps its splash animation (every skill but Frost Nova). A direct or
+  unit hit never is.
+  """
+  @spec splash_recipient?(concealment_unit(), Definition.t(), delivery()) :: boolean()
+  def splash_recipient?(target, %Definition{} = definition, {:splash, primary}),
+    do: not primary?(target, primary) and not definition.is_npc
+
+  def splash_recipient?(target, %Definition{} = definition, {:area, primary}),
+    do: not primary?(target, primary) and definition.id != @frost_nova
+
+  def splash_recipient?(_target, _definition, _delivery), do: false
 
   @doc """
   Whether a ground unit's on-enter effect (a field status, a web, a portal)

@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKamaitachi do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 542,
     name: :nj_kamaitachi,
+    hit: :multi_hit,
     display_name: "Kamaitachi",
     max_level: 5,
     requires: [],

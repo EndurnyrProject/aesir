@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtBeastbane do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 126,
     name: :ht_beastbane,
+    hit: :normal,
     display_name: "Beast Bane",
     max_level: 10,
     target_type: :passive,

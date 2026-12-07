@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtSteelcrow do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 128,
     name: :ht_steelcrow,
+    hit: :normal,
     display_name: "Steel Crow",
     max_level: 10,
     target_type: :passive,

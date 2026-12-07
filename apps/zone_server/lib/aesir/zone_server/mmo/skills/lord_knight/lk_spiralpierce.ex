@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierce do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 397,
     name: :lk_spiralpierce,
+    hit: :multi_hit,
     cast_cancel: false,
     requires: [],
     display_name: "Spiral Pierce",

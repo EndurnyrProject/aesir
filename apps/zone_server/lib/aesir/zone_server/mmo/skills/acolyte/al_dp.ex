@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlDp do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 22,
     name: :al_dp,
+    hit: :normal,
     display_name: "Divine Protection",
     max_level: 10,
     target_type: :passive,

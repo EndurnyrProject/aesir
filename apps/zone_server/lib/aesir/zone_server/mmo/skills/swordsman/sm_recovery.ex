@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmRecovery do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 4,
     name: :sm_recovery,
+    hit: :normal,
     display_name: "Increase HP Recovery",
     max_level: 10,
     target_type: :passive,

@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdSoulcold do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 10_008,
     name: :gd_soulcold,
+    hit: :normal,
     display_name: "Cold Heart",
     max_level: 5,
     target_type: :passive,

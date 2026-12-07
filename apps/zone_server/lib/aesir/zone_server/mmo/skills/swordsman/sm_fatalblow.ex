@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmFatalblow do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 145,
     name: :sm_fatalblow,
+    hit: :normal,
     display_name: "Fatal Blow",
     max_level: 1,
     target_type: :passive,

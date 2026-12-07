@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdRegeneration do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 10_011,
     name: :gd_regeneration,
+    hit: :normal,
     display_name: "Regeneration",
     max_level: 3,
     duration2: [renewal: [], pre_renewal: List.duplicate(300_000, 3)],

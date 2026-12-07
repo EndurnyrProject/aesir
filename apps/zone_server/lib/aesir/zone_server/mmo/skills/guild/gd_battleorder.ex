@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdBattleorder do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 10_010,
     name: :gd_battleorder,
+    hit: :normal,
     display_name: "Battle Orders",
     max_level: 1,
     duration2: [renewal: [0], pre_renewal: [300_000]],

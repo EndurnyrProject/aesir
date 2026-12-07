@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsWeaponresearch do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 107,
     name: :bs_weaponresearch,
+    hit: :normal,
     display_name: "Weaponry Research",
     max_level: 10,
     target_type: :passive,

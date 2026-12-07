@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrMagnus do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 79,
     name: :pr_magnus,
+    hit: :multi_hit,
     unit_range: 1,
     display_name: "Magnus Exorcismus",
     max_level: 10,

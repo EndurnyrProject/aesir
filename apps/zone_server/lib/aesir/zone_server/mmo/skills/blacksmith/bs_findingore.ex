@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsFindingore do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 106,
     name: :bs_findingore,
+    hit: :normal,
     display_name: "Ore Discovery",
     max_level: 1,
     target_type: :passive,

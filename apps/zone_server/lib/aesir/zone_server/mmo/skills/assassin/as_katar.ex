@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsKatar do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 134,
     name: :as_katar,
+    hit: :normal,
     display_name: "Katar Mastery",
     max_level: 10,
     target_type: :passive,

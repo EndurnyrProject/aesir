@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
   alias Aesir.Net.SkillDamage
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.HandedAttack
+  alias Aesir.ZoneServer.Mmo.Combat.SkillHitDisplay
 
   # The client's damage display types (e_damage_type).
   @dmg_normal 0
@@ -172,7 +173,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
   ## Options
     - `:div` - the attack's normalized, non-negative division count (default
       `1`); display metadata only, never multiplied back into the damage
-    - `:type` - the display type, `:single` (default) or `:multi_hit`
+    - `:type` - the `t:SkillHitDisplay.type/0` (default `:single`), never
+      `:attack`
+    - `:level_display` - the `t:SkillHitDisplay.level_display/0` (default
+      `:level`)
+    - `:display_skill_id` - the skill id shown instead of `skill_id`
+    - `:missed` - a missed skill hit, distinct from ordinary zero damage
+      (default `false`)
 
   ## Returns
     - SkillDamage packet ready for broadcasting
@@ -201,7 +208,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
         opts \\ []
       ) do
     %SkillDamage{
-      skill_id: skill_id,
+      skill_id: Keyword.get(opts, :display_skill_id, skill_id),
       level: skill_level,
       src_id: attacker.unit_id,
       target_id: defender.unit_id,
@@ -210,12 +217,23 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
       dst_delay: 500,
       damage: damage_result.damage,
       div: Keyword.get(opts, :div, 1),
-      type: skill_display_type(Keyword.get(opts, :type, :single))
+      type: display_type_value(Keyword.get(opts, :type, :single)),
+      level_display: level_display(Keyword.get(opts, :level_display, :level)),
+      missed: Keyword.get(opts, :missed, false)
     }
   end
 
-  defp skill_display_type(:single), do: @dmg_single
-  defp skill_display_type(:multi_hit), do: @dmg_multi_hit
+  @doc "The wire value of a skill packet's `t:SkillHitDisplay.type/0`."
+  @spec display_type_value(SkillHitDisplay.type()) :: non_neg_integer()
+  def display_type_value(:normal), do: @dmg_normal
+  def display_type_value(:endure), do: @dmg_endure
+  def display_type_value(:splash), do: @dmg_splash
+  def display_type_value(:single), do: @dmg_single
+  def display_type_value(:multi_hit), do: @dmg_multi_hit
+
+  defp level_display(:level), do: :SKILL_LEVEL_DISPLAY_LEVEL
+  defp level_display(:unleveled), do: :SKILL_LEVEL_DISPLAY_UNLEVELED
+  defp level_display(:no_animation), do: :SKILL_LEVEL_DISPLAY_NO_ANIMATION
 
   @doc """
   Builds the attack-motion preamble a skill shows on its target before its
@@ -240,16 +258,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
   end
 
   @doc """
-  Builds a splash-type skill-damage packet (ZC_NOTIFY_SKILL, DMG_SPLASH display).
-
-  Used by every skill path that broadcasts its own damage number without the
-  single-hit skill animation: magic nukes and splashes, ground skill-unit ticks,
-  and misc (trap) hits. `src_delay` is always 0 for these.
+  Builds a skill-damage packet (ZC_NOTIFY_SKILL) for a hit with no caster
+  attack motion: `src_delay` is always 0. Used by magic, misc and ground
+  skill-unit hits.
 
   ## Options
     - `:div` - client-visible hit divisions (default `1`)
     - `:dst_delay` - target animation delay in ms (default `0`)
     - `:missed` - missed-hit result class, distinct from ordinary zero damage (default `false`)
+    - `:type` - the `t:SkillHitDisplay.type/0` (default `:splash`), never
+      `:attack`
+    - `:level_display` - the `t:SkillHitDisplay.level_display/0` (default
+      `:level`)
+    - `:display_skill_id` - the skill id shown instead of `skill_id`
   """
   @spec build_splash_damage_packet(
           integer(),
@@ -262,7 +283,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
           SkillDamage.t()
   def build_splash_damage_packet(src_id, target_id, skill_id, skill_level, damage, opts \\ []) do
     %SkillDamage{
-      skill_id: skill_id,
+      skill_id: Keyword.get(opts, :display_skill_id, skill_id),
       level: skill_level,
       src_id: src_id,
       target_id: target_id,
@@ -271,7 +292,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
       dst_delay: Keyword.get(opts, :dst_delay, 0),
       damage: damage,
       div: Keyword.get(opts, :div, 1),
-      type: @dmg_splash,
+      type: display_type_value(Keyword.get(opts, :type, :splash)),
+      level_display: level_display(Keyword.get(opts, :level_display, :level)),
       missed: Keyword.get(opts, :missed, false)
     }
   end

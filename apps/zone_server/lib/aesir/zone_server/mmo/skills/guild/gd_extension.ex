@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdExtension do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 10_004,
     name: :gd_extension,
+    hit: :normal,
     display_name: "Guild Extension",
     max_level: 10,
     target_type: :passive,

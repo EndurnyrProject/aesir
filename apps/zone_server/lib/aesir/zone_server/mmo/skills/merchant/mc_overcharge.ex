@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McOvercharge do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 38,
     name: :mc_overcharge,
+    hit: :normal,
     display_name: "Overcharge",
     max_level: 10,
     target_type: :passive,

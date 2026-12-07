@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAxemastery do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 226,
     name: :am_axemastery,
+    hit: :normal,
     display_name: "Axe Mastery",
     max_level: 10,
     target_type: :passive,

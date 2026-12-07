@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiSkin do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 8007,
     name: :hami_skin,
+    hit: :normal,
     display_name: "Adamantium Skin",
     max_level: 5,
     target_type: :passive,

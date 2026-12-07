@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSnakeeye do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 510,
     name: :gs_snakeeye,
+    hit: :normal,
     display_name: "Snake Eye",
     max_level: 10,
     target_type: :passive,

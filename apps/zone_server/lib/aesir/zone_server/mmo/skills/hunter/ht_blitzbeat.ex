@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtBlitzbeat do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 129,
     name: :ht_blitzbeat,
+    hit: :multi_hit,
     display_name: "Blitz Beat",
     max_level: 5,
     target_type: :target_enemy,
@@ -62,7 +63,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtBlitzbeat do
   @impl Active
   def cast(caster, {:unit, target_id}, level, _definition) do
     with {:ok, %{position: center} = primary} <- Combat.resolve_combatant(target_id) do
-      deliver(caster, center, {primary.unit_type, primary.unit_id}, level, false)
+      deliver(caster, center, {primary.unit_type, primary.unit_id}, level, split: false)
       {:ok, caster}
     end
   end
@@ -112,7 +113,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtBlitzbeat do
           PlayerState.t()
         ) :: :ok
   def deferred(%{center: center, primary: primary, skill_level: level}, %PlayerState{} = caster) do
-    deliver(caster, center, primary, level, GameMode.mode() == :pre_renewal)
+    deliver(caster, center, primary, level,
+      split: GameMode.mode() == :pre_renewal,
+      level_display: :unleveled
+    )
   end
 
   defp automatic_eligible?(
@@ -124,7 +128,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtBlitzbeat do
       Stats.weapon_type(stats.equipment) == :bow
   end
 
-  defp deliver(%PlayerState{stats: stats} = caster, center, primary, level, split?) do
+  # An automatic cast shows its hits without a level.
+  defp deliver(%PlayerState{stats: stats} = caster, center, primary, level, opts) do
     steel_crow_level = PlayerCaster.skill_level(caster, @steel_crow_id)
 
     caster_stats = %{
@@ -136,14 +141,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtBlitzbeat do
     base_damage = Formulas.blitz_beat_base_damage(level, steel_crow_level, caster_stats)
     definition = definition()
 
-    Combat.execute_misc_splash(caster, center, definition.splash_radius,
-      skill_id: definition.id,
-      skill_level: level,
-      base_damage: base_damage,
-      element: definition.element,
-      hit_divisions: level,
-      split: split?,
-      delivery: {:splash, primary}
+    Combat.execute_misc_splash(
+      caster,
+      center,
+      definition.splash_radius,
+      [
+        skill_id: definition.id,
+        skill_level: level,
+        base_damage: base_damage,
+        element: definition.element,
+        hit_divisions: level,
+        split: Keyword.fetch!(opts, :split),
+        delivery: {:splash, primary}
+      ] ++ Keyword.take(opts, [:level_display])
     )
 
     :ok

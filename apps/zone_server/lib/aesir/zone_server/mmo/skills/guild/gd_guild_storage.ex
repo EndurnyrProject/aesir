@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdGuildStorage do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 10_016,
     name: :gd_guild_storage,
+    hit: :normal,
     display_name: "Guild Storage Expansion",
     max_level: 5,
     target_type: :passive,

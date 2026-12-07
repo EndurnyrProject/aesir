@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmSword do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 2,
     name: :sm_sword,
+    hit: :normal,
     display_name: "Sword Mastery",
     max_level: 10,
     target_type: :passive,

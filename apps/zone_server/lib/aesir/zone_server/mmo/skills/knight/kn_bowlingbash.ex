@@ -73,7 +73,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbash do
     {:ok, caster}
   end
 
-  def cast_at(:renewal, caster, %{position: {x, y}} = primary, level, definition, _rng) do
+  def cast_at(:renewal, caster, %{position: {x, y}}, level, definition, _rng) do
     combatant = caster.__struct__.to_combatant(caster)
 
     enemy_count =
@@ -92,12 +92,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbash do
       target_skill_units: true,
       shoot_range_los: true,
       hits_ice_wall: true,
-      delivery: {:splash, {primary.unit_type, primary.unit_id}}
+      delivery: renewal_delivery(enemy_count)
     ]
 
     _ = Combat.execute_splash_attack(caster, {x, y}, definition.splash_radius, opts)
     {:ok, caster}
   end
+
+  # Renewal strikes every recipient, its target included, as an animated splash
+  # once the splash counted an enemy; a splash that counted none (a struck skill
+  # unit alone) is unanimated.
+  defp renewal_delivery(0), do: :direct
+  defp renewal_delivery(_enemy_count), do: {:splash, nil}
 
   defp chain_rng(bound), do: :rand.uniform(bound) - 1
 

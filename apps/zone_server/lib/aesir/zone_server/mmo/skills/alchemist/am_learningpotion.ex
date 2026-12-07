@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmLearningpotion do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 227,
     name: :am_learningpotion,
+    hit: :normal,
     display_name: "Learning Potion",
     max_level: 10,
     target_type: :passive,

@@ -1156,6 +1156,20 @@ message SkillList {
   repeated SkillInfo skills = 1;
 }
 
+// How a skill hit's `level` is shown. RO sends some hits with a sentinel in
+// place of the cast level, which changes how the client plays the hit's skill
+// effect; `level` still carries the cast level for every value.
+enum SkillLevelDisplay {
+  // The hit shows at `level`.
+  SKILL_LEVEL_DISPLAY_LEVEL = 0;
+  // RO level -1: the hit shows with no level (forced and animated splash
+  // recipients, autocast hits, the targets around a Venom Splasher).
+  SKILL_LEVEL_DISPLAY_UNLEVELED = 1;
+  // RO level -2: the hit shows without the skill's animation on its target
+  // (the Venom Splasher target itself).
+  SKILL_LEVEL_DISPLAY_NO_ANIMATION = 2;
+}
+
 // Server -> client, skill damage result (replaces RO ZC_NOTIFY_SKILL 0x01DE).
 message SkillDamage {
   uint32 skill_id = 1;
@@ -1173,6 +1187,8 @@ message SkillDamage {
   // True for a missed skill hit (including Magic Rod interception), not merely
   // for any zero-damage result. Render a miss instead of a numeric zero.
   bool missed = 11;
+  // Whether `level` is shown as is or replaced by an RO level sentinel.
+  SkillLevelDisplay level_display = 12;
 }
 
 // Server -> client, no-damage skill effect (replaces RO ZC_USE_SKILL 0x011A).

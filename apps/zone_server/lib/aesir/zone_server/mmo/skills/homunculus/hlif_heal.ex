@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifHeal do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 8_001,
     name: :hlif_heal,
+    hit: :normal,
     display_name: "Healing Touch",
     max_level: 5,
     target_type: :self,

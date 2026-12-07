@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaMusicallesson do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 315,
     name: :ba_musicallesson,
+    hit: :normal,
     display_name: "Musical Lesson",
     max_level: 10,
     target_type: :passive,

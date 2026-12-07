@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgCompulsion do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 224,
     name: :rg_compulsion,
+    hit: :normal,
     display_name: "Haggle",
     max_level: 5,
     target_type: :passive,

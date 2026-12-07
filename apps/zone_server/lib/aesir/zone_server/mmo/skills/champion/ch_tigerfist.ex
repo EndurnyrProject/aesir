@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChTigerfist do
     id: 371,
     no_target_self: true,
     name: :ch_tigerfist,
+    hit: :multi_hit,
     display_name: "Glacier Fist",
     ignore_status_delay: true,
     max_level: 5,

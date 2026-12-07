@@ -158,12 +158,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
         Combat.deliver_skill_unit_hit(prepared, amount,
           skill_level: level,
           element: :holy,
+          display_type: if(self_hit?(caster, unit_type, target_id), do: :endure),
+          splash_recipient: true,
           additional_effect: fn _source, {type, id} -> maybe_blind(caster, type, id, level) end
         )
     end
 
     :ok
   end
+
+  # The caster's own hit shows as an endured hit; every other hit as a splash.
+  defp self_hit?(%{unit_type: type, unit_id: id}, type, id), do: true
+  defp self_hit?(_caster, _unit_type, _target_id), do: false
 
   # An infinite-defense target takes 1 before any attack, MATK or DEF roll.
   defp amount(caster, target, level) do

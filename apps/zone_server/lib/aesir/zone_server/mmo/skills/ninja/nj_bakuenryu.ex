@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjBakuenryu do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 536,
     name: :nj_bakuenryu,
+    hit: :multi_hit,
     display_name: "Raging Fire Dragon",
     max_level: 5,
     requires: [],

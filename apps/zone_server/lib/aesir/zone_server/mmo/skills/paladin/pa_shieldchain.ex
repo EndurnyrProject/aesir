@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaShieldchain do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 480,
     name: :pa_shieldchain,
+    hit: :multi_hit,
     requires: [],
     display_name: "Rapid Smiting",
     max_level: 5,

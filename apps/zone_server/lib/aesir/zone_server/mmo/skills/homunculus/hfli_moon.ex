@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliMoon do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 8009,
     name: :hfli_moon,
+    hit: :multi_hit,
     display_name: "Moonlight",
     max_level: 5,
     target_type: :target_enemy,

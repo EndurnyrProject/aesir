@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdHawkeyes do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 10_009,
     name: :gd_hawkeyes,
+    hit: :normal,
     display_name: "Sharp Gaze",
     max_level: 5,
     target_type: :passive,

@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsSpear do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 104,
     name: :bs_spear,
+    hit: :normal,
     display_name: "Smith Spear",
     max_level: 3,
     target_type: :passive,

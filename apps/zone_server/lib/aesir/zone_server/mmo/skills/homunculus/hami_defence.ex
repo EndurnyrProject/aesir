@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiDefence do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 8006,
     name: :hami_defence,
+    hit: :normal,
     display_name: "Defence",
     max_level: 5,
     target_type: :self,

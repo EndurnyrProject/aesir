@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwSouldrain do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 364,
     name: :hw_souldrain,
+    hit: :normal,
     display_name: "Soul Drain",
     max_level: 10,
     target_type: :passive,

@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKaensin do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 535,
     name: :nj_kaensin,
+    hit: :multi_hit,
     display_name: "Crimson Fire Formation",
     max_level: 10,
     requires: [],

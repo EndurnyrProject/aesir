@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdGlorywounds do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 10_007,
     name: :gd_glorywounds,
+    hit: :normal,
     display_name: "Glorious Wounds",
     max_level: 5,
     target_type: :passive,

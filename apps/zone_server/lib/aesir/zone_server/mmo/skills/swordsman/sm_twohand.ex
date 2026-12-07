@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmTwohand do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 3,
     name: :sm_twohand,
+    hit: :normal,
     display_name: "Two-Handed Sword Mastery",
     max_level: 10,
     target_type: :passive,

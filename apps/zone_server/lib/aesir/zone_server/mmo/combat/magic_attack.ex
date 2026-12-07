@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
+  alias Aesir.ZoneServer.Mmo.Combat.SkillHitDisplay
   alias Aesir.ZoneServer.Mmo.Combat.SkillLanding
   alias Aesir.ZoneServer.Mmo.Combat.SkillRange
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
@@ -162,7 +163,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
             target,
             [damage],
             hit_info,
-            {skill_id, skill_level, 1},
+            {skill_id, skill_level, 1, hit_display(skill_id, target, 1, opts)},
             &run_reflected_stages/2
           )
 
@@ -289,6 +290,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   `:direct`. Every hit is a fresh calculation, so the caster's own Gravitation
   Field suppresses it (`{:error, :damage_suppressed}`, nothing sent or applied)
   even when the field was placed before the status started.
+
+  `:display_type`, `:level_display`, `:splash_recipient` and
+  `:display_skill_id` override how the hit shows (see `SkillHitDisplay`).
 
   `:additional_effect` (see `t:additional_effect/0`) runs the skill's on-hit
   effect, after the damage and before any knockback, only for a hit whose
@@ -506,6 +510,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         damage_source(caster, target_type)
       )
 
+    shown_divisions = DamageShared.display_divisions(caster, hit_info, damage, packet_divisions)
+
     packet =
       PacketFactory.build_splash_damage_packet(
         caster.unit_id,
@@ -513,7 +519,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         skill_id,
         skill_level,
         damage,
-        div: DamageShared.display_divisions(caster, hit_info, damage, packet_divisions)
+        [div: shown_divisions] ++
+          hit_display(skill_id, target, shown_divisions, Keyword.put(opts, :delivery, delivery))
       )
 
     packet = DamageDisplay.finalize(packet, target_type)
@@ -699,6 +706,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
       skill ratio and `:bonus_matk` (the heal skills' strike); later stages run
     - `:ignore_mdef` - skip both MDEF components (IgnoreDefense) (default `false`)
     - `:element` - the skill's magic element (default `:neutral`)
+    - `:display_type`, `:level_display`, `:splash_recipient` and
+      `:display_skill_id` - display overrides (see `SkillHitDisplay`)
     - `:hit_divisions` - signed divisions of one calculated attack (default `1`);
       the packet shows the normalized count
     - `:skip_range` - skip only the distance check, which gates on the caster's
@@ -808,7 +817,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
             target,
             damages,
             hit_info,
-            {skill_id, skill_level, packet_divisions},
+            {skill_id, skill_level, packet_divisions,
+             hit_display(skill_id, target, packet_divisions, opts)},
             &run_reflected_bolt_effect(&1, &2, opts, target)
           )
 
@@ -837,6 +847,30 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
 
   # The reference's `skill_combo` runs only when the caster is the damage's own
   # source, so a field unit's hits never end the caster's combo window.
+  # The display of `skill_id`'s hit on `target` (see `SkillHitDisplay`), from
+  # the `:delivery` and the fixed display in `opts`.
+  defp hit_display(skill_id, target, divisions, opts) do
+    SkillHitDisplay.resolve(
+      skill_id,
+      target,
+      Keyword.get(opts, :delivery, :direct),
+      divisions,
+      display_overrides(opts)
+    )
+  end
+
+  defp splash_display(skill_id, target, divisions, splash) do
+    SkillHitDisplay.resolve(
+      skill_id,
+      target,
+      Map.get(splash, :delivery, :direct),
+      divisions,
+      Map.get(splash, :display, [])
+    )
+  end
+
+  defp display_overrides(opts), do: SkillHitDisplay.overrides(opts)
+
   defp mark_skill_attack(:unit), do: :ok
   defp mark_skill_attack(_delivery), do: Origin.mark_skill_attack()
 
@@ -871,6 +905,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
       default `:direct`); a target refused by `Targeting.validate_delivery/4`, or
       suppressed by the caster's own Gravitation Field, is neither calculated
       nor struck, but still counts toward `:split`
+    - `:display_type`, `:level_display`, `:splash_recipient` and
+      `:display_skill_id` - display overrides (see `SkillHitDisplay`)
     - `:target_filter` - a one-arity predicate on each selected `{unit_type,
       unit_id}`; a rejected unit is not struck and does not count toward `:split`
     - `:additional_effect` - the skill's on-hit effect (`t:additional_effect/0`),
@@ -972,6 +1008,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
       center: center,
       hit_divisions: Keyword.get(opts, :hit_divisions, 1),
       delivery: Keyword.get(opts, :delivery, :direct),
+      display: display_overrides(opts),
       additional_effect: Keyword.get(opts, :additional_effect),
       caster_state: caster_state
     }
@@ -1263,8 +1300,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         skill_id,
         skill_level,
         0,
-        div: 1,
-        missed: true
+        [div: 1, missed: true] ++ SkillHitDisplay.direct(skill_id)
       )
 
     DamageApplication.broadcast_nearby(target, packet)
@@ -1369,7 +1405,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
               target,
               [damage],
               hit_info,
-              {skill_id, skill_level, packet_divisions},
+              {skill_id, skill_level, packet_divisions,
+               splash_display(skill_id, target, packet_divisions, splash)},
               &run_reflected_effect(&1, &2, splash, target)
             )
 
@@ -1393,7 +1430,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
             damage,
             hit_info,
             {skill_id, skill_level},
-            {packet_divisions, splash.additional_effect, Map.get(splash, :delivery, :direct)}
+            {packet_divisions, splash.additional_effect, Map.get(splash, :delivery, :direct),
+             Map.get(splash, :display, [])}
           )
       end
     else
@@ -1407,7 +1445,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
          damage,
          hit_info,
          {skill_id, skill_level},
-         {packet_divisions, additional_effect, delivery}
+         {packet_divisions, additional_effect, delivery, display}
        ) do
     target_id = target.unit_id
     source = damage_source(attacker, target_type)
@@ -1431,6 +1469,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     if damage > 1,
       do: EquipVanish.after_hit(attacker, target, target_pid, magic_attack_flag(hit_info))
 
+    shown_divisions = DamageShared.display_divisions(attacker, hit_info, damage, packet_divisions)
+
     packet =
       PacketFactory.build_splash_damage_packet(
         attacker.unit_id,
@@ -1438,8 +1478,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         skill_id,
         skill_level,
         damage,
-        div: DamageShared.display_divisions(attacker, hit_info, damage, packet_divisions),
-        missed: hit_info[:magic_rod_miss?] == true
+        [div: shown_divisions, missed: hit_info[:magic_rod_miss?] == true] ++
+          SkillHitDisplay.resolve(skill_id, target, delivery, shown_divisions, display)
       )
 
     broadcast_cast_packet(target_type, target, packet)
@@ -1542,7 +1582,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
          reflector,
          damages,
          hit_info,
-         {skill_id, skill_level, divisions},
+         {skill_id, skill_level, divisions, display},
          effect
        ) do
     attacker_modifiers = DamageShared.attacker_modifiers(attacker)
@@ -1568,8 +1608,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
           skill_id,
           skill_level,
           damage,
-          div: divisions,
-          missed: prepared_hit_info[:magic_rod_miss?] == true
+          [div: divisions, missed: prepared_hit_info[:magic_rod_miss?] == true] ++ display
         )
 
       DamageApplication.broadcast_nearby(attacker, packet)
@@ -1812,6 +1851,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
 
     apply_vanish_hits(attacker, target, target_pid, [damage], hit_info)
 
+    shown_divisions =
+      DamageShared.display_divisions(attacker, prepared_hit_info, damage, packet_divisions)
+
     packet =
       PacketFactory.build_splash_damage_packet(
         attacker.unit_id,
@@ -1819,9 +1861,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         skill_id,
         skill_level,
         damage,
-        div:
-          DamageShared.display_divisions(attacker, prepared_hit_info, damage, packet_divisions),
-        missed: prepared_hit_info[:magic_rod_miss?] == true
+        [div: shown_divisions, missed: prepared_hit_info[:magic_rod_miss?] == true] ++
+          hit_display(skill_id, target, shown_divisions, opts)
       )
 
     broadcast_cast_packet(target_type, target, packet)

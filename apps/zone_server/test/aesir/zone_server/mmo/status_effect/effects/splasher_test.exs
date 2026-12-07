@@ -48,7 +48,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SplasherTest do
                typed_results: true,
                shoot_range_los: true,
                hits_ice_wall: true,
-               delivery: {:splash, {:mob, 2_000}}
+               delivery: {:splash, {:mob, 2_000}},
+               display_type: :splash,
+               level_display: %{splash_recipient: :unleveled, other: :no_animation}
              ]
 
       [{:mob, 2_001}, {:player, 2_002}]

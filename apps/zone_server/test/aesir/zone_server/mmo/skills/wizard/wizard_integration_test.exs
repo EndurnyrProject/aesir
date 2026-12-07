@@ -383,7 +383,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WizardIntegrationTest do
                                                skill_level: 1,
                                                skill_ratio: 600,
                                                element: :fire,
-                                               report_hit: true
+                                               report_hit: true,
+                                               display_type: :splash
                                              ] ->
       {:ok, %{hit?: true, damage: 100}}
     end)

@@ -524,7 +524,7 @@ defmodule Aesir.ZoneServer.Integration.MobCastIntegrationTest do
       flush_packets()
       assert :ok = Executor.execute(caster, row!(@stun_mob_id, "NPC_STUNATTACK"))
 
-      refute_packet_sent(SkillDamage)
+      assert %SkillDamage{damage: 0, missed: true} = assert_packet_sent(SkillDamage)
       refute StatusStorage.has_status?(:player, char_id, :sc_stun)
     end
 

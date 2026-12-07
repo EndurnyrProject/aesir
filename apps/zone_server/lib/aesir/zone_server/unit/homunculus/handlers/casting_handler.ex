@@ -412,7 +412,8 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CastingHandler do
       element: :neutral,
       target_skill_units: descriptor.target_skill_units,
       hits_ice_wall: descriptor.hits_ice_wall,
-      shoot_range_los: descriptor.shoot_range_los
+      shoot_range_los: descriptor.shoot_range_los,
+      display_type: :attack
     )
 
     runtime = session.homunculus_runtime

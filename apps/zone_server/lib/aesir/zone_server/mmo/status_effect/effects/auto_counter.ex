@@ -142,7 +142,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounter do
         {:skill_level, level},
         {:skill_ratio, 100 + 10 * level},
         {critical, true},
-        {:skip_range, true}
+        {:skip_range, true},
+        {:display_type, :attack}
       ]
     )
 

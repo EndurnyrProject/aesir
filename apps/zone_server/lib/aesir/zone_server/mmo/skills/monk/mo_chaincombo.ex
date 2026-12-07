@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoChaincombo do
     id: 272,
     no_target_self: true,
     name: :mo_chaincombo,
+    hit: :multi_hit,
     # Every weapon but a bow or a two-handed staff.
     require_weapon: [
       :fist,

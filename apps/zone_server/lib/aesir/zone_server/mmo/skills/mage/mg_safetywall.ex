@@ -28,6 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSafetywall do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 12,
     name: :mg_safetywall,
+    hit: :multi_hit,
     no_reiteration: true,
     # Mob-castable: this is a ground placement (`Unit.place/4`) that works for any
     # caster. The Blue Gemstone (`item_cost` below) is a player-side catalyst charged

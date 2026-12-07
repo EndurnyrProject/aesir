@@ -88,7 +88,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Sightblaster do
            skill_level: instance.val1,
            skill_ratio: skill_ratio(),
            element: :fire,
-           report_hit: true
+           report_hit: true,
+           display_type: :splash
          ) do
       {:ok, %{damage: damage}} when damage > 0 ->
         _ = Combat.knockback(type, id, x, y, @knockback)

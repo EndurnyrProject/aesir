@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMovingRecovery do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 144,
     name: :sm_movingrecovery,
+    hit: :normal,
     display_name: "HP Recovery While Moving",
     max_level: 1,
     target_type: :passive,

@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WsMeltdown do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 384,
     name: :ws_meltdown,
+    hit: :normal,
     display_name: "Shattering Strike",
     max_level: 10,
     target_type: :self,

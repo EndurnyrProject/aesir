@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsKnuckle do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 103,
     name: :bs_knuckle,
+    hit: :normal,
     display_name: "Smith Knucklebrace",
     max_level: 3,
     target_type: :passive,

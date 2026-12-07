@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmCallhomun do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 243,
     name: :am_callhomun,
+    hit: :normal,
     display_name: "Call Homunculus",
     max_level: 1,
     target_type: :self,

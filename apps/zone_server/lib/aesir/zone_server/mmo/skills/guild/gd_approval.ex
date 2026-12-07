@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdApproval do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 10_000,
     name: :gd_approval,
+    hit: :normal,
     display_name: "Official Guild Approval",
     max_level: 1,
     target_type: :passive,

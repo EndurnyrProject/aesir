@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsSword do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 99,
     name: :bs_sword,
+    hit: :normal,
     display_name: "Smith Sword",
     max_level: 3,
     target_type: :passive,

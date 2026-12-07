@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoDodge do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 265,
     name: :mo_dodge,
+    hit: :normal,
     display_name: "Dodge",
     max_level: 10,
     target_type: :passive,

@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkPower do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 424,
     name: :tk_power,
+    hit: :normal,
     display_name: "Kihop",
     max_level: 5,
     target_type: :passive,

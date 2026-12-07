@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBrandishspear do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 57,
     name: :kn_brandishspear,
+    hit: [renewal: :multi_hit, pre_renewal: :single],
     cast_cancel: false,
     requires: [],
     display_name: "Brandish Spear",

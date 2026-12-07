@@ -75,7 +75,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Splasher do
         typed_results: true,
         shoot_range_los: true,
         hits_ice_wall: true,
-        delivery: {:splash, target}
+        delivery: {:splash, target},
+        display_type: :splash,
+        level_display: %{splash_recipient: :unleveled, other: :no_animation}
       )
       |> Enum.each(&apply_poison(&1, instance))
 

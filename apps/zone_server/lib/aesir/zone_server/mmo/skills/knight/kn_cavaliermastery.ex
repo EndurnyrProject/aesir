@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnCavaliermastery do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 64,
     name: :kn_cavaliermastery,
+    hit: :normal,
     display_name: "Cavalier Mastery",
     max_level: 5,
     target_type: :passive,

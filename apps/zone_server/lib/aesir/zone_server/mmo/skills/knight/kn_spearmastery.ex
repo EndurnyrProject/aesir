@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnSpearmastery do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 55,
     name: :kn_spearmastery,
+    hit: :normal,
     display_name: "Spear Mastery",
     max_level: 10,
     target_type: :passive,

@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgSpecialsinger do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 5068,
     name: :cg_specialsinger,
+    hit: :normal,
     display_name: "Skilled Special Singer",
     max_level: 1,
     target_type: :self,

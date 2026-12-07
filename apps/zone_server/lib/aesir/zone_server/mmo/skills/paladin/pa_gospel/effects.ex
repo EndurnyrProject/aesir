@@ -7,7 +7,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.Effects do
   rolls go through the field misc path with a neutral element: the "reduced by
   DEF" roll is pre-reduced here because the misc path ignores DEF by contract
   (renewal subtracts hard and soft DEF flat, pre-renewal takes hard DEF as a
-  percentage and then subtracts soft DEF).
+  percentage and then subtracts soft DEF). A damage roll shows as a Holy Cross
+  splash without a level.
 
   A DEF-reduced roll floored to zero deals nothing (the misc path would otherwise
   clamp it to one point).
@@ -43,6 +44,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.Effects do
           | {:damage, :def_reduced | :flat, Range.t()}
 
   @skill_id 369
+  @holy_cross 253
   @provoke_skill_id 6
   @duration 60_000
   @long_affliction 1_800_000
@@ -134,7 +136,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.Effects do
   end
 
   defp strike(caster, target, group, level, damage) do
-    opts = [skill_id: @skill_id, skill_level: level, base_damage: damage, element: :neutral]
+    opts = [
+      skill_id: @skill_id,
+      skill_level: level,
+      base_damage: damage,
+      element: :neutral,
+      display_type: :splash,
+      level_display: :unleveled,
+      display_skill_id: @holy_cross
+    ]
 
     case SkillAttack.execute_field_misc_attack(caster, target, group, opts) do
       :ok ->

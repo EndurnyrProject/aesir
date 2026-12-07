@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsDagger do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 98,
     name: :bs_dagger,
+    hit: :normal,
     display_name: "Smith Dagger",
     max_level: 3,
     target_type: :passive,

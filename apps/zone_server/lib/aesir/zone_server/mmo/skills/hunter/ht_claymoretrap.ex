@@ -92,7 +92,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtClaymoretrap do
           skill_level: group.level,
           base_damage: Trap.roll_damage(base_damage),
           element: definition.element,
-          split: GameMode.mode() == :renewal
+          split: GameMode.mode() == :renewal,
+          display_type: :splash
         )
 
         {:ok, Trap.spring(group, now),

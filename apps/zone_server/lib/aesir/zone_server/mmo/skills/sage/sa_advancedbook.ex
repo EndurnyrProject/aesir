@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaAdvancedbook do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 274,
     name: :sa_advancedbook,
+    hit: :normal,
     display_name: "Advanced Book",
     max_level: 10,
     target_type: :passive,

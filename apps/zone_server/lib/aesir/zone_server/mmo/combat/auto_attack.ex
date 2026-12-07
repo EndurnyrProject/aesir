@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
+  alias Aesir.ZoneServer.Mmo.Combat.SkillHitDisplay
   alias Aesir.ZoneServer.Mmo.Combat.SkillLanding
   alias Aesir.ZoneServer.Mmo.Combat.SpDrain
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
@@ -409,14 +410,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         {0, divisions} =
           DamageShared.normalize_damage_divisions(0, Keyword.get(opts, :hit_divisions, 1))
 
+        skill_id = Keyword.fetch!(opts, :skill_id)
+        shown_divisions = DamageShared.display_divisions(attacker, %{}, 0, divisions)
+
         packet =
           PacketFactory.build_skill_damage_packet(
             attacker,
             target,
-            Keyword.fetch!(opts, :skill_id),
+            skill_id,
             Keyword.fetch!(opts, :skill_level),
             damage_result,
-            div: divisions
+            [div: shown_divisions] ++ SkillHitDisplay.direct(skill_id)
           )
 
         DamageApplication.broadcast_nearby(target, packet)
@@ -1425,6 +1429,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
              target_id,
              1,
              %{
+               display: :splash,
                coma?: equipment_coma?(attacker, splash_target, target_type, damage_result.damage),
                proc:
                  EquipProcDispatch.spec(
@@ -1451,13 +1456,28 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     :ok
   end
 
-  # A splashed target the swing misses still rolls the attacker's coma.
+  # A splashed target the swing misses shows a missed splash and still rolls
+  # the attacker's coma.
   defp splash_swing(attacker, splash_target, target_pid, target_type) do
     case check_hit_and_calculate_damage(attacker, splash_target) do
       {:ok, {:hit, _damage_result}} = hit ->
         hit
 
       {:ok, _missed} = missed ->
+        DamageApplication.broadcast_nearby(
+          splash_target,
+          PacketFactory.build_skill_damage_packet(
+            attacker,
+            splash_target,
+            0,
+            0,
+            %{damage: 0, is_critical: false},
+            type: :splash,
+            level_display: :unleveled,
+            missed: true
+          )
+        )
+
         missed_coma(attacker, splash_target, target_pid, target_type)
         missed
 
@@ -1516,8 +1536,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          target_type,
          target_id,
          hits,
-         %{coma?: coma?, proc: proc}
+         %{coma?: coma?, proc: proc} = swing
        ) do
+    display = Map.get(swing, :display, :swing)
     damage = damage_result.damage
     is_critical = damage_result.is_critical
 
@@ -1564,7 +1585,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
           )
         end)
 
-        broadcast_basic_attack(attacker_combatant, target_combatant, damage_result, prepared_hits)
+        broadcast_basic_attack(
+          display,
+          attacker_combatant,
+          target_combatant,
+          damage_result,
+          prepared_hits
+        )
+
         dispatch_swing_procs(prepared_hits)
         {:ok, swing_stages(prepared_hits)}
 
@@ -1592,7 +1620,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
         DamageApplication.broadcast_nearby(
           target_combatant,
-          PacketFactory.build_attack_packet(
+          swing_packet(
+            display,
             attacker_combatant,
             target_combatant,
             %{damage_result | damage: final_damage}
@@ -1633,7 +1662,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
         DamageApplication.broadcast_nearby(
           target_combatant,
-          PacketFactory.build_attack_packet(
+          swing_packet(
+            display,
             attacker_combatant,
             target_combatant,
             %{damage_result | damage: final_damage}
@@ -1655,7 +1685,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
           target_pid,
           target_id,
           damage,
-          attacker_combatant.unit_id,
+          display,
           attacker_combatant,
           target_combatant,
           damage_result,
@@ -1682,7 +1712,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     EquipProcDispatch.dispatch_hit(hit_info, total)
   end
 
-  defp broadcast_basic_attack(attacker, target, damage_result, prepared_hits) do
+  # A splash-range hit is always one division.
+  defp broadcast_basic_attack(:splash, attacker, target, damage_result, [{damage, _info}]) do
+    DamageApplication.broadcast_nearby(
+      target,
+      swing_packet(:splash, attacker, target, %{damage_result | damage: damage})
+    )
+  end
+
+  defp broadcast_basic_attack(:swing, attacker, target, damage_result, prepared_hits) do
     damages = Enum.map(prepared_hits, &elem(&1, 0))
 
     if length(damages) > 1 and length(Enum.uniq(damages)) > 1 do
@@ -1713,7 +1751,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          manager_pid,
          target_id,
          damage,
-         attacker_id,
+         display,
          attacker,
          target,
          damage_result,
@@ -1724,9 +1762,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
              manager_pid,
              target_id,
              damage,
-             {:player, attacker_id}
+             {:player, attacker.unit_id}
            ) do
-      broadcast_skill_unit_attack(attacker, target, damage_result)
+      DamageApplication.broadcast_nearby(
+        target,
+        swing_packet(display, attacker, target, damage_result)
+      )
 
       event =
         EquipProcDispatch.event(proc.attack_flag, damage, %{}, target_survives?: true)
@@ -1736,9 +1777,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     end
   end
 
-  defp broadcast_skill_unit_attack(attacker, target, damage_result) do
-    packet = PacketFactory.build_attack_packet(attacker, target, damage_result)
-    DamageApplication.broadcast_nearby(target, packet)
+  # A swing shows as a normal attack; a hit of the equipment splash range as a
+  # skill-less splash shown without a level.
+  defp swing_packet(:swing, attacker, target, damage_result),
+    do: PacketFactory.build_attack_packet(attacker, target, damage_result)
+
+  defp swing_packet(:splash, attacker, target, damage_result) do
+    PacketFactory.build_skill_damage_packet(attacker, target, 0, 0, damage_result,
+      type: :splash,
+      level_display: :unleveled
+    )
   end
 
   # Summons inherit equipment rates; an ordinary monster holding Meltdown has

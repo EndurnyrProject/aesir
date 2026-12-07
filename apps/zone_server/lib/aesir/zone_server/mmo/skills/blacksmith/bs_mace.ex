@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsMace do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 102,
     name: :bs_mace,
+    hit: :normal,
     display_name: "Smith Mace",
     max_level: 3,
     target_type: :passive,

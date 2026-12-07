@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HvanChaotic do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 8_014,
     name: :hvan_chaotic,
+    hit: :normal,
     display_name: "Benediction of Chaos",
     max_level: 5,
     target_type: :self,

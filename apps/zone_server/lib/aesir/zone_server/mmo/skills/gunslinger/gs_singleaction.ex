@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSingleaction do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 509,
     name: :gs_singleaction,
+    hit: :normal,
     display_name: "Single Action",
     max_level: 10,
     target_type: :passive,

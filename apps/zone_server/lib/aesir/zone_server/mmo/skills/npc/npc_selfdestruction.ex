@@ -70,7 +70,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction do
       authorize: target_rule(caster),
       damage_source: damage_source(caster),
       base_distance: definition.knockback,
-      native_requires_survival: true
+      native_requires_survival: true,
+      display_type: :attack
     )
 
     zap(caster, hp)

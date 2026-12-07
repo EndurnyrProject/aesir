@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkDownkick do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 415,
     name: :tk_downkick,
+    hit: :multi_hit,
     display_name: "Heel Drop",
     requires: [],
     max_level: 7,

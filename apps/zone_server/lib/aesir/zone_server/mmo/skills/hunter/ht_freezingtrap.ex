@@ -92,7 +92,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFreezingtrap do
         skip_crit: true,
         typed_results: true,
         shoot_range_los: true,
-        notify_on_survive: Trap.notice(group, __MODULE__, group.level)
+        notify_on_survive: Trap.notice(group, __MODULE__, group.level),
+        display_type: :splash
       )
 
       {:ok, Trap.spring(group, now)}

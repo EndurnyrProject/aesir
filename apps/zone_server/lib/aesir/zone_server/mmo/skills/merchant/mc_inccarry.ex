@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McInccarry do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 36,
     name: :mc_inccarry,
+    hit: :normal,
     display_name: "Enlarge Weight Limit",
     max_level: 10,
     target_type: :passive,

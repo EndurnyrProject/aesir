@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFirepillar do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 80,
     name: :wz_firepillar,
+    hit: :multi_hit,
     active_instance: 5,
     no_reiteration: true,
     no_footset: true,

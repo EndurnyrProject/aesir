@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsChainaction do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 511,
     name: :gs_chainaction,
+    hit: :multi_hit,
     display_name: "Chain Action",
     max_level: 10,
     target_type: :passive,

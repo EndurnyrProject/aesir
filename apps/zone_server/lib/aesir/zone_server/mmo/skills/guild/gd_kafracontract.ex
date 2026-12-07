@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdKafracontract do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 10_001,
     name: :gd_kafracontract,
+    hit: :normal,
     display_name: "Kafra Contract",
     max_level: 1,
     target_type: :passive,

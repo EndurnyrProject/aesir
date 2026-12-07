@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkSptime do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 423,
     name: :tk_sptime,
+    hit: :normal,
     display_name: "Happy Break",
     max_level: 10,
     target_type: :passive,

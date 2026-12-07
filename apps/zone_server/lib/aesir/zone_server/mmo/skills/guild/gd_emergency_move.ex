@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdEmergencyMove do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 10_019,
     name: :gd_emergency_move,
+    hit: :normal,
     display_name: "Emergency Move",
     max_level: 1,
     target_type: :self,

@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwNapalmvulcan do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 400,
     name: :hw_napalmvulcan,
+    hit: :multi_hit,
     requires: [],
     display_name: "Napalm Vulcan",
     max_level: 5,

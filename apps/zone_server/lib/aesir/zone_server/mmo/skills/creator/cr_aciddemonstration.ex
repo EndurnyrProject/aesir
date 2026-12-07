@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstration do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 490,
     name: :cr_aciddemonstration,
+    hit: :multi_hit,
     requires: [],
     display_name: "Acid Demonstration",
     max_level: 10,
