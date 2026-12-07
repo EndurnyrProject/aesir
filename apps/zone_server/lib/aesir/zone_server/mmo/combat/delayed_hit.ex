@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   At landing the hit is dropped when its target died or was replaced, left the
   caster's map, moved beyond the distance at scheduling plus 14 cells, or is a
   player under spawn invincibility, and when the caster itself is between maps.
+  A dead monster's session lands its pending hits from where it fell.
   """
 
   use TypedStruct
@@ -22,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
@@ -29,6 +31,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @travel_tolerance 14
+  @non_player_cap 1_000
   @ledger {__MODULE__, :ledger}
   @landing {__MODULE__, :landing}
   @dealt {__MODULE__, :dealt}
@@ -63,7 +66,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   `opts`: `:skill_id` of a skill hit, `:delivery` (`:unit` for a hit from a
   skill unit). Ground skills, skill-unit hits, Self-Destruction, an attack
   motion of at most 1 ms and the `delay_battle_damage` setting turned off all
-  land at once.
+  land at once. A monster's delay is capped at one second.
   """
   @spec delay(Combatant.t(), keyword()) :: non_neg_integer()
   def delay(%Combatant{unit_type: :player, amotion: amotion}, opts)
@@ -71,7 +74,25 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
     if Config.delay_battle_damage?() and in_person?(opts), do: amotion, else: 0
   end
 
+  def delay(%Combatant{unit_type: :mob, unit_id: id}, opts) do
+    with true <- Config.delay_battle_damage?() and in_person?(opts),
+         amotion when is_integer(amotion) and amotion > 1 <- mob_motion(id) do
+      min(amotion, @non_player_cap)
+    else
+      _immediate -> 0
+    end
+  end
+
   def delay(%Combatant{}, _opts), do: 0
+
+  # A monster's skill hit waits its status attack motion, which keeps a
+  # database motion under the 100 ms its normal attack is held to.
+  defp mob_motion(id) do
+    case UnitRegistry.get_unit(:mob, id) do
+      {:ok, {_module, %MobState{calculated: %{amotion: amotion}}, _pid}} -> amotion
+      _gone -> nil
+    end
+  end
 
   defp in_person?(opts),
     do: Keyword.get(opts, :delivery) != :unit and not immediate_skill?(opts[:skill_id])
@@ -143,6 +164,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   trigger is still held. A batch already landed lands nothing.
   """
   @spec land_due(integer(), SessionState.t()) :: SessionState.t()
+  @spec land_due(integer(), MobState.t()) :: MobState.t()
   def land_due(at, session) do
     started? = is_nil(Process.get(@dealt))
     if started?, do: Process.put(@dealt, %{})
@@ -175,6 +197,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
       %{state | game_state: landing.land.(player, target)}
     else
       _discarded -> state
+    end
+  end
+
+  defp land(%Landing{caster: {:mob, _id}} = landing, %MobState{} = mob) do
+    with {:ok, _pid, target, _kind} <- resolve(landing.impact, mob),
+         {:ok, target} <- batch_view(landing.impact.target, target) do
+      landing.land.(mob, target)
+    else
+      _discarded -> mob
     end
   end
 
@@ -224,6 +255,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
       |> Enum.any?(fn {_at, batch} -> Enum.any?(batch, &(&1.caster == caster)) end)
   end
 
+  @doc "When this process's last pending landing is due, nil when none is."
+  @spec last_due() :: integer() | nil
+  def last_due do
+    case Map.keys(Process.get(@ledger, %{})) do
+      [] -> nil
+      due -> Enum.max(due)
+    end
+  end
+
   @doc "Drops every pending landing of this process."
   @spec drop_all() :: :ok
   def drop_all do
@@ -232,12 +272,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   end
 
   @doc "Resolves the hit against the caster's current map and the live target."
-  @spec resolve(Impact.t(), PlayerState.t()) :: {:ok, pid(), struct(), atom()} | :discard
+  @spec resolve(Impact.t(), PlayerState.t() | MobState.t()) ::
+          {:ok, pid(), struct(), atom()} | :discard
   def resolve(
         %Impact{target: target, target_pid: pid, max_distance: reach},
-        %PlayerState{} = source
+        source
       ) do
-    with nil <- source.pending_map_load,
+    with nil <- map_load(source),
          {:ok, ^pid, unit, kind} <- TargetResolver.resolve(target),
          :ok <- TargetResolver.ensure_targetable(unit, kind),
          {:ok, ^kind, {x, y, map}} <- TargetResolver.resolve_target_position(target),
@@ -250,4 +291,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
       _unavailable -> :discard
     end
   end
+
+  defp map_load(%PlayerState{pending_map_load: pending}), do: pending
+  defp map_load(%MobState{}), do: nil
 end

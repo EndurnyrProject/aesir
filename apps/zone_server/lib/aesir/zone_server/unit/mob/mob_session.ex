@@ -606,10 +606,19 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
     {:stop, :normal, state}
   end
 
-  # :terminate stays bare: a singleton lifecycle atom (post-death cleanup timer).
+  # Combat: this monster's delayed hits.
   @impl GenServer
+  def handle_info({:combat, {:schedule_hit, landing}}, state) do
+    CombatHandler.handle_schedule_hit(landing, state)
+  end
+
+  def handle_info({:combat, {:land_hits, at}}, state) do
+    CombatHandler.handle_land_hits(at, state)
+  end
+
+  # :terminate stays bare: a singleton lifecycle atom (post-death cleanup timer).
   def handle_info(:terminate, state) do
-    {:stop, :normal, state}
+    CombatHandler.handle_terminate(state)
   end
 
   # Unknown messages must not crash a live mob session.

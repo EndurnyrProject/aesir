@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
+  alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Combat.Endure
   alias Aesir.ZoneServer.Mmo.ItemDrop.LootOwnership
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
@@ -42,6 +43,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   alias Phoenix.PubSub
 
   @emperium_id 1288
+
+  # A dead monster's session lingers this long after its death and after its
+  # last pending landing.
+  @cleanup_window_ms 1_000
 
   @doc """
   Applies `damage` to the mob, from `attacker_id` if known.
@@ -116,6 +121,41 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   end
 
   defp now, do: System.system_time(:millisecond)
+
+  @doc "Records a landing of this monster's hit that another process scheduled."
+  @spec handle_schedule_hit(DelayedHit.Landing.t(), MobState.t()) :: {:noreply, MobState.t()}
+  def handle_schedule_hit(landing, %MobState{} = state) do
+    # A dead summon has left the world with its pending hits.
+    unless state.is_dead and summoned?(state), do: :ok = DelayedHit.track(landing)
+    {:noreply, state}
+  end
+
+  @doc """
+  Lands this monster's hits due at `at`, a dead one's from where it fell.
+  """
+  @spec handle_land_hits(integer(), MobState.t()) :: {:noreply, MobState.t()}
+  def handle_land_hits(at, %MobState{} = state) do
+    landed = DelayedHit.land_due(at, state)
+    {:noreply, if(landed == state, do: state, else: StateCommit.commit(landed))}
+  end
+
+  @doc """
+  Ends a dead monster's session once its pending landings landed, leaving its
+  last landing the same cleanup window a death leaves, so the survival notices
+  its targets send back still find the session.
+  """
+  @spec handle_terminate(MobState.t()) ::
+          {:noreply, MobState.t()} | {:stop, :normal, MobState.t()}
+  def handle_terminate(%MobState{} = state) do
+    case DelayedHit.last_due() do
+      nil ->
+        {:stop, :normal, state}
+
+      at ->
+        Process.send_after(self(), :terminate, at + @cleanup_window_ms, abs: true)
+        {:noreply, state}
+    end
+  end
 
   @doc "Kills a slave only when the death belongs to its current master."
   @spec handle_master_death(integer(), MobState.t()) :: {:noreply, MobState.t()}
@@ -468,14 +508,21 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
 
     Slaves.master_died(updated_state)
 
+    # A monster no spawn placed leaves the world at once: its pending hits go
+    # with it. A spawned one stays until they landed.
+    if summoned?(state), do: DelayedHit.drop_all()
+
     # Notify coordinator of death for respawn scheduling and OnMyMobDead dispatch
     Coordinator.mob_died(state.map_name, state.instance_id, event_char_id(state, attacker_ref))
 
     # Schedule process termination after a brief delay to handle cleanup
-    Process.send_after(self(), :terminate, 1000)
+    Process.send_after(self(), :terminate, @cleanup_window_ms)
 
     {:noreply, updated_state}
   end
+
+  defp summoned?(%MobState{spawn_ref: %{summoned: true}}), do: true
+  defp summoned?(_state), do: false
 
   # The actual player source (`sd`), else the loot-priority player (`first_sd`),
   # else nil, which runs the event detached.
