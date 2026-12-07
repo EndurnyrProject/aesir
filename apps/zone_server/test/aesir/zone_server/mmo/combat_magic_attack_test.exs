@@ -459,7 +459,11 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
       end)
 
       reject(&EquipVanish.after_hit/4)
-      reject(&EquipComa.trigger?/2)
+
+      expect(EquipComa, :trigger?, fn %{unit_id: @target_id}, %{unit_id: @caster_id} ->
+        false
+      end)
+
       reject(&Knockback.skill/5)
 
       assert {:ok, {:player, @caster_id}} =
@@ -2154,7 +2158,11 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
       end)
 
       reject(&EquipVanish.after_hit/4)
-      reject(&EquipComa.trigger?/2)
+
+      expect(EquipComa, :trigger?, fn %{unit_id: @target_id}, %{unit_id: @caster_id} ->
+        false
+      end)
+
       reject(&Knockback.skill/5)
 
       assert [{:player, @caster_id}] =

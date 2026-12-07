@@ -255,6 +255,101 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedMagicHitTest do
     assert hits == [{:player, caster.character_id}, {:player, caster.character_id}]
   end
 
+  describe "a reflected spell" do
+    setup do
+      stub(MagicDefense, :resolve, fn _target, _hit_info -> :reflect end)
+      %{caster: caster()}
+    end
+
+    test "lands on the caster after its amotion, from the reflector's session", %{caster: caster} do
+      mob = mob(9711)
+      cast_at = System.monotonic_time(:millisecond)
+
+      assert {:ok, _ref} =
+               MagicAttack.execute_bolt(caster, {:mob, mob.instance_id}, @fire_bolt, 1)
+
+      refute_received {:"$gen_cast", {:unit, {:apply_damage, _, _, _}}}
+      assert_receive {:combat, {:land_hits, at}}, 2_000
+      assert at - cast_at >= PlayerState.to_combatant(caster).amotion
+
+      DelayedHit.land_due(at, mob)
+
+      assert_received {:"$gen_cast",
+                       {:unit, {:apply_damage, damage, {:mob, 9711}, %{reflected: true}}}}
+
+      assert damage > 0
+    end
+
+    test "is dropped when its reflector leaves the world before it lands", %{caster: caster} do
+      mob = mob(9712)
+
+      assert {:ok, _ref} =
+               MagicAttack.execute_bolt(caster, {:mob, mob.instance_id}, @fire_bolt, 1)
+
+      assert_receive {:combat, {:land_hits, _at}}, 2_000
+
+      :ok = DelayedHit.drop_all()
+      refute_receive {:"$gen_cast", {:unit, {:apply_damage, _, _, _}}}, 100
+    end
+
+    test "rolls the reflector's coma on the caster at landing", %{caster: caster} do
+      reflector = player(9713, 101)
+      :ok = UnitRegistry.register_unit(:player, 9713, PlayerState, reflector, self())
+      :ok = SpatialIndex.add_player(9713, reflector.x, reflector.y, reflector.map_name)
+      caster_id = caster.character_id
+      test_pid = self()
+      stub(Targeting, :validate_enemy, fn _attacker, _target -> :ok end)
+
+      stub(EquipComa, :trigger?, fn %{unit_id: 9713}, %{unit_id: ^caster_id} ->
+        send(test_pid, :coma_rolled)
+        true
+      end)
+
+      assert {:ok, _ref} = MagicAttack.execute_bolt(caster, {:player, 9713}, @fire_bolt, 1)
+      refute_received :coma_rolled
+      assert_receive {:combat, {:land_hits, at}}, 2_000
+
+      land(reflector, at)
+      assert_received :coma_rolled
+      assert_received {:"$gen_cast", {:unit, {:apply_coma, {:player, 9713}, _}}}
+    end
+
+    test "on a caster its Crusader covers is dealt by the caster to itself at cast; the landing deals nothing",
+         %{caster: caster} do
+      mob = mob(9714)
+      crusader = player(9715, 99)
+      caster_id = caster.character_id
+      :ok = UnitRegistry.register_unit(:player, 9715, PlayerState, crusader, self())
+      :ok = SpatialIndex.add_player(9715, crusader.x, crusader.y, crusader.map_name)
+      link = make_ref()
+
+      :ok =
+        StatusStorage.apply_status(:player, caster_id, :sc_devotion,
+          state: %{peer: {:player, 9715}, link_id: link, range: 3}
+        )
+
+      :ok =
+        StatusStorage.apply_status(:player, 9715, :sc_devoted_by,
+          state: %{links: %{caster_id => %{peer: {:player, caster_id}, link_id: link}}}
+        )
+
+      assert {:ok, _ref} =
+               MagicAttack.execute_bolt(caster, {:mob, mob.instance_id}, @fire_bolt, 1)
+
+      assert_received {:"$gen_cast",
+                       {:unit,
+                        {:apply_damage, damage, {:player, ^caster_id}, %{walk_delay?: false}}}}
+
+      assert damage > 0
+      assert_receive {:combat, {:land_hits, at}}, 2_000
+
+      DelayedHit.land_due(at, mob)
+
+      assert_received {:"$gen_cast",
+                       {:unit, {:apply_damage, 0, {:mob, 9714}, %{reflected: true}}}}
+    end
+  end
+
   test "a spell magic immunity turns into a miss rolls its coma when it would have landed" do
     caster = caster()
     mob = mob(9708)

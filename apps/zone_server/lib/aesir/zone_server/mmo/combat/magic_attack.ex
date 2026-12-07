@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.DamageDisplay
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
+  alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Combat.EquipComa
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
   alias Aesir.ZoneServer.Mmo.Combat.EquipVanish
@@ -35,6 +36,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Devotion
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Unit
@@ -156,9 +158,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
 
         :reflect ->
           attacker
-          |> deliver_reflected_hits(target, [damage], hit_info, {skill_id, skill_level}, 1)
-          |> Enum.map(&run_reflected_stages/1)
-          |> dispatch_reflected_procs()
+          |> deliver_reflected_hits(
+            target,
+            [damage],
+            hit_info,
+            {skill_id, skill_level, 1},
+            &run_reflected_stages/2
+          )
 
           {:ok, {attacker.unit_type, attacker.unit_id}}
 
@@ -802,11 +808,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
             target,
             damages,
             hit_info,
-            {skill_id, skill_level},
-            packet_divisions
+            {skill_id, skill_level, packet_divisions},
+            &run_reflected_bolt_effect(&1, &2, opts, target)
           )
-          |> Enum.map(&run_reflected_bolt_effect(&1, opts, target, caster_state))
-          |> dispatch_reflected_procs()
 
           magic_attack_result({attacker.unit_type, attacker.unit_id}, @no_hit, opts)
 
@@ -1169,22 +1173,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   end
 
   # A reflected spell's on-hit effect lands on the caster, sourced from the reflector.
-  defp run_reflected_effect(
-         {settled, settled_info} = reflected_hit,
-         splash,
-         reflector,
-         caster_ref
-       ) do
+  defp run_reflected_effect({settled, settled_info} = reflected_hit, caster, splash, reflector) do
     OnHitEffects.attack_stage(settled_info, settled)
 
     run_additional_effect(
       splash.additional_effect,
       reflector,
-      caster_ref,
-      splash.caster_state,
+      unit_ref(caster),
+      caster,
       settled,
       settled_info,
-      false
+      settled_info.coma?
     )
 
     OnHitEffects.counter_stage(settled_info, settled)
@@ -1192,7 +1191,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   end
 
   # A reflected hit that carries no on-hit effect still runs its equipment stages.
-  defp run_reflected_stages({settled, settled_info} = reflected_hit) do
+  defp run_reflected_stages({settled, settled_info} = reflected_hit, _caster) do
     OnHitEffects.after_hit(settled_info, settled)
     reflected_hit
   end
@@ -1365,17 +1364,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
           caster_ref = {attacker.unit_type, attacker.unit_id}
 
           reflected_hits =
-            attacker
-            |> deliver_reflected_hits(
+            deliver_reflected_hits(
+              attacker,
               target,
               [damage],
               hit_info,
-              {skill_id, skill_level},
-              packet_divisions
+              {skill_id, skill_level, packet_divisions},
+              &run_reflected_effect(&1, &2, splash, target)
             )
-            |> Enum.map(&run_reflected_effect(&1, splash, target, caster_ref))
-
-          dispatch_reflected_procs(reflected_hits)
 
           result = %{
             target_ref: caster_ref,
@@ -1532,19 +1528,22 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   defp successful_delivery(_delivery, :ok), do: :ok
   defp successful_delivery(_previous, delivery), do: delivery
 
-  # Delivers a reflected hit to the caster's owning session. Unlike an ordinary
-  # hit this never assumes the current process owns the caster: a Sight Blaster
-  # tick runs in the status tick manager and a Homunculus bolt runs in its
-  # owner's session, so the owner pid is resolved from the registry and the
-  # damage is always queued rather than returned as aggregate-local effects.
-  # Returns each reflected hit's settled amount and prepared hit information.
+  # A reflected spell: its damage against the caster is prepared and shown at
+  # cast, and lands after the caster's attack motion from the reflector's
+  # session (`DelayedHit.return_delay/3`), against the caster as it is then:
+  # the HP loss, the reflector's coma roll, `effect.(reflected_hit,
+  # caster_state)` and the reflector's equipment procs. A reflector gone by
+  # then drops it. The caster is never assumed to be this process: a Sight
+  # Blaster tick runs in the status tick manager and a Homunculus bolt in its
+  # owner's session. Returns each reflected hit's settled amount and prepared
+  # hit information.
   defp deliver_reflected_hits(
          attacker,
          reflector,
          damages,
          hit_info,
-         {skill_id, skill_level},
-         divisions
+         {skill_id, skill_level, divisions},
+         effect
        ) do
     attacker_modifiers = DamageShared.attacker_modifiers(attacker)
     hit_info = Map.merge(hit_info, %{reflected: true, div: divisions})
@@ -1561,7 +1560,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         |> then(&prepare_magic_hit(attacker.unit_type, attacker.unit_id, &1, hit_info, source))
       end)
 
-    Enum.map(prepared_hits, fn {damage, prepared_hit_info} ->
+    Enum.each(prepared_hits, fn {damage, prepared_hit_info} ->
       packet =
         PacketFactory.build_splash_damage_packet(
           reflector.unit_id,
@@ -1574,17 +1573,118 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         )
 
       DamageApplication.broadcast_nearby(attacker, packet)
-
-      proc_opts = [
-        divisions: divisions,
-        skill_id: skill_id,
-        immediate?: EquipProcDispatch.immediate?(skill_id, :direct)
-      ]
-
-      {damage,
-       queue_reflected_damage(attacker, damage, prepared_hit_info, source, {reflector, proc_opts})}
     end)
+
+    proc_opts = [
+      divisions: divisions,
+      skill_id: skill_id,
+      immediate?: EquipProcDispatch.immediate?(skill_id, :direct)
+    ]
+
+    landing_hits = devote_reflected(attacker, prepared_hits)
+
+    land = fn caster_state, reflector_now ->
+      land_reflected_hits(landing_hits, caster_state, reflector_now, {source, proc_opts}, effect)
+    end
+
+    schedule_reflected_landing(attacker, reflector, skill_id, land)
+    prepared_hits
   end
+
+  # A caster holding a Devotion link its Crusader still covers deals the
+  # reflected damage to itself at once, as fixed damage without effects; the
+  # landing then deals nothing but still runs its effects. A link that no
+  # longer holds ends, and the landing deals the damage.
+  defp devote_reflected(%Combatant{unit_type: :player, unit_id: id} = caster, prepared_hits) do
+    total = prepared_hits |> Enum.map(&elem(&1, 0)) |> Enum.sum()
+
+    case total > 0 and Devotion.redirect_target(id) do
+      {:ok, _crusader_id} ->
+        deal_self_damage(caster, total)
+        Enum.map(prepared_hits, fn {_damage, hit_info} -> {0, hit_info} end)
+
+      :stale ->
+        Devotion.teardown(id)
+        prepared_hits
+
+      _no_link ->
+        prepared_hits
+    end
+  end
+
+  defp devote_reflected(_caster, prepared_hits), do: prepared_hits
+
+  defp deal_self_damage(caster, damage) do
+    with {:ok, pid, _state, :player} <- TargetResolver.resolve(:player, caster.unit_id) do
+      DamageApplication.broadcast_nearby(
+        caster,
+        PacketFactory.build_counter_damage_packet(caster.unit_id, caster.unit_id, damage)
+      )
+
+      self_hit = %{
+        dmg_type: :misc,
+        div: 0,
+        walk_delay?: false,
+        pre_delivery_prepared?: true,
+        coma?: EquipComa.trigger?(caster, caster)
+      }
+
+      DamageApplication.apply_unit_damage(
+        :player,
+        pid,
+        caster.unit_id,
+        damage,
+        self_hit,
+        {:player, caster.unit_id}
+      )
+    end
+  end
+
+  defp schedule_reflected_landing(attacker, reflector, skill_id, land) do
+    with {:ok, pid, caster_state, _type} <- TargetResolver.resolve(unit_ref(attacker)) do
+      case DelayedHit.return_delay(attacker, reflector.unit_type, skill_id) do
+        0 ->
+          land.(caster_state, reflector)
+
+        delay ->
+          impact = DelayedHit.capture(reflector, attacker.position, attacker, pid)
+
+          DelayedHit.schedule(%DelayedHit.Landing{
+            at: impact.started_at + delay,
+            caster: unit_ref(reflector),
+            impact: impact,
+            land: fn reflector_state, live_caster ->
+              land.(live_caster, reflector_state.__struct__.to_combatant(reflector_state))
+              reflector_state
+            end
+          })
+      end
+    end
+
+    :ok
+  end
+
+  defp land_reflected_hits(prepared_hits, caster_state, reflector, {source, proc_opts}, effect) do
+    caster = caster_state.__struct__.to_combatant(caster_state)
+
+    prepared_hits
+    |> Enum.map(fn {damage, hit_info} ->
+      coma? = EquipComa.trigger?(reflector, caster)
+      hit_info = Map.put(hit_info, :coma?, coma?)
+      SkillLanding.note_remaining(unit_ref(caster), caster_state, damage, coma?)
+
+      reflected_hit =
+        {damage, queue_reflected_damage(caster, damage, hit_info, source, {reflector, proc_opts})}
+
+      effect.(reflected_hit, caster_state)
+    end)
+    |> dispatch_reflected_procs()
+  end
+
+  defp unit_ref(%Combatant{unit_type: type, unit_id: id}), do: {type, id}
+
+  defp unit_ref(state),
+    do: {state.__struct__.get_unit_type(state), state.__struct__.get_unit_id(state)}
 
   # The caster's own bReduceDamageReturn cuts the equipment-reflected spell
   # after its element step; a positive amount keeps at least one per division.
@@ -1600,19 +1700,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     do: max(damage - div(damage * min(100, rate), 100), divisions)
 
   # A reflected bolt's on-hit effect lands on the caster, sourced from the reflector.
-  defp run_reflected_bolt_effect({settled, settled_info} = reflected_hit, opts, reflector, caster) do
-    caster_ref = {caster.__struct__.get_unit_type(caster), caster.__struct__.get_unit_id(caster)}
-
+  defp run_reflected_bolt_effect({settled, settled_info} = reflected_hit, caster, opts, reflector) do
     OnHitEffects.attack_stage(settled_info, settled)
 
     run_additional_effect(
       Keyword.get(opts, :additional_effect),
       reflector,
-      caster_ref,
+      unit_ref(caster),
       caster,
       settled,
       settled_info,
-      false
+      settled_info.coma?
     )
 
     OnHitEffects.counter_stage(settled_info, settled)
