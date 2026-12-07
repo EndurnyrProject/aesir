@@ -41,20 +41,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcCriticalwound do
       skill_ratio: 100,
       skip_crit: true,
       skip_range: true,
-      report_hit: true
+      notify_on_survive: {self(), __MODULE__, {target, level}}
     ]
 
-    case Combat.execute_skill_attack(caster, target, opts) do
-      {:ok, %{hit?: true}} ->
-        apply_wound(caster, target, level, definition)
-        {:ok, caster}
+    with :ok <- Combat.execute_skill_attack(caster, target, opts), do: {:ok, caster}
+  end
 
-      {:ok, %{hit?: false}} ->
-        {:ok, caster}
-
-      {:error, _reason} = error ->
-        error
-    end
+  @doc """
+  Inflicts the wound on a target a connected hit left alive, once its notice
+  reaches the caster's session.
+  """
+  @impl Active
+  def deferred({target, level}, caster) do
+    _ = apply_wound(caster, target, level, definition())
+    :ok
   end
 
   defp apply_wound(caster, {type, id}, level, definition) do

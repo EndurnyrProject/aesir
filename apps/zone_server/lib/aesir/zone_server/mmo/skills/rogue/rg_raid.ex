@@ -70,33 +70,24 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
     {source_type, source_id} = source = caster_ref(caster)
     StatusInterpreter.remove_status(source_type, source_id, :sc_hiding)
 
-    result =
-      map_name
-      |> SplashTargets.select({x, y}, definition.splash_radius, caster_combatant(caster), false,
-        target_skill_units: true,
-        hits_ice_wall: true,
-        shoot_range_los: true
+    map_name
+    |> SplashTargets.select({x, y}, definition.splash_radius, caster_combatant(caster), false,
+      target_skill_units: true,
+      hits_ice_wall: true,
+      shoot_range_los: true
+    )
+    |> Enum.each(fn target_ref ->
+      # The reference never fails the cast per target: a target lost between
+      # the filter and the hit is simply skipped.
+      Combat.execute_skill_attack(
+        caster,
+        target_ref,
+        attack_opts(definition, level) ++
+          [notify_on_survive: {self(), __MODULE__, {source, target_ref, level}}]
       )
-      |> Enum.reduce_while(:ok, fn target_ref, :ok ->
-        case Combat.execute_skill_attack(caster, target_ref, attack_opts(definition, level)) do
-          {:ok, %{hit?: true}} ->
-            apply_riders(source, target_ref, level)
-            {:cont, :ok}
+    end)
 
-          {:ok, %{hit?: false}} ->
-            {:cont, :ok}
-
-          # The reference never fails the cast per target: a target lost
-          # between the filter and the hit is simply skipped.
-          {:error, _reason} ->
-            {:cont, :ok}
-        end
-      end)
-
-    case result do
-      :ok -> {:ok, caster}
-      {:error, _reason} = error -> error
-    end
+    {:ok, caster}
   end
 
   defp attack_opts(definition, level) do
@@ -104,10 +95,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
       skill_id: definition.id,
       skill_level: level,
       skill_ratio: skill_ratio(level),
-      skip_range: true,
-      report_hit: true
+      skip_range: true
     ]
   end
+
+  @doc """
+  Rolls Stun and Blind (and renewal's Raid) on a target a connected strike
+  left alive, once its notice reaches the caster's session.
+  """
+  @impl Active
+  def deferred({source, target_ref, level}, _caster), do: apply_riders(source, target_ref, level)
 
   defp caster_combatant(caster), do: caster.__struct__.to_combatant(caster)
 
@@ -117,6 +114,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
     success_rate = 10 + 3 * level
 
     StatusInterpreter.apply_status(target_type, target_id, :sc_stun,
+      val1: level,
       success_rate: success_rate,
       duration: 5_000,
       caster_id: source_id,
@@ -124,6 +122,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
     )
 
     StatusInterpreter.apply_status(target_type, target_id, :sc_blind,
+      val1: level,
       success_rate: success_rate,
       duration: blind_duration(),
       caster_id: source_id,
@@ -132,6 +131,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
 
     if GameMode.mode() == :renewal do
       StatusInterpreter.apply_status(target_type, target_id, :sc_raid,
+        val1: level,
+        duration: 10_000,
         success_rate: 100,
         caster_id: source_id,
         source_type: source_type

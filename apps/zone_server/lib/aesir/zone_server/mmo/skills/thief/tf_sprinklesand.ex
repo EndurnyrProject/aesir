@@ -42,27 +42,25 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfSprinklesand do
       skill_ratio: 130,
       element: :earth,
       skip_crit: true,
-      report_hit: true
+      notify_on_survive: {self(), __MODULE__, {target_ref(target), level}}
     ]
 
-    case Combat.execute_skill_attack(caster, target, opts) do
-      {:ok, %{hit?: true}} ->
-        maybe_blind(caster, target)
-        {:ok, caster}
-
-      {:ok, %{hit?: false}} ->
-        {:ok, caster}
-
-      {:error, _reason} = error ->
-        error
-    end
+    with :ok <- Combat.execute_skill_attack(caster, target, opts), do: {:ok, caster}
   end
 
-  defp maybe_blind(caster, target) do
+  @doc """
+  Rolls the blind on a target a connected hit left alive, once its notice
+  reaches the caster's session.
+  """
+  @impl Active
+  def deferred({target, level}, caster), do: maybe_blind(caster, target, level)
+
+  defp maybe_blind(caster, target, level) do
     {unit_type, unit_id} = target_ref(target)
     {source_type, source_id} = source_ref(caster)
 
     StatusInterpreter.apply_status(unit_type, unit_id, :sc_blind,
+      val1: level,
       duration: blind_duration_ms(),
       success_rate: blind_chance(caster),
       caster_id: source_id,

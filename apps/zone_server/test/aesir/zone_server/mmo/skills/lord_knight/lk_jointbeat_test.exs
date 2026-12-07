@@ -52,7 +52,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkJointbeatTest do
       assert opts[:skip_crit] == true
       assert opts[:skip_range] == true
       assert opts[:report_hit] == true
-      {:ok, %{hit?: false}}
+      {:ok, %{hit?: true, damage: 0}}
     end)
 
     :rand.seed(:exsss, {2, 3, 4})
@@ -88,7 +88,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkJointbeatTest do
     combatant = build(:player_combatant, unit_id: 6_150)
     combatant = %{combatant | base_stats: %{combatant.base_stats | str: 0}}
     stub(Combat, :resolve_combatant, fn 6_150 -> {:ok, combatant} end)
-    stub(Combat, :execute_skill_attack, fn _caster, 6_150, _opts -> {:ok, %{hit?: true}} end)
+
+    stub(Combat, :execute_skill_attack, fn _caster, 6_150, _opts ->
+      {:ok, %{hit?: true, damage: 1}}
+    end)
 
     :rand.seed(:exsss, {2, 3, 4})
     assert {:ok, ^caster} = LkJointbeat.cast(caster, {:unit, 6_150}, 10, definition)
@@ -113,7 +116,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkJointbeatTest do
     {:ok, definition} = Catalog.by_name(:lk_jointbeat)
     combatant = PlayerState.to_combatant(target)
     stub(Combat, :resolve_combatant, fn 6_150 -> {:ok, combatant} end)
-    stub(Combat, :execute_skill_attack, fn _caster, 6_150, _opts -> {:ok, %{hit?: true}} end)
+
+    stub(Combat, :execute_skill_attack, fn _caster, 6_150, _opts ->
+      {:ok, %{hit?: true, damage: 1}}
+    end)
 
     expect(StatusInterpreter, :apply_status, fn :player, 6_150, :sc_jointbeat, params ->
       assert params[:success_rate] == 45.6
@@ -128,7 +134,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkJointbeatTest do
     {:ok, definition} = Catalog.by_name(:lk_jointbeat)
     combatant = build(:mob_combatant, unit_id: 6_150, str: 40)
     stub(Combat, :resolve_combatant, fn 6_150 -> {:ok, combatant} end)
-    stub(Combat, :execute_skill_attack, fn _caster, 6_150, _opts -> {:ok, %{hit?: true}} end)
+
+    stub(Combat, :execute_skill_attack, fn _caster, 6_150, _opts ->
+      {:ok, %{hit?: true, damage: 1}}
+    end)
 
     expect(StatusInterpreter, :apply_status, fn :mob, 6_150, :sc_jointbeat, params ->
       assert params[:success_rate] == -0.8
@@ -139,12 +148,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkJointbeatTest do
     assert {:ok, ^caster} = LkJointbeat.cast(caster, {:unit, 6_150}, 1, definition)
   end
 
-  test "a missed strike leaves an eligible target unwounded" do
+  test "a connected strike with zero damage leaves an eligible target unwounded" do
     caster = spear_caster()
     {:ok, definition} = Catalog.by_name(:lk_jointbeat)
     combatant = build(:mob_combatant, unit_id: 6_150, str: 0)
     stub(Combat, :resolve_combatant, fn 6_150 -> {:ok, combatant} end)
-    stub(Combat, :execute_skill_attack, fn _caster, 6_150, _opts -> {:ok, %{hit?: false}} end)
+
+    stub(Combat, :execute_skill_attack, fn _caster, 6_150, _opts ->
+      {:ok, %{hit?: true, damage: 0}}
+    end)
+
     reject(&StatusInterpreter.apply_status/4)
 
     assert {:ok, ^caster} = LkJointbeat.cast(caster, {:unit, 6_150}, 10, definition)

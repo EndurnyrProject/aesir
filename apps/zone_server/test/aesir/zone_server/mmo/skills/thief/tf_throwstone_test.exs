@@ -21,6 +21,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstoneTest do
 
   defp caster, do: %{character_id: 1000}
 
+  setup do
+    stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
+    :ok
+  end
+
   defp definition do
     {:ok, definition} = Catalog.by_id(152)
     definition
@@ -35,23 +40,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstoneTest do
       assert opts[:base_damage] == 50
       assert opts[:element] == :neutral
       assert opts[:weapon_flag]
-      assert opts[:report_hit]
-      {:ok, %{hit?: true}}
+      assert opts[:notify_on_survive] == {self(), TfThrowstone, {{:mob, @target_id}, 1}}
+      :ok
     end)
-
-    stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
-    stub(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, _params -> :ok end)
 
     assert {:ok, ^caster} = TfThrowstone.cast(caster, {:unit, @target_id}, 1, definition())
   end
 
   test "a monster caster flings for 30 and can only stun" do
     caster = %{instance_id: 77}
-    stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
 
     expect(Combat, :execute_misc_attack, fn ^caster, @target_id, opts ->
       assert opts[:base_damage] == 30
-      {:ok, %{hit?: true}}
+      assert opts[:notify_on_survive] == {self(), TfThrowstone, {{:mob, @target_id}, 1}}
+      :ok
     end)
 
     expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, params ->
@@ -60,14 +62,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstoneTest do
     end)
 
     assert {:ok, ^caster} = TfThrowstone.cast(caster, {:unit, @target_id}, 1, definition())
+    assert :ok = TfThrowstone.deferred({{:mob, @target_id}, 1}, caster)
   end
 
-  test "a hit the caster's own Gravitation Field suppressed rolls no status" do
+  test "the cast rolls no status before the survival notice" do
     caster = caster()
 
-    stub(Combat, :execute_misc_attack, fn ^caster, @target_id, _opts ->
-      {:ok, %{hit?: false, damage: 0, target_survives?: true, coma?: false}}
-    end)
+    expect_notice(caster, {{:mob, @target_id}, 1})
 
     reject(&StatusInterpreter.apply_status/4)
 
@@ -83,8 +84,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstoneTest do
   test "applies sc_stun for 4500ms with a 3% chance, without applying blind" do
     caster = caster()
 
-    stub(Combat, :execute_misc_attack, fn ^caster, @target_id, _opts -> {:ok, %{hit?: true}} end)
-    stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
+    expect_notice(caster, {{:mob, @target_id}, 1})
 
     expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, params ->
       assert params[:duration] == 4_500
@@ -93,14 +93,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstoneTest do
     end)
 
     assert {:ok, ^caster} = TfThrowstone.cast(caster, {:unit, @target_id}, 1, definition())
+    assert :ok = TfThrowstone.deferred({{:mob, @target_id}, 1}, caster)
   end
 
   @tag game_mode: :pre_renewal
   test "classic applies sc_stun for 5000ms with a 3% chance, without applying blind" do
     caster = caster()
 
-    stub(Combat, :execute_misc_attack, fn ^caster, @target_id, _opts -> {:ok, %{hit?: true}} end)
-    stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
+    expect_notice(caster, {{:mob, @target_id}, 1})
 
     expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, params ->
       assert params[:duration] == 5_000
@@ -109,14 +109,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstoneTest do
     end)
 
     assert {:ok, ^caster} = TfThrowstone.cast(caster, {:unit, @target_id}, 1, definition())
+    assert :ok = TfThrowstone.deferred({{:mob, @target_id}, 1}, caster)
   end
 
   @tag game_mode: :renewal
   test "applies sc_blind for 20000ms only when stun is resisted" do
     caster = caster()
 
-    stub(Combat, :execute_misc_attack, fn ^caster, @target_id, _opts -> {:ok, %{hit?: true}} end)
-    stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
+    expect_notice(caster, {{:mob, @target_id}, 1})
 
     expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, params ->
       assert params[:success_rate] == 3
@@ -130,14 +130,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstoneTest do
     end)
 
     assert {:ok, ^caster} = TfThrowstone.cast(caster, {:unit, @target_id}, 1, definition())
+    assert :ok = TfThrowstone.deferred({{:mob, @target_id}, 1}, caster)
   end
 
   @tag game_mode: :pre_renewal
   test "classic applies sc_blind for 30000ms only when stun is resisted" do
     caster = caster()
 
-    stub(Combat, :execute_misc_attack, fn ^caster, @target_id, _opts -> {:ok, %{hit?: true}} end)
-    stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
+    expect_notice(caster, {{:mob, @target_id}, 1})
 
     expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, params ->
       assert params[:success_rate] == 3
@@ -151,13 +151,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstoneTest do
     end)
 
     assert {:ok, ^caster} = TfThrowstone.cast(caster, {:unit, @target_id}, 1, definition())
+    assert :ok = TfThrowstone.deferred({{:mob, @target_id}, 1}, caster)
   end
 
   test "forwards both status chances when stun is resisted" do
     caster = caster()
 
-    stub(Combat, :execute_misc_attack, fn ^caster, @target_id, _opts -> {:ok, %{hit?: true}} end)
-    stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
+    expect_notice(caster, {{:mob, @target_id}, 1})
 
     expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, params ->
       assert params[:success_rate] == 3
@@ -170,12 +170,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstoneTest do
     end)
 
     assert {:ok, ^caster} = TfThrowstone.cast(caster, {:unit, @target_id}, 1, definition())
+    assert :ok = TfThrowstone.deferred({{:mob, @target_id}, 1}, caster)
   end
 
   test "propagates an attack error without rolling status" do
     caster = caster()
 
-    stub(Combat, :execute_misc_attack, fn ^caster, @target_id, _opts ->
+    stub(Combat, :execute_misc_attack, fn ^caster, @target_id, opts ->
+      assert opts[:notify_on_survive] == {self(), TfThrowstone, {{:mob, @target_id}, 1}}
       {:error, :target_out_of_range}
     end)
 
@@ -211,8 +213,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstoneTest do
       assert %{source_id: ^source_id, expires_at: deadline} =
                StatusStorage.get_status(:player, target_id, :sc_blind)
 
-      stub(Combat, :execute_misc_attack, fn ^caster, {:player, ^target_id}, _opts ->
-        {:ok, %{hit?: true}}
+      expect(Combat, :execute_misc_attack, fn ^caster, {:player, ^target_id}, opts ->
+        assert opts[:notify_on_survive] == {self(), TfThrowstone, {{:player, target_id}, 1}}
+        :ok
       end)
 
       stub(Resistance, :roll_rate, fn _blind_chance -> true end)
@@ -220,6 +223,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstoneTest do
 
       assert {:ok, ^caster} =
                TfThrowstone.cast(caster, {:unit, {:player, target_id}}, 1, definition())
+
+      assert :ok = TfThrowstone.deferred({{:player, target_id}, 1}, caster)
 
       refute StatusStorage.get_status(:player, target_id, :sc_stun)
 
@@ -231,8 +236,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstoneTest do
   test "stun and blind carry the cast level" do
     caster = caster()
 
-    stub(Combat, :execute_misc_attack, fn ^caster, @target_id, _opts -> {:ok, %{hit?: true}} end)
-    stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
+    expect_notice(caster, {{:mob, @target_id}, 1})
 
     expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, params ->
       assert params[:val1] == 1
@@ -245,5 +249,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstoneTest do
     end)
 
     assert {:ok, ^caster} = TfThrowstone.cast(caster, {:unit, @target_id}, 1, definition())
+    assert :ok = TfThrowstone.deferred({{:mob, @target_id}, 1}, caster)
+  end
+
+  defp expect_notice(caster, payload) do
+    expect(Combat, :execute_misc_attack, fn ^caster, @target_id, opts ->
+      assert opts[:notify_on_survive] == {self(), TfThrowstone, payload}
+      :ok
+    end)
   end
 end

@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaidTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :setup_ets_tables
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "players require Hiding while mob casters bypass the requirement" do
@@ -53,10 +54,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaidTest do
   end
 
   @tag game_mode: :renewal
-  test "breaks Hiding and hits each nearby enemy, applying riders only on hit" do
+  test "breaks Hiding and hits each nearby enemy, applying riders only for the target whose notice arrives" do
     caster = build(:player_state, character_id: 1_000, map_name: "prontera", x: 150, y: 150)
     hit_target = mob(2_000, 151, 150)
-    missed_target = mob(2_001, 149, 150)
+    other_target = mob(2_001, 149, 150)
 
     expect(StatusInterpreter, :remove_status, fn :player, 1_000, :sc_hiding -> :ok end)
 
@@ -64,12 +65,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaidTest do
       [
         {:player, caster.character_id},
         {:mob, hit_target.instance_id},
-        {:mob, missed_target.instance_id}
+        {:mob, other_target.instance_id}
       ]
     end)
 
     :ok = UnitRegistry.register_unit(:mob, 2_000, MobState, hit_target, self())
-    :ok = UnitRegistry.register_unit(:mob, 2_001, MobState, missed_target, self())
+    :ok = UnitRegistry.register_unit(:mob, 2_001, MobState, other_target, self())
     :ets.insert(EtsTable.table_for(:map_cache), {"prontera", MapData.new("prontera", 200, 200)})
 
     expect(Combat, :execute_skill_attack, 2, fn ^caster, {:mob, target_id}, opts ->
@@ -78,19 +79,25 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaidTest do
       assert opts[:skill_level] == 3
       assert opts[:skill_ratio] == 500
       assert opts[:skip_range]
-      assert opts[:report_hit]
-      if target_id == 2_000, do: {:ok, %{hit?: true}}, else: {:ok, %{hit?: false}}
+
+      assert opts[:notify_on_survive] ==
+               {self(), RgRaid, {{:player, 1_000}, {:mob, target_id}, 3}}
+
+      :ok
     end)
 
     expect(StatusInterpreter, :apply_status, 3, fn :mob, 2_000, status_id, opts ->
       assert status_id in [:sc_stun, :sc_blind, :sc_raid]
+      assert opts[:val1] == 3
       assert opts[:success_rate] == if(status_id == :sc_raid, do: 100, else: 19)
+      if status_id == :sc_raid, do: assert(opts[:duration] == 10_000)
       assert opts[:caster_id] == caster.character_id
       assert opts[:source_type] == :player
       :ok
     end)
 
     assert {:ok, ^caster} = RgRaid.cast(caster, :self, 3, RgRaid.definition())
+    assert :ok = RgRaid.deferred({{:player, 1_000}, {:mob, 2_000}, 3}, caster)
   end
 
   test "strikes targetable ground cells without trying to inflict character statuses" do
@@ -116,13 +123,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaidTest do
       [{:skill_unit, cell_id}]
     end)
 
-    expect(Combat, :execute_skill_attack, fn ^caster, {:skill_unit, ^cell_id}, _ ->
-      {:ok, %{hit?: true}}
+    payload = {{:player, 1_000}, {:skill_unit, cell_id}, 3}
+
+    expect(Combat, :execute_skill_attack, fn ^caster, {:skill_unit, ^cell_id}, opts ->
+      assert opts[:notify_on_survive] == {self(), RgRaid, payload}
+      :ok
     end)
 
     reject(&StatusInterpreter.apply_status/4)
 
     assert {:ok, ^caster} = RgRaid.cast(caster, :self, 3, RgRaid.definition())
+    assert :ok = RgRaid.deferred(payload, caster)
   end
 
   defp mob(id, x, y) do
@@ -160,17 +171,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaidTest do
 
     expect(Combat, :execute_skill_attack, fn ^caster, {:mob, 2_000}, opts ->
       assert opts[:skill_ratio] == 220
-      {:ok, %{hit?: true}}
+      assert opts[:notify_on_survive] == {self(), RgRaid, {{:player, 1_000}, {:mob, 2_000}, 3}}
+      :ok
     end)
 
     expect(StatusInterpreter, :apply_status, 2, fn :mob, 2_000, status_id, opts ->
       assert status_id in [:sc_stun, :sc_blind]
+      assert opts[:val1] == 3
       assert opts[:success_rate] == 19
       assert opts[:duration] == if(status_id == :sc_stun, do: 5_000, else: 30_000)
       :ok
     end)
 
     assert {:ok, ^caster} = RgRaid.cast(caster, :self, 3, RgRaid.definition())
+    assert :ok = RgRaid.deferred({{:player, 1_000}, {:mob, 2_000}, 3}, caster)
   end
 
   @tag game_mode: :renewal
@@ -198,9 +212,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaidTest do
     test_pid = self()
     stub(StatusInterpreter, :remove_status, fn _, _, _ -> :ok end)
 
-    stub(Combat, :execute_skill_attack, fn _caster, target_ref, _opts ->
+    stub(Combat, :execute_skill_attack, fn ^caster, target_ref, opts ->
+      assert opts[:notify_on_survive] == {test_pid, RgRaid, {{:mob, 3000}, target_ref, 1}}
       send(test_pid, {:struck, target_ref})
-      {:ok, %{hit?: false}}
+      :ok
     end)
 
     assert {:ok, ^caster} = RgRaid.cast(caster, {:unit, 4001}, 1, RgRaid.definition())
@@ -233,10 +248,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaidTest do
     test_pid = self()
     stub(StatusInterpreter, :remove_status, fn _, _, _ -> :ok end)
 
-    stub(Combat, :execute_skill_attack, fn _caster, target_ref, _opts ->
+    stub(Combat, :execute_skill_attack, fn ^caster, target_ref, opts ->
+      assert opts[:notify_on_survive] == {test_pid, RgRaid, {{:player, 4001}, target_ref, 1}}
       send(test_pid, {:struck, target_ref})
-      {:ok, %{hit?: false}}
+      :ok
     end)
+
+    reject(&StatusInterpreter.apply_status/4)
 
     assert {:ok, ^caster} = RgRaid.cast(caster, :self, 1, RgRaid.definition())
     assert_received {:struck, {:mob, 3002}}
@@ -244,8 +262,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaidTest do
   end
 
   describe "mob Raid row" do
-    setup :set_mimic_from_context
-
     setup do
       map = "raid_row"
       :ets.insert(EtsTable.table_for(:map_cache), {map, MapData.new(map, 40, 40)})
@@ -267,9 +283,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaidTest do
 
       :ok = SpatialIndex.add_unit(:player, bystander.character_id, bystander.x, bystander.y, map)
 
-      stub(Combat, :execute_skill_attack, fn _, target_ref, _ ->
+      stub(Combat, :execute_skill_attack, fn attacker, target_ref, opts ->
+        assert opts[:notify_on_survive] ==
+                 {self(), RgRaid, {{:mob, attacker.instance_id}, target_ref, 1}}
+
         send(self(), {:struck, target_ref})
-        {:ok, %{hit?: false}}
+        :ok
       end)
 
       %{caster: caster, bystander_id: bystander.character_id}

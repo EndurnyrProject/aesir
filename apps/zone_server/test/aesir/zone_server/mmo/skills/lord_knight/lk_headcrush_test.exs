@@ -61,18 +61,30 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkHeadcrushTest do
     }
 
     stub(Combat, :resolve_combatant, fn id -> {:ok, Map.fetch!(targets, id)} end)
-    stub(Combat, :execute_skill_attack, fn _caster, _target, _opts -> {:ok, %{hit?: true}} end)
+
+    expect(Combat, :execute_skill_attack, 3, fn ^caster, id, opts ->
+      assert Map.has_key?(targets, id)
+      assert opts[:notify_on_survive] == {self(), LkHeadcrush, {id, 5}}
+      :ok
+    end)
+
     reject(&StatusInterpreter.apply_status/4)
 
     for id <- Map.keys(targets) do
       assert {:ok, ^caster} = LkHeadcrush.cast(caster, {:unit, id}, 5, definition)
+      assert :ok = LkHeadcrush.deferred({id, 5}, caster)
     end
   end
 
-  test "a missed strike never applies Bleeding" do
+  test "the cast does not apply Bleeding before the notice" do
     caster = %PlayerState{character_id: 5_130}
     {:ok, definition} = Catalog.by_name(:lk_headcrush)
-    stub(Combat, :execute_skill_attack, fn _caster, 6_130, _opts -> {:ok, %{hit?: false}} end)
+
+    expect(Combat, :execute_skill_attack, fn ^caster, 6_130, opts ->
+      assert opts[:notify_on_survive] == {self(), LkHeadcrush, {6_130, 5}}
+      :ok
+    end)
+
     reject(&Combat.resolve_combatant/1)
     reject(&StatusInterpreter.apply_status/4)
 
@@ -93,8 +105,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkHeadcrushTest do
       assert opts[:skill_ratio] == 300
       assert opts[:skip_crit] == true
       assert opts[:skip_range] == true
-      assert opts[:report_hit] == true
-      {:ok, %{hit?: false}}
+      assert opts[:notify_on_survive] == {self(), LkHeadcrush, {6_130, 5}}
+      :ok
     end)
 
     assert {:ok, ^caster} = LkHeadcrush.cast(caster, {:unit, 6_130}, 5, definition)
@@ -109,8 +121,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkHeadcrushTest do
       {:ok, build(:mob_combatant, unit_id: 6_130)}
     end)
 
-    stub(Combat, :execute_skill_attack, fn _caster, ^target_ref, _opts ->
-      {:ok, %{hit?: true}}
+    expect(Combat, :execute_skill_attack, fn ^caster, ^target_ref, opts ->
+      assert opts[:notify_on_survive] == {self(), LkHeadcrush, {target_ref, 5}}
+      :ok
     end)
 
     expect(StatusInterpreter, :apply_status, fn :mob, 6_130, :sc_bleeding, params ->
@@ -123,6 +136,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkHeadcrushTest do
     end)
 
     assert {:ok, ^caster} = LkHeadcrush.cast(caster, {:unit, target_ref}, 5, definition)
+    assert :ok = LkHeadcrush.deferred({target_ref, 5}, caster)
   end
 
   defp mob(modes) do

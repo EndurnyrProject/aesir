@@ -17,11 +17,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.EquipmentAilmentsTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
+  setup :verify_on_exit!
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
-    Mimic.copy(Resistance)
     stub(Resistance, :roll_rate, fn _ -> true end)
     caster = player(88_401, 100, 100)
     register(caster)
@@ -83,19 +83,22 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.EquipmentAilmentsTest do
     refute StatusStorage.has_status?(:mob, caster.instance_id, :sc_bleeding)
   end
 
-  test "Critical Wounds uses an ordinary weapon hit and only a connecting hit applies its rider",
+  test "Critical Wounds uses an ordinary weapon hit and applies its rider on the survival notice",
        %{caster: caster} do
     target = mob(88_407, 101, 100)
     register(target)
 
-    stub(Combat, :execute_skill_attack, fn ^caster, target_id, opts ->
+    payload = {target.instance_id, 2}
+
+    expect(Combat, :execute_skill_attack, fn ^caster, target_id, opts ->
       assert target_id == target.instance_id
       assert opts[:skill_ratio] == 100
       assert opts[:skip_crit]
       assert opts[:skip_range]
       assert opts[:hit_rate_bonus_pct] in [nil, 0]
       refute Keyword.has_key?(opts, :element)
-      {:ok, %{hit?: false}}
+      assert opts[:notify_on_survive] == {self(), NpcCriticalwound, payload}
+      :ok
     end)
 
     assert {:ok, ^caster} =
@@ -108,15 +111,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.EquipmentAilmentsTest do
 
     refute StatusStorage.has_status?(:mob, target.instance_id, :sc_criticalwound)
 
-    stub(Combat, :execute_skill_attack, fn _, _, _ -> {:ok, %{hit?: true}} end)
-
-    assert {:ok, ^caster} =
-             NpcCriticalwound.cast(
-               caster,
-               {:unit, target.instance_id},
-               2,
-               NpcCriticalwound.definition()
-             )
+    assert :ok = NpcCriticalwound.deferred(payload, caster)
 
     assert %{val1: 2, val2: 40, source_type: :player, source_id: 88_401} =
              StatusStorage.get_status(:mob, target.instance_id, :sc_criticalwound)

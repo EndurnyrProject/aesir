@@ -18,10 +18,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
   alias Aesir.ZoneServer.Unit.Stats.CurrentState
   alias Aesir.ZoneServer.Unit.Stats.DerivedStats
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
-    Mimic.copy(Cell)
     stub(Cell, :traversable?, fn "backstab", _x, _y -> true end)
     :ok
   end
@@ -113,7 +113,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
   end
 
   @tag game_mode: :renewal
-  test "the landing step rolls its hit from the landed cell and applies its stun chance on hit" do
+  test "the landing step strikes from the landed cell and its notice applies the stun chance" do
     caster = player(@katar_id, 10, 11)
     landed = %{caster | y: 9}
     target = mob(@target_id, 10, 10, 0)
@@ -126,11 +126,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
       assert opts[:skill_ratio] == 420
       refute Keyword.has_key?(opts, :ignore_flee)
       assert opts[:skip_range] == true
-      assert opts[:report_hit] == true
-      {:ok, %{hit?: true, damage: 0, target_survives?: true}}
+      assert opts[:notify_on_survive] == {self(), RgBackstap, {:mob, @target_id, 3}}
+      :ok
     end)
 
     expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, opts ->
+      assert opts[:val1] == 3
+      assert opts[:duration] == 4_500
       assert opts[:success_rate] == 11
       assert opts[:caster_id] == @caster_id
       assert opts[:source_type] == :player
@@ -138,6 +140,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
     end)
 
     assert {:ok, ^landed} = RgBackstap.movement_step(strike, landed, %{skill_id: 212})
+    assert :ok = RgBackstap.deferred({:mob, @target_id, 3}, landed)
   end
 
   @tag game_mode: :pre_renewal
@@ -163,7 +166,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
 
     expect(Combat, :execute_skill_attack, fn ^attacker, @target_id, opts ->
       assert opts[:skill_ratio] == 700
-      {:ok, %{hit?: true, damage: 0, target_survives?: true}}
+      assert opts[:notify_on_survive] == {self(), RgBackstap, {:mob, @target_id, 10}}
+      :ok
     end)
 
     expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, opts ->
@@ -174,6 +178,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
     end)
 
     assert {:ok, ^caster} = RgBackstap.cast(caster, {:unit, @target_id}, 10, definition())
+    assert :ok = RgBackstap.deferred({:mob, @target_id, 10}, caster)
   end
 
   @tag game_mode: :renewal
@@ -192,16 +197,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
     expect(Combat, :execute_skill_attack, fn ^landed, @target_id, opts ->
       assert opts[:skill_ratio] == 340
       assert opts[:hit_divisions] == 1
-      {:ok, %{hit?: true, damage: 0, target_survives?: true}}
+      assert opts[:notify_on_survive] == {self(), RgBackstap, {:mob, @target_id, 1}}
+      :ok
     end)
-
-    stub(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, _opts -> :ok end)
 
     assert {:ok, ^landed} = RgBackstap.movement_step(strike, landed, %{skill_id: 212})
   end
 
   @tag game_mode: :renewal
-  test "a landing step that misses or finds no target applies no stun" do
+  test "a landing step applies no stun before the notice or if the target is gone" do
     caster = player(@katar_id, 10, 9)
     landed = %{caster | y: 11}
     target = mob(@target_id, 10, 10, 0)
@@ -209,11 +213,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
     strike = staged_strike(caster, 1)
     reject(&StatusInterpreter.apply_status/4)
 
-    stub(Combat, :execute_skill_attack, fn _caster, @target_id, _opts -> {:ok, %{hit?: false}} end)
+    expect(Combat, :execute_skill_attack, fn ^landed, @target_id, opts ->
+      assert opts[:notify_on_survive] == {self(), RgBackstap, {:mob, @target_id, 1}}
+      :ok
+    end)
 
     assert {:ok, ^landed} = RgBackstap.movement_step(strike, landed, %{skill_id: 212})
 
-    stub(Combat, :execute_skill_attack, fn _caster, @target_id, _opts -> {:error, :dead} end)
+    expect(Combat, :execute_skill_attack, fn ^landed, @target_id, opts ->
+      assert opts[:notify_on_survive] == {self(), RgBackstap, {:mob, @target_id, 1}}
+      {:error, :dead}
+    end)
+
     assert {:ok, ^landed} = RgBackstap.movement_step(strike, landed, %{skill_id: 212})
   end
 
@@ -301,7 +312,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
     expect(Combat, :execute_skill_attack, fn ^landed, @target_id, opts ->
       assert opts[:hit_divisions] == 2
       assert opts[:skill_ratio] == 340
-      {:ok, %{hit?: false}}
+      assert opts[:notify_on_survive] == {self(), RgBackstap, {:mob, @target_id, 1}}
+      :ok
     end)
 
     assert {:ok, ^landed} = RgBackstap.movement_step(strike, landed, %{skill_id: 212})
@@ -318,7 +330,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
       assert opts[:skill_ratio] == 420
       assert opts[:ignore_flee] == true
       assert opts[:hit_divisions] == 1
-      {:ok, %{hit?: true, damage: 0, target_survives?: true}}
+      refute Keyword.has_key?(opts, :notify_on_survive)
+      :ok
     end)
 
     assert {:ok, ^caster} = RgBackstap.cast(caster, {:unit, @target_id}, 3, definition())
@@ -333,7 +346,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
 
     expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
       assert opts[:skill_ratio] == 700
-      {:ok, %{hit?: true, damage: 0, target_survives?: true}}
+      refute Keyword.has_key?(opts, :notify_on_survive)
+      :ok
     end)
 
     assert {:ok, ^caster} = RgBackstap.cast(caster, {:unit, @target_id}, 10, definition())

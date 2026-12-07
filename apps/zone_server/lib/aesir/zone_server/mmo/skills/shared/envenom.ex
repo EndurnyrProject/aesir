@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.Envenom do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @spec execute(map(), integer() | {atom(), integer()}, pos_integer()) ::
@@ -19,32 +20,39 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.Envenom do
       element: :poison,
       skip_crit: true,
       skip_range: true,
-      report_hit: true
+      notify_on_survive: {session(caster), __MODULE__, {target_ref(target), level}}
     ]
 
-    case Combat.execute_skill_attack(caster, target, opts) do
-      {:ok, %{hit?: true}} ->
-        maybe_poison(caster, target, level)
-        {:ok, caster}
-
-      {:ok, %{hit?: false}} ->
-        {:ok, caster}
-
-      {:error, _reason} = error ->
-        error
-    end
+    with :ok <- Combat.execute_skill_attack(caster, target, opts), do: {:ok, caster}
   end
+
+  @doc """
+  Rolls Poison on a target a connected hit left alive, once its notice reaches
+  the caster's session.
+  """
+  @spec deferred({{atom(), integer()}, pos_integer()}, struct()) :: :ok
+  def deferred({target, level}, caster), do: maybe_poison(caster, target, level)
+
+  # Poison React's counter strikes from the attacker's process, so the notice
+  # names the caster's own session.
+  defp session(caster), do: caster.__struct__.get_process_pid(caster) || self()
 
   defp maybe_poison(caster, target, level) do
     {unit_type, unit_id} = target_ref(target)
     {source_type, source_id} = source_ref(caster)
 
-    StatusInterpreter.apply_status(unit_type, unit_id, :sc_poison,
-      duration: poison_duration_ms(),
-      success_rate: 4 * level + 10,
-      caster_id: source_id,
-      source_type: source_type
-    )
+    result =
+      StatusInterpreter.apply_status(unit_type, unit_id, :sc_poison,
+        val1: level,
+        duration: poison_duration_ms(),
+        success_rate: 4 * level + 10,
+        caster_id: source_id,
+        source_type: source_type
+      )
+
+    # A player learns of a Poison that did not take.
+    if result != :ok and source_type == :player,
+      do: SkillHandler.report_cast_failure(52, source_id, :skill_failed)
 
     :ok
   end

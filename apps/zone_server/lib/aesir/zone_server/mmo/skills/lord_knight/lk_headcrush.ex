@@ -57,25 +57,24 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkHeadcrush do
   defp boss?(target_id), do: check_boss(target_id) == {:error, :boss_immune}
 
   defp strike(caster, {:unit, target_id}, level, definition) do
-    case Combat.execute_skill_attack(caster, target_id,
-           skill_id: definition.id,
-           skill_level: level,
-           skill_ratio: 100 + 40 * level,
-           skip_crit: true,
-           skip_range: true,
-           report_hit: true
-         ) do
-      {:ok, %{hit?: true}} ->
-        maybe_bleed(caster, target_id, level)
-        {:ok, caster}
-
-      {:ok, %{hit?: false}} ->
-        {:ok, caster}
-
-      {:error, _reason} = error ->
-        error
-    end
+    with :ok <-
+           Combat.execute_skill_attack(caster, target_id,
+             skill_id: definition.id,
+             skill_level: level,
+             skill_ratio: 100 + 40 * level,
+             skip_crit: true,
+             skip_range: true,
+             notify_on_survive: {self(), __MODULE__, {target_id, level}}
+           ),
+         do: {:ok, caster}
   end
+
+  @doc """
+  Rolls Bleeding on a target a connected hit left alive, once its notice
+  reaches the caster's session.
+  """
+  @impl Active
+  def deferred({target_id, level}, caster), do: maybe_bleed(caster, target_id, level)
 
   defp maybe_bleed(caster, target_id, level) do
     with {:ok, target} <- Combat.resolve_combatant(target_id),

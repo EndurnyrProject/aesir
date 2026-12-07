@@ -102,13 +102,16 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.HomunculusStatusRiderSweepTest do
     assert MapSet.subset?(MapSet.new(ids), imported_ids)
   end
 
+  # A connected hit the target survives sends the skill's survival notice back
+  # to the caster's session, which runs the rider.
   defp stub_combat(connected?) do
-    stub(Combat, :execute_skill_attack, fn _caster, _target, _opts ->
-      {:ok, %{hit?: connected?}}
+    stub(Combat, :execute_skill_attack, fn caster, _target, opts ->
+      if connected?, do: survive(caster, opts)
+      :ok
     end)
 
-    stub(Combat, :execute_misc_attack, fn _caster, _target, _opts ->
-      if connected?, do: {:ok, %{hit?: true}}, else: {:error, :miss}
+    stub(Combat, :execute_misc_attack, fn caster, _target, opts ->
+      if connected?, do: survive(caster, opts), else: {:error, :miss}
     end)
 
     stub(Combat, :execute_magic_attack, fn caster, target, opts ->
@@ -126,6 +129,13 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.HomunculusStatusRiderSweepTest do
     end)
 
     stub(Combat, :knockback, fn _type, _id, _x, _y, _distance -> :ok end)
+  end
+
+  defp survive(caster, opts) do
+    with {_pid, module, payload} <- opts[:notify_on_survive],
+         do: module.deferred(payload, caster)
+
+    :ok
   end
 
   defp capture_statuses do

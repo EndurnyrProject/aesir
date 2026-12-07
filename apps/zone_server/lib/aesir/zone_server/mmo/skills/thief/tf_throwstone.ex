@@ -58,21 +58,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstone do
       base_damage: base_damage(caster),
       element: :neutral,
       weapon_flag: true,
-      report_hit: true
+      notify_on_survive: {self(), __MODULE__, {target_ref(target), level}}
     ]
 
-    case Combat.execute_misc_attack(caster, target, opts) do
-      {:ok, %{hit?: true}} ->
-        maybe_stun_or_blind(caster, target, level, definition)
-        {:ok, caster}
-
-      {:ok, %{hit?: false}} ->
-        {:ok, caster}
-
-      {:error, _reason} = error ->
-        error
-    end
+    with :ok <- Combat.execute_misc_attack(caster, target, opts), do: {:ok, caster}
   end
+
+  @doc """
+  Rolls the stun, then for a player caster the blind, on a target a connected
+  throw left alive, once its notice reaches the caster's session.
+  """
+  @impl Active
+  def deferred({target, level}, caster),
+    do: maybe_stun_or_blind(caster, target, level, definition())
 
   defp maybe_stun_or_blind(caster, target, level, definition) do
     {unit_type, unit_id} = target_ref(target)

@@ -118,24 +118,32 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
         skill_level: level,
         skill_ratio: backstab_ratio(caster, level),
         hit_divisions: hit_divisions(caster, definition, level),
-        skip_range: true,
-        report_hit: true
+        skip_range: true
       ]
   end
 
   defp strike(attacker, {target_type, target_ref, level, opts}) do
-    case Combat.execute_skill_attack(attacker, target_ref, opts) do
-      {:ok, %{hit?: true}} ->
-        if GameMode.mode() == :renewal, do: apply_stun(attacker, target_type, target_ref, level)
-        :ok
-
-      {:ok, _no_effect} ->
-        :ok
-
-      {:error, _reason} = error ->
-        error
-    end
+    Combat.execute_skill_attack(
+      attacker,
+      target_ref,
+      opts ++ rider(target_type, target_ref, level)
+    )
   end
+
+  # Renewal's stun is the strike's additional effect.
+  defp rider(target_type, target_ref, level) do
+    if GameMode.mode() == :renewal,
+      do: [notify_on_survive: {self(), __MODULE__, {target_type, unit_id(target_ref), level}}],
+      else: []
+  end
+
+  @doc """
+  Rolls renewal's stun on a target a connected strike left alive, once its
+  notice reaches the caster's session.
+  """
+  @impl Active
+  def deferred({target_type, target_id, level}, caster),
+    do: apply_stun(caster, target_type, target_id, level)
 
   defp approach(caster, target) do
     case GameMode.mode() do
@@ -235,11 +243,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
 
   defp weapon_type(_caster), do: nil
 
-  defp apply_stun(caster, target_type, target_ref, level) do
+  defp apply_stun(caster, target_type, target_id, level) do
     {source_type, caster_id} = caster_ref(caster)
 
     _ =
-      StatusInterpreter.apply_status(target_type, unit_id(target_ref), :sc_stun,
+      StatusInterpreter.apply_status(target_type, target_id, :sc_stun,
+        val1: level,
         duration: 4_500,
         success_rate: 5 + 2 * level,
         caster_id: caster_id,

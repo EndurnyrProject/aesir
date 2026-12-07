@@ -18,11 +18,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.StatusAttackFamilyTest do
   alias Aesir.ZoneServer.Mmo.Skills.Npc.NpcSilenceattack
   alias Aesir.ZoneServer.Mmo.Skills.Npc.NpcSleepattack
   alias Aesir.ZoneServer.Mmo.Skills.Npc.NpcStunattack
+  alias Aesir.ZoneServer.Mmo.Skills.Npc.StatusStrike
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @target_id 3000
@@ -48,14 +50,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.StatusAttackFamilyTest do
         assert unquote(status) in known_status_ids()
       end
 
-      test "cast/4 hits and applies its status on a connecting hit" do
+      test "cast/4 requests a survival notice that applies its status" do
         {:ok, definition} = Catalog.by_id(unquote(id))
         caster = caster()
+        payload = {@target_id, 3, definition, unquote(status)}
 
         expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
           assert opts[:element] == unquote(element)
           assert opts[:skill_ratio] == 100
-          {:ok, %{hit?: true}}
+          assert opts[:notify_on_survive] == {self(), StatusStrike, payload}
+          :ok
         end)
 
         stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
@@ -67,14 +71,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.StatusAttackFamilyTest do
 
         assert {:ok, ^caster} =
                  unquote(module).cast(caster, {:unit, @target_id}, 3, definition)
+
+        assert :ok = StatusStrike.deferred(payload, caster)
       end
 
-      test "cast/4 skips the status on a miss" do
+      test "cast/4 applies no status before the survival notice" do
         {:ok, definition} = Catalog.by_id(unquote(id))
         caster = caster()
+        payload = {@target_id, 3, definition, unquote(status)}
 
-        stub(Combat, :execute_skill_attack, fn ^caster, @target_id, _opts ->
-          {:ok, %{hit?: false}}
+        expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
+          assert opts[:notify_on_survive] == {self(), StatusStrike, payload}
+          :ok
         end)
 
         reject(&StatusInterpreter.apply_status/4)

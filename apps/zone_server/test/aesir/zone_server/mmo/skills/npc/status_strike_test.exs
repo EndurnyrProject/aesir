@@ -2,7 +2,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.StatusStrikeTest do
   @moduledoc """
   Coverage for the shared `cast/5` body behind every NPC status-attack skill
   module (`NPC_STUNATTACK`, `NPC_POISON`, ...): the attack, the status rider
-  gated on a connecting hit, and the mob-caster range widening to
+  delivered on the survival notice, and the mob-caster range widening to
   `max(attack_range, skill_range)`.
   """
 
@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.StatusStrikeTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @caster_id 5001
@@ -67,6 +68,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.StatusStrikeTest do
 
   test "hits with 100% weapon ratio and a 20% hit bonus, then rolls 20% per level for the skill's duration" do
     caster = mob_caster()
+    definition = definition()
+    payload = {@target_id, 4, definition, :sc_poison}
 
     expect(Combat, :execute_skill_attack, fn passed_caster, @target_id, opts ->
       assert passed_caster.mob_data.attack_range == 9
@@ -76,8 +79,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.StatusStrikeTest do
       assert opts[:element] == :poison
       assert opts[:skip_crit] == true
       assert opts[:hit_rate_bonus_pct] == 20
-      assert opts[:report_hit] == true
-      {:ok, %{hit?: true}}
+      assert opts[:notify_on_survive] == {self(), StatusStrike, payload}
+      :ok
     end)
 
     stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
@@ -92,16 +95,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.StatusStrikeTest do
       :ok
     end)
 
-    assert {:ok, ^caster} =
-             StatusStrike.cast(caster, @target_id, 4, definition(), :sc_poison)
+    assert {:ok, ^caster} = StatusStrike.cast(caster, @target_id, 4, definition, :sc_poison)
+    assert :ok = StatusStrike.deferred(payload, caster)
   end
 
   test "preserves a typed Homunculus target for damage and status delivery" do
     caster = mob_caster()
     target_ref = {:homunculus, 1_500_001}
+    definition = definition()
+    payload = {target_ref, 1, definition, :sc_poison}
 
-    expect(Combat, :execute_skill_attack, fn _caster, ^target_ref, _opts ->
-      {:ok, %{hit?: true}}
+    expect(Combat, :execute_skill_attack, fn _caster, ^target_ref, opts ->
+      assert opts[:notify_on_survive] == {self(), StatusStrike, payload}
+      :ok
     end)
 
     reject(&UnitRegistry.unit_exists?/2)
@@ -111,48 +117,65 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.StatusStrikeTest do
       :ok
     end)
 
-    assert {:ok, ^caster} =
-             StatusStrike.cast(caster, target_ref, 1, definition(), :sc_poison)
+    assert {:ok, ^caster} = StatusStrike.cast(caster, target_ref, 1, definition, :sc_poison)
+    assert :ok = StatusStrike.deferred(payload, caster)
   end
 
   test "widens a mob caster's attack range only up to its skill range" do
     caster = mob_caster(12, 9)
+    definition = definition()
+    payload = {@target_id, 1, definition, :sc_poison}
 
-    expect(Combat, :execute_skill_attack, fn passed_caster, @target_id, _opts ->
+    expect(Combat, :execute_skill_attack, fn passed_caster, @target_id, opts ->
       assert passed_caster.mob_data.attack_range == 12
-      {:ok, %{hit?: false}}
+      assert opts[:notify_on_survive] == {self(), StatusStrike, payload}
+      :ok
     end)
 
-    assert {:ok, ^caster} = StatusStrike.cast(caster, @target_id, 1, definition(), :sc_poison)
+    assert {:ok, ^caster} = StatusStrike.cast(caster, @target_id, 1, definition, :sc_poison)
   end
 
-  test "does not apply the status on a miss, but still returns {:ok, caster}" do
+  test "the cast returns {:ok, caster} without applying the status before the notice" do
     caster = mob_caster()
+    definition = definition()
+    payload = {@target_id, 5, definition, :sc_stun}
 
-    stub(Combat, :execute_skill_attack, fn _caster, @target_id, _opts -> {:ok, %{hit?: false}} end)
+    expect(Combat, :execute_skill_attack, fn _caster, @target_id, opts ->
+      assert opts[:notify_on_survive] == {self(), StatusStrike, payload}
+      :ok
+    end)
 
     reject(&StatusInterpreter.apply_status/4)
 
-    assert {:ok, ^caster} = StatusStrike.cast(caster, @target_id, 5, definition(), :sc_stun)
+    assert {:ok, ^caster} = StatusStrike.cast(caster, @target_id, 5, definition, :sc_stun)
   end
 
   test "propagates a Combat error without applying the status" do
     caster = mob_caster()
+    definition = definition()
+    payload = {@target_id, 5, definition, :sc_stun}
 
-    stub(Combat, :execute_skill_attack, fn _caster, @target_id, _opts ->
+    expect(Combat, :execute_skill_attack, fn _caster, @target_id, opts ->
+      assert opts[:notify_on_survive] == {self(), StatusStrike, payload}
       {:error, :target_out_of_range}
     end)
 
     reject(&StatusInterpreter.apply_status/4)
 
     assert {:error, :target_out_of_range} =
-             StatusStrike.cast(caster, @target_id, 5, definition(), :sc_stun)
+             StatusStrike.cast(caster, @target_id, 5, definition, :sc_stun)
   end
 
   test "applies the status to a player target when the mob lookup misses" do
     caster = mob_caster()
+    definition = definition(:shadow)
+    payload = {@target_id, 2, definition, :sc_curse}
 
-    stub(Combat, :execute_skill_attack, fn _caster, @target_id, _opts -> {:ok, %{hit?: true}} end)
+    expect(Combat, :execute_skill_attack, fn _caster, @target_id, opts ->
+      assert opts[:notify_on_survive] == {self(), StatusStrike, payload}
+      :ok
+    end)
+
     stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> false end)
 
     expect(StatusInterpreter, :apply_status, fn :player, @target_id, :sc_curse, opts ->
@@ -160,14 +183,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.StatusStrikeTest do
       :ok
     end)
 
-    assert {:ok, ^caster} =
-             StatusStrike.cast(caster, @target_id, 2, definition(:shadow), :sc_curse)
+    assert {:ok, ^caster} = StatusStrike.cast(caster, @target_id, 2, definition, :sc_curse)
+    assert :ok = StatusStrike.deferred(payload, caster)
   end
 
   test "derives caster_id and source_type from a player caster" do
     caster = %PlayerState{character_id: 777}
+    definition = definition()
+    payload = {@target_id, 3, definition, :sc_poison}
 
-    stub(Combat, :execute_skill_attack, fn _caster, @target_id, _opts -> {:ok, %{hit?: true}} end)
+    expect(Combat, :execute_skill_attack, fn _caster, @target_id, opts ->
+      assert opts[:notify_on_survive] == {self(), StatusStrike, payload}
+      :ok
+    end)
+
     stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
 
     expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_poison, opts ->
@@ -177,6 +206,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.StatusStrikeTest do
       :ok
     end)
 
-    assert {:ok, ^caster} = StatusStrike.cast(caster, @target_id, 3, definition(), :sc_poison)
+    assert {:ok, ^caster} = StatusStrike.cast(caster, @target_id, 3, definition, :sc_poison)
+    assert :ok = StatusStrike.deferred(payload, caster)
   end
 end

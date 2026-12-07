@@ -47,11 +47,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkJointbeat do
              skip_range: true,
              report_hit: true
            ) do
-        {:ok, %{hit?: true}} ->
+        # The break follows the attack in the cast, for a hit that deals
+        # damage (a Devotion-forwarded one included).
+        {:ok, %{damage: damage}} when damage > 0 ->
           maybe_apply_break(caster, target, break, level)
           {:ok, caster}
 
-        {:ok, %{hit?: false}} ->
+        {:ok, _no_damage} ->
           {:ok, caster}
 
         {:error, _reason} = error ->

@@ -31,21 +31,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.StatusStrike do
       element: definition.element,
       skip_crit: true,
       hit_rate_bonus_pct: 20,
-      report_hit: true
+      notify_on_survive: {self(), __MODULE__, {target_id, level, definition, status}}
     ]
 
-    case Combat.execute_skill_attack(combat_caster(caster), target_id, opts) do
-      {:ok, %{hit?: true}} ->
-        apply_status(caster, target_id, level, definition, status)
-        {:ok, caster}
-
-      {:ok, %{hit?: false}} ->
-        {:ok, caster}
-
-      {:error, _reason} = error ->
-        error
-    end
+    with :ok <- Combat.execute_skill_attack(combat_caster(caster), target_id, opts),
+         do: {:ok, caster}
   end
+
+  @doc """
+  Inflicts the skill's status on a target a connected hit left alive, once its
+  notice reaches the caster's session.
+  """
+  @spec deferred({integer() | Ref.t(), pos_integer(), struct(), atom()}, struct()) :: :ok
+  def deferred({target_id, level, definition, status}, caster),
+    do: apply_status(caster, target_id, level, definition, status)
 
   @spec combat_caster(struct()) :: struct()
   defp combat_caster(%MobState{mob_data: mob_data} = caster) do

@@ -70,27 +70,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmBash do
       hit_rate_bonus_pct: 5 * level,
       skip_crit: true,
       skip_range: true,
-      report_hit: true
+      notify_on_survive: {self(), __MODULE__, {target_ref(target), level}}
     ]
 
-    case Combat.execute_skill_attack(caster, target, opts) do
-      {:ok, %{hit?: true}} ->
-        apply_riders(caster, target, level)
-        {:ok, caster}
+    with :ok <- Combat.execute_skill_attack(caster, target, opts), do: {:ok, caster}
+  end
 
-      {:ok, %{hit?: false}} ->
-        {:ok, caster}
-
-      {:error, _reason} = error ->
-        error
-    end
+  @doc """
+  Rolls Fatal Blow's stun on a target a connected Bash left alive, once its
+  notice reaches the caster's session.
+  """
+  @impl Active
+  def deferred({target, level}, caster) do
+    apply_riders(caster, target, level)
+    :ok
   end
 
   defp apply_riders(%{character_id: _} = caster, target, level) do
     :sm_bash
     |> Passives.rider_for(level, caster)
     |> Enum.each(fn {:apply_status, status_id, opts} ->
-      maybe_apply_rider(caster, target, status_id, opts)
+      maybe_apply_rider(caster, target, status_id, Keyword.put(opts, :level, level))
     end)
   end
 
@@ -100,6 +100,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmBash do
     {unit_type, unit_id} = target_ref(target)
 
     StatusInterpreter.apply_status(unit_type, unit_id, status_id,
+      val1: opts[:level],
       duration: opts[:duration],
       success_rate: Keyword.fetch!(opts, :chance) / 100,
       caster_id: caster_id,

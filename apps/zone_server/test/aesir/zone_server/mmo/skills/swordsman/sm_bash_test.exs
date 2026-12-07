@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmBashTest do
   alias Aesir.ZoneServer.Unit.Stats.DerivedStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @target_id 2000
@@ -42,6 +43,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmBashTest do
     %PlayerState{character_id: 1000, stats: stats}
   end
 
+  setup do
+    stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
+    :ok
+  end
+
   defp definition do
     {:ok, definition} = Catalog.by_name(:sm_bash)
     definition
@@ -57,8 +63,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmBashTest do
       assert opts[:skip_crit] == true
       assert opts[:skip_range] == true
       assert definition().range == 1
-      assert opts[:report_hit] == true
-      {:ok, %{hit?: true}}
+      assert opts[:notify_on_survive] == {self(), SmBash, {{:mob, @target_id}, 7}}
+      :ok
     end)
 
     assert {:ok, ^caster} = SmBash.cast(caster, {:unit, @target_id}, 7, definition())
@@ -82,39 +88,43 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmBashTest do
 
     expect(Combat, :execute_skill_attack, fn ^caster, {:homunculus, @target_id}, opts ->
       assert opts[:skill_ratio] == 280
-      {:ok, %{hit?: true}}
+      assert opts[:notify_on_survive] == {self(), SmBash, {{:homunculus, @target_id}, 6}}
+      :ok
     end)
 
     reject(&StatusInterpreter.apply_status/4)
 
     assert {:ok, ^caster} =
              SmBash.cast(caster, {:unit, {:homunculus, @target_id}}, 6, definition())
+
+    assert :ok = SmBash.deferred({{:homunculus, @target_id}, 6}, caster)
   end
 
-  test "cast/4 returns {:ok, caster} and does not apply stun when SM_FATALBLOW is not learned" do
+  test "the notice does not apply stun when SM_FATALBLOW is not learned" do
     caster = build_caster(%{})
 
-    stub(Combat, :execute_skill_attack, fn ^caster, @target_id, _opts -> {:ok, %{hit?: true}} end)
+    expect_notice(caster, {{:mob, @target_id}, 6})
     reject(&StatusInterpreter.apply_status/4)
 
     assert {:ok, ^caster} = SmBash.cast(caster, {:unit, @target_id}, 6, definition())
+    assert :ok = SmBash.deferred({{:mob, @target_id}, 6}, caster)
   end
 
-  test "cast/4 never applies stun at level 5 even with SM_FATALBLOW learned" do
+  test "the notice never applies stun at level 5 even with SM_FATALBLOW learned" do
     caster = build_caster(%{145 => 1})
 
-    stub(Combat, :execute_skill_attack, fn ^caster, @target_id, _opts -> {:ok, %{hit?: true}} end)
+    expect_notice(caster, {{:mob, @target_id}, 5})
     reject(&StatusInterpreter.apply_status/4)
 
     assert {:ok, ^caster} = SmBash.cast(caster, {:unit, @target_id}, 5, definition())
+    assert :ok = SmBash.deferred({{:mob, @target_id}, 5}, caster)
   end
 
   @tag game_mode: :renewal
-  test "cast/4 applies sc_stun to a mob target at level 6 with SM_FATALBLOW and a 100 percent source chance" do
+  test "the notice applies sc_stun to a mob target at level 6 with SM_FATALBLOW and a 100 percent source chance" do
     caster = build_caster(%{145 => 1})
 
-    stub(Combat, :execute_skill_attack, fn ^caster, @target_id, _opts -> {:ok, %{hit?: true}} end)
-    stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
+    expect_notice(caster, {{:mob, @target_id}, 6})
 
     expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, params ->
       assert params[:duration] == 4_500
@@ -123,14 +133,25 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmBashTest do
     end)
 
     assert {:ok, ^caster} = SmBash.cast(caster, {:unit, @target_id}, 6, definition())
+    assert :ok = SmBash.deferred({{:mob, @target_id}, 6}, caster)
+  end
+
+  test "Fatal Blow's stun carries Bash's level" do
+    caster = build_caster(%{145 => 1})
+
+    expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, params ->
+      assert params[:val1] == 8
+      :ok
+    end)
+
+    assert :ok = SmBash.deferred({{:mob, @target_id}, 8}, caster)
   end
 
   @tag game_mode: :pre_renewal
-  test "cast/4 applies the longer classic sc_stun at level 6 with SM_FATALBLOW" do
+  test "the notice applies the longer classic sc_stun at level 6 with SM_FATALBLOW" do
     caster = build_caster(%{145 => 1})
 
-    stub(Combat, :execute_skill_attack, fn ^caster, @target_id, _opts -> {:ok, %{hit?: true}} end)
-    stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
+    expect_notice(caster, {{:mob, @target_id}, 6})
 
     expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, params ->
       assert params[:duration] == 5_000
@@ -139,12 +160,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmBashTest do
     end)
 
     assert {:ok, ^caster} = SmBash.cast(caster, {:unit, @target_id}, 6, definition())
+    assert :ok = SmBash.deferred({{:mob, @target_id}, 6}, caster)
   end
 
-  test "cast/4 applies stun to a player target when the mob lookup misses" do
+  test "the notice applies stun to a player target when the mob lookup misses" do
     caster = build_caster(%{145 => 1})
 
-    stub(Combat, :execute_skill_attack, fn ^caster, @target_id, _opts -> {:ok, %{hit?: true}} end)
+    expect_notice(caster, {{:player, @target_id}, 6})
     stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> false end)
 
     expect(StatusInterpreter, :apply_status, fn :player, @target_id, :sc_stun, _params ->
@@ -152,13 +174,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmBashTest do
     end)
 
     assert {:ok, ^caster} = SmBash.cast(caster, {:unit, @target_id}, 6, definition())
+    assert :ok = SmBash.deferred({{:player, @target_id}, 6}, caster)
   end
 
-  test "cast/4 forwards the basis-point stun chance as a percentage" do
+  test "the notice forwards the basis-point stun chance as a percentage" do
     caster = build_caster(%{145 => 1}, 99)
 
-    stub(Combat, :execute_skill_attack, fn ^caster, @target_id, _opts -> {:ok, %{hit?: true}} end)
-    stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
+    expect_notice(caster, {{:mob, @target_id}, 6})
 
     expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, params ->
       assert params[:success_rate] == 9.9
@@ -166,14 +188,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmBashTest do
     end)
 
     assert {:ok, ^caster} = SmBash.cast(caster, {:unit, @target_id}, 6, definition())
+    assert :ok = SmBash.deferred({{:mob, @target_id}, 6}, caster)
   end
 
-  test "cast/4 does not apply stun when the attack is dodged, but still returns {:ok, caster}" do
-    # base_level 1000 at bash level 6 would make the stun roll guaranteed if it
-    # ran; the miss must skip the roll entirely.
+  test "cast/4 returns {:ok, caster} without applying stun before the notice" do
     caster = build_caster(%{145 => 1})
 
-    stub(Combat, :execute_skill_attack, fn ^caster, @target_id, _opts -> {:ok, %{hit?: false}} end)
+    expect_notice(caster, {{:mob, @target_id}, 6})
 
     reject(&StatusInterpreter.apply_status/4)
 
@@ -183,7 +204,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmBashTest do
   test "cast/4 propagates an attack error without applying riders" do
     caster = build_caster(%{145 => 1})
 
-    stub(Combat, :execute_skill_attack, fn ^caster, @target_id, _opts ->
+    stub(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
+      assert opts[:notify_on_survive] == {self(), SmBash, {{:mob, @target_id}, 6}}
       {:error, :target_out_of_range}
     end)
 
@@ -208,10 +230,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmBashTest do
     for level <- [1, 5, 10] do
       expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
         assert opts[:hit_rate_bonus_pct] == 5 * level
-        {:ok, %{hit?: false}}
+        assert opts[:notify_on_survive] == {self(), SmBash, {{:mob, @target_id}, level}}
+        :ok
       end)
 
       assert {:ok, ^caster} = SmBash.cast(caster, {:unit, @target_id}, level, definition())
     end
+  end
+
+  defp expect_notice(caster, payload) do
+    expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
+      assert opts[:notify_on_survive] == {self(), SmBash, payload}
+      :ok
+    end)
   end
 end
