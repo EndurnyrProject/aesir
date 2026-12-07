@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
+  alias Aesir.ZoneServer.Mmo.Combat.SkillLanding
   alias Aesir.ZoneServer.Mmo.Combat.SpDrain
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
@@ -479,9 +480,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       resolve_mob_attack_or_intercept(
         attacker_combatant,
         target_combatant,
-        target_pid,
-        target_type,
-        target_combatant.unit_id
+        {target_type, target_combatant.unit_id, target_pid, target_state}
       )
     else
       false -> {:error, :invalid_target}
@@ -598,7 +597,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     end
   end
 
-  defp resolve_mob_attack_or_intercept(attacker, target, target_pid, target_type, target_id) do
+  defp resolve_mob_attack_or_intercept(
+         attacker,
+         target,
+         {target_type, target_id, _pid, _state} = destination
+       ) do
     case before_weapon_hit(:mob, attacker, target, target_type, target_id, @mob_root_level) do
       {:intercept, _result} ->
         :intercepted
@@ -616,14 +619,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
             )
             |> apply_damage_modifier(modifier)
 
-          resolve_mob_attack(
-            combat_result,
-            attacker,
-            target,
-            target_pid,
-            target_type,
-            target_id
-          )
+          resolve_mob_attack(combat_result, attacker, target, destination)
         end
     end
   end
@@ -632,9 +628,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          combat_result,
          attacker_combatant,
          target_combatant,
-         target_pid,
-         target_type,
-         target_id
+         {_type, target_id, _pid, _state} = destination
        ) do
     case combat_result do
       {:miss} ->
@@ -656,14 +650,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         DamageApplication.broadcast_nearby(target_combatant, dodge_packet)
 
       {:hit, damage_result} ->
-        handle_mob_attack_hit(
-          damage_result,
-          attacker_combatant,
-          target_combatant,
-          target_pid,
-          target_type,
-          target_id
-        )
+        handle_mob_attack_hit(damage_result, attacker_combatant, target_combatant, destination)
     end
 
     :ok
@@ -1759,38 +1746,28 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
   # Summons inherit equipment rates; an ordinary monster holding Meltdown has
   # its own rates. Only these hits need the target's pre-delivery HP snapshot.
+  # A summoned monster's (or a Meltdown holder's) equipment breaks, decided
+  # on the target as the hit lands.
   defp summon_break_hit(
          %{unit_type: :mob, proc_owner_id: owner, unit_id: id} = attacker,
-         target_type,
-         target_id,
+         target,
          damage,
          hit_info
        ) do
     if is_integer(owner) or StatusStorage.has_status?(:mob, id, :sc_meltdown) do
-      prepare_mob_break_hit(attacker, target_type, target_id, damage, hit_info)
+      attack_flag = normal_attack_flag(attacker)
+      hp = target.state.__struct__.get_stats(target.state).hp
+
+      event =
+        EquipProcDispatch.event(attack_flag, damage, hit_info, target_survives?: hp > damage)
+
+      {:ok, attacker, target, event, attack_flag}
     else
       :none
     end
   end
 
-  defp summon_break_hit(_attacker, _target_type, _target_id, _damage, _hit_info), do: :none
-
-  defp prepare_mob_break_hit(attacker, target_type, target_id, damage, hit_info) do
-    case TargetResolver.resolve(target_type, target_id) do
-      {:ok, target_pid, target_state, ^target_type} ->
-        attack_flag = normal_attack_flag(attacker)
-        hp = target_state.__struct__.get_stats(target_state).hp
-
-        event =
-          EquipProcDispatch.event(attack_flag, damage, hit_info, target_survives?: hp > damage)
-
-        {:ok, attacker, %{type: target_type, id: target_id, pid: target_pid, state: target_state},
-         event, attack_flag}
-
-      _unresolved ->
-        :none
-    end
-  end
+  defp summon_break_hit(_attacker, _target, _damage, _hit_info), do: :none
 
   defp dispatch_summon_breaks(:none, _delivery), do: :ok
   defp dispatch_summon_breaks(_hit, {:error, _reason}), do: :ok
@@ -1803,9 +1780,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          damage_result,
          attacker_combatant,
          target_combatant,
-         target_pid,
-         target_type,
-         target_id
+         {target_type, target_id, target_pid, target_state}
        ) do
     damage = damage_result.damage
     is_critical = damage_result.is_critical
@@ -1814,8 +1789,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       "Combat: Mob #{attacker_combatant.unit_id} attacking player #{target_id} for #{damage} damage#{if is_critical, do: " (CRITICAL)", else: ""}"
     )
 
-    # Show the hit animation/damage number first, then apply HP loss so the
-    # SP_HP update (and any death) follows the visible strike.
     hit_info = %{
       dmg_type: :physical,
       is_short: not long_range_attack?(attacker_combatant),
@@ -1852,9 +1825,43 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       )
 
     DamageApplication.broadcast_nearby(target_combatant, attack_packet)
+    destination = {target_type, target_id, target_pid}
 
-    break_hit =
-      summon_break_hit(attacker_combatant, target_type, target_id, damage, hit_info)
+    case DelayedHit.delay(attacker_combatant, []) do
+      0 ->
+        land_mob_attack(attacker_combatant, target_state, destination, damage, hit_info)
+
+      delay ->
+        impact =
+          DelayedHit.capture(
+            attacker_combatant,
+            target_combatant.position,
+            target_combatant,
+            target_pid
+          )
+
+        DelayedHit.schedule(%DelayedHit.Landing{
+          at: impact.started_at + delay,
+          caster: {:mob, attacker_combatant.unit_id},
+          impact: impact,
+          land: fn mob, live_target ->
+            attacker = mob.__struct__.to_combatant(mob)
+            land_mob_attack(attacker, live_target, destination, damage, hit_info)
+            mob
+          end
+        })
+    end
+  end
+
+  # A monster's normal attack lands: the HP loss, then its additional effects
+  # (equipment breaks, the attack stage) and the target's counter stage, each
+  # reading both sides as they are now.
+  defp land_mob_attack(attacker, target_state, {target_type, target_id, target_pid}, damage, info) do
+    target = target_state.__struct__.to_combatant(target_state)
+    hit_info = SkillLanding.refresh_proc(info, attacker, target, target_state)
+    live = %{type: target_type, id: target_id, pid: target_pid, state: target_state}
+    break_hit = summon_break_hit(attacker, live, damage, hit_info)
+    SkillLanding.note_remaining({target_type, target_id}, target_state, damage, false)
 
     delivery =
       DamageApplication.apply_unit_damage(
@@ -1863,16 +1870,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         target_id,
         damage,
         hit_info,
-        mob_damage_source(target_type, attacker_combatant.unit_id)
+        mob_damage_source(target_type, attacker.unit_id)
       )
 
     dispatch_summon_breaks(break_hit, delivery)
 
     OnHitEffects.after_hit(
-      attacker_combatant,
-      target_combatant,
+      attacker,
+      target,
       EquipProcDispatch.hit_event(hit_info, damage),
-      attack_flag: normal_attack_flag(attacker_combatant)
+      attack_flag: normal_attack_flag(attacker)
     )
   end
 

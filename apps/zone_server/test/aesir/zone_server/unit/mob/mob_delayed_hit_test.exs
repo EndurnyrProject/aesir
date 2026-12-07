@@ -7,9 +7,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobDelayedHitTest do
 
   alias Aesir.TestMob
   alias Aesir.ZoneServer.Map.Coordinator
+  alias Aesir.ZoneServer.Mmo.Combat.AutoAttack
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
+  alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler
@@ -113,6 +115,57 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobDelayedHitTest do
 
       {:noreply, _dead} = CombatHandler.handle_schedule_hit(landing, dead)
       assert DelayedHit.pending?({:mob, id}) == not summoned?
+    end
+  end
+
+  describe "normal attack" do
+    setup do
+      stub(DamageCalculator, :calculate_damage, fn _, _ ->
+        {:ok, %{damage: 20, is_critical: false}}
+      end)
+
+      :ok
+    end
+
+    test "a monster's normal attack lands after its amotion, capped at 1000 ms" do
+      test_pid = self()
+
+      stub(OnHitEffects, :after_hit, fn _attacker, _target, _stages, _opts ->
+        send(test_pid, :on_hit_effects)
+        :ok
+      end)
+
+      for {id, motion, earliest, latest} <- [
+            {9_411, 500, 500, 1_000},
+            {9_412, 1_500, 1_000, 1_500}
+          ] do
+        caster = monster(id, attack_motion: motion)
+        swung_at = System.monotonic_time(:millisecond)
+
+        assert :ok = AutoAttack.execute_mob_attack(caster, {:player, @target_id})
+        refute_received {:"$gen_cast", {:unit, {:apply_damage, _, _, _}}}
+        refute_received :on_hit_effects
+        assert_receive {:combat, {:land_hits, at}}, 2_000
+        assert at - swung_at >= earliest and at - swung_at < latest
+
+        {:noreply, _caster} = CombatHandler.handle_land_hits(at, caster)
+
+        assert_received {:"$gen_cast",
+                         {:unit, {:apply_damage, 20, {:mob, ^id}, %{basic_attack?: true}}}}
+
+        assert_received :on_hit_effects
+      end
+    end
+
+    test "a monster's normal attack on a target that warped away is discarded" do
+      caster = monster(9_413)
+
+      assert :ok = AutoAttack.execute_mob_attack(caster, {:player, @target_id})
+      assert_receive {:combat, {:land_hits, at}}, 2_000
+
+      :ok = SpatialIndex.update_position(@target_id, 50, 50, "geffen")
+      {:noreply, _caster} = CombatHandler.handle_land_hits(at, caster)
+      refute_received {:"$gen_cast", {:unit, {:apply_damage, _, _, _}}}
     end
   end
 
