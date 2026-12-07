@@ -10,8 +10,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaPressure do
 
   Pre-renewal: fixed Misc damage of `500 + 300 * level` that ignores the
   target's DEF, FLEE, element and cards, cannot be redirected by Devotion, and
-  drains `15 + 5 * level` percent of a player target's maximum SP (mobs keep
-  theirs). A target that hides during the cast bar is out of reach when it
+  drains `15 + 5 * level` percent of a player's or homunculus's current SP (at
+  least 1) when it lands and the target survives it (monsters keep theirs). A target that hides during the cast bar is out of reach when it
   completes, before any cost is paid, even for a boss caster. Cast and
   after-cast delay both run 2 to 4 s by level. Siege and battleground damage
   rates never reduce it. Not modelled: the strike counting as a weapon hit for
@@ -51,13 +51,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaPressure do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat
-  alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.LevelModifier
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
-  alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Resource
 
   @behaviour Active
 
@@ -90,23 +89,31 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaPressure do
   end
 
   defp misc_strike(caster, target_id, level, definition) do
-    with {:ok, target} <- Combat.resolve_combatant(target_id),
-         :ok <-
-           Combat.execute_misc_attack(caster, target_id,
-             skill_id: definition.id,
-             skill_level: level,
-             base_damage: 500 + 300 * level,
-             bypass_reductions: true
-           ) do
-      drain_sp(target, 15 + 5 * level)
+    with {:ok, target} <- Combat.resolve_combatant(target_id) do
+      Combat.execute_misc_attack(caster, target_id,
+        skill_id: definition.id,
+        skill_level: level,
+        base_damage: 500 + 300 * level,
+        bypass_reductions: true,
+        notify_on_survive: {self(), __MODULE__, {{target.unit_type, target.unit_id}, level}}
+      )
     end
   end
 
-  defp drain_sp(%Combatant{unit_type: :player, unit_id: id, max_sp: max_sp}, percent)
-       when is_integer(max_sp),
-       do: Helpers.consume_sp({:player, id}, div(max_sp * percent, 100))
+  @doc """
+  Drains `15 + 5 * level` percent of the target's current SP, at least 1, once
+  the notice of a strike it survived reaches the caster's session. A monster
+  keeps its SP.
+  """
+  @impl Active
+  def deferred({{type, _id} = target, level}, _caster) when type in [:player, :homunculus] do
+    with {:ok, sp} <- Resource.read(target, :sp),
+         do: Resource.drain_sp(target, max(div(sp * (15 + 5 * level), 100), 1))
 
-  defp drain_sp(_target, _percent), do: :ok
+    :ok
+  end
+
+  def deferred(_payload, _caster), do: :ok
 
   defp base_level(%PlayerState{stats: %{progression: %{base_level: level}}}), do: level
   defp base_level(%MobState{mob_data: %{level: level}}), do: level

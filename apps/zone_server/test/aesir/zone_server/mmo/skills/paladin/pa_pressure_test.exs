@@ -1,6 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaPressureTest do
   use ExUnit.Case, async: true
   import Mimic
+  import Aesir.ZoneServer.Factory
 
   alias Aesir.Commons.Models.Character
   alias Aesir.ZoneServer.Mmo.Combat
@@ -11,8 +12,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaPressureTest do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Paladin.PaPressure
   alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :verify_on_exit!
 
@@ -83,7 +86,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaPressureTest do
   end
 
   @tag game_mode: :pre_renewal
-  test "classic deals fixed misc damage and drains a share of a player's max SP" do
+  test "classic deals fixed misc damage and drains nothing before the survival notice" do
     caster = player(99)
     target = combatant(:player, @target_id, max_sp: 400)
     stub(Combat, :resolve_combatant, fn @target_id -> {:ok, target} end)
@@ -93,13 +96,60 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaPressureTest do
       assert opts[:skill_level] == 3
       assert opts[:base_damage] == 1_400
       refute Keyword.has_key?(opts, :ignore_element)
+      assert opts[:notify_on_survive] == {self(), PaPressure, {{:player, @target_id}, 3}}
       :ok
     end)
 
-    # 15 + 5 * 3 = 30 percent of 400
-    expect(Helpers, :consume_sp, fn {:player, @target_id}, 120 -> :ok end)
-
+    reject(&Helpers.consume_sp/2)
     assert {:ok, ^caster} = PaPressure.cast(caster, {:unit, @target_id}, 3, definition())
+  end
+
+  @tag game_mode: :pre_renewal
+  test "classic's notice drains a share of the player's current SP, at least 1" do
+    victim = %{player(99) | character_id: @target_id}
+    :ok = UnitRegistry.register_unit(:player, @target_id, PlayerState, victim, self())
+
+    for {sp, drained} <- [{300, 90}, {3, 1}] do
+      :ok =
+        UnitRegistry.update_unit_state(
+          :player,
+          @target_id,
+          put_in(victim.stats.current_state.sp, sp)
+        )
+
+      # 15 + 5 * 3 = 30 percent of the current SP.
+      assert :ok = PaPressure.deferred({{:player, @target_id}, 3}, player(99))
+      assert_received {:"$gen_cast", {:unit, {:drain_sp, ^drained}}}
+    end
+  end
+
+  @tag game_mode: :pre_renewal
+  test "classic's notice drains a homunculus's current SP and leaves a monster's" do
+    homunculus = %{
+      build(:homunculus_state, world_gid: 4_700_001)
+      | sp: 200,
+        hp: 100,
+        lifecycle: :active
+    }
+
+    test_pid = self()
+    owner = spawn_link(fn -> forward(test_pid) end)
+    :ok = UnitRegistry.register_unit(:homunculus, 4_700_001, HomunculusState, homunculus, owner)
+
+    assert :ok = PaPressure.deferred({{:homunculus, 4_700_001}, 3}, player(99))
+    assert_receive {:forwarded, {:"$gen_cast", {:homunculus, {:drain_sp, 4_700_001, 60}}}}
+
+    assert :ok = PaPressure.deferred({{:mob, @target_id}, 3}, player(99))
+    refute_received {:"$gen_cast", _drain}
+  end
+
+  # The homunculus's owner session, elsewhere than the caster's.
+  defp forward(test_pid) do
+    receive do
+      message -> send(test_pid, {:forwarded, message})
+    end
+
+    forward(test_pid)
   end
 
   @tag game_mode: :pre_renewal
