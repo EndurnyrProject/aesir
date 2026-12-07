@@ -23,6 +23,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
+  alias Aesir.ZoneServer.Unit.Homunculus.StateCommit, as: HomunculusStateCommit
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -72,6 +74,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   def delay(%Combatant{unit_type: :player, amotion: amotion}, opts)
       when is_integer(amotion) and amotion > 1 do
     if Config.delay_battle_damage?() and in_person?(opts), do: amotion, else: 0
+  end
+
+  def delay(%Combatant{unit_type: :homunculus, amotion: amotion}, opts)
+      when is_integer(amotion) and amotion > 1 do
+    if Config.delay_battle_damage?() and in_person?(opts),
+      do: min(amotion, @non_player_cap),
+      else: 0
   end
 
   def delay(%Combatant{unit_type: :mob, unit_id: id}, opts) do
@@ -200,6 +209,22 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
     end
   end
 
+  # A Homunculus lands from its owner's session, as it stands now or, once it
+  # left the world, from where it last stood.
+  defp land(%Landing{caster: {:homunculus, gid}} = landing, %SessionState{} = state) do
+    with {:ok, homunculus, active?} <- homunculus_view(state, gid),
+         {:ok, _pid, target, _kind} <- resolve(landing.impact, homunculus),
+         {:ok, target} <- batch_view(landing.impact.target, target) do
+      landed = landing.land.(homunculus, target)
+
+      if active? and landed != homunculus,
+        do: HomunculusStateCommit.commit(state, landed),
+        else: state
+    else
+      _discarded -> state
+    end
+  end
+
   defp land(%Landing{caster: {:mob, _id}} = landing, %MobState{} = mob) do
     with {:ok, _pid, target, _kind} <- resolve(landing.impact, mob),
          {:ok, target} <- batch_view(landing.impact.target, target) do
@@ -272,7 +297,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   end
 
   @doc "Resolves the hit against the caster's current map and the live target."
-  @spec resolve(Impact.t(), PlayerState.t() | MobState.t()) ::
+  @spec resolve(Impact.t(), PlayerState.t() | MobState.t() | HomunculusState.t()) ::
           {:ok, pid(), struct(), atom()} | :discard
   def resolve(
         %Impact{target: target, target_pid: pid, max_distance: reach},
@@ -293,5 +318,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   end
 
   defp map_load(%PlayerState{pending_map_load: pending}), do: pending
-  defp map_load(%MobState{}), do: nil
+  defp map_load(_source), do: nil
+
+  defp homunculus_view(%SessionState{homunculus: %HomunculusState{world_gid: gid} = h}, gid),
+    do: {:ok, h, true}
+
+  defp homunculus_view(
+         %SessionState{departed_homunculus: %HomunculusState{world_gid: gid} = h},
+         gid
+       ),
+       do: {:ok, h, false}
+
+  defp homunculus_view(_state, _gid), do: :gone
 end

@@ -84,11 +84,12 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.StateCommit do
   @spec clear_presence(SessionState.t(), HomunculusState.t() | nil) :: SessionState.t()
   def clear_presence(%SessionState{} = session, nil) do
     remove_if_active(session.homunculus)
-    %{session | homunculus: nil}
+    %{remember_departure(session) | homunculus: nil}
   end
 
   def clear_presence(%SessionState{} = session, %HomunculusState{} = homunculus) do
     remove_if_active(session.homunculus)
+    session = remember_departure(session)
 
     offline = %{
       homunculus
@@ -104,6 +105,13 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.StateCommit do
 
     %{session | homunculus: offline}
   end
+
+  # An active Homunculus leaving the world is remembered where it stood.
+  defp remember_departure(%SessionState{homunculus: %HomunculusState{world_gid: gid} = h} = s)
+       when is_integer(gid),
+       do: %{s | departed_homunculus: h}
+
+  defp remember_departure(session), do: session
 
   @doc """
   Recovers dead-session ghosts and reserves one transient GID before a durable

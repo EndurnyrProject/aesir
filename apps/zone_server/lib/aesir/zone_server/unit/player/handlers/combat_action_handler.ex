@@ -530,13 +530,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   a held recalculation once no landing of the player is pending.
   """
   @spec land_hits(SessionState.t(), integer()) :: {:noreply, SessionState.t()}
-  def land_hits(%SessionState{game_state: player} = state, at) do
-    if DelayedHit.pending?({:player, player.character_id}) do
-      landed = DelayedHit.land_due(at, state)
-      {:noreply, commit_impact(state, landed.game_state)}
-    else
-      {:noreply, state}
-    end
+  def land_hits(%SessionState{} = state, at) do
+    # The owner's Homunculus lands its own hits here too; they never hold the
+    # owner's recalculation.
+    # The player's landed state commits against the session before its
+    # landings, so the commit sees what they changed.
+    landed = DelayedHit.land_due(at, state)
+    {:noreply, commit_impact(%{landed | game_state: state.game_state}, landed.game_state)}
   end
 
   defp commit_impact(state, player) do

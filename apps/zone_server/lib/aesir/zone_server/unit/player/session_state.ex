@@ -157,6 +157,9 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
 
     field :homunculus, HomunculusState.t()
     field :homunculus_runtime, Runtime.t(), default: %Runtime{private_dirty: false}
+    # The Homunculus as it last stood in the world before it left it (vaporized,
+    # killed off-map): its pending hits land from there.
+    field :departed_homunculus, HomunculusState.t()
     field :pet, PetState.t()
     field :pet_runtime, PetRuntime.t(), default: %PetRuntime{}
     field :navigation, NavigationSession.t()
