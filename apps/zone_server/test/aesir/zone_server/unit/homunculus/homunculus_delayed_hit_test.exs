@@ -5,6 +5,8 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.HomunculusDelayedHitTest do
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
 
+  alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.Mmo.Combat.AutoAttack
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
@@ -72,6 +74,58 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.HomunculusDelayedHitTest do
     {:noreply, landed} = CombatActionHandler.land_hits(vaporized, at)
     assert landed.homunculus == nil
     assert_received {:"$gen_cast", {:combat, {:apply_damage, 20, {:homunculus, @gid}, _}}}
+  end
+
+  describe "normal attack" do
+    setup do
+      stub(DamageCalculator, :calculate_damage, fn _, _ ->
+        {:ok, %{damage: 20, is_critical: false}}
+      end)
+
+      :ok
+    end
+
+    test "a homunculus normal attack lands after its amotion, capped at 1000 ms" do
+      for {motion, earliest, latest} <- [{500, 500, 1_000}, {1_800, 1_000, 1_800}] do
+        session = session(attack_delay_ms: motion)
+        swung_at = System.monotonic_time(:millisecond)
+
+        assert :ok = AutoAttack.execute_homunculus_attack(session.homunculus, {:mob, @target_id})
+        refute_received {:"$gen_cast", {:combat, {:apply_damage, _, _, _}}}
+        assert_receive {:combat, {:land_hits, at}}, 2_000
+        assert at - swung_at >= earliest and at - swung_at < latest
+
+        {:noreply, _landed} = CombatActionHandler.land_hits(session, at)
+
+        assert_received {:"$gen_cast",
+                         {:combat,
+                          {:apply_damage, 20, {:homunculus, @gid}, %{basic_attack?: true}}}}
+      end
+    end
+
+    test "a homunculus normal attack deals its full damage to a target with less HP" do
+      stub(Config, :delay_battle_damage?, fn -> false end)
+
+      weak = %{
+        build(:mob_state, instance_id: @target_id, x: 101, y: 100, map_name: "prontera")
+        | hp: 10
+      }
+
+      :ok = UnitRegistry.update_unit_state(:mob, @target_id, weak)
+      session = session()
+
+      assert :ok = AutoAttack.execute_homunculus_attack(session.homunculus, {:mob, @target_id})
+      assert_received {:"$gen_cast", {:combat, {:apply_damage, 20, {:homunculus, @gid}, _}}}
+    end
+
+    test "a homunculus normal attack never holds its owner's recalculation" do
+      session = session()
+      assert :ok = AutoAttack.execute_homunculus_attack(session.homunculus, {:mob, @target_id})
+      assert_receive {:combat, {:land_hits, _at}}, 2_000
+
+      assert DelayedHit.pending?({:homunculus, @gid})
+      refute DelayedHit.pending?({:player, @owner_id})
+    end
   end
 
   defp strike(homunculus) do

@@ -569,7 +569,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          {:ok, target_pid, target_state, target_type} <- TargetResolver.resolve(target_ref),
          :ok <- TargetResolver.ensure_targetable(target_state, target_type),
          target <- target_state.__struct__.to_combatant(target_state),
-         target_hp <- target_state.__struct__.get_stats(target_state).hp,
          :ok <- AttackValidator.validate(attacker, target, projectile?: true),
          :ok <- validate_homunculus_target(attacker, target, target_type),
          modifier <- normal_attack_modifier(:homunculus, attacker, target_type, target.unit_id),
@@ -587,9 +586,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         combat_result,
         attacker,
         target,
-        target_pid,
-        target_type,
-        target_hp
+        {target_type, target_pid, target_state}
       )
     else
       false -> {:error, :invalid_target}
@@ -1883,19 +1880,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     )
   end
 
-  defp resolve_homunculus_attack({:miss}, attacker, target, _target_pid, _target_type, _target_hp) do
+  defp resolve_homunculus_attack({:miss}, attacker, target, _destination) do
     DamageApplication.broadcast_nearby(target, PacketFactory.build_miss_packet(attacker, target))
     :ok
   end
 
-  defp resolve_homunculus_attack(
-         {:perfect_dodge},
-         attacker,
-         target,
-         _target_pid,
-         _target_type,
-         _target_hp
-       ) do
+  defp resolve_homunculus_attack({:perfect_dodge}, attacker, target, _destination) do
     DamageApplication.broadcast_nearby(
       target,
       PacketFactory.build_perfect_dodge_packet(attacker, target)
@@ -1908,9 +1898,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          {:hit, damage_result},
          attacker,
          target,
-         target_pid,
-         target_type,
-         target_hp
+         {target_type, target_pid, target_state}
        ) do
     hit_info = %{
       dmg_type: :physical,
@@ -1922,7 +1910,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       basic_attack?: true,
       weapon_attack?: true,
       div: 1,
-      proc: EquipProcDispatch.spec(attacker, target, target_hp, normal_attack_flag(attacker))
+      proc: EquipProcDispatch.spec(attacker, target, target_state, normal_attack_flag(attacker))
     }
 
     hit_info = DamageApplication.mark_infinite_defense(hit_info, damage_result)
@@ -1938,24 +1926,31 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         source
       )
 
-    damage = min(damage, target_hp)
-
     packet =
       PacketFactory.build_attack_packet(attacker, target, %{damage_result | damage: damage})
 
     DamageApplication.broadcast_nearby(target, packet)
+    destination = {target_type, target.unit_id, target_pid}
 
     delivery =
-      DamageApplication.apply_unit_damage(
-        target_type,
-        target_pid,
-        target.unit_id,
-        damage,
-        hit_info,
-        source
-      )
+      case DelayedHit.delay(attacker, []) do
+        0 ->
+          land_homunculus_attack(attacker, target_state, destination, damage, hit_info)
 
-    if delivery == :ok, do: OnHitEffects.after_hit(hit_info, damage)
+        delay ->
+          impact = DelayedHit.capture(attacker, target.position, target, target_pid)
+
+          DelayedHit.schedule(%DelayedHit.Landing{
+            at: impact.started_at + delay,
+            caster: {:homunculus, attacker.unit_id},
+            impact: impact,
+            land: fn homunculus, live_target ->
+              live_attacker = homunculus.__struct__.to_combatant(homunculus)
+              land_homunculus_attack(live_attacker, live_target, destination, damage, hit_info)
+              homunculus
+            end
+          })
+      end
 
     :homunculus
     |> StatusInterpreter.on_dealt_damage(attacker.unit_id, %{
@@ -1969,8 +1964,29 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     delivery
   end
 
-  # A drain (Bloodlust) heal, which Frenzy does not stop; it queues behind the
-  # hit on the owner's own mailbox.
+  # A Homunculus's normal attack lands: the HP loss, then both on-hit stages,
+  # reading both sides as they are now.
+  defp land_homunculus_attack(attacker, target_state, {type, id, pid}, damage, hit_info) do
+    target = target_state.__struct__.to_combatant(target_state)
+    hit_info = SkillLanding.refresh_proc(hit_info, attacker, target, target_state)
+    SkillLanding.note_remaining({type, id}, target_state, damage, false)
+
+    delivery =
+      DamageApplication.apply_unit_damage(
+        type,
+        pid,
+        id,
+        damage,
+        hit_info,
+        {:homunculus, attacker.unit_id}
+      )
+
+    if delivery == :ok, do: OnHitEffects.after_hit(hit_info, damage)
+    delivery
+  end
+
+  # A drain (Bloodlust) heal, which Frenzy does not stop, decided as the hit is
+  # calculated.
   defp homunculus_proc_effect({:local_heal, {:homunculus, gid}, amount, source}) do
     DamageApplication.apply_heal(:homunculus, gid, {:passive, amount}, source)
   end
