@@ -1,5 +1,9 @@
 defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
   use Aesir.ZoneServer.IntegrationCase
+
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+
+  setup :disable_delay
   use Mimic
 
   @moduletag integration_re: true, integration_pre_re: true
@@ -194,7 +198,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
       assert opts[:skill_ratio] in mode_value([300, 1_200], [350, 385, 800, 880])
       assert opts[:accelerated]
       assert opts[:hit_divisions] == -8
-      {:ok, %{hit?: false, damage: 0, target_survives?: true}}
+      :ok
     end)
 
     accelerated = player(%{1_003 => 1})
@@ -242,7 +246,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
       assert opts[:skill_level] == 1
       assert opts[:skill_ratio] == mode_value(500, 100)
       assert opts[:bonus_atk] == nil
-      {:ok, %{hit?: false, damage: 0, target_survives?: true}}
+      :ok
     end)
 
     assert {:ok, ^armed} =

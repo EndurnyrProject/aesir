@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtTrapIntegrationTest.FakeMob do
   """
   use GenServer
 
+  alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Unit.Movement
 
   def start_link(init), do: GenServer.start_link(__MODULE__, init)
@@ -22,10 +23,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtTrapIntegrationTest.FakeMob do
 
   @impl true
   def handle_cast(
-        {:combat, {:apply_damage, damage, attacker_id, _metadata}},
+        {:combat, {:apply_damage, damage, attacker_id, metadata}},
         %{test_pid: test_pid} = state
       ) do
     send(test_pid, {:applied, damage, attacker_id})
+    DamageApplication.notify_survival(metadata)
     {:noreply, state}
   end
 
@@ -55,6 +57,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtTrapIntegrationTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapState
   alias Aesir.ZoneServer.Mmo.Skills.Hunter.HtAnklesnare
+  alias Aesir.ZoneServer.Mmo.Skills.Hunter.HtLandmine
   alias Aesir.ZoneServer.Mmo.Skills.Hunter.HtTrapIntegrationTest.FakeMob
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
@@ -531,6 +534,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtTrapIntegrationTest do
     remaining = expires_at - System.monotonic_time(:millisecond)
     assert remaining in 1_300..1_500
     assert [_cell] = Storage.get_cells_by_group(999)
+
+    # The placer's session (this test process) applies the stun from the notice.
+    assert_receive {:skill, {:deferred, HtLandmine, notice}}, 1_000
+    assert :ok = HtLandmine.deferred(notice, caster)
 
     # The stun starts 1 s after the blast.
     assert eventually(fn -> StatusStorage.has_status?(:mob, @mob_id, :sc_stun) end)

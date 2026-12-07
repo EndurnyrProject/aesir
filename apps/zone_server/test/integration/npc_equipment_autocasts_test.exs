@@ -1,6 +1,10 @@
 defmodule Aesir.ZoneServer.Integration.NpcEquipmentAutocastsTest do
   use Aesir.ZoneServer.IntegrationCase
 
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+
+  setup :disable_delay
+
   alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.ActionRequest
@@ -137,13 +141,16 @@ defmodule Aesir.ZoneServer.Integration.NpcEquipmentAutocastsTest do
     on_exit(fn -> if Process.alive?(mob.pid), do: end_mob_session(mob) end)
     MobSession.set_target(mob.pid, {:player, target.character.id})
 
-    assert :ok =
-             Executor.execute(get_mob_state(mob.pid), %{
-               skill: "NPC_CRITICALWOUND",
-               skill_id: 673,
-               level: 1,
-               target: :target
-             })
+    test_pid = self()
+    row = %{skill: "NPC_CRITICALWOUND", skill_id: 673, level: 1, target: :target}
+
+    # The cast runs in the monster's own session, which its survival notice reaches.
+    :sys.replace_state(mob.pid, fn state ->
+      send(test_pid, {:cast, Executor.execute(state, row)})
+      state
+    end)
+
+    assert_received {:cast, :ok}
 
     assert_eventually(fn ->
       match?(

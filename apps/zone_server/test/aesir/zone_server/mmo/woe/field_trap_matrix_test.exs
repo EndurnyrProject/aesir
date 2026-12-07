@@ -52,6 +52,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.FieldTrapMatrixTest do
       caster = player(13_001, {140, 140}, party_id: 7)
       friendly = player(13_002, {150, 150}, party_id: 7)
       enemy = player(13_003, {160, 160}, party_id: 8)
+      # A trap's status rider rolls in the placer's session (its survival notice).
+      Mimic.allow(Resistance, self(), caster.pid)
 
       :ok = MapFlags.set_runtime("prontera", :pvp, true)
 

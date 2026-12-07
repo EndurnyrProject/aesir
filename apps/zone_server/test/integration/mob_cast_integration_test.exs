@@ -541,13 +541,21 @@ defmodule Aesir.ZoneServer.Integration.MobCastIntegrationTest do
       on_exit(fn -> StatusStorage.clear_unit_statuses(:player, char_id) end)
 
       mob = spawn_test_mob(@map, {150, 150}, mob_id: @stun_mob_id, dex: 300)
-      caster = %{get_mob_state(mob.pid) | target_ref: {:player, char_id}}
+      Mimic.allow(Resistance, self(), mob.pid)
+      row = row!(@stun_mob_id, "NPC_STUNATTACK")
+      test_pid = self()
 
       flush_packets()
-      assert :ok = Executor.execute(caster, row!(@stun_mob_id, "NPC_STUNATTACK"))
 
+      # The cast runs in the monster's own session, which its survival notice reaches.
+      :sys.replace_state(mob.pid, fn caster ->
+        send(test_pid, {:cast, Executor.execute(%{caster | target_ref: {:player, char_id}}, row)})
+        caster
+      end)
+
+      assert_received {:cast, :ok}
       assert_packet_sent(SkillDamage)
-      assert StatusStorage.has_status?(:player, char_id, :sc_stun)
+      assert eventually(fn -> StatusStorage.has_status?(:player, char_id, :sc_stun) end)
     end
   end
 

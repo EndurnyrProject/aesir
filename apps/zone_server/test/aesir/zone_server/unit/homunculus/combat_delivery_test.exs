@@ -1,6 +1,10 @@
 defmodule Aesir.ZoneServer.Unit.Homunculus.CombatDeliveryTest do
   use Aesir.ZoneServer.IntegrationCase
 
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+
+  setup :disable_delay
+
   alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Homunculus

@@ -105,7 +105,7 @@ defmodule Aesir.ZoneServer.Integration.CrusaderSkillsTest do
                not StatusStorage.has_status?(:player, devotee.character.id, :sc_devotion)
              end)
 
-      assert current_hp(devotee.pid) < devotee_hp
+      assert eventually(fn -> current_hp(devotee.pid) < devotee_hp end)
       assert DevotedBy.count(crusader.character.id) == 0
     end
 

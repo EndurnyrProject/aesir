@@ -134,6 +134,9 @@ defmodule Aesir.ZoneServer.Integration.WhitesmithCartTerminationIntegrationTest 
     stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
     stub(Resistance, :roll_rate, fn _ -> true end)
 
+    for module <- [Resistance, DamageCalculator, HitCalculations],
+        do: Mimic.allow(module, self(), source.pid)
+
     for status <- [:sc_parrying, :sc_energycoat, :sc_reflectshield] do
       assert :ok = PlayerSession.apply_status(target.pid, status, val1: 10, duration: 60_000)
     end
@@ -143,7 +146,7 @@ defmodule Aesir.ZoneServer.Integration.WhitesmithCartTerminationIntegrationTest 
     source_hp = get_mob_state(source.pid).hp
     state = %{get_mob_state(source.pid) | target_ref: {:player, char.id}}
     row = %{skill_id: 485, skill: :ws_carttermination, level: 10, target: :target}
-    assert :ok = Executor.execute(state, row)
+    cast_in_session(source, state, row)
 
     assert eventually(fn ->
              get_player_state(target.pid).stats.current_state.hp ==
@@ -152,14 +155,41 @@ defmodule Aesir.ZoneServer.Integration.WhitesmithCartTerminationIntegrationTest 
 
     assert get_player_state(target.pid).stats.current_state.sp == before.stats.current_state.sp
     assert eventually(fn -> get_mob_state(source.pid).hp == source_hp - 2 end)
-    assert StatusStorage.has_status?(:player, char.id, :sc_stun)
+    assert eventually(fn -> StatusStorage.has_status?(:player, char.id, :sc_stun) end)
     Interpreter.remove_status(:player, char.id, :sc_stun)
     assert :ok = PlayerSession.apply_status(target.pid, :sc_autoguard, val1: 10, duration: 60_000)
-    :rand.seed(:exsss, {1, 2, 3})
-    assert :ok = Executor.execute(state, row)
+
+    :sys.replace_state(source.pid, fn mob ->
+      tap(mob, fn _ -> :rand.seed(:exsss, {1, 2, 3}) end)
+    end)
+
+    cast_in_session(source, state, row)
+    settle_landing(source, target)
 
     assert StatusStorage.has_status?(:player, char.id, :sc_stun) ==
              (GameMode.mode() == :pre_renewal)
+  end
+
+  # Casts as the monster's own session does, so its survival notices reach it.
+  defp cast_in_session(source, state, row) do
+    test_pid = self()
+
+    :sys.replace_state(source.pid, fn mob ->
+      send(test_pid, {:cast, Executor.execute(%{mob | target_ref: state.target_ref}, row)})
+      mob
+    end)
+
+    assert_received {:cast, :ok}
+  end
+
+  # Waits out a monster's delayed hit (its attack motion, at most one second),
+  # then lets the target take it and the monster run its survival notice.
+  defp settle_landing(source, target) do
+    deadline = System.monotonic_time(:millisecond) + 1_000
+    assert eventually(fn -> System.monotonic_time(:millisecond) > deadline end)
+    :sys.get_state(source.pid)
+    :sys.get_state(target.pid)
+    :sys.get_state(source.pid)
   end
 
   defp cast(session, target),

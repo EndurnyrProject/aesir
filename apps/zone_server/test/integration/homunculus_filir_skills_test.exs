@@ -1,6 +1,10 @@
 defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
   use Aesir.ZoneServer.IntegrationCase
 
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+
+  setup :disable_delay
+
   import Aesir.ZoneServer.Factory
 
   alias Aesir.Commons.Models.Account

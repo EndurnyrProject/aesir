@@ -1,6 +1,10 @@
 defmodule Aesir.ZoneServer.Integration.BardEncoreIntegrationTest do
   use Aesir.ZoneServer.IntegrationCase
 
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+
+  setup :disable_delay
+
   @moduletag :capture_log
 
   alias Aesir.Commons.GameMode

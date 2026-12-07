@@ -70,8 +70,9 @@ defmodule Aesir.ZoneServer.Integration.LogoutIntegrationTest do
     mob = start_mob_session(position: {151, 150}, modes: [:can_move, :can_attack])
     on_exit(fn -> end_mob_session(mob) end)
 
+    hp_before = hp(player.pid)
     assert :ok = Combat.execute_mob_attack(get_mob_state(mob.pid), id)
-    assert eventually(fn -> hp(player.pid) < 100 end)
+    assert eventually(fn -> hp(player.pid) < hp_before end)
     hp_at_disconnect = hp(player.pid)
 
     ref = Process.monitor(player.pid)

@@ -21,6 +21,8 @@ defmodule Aesir.ZoneServer.Integration.DelayedSkillHitIntegrationTest do
 
     session = start_player_session(character: swordman())
     on_exit(fn -> end_player_session(session) end)
+    Mimic.allow(HitCalculations, self(), session.pid)
+    Mimic.allow(DamageCalculator, self(), session.pid)
     mob = start_mob_session(position: {151, 150}, max_hp: 10_000)
 
     simulate_incoming_message(session.pid, %SkillCast{

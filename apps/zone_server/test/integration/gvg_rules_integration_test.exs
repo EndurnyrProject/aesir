@@ -189,9 +189,10 @@ defmodule Aesir.ZoneServer.Integration.GvgRulesIntegrationTest do
 
     assert :ok = fixed_hit(attacker, devotee)
 
+    # The devotee shows the whole settled hit; Devotion forwards it afterwards.
     packet = assert_packet_sent(SkillDamage)
     assert packet.target_id == devotee.character.id
-    assert packet.damage == 0
+    assert packet.damage == 480
 
     assert_receive {:recipient_packet, :crusader,
                     %ParamChange{var_id: ^hp_param, value: ^expected_crusader_hp}},
