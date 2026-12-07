@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldchargeTest do
   alias Aesir.ZoneServer.Unit.Stats.DerivedStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @target_id 5000
@@ -22,6 +23,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldchargeTest do
   @sword 1101
   @right_hand 2
   @left_hand 32
+
+  setup do
+    stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
+    :ok
+  end
 
   defp definition do
     {:ok, definition} = Catalog.by_id(250)
@@ -103,8 +109,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldchargeTest do
         assert opts[:skill_ratio] == 120
         assert opts[:damage_base] == :shield
         assert opts[:skip_crit] == true
-        assert opts[:report_hit] == true
-        {:ok, %{hit?: false}}
+        assert opts[:notify_on_survive] == {self(), CrShieldcharge, {{:mob, @target_id}, 1}}
+        :ok
       end)
 
       assert {:ok, ^caster} = CrShieldcharge.cast(caster, {:unit, @target_id}, 1, definition())
@@ -115,7 +121,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldchargeTest do
 
       expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
         assert opts[:skill_ratio] == 160
-        {:ok, %{hit?: false}}
+        assert opts[:notify_on_survive] == {self(), CrShieldcharge, {{:mob, @target_id}, 3}}
+        :ok
       end)
 
       assert {:ok, ^caster} = CrShieldcharge.cast(caster, {:unit, @target_id}, 3, definition())
@@ -126,7 +133,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldchargeTest do
 
       expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
         assert opts[:skill_ratio] == 200
-        {:ok, %{hit?: false}}
+        assert opts[:notify_on_survive] == {self(), CrShieldcharge, {{:mob, @target_id}, 5}}
+        :ok
       end)
 
       assert {:ok, ^caster} = CrShieldcharge.cast(caster, {:unit, @target_id}, 5, definition())
@@ -148,11 +156,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldchargeTest do
   end
 
   describe "cast/4 riders" do
-    test "does not knock back or stun when the attack misses" do
+    test "the cast does not knock back or stun before a hit lands" do
       caster = caster_with_shield()
 
-      stub(Combat, :execute_skill_attack, fn ^caster, @target_id, _opts ->
-        {:ok, %{hit?: false}}
+      stub(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
+        assert opts[:notify_on_survive] == {self(), CrShieldcharge, {{:mob, @target_id}, 5}}
+        :ok
       end)
 
       reject(&Combat.knockback/5)
@@ -170,36 +179,39 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldchargeTest do
         assert opts[:base_distance] == 7
         assert opts[:origin] == {10, 20}
         assert opts[:native_target_types] == [:player, :mob, :homunculus]
-        {:ok, %{hit?: true}}
+        assert opts[:notify_on_survive] == {self(), CrShieldcharge, {{:mob, @target_id}, 3}}
+        :ok
       end)
 
-      stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
       stub(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, _params -> :ok end)
       reject(&Combat.knockback/5)
 
       assert {:ok, ^caster} = CrShieldcharge.cast(caster, {:unit, @target_id}, 3, definition())
+      assert :ok = CrShieldcharge.deferred({{:mob, @target_id}, 3}, caster)
     end
 
     @tag game_mode: :renewal
-    test "applies sc_stun for 4500ms with the source chance on a connecting hit" do
+    test "applies sc_stun for 4500ms with the source chance on a survival notice" do
       caster = caster_with_shield()
 
-      stub(Combat, :execute_skill_attack, fn ^caster, @target_id, _opts ->
+      stub(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
         send(self(), :combined_blow_requested)
-        {:ok, %{hit?: true}}
+        assert opts[:notify_on_survive] == {self(), CrShieldcharge, {{:mob, @target_id}, 3}}
+        :ok
       end)
 
-      stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
       reject(&Combat.knockback/5)
 
       expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, params ->
         assert_received :combined_blow_requested
         assert params[:duration] == 4_500
+        assert params[:val1] == 3
         assert params[:success_rate] == 30
         :ok
       end)
 
       assert {:ok, ^caster} = CrShieldcharge.cast(caster, {:unit, @target_id}, 3, definition())
+      assert :ok = CrShieldcharge.deferred({{:mob, @target_id}, 3}, caster)
     end
 
     @tag game_mode: :pre_renewal
@@ -208,23 +220,25 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldchargeTest do
       assert definition.duration == List.duplicate(5_000, 5)
     end
 
-    test "forwards the level-one stun chance on a connecting hit" do
+    test "forwards the level-one stun chance on a survival notice" do
       caster = caster_with_shield()
 
       stub(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
         assert opts[:base_distance] == 5
-        {:ok, %{hit?: true}}
+        assert opts[:notify_on_survive] == {self(), CrShieldcharge, {{:mob, @target_id}, 1}}
+        :ok
       end)
 
-      stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
       reject(&Combat.knockback/5)
 
       expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, params ->
+        assert params[:val1] == 1
         assert params[:success_rate] == 20
         {:error, :resisted}
       end)
 
       assert {:ok, ^caster} = CrShieldcharge.cast(caster, {:unit, @target_id}, 1, definition())
+      assert :ok = CrShieldcharge.deferred({{:mob, @target_id}, 1}, caster)
     end
   end
 
@@ -235,7 +249,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldchargeTest do
       expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
         assert opts[:damage_base] == :shield
         assert opts[:origin] == {10, 20}
-        {:ok, %{hit?: false}}
+        assert opts[:notify_on_survive] == {self(), CrShieldcharge, {{:mob, @target_id}, 1}}
+        :ok
       end)
 
       assert {:ok, ^caster} = CrShieldcharge.cast(caster, {:unit, @target_id}, 1, definition())

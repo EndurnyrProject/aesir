@@ -470,6 +470,59 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
   end
 
   describe "survival notice" do
+    test "names each splash target it rides on" do
+      stub(Config, :delay_battle_damage?, fn -> false end)
+      caster = caster()
+      mob = mob(9323)
+
+      SkillAttack.execute_splash_attack(caster, {mob.x, mob.y}, 1,
+        skill_id: @bash,
+        skill_level: 1,
+        skill_ratio: 100,
+        notify_on_survive: {self(), __MODULE__, :rider}
+      )
+
+      assert_received {:"$gen_cast",
+                       {:combat,
+                        {:apply_damage, 20, _,
+                         %{notify_on_survive: {_pid, __MODULE__, {:rider, {:mob, 9323}}}}}}}
+    end
+
+    test "names each line target it rides on" do
+      stub(Config, :delay_battle_damage?, fn -> false end)
+      caster = caster()
+      mob = mob(9325)
+
+      SkillAttack.execute_line_attack(caster, {:mob, mob.instance_id},
+        skill_id: @bash,
+        skill_level: 1,
+        skill_ratio: 100,
+        notify_on_survive: {self(), __MODULE__, :rider}
+      )
+
+      assert_received {:"$gen_cast",
+                       {:combat,
+                        {:apply_damage, 20, _,
+                         %{notify_on_survive: {_pid, __MODULE__, {:rider, {:mob, 9325}}}}}}}
+    end
+
+    test "a landing notice reaches the attacker for a connected hit, killing or not" do
+      caster = caster()
+      mob = mob(9324, hp: 10)
+      notice = {self(), __MODULE__, :landed}
+
+      bash(caster, mob, notify_on_landing: notice)
+      refute_received {:skill, {:deferred, __MODULE__, :landed}}
+      assert_receive {:combat, {:land_hits, at}}, 2_000
+      land(caster, at)
+      assert_received {:skill, {:deferred, __MODULE__, :landed}}
+
+      stub(HitCalculations, :calculate_hit_result, fn _, _ -> :miss end)
+      stub(Config, :delay_battle_damage?, fn -> false end)
+      bash(caster, mob, notify_on_landing: notice)
+      refute_received {:skill, {:deferred, __MODULE__, :landed}}
+    end
+
     test "rides a connected hit, and a blocked one only when asked" do
       caster = caster()
       mob = mob(9320)

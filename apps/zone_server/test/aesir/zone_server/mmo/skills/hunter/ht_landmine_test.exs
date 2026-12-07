@@ -100,12 +100,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtLandmineTest do
         assert opts[:base_damage] >= 450 and opts[:base_damage] <= 545
         assert opts[:element] == :earth
         assert opts[:skill_level] == 3
-        assert opts[:report_hit]
-        {:ok, %{hit?: true}}
+        assert opts[:notify_on_survive] == {self(), HtLandmine, {:mob, 2001, 3}}
+        :ok
       end)
 
       expect(StatusInterpreter, :apply_status, fn :mob, 2001, :sc_stun, params ->
-        assert params[:source_id] == @caster_id
+        assert params[:caster_id] == @caster_id
         assert params[:source_type] == :player
         assert params[:success_rate] == 10
         assert params[:duration] == 4_500
@@ -116,6 +116,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtLandmineTest do
 
       assert {:ok, %Group{expires_at: 11_500, state: %{trap: %TrapState{phase: :used}}}} =
                HtLandmine.on_unit_hit(armed(), @cell, {:mob, 2001}, @now)
+
+      assert :ok = HtLandmine.deferred({:mob, 2001, 3}, player(@caster_id))
     end
 
     @tag game_mode: :pre_renewal
@@ -124,7 +126,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtLandmineTest do
 
       stub(SkillAttack, :execute_field_misc_attack, fn _caster, {:mob, 2001}, %Group{}, opts ->
         assert opts[:base_damage] == 500
-        {:ok, %{hit?: true}}
+        :ok
       end)
 
       expect(StatusInterpreter, :apply_status, fn :mob, 2001, :sc_stun, params ->
@@ -134,13 +136,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtLandmineTest do
 
       assert {:ok, %Group{state: %{trap: %TrapState{phase: :used}}}} =
                HtLandmine.on_unit_hit(armed(), @cell, {:mob, 2001}, @now)
+
+      assert :ok = HtLandmine.deferred({:mob, 2001, 3}, player(@caster_id))
     end
 
-    test "a blast that deals nothing stuns nobody but still spends the mine" do
+    test "the blast stuns nobody before its survival notice but still spends the mine" do
       stub_units([player(@caster_id)])
 
       stub(SkillAttack, :execute_field_misc_attack, fn _caster, {:mob, 2001}, %Group{}, _opts ->
-        {:ok, %{hit?: false}}
+        :ok
       end)
 
       reject(&StatusInterpreter.apply_status/4)
@@ -185,12 +189,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtLandmineTest do
       mob_caster = mob(4000)
       stub_units([mob_caster, player(3000), mob(4001)])
 
-      expect(SkillAttack, :execute_misc_attack, fn ^mob_caster, {:player, 3000}, _opts ->
-        {:ok, %{hit?: true}}
+      expect(SkillAttack, :execute_misc_attack, fn ^mob_caster, {:player, 3000}, opts ->
+        assert opts[:delivery] == :unit
+        :ok
       end)
 
       expect(StatusInterpreter, :apply_status, fn :player, 3000, :sc_stun, params ->
-        assert params[:source_id] == 4000
+        assert params[:caster_id] == 4000
         assert params[:source_type] == :mob
         :ok
       end)
@@ -202,6 +207,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtLandmineTest do
 
       assert {:ok, %Group{state: %{trap: %TrapState{phase: :used}}}} =
                HtLandmine.on_unit_hit(mob_group, @cell, {:player, 3000}, @now)
+
+      assert :ok = HtLandmine.deferred({:player, 3000, 3}, mob_caster)
     end
   end
 

@@ -2,7 +2,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
   use ExUnit.Case, async: true
   use Mimic
   import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
-  setup :disable_delay
 
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Net.SkillDamage
@@ -15,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
   alias Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Broadcast
-  alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -26,6 +24,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
   alias Aesir.ZoneServer.Unit.Stats.DerivedStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
+  setup :disable_delay
   setup :verify_on_exit!
 
   @caster_id 1000
@@ -119,11 +119,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
       assert opts[:accelerated] == false
       assert opts[:hit_divisions] == -8
       assert opts[:skip_crit] == true
-      assert opts[:report_hit] == true
-      {:ok, %{hit?: true, damage: 0, target_survives?: true}}
+      assert opts[:notify_on_survive] == {self(), AsSonicblow, {:mob, @target_id, 1}}
+      :ok
     end)
 
     expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, opts ->
+      assert opts[:val1] == 1
       assert opts[:duration] == 4_500
       assert opts[:success_rate] == 12
       assert opts[:caster_id] == @caster_id
@@ -133,6 +134,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
     end)
 
     assert {:ok, ^caster} = AsSonicblow.cast(caster, {:unit, @target_id}, 1, definition())
+    assert :ok = AsSonicblow.deferred({:mob, @target_id, 1}, caster)
   end
 
   @tag game_mode: :pre_renewal
@@ -145,23 +147,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
       assert opts[:skill_ratio] == 350
       assert opts[:accelerated] == false
       assert opts[:acceleration] == %{hit_rate: 50, damage_rate: 100}
-      {:ok, %{hit?: true, damage: 0, target_survives?: true}}
+      assert opts[:notify_on_survive] == {self(), AsSonicblow, {:mob, @target_id, 1}}
+      :ok
     end)
 
     expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, opts ->
+      assert opts[:val1] == 1
       assert opts[:duration] == 5_000
       assert opts[:success_rate] == 12
       :ok
     end)
 
     assert {:ok, ^caster} = AsSonicblow.cast(caster, {:unit, @target_id}, 1, definition())
+    assert :ok = AsSonicblow.deferred({:mob, @target_id, 1}, caster)
 
     accelerated = player(%{1003 => 1})
 
     expect(Combat, :execute_sonic_blow_attack, fn ^accelerated, @target_id, opts ->
       assert opts[:skill_ratio] == 880
       assert opts[:accelerated] == true
-      {:ok, %{hit?: false, damage: 0, target_survives?: true}}
+      assert opts[:notify_on_survive] == {self(), AsSonicblow, {:mob, @target_id, 10}}
+      :ok
     end)
 
     assert {:ok, ^accelerated} =
@@ -176,7 +182,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
 
     expect(Combat, :execute_sonic_blow_attack, fn ^caster, @target_id, opts ->
       assert opts[:skill_ratio] == 300
-      {:ok, %{hit?: false, damage: 0, target_survives?: true}}
+      assert opts[:notify_on_survive] == {self(), AsSonicblow, {:mob, @target_id, 1}}
+      :ok
     end)
 
     reject(&StatusInterpreter.apply_status/4)
@@ -193,10 +200,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
     expect(Combat, :execute_sonic_blow_attack, fn ^caster, @target_id, opts ->
       assert opts[:skill_ratio] == 1_200
       assert opts[:accelerated] == true
-      {:ok, %{hit?: true, damage: 2_280, target_survives?: false}}
+      assert opts[:notify_on_survive] == {self(), AsSonicblow, {:mob, @target_id, 10}}
+      :ok
     end)
 
-    stub(StatusInterpreter, :apply_status, fn _, _, _, _ -> :ok end)
+    reject(&StatusInterpreter.apply_status/4)
     assert {:ok, ^caster} = AsSonicblow.cast(caster, {:unit, @target_id}, 10, definition())
   end
 
@@ -217,22 +225,22 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
     expect(Combat, :execute_sonic_blow_attack, fn ^caster, @target_id, opts ->
       assert opts[:skill_ratio] == 1_800
       assert opts[:accelerated] == false
-      {:ok, %{hit?: true, damage: 10, target_survives?: true}}
+      assert opts[:notify_on_survive] == {self(), AsSonicblow, {:player, @target_id, 10}}
+      :ok
     end)
 
     expect(StatusInterpreter, :apply_status, fn :player, @target_id, :sc_stun, opts ->
+      assert opts[:val1] == 10
       assert opts[:success_rate] == 30
       assert opts[:source_type] == :mob
       :ok
     end)
 
     assert {:ok, ^caster} = AsSonicblow.cast(caster, {:unit, @target_id}, 10, definition())
+    assert :ok = AsSonicblow.deferred({:player, @target_id, 10}, caster)
   end
 
   test "real combat boundary accelerates HIT and final damage once before the eight-way split" do
-    Mimic.copy(DamageCalculator)
-    Mimic.copy(HitCalculations)
-    Mimic.copy(MobState)
     caster = player(%{1003 => 1})
     attacker = combatant(@caster_id, :player, 101)
     target = combatant(@target_id, :mob, 0)
@@ -276,9 +284,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
       :ok
     end)
 
-    expect(MobSession, :apply_damage, fn _, 184, @caster_id, _metadata -> :ok end)
+    expected_notice = {self(), AsSonicblow, {:mob, @target_id, 1}}
 
-    assert {:ok, %{hit?: true, damage: 184}} =
+    assert :ok =
              Combat.execute_sonic_blow_attack(caster, @target_id,
                skill_id: 136,
                skill_level: 1,
@@ -286,34 +294,37 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
                accelerated: true,
                hit_divisions: -8,
                skip_crit: true,
-               report_hit: true,
-               skip_range: true
+               skip_range: true,
+               notify_on_survive: expected_notice
              )
 
     assert_received {:accelerated_hit, 191}
     assert_received {:packet, %SkillDamage{damage: 184, div: 8}}
+
+    assert_received {:"$gen_cast",
+                     {:combat,
+                      {:apply_damage, 184, @caster_id, %{notify_on_survive: ^expected_notice}}}}
   end
 
-  test "a miss skips Stun while a fully absorbed connected hit still attempts it" do
+  test "the cast skips Stun until a survival notice arrives" do
     caster = player()
     target = mob(@target_id, 100, 100)
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
 
-    expect(Combat, :execute_sonic_blow_attack, 2, fn ^caster, @target_id, _opts ->
-      case Process.get(:sonic_cast, :miss) do
-        :miss ->
-          Process.put(:sonic_cast, :absorbed)
-          {:ok, %{hit?: false, damage: 0, target_survives?: true}}
-
-        :absorbed ->
-          {:ok, %{hit?: true, damage: 0, target_survives?: true}}
-      end
+    expect(Combat, :execute_sonic_blow_attack, 2, fn ^caster, @target_id, opts ->
+      assert opts[:notify_on_survive] == {self(), AsSonicblow, {:mob, @target_id, 1}}
+      :ok
     end)
 
-    expect(StatusInterpreter, :apply_status, 1, fn :mob, @target_id, :sc_stun, _opts -> :ok end)
+    reject(&StatusInterpreter.apply_status/4)
+    assert {:ok, ^caster} = AsSonicblow.cast(caster, {:unit, @target_id}, 1, definition())
+    assert {:ok, ^caster} = AsSonicblow.cast(caster, {:unit, @target_id}, 1, definition())
+  end
 
-    assert {:ok, ^caster} = AsSonicblow.cast(caster, {:unit, @target_id}, 1, definition())
-    assert {:ok, ^caster} = AsSonicblow.cast(caster, {:unit, @target_id}, 1, definition())
+  test "a survival notice rolls the Stun" do
+    caster = player()
+    expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, _opts -> :ok end)
+    assert :ok = AsSonicblow.deferred({:mob, @target_id, 1}, caster)
   end
 
   defp combatant(unit_id, unit_type, hit) do

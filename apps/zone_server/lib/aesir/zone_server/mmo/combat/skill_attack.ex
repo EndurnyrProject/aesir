@@ -59,6 +59,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   alias Aesir.ZoneServer.Mmo.Combat.SkillRange
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
+  alias Aesir.ZoneServer.Mmo.Skill
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
@@ -200,6 +201,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       which runs `module.deferred(payload, attacker)`; the notice reads the
       target's actual outcome rather than its pre-hit snapshot, and a skill
       unit, which holds no statuses, never sends it (default none)
+    - `:notify_on_landing` - a `{pid, module, payload}` notice sent to `pid` when
+      a connected hit (`hit?`) lands, whether or not the target survives it,
+      for an effect of the hit on its attacker (default none)
     - `:notify_on_block` - also attach `:notify_on_survive` to a hit a blocking
       status stopped (or Devotion took after the attack motion), whose effects
       still apply (default `false`)
@@ -603,7 +607,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         delivery: Keyword.get(opts, :delivery, :direct),
         dmg_type: Keyword.get(opts, :dmg_type, :physical),
         notify_on_survive: Keyword.get(opts, :notify_on_survive),
-        notify_on_block: Keyword.get(opts, :notify_on_block, false)
+        notify_on_block: Keyword.get(opts, :notify_on_block, false),
+        notify_on_landing: Keyword.get(opts, :notify_on_landing)
       }
 
       {hit, coma?} =
@@ -693,6 +698,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       `execute_skill_attack/3`)
     - `:display_type` - how each hit's damage packet shows, `:single` (default)
       or `:multi_hit`
+    - `:notify_on_survive` - a `{pid, module, payload}` notice, sent for each
+      target as `execute_skill_attack/3` documents with `{payload, target_ref}`
+      as its payload
     - `:base_distance`, `:origin`, `:native_enabled`, `:native_target_types`, and
       `:native_requires_survival` - combined knockback options documented by
       `execute_skill_attack/3`
@@ -748,7 +756,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
             hit_rate_bonus_pct: Keyword.get(opts, :hit_rate_bonus_pct, 0),
             hit_rate_bonus_flat: Keyword.get(opts, :hit_rate_bonus_flat, 0),
             hit_divisions: Keyword.get(opts, :hit_divisions, 1),
-            delivery: Keyword.get(opts, :delivery, :unit)
+            delivery: Keyword.get(opts, :delivery, :unit),
+            notify_on_survive: Keyword.get(opts, :notify_on_survive)
           },
           &Targeting.validate_field_target(group, &1, &2)
         )
@@ -796,7 +805,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       hit_divisions: Keyword.get(opts, :hit_divisions, 1),
       splash_center: center,
       delivery: Keyword.get(opts, :delivery, :direct),
-      display_type: Keyword.get(opts, :display_type, :single)
+      display_type: Keyword.get(opts, :display_type, :single),
+      notify_on_survive: Keyword.get(opts, :notify_on_survive)
     }
 
     selection_opts =
@@ -843,6 +853,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     - `:delivery` - `:direct` (default), `:splash` or `:area`: how the line
       reached each target, as the same-named `t:Targeting.delivery/0` whose
       primary is the line's own target
+    - `:notify_on_survive` - a per-target survival notice, as
+      `execute_splash_attack/4` documents
     - `:base_distance`, `:origin`, `:native_enabled`, `:native_target_types`, and
       `:native_requires_survival` - combined knockback options documented by
       `execute_skill_attack/3`
@@ -872,7 +884,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
           hit_rate_bonus_pct: Keyword.get(opts, :hit_rate_bonus_pct, 0),
           hit_rate_bonus_flat: Keyword.get(opts, :hit_rate_bonus_flat, 0),
           hit_divisions: Keyword.get(opts, :hit_divisions, 1),
-          delivery: line_delivery(Keyword.get(opts, :delivery, :direct), primary)
+          delivery: line_delivery(Keyword.get(opts, :delivery, :direct), primary),
+          notify_on_survive: Keyword.get(opts, :notify_on_survive)
         })
 
       {:error, _reason} ->
@@ -1032,7 +1045,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         ignore_flee: ignore_flee?,
         target_state: target_state,
         delivery: Map.get(result_opts, :delivery, :direct),
-        display_type: Map.get(result_opts, :display_type, :single)
+        display_type: Map.get(result_opts, :display_type, :single),
+        notify_on_survive: target_notice(Map.get(result_opts, :notify_on_survive), target_ref)
       }
 
       calc_opts = resolve_distance_ratio(calc_opts, result_opts, target_state)
@@ -1083,6 +1097,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   defp target_term({:target, fun}, target) when is_function(fun, 1), do: fun.(target)
 
   defp target_term(value, _target), do: value
+
+  # A multi-target attack's survival notice names the target it rides on.
+  defp target_notice({pid, module, payload}, target_ref), do: {pid, module, {payload, target_ref}}
+  defp target_notice(nil, _target_ref), do: nil
 
   # A splash lists the targets its additional effects apply to; a line lists
   # those it dealt damage to (the reference sums each target's dealt damage).
@@ -2005,7 +2023,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
               display_type: Map.get(hit_opts, :display_type, :single),
               dmg_type: Map.get(hit_opts, :dmg_type, :physical),
               notify_on_survive: Map.get(hit_opts, :notify_on_survive),
-              notify_on_block: Map.get(hit_opts, :notify_on_block, false)
+              notify_on_block: Map.get(hit_opts, :notify_on_block, false),
+              notify_on_landing: Map.get(hit_opts, :notify_on_landing)
             }
           )
 
@@ -2220,11 +2239,22 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         attack_flag,
         skill_id
       )
+
+      notify_landing(hit_metadata, hit_info, damage, immediate?)
     end
 
     EquipProcDispatch.dispatch_delivered(delivery, hit_info, damage)
     {delivery, hit_info.coma?}
   end
+
+  # A connected hit's effect on its attacker runs when it lands, whether or not
+  # the target survives it.
+  defp notify_landing(%{notify_on_landing: {pid, module, payload}}, hit_info, damage, immediate?) do
+    if DamageShared.hit_class(hit_info, damage, immediate?) == :hit,
+      do: Skill.notify(pid, module, payload)
+  end
+
+  defp notify_landing(_hit_metadata, _hit_info, _damage, _immediate?), do: :ok
 
   # The proc spec reads the target as it stands at landing, and the coma roll
   # happens there, unless the hit was prepared with its decision.

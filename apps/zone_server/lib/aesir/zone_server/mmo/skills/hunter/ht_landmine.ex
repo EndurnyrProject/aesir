@@ -94,18 +94,28 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtLandmine do
         skill_level: group.level,
         base_damage: Trap.roll_damage(base_damage),
         element: definition.element,
-        report_hit: true
+        notify_on_survive: Trap.notice(group, __MODULE__, {type, id, group.level})
       )
 
-    with {:ok, %{hit?: true}} <- result, do: stun(group, type, id)
+    _ = result
     :ok
   end
 
-  # The Stun roll is the blast's additional effect.
-  defp stun(group, type, id) do
+  @doc """
+  Rolls the Stun, the blast's additional effect, on a target it connected
+  with and left alive, once the notice reaches the placer's session.
+  """
+  @spec deferred({atom(), integer(), pos_integer()}, struct()) :: :ok
+  def deferred({type, id, level}, caster) do
+    _ = stun(caster, type, id, level)
+    :ok
+  end
+
+  defp stun(caster, type, id, level) do
     StatusInterpreter.apply_status(type, id, :sc_stun,
-      source_id: group.caster_id,
-      source_type: group.caster_type,
+      val1: level,
+      caster_id: caster.__struct__.get_unit_id(caster),
+      source_type: caster.__struct__.get_unit_type(caster),
       success_rate: 10,
       duration: stun_duration(),
       start_delay: 1_000

@@ -54,27 +54,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldcharge do
       skill_ratio: 100 + 20 * level,
       damage_base: :shield,
       skip_crit: true,
-      report_hit: true,
       base_distance: knockback_distance(level),
       origin: {caster.x, caster.y},
-      native_target_types: [:player, :mob, :homunculus]
+      native_target_types: [:player, :mob, :homunculus],
+      notify_on_survive: {self(), __MODULE__, {target_ref(target), level}}
     ]
 
-    case Combat.execute_skill_attack(caster, target, opts) do
-      {:ok, %{hit?: hit?}} ->
-        if hit?, do: apply_riders(caster, target, level, definition)
-        {:ok, caster}
-
-      {:error, _reason} = error ->
-        error
-    end
+    with :ok <- Combat.execute_skill_attack(caster, target, opts), do: {:ok, caster}
   end
 
-  defp apply_riders(caster, target, level, definition) do
-    {unit_type, unit_id} = target_ref(target)
-    maybe_stun(caster, unit_type, unit_id, level, Enum.at(definition.duration, level - 1))
-    :ok
-  end
+  @doc "Rolls the stun once a connected hit's survival notice reaches the caster's session."
+  @impl Active
+  def deferred({{unit_type, unit_id}, level}, caster),
+    do: maybe_stun(caster, unit_type, unit_id, level, Enum.at(definition().duration, level - 1))
 
   @spec knockback_distance(pos_integer()) :: pos_integer()
   defp knockback_distance(level), do: 4 + level
@@ -83,6 +75,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldcharge do
     {source_type, source_id} = source_ref(caster)
 
     StatusInterpreter.apply_status(unit_type, unit_id, :sc_stun,
+      val1: level,
       duration: duration,
       success_rate: 15 + 5 * level,
       caster_id: source_id,

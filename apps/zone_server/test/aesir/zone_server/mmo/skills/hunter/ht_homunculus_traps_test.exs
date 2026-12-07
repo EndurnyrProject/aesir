@@ -58,7 +58,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtHomunculusTrapsTest do
 
     expect(SkillAttack, :execute_misc_attack, fn @caster, {:homunculus, @gid}, opts ->
       assert opts[:skill_id] == 116
-      {:ok, %{hit?: true}}
+
+      assert {_session, HtLandmine, {:homunculus, @gid, _level} = payload} =
+               opts[:notify_on_survive]
+
+      send(self(), {:payload, payload})
+      :ok
     end)
 
     expect(StatusInterpreter, :apply_status, fn :homunculus, @gid, :sc_stun, opts ->
@@ -68,15 +73,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtHomunculusTrapsTest do
 
     assert {:ok, %Group{state: %{trap: %TrapState{phase: :used}}}} =
              HtLandmine.on_unit_hit(mine, @cell, {:homunculus, @gid}, @now)
+
+    assert_received {:payload, payload}
+    assert :ok = HtLandmine.deferred(payload, @caster)
   end
 
   test "mob Freezing Trap retains the exact typed connected Homunculus" do
     stub(Trap, :resolve_caster, fn _group -> {:ok, @caster} end)
+    stub(Trap, :notice, fn _group, module, payload -> {self(), module, payload} end)
 
     stub(SpatialIndex, :get_unit_position, fn :homunculus, @gid -> {:ok, {51, 50, "trap_hom"}} end)
 
     expect(SkillAttack, :execute_splash_attack, fn @caster, {51, 50}, 1, opts ->
       assert opts[:typed_results]
+      assert {_session, HtFreezingtrap, _level} = opts[:notify_on_survive]
       [{:homunculus, @gid}]
     end)
 
@@ -92,6 +102,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtHomunculusTrapsTest do
                {:homunculus, @gid},
                @now
              )
+
+    assert :ok = HtFreezingtrap.deferred({1, {:homunculus, @gid}}, @caster)
   end
 
   test "mob Flasher and Shockwave use the real hostile relation for a living Homunculus" do

@@ -44,19 +44,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycross do
       hit_divisions: Definition.hit_count_at_level(definition, level),
       element: definition.element,
       skip_crit: true,
-      report_hit: true,
-      skip_range: true
+      skip_range: true,
+      notify_on_survive: {self(), __MODULE__, {target_ref(target), level}}
     ]
 
-    case Combat.execute_skill_attack(caster, target, opts) do
-      {:ok, %{hit?: hit?}} ->
-        if hit?, do: maybe_blind(caster, target, level, Enum.at(definition.duration, level - 1))
-        {:ok, caster}
-
-      {:error, _reason} = error ->
-        error
-    end
+    with :ok <- Combat.execute_skill_attack(caster, target, opts), do: {:ok, caster}
   end
+
+  @doc "Rolls the blind once a connected hit's survival notice reaches the caster's session."
+  @impl Active
+  def deferred({target, level}, caster),
+    do: maybe_blind(caster, target, level, Enum.at(definition().duration, level - 1))
 
   # Renewal raises the per-level part for a two-handed spear; classic and mob casters use the base.
   @spec skill_ratio(struct() | map(), pos_integer()) :: pos_integer()
@@ -73,6 +71,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycross do
     {source_type, source_id} = source_ref(caster)
 
     StatusInterpreter.apply_status(unit_type, unit_id, :sc_blind,
+      val1: level,
       duration: duration,
       success_rate: 3 * level,
       caster_id: source_id,

@@ -38,55 +38,52 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GunslingerBusterRidersTest do
 
   test "fullbuster_self_blind_test: the caster's own resistance decides" do
     caster = registered_caster()
-    stub_damage(%{hit?: true, damage: 10, target_survives?: false})
+    stub_fullbuster_attack()
 
     for {resist, blinded?} <- [{false, true}, {true, false}] do
       StatusStorage.remove_status(:player, @caster_id, :sc_blind)
       stub_resistance(resist)
 
-      assert {:ok, _caster} =
-               GsFullbuster.cast(
-                 caster,
-                 {:unit, {:mob, @target_id}},
-                 5,
-                 GsFullbuster.definition()
-               )
-
+      fullbuster(caster)
+      assert :ok = GsFullbuster.deferred(5, caster)
       assert StatusStorage.has_status?(:player, @caster_id, :sc_blind) == blinded?
     end
   end
 
-  test "fullbuster_self_blind_test: a miss or a zero-damage hit blinds nobody" do
+  test "fullbuster_self_blind_test: the cast blinds nobody before the landing notice" do
     caster = registered_caster()
     stub_resistance(false)
+    stub_fullbuster_attack()
     reject(&StatusInterpreter.apply_status/4)
 
-    for report <- [%{hit?: false, damage: 0}, %{hit?: true, damage: 0}] do
-      stub_damage(report)
-
-      assert {:ok, _caster} =
-               GsFullbuster.cast(
-                 caster,
-                 {:unit, {:mob, @target_id}},
-                 5,
-                 GsFullbuster.definition()
-               )
-    end
+    fullbuster(caster)
   end
 
   test "fullbuster_self_blind_test: ten seconds at twice the level percent" do
     caster = registered_caster()
-    stub_damage(%{hit?: true, damage: 10})
+    stub_fullbuster_attack()
 
     expect(StatusInterpreter, :apply_status, fn :player, @caster_id, :sc_blind, opts ->
       assert opts[:success_rate] == 10
       assert opts[:duration] == 10_000
       assert opts[:caster_id] == @caster_id
+      assert opts[:val1] == 5
       {:error, :resisted}
     end)
 
-    assert {:ok, _caster} =
-             GsFullbuster.cast(caster, {:unit, {:mob, @target_id}}, 5, GsFullbuster.definition())
+    fullbuster(caster)
+    assert :ok = GsFullbuster.deferred(5, caster)
+  end
+
+  test "fullbuster_self_blind_test: the blind refreshes the caster's own stats" do
+    caster = registered_caster()
+
+    expect(StatusInterpreter, :apply_status, fn :player, @caster_id, :sc_blind, opts ->
+      assert opts[:owner_refresh] == :notify
+      :ok
+    end)
+
+    assert :ok = GsFullbuster.deferred(5, caster)
   end
 
   test "piercingshot_bleed_test: the target's resistance decides" do
@@ -170,8 +167,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GunslingerBusterRidersTest do
     caster
   end
 
-  defp stub_damage(report) do
-    stub(Combat, :execute_skill_attack, fn _caster, _target, _opts -> {:ok, report} end)
+  defp fullbuster(caster) do
+    assert {:ok, ^caster} =
+             GsFullbuster.cast(caster, {:unit, {:mob, @target_id}}, 5, GsFullbuster.definition())
+  end
+
+  defp stub_fullbuster_attack do
+    stub(Combat, :execute_skill_attack, fn _caster, {:mob, @target_id}, opts ->
+      assert opts[:notify_on_landing] == {self(), GsFullbuster, 5}
+      refute Keyword.has_key?(opts, :notify_on_survive)
+      :ok
+    end)
   end
 
   defp stub_target_combatant do

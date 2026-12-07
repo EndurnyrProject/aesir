@@ -61,7 +61,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomknifeTest do
   end
 
   @tag game_mode: :renewal
-  test "a confirmed hit uses the forced neutral long no-card Auto Guard-exempt path and attempts Poison" do
+  test "uses the forced neutral long no-card Auto Guard-exempt path and attempts Poison on survival" do
     caster = %PlayerState{
       character_id: 1_000,
       inventory: %{1 => %InventoryItem{nameid: 1771, amount: 2, equip: 0x008000}}
@@ -73,15 +73,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomknifeTest do
                skill_level: 1,
                skill_ratio: 500,
                skip_crit: true,
-               report_hit: true,
-               skip_range: true
+               skip_range: true,
+               notify_on_survive: {self(), AsVenomknife, {{:mob, 2_000}, 1}}
              ]
 
-      {:ok, %{hit?: true, damage: 100, target_survives?: true}}
+      :ok
     end)
 
     expect(StatusInterpreter, :apply_status, fn :mob, 2_000, :sc_poison, params ->
       assert params == [
+               val1: 1,
                duration: 18_000,
                success_rate: 100,
                caster_id: 1_000,
@@ -93,6 +94,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomknifeTest do
 
     assert {:ok, ^caster} =
              AsVenomknife.cast(caster, {:unit, {:mob, 2_000}}, 1, AsVenomknife.definition())
+
+    assert :ok = AsVenomknife.deferred({{:mob, 2_000}, 1}, caster)
   end
 
   test "missing or wrong equipped ammo rejects the cast before any commitment" do
@@ -116,14 +119,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomknifeTest do
     Mimic.copy(Cell)
     stub(Cell, :blocks_projectiles?, fn _map, _x, _y -> false end)
 
-    expect(SkillAttack, :execute_forced_no_card_attack, fn ^paid, 2_000, _opts ->
-      {:ok, %{hit?: true, damage: 100, target_survives?: true}}
+    expect(SkillAttack, :execute_forced_no_card_attack, fn ^paid, 2_000, opts ->
+      assert opts[:notify_on_survive] == {self(), AsVenomknife, {{:mob, 2_000}, 1}}
+      :ok
     end)
 
     stub(UnitRegistry, :unit_exists?, fn :mob, 2_000 -> true end)
     expect(StatusInterpreter, :apply_status, fn :mob, 2_000, :sc_poison, _params -> :ok end)
 
     assert {:ok, updated} = Interpreter.complete_cast(caster, 1004, 1, {:unit, 2_000})
+    assert :ok = AsVenomknife.deferred({{:mob, 2_000}, 1}, updated)
     assert updated.stats.current_state.sp == 65
     assert updated.inventory[1].amount == 1
 

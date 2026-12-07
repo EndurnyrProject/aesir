@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsFlingTest do
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "three coins allow the cast, are recorded and clamp the cost" do
@@ -70,8 +71,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsFlingTest do
 
     expect(Combat, :execute_misc_attack, fn ^caster, {:mob, 2000}, opts ->
       assert opts[:base_damage] == 42
-      assert opts[:report_hit]
-      {:ok, %{hit?: true}}
+      assert opts[:notify_on_survive] == {self(), GsFling, {:mob, 2000}}
+      :ok
     end)
 
     expect(StatusInterpreter, :apply_status, fn :mob, 2000, :sc_fling, params ->
@@ -82,6 +83,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsFlingTest do
     end)
 
     assert {:ok, ^caster} = GsFling.cast(caster, {:unit, {:mob, 2000}}, 1, GsFling.definition())
+    assert :ok = GsFling.deferred({:mob, 2000}, caster)
   end
 
   test "a monster throws five coins for its base level" do
@@ -101,7 +103,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsFlingTest do
 
     expect(Combat, :execute_misc_attack, fn ^mob, {:player, 4000}, opts ->
       assert opts[:base_damage] == 33
-      {:ok, %{hit?: true}}
+      assert opts[:notify_on_survive] == {self(), GsFling, {:player, 4000}}
+      :ok
     end)
 
     expect(StatusInterpreter, :apply_status, fn :player, 4000, :sc_fling, params ->
@@ -111,10 +114,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsFlingTest do
     end)
 
     assert {:ok, ^mob} = GsFling.cast(mob, {:unit, {:player, 4000}}, 1, GsFling.definition())
+    assert :ok = GsFling.deferred({:player, 4000}, mob)
   end
 
-  test "a missed hit starts no status" do
-    stub(Combat, :execute_misc_attack, fn _caster, _target, _opts -> {:ok, %{hit?: false}} end)
+  test "the cast starts no status before a survival notice" do
+    stub(Combat, :execute_misc_attack, fn _caster, {:mob, 2000}, opts ->
+      assert opts[:notify_on_survive] == {self(), GsFling, {:mob, 2000}}
+      :ok
+    end)
+
     reject(&StatusInterpreter.apply_status/4)
 
     caster = caster(coins(1))

@@ -48,33 +48,31 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomknife do
         skill_level: level,
         skill_ratio: skill_ratio(),
         skip_crit: true,
-        report_hit: true,
-        skip_range: true
+        skip_range: true,
+        notify_on_survive: {self(), __MODULE__, {target_ref(target), level}}
       ]
 
-      case SkillAttack.execute_forced_no_card_attack(caster, target, opts) do
-        {:ok, %{hit?: true}} ->
-          apply_poison(caster, target, definition)
-          {:ok, caster}
-
-        {:ok, %{hit?: false}} ->
-          {:ok, caster}
-
-        {:error, _reason} = error ->
-          error
-      end
+      with :ok <- SkillAttack.execute_forced_no_card_attack(caster, target, opts),
+           do: {:ok, caster}
     end
+  end
+
+  @doc "Poisons a target a connected throw left alive, once its notice reaches the caster's session."
+  @impl Active
+  def deferred({target, level}, caster) do
+    apply_poison(caster, target, level, definition())
   end
 
   @doc "Renewal throws at 500% weapon damage; pre-renewal at 100%."
   @spec skill_ratio() :: pos_integer()
   def skill_ratio, do: if(GameMode.mode() == :renewal, do: 500, else: 100)
 
-  defp apply_poison(caster, target, definition) do
+  defp apply_poison(caster, target, level, definition) do
     {target_type, target_id} = target_ref(target)
 
     _ =
       StatusInterpreter.apply_status(target_type, target_id, :sc_poison,
+        val1: level,
         duration: hd(definition.duration),
         success_rate: 100,
         caster_id: caster.character_id,

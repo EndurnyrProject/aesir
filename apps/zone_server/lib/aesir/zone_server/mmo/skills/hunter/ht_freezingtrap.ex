@@ -91,9 +91,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFreezingtrap do
         ignore_flee: GameMode.mode() == :renewal,
         skip_crit: true,
         typed_results: true,
-        shoot_range_los: true
+        shoot_range_los: true,
+        notify_on_survive: Trap.notice(group, __MODULE__, group.level)
       )
-      |> Enum.each(&freeze(group, &1, caster))
 
       {:ok, Trap.spring(group, now)}
     else
@@ -113,13 +113,22 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFreezingtrap do
         Keyword.put(opts, :delivery, :unit)
       )
 
-  # The freeze starts the trapper's attack motion plus 100 ms after the hit.
-  defp freeze(group, {unit_type, unit_id}, caster) do
-    StatusInterpreter.apply_status(unit_type, unit_id, :sc_freeze,
-      duration: Enum.at(@freeze_durations, group.level - 1),
-      caster_id: group.caster_id,
-      source_type: group.caster_type,
-      start_delay: Trap.amotion(caster) + 100
-    )
+  @doc """
+  Freezes a target the blast connected with and left alive, once the notice
+  reaches the placer's session: the freeze starts the trapper's attack motion
+  plus 100 ms after it.
+  """
+  @spec deferred({pos_integer(), {atom(), integer()}}, struct()) :: :ok
+  def deferred({level, {unit_type, unit_id}}, caster) do
+    _ =
+      StatusInterpreter.apply_status(unit_type, unit_id, :sc_freeze,
+        val1: level,
+        duration: Enum.at(@freeze_durations, level - 1),
+        caster_id: caster.__struct__.get_unit_id(caster),
+        source_type: caster.__struct__.get_unit_type(caster),
+        start_delay: Trap.amotion(caster) + 100
+      )
+
+    :ok
   end
 end

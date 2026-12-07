@@ -51,13 +51,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.Formulas do
 
   @doc """
   Glacier Fist immobilise duration in ms: `2000*lv`, a fifth of that against a
-  boss, shortened by the target's AGI, never below `15 * (caster BaseLv + 100)`.
+  status-immune target, shortened by the target's AGI, never below
+  `15 * (caster BaseLv + 100)`.
   """
   @spec glacier_ankle_duration(pos_integer(), non_neg_integer(), boolean(), pos_integer()) ::
           pos_integer()
-  def glacier_ankle_duration(level, target_agi, boss?, caster_base_level) do
+  def glacier_ankle_duration(level, target_agi, status_immune?, caster_base_level) do
     base = 2_000 * level
-    base = if boss?, do: div(base, 5), else: base
+    base = if status_immune?, do: div(base, 5), else: base
     max(base - div(base * target_agi, 200), 15 * (caster_base_level + 100))
   end
 

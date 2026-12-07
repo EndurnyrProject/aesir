@@ -121,6 +121,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFreezingtrapTest do
       assert opts[:ignore_flee]
       assert opts[:skip_crit]
       assert opts[:typed_results]
+      assert opts[:notify_on_survive] == {test_pid, HtFreezingtrap, 3}
       send(test_pid, :damage_connected)
       [{:mob, 2001}, {:mob, 2002}]
     end)
@@ -139,11 +140,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFreezingtrapTest do
              HtFreezingtrap.on_unit_hit(group(), @cell, {:mob, 2001}, @now)
 
     assert_received :damage_connected
+    refute_received {:freeze_attempt, _id}
+
+    for target <- [{:mob, 2001}, {:mob, 2002}],
+        do: assert(:ok = HtFreezingtrap.deferred({3, target}, caster))
+
     assert_received {:freeze_attempt, 2001}
     assert_received {:freeze_attempt, 2002}
   end
 
-  test "same-number mob and Homunculus collision freezes only the typed connected hit" do
+  test "same-number mob and Homunculus collision freezes only the typed surviving hit" do
     caster = %PlayerState{
       character_id: 1000,
       map_name: "prontera",
@@ -170,9 +176,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFreezingtrapTest do
 
     assert {:ok, %Group{state: %{trap: %TrapState{phase: :used}}}} =
              HtFreezingtrap.on_unit_hit(group(), @cell, {:mob, 2001}, @now)
+
+    assert :ok = HtFreezingtrap.deferred({3, {:mob, 2001}}, caster)
   end
 
-  test "mob-owned trap damages players and freezes only connected hits" do
+  test "mob-owned trap damages players and freezes only surviving hits" do
     caster =
       %MobState{
         instance_id: 1000,
@@ -214,6 +222,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFreezingtrapTest do
                {:player, 2001},
                @now
              )
+
+    assert :ok = HtFreezingtrap.deferred({5, {:player, 2002}}, caster)
   end
 
   @tag game_mode: :pre_renewal

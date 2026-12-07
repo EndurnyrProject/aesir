@@ -62,10 +62,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChTigerfistTest do
       true
     end)
 
-    expect_attack(caster, true)
+    expect_attack(caster, 5)
 
     before = System.monotonic_time(:millisecond)
     assert {:ok, _updated} = cast(caster, 5)
+    assert :ok = ChTigerfist.deferred({{:mob, @target_id}, 5}, caster)
     assert_received {:roll, 60}
 
     duration = Formulas.glacier_ankle_duration(5, 40, false, 99)
@@ -74,10 +75,24 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChTigerfistTest do
     assert entry.expires_at <= System.monotonic_time(:millisecond) + duration
   end
 
-  test "a miss never immobilises" do
+  test "a status-immune target is held a fifth as long" do
     caster = caster(:extremity)
-    stub(Resistance, :roll_success, fn _ -> true end)
-    expect_attack(caster, false)
+    stub(Resistance, :roll_success, fn _rate -> true end)
+    stub(Combat, :resolve_combatant, fn {:mob, @target_id} -> {:ok, %{status_immune: true}} end)
+
+    before = System.monotonic_time(:millisecond)
+    assert :ok = ChTigerfist.deferred({{:mob, @target_id}, 5}, caster)
+
+    duration = Formulas.glacier_ankle_duration(5, 40, true, 99)
+    entry = StatusStorage.get_status(:mob, @target_id, :sc_ankle)
+    assert entry.expires_at >= before + duration
+    assert entry.expires_at <= System.monotonic_time(:millisecond) + duration
+  end
+
+  test "the cast does not roll immobilisation before a survival notice" do
+    caster = caster(:extremity)
+    reject(&Resistance.roll_success/1)
+    expect_attack(caster, 5)
 
     assert {:ok, _updated} = cast(caster, 5)
     refute StatusStorage.get_status(:mob, @target_id, :sc_ankle)
@@ -87,21 +102,23 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChTigerfistTest do
     stub(Resistance, :roll_success, fn _ -> false end)
 
     ready = caster(:extremity, spheres: 2)
-    expect_attack(ready, true)
-    assert {:ok, %{combo: %{stage: :tiger_fist}}} = cast(ready, 1)
+    expect_attack(ready, 1)
+    assert {:ok, %{combo: %{stage: :tiger_fist}} = ready} = cast(ready, 1)
+    assert :ok = ChTigerfist.deferred({{:mob, @target_id}, 1}, ready)
 
     short = caster(:extremity, spheres: 1)
-    expect_attack(short, true)
-    assert {:ok, %{combo: %{stage: :idle}}} = cast(short, 1)
+    expect_attack(short, 1)
+    assert {:ok, %{combo: %{stage: :idle}} = short} = cast(short, 1)
+    assert :ok = ChTigerfist.deferred({{:mob, @target_id}, 1}, short)
   end
 
-  defp expect_attack(caster, hit?) do
+  defp expect_attack(caster, level) do
     expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
       assert opts[:skill_id] == 371
       assert opts[:skill_ratio] == Formulas.glacier_ratio(opts[:skill_level], 99)
-      assert opts[:report_hit]
+      assert opts[:notify_on_survive] == {self(), ChTigerfist, {{:mob, @target_id}, level}}
       assert opts[:skip_crit]
-      {:ok, %{hit?: hit?, damage: 10, target_survives?: true, coma?: false}}
+      :ok
     end)
   end
 

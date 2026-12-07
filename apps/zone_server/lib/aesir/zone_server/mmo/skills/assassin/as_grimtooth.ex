@@ -54,7 +54,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtooth do
   @impl Active
   def cast(caster, {:unit, target_id}, level, definition) do
     with {:ok, target_type, {x, y, _map_name}} <- Combat.resolve_target_position(target_id) do
-      connected_targets =
+      _ =
         Combat.execute_splash_attack(caster, {x, y}, definition.splash_radius,
           skill_id: definition.id,
           skill_level: level,
@@ -64,12 +64,22 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtooth do
           target_skill_units: true,
           shoot_range_los: true,
           hits_ice_wall: true,
-          delivery: {:splash, primary_ref(target_type, target_id)}
+          delivery: {:splash, primary_ref(target_type, target_id)},
+          notify_on_survive: {self(), __MODULE__, level}
         )
 
-      apply_quagmire(connected_targets, caster, level)
       {:ok, caster}
     end
+  end
+
+  @doc """
+  Bogs down a monster that is not status immune, which the splash connected
+  with and left alive, once its notice reaches the caster's session.
+  """
+  @impl Active
+  def deferred({level, target}, caster) do
+    apply_quagmire([target], caster, level)
+    :ok
   end
 
   defp primary_ref(_target_type, {_unit_type, _unit_id} = ref), do: ref
@@ -87,8 +97,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtooth do
       StatusInterpreter.apply_status(:mob, target_id, :sc_quagmire,
         duration: 1_000,
         level: level,
-        val1: level,
-        val2: 10 * level,
+        val1: 0,
+        val2: 0,
         caster_id: source.unit_id,
         source_type: source.unit_type
       )
@@ -97,11 +107,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtooth do
 
   defp status_immune?(target_id) do
     case UnitRegistry.get_unit(:mob, target_id) do
-      {:ok, {_module, %MobState{mob_data: mob_data}, _pid}} ->
-        :status_immune in List.wrap(Map.get(mob_data, :modes))
-
-      _unavailable ->
-        false
+      {:ok, {_module, %MobState{} = mob, _pid}} -> MobState.status_immune?(mob)
+      _unavailable -> false
     end
   end
 

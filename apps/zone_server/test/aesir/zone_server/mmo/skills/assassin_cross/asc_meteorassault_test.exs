@@ -60,7 +60,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassaultTest do
       assert opts[:skip_crit] == true
       assert opts[:target_skill_units] == true
       assert opts[:typed_results] == true
-      []
+      assert opts[:notify_on_survive] == {self(), AscMeteorassault, 5}
+      :ok
     end)
 
     reject(&StatusInterpreter.apply_status/4)
@@ -70,7 +71,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassaultTest do
 
   for {draw, status} <- [{1, :sc_blind}, {2, :sc_stun}, {3, :sc_bleeding}] do
     @tag draw: draw, status: status
-    test "a hit character rolls #{status} at 5 + 5 per level, a trap rolls nothing", %{
+    test "a surviving character rolls #{status} at 5 + 5 per level, a trap rolls nothing", %{
       caster: caster,
       definition: definition,
       draw: draw,
@@ -78,8 +79,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassaultTest do
     } do
       Application.put_env(:zone_server, :meteor_assault_rng, fn 3 -> draw end)
 
-      stub(Combat, :execute_splash_attack, fn _caster, _center, _radius, _opts ->
-        [{:mob, 7}, {:skill_unit, 9}]
+      stub(Combat, :execute_splash_attack, fn _caster, _center, _radius, opts ->
+        assert opts[:notify_on_survive] == {self(), AscMeteorassault, 5}
+        :ok
       end)
 
       expect(StatusInterpreter, :apply_status, fn :mob, 7, ^status, params ->
@@ -93,6 +95,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassaultTest do
       end)
 
       assert {:ok, ^caster} = AscMeteorassault.cast(caster, :self, 5, definition)
+      assert :ok = AscMeteorassault.deferred({5, {:mob, 7}}, caster)
+      assert :ok = AscMeteorassault.deferred({5, {:skill_unit, 9}}, caster)
     end
   end
 
@@ -116,7 +120,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassaultTest do
     expect(Combat, :execute_splash_attack, fn ^mob, _, 2, opts ->
       assert {:running, ratio} = opts[:skill_ratio]
       assert ratio.(100) == 2100
-      []
+      assert opts[:notify_on_survive] == {self(), AscMeteorassault, 10}
+      :ok
     end)
 
     assert {:ok, ^mob} = AscMeteorassault.cast(mob, :self, 10, definition)
@@ -138,7 +143,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassaultTest do
 
     Application.put_env(:zone_server, :meteor_assault_rng, fn 3 -> 2 end)
 
-    expect(Combat, :execute_splash_attack, fn ^mob, {3, 4}, 2, _opts -> [{:player, 1}] end)
+    expect(Combat, :execute_splash_attack, fn ^mob, {3, 4}, 2, opts ->
+      assert opts[:notify_on_survive] == {self(), AscMeteorassault, 10}
+      :ok
+    end)
 
     expect(StatusInterpreter, :apply_status, fn :player, 1, :sc_stun, params ->
       assert params[:caster_id] == 77
@@ -147,5 +155,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassaultTest do
     end)
 
     assert {:ok, ^mob} = AscMeteorassault.cast(mob, {:unit, 77}, 10, definition)
+    assert :ok = AscMeteorassault.deferred({10, {:player, 1}}, mob)
   end
 end

@@ -246,6 +246,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.Trap do
   end
 
   @doc """
+  The survival notice of a trap's additional effect, addressed to the placer's
+  session, or nil (no notice) when the placer is gone.
+  """
+  @spec notice(Group.t(), module(), term()) :: {pid(), module(), term()} | nil
+  def notice(%Group{caster_type: ct, caster_id: cid}, module, payload) do
+    case UnitRegistry.get_unit(ct, cid) do
+      {:ok, {_module, _state, pid}} when is_pid(pid) -> {pid, module, payload}
+      _ -> nil
+    end
+  end
+
+  @doc """
   The trapper's attack motion (status amotion) in milliseconds: half a
   player's attack delay, a monster's own attack motion.
   """

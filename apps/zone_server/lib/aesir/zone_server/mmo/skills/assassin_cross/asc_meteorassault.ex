@@ -97,12 +97,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassault do
       typed_results: true,
       shoot_range_los: true,
       hits_ice_wall: true,
-      delivery: {:splash, nil}
+      delivery: {:splash, nil},
+      notify_on_survive: {self(), __MODULE__, level}
     )
-    |> Enum.each(&inflict(caster, &1, level))
 
     {:ok, caster}
   end
+
+  @doc """
+  Rolls one of Blind, Stun or Bleeding on a target the splash connected with
+  and left alive, once its notice reaches the caster's session.
+  """
+  @impl Active
+  def deferred({level, target}, caster), do: inflict(caster, target, level)
 
   @doc "The weapon ratio at `level` for a caster of `base_level`."
   @spec skill_ratio(pos_integer(), non_neg_integer()) :: DamageCalculator.skill_ratio()

@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycrossTest do
   alias Aesir.ZoneServer.Unit.Stats.DerivedStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @target_id 5000
@@ -21,6 +22,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycrossTest do
   @sword 1101
   @right_hand 2
   @both_hand 3
+
+  setup do
+    stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
+    :ok
+  end
 
   defp definition do
     {:ok, definition} = Catalog.by_id(253)
@@ -52,7 +58,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycrossTest do
         assert opts[:element] == :holy
         assert opts[:hit_divisions] == -2
         assert opts[:skip_crit] == true
-        {:ok, %{hit?: false}}
+        assert opts[:notify_on_survive] == {self(), CrHolycross, {{:mob, @target_id}, 1}}
+        :ok
       end)
 
       assert {:ok, ^caster} = CrHolycross.cast(caster, {:unit, @target_id}, 1, definition())
@@ -63,7 +70,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycrossTest do
 
       expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
         assert opts[:skill_ratio] == 275
-        {:ok, %{hit?: false}}
+        assert opts[:notify_on_survive] == {self(), CrHolycross, {{:mob, @target_id}, 5}}
+        :ok
       end)
 
       assert {:ok, ^caster} = CrHolycross.cast(caster, {:unit, @target_id}, 5, definition())
@@ -74,7 +82,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycrossTest do
 
       expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
         assert opts[:skill_ratio] == 450
-        {:ok, %{hit?: false}}
+        assert opts[:notify_on_survive] == {self(), CrHolycross, {{:mob, @target_id}, 10}}
+        :ok
       end)
 
       assert {:ok, ^caster} = CrHolycross.cast(caster, {:unit, @target_id}, 10, definition())
@@ -86,7 +95,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycrossTest do
 
       expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
         assert opts[:skill_ratio] == 170
-        {:ok, %{hit?: false}}
+        assert opts[:notify_on_survive] == {self(), CrHolycross, {{:mob, @target_id}, 1}}
+        :ok
       end)
 
       assert {:ok, ^caster} = CrHolycross.cast(caster, {:unit, @target_id}, 1, definition())
@@ -98,7 +108,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycrossTest do
 
       expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
         assert opts[:skill_ratio] == 450
-        {:ok, %{hit?: false}}
+        assert opts[:notify_on_survive] == {self(), CrHolycross, {{:mob, @target_id}, 5}}
+        :ok
       end)
 
       assert {:ok, ^caster} = CrHolycross.cast(caster, {:unit, @target_id}, 5, definition())
@@ -110,7 +121,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycrossTest do
 
       expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
         assert opts[:skill_ratio] == 800
-        {:ok, %{hit?: false}}
+        assert opts[:notify_on_survive] == {self(), CrHolycross, {{:mob, @target_id}, 10}}
+        :ok
       end)
 
       assert {:ok, ^caster} = CrHolycross.cast(caster, {:unit, @target_id}, 10, definition())
@@ -123,7 +135,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycrossTest do
       expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
         assert opts[:skill_ratio] == 450
         assert opts[:skip_range] == true
-        {:ok, %{hit?: false}}
+        assert opts[:notify_on_survive] == {self(), CrHolycross, {{:mob, @target_id}, 10}}
+        :ok
       end)
 
       assert {:ok, ^caster} = CrHolycross.cast(caster, {:unit, @target_id}, 10, definition())
@@ -136,7 +149,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycrossTest do
 
       expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
         assert opts[:skill_ratio] == 135
-        {:ok, %{hit?: false}}
+        assert opts[:notify_on_survive] == {self(), CrHolycross, {{:mob, @target_id}, 1}}
+        :ok
       end)
 
       assert {:ok, ^caster} = CrHolycross.cast(caster, {:unit, @target_id}, 1, definition())
@@ -147,7 +161,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycrossTest do
 
       expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
         assert opts[:skill_ratio] == 135
-        {:ok, %{hit?: false}}
+        assert opts[:notify_on_survive] == {self(), CrHolycross, {{:mob, @target_id}, 1}}
+        :ok
       end)
 
       assert {:ok, ^caster} = CrHolycross.cast(caster, {:unit, @target_id}, 1, definition())
@@ -155,11 +170,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycrossTest do
   end
 
   describe "cast/4 blind rider" do
-    test "does not roll blind when the attack misses" do
+    test "the cast does not roll blind before a survival notice" do
       caster = build_caster(@sword)
 
-      stub(Combat, :execute_skill_attack, fn ^caster, @target_id, _opts ->
-        {:ok, %{hit?: false}}
+      stub(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
+        assert opts[:notify_on_survive] == {self(), CrHolycross, {{:mob, @target_id}, 5}}
+        :ok
       end)
 
       reject(&StatusInterpreter.apply_status/4)
@@ -168,39 +184,41 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrHolycrossTest do
     end
 
     @tag game_mode: :renewal
-    test "applies sc_blind for 18000ms with the source chance on a connecting hit" do
+    test "applies sc_blind for 18000ms with the source chance on a survival notice" do
       caster = build_caster(@sword)
 
-      stub(Combat, :execute_skill_attack, fn ^caster, @target_id, _opts ->
-        {:ok, %{hit?: true}}
+      stub(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
+        assert opts[:notify_on_survive] == {self(), CrHolycross, {{:mob, @target_id}, 5}}
+        :ok
       end)
-
-      stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
 
       expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_blind, params ->
         assert params[:duration] == 18_000
+        assert params[:val1] == 5
         assert params[:success_rate] == 15
         :ok
       end)
 
       assert {:ok, ^caster} = CrHolycross.cast(caster, {:unit, @target_id}, 5, definition())
+      assert :ok = CrHolycross.deferred({{:mob, @target_id}, 5}, caster)
     end
 
-    test "forwards the level-one blind chance on a connecting hit" do
+    test "forwards the level-one blind chance on a survival notice" do
       caster = build_caster(@sword)
 
-      stub(Combat, :execute_skill_attack, fn ^caster, @target_id, _opts ->
-        {:ok, %{hit?: true}}
+      stub(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
+        assert opts[:notify_on_survive] == {self(), CrHolycross, {{:mob, @target_id}, 1}}
+        :ok
       end)
 
-      stub(UnitRegistry, :unit_exists?, fn :mob, @target_id -> true end)
-
       expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_blind, params ->
+        assert params[:val1] == 1
         assert params[:success_rate] == 3
         {:error, :resisted}
       end)
 
       assert {:ok, ^caster} = CrHolycross.cast(caster, {:unit, @target_id}, 1, definition())
+      assert :ok = CrHolycross.deferred({{:mob, @target_id}, 1}, caster)
     end
 
     test "propagates an attack error without rolling blind" do

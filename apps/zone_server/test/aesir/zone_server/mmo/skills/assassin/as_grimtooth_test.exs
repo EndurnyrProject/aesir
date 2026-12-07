@@ -1,7 +1,6 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtoothTest do
   use ExUnit.Case, async: false
   import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
-  setup :disable_delay
 
   import Aesir.TestEtsSetup
   import Mimic
@@ -10,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtoothTest do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
+  alias Aesir.ZoneServer.Mmo.MobManagement.MobMode
   alias Aesir.ZoneServer.Mmo.MobSkill.Executor
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
@@ -27,6 +27,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtoothTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
+  setup :disable_delay
   setup :setup_ets_tables
   setup :verify_on_exit!
 
@@ -148,7 +150,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtoothTest do
       assert opts[:skip_crit]
       assert opts[:typed_results]
       assert opts[:target_skill_units]
-      []
+      assert opts[:notify_on_survive] == {self(), AsGrimtooth, 4}
+      :ok
     end)
 
     assert {:ok, ^caster} = AsGrimtooth.cast(caster, {:unit, 100}, 4, definition)
@@ -198,8 +201,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtoothTest do
     assert [cell] = Storage.get_cells_by_group(trap.group_id)
     cell_id = cell.cell_id
 
-    Mimic.copy(Manager)
-
     expect(Manager, :damage_targetable_cell, fn ^manager, ^cell_id, damage, {:player, 1} ->
       assert damage > 0
       send(self(), :trap_damage_delivered)
@@ -233,11 +234,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtoothTest do
     assert {:ok, ^caster} =
              AsGrimtooth.cast(caster, {:unit, target.instance_id}, 3, AsGrimtooth.definition())
 
-    assert_received {:"$gen_cast", {:combat, {:apply_damage, 0, 1, _metadata}}}
+    assert_received {:"$gen_cast", {:combat, {:apply_damage, 0, 1, metadata}}}
+    refute Map.has_key?(metadata, :notify_on_survive)
     refute StatusStorage.get_status(:mob, target.instance_id, :sc_quagmire)
   end
 
-  test "one-second Quagmire rides connected non-immune mobs only" do
+  test "one-second slow-only Quagmire rides non-immune mobs only" do
     caster = player_state(1, 1250)
     target = mob_state(100, [])
     immune_target = mob_state(101, [:status_immune])
@@ -253,20 +255,39 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtoothTest do
 
     stub(Combat, :resolve_target_position, fn 100 -> {:ok, :mob, {55, 50, "prontera"}} end)
 
-    expect(Combat, :execute_splash_attack, fn _caster, {55, 50}, 1, _opts ->
-      [{:mob, 100}, {:mob, 101}, {:player, 2}, {:skill_unit, 0x4000_0001}]
+    expect(Combat, :execute_splash_attack, fn ^caster, {55, 50}, 1, opts ->
+      assert opts[:notify_on_survive] == {self(), AsGrimtooth, 3}
+      :ok
     end)
 
     assert {:ok, ^caster} =
              AsGrimtooth.cast(caster, {:unit, target.instance_id}, 3, AsGrimtooth.definition())
 
+    refute StatusStorage.has_status?(:mob, target.instance_id, :sc_quagmire)
+
+    for target_ref <- [{:mob, 100}, {:mob, 101}, {:player, 2}, {:skill_unit, 0x4000_0001}] do
+      assert :ok = AsGrimtooth.deferred({3, target_ref}, caster)
+    end
+
     assert status = StatusStorage.get_status(:mob, target.instance_id, :sc_quagmire)
-    assert status.val1 == 3
-    assert status.val2 == 30
+    assert status.val1 == 0
+    assert status.val2 == 0
     assert_in_delta status.expires_at - System.monotonic_time(:millisecond), 1_000, 100
 
     refute StatusStorage.has_status?(:mob, immune_target.instance_id, :sc_quagmire)
     refute StatusStorage.has_status?(:player, player_target.character_id, :sc_quagmire)
+  end
+
+  test "a monster immune by its live mode takes no Quagmire" do
+    caster = player_state(1, 1250)
+    target = mob_state(102, [])
+    target = put_in(target.calculated.mode, MobMode.mask([:status_immune]))
+    register_mob(target, 55, 50)
+    stub(Resistance, :roll_success, fn _rate -> true end)
+    stub(Resistance, :roll_rate, fn _rate -> true end)
+
+    assert :ok = AsGrimtooth.deferred({3, {:mob, 102}}, caster)
+    refute StatusStorage.has_status?(:mob, 102, :sc_quagmire)
   end
 
   test "MobSkill Executor casts Grimtooth without player equipment or Hiding" do
@@ -283,7 +304,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtoothTest do
       assert opts[:skill_id] == 137
       assert opts[:skill_level] == 2
       assert opts[:skill_ratio] == 140
-      []
+      assert opts[:notify_on_survive] == {self(), AsGrimtooth, 2}
+      :ok
     end)
 
     row = %{skill_id: 137, skill: :as_grimtooth, level: 2, target: :target}

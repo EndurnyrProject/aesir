@@ -62,15 +62,21 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChTigerfist do
 
     with :ok <- Root.check_cast(:player, caster.character_id, definition.id),
          {:ok, target_type, _position} <- Combat.resolve_target_position(target_id),
-         target = {target_type, target_id},
-         {:ok, %{hit?: hit?}} <-
-           Combat.execute_skill_attack(caster, target_id, attack_options(caster, level)),
-         :ok <- if(hit?, do: maybe_immobilise(caster, target, level), else: :ok) do
+         target = {target_type, unit_id(target_id)},
+         :ok <-
+           Combat.execute_skill_attack(caster, target_id, attack_options(caster, target, level)) do
       Combo.open_follow_up(caster, :tiger_fist, now, duration)
     end
   end
 
   def cast(_caster, _target, _level, _definition), do: {:error, :invalid_combo}
+
+  @doc """
+  Rolls the hold of a target a connected Glacier Fist left alive, once its
+  survival notice reaches the caster's session.
+  """
+  @impl Active
+  def deferred({target, level}, caster), do: maybe_immobilise(caster, target, level)
 
   defp accepted_stages do
     case GameMode.mode() do
@@ -79,23 +85,26 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChTigerfist do
     end
   end
 
-  defp attack_options(caster, level) do
+  defp attack_options(caster, target, level) do
     [
       skill_id: 371,
       skill_level: level,
       skill_ratio: Formulas.glacier_ratio(level, caster.stats.progression.base_level),
       skip_crit: true,
-      report_hit: true
+      notify_on_survive: {self(), __MODULE__, {target, level}}
     ]
   end
+
+  defp unit_id({_type, id}), do: id
+  defp unit_id(id), do: id
 
   # The roll and an already-immobilised target are not cast failures.
   defp maybe_immobilise(caster, {target_type, target_id}, level) do
     with true <- Resistance.roll_success(Formulas.glacier_ankle_chance(level)),
-         {:ok, %{stats: %{agi: agi}, boss_flag: boss?}} <-
-           UnitRegistry.get_unit_info(target_type, target_id) do
+         {:ok, %{stats: %{agi: agi}}} <- UnitRegistry.get_unit_info(target_type, target_id),
+         {:ok, %{status_immune: immune?}} <- Combat.resolve_combatant({target_type, target_id}) do
       duration =
-        Formulas.glacier_ankle_duration(level, agi, boss?, caster.stats.progression.base_level)
+        Formulas.glacier_ankle_duration(level, agi, immune?, caster.stats.progression.base_level)
 
       _ =
         StatusInterpreter.apply_status(target_type, target_id, :sc_ankle,

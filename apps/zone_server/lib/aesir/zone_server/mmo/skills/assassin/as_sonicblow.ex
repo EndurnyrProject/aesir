@@ -60,22 +60,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow do
         acceleration: acceleration(),
         hit_divisions: Definition.hit_count_at_level(definition, level),
         skip_crit: true,
-        report_hit: true,
-        skip_range: true
+        skip_range: true,
+        notify_on_survive: {self(), __MODULE__, {target_type, unit_id(target_ref), level}}
       ]
 
-      case Combat.execute_sonic_blow_attack(caster, target_ref, opts) do
-        {:ok, %{hit?: true}} ->
-          apply_stun(caster, target_type, target_ref, level, definition)
-          {:ok, caster}
-
-        {:ok, %{hit?: false}} ->
-          {:ok, caster}
-
-        {:error, _reason} = error ->
-          error
-      end
+      with :ok <- Combat.execute_sonic_blow_attack(caster, target_ref, opts), do: {:ok, caster}
     end
+  end
+
+  @doc "Rolls the stun once a connected hit's survival notice reaches the caster's session."
+  @impl Active
+  def deferred({target_type, target_id, level}, caster) do
+    apply_stun(caster, target_type, target_id, level, definition())
   end
 
   @doc """
@@ -116,11 +112,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow do
   defp below_half?(%MobState{hp: hp, calculated: calculated}),
     do: hp * 2 < calculated.max_hp
 
-  defp apply_stun(caster, target_type, target_ref, level, definition) do
+  defp apply_stun(caster, target_type, target_id, level, definition) do
     {source_type, caster_id} = caster_ref(caster)
 
     _ =
-      StatusInterpreter.apply_status(target_type, unit_id(target_ref), :sc_stun,
+      StatusInterpreter.apply_status(target_type, target_id, :sc_stun,
+        val1: level,
         duration: Enum.at(definition.duration, level - 1),
         success_rate: 10 + 2 * level,
         caster_id: caster_id,

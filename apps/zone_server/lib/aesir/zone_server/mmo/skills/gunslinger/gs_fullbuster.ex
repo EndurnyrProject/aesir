@@ -45,33 +45,35 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsFullbuster do
     do: strike(caster, {type, id}, level, definition)
 
   defp strike(caster, target, level, definition) do
-    case Combat.execute_skill_attack(caster, target,
-           skill_id: definition.id,
-           skill_level: level,
-           skill_ratio: 300 + 100 * level,
-           skip_range: true,
-           skip_crit: true,
-           report_hit: true
-         ) do
-      {:ok, %{hit?: true, damage: damage}} when damage > 0 ->
-        type = caster.__struct__.get_unit_type(caster)
-        id = caster.__struct__.get_unit_id(caster)
+    Combat.execute_skill_attack(caster, target,
+      skill_id: definition.id,
+      skill_level: level,
+      skill_ratio: 300 + 100 * level,
+      skip_range: true,
+      skip_crit: true,
+      notify_on_landing: {self(), __MODULE__, level}
+    )
+  end
 
-        StatusInterpreter.apply_status(type, id, :sc_blind,
-          val1: level,
-          duration: Enum.at(definition.duration, level - 1),
-          success_rate: 2 * level,
-          caster_id: id,
-          source_type: type
-        )
+  @doc """
+  Rolls the caster's own blind when a connected shot lands, whether or not the
+  target survives it.
+  """
+  @impl Active
+  def deferred(level, caster) do
+    type = caster.__struct__.get_unit_type(caster)
+    id = caster.__struct__.get_unit_id(caster)
 
-        :ok
+    _ =
+      StatusInterpreter.apply_status(type, id, :sc_blind,
+        val1: level,
+        duration: Enum.at(definition().duration, level - 1),
+        success_rate: 2 * level,
+        caster_id: id,
+        source_type: type,
+        owner_refresh: :notify
+      )
 
-      {:ok, _report} ->
-        :ok
-
-      {:error, _reason} = error ->
-        error
-    end
+    :ok
   end
 end

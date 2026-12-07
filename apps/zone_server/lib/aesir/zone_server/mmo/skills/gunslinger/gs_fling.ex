@@ -70,23 +70,23 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsFling do
       skill_id: definition.id,
       skill_level: level,
       base_damage: base_damage(caster),
-      report_hit: true
+      notify_on_survive: {self(), __MODULE__, target}
     ]
 
-    case Combat.execute_misc_attack(caster, target, opts) do
-      {:ok, %{hit?: true}} ->
-        fling(caster, target)
-        {:ok, caster}
-
-      {:ok, %{hit?: false}} ->
-        {:ok, caster}
-
-      {:error, _reason} = error ->
-        error
-    end
+    with :ok <- Combat.execute_misc_attack(caster, target, opts), do: {:ok, caster}
   end
 
   def cast(_caster, _target, _level, _definition), do: {:error, :invalid_target}
+
+  @doc """
+  Starts Fling on a target a connected throw left alive, with the coins the
+  caster spent as they stand when the notice reaches its session.
+  """
+  @impl Active
+  def deferred(target, caster) do
+    _ = fling(caster, target)
+    :ok
+  end
 
   defp fling(caster, target) do
     {unit_type, unit_id} = target_ref(target)
