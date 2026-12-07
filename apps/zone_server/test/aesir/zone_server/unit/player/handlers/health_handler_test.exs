@@ -560,6 +560,26 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
     end
   end
 
+  describe "survival notice" do
+    setup do
+      stub(CharacterPersistence, :update_stats, fn _id, _fields, _opts -> {:ok, %Character{}} end)
+      :ok
+    end
+
+    test "reaches the attacker for a hit or a coma the player lives through, never a lethal one" do
+      notice = %{notify_on_survive: {self(), __MODULE__, :rider}}
+
+      HealthHandler.apply_damage(10, {:mob, 7}, notice, build_state(100, :idle))
+      assert_received {:skill, {:deferred, __MODULE__, :rider}}
+
+      HealthHandler.apply_coma({:mob, 7}, notice, build_state(100, :idle))
+      assert_received {:skill, {:deferred, __MODULE__, :rider}}
+
+      HealthHandler.apply_damage(100, {:mob, 7}, notice, build_state(100, :idle))
+      refute_received {:skill, {:deferred, __MODULE__, :rider}}
+    end
+  end
+
   describe "logout window" do
     test "HP damage from a source opens it" do
       assert {:noreply, hit} =

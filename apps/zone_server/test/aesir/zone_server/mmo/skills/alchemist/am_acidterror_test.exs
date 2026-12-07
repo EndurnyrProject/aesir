@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterrorTest do
   setup :disable_delay
 
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.CombatTestHelper
   alias Aesir.ZoneServer.Mmo.Combat
@@ -45,6 +46,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterrorTest do
     definition
   end
 
+  defp land(level),
+    do: assert(:ok = AmAcidterror.deferred({@target_id, level}, %PlayerState{stats: %Stats{}}))
+
   defp caster(learned_skills \\ %{}) do
     %{stats: %{progression: %{learned_skills: learned_skills}}}
   end
@@ -52,7 +56,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterrorTest do
   defp hit_stub(test_pid) do
     stub(Combat, :execute_acid_terror_attack, fn caster, @target_id, opts ->
       send(test_pid, {:attack, caster, opts})
-      {:ok, %{hit?: true}}
+      :ok
     end)
 
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), %{stats: %Stats{}}, :player} end)
@@ -109,7 +113,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterrorTest do
     assert opts[:element] == :neutral
     assert opts[:ignore_flee] == true
     assert opts[:skip_crit] == true
-    assert opts[:report_hit] == true
+    assert opts[:notify_on_survive] == {self(), AmAcidterror, {@target_id, 5}}
   end
 
   @tag game_mode: :renewal
@@ -120,15 +124,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterrorTest do
     expect(StatusInterpreter, :apply_status, fn :player, @target_id, :sc_bleeding, opts ->
       assert opts[:duration] == 108_000
       assert opts[:success_rate] == 15
+      assert opts[:val1] == 5
       :ok
     end)
 
     assert {:ok, _caster} = AmAcidterror.cast(caster(), {:unit, @target_id}, 5, definition())
+    land(5)
   end
 
   test "a player's hit a blocking status stops still bleeds and may break armor" do
-    stub(Combat, :execute_acid_terror_attack, fn _caster, @target_id, _opts ->
-      {:ok, %{hit?: false, blocked?: true}}
+    stub(Combat, :execute_acid_terror_attack, fn _caster, @target_id, opts ->
+      assert opts[:notify_on_block]
+      :ok
     end)
 
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), %{stats: %Stats{}}, :player} end)
@@ -141,11 +148,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterrorTest do
 
     caster = %PlayerState{stats: %Stats{}}
     assert {:ok, ^caster} = AmAcidterror.cast(caster, {:unit, @target_id}, 5, definition())
+    land(5)
+  end
+
+  test "a surviving homunculus bleeds under its own id" do
+    homunculus = build(:homunculus_state, world_gid: 4_000_123)
+    ref = {:homunculus, homunculus.world_gid}
+    stub(TargetResolver, :resolve, fn ^ref -> {:ok, self(), homunculus, :homunculus} end)
+    reject(&EquipBreak.resolve_slot/4)
+
+    expect(StatusInterpreter, :apply_status, fn :homunculus, id, :sc_bleeding, _opts ->
+      assert id == homunculus.world_gid
+      :ok
+    end)
+
+    assert :ok = AmAcidterror.deferred({ref, 5}, %PlayerState{stats: %Stats{}})
   end
 
   test "a monster's blocked hit applies nothing" do
-    stub(Combat, :execute_acid_terror_attack, fn _caster, @target_id, _opts ->
-      {:ok, %{hit?: false, blocked?: true}}
+    stub(Combat, :execute_acid_terror_attack, fn _caster, @target_id, opts ->
+      refute opts[:notify_on_block]
+      :ok
     end)
 
     reject(&StatusInterpreter.apply_status/4)
@@ -170,6 +193,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterrorTest do
     end)
 
     assert {:ok, _caster} = AmAcidterror.cast(caster(), {:unit, @target_id}, 3, definition())
+    land(3)
   end
 
   test "SC_CP_ARMOR veto from the real resolver prevents dispatch" do
@@ -182,6 +206,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterrorTest do
     reject(&PlayerSession.break_equip/2)
 
     assert {:ok, _caster} = AmAcidterror.cast(caster(), {:unit, @target_id}, 5, definition())
+    land(5)
   end
 
   @tag game_mode: :renewal
@@ -341,6 +366,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterrorTest do
     end)
 
     assert {:ok, _caster} = AmAcidterror.cast(caster(), {:unit, @target_id}, 3, definition())
+    land(3)
   end
 
   @tag game_mode: :pre_renewal

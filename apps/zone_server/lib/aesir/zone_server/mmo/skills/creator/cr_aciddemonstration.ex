@@ -3,10 +3,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstration do
   Acid Demonstration (CR_ACIDDEMONSTRATION).
 
   Throws a Fire Bottle and an Acid Bottle at an enemy up to 9 cells away, in one
-  hit per level that multiplies the calculated damage. After a hit that
-  connects, or that a blocking status stopped, on a player who survives it,
-  the target's weapon and then its armor each break at the level in percent
-  (the ordinary break protections apply). Monsters' equipment never breaks.
+  hit per level that multiplies the calculated damage. After a connected hit
+  on a player who survives it, the target's weapon and then its armor each
+  break at the level in percent (the ordinary break protections apply).
+  Monsters' equipment never breaks.
 
   Renewal: a weapon skill with the weapon's element whose ratio is `200 * level`
   plus the caster's INT and the target's VIT, its status ratio bonuses included,
@@ -59,16 +59,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstration do
   @spec cast(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, Active.caster()} | {:error, atom()}
   def cast(caster, {:unit, target_id}, level, definition) do
-    case attack(GameMode.mode(), caster, target_id, level, definition) do
-      {:ok, report} ->
-        if (report.hit? or report.blocked?) and report.target_survives?,
-          do: break_equipment(target_id, level)
+    with :ok <- attack(GameMode.mode(), caster, target_id, level, definition), do: {:ok, caster}
+  end
 
-        {:ok, caster}
-
-      {:error, _reason} = error ->
-        error
-    end
+  @doc """
+  Rolls the weapon and armor breaks of a player target once a connected hit's
+  survival notice reaches the caster's session.
+  """
+  @impl Active
+  def deferred({target_id, level}, _caster) do
+    break_equipment(target_id, level)
+    :ok
   end
 
   defp attack(:renewal, caster, target_id, level, definition) do
@@ -81,7 +82,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstration do
       hit_divisions: level,
       skip_crit: true,
       skip_range: true,
-      report_hit: true
+      notify_on_survive: {self(), __MODULE__, {target_id, level}}
     )
   end
 
@@ -94,7 +95,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstration do
       base_damage: {:target, &classic_base(int, &1)},
       element: :neutral,
       hit_divisions: level,
-      report_hit: true
+      notify_on_survive: {self(), __MODULE__, {target_id, level}}
     )
   end
 
@@ -124,7 +125,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstration do
         for slot <- [:weapon, :armor],
             {:target, ^slot} <-
               EquipBreak.resolve_slot(100 * level, {:player, id, stats}, slot, []),
-            do: PlayerSession.break_equip(pid, slot)
+            do: PlayerSession.break_equip(pid, EquipBreak.equipped_location(slot))
 
       _not_a_player ->
         :ok

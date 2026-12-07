@@ -46,24 +46,34 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsPiercingshot do
     do: strike(caster, {type, id}, level, definition)
 
   defp strike(caster, target, level, definition) do
-    case Combat.execute_skill_attack(caster, target,
-           skill_id: definition.id,
-           skill_level: level,
-           skill_ratio: ratio(caster, level),
-           ignore_defense: true,
-           skip_range: true,
-           skip_crit: true,
-           report_hit: true
-         ) do
-      {:ok, %{hit?: true, target_survives?: true}} ->
-        bleed(caster, target, level, Enum.at(definition.duration, level - 1))
+    Combat.execute_skill_attack(caster, target,
+      skill_id: definition.id,
+      skill_level: level,
+      skill_ratio: ratio(caster, level),
+      ignore_defense: true,
+      skip_range: true,
+      skip_crit: true,
+      notify_on_survive: {self(), __MODULE__, {target, level}}
+    )
+  end
 
-      {:ok, _report} ->
-        :ok
-
-      {:error, _reason} = error ->
-        error
+  @doc """
+  Rolls Bleeding, at 3% per level, once a connected hit's survival notice
+  reaches the caster's session.
+  """
+  @impl Active
+  def deferred({target, level}, caster) do
+    with {:ok, combatant} <- TargetResolver.resolve_combatant(target) do
+      StatusInterpreter.apply_status(combatant.unit_type, combatant.unit_id, :sc_bleeding,
+        val1: level,
+        duration: Enum.at(definition().duration, level - 1),
+        success_rate: 3 * level,
+        caster_id: caster.__struct__.get_unit_id(caster),
+        source_type: caster.__struct__.get_unit_type(caster)
+      )
     end
+
+    :ok
   end
 
   defp ratio(caster, level) do
@@ -77,18 +87,4 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsPiercingshot do
     do: Stats.weapon_type(equipment) == :rifle
 
   defp rifle?(_caster), do: false
-
-  defp bleed(caster, target, level, duration) do
-    with {:ok, combatant} <- TargetResolver.resolve_combatant(target) do
-      StatusInterpreter.apply_status(combatant.unit_type, combatant.unit_id, :sc_bleeding,
-        val1: level,
-        duration: duration,
-        success_rate: 3 * level,
-        caster_id: caster.__struct__.get_unit_id(caster),
-        source_type: caster.__struct__.get_unit_type(caster)
-      )
-    end
-
-    :ok
-  end
 end

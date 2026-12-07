@@ -313,11 +313,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
 
   defp dispatch_break({:self, slot}, %{wearer: wearer}, _target) do
     with {:ok, wearer_pid} <- wearer_pid(wearer),
-         do: PlayerSession.break_equip(wearer_pid, break_slot(slot))
+         do: PlayerSession.break_equip(wearer_pid, EquipBreak.equipped_location(slot))
   end
 
   defp dispatch_break({:target, slot}, _wearer, %{pid: pid}) when is_pid(pid),
-    do: PlayerSession.break_equip(pid, break_slot(slot))
+    do: PlayerSession.break_equip(pid, EquipBreak.equipped_location(slot))
 
   defp dispatch_break({:target, _slot}, _wearer, _target), do: :ok
 
@@ -333,13 +333,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
       source_type: source_type
     )
   end
-
-  defp break_slot(:weapon), do: :right_hand
-  # The left hand may hold a two-handed weapon's composite bit; the first
-  # shield-break caller must guard on the item being armor-typed first.
-  defp break_slot(:shield), do: :left_hand
-  defp break_slot(:armor), do: :armor
-  defp break_slot(:helm), do: :head_top
 
   @doc """
   Dispatches the attacker's side of one hit: attack-side autocasts, polymorph,

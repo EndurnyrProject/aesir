@@ -65,21 +65,22 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsBullseye do
   def ratio(%Combatant{}), do: 100
 
   defp strike(caster, target, level, definition) do
-    case Combat.execute_skill_attack(caster, target,
-           skill_id: definition.id,
-           skill_level: level,
-           skill_ratio: {:target, &ratio/1},
-           skip_range: true,
-           skip_crit: true,
-           report_hit: true
-         ) do
-      {:ok, %{hit?: true, target_survives?: true}} -> coma(target)
-      {:ok, _report} -> :ok
-      {:error, _reason} = error -> error
-    end
+    Combat.execute_skill_attack(caster, target,
+      skill_id: definition.id,
+      skill_level: level,
+      skill_ratio: {:target, &ratio/1},
+      skip_range: true,
+      skip_crit: true,
+      notify_on_survive: {self(), __MODULE__, target}
+    )
   end
 
-  defp coma(target) do
+  @doc """
+  Rolls the 0.1% coma against a coma race, read as the target is when a
+  connected hit's survival notice reaches the caster's session.
+  """
+  @impl Active
+  def deferred(target, _caster) do
     with {:ok, %Combatant{race: race, unit_type: type, unit_id: id}} when race in @coma_races <-
            TargetResolver.resolve_combatant(target) do
       Coma.attempt(type, id, rate: 10)

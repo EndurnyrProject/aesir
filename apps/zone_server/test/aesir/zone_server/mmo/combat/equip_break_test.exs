@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipBreakTest do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Combat.EquipBreak
+  alias Aesir.ZoneServer.Mmo.ItemManagement.EquipLocation
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
@@ -20,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipBreakTest do
   # Real equip.yml ids covering the weapon-type break rule.
   @sword 1101
   @mace 1340
+  @two_handed_sword 1116
 
   # Deterministic rolls (rng returns the value; a slot breaks when roll <= rate).
   defp best_roll, do: fn _ -> 1 end
@@ -41,6 +43,23 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipBreakTest do
 
   defp player_target(stats \\ victim()) do
     {:player, System.unique_integer([:positive]), stats}
+  end
+
+  describe "shield and equipped locations" do
+    test "a shield break never takes a weapon held in the left hand" do
+      stats = %Stats{
+        equipment: %Equipment{right_hand: @two_handed_sword, left_hand: @two_handed_sword},
+        modifiers: %Modifiers{}
+      }
+
+      assert EquipBreak.resolve_slot(10_000, player_target(stats), :shield, rng: worst_roll()) ==
+               []
+    end
+
+    test "every broken slot names a real equipped location" do
+      for slot <- [:weapon, :shield, :armor, :helm],
+          do: assert(EquipLocation.location_bit(EquipBreak.equipped_location(slot)) > 0)
+    end
   end
 
   describe "slot resolution and Chemical Protection" do

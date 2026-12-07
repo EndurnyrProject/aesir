@@ -64,27 +64,22 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterror do
       ignore_flee: true,
       skip_crit: true,
       skip_range: true,
-      report_hit: true
+      notify_on_survive: {self(), __MODULE__, {target_id, level}},
+      notify_on_block: is_struct(caster, PlayerState)
     ]
 
-    case Combat.execute_acid_terror_attack(caster, target_id, opts) do
-      {:ok, %{target_survives?: false}} ->
-        {:ok, caster}
+    with :ok <- Combat.execute_acid_terror_attack(caster, target_id, opts), do: {:ok, caster}
+  end
 
-      {:ok, %{hit?: true}} ->
-        apply_on_hit(caster, target_id, level)
-        {:ok, caster}
-
-      {:ok, %{blocked?: true}} when is_struct(caster, PlayerState) ->
-        apply_on_hit(caster, target_id, level)
-        {:ok, caster}
-
-      {:ok, _no_effect} ->
-        {:ok, caster}
-
-      {:error, _reason} = error ->
-        error
-    end
+  @doc """
+  Rolls Bleeding and the armor break once the survival notice of a connected
+  hit, or of a player's hit a blocking status stopped, reaches the caster's
+  session.
+  """
+  @impl Active
+  def deferred({target_id, level}, caster) do
+    apply_on_hit(caster, target_id, level)
+    :ok
   end
 
   @spec skill_ratio(pos_integer(), non_neg_integer()) :: pos_integer()
@@ -111,20 +106,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterror do
   defp apply_on_hit(caster, target_id, level) do
     case TargetResolver.resolve(target_id) do
       {:ok, target_pid, target_state, target_type} ->
-        StatusInterpreter.apply_status(target_type, target_id, :sc_bleeding,
+        id = unit_id(target_id)
+
+        StatusInterpreter.apply_status(target_type, id, :sc_bleeding,
+          val1: level,
           duration: bleeding_duration(),
           success_rate: 3 * level,
-          caster_id: caster_id(caster)
+          caster_id: caster_id(caster),
+          source_type: caster.__struct__.get_unit_type(caster)
         )
 
-        maybe_break_armor(target_pid, target_id, target_type, target_state, level)
+        maybe_break_armor(target_pid, id, target_type, target_state, level)
 
       {:error, reason} ->
         Logger.warning(
-          "Acid Terror could not resolve hit target #{target_id}: #{inspect(reason)}"
+          "Acid Terror could not resolve hit target #{inspect(target_id)}: #{inspect(reason)}"
         )
     end
   end
+
+  defp unit_id({_type, id}), do: id
+  defp unit_id(id) when is_integer(id), do: id
 
   defp maybe_break_armor(target_pid, target_id, :player, %{stats: stats}, level) do
     level

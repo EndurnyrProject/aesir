@@ -79,8 +79,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDisarmTest do
       :ok
     end)
 
-    assert {:ok, _caster} =
+    assert {:ok, caster} =
              GsDisarm.cast(caster(), {:unit, {:player, @target_id}}, 2, GsDisarm.definition())
+
+    assert :ok = GsDisarm.deferred({{:player, @target_id}, 2}, caster)
   end
 
   test "disarm_outcome_test: a failed roll shows the success visual and reports nothing" do
@@ -120,17 +122,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDisarmTest do
              )
   end
 
-  test "a missed or killing hit rolls nothing" do
-    for report <- [
-          %{hit?: false, target_survives?: true},
-          %{hit?: true, target_survives?: false}
-        ] do
-      stub(Combat, :execute_skill_attack, fn _caster, _target, _opts -> {:ok, report} end)
-      reject(&StripCommon.roll_percent?/1)
-      reject(&Broadcast.to_in_range/5)
+  test "the cast rolls nothing: the strip waits for the hit's survival notice" do
+    stub(Combat, :execute_skill_attack, fn _caster, _target, _opts -> :ok end)
+    reject(&StripCommon.roll_percent?/1)
+    reject(&Broadcast.to_in_range/5)
 
-      assert {:ok, _caster} = cast(1)
-    end
+    assert {:ok, _caster} =
+             GsDisarm.cast(caster(), {:unit, {:mob, @target_id}}, 1, GsDisarm.definition())
   end
 
   test "divest_unchanged_test: per-mille rate, DEX-scaled duration and failure report" do
@@ -155,12 +153,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDisarmTest do
              )
   end
 
-  defp cast(level),
-    do: GsDisarm.cast(caster(), {:unit, {:mob, @target_id}}, level, GsDisarm.definition())
+  defp cast(level) do
+    assert {:ok, caster} =
+             GsDisarm.cast(caster(), {:unit, {:mob, @target_id}}, level, GsDisarm.definition())
+
+    assert :ok = GsDisarm.deferred({{:mob, @target_id}, level}, caster)
+    {:ok, caster}
+  end
 
   defp arrange_hit(target) do
     expect(Combat, :execute_skill_attack, fn _caster, {:mob, @target_id}, opts ->
-      assert opts[:skill_ratio] == 100 and opts[:report_hit] and opts[:skip_crit]
+      assert opts[:skill_ratio] == 100 and opts[:skip_crit]
+      assert {pid, GsDisarm, {{:mob, @target_id}, _level}} = opts[:notify_on_survive]
+      assert pid == self()
       hit()
     end)
 
@@ -169,7 +174,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDisarmTest do
     stub(MobState, :get_stats, fn _mob -> stats_for(@target_id) end)
   end
 
-  defp hit, do: {:ok, %{hit?: true, target_survives?: true}}
+  defp hit, do: :ok
 
   defp expect_effect do
     expect(Broadcast, :to_in_range, fn "prontera", 12, 10, _range, packet ->

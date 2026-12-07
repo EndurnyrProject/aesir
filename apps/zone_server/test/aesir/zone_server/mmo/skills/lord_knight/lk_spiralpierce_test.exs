@@ -59,7 +59,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierceTest do
       assert ratio.(130) == 645
       assert opts[:hit_divisions] == 5
       assert opts[:skip_crit] == true
-      {:ok, %{hit?: false}}
+      :ok
     end)
 
     assert {:ok, ^caster} = LkSpiralpierce.cast(caster, {:unit, 6_160}, 5, definition)
@@ -95,7 +95,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierceTest do
       # The weapon's refine ATK, not its refine level.
       assert opts[:refine_atk] == 35
       assert opts[:hit_divisions] == 5
-      {:ok, %{hit?: false}}
+      :ok
     end)
 
     assert {:ok, ^caster} = LkSpiralpierce.cast(caster, {:unit, 6_160}, 5, definition)
@@ -135,7 +135,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierceTest do
       assert opts[:skip_crit] == true
       refute Keyword.has_key?(opts, :weight_atk)
       refute Keyword.has_key?(opts, :base_damage)
-      {:ok, %{hit?: false}}
+      :ok
     end)
 
     assert :ok =
@@ -164,7 +164,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierceTest do
       refute Keyword.has_key?(opts, :skill_ratio)
       refute Keyword.has_key?(opts, :ignore_size)
       refute Keyword.has_key?(opts, :refine_atk)
-      {:ok, %{hit?: false}}
+      :ok
     end)
 
     assert :ok = LkSpiralpierce.mob_cast(caster, {:unit, :player, 6_161}, 5, definition, %{})
@@ -183,7 +183,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierceTest do
     expect(Combat, :execute_skill_attack, fn ^caster, {:player, 6_161}, opts ->
       # Zero ordinary ATK + (STR 50 / 10)^2 = 25; small size floors 25 * 125% to 31.
       assert opts[:base_damage] == 31
-      {:ok, %{hit?: false}}
+      :ok
     end)
 
     assert :ok = LkSpiralpierce.mob_cast(caster, {:unit, :player, 6_161}, 5, definition, %{})
@@ -207,7 +207,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierceTest do
       assert opts[:element] == :neutral
       refute Keyword.has_key?(opts, :base_damage)
       refute Keyword.has_key?(opts, :ignore_defense)
-      {:ok, %{hit?: false}}
+      :ok
     end)
 
     assert :ok = LkSpiralpierce.mob_cast(caster, {:unit, :player, 6_161}, 5, definition, %{})
@@ -221,8 +221,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierceTest do
       {:ok, build(:player_combatant, unit_id: 6_161)}
     end)
 
-    stub(Combat, :execute_skill_attack, fn _caster, _target, _opts ->
-      {:ok, %{hit?: true, target_survives?: true}}
+    stub(Combat, :execute_skill_attack, fn _caster, _target, opts ->
+      assert opts[:notify_on_survive] == {self(), LkSpiralpierce, {:player, 6_161}}
+      :ok
     end)
 
     expect(StatusInterpreter, :apply_status, fn :player, 6_161, :sc_ankle, params ->
@@ -234,9 +235,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierceTest do
     end)
 
     assert :ok = LkSpiralpierce.mob_cast(caster, {:unit, :player, 6_161}, 5, definition, %{})
+    assert :ok = LkSpiralpierce.deferred({:player, 6_161}, caster)
   end
 
-  test "status-immune mobs, killed targets and homunculi are never immobilised" do
+  test "status-immune mobs and homunculi are never immobilised" do
     caster = caster(1401)
     stub_weapon(1401, :one_handed_spear)
     {:ok, definition} = Catalog.by_name(:lk_spiralpierce)
@@ -256,14 +258,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierceTest do
          |> Map.put(:unit_type, :homunculus)}
     end)
 
-    stub(Combat, :execute_skill_attack, fn _caster, target_id, _opts ->
-      {:ok, %{hit?: true, target_survives?: target_id != 6_161}}
-    end)
-
+    stub(Combat, :execute_skill_attack, fn _caster, _target_id, _opts -> :ok end)
     reject(&StatusInterpreter.apply_status/4)
 
-    for target_id <- [6_160, 6_161, 6_162] do
+    for target_id <- [6_160, 6_162] do
       assert {:ok, ^caster} = LkSpiralpierce.cast(caster, {:unit, target_id}, 5, definition)
+      assert :ok = LkSpiralpierce.deferred(target_id, caster)
     end
   end
 
@@ -278,10 +278,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierceTest do
       {:ok, build(:mob_combatant, unit_id: 6_160, class: :normal)}
     end)
 
-    stub(Combat, :execute_skill_attack, fn _caster, 6_160, _opts -> {:ok, %{hit?: true}} end)
+    stub(Combat, :execute_skill_attack, fn _caster, 6_160, _opts -> :ok end)
 
     :rand.seed(:exsss, {2, 3, 4})
     assert {:ok, ^caster} = LkSpiralpierce.cast(caster, {:unit, 6_160}, 5, definition)
+    refute StatusStorage.has_status?(:mob, 6_160, :sc_ankle)
+    assert :ok = LkSpiralpierce.deferred(6_160, caster)
 
     assert %{expires_at: expiry, started_at: start} =
              StatusStorage.get_status(:mob, 6_160, :sc_ankle)
@@ -289,7 +291,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierceTest do
     assert expiry - start == 1_000
   end
 
-  test "status-immune monsters and missed hits are never rooted" do
+  test "a status-immune monster is never rooted, and the cast roots nothing" do
     caster = caster(1401)
     stub_weapon(1401, :one_handed_spear)
     {:ok, definition} = Catalog.by_name(:lk_spiralpierce)
@@ -306,12 +308,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierceTest do
         {:ok, build(:mob_combatant, unit_id: 6_161, class: :normal)}
     end)
 
-    stub(Combat, :execute_skill_attack, fn _caster, target_id, _opts ->
-      {:ok, %{hit?: target_id == 6_160}}
-    end)
-
+    stub(Combat, :execute_skill_attack, fn _caster, _target_id, _opts -> :ok end)
     reject(&StatusInterpreter.apply_status/4)
     assert {:ok, ^caster} = LkSpiralpierce.cast(caster, {:unit, 6_160}, 5, definition)
+    assert :ok = LkSpiralpierce.deferred(6_160, caster)
     assert {:ok, ^caster} = LkSpiralpierce.cast(caster, {:unit, 6_161}, 5, definition)
   end
 

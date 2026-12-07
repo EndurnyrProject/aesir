@@ -200,6 +200,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       which runs `module.deferred(payload, attacker)`; the notice reads the
       target's actual outcome rather than its pre-hit snapshot, and a skill
       unit, which holds no statuses, never sends it (default none)
+    - `:notify_on_block` - also attach `:notify_on_survive` to a hit a blocking
+      status stopped (or Devotion took after the attack motion), whose effects
+      still apply (default `false`)
     - `:ignore_flee` - when `true`, skips the hit/flee roll while retaining
       validation, damage preparation, and delivery, so the strike
       always connects (e.g. Occult Impaction, Asura Strike) (default `false`)
@@ -599,7 +602,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         target_state: target_state,
         delivery: Keyword.get(opts, :delivery, :direct),
         dmg_type: Keyword.get(opts, :dmg_type, :physical),
-        notify_on_survive: Keyword.get(opts, :notify_on_survive)
+        notify_on_survive: Keyword.get(opts, :notify_on_survive),
+        notify_on_block: Keyword.get(opts, :notify_on_block, false)
       }
 
       {hit, coma?} =
@@ -1081,7 +1085,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   defp target_term(value, _target), do: value
 
   # A splash lists the targets its additional effects apply to; a line lists
-  # those it dealt damage to (the reference sums `skill_attack`'s returns).
+  # those it dealt damage to (the reference sums each target's dealt damage).
   defp listed?(hit, :hit), do: hit.class == :hit
   defp listed?(hit, :damaged), do: hit.damage > 0
 
@@ -1112,6 +1116,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       statuses (pre-renewal Gravitation Field, Gloria Domini) (default `false`)
     - `:report_hit` - return settled damage and logical target survival (default `false`),
       without waiting for the target's asynchronous HP mutation
+    - `:notify_on_survive` - as `execute_skill_attack/3` documents
     - `:max_damage` - caps the calculated hit after its divisions, before
       settlement (Throw Zeny's thrown zeny) (default no cap). The capped amount
       is owed once calculated: with `:report_hit`, a hit lost afterwards (an
@@ -1125,8 +1130,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       caster's map, and with `{:error, :target_not_found}` when the target is no
       longer placed on any map (a warp detached it) (default `false`: a trap
       fires wherever its owner stands)
-    - `:fix_damage` - deal it as `battle_fix_damage` does (default `false`): the
-      base is dealt as is, without the misc card, skill-rate and element steps; it
+    - `:fix_damage` - deal it as a straight fixed hit, at once (default
+      `false`): the base is dealt as is, without the misc card, skill-rate and element steps; it
       stops no walking target and runs no additional or counter effects, so it
       carries no equipment procs
     - `:base_distance`, `:origin`, `:native_enabled`, `:native_target_types`, and
@@ -1203,7 +1208,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
              knockback_options: knockback_options(opts),
              delivery: Keyword.get(opts, :delivery, :direct),
              fix_damage?: Keyword.get(opts, :fix_damage, false),
-             max_damage: Keyword.get(opts, :max_damage)
+             max_damage: Keyword.get(opts, :max_damage),
+             notify_on_survive: Keyword.get(opts, :notify_on_survive)
            }
          ) do
       :suppressed when report_hit? ->
@@ -1430,7 +1436,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       mark_misc_attack(misc_opts)
       {damage, divisions} = DamageShared.normalize_damage_divisions(damage, hit_divisions)
       calculated = cap_damage(damage, Map.get(misc_opts, :max_damage))
-      immediate? = EquipProcDispatch.immediate?(skill_id, misc_opts.delivery)
+
+      immediate? =
+        Map.get(misc_opts, :fix_damage?, false) or
+          EquipProcDispatch.immediate?(skill_id, misc_opts.delivery)
 
       hit_info = %{
         dmg_type: :misc,
@@ -1502,7 +1511,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       land =
         &land_misc_hit(
           &4,
-          {target, misc_opts.owner_derived_trap?},
+          {target, misc_opts},
           {target_type, target_pid, source},
           immediate?,
           {&1, &2, &3}
@@ -1545,12 +1554,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   end
 
   # A misc hit's landing against the target as it stands when it lands.
-  defp land_misc_hit(attacker, {cast_target, owner_derived?}, target_ref, immediate?, landing) do
+  defp land_misc_hit(attacker, {cast_target, misc_opts}, target_ref, immediate?, landing) do
     {target_type, target_pid, source} = target_ref
     {damage, hit_info, target_state} = landing
 
     target =
-      case misc_target_combatant(target_state, owner_derived?) do
+      case misc_target_combatant(target_state, misc_opts.owner_derived_trap?) do
         {:ok, target} -> target
         _unresolved -> cast_target
       end
@@ -1568,7 +1577,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         target_pid,
         target.unit_id,
         damage,
-        hit_info,
+        put_survival_rider(hit_info, misc_opts, damage, immediate?),
         source
       )
 
@@ -1675,10 +1684,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     end
   end
 
-  # The reference's `skill_combo` runs only when the caster is the damage's own
-  # source, so a field unit's hits - which carry the unit as their source - never
-  # end the caster's combo window. `battle_fix_damage` is not a `skill_attack`
-  # either, so a fixed-damage misc hit does not end it.
+  # A skill attack ends the caster's combo window only when the caster is the
+  # damage's own source, so a field unit's hits - which carry the unit as their
+  # source - never end it. A fixed-damage misc hit is not a skill attack either,
+  # so it does not end it.
   defp mark_skill_attack(:unit), do: :ok
   defp mark_skill_attack(_delivery), do: Origin.mark_skill_attack()
 
@@ -1995,7 +2004,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
               delivery: Map.get(hit_opts, :delivery, :direct),
               display_type: Map.get(hit_opts, :display_type, :single),
               dmg_type: Map.get(hit_opts, :dmg_type, :physical),
-              notify_on_survive: Map.get(hit_opts, :notify_on_survive)
+              notify_on_survive: Map.get(hit_opts, :notify_on_survive),
+              notify_on_block: Map.get(hit_opts, :notify_on_block, false)
             }
           )
 
@@ -2231,15 +2241,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     |> Map.put(:coma?, landing_coma?(hit_info, attacker, target, hit_metadata, immediate?))
   end
 
+  # A hit whose effects apply carries the caster's survival notice: a connected
+  # one, or a blocked one when the skill's effects outlive a block.
   defp put_survival_rider(
          hit_info,
-         %{notify_on_survive: {_pid, _module, _payload} = notice},
+         %{notify_on_survive: {_pid, _module, _payload} = notice} = hit_metadata,
          damage,
          immediate?
        ) do
-    if DamageShared.hit_class(hit_info, damage, immediate?) == :hit,
-      do: Map.put(hit_info, :notify_on_survive, notice),
-      else: hit_info
+    case {DamageShared.hit_class(hit_info, damage, immediate?), hit_metadata} do
+      {:hit, _metadata} -> Map.put(hit_info, :notify_on_survive, notice)
+      {:block, %{notify_on_block: true}} -> Map.put(hit_info, :notify_on_survive, notice)
+      _no_effects -> hit_info
+    end
   end
 
   defp put_survival_rider(hit_info, _hit_metadata, _damage, _immediate?), do: hit_info

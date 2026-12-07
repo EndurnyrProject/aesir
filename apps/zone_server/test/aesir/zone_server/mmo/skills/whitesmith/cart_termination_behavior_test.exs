@@ -85,6 +85,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.CartTerminationBehaviorTest do
     {:ok, definition} = Catalog.by_id(485)
     before_ms = System.monotonic_time(:millisecond)
     assert {:ok, ^caster} = WsCarttermination.cast(caster, {:unit, 201}, 10, definition)
+    assert :ok = settle_notice(caster)
     after_ms = System.monotonic_time(:millisecond)
     held = StatusStorage.get_status(:player, 201, :sc_stun)
     # Renewal's normal stun resistance adds 500 ms to its 4,500 ms base at zero VIT.
@@ -96,22 +97,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.CartTerminationBehaviorTest do
 
     stub(Resistance, :roll_rate, fn _ -> false end)
     assert {:ok, ^caster} = WsCarttermination.cast(caster, {:unit, 201}, 10, definition)
+    assert :ok = settle_notice(caster)
     refute StatusStorage.has_status?(:player, 201, :sc_stun)
     stub(Resistance, :roll_rate, fn _ -> flunk("ineligible native stun rolled") end)
     :ok = StatusStorage.apply_status(:player, 201, :sc_refresh)
     assert {:ok, ^caster} = WsCarttermination.cast(caster, {:unit, 201}, 10, definition)
-    refute StatusStorage.has_status?(:player, 201, :sc_stun)
+    assert :ok = settle_notice(caster)
+    refute StatusStorage.has_status?(:player, target.character_id, :sc_stun)
     Interpreter.remove_status(:player, 201, :sc_refresh)
     stub(HitCalculations, :calculate_hit_result, fn _, _ -> :miss end)
     assert {:ok, ^caster} = WsCarttermination.cast(caster, {:unit, 201}, 10, definition)
-    stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
-
-    stub(DamageCalculator, :calculate_damage, fn _, _, _ ->
-      {:ok, %{damage: 1_000, is_critical: false}}
-    end)
-
-    assert {:ok, ^caster} = WsCarttermination.cast(caster, {:unit, 201}, 10, definition)
-    refute StatusStorage.has_status?(:player, target.character_id, :sc_stun)
+    assert settle_notice(caster) == :no_notice
   end
 
   test "delayed_devotion_blocks_cart_termination_stun", %{caster: caster} do
@@ -134,6 +130,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.CartTerminationBehaviorTest do
 
     stub(Resistance, :roll_rate, fn _ -> flunk("delayed forwarded hit rolled native stun") end)
     assert {:ok, ^caster} = WsCarttermination.cast(caster, {:unit, 201}, 10, definition)
+    assert settle_notice(caster) == :no_notice
     refute StatusStorage.has_status?(:player, 201, :sc_stun)
     refute StatusStorage.has_status?(:player, 202, :sc_stun)
   end
@@ -146,11 +143,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.CartTerminationBehaviorTest do
     end
 
     assert {:ok, ^caster} = WsCarttermination.cast(caster, {:unit, 201}, 10, definition)
+    settle_notice(caster)
     assert StatusStorage.has_status?(:player, 201, :sc_stun)
     Interpreter.remove_status(:player, 201, :sc_stun)
     :ok = Interpreter.apply_status(:player, 201, :sc_autoguard, val1: 10)
     :rand.seed(:exsss, {1, 2, 3})
     assert {:ok, ^caster} = WsCarttermination.cast(caster, {:unit, 201}, 10, definition)
+    settle_notice(caster)
 
     assert StatusStorage.has_status?(:player, 201, :sc_stun) ==
              (GameMode.mode() == :pre_renewal)
@@ -176,6 +175,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.CartTerminationBehaviorTest do
     mob = MobState.new(301, TestMob.definition(), spawn, "prontera", 100, 100)
     :ok = UnitRegistry.register_unit(:mob, 301, MobState, mob, self())
     assert :ok = WsCarttermination.mob_cast(mob, {:unit, :player, 201}, 10, definition, %{})
+    assert :ok = settle_notice(mob)
     assert %{source_type: :mob, source_id: 301} = StatusStorage.get_status(:player, 201, :sc_stun)
   end
 
@@ -230,5 +230,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.CartTerminationBehaviorTest do
       dex: 1,
       luk: 0
     })
+  end
+
+  # The target's own handler sends the notice of a hit it lived through back to
+  # the caster's session, which runs the skill's rider.
+  defp settle_notice(caster) do
+    receive do
+      {:"$gen_cast",
+       {:unit, {:apply_damage, _damage, _source, %{notify_on_survive: {_pid, module, payload}}}}} ->
+        module.deferred(payload, caster)
+    after
+      0 -> :no_notice
+    end
   end
 end

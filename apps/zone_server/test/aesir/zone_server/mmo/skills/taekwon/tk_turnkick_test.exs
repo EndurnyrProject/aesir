@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkTurnkickTest do
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
@@ -225,6 +226,29 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkTurnkickTest do
     assert {:ok, _caster} = cast(caster, 1)
 
     assert [:told] = steps(sessions, {:mob, @primary})
+  end
+
+  test "the splash's skill-used notice reaches a primary its hit kills", %{
+    caster: caster,
+    sessions: sessions
+  } do
+    {:ok, {_module, primary, _pid}} = UnitRegistry.get_unit(:mob, @primary)
+    :ok = UnitRegistry.update_unit_state(:mob, @primary, %{primary | hp: 1})
+
+    stub(MobSession, :apply_damage, fn _pid, damage, _attacker, _metadata ->
+      {:ok, {_module, live, _pid}} = UnitRegistry.get_unit(:mob, @primary)
+      dead = %{live | hp: max(live.hp - damage, 0), is_dead: live.hp <= damage}
+      :ok = UnitRegistry.update_unit_state(:mob, @primary, dead)
+    end)
+
+    assert {:ok, ^caster} = cast(caster, 3)
+    assert [:told] = steps(sessions, {:mob, @primary})
+
+    assert_receive {:combat, {:land_hits, at}}, 2_000
+    CombatActionHandler.land_hits(build(:session_state, game_state: caster), at)
+
+    assert {:ok, {_module, %MobState{is_dead: true}, _pid}} =
+             UnitRegistry.get_unit(:mob, @primary)
   end
 
   describe "a primary hit for no damage opens no splash" do

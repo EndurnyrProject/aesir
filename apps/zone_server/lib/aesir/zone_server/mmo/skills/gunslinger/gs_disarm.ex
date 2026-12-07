@@ -71,26 +71,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDisarm do
   def duration_ms, do: @duration_ms
 
   defp strike(caster, target, level, definition) do
-    case Combat.execute_skill_attack(caster, target,
-           skill_id: definition.id,
-           skill_level: level,
-           skill_ratio: 100,
-           skip_range: true,
-           skip_crit: true,
-           report_hit: true
-         ) do
-      {:ok, %{hit?: true, target_survives?: true}} -> disarm(caster, target, level, definition)
-      {:ok, _report} -> :ok
-      {:error, _reason} = error -> error
-    end
+    Combat.execute_skill_attack(caster, target,
+      skill_id: definition.id,
+      skill_level: level,
+      skill_ratio: 100,
+      skip_range: true,
+      skip_crit: true,
+      notify_on_survive: {self(), __MODULE__, {target, level}}
+    )
   end
 
-  defp disarm(caster, target, level, definition) do
+  @doc """
+  Rolls the strip of the target's weapon, from both sides' numbers as they are
+  when a connected hit's survival notice reaches the caster's session.
+  """
+  @impl Active
+  def deferred({target, level}, caster) do
     with {:ok, pid, state, type} when type in [:player, :mob, :homunculus] <-
            TargetResolver.resolve(target) do
       input = %{rate: rate(level, numbers(caster), numbers(state)), duration_ms: @duration_ms}
       resolved = {target, pid, state, type}
-      StripCommon.attempt(caster, resolved, level, definition, [:right_hand], :disarm, input)
+      StripCommon.attempt(caster, resolved, level, definition(), [:right_hand], :disarm, input)
     end
 
     :ok

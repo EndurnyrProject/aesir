@@ -197,6 +197,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipBreak do
   end
 
   @doc """
+  The equipped location a broken `slot` names to its wearer's session: the
+  weapon is the right hand's item, a shield the left hand's, a helm the upper
+  headgear.
+  """
+  @spec equipped_location(:weapon | :shield | :armor | :helm) :: atom()
+  def equipped_location(:weapon), do: :right_hand
+  def equipped_location(:shield), do: :left_hand
+  def equipped_location(:armor), do: :armor
+  def equipped_location(:helm), do: :head_top
+
+  @doc """
   Resolves one target break attempt for `slot` at the supplied 1/10000 rate.
 
   Returns either the single target decision or an empty list, matching
@@ -325,6 +336,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipBreak do
 
   @spec slot_breakable?(slot(), Stats.t()) :: boolean()
   defp slot_breakable?(:weapon, victim), do: weapon_breakable?(victim)
+
+  defp slot_breakable?(:shield, %Stats{equipment: equipment}),
+    do: is_nil(equipment.left_hand) or Stats.shield?(equipment)
+
   defp slot_breakable?(_slot, _victim), do: true
 
   @spec weapon_breakable?(Stats.t() | Combatant.t()) :: boolean()

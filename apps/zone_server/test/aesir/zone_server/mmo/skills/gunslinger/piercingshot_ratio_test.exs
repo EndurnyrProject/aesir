@@ -37,7 +37,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.PiercingshotRatioTest do
       expect(Combat, :execute_skill_attack, fn ^caster, {:mob, 2}, opts ->
         assert opts[:skill_ratio] == expected
         assert opts[:ignore_defense]
-        {:ok, %{hit?: false}}
+        :ok
       end)
 
       assert {:ok, ^caster} =

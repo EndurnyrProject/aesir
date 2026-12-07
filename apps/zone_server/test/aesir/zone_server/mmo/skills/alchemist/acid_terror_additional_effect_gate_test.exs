@@ -32,17 +32,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AcidTerrorAdditionalEffectGateTe
     {:ok, definition: definition}
   end
 
-  test "a target that does not survive receives no bleeding or armor-break rolls", %{
+  test "the cast rolls nothing; only a player's hit asks for the blocked-hit notice", %{
     definition: definition
   } do
     reject(&TargetResolver.resolve/1)
     reject(&StatusInterpreter.apply_status/4)
     reject(&EquipBreak.resolve_slot/4)
 
-    for caster <- [%PlayerState{stats: %Stats{}}, monster()],
-        hit? <- [true, false] do
-      stub(Combat, :execute_acid_terror_attack, fn ^caster, 2302, _opts ->
-        {:ok, %{hit?: hit?, blocked?: not hit?, target_survives?: false}}
+    for {caster, on_block?} <- [{%PlayerState{stats: %Stats{}}, true}, {monster(), false}] do
+      stub(Combat, :execute_acid_terror_attack, fn ^caster, 2302, opts ->
+        assert opts[:notify_on_survive] == {self(), AmAcidterror, {2302, 5}}
+        assert opts[:notify_on_block] == on_block?
+        :ok
       end)
 
       assert {:ok, ^caster} = AmAcidterror.cast(caster, {:unit, 2302}, 5, definition)
@@ -53,10 +54,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AcidTerrorAdditionalEffectGateTe
     definition: definition
   } do
     caster = monster()
-
-    stub(Combat, :execute_acid_terror_attack, fn ^caster, 2302, _opts ->
-      {:ok, %{hit?: true, blocked?: false, target_survives?: true}}
-    end)
+    stub(Combat, :execute_acid_terror_attack, fn ^caster, 2302, _opts -> :ok end)
 
     stub(TargetResolver, :resolve, fn 2302 ->
       {:ok, self(), %PlayerState{stats: %Stats{}}, :player}
@@ -64,6 +62,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AcidTerrorAdditionalEffectGateTe
 
     expect(StatusInterpreter, :apply_status, fn :player, 2302, :sc_bleeding, opts ->
       assert opts[:caster_id] == 2301
+      assert opts[:source_type] == :mob
       assert opts[:success_rate] == 15
       :ok
     end)
@@ -71,25 +70,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AcidTerrorAdditionalEffectGateTe
     expect(EquipBreak, :resolve_slot, fn _rate, {:player, 2302, _stats}, :armor, [] -> [] end)
 
     assert {:ok, ^caster} = AmAcidterror.cast(caster, {:unit, 2302}, 5, definition)
-  end
-
-  test "a monster's blocked hit and any caster's miss apply no additional effects", %{
-    definition: definition
-  } do
-    reject(&TargetResolver.resolve/1)
-    reject(&StatusInterpreter.apply_status/4)
-    reject(&EquipBreak.resolve_slot/4)
-
-    for {caster, blocked?} <- [
-          {monster(), true},
-          {monster(), false},
-          {%PlayerState{stats: %Stats{}}, false}
-        ] do
-      stub(Combat, :execute_acid_terror_attack, fn ^caster, 2302, _opts ->
-        {:ok, %{hit?: false, blocked?: blocked?, target_survives?: true}}
-      end)
-
-      assert {:ok, ^caster} = AmAcidterror.cast(caster, {:unit, 2302}, 5, definition)
-    end
+    assert :ok = AmAcidterror.deferred({2302, 5}, caster)
   end
 end

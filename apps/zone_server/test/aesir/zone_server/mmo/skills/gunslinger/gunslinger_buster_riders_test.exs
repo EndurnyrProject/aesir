@@ -91,34 +91,38 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GunslingerBusterRidersTest do
 
   test "piercingshot_bleed_test: the target's resistance decides" do
     caster = registered_caster()
-    stub_damage(%{hit?: true, target_survives?: true})
+    stub(Combat, :execute_skill_attack, fn _caster, _target, _opts -> :ok end)
     stub_target_combatant()
 
     for {resist, bleeding?} <- [{false, true}, {true, false}] do
       StatusStorage.remove_status(:player, @target_id, :sc_bleeding)
       stub_resistance(resist)
-
-      assert {:ok, _caster} =
-               GsPiercingshot.cast(
-                 caster,
-                 {:unit, {:player, @target_id}},
-                 5,
-                 GsPiercingshot.definition()
-               )
-
+      pierce(caster)
       assert StatusStorage.has_status?(:player, @target_id, :sc_bleeding) == bleeding?
     end
   end
 
   test "piercingshot_bleed_test: three percent per level with the mode's duration" do
     caster = registered_caster()
-    stub_damage(%{hit?: true, target_survives?: true})
+    stub(Combat, :execute_skill_attack, fn _caster, _target, _opts -> :ok end)
     stub_target_combatant()
 
     expect(StatusInterpreter, :apply_status, fn :player, @target_id, :sc_bleeding, opts ->
       assert opts[:success_rate] == 15
       assert opts[:duration] == if(GameMode.mode() == :renewal, do: 108_000, else: 120_000)
       {:error, :resisted}
+    end)
+
+    pierce(caster)
+  end
+
+  test "piercingshot_bleed_test: the cast bleeds nobody before the hit's survival notice" do
+    caster = registered_caster()
+    reject(&StatusInterpreter.apply_status/4)
+
+    expect(Combat, :execute_skill_attack, fn _caster, {:player, @target_id}, opts ->
+      assert opts[:notify_on_survive] == {self(), GsPiercingshot, {{:player, @target_id}, 5}}
+      :ok
     end)
 
     assert {:ok, _caster} =
@@ -130,18 +134,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GunslingerBusterRidersTest do
              )
   end
 
-  test "piercingshot_bleed_test: a killing hit does not bleed" do
-    caster = registered_caster()
-    stub_damage(%{hit?: true, target_survives?: false})
-    reject(&StatusInterpreter.apply_status/4)
-
-    assert {:ok, _caster} =
+  defp pierce(caster) do
+    assert {:ok, caster} =
              GsPiercingshot.cast(
                caster,
                {:unit, {:player, @target_id}},
                5,
                GsPiercingshot.definition()
              )
+
+    assert :ok = GsPiercingshot.deferred({{:player, @target_id}, 5}, caster)
   end
 
   defp registered_caster do

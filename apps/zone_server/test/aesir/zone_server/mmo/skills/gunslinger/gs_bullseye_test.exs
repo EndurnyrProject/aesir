@@ -25,19 +25,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsBullseyeTest do
     assert GsBullseye.ratio(target(:formless, false)) == 100
   end
 
-  test "a surviving landed hit on a coma race rolls a 0.1% coma, others do not" do
-    for {report, race, attempts} <- [
-          {%{hit?: true, target_survives?: true}, :brute, 1},
-          {%{hit?: true, target_survives?: true}, :plant, 0},
-          {%{hit?: false, target_survives?: true}, :brute, 0},
-          {%{hit?: true, target_survives?: false}, :brute, 0}
-        ] do
-      expect(Combat, :execute_skill_attack, fn %{}, {:mob, 7}, opts ->
-        assert opts[:skip_crit] and opts[:report_hit]
-        assert {:target, _ratio} = opts[:skill_ratio]
-        {:ok, report}
-      end)
+  test "a connected hit's survival notice rolls a 0.1% coma on a coma race only" do
+    expect(Combat, :execute_skill_attack, fn %{}, {:mob, 7}, opts ->
+      assert opts[:skip_crit]
+      assert {:target, _ratio} = opts[:skill_ratio]
+      assert opts[:notify_on_survive] == {self(), GsBullseye, {:mob, 7}}
+      :ok
+    end)
 
+    assert {:ok, _} = GsBullseye.cast(%{}, {:unit, {:mob, 7}}, 1, GsBullseye.definition())
+
+    for {race, attempts} <- [{:brute, 1}, {:plant, 0}] do
       stub(TargetResolver, :resolve_combatant, fn {:mob, 7} ->
         {:ok, %{target(race, false) | unit_type: :mob, unit_id: 7}}
       end)
@@ -47,7 +45,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsBullseyeTest do
         :resisted
       end)
 
-      assert {:ok, _} = GsBullseye.cast(%{}, {:unit, {:mob, 7}}, 1, GsBullseye.definition())
+      assert :ok = GsBullseye.deferred({:mob, 7}, %{})
       if attempts == 1, do: assert_received(:coma), else: refute_received(:coma)
     end
   end

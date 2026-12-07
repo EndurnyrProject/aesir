@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.TarotTest do
   alias Aesir.ZoneServer.Mmo.Skills.Clown.Tarot
   alias Aesir.ZoneServer.Mmo.Skills.Clown.TarotDeck
   alias Aesir.ZoneServer.Mmo.StatusEffect.ClearBuffs
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobSession
@@ -151,10 +152,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.TarotTest do
 
   test "Chariot deals one thousand misc damage and attempts exactly one equipment break", %{
     caster: caster,
-    target: target
+    target: _target
   } do
+    target = set_hp(20_000)
     stub(TarotDeck, :draw, fn -> :chariot end)
-    expect_fixed(caster, 1000, true)
+    expect_fixed(caster, 1000)
 
     expect(EquipBreak, :resolve_slot, fn 10_000, {:player, 18, stats}, slot ->
       assert stats == target.stats
@@ -162,9 +164,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.TarotTest do
       [{:target, slot}]
     end)
 
-    expect(PlayerSession, :break_equip, fn pid, slot ->
+    expect(PlayerSession, :break_equip, fn pid, location ->
       assert pid == self()
-      assert slot in [:armor, :shield, :helm]
+      assert location in [:armor, :left_hand, :head_top]
       :ok
     end)
 
@@ -172,8 +174,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.TarotTest do
   end
 
   test "Chariot does not break equipment after its lethal hit", %{caster: caster} do
+    set_hp(1000)
     stub(TarotDeck, :draw, fn -> :chariot end)
-    expect_fixed(caster, 1000, false)
+    expect_fixed(caster, 1000)
     reject(&EquipBreak.resolve_slot/3)
     assert {:ok, :chariot} = Tarot.play(caster, {:player, 18}, 5)
   end
@@ -181,20 +184,104 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.TarotTest do
   test "Devil deals six thousand six hundred sixty-six and curses both attack rates", %{
     caster: caster
   } do
+    set_hp(20_000)
     prepare_curse_target()
     stub(TarotDeck, :draw, fn -> :devil end)
-    expect_fixed(caster, 6666, true)
+    expect_fixed(caster, 6666)
     assert {:ok, :devil} = Tarot.play(caster, {:player, 18}, 5)
 
     for status <- [:sc_incatkrate, :sc_incmatkrate],
         do: assert(%{val1: -50} = StatusStorage.get_status(:player, 18, status))
 
-    assert StatusStorage.has_status?(:player, 18, :sc_curse)
+    assert %{val1: 100} = StatusStorage.get_status(:player, 18, :sc_curse)
   end
 
-  test "Devil stops inflicting statuses after a lethal hit", %{caster: caster} do
+  test "Devil rolls its Curse at the card level in percent", %{caster: caster} do
+    set_hp(20_000)
     stub(TarotDeck, :draw, fn -> :devil end)
-    expect_fixed(caster, 6666, false)
+    expect_fixed(caster, 6666)
+    test_pid = self()
+
+    stub(StatusInterpreter, :apply_status, fn :player, 18, status, opts ->
+      send(test_pid, {status, opts})
+      :ok
+    end)
+
+    assert {:ok, :devil} = Tarot.play(caster, {:player, 18}, 5)
+    assert_received {:sc_curse, opts}
+    assert opts[:success_rate] == 5
+    assert opts[:val1] == 100
+  end
+
+  test "Wheel of Fortune resolves its draws in order against the HP the earlier one left", %{
+    caster: caster
+  } do
+    set_hp(5_000)
+    expect(TarotDeck, :draw, fn -> :wheel_of_fortune end)
+    expect(TarotDeck, :draw, fn -> :tower end)
+    expect(TarotDeck, :draw, fn -> :chariot end)
+    expect_fixed(caster, 4444)
+    expect_fixed(caster, 1000)
+    reject(&EquipBreak.resolve_slot/3)
+
+    assert {:ok, :wheel_of_fortune} = Tarot.play(caster, {:player, 18}, 5)
+  end
+
+  test "a fixed hit that comas its target leaves it alive for Chariot's break", %{caster: caster} do
+    set_hp(900)
+    stub(TarotDeck, :draw, fn -> :chariot end)
+    expect_fixed(caster, 1000, true)
+    expect(EquipBreak, :resolve_slot, fn 10_000, {:player, 18, _stats}, _slot -> [] end)
+
+    assert {:ok, :chariot} = Tarot.play(caster, {:player, 18}, 5)
+  end
+
+  test "a status card starts nothing on a target an earlier card of the cast killed", %{
+    caster: caster
+  } do
+    set_hp(4000)
+    expect(TarotDeck, :draw, fn -> :wheel_of_fortune end)
+    expect(TarotDeck, :draw, fn -> :tower end)
+    expect(TarotDeck, :draw, fn -> :star end)
+    expect_fixed(caster, 4444)
+
+    assert {:ok, :wheel_of_fortune} = Tarot.play(caster, {:player, 18}, 5)
+    refute StatusStorage.has_status?(:player, 18, :sc_stun)
+  end
+
+  test "a heal Frenzy refuses leaves the HP a later Chariot reads", %{caster: caster} do
+    set_hp(900)
+    :ok = StatusStorage.apply_status(:player, 18, :sc_berserk)
+    expect(TarotDeck, :draw, fn -> :wheel_of_fortune end)
+    expect(TarotDeck, :draw, fn -> :lovers end)
+    expect(TarotDeck, :draw, fn -> :chariot end)
+    stub(DamageApplication, :apply_heal, fn :player, 18, 2000, 17 -> :ok end)
+    stub(Targeting, :versus_map?, fn _map -> true end)
+    expect_fixed(caster, 1000)
+    reject(&EquipBreak.resolve_slot/3)
+
+    assert {:ok, :wheel_of_fortune} = Tarot.play(caster, {:player, 18}, 5)
+  end
+
+  @tag game_mode: :renewal
+  test "renewal Sun starts its marker first, at the card level", %{caster: caster} do
+    stub(TarotDeck, :draw, fn -> :sun end)
+    test_pid = self()
+
+    stub(StatusInterpreter, :apply_status, fn :player, 18, status, opts ->
+      send(test_pid, {:status, status, opts[:val1]})
+      :ok
+    end)
+
+    assert {:ok, :sun} = Tarot.play(caster, {:player, 18}, 5)
+    assert_received {:status, first, val1}
+    assert {first, val1} == {:sc_tarotcard, 5}
+  end
+
+  test "Devil does not inflict statuses after its lethal hit", %{caster: caster} do
+    set_hp(6666)
+    stub(TarotDeck, :draw, fn -> :devil end)
+    expect_fixed(caster, 6666)
     assert {:ok, :devil} = Tarot.play(caster, {:player, 18}, 5)
 
     for status <- [:sc_incatkrate, :sc_incmatkrate, :sc_curse],
@@ -203,7 +290,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.TarotTest do
 
   test "Tower deals four thousand four hundred forty-four fixed misc damage", %{caster: caster} do
     stub(TarotDeck, :draw, fn -> :tower end)
-    expect_fixed(caster, 4444, true)
+    expect_fixed(caster, 4444)
     assert {:ok, :tower} = Tarot.play(caster, {:player, 18}, 5)
   end
 
@@ -339,7 +426,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.TarotTest do
     stub(Resistance, :roll_rate, fn _ -> true end)
   end
 
-  defp expect_fixed(caster, damage, survives) do
+  defp expect_fixed(caster, damage, coma? \\ false) do
     expect(Combat, :execute_misc_attack, fn ^caster, {:player, 18}, opts ->
       assert opts[:skill_id] == 489
       assert opts[:skill_level] == 5
@@ -347,8 +434,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.TarotTest do
       assert opts[:fix_damage]
       refute Keyword.has_key?(opts, :ignore_element)
       assert opts[:report_hit]
-      {:ok, %{hit?: true, damage: damage, target_survives?: survives, coma?: false}}
+      {:ok, %{hit?: true, damage: damage, target_survives?: true, coma?: coma?}}
     end)
+  end
+
+  defp set_hp(hp) do
+    {:ok, {_module, target, _pid}} = UnitRegistry.get_unit(:player, 18)
+    target = put_in(target.stats.current_state.hp, hp)
+    :ok = UnitRegistry.update_unit_state(:player, 18, target)
+    target
   end
 
   defp player(id) do

@@ -90,7 +90,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstrationTest do
       definition: definition,
       victim: victim
     } do
-      hit({:ok, %{hit?: true, blocked?: false, connected?: true, target_survives?: true}})
+      hit()
       stub(TargetResolver, :resolve, fn @player_target -> {:ok, self(), victim, :player} end)
 
       expect(EquipBreak, :resolve_slot, 2, fn 1_000,
@@ -103,15 +103,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstrationTest do
       test_pid = self()
       expect(PlayerSession, :break_equip, 2, fn _pid, slot -> send(test_pid, {:broke, slot}) end)
 
-      assert {:ok, _caster} =
-               CrAciddemonstration.cast(
-                 player(@caster_id),
-                 {:unit, @player_target},
-                 10,
-                 definition
-               )
-
-      assert_received {:broke, :weapon}
+      strike(definition, @player_target)
+      assert_received {:broke, :right_hand}
       assert_received {:broke, :armor}
     end
 
@@ -120,7 +113,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstrationTest do
       victim: victim
     } do
       victim = put_in(victim.stats.equipment, %Equipment{right_hand: 1101, armor: 2301})
-      hit({:ok, %{hit?: true, blocked?: false, connected?: true, target_survives?: true}})
+      hit()
       stub(TargetResolver, :resolve, fn @player_target -> {:ok, self(), victim, :player} end)
       :ok = StatusStorage.apply_status(:player, @player_target, :sc_cp_weapon)
       :ok = StatusStorage.apply_status(:player, @player_target, :sc_cp_armor)
@@ -130,6 +123,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstrationTest do
       end)
 
       reject(&PlayerSession.break_equip/2)
+      strike(definition, @player_target)
+    end
+
+    test "the cast breaks nothing; a monster target's notice breaks nothing either", %{
+      definition: definition,
+      mob: mob
+    } do
+      reject(&PlayerSession.break_equip/2)
+      reject(&EquipBreak.resolve_slot/4)
+      stub(TargetResolver, :resolve, fn @mob_target -> {:ok, self(), mob, :mob} end)
+      hit()
 
       assert {:ok, _caster} =
                CrAciddemonstration.cast(
@@ -138,40 +142,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstrationTest do
                  10,
                  definition
                )
-    end
 
-    test "a miss, a dead target or a monster target breaks nothing", %{
-      definition: definition,
-      victim: victim,
-      mob: mob
-    } do
-      reject(&PlayerSession.break_equip/2)
-      reject(&EquipBreak.resolve_slot/4)
-
-      stub(TargetResolver, :resolve, fn
-        @player_target -> {:ok, self(), victim, :player}
-        @mob_target -> {:ok, self(), mob, :mob}
-      end)
-
-      for report <- [
-            %{hit?: false, blocked?: false, connected?: false, target_survives?: true},
-            %{hit?: true, blocked?: false, connected?: true, target_survives?: false}
-          ] do
-        hit({:ok, report})
-
-        assert {:ok, _caster} =
-                 CrAciddemonstration.cast(
-                   player(@caster_id),
-                   {:unit, @player_target},
-                   10,
-                   definition
-                 )
-      end
-
-      hit({:ok, %{hit?: true, blocked?: false, connected?: true, target_survives?: true}})
-
-      assert {:ok, _caster} =
-               CrAciddemonstration.cast(player(@caster_id), {:unit, @mob_target}, 10, definition)
+      strike(definition, @mob_target)
     end
   end
 
@@ -180,19 +152,28 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstrationTest do
 
     stub(Combat, function, fn _caster, _target, opts ->
       send(test_pid, {:opts, opts})
-      {:ok, %{hit?: false, blocked?: false, connected?: false, target_survives?: true}}
+      :ok
     end)
 
     assert {:ok, _caster} =
              CrAciddemonstration.cast(caster, {:unit, @mob_target}, level, definition)
 
     assert_received {:opts, opts}
+    assert opts[:notify_on_survive] == {self(), CrAciddemonstration, {@mob_target, level}}
     opts
   end
 
-  defp hit(result) do
-    stub(Combat, :execute_skill_attack, fn _caster, _target, _opts -> result end)
-    stub(Combat, :execute_misc_attack, fn _caster, _target, _opts -> result end)
+  defp hit do
+    stub(Combat, :execute_skill_attack, fn _caster, _target, _opts -> :ok end)
+    stub(Combat, :execute_misc_attack, fn _caster, _target, _opts -> :ok end)
+  end
+
+  # A cast whose hit connected and left the target alive: its survival notice
+  # reaches the caster's session.
+  defp strike(definition, target) do
+    caster = player(@caster_id)
+    assert {:ok, ^caster} = CrAciddemonstration.cast(caster, {:unit, target}, 10, definition)
+    assert :ok = CrAciddemonstration.deferred({target, 10}, caster)
   end
 
   defp player(id, opts \\ []) do

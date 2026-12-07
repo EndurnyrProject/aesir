@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skills.Ninja.NjKasumikiri
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -466,6 +467,56 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
     :ok = UnitRegistry.update_unit_state(:player, 9_501, dying)
     assert {:ok, _report} = bash(caster, dying, [], {:player, 9_501})
     refute_received {:"$gen_cast", {:unit, {:record_skill_hit, _, _}}}
+  end
+
+  describe "survival notice" do
+    test "rides a connected hit, and a blocked one only when asked" do
+      caster = caster()
+      mob = mob(9320)
+      notice = {self(), __MODULE__, :rider}
+      stub(Config, :delay_battle_damage?, fn -> false end)
+
+      bash(caster, mob, notify_on_survive: notice)
+
+      assert_received {:"$gen_cast",
+                       {:combat, {:apply_damage, 20, _, %{notify_on_survive: ^notice}}}}
+
+      stub(StatusInterpreter, :absorb_hit, fn _type, _id, _damage, _hit -> {0, :block} end)
+      bash(caster, mob, notify_on_survive: notice)
+      assert_received {:"$gen_cast", {:combat, {:apply_damage, 0, _, blocked}}}
+      refute Map.has_key?(blocked, :notify_on_survive)
+
+      bash(caster, mob, notify_on_survive: notice, notify_on_block: true)
+
+      assert_received {:"$gen_cast",
+                       {:combat, {:apply_damage, 0, _, %{notify_on_survive: ^notice}}}}
+
+      stub(HitCalculations, :calculate_hit_result, fn _, _ -> :miss end)
+      bash(caster, mob, notify_on_survive: notice)
+      refute_received {:"$gen_cast", {:combat, {:apply_damage, _, _, _}}}
+    end
+
+    test "rides a connected misc hit at its landing" do
+      caster = caster()
+      mob = mob(9321)
+      notice = {self(), __MODULE__, :rider}
+
+      assert :ok = throw_stone(caster, mob, notify_on_survive: notice)
+      assert_receive {:combat, {:land_hits, at}}, 2_000
+      land(caster, at)
+
+      assert_received {:"$gen_cast",
+                       {:combat, {:apply_damage, _, _, %{notify_on_survive: ^notice}}}}
+    end
+  end
+
+  test "fixed damage lands at cast" do
+    caster = caster()
+    mob = mob(9322)
+
+    assert :ok = throw_stone(caster, mob, fix_damage: true)
+    assert_received {:"$gen_cast", {:combat, {:apply_damage, 50, _, _}}}
+    refute DelayedHit.pending?({:player, caster.character_id})
   end
 
   defp caster do

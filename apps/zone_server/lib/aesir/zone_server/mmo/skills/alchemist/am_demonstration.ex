@@ -5,9 +5,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmDemonstration do
   The field is one cell that lasts 35 plus 5 seconds per skill level and
   reaches the 3x3 area around it. Each enemy there receives a normal physical
   weapon attack every tick, timed from when the field first reached it; the
-  attack may miss, and Guard never blocks it. A confirmed hit attempts to break
-  a player target's weapon. It is a no-damage skill: its hits never set off the
-  target's when-hit equipment procs.
+  attack may miss, and Guard never blocks it. A confirmed hit that leaves a player
+  target alive attempts to break its weapon. It is a no-damage skill: its hits
+  never set off the target's when-hit equipment procs.
 
   A player's cast fails before anything is spent when another Demonstration
   stands within one cell of the target, or any character other than the
@@ -109,28 +109,32 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmDemonstration do
   @impl Ground
   @spec on_unit_hit(Group.t(), Ground.cell(), {atom(), integer()}, integer()) :: {:ok, Group.t()}
   def on_unit_hit(%Group{caster_id: caster_id} = group, _cell, target, _now) do
-    with {:ok, {PlayerState, caster, _pid}} <- UnitRegistry.get_unit(:player, caster_id) do
-      hit(caster, group, target)
+    with {:ok, {PlayerState, caster, pid}} <- UnitRegistry.get_unit(:player, caster_id) do
+      hit(caster, pid, group, target)
     end
 
     {:ok, group}
   end
 
-  @spec hit(PlayerState.t(), Group.t(), {atom(), integer()}) :: :ok
-  defp hit(caster, group, {unit_type, target_id} = target_ref) do
-    case SkillAttack.execute_field_skill_attack(caster, target_ref, group,
-           skill_id: group.skill_id,
-           skill_level: group.level,
-           skill_ratio: skill_ratio(group.level),
-           element: :fire,
-           skip_crit: true,
-           skip_range: true,
-           report_hit: true
-         ) do
-      {:ok, %{hit?: true}} -> roll_weapon_break(unit_type, target_id, group.level)
-      _ -> :ok
-    end
+  # The weapon break rolls once the hit's survival notice reaches the caster's
+  # session, against a target the field's hit connected with and left alive.
+  @spec hit(PlayerState.t(), pid(), Group.t(), {atom(), integer()}) :: :ok | {:error, atom()}
+  defp hit(caster, caster_pid, group, target_ref) do
+    SkillAttack.execute_field_skill_attack(caster, target_ref, group,
+      skill_id: group.skill_id,
+      skill_level: group.level,
+      skill_ratio: skill_ratio(group.level),
+      element: :fire,
+      skip_crit: true,
+      skip_range: true,
+      notify_on_survive: {caster_pid, __MODULE__, {target_ref, group.level}}
+    )
   end
+
+  @doc "Rolls the weapon break of a player a connected field hit left alive."
+  @spec deferred({{atom(), integer()}, pos_integer()}, PlayerState.t()) :: :ok
+  def deferred({{unit_type, target_id}, level}, _caster),
+    do: roll_weapon_break(unit_type, target_id, level)
 
   @spec roll_weapon_break(atom(), integer(), pos_integer()) :: :ok
   defp roll_weapon_break(:player, target_id, level) do

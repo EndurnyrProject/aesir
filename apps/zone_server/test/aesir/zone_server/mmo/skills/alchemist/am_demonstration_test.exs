@@ -171,12 +171,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmDemonstrationTest do
   end
 
   describe "on_interval/2" do
-    test "applies Fire physical weapon damage and rolls weapon break only after a confirmed hit" do
+    test "applies Fire physical weapon damage and rolls weapon break from the survival notice" do
       test_pid = self()
       caster = caster_with_bottle()
+      victim = %PlayerState{character_id: 2_000}
+      caster_pid = spawn(fn -> Process.sleep(:infinity) end)
+      on_exit(fn -> Process.exit(caster_pid, :kill) end)
 
-      stub(UnitRegistry, :get_unit, fn :player, @caster_id ->
-        {:ok, {PlayerState, caster, self()}}
+      stub(UnitRegistry, :get_unit, fn
+        :player, @caster_id -> {:ok, {PlayerState, caster, caster_pid}}
+        :player, 2_000 -> {:ok, {PlayerState, victim, test_pid}}
       end)
 
       stub(SkillAttack, :execute_field_skill_attack, fn ^caster,
@@ -188,15 +192,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmDemonstrationTest do
                                                         element: :fire,
                                                         skip_crit: true,
                                                         skip_range: true,
-                                                        report_hit: true ->
-        {:ok, %{hit?: true, damage: 1, target_survives?: true}}
-      end)
-
-      victim = %PlayerState{character_id: 2_000}
-
-      stub(UnitRegistry, :get_unit, fn
-        :player, @caster_id -> {:ok, {PlayerState, caster, self()}}
-        :player, 2_000 -> {:ok, {PlayerState, victim, self()}}
+                                                        notify_on_survive: notice ->
+        assert notice == {caster_pid, AmDemonstration, {{:player, 2_000}, 3}}
+        :ok
       end)
 
       stub(EquipBreak, :resolve_slot, fn rate, {:player, 2_000, nil}, :weapon ->
@@ -208,23 +206,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmDemonstrationTest do
       assert {:ok, %Group{}} =
                AmDemonstration.on_unit_hit(group(3), @center, {:player, 2_000}, 500)
 
+      refute_received :break_rolled
+      assert :ok = AmDemonstration.deferred({{:player, 2_000}, 3}, caster)
       assert_received :break_rolled
     end
 
-    test "does not roll weapon break when the physical tick misses" do
-      caster = caster_with_bottle()
-
-      stub(UnitRegistry, :get_unit, fn :player, @caster_id ->
-        {:ok, {PlayerState, caster, self()}}
-      end)
-
-      stub(SkillAttack, :execute_field_skill_attack, fn ^caster, {:mob, 2_000}, %Group{}, _opts ->
-        {:ok, %{hit?: false, damage: 0, target_survives?: true}}
-      end)
-
-      reject(&EquipBreak.resolve_slot/4)
-
-      assert {:ok, %Group{}} = AmDemonstration.on_unit_hit(group(3), @center, {:mob, 2_000}, 500)
+    test "breaks nothing on a monster's notice" do
+      reject(&EquipBreak.resolve_slot/3)
+      assert :ok = AmDemonstration.deferred({{:mob, 2_000}, 3}, caster_with_bottle())
     end
 
     test "expires gracefully when the caster is gone" do

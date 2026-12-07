@@ -71,7 +71,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierce do
           do: renewal_opts(caster, target.size, weight, level, definition),
           else: classic_opts(caster, target.size, weight, level, definition)
 
-      case strike(caster, target_id, target, opts) do
+      case strike(caster, target_id, opts) do
         :ok -> {:ok, caster}
         {:error, _reason} = error -> error
       end
@@ -108,7 +108,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierce do
         attack_opts(definition, min(level, 5)) ++
           mode_opts ++ [element: :neutral, dmg_type: :misc]
 
-      strike(caster, target_id, target, opts)
+      strike(caster, target_id, opts)
     end
   end
 
@@ -160,34 +160,35 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkSpiralpierce do
       skill_level: level,
       hit_divisions: Definition.hit_count_at_level(definition, level),
       skip_crit: true,
-      skip_range: true,
-      report_hit: true
+      skip_range: true
     ]
   end
 
-  defp strike(caster, target_id, target, opts) do
-    case Combat.execute_skill_attack(caster, target_id, opts) do
-      {:ok, %{hit?: true} = hit} ->
-        if Map.get(hit, :target_survives?, true) and ankle_target?(target) do
-          type = caster.__struct__.get_unit_type(caster)
-          id = caster.__struct__.get_unit_id(caster)
+  defp strike(caster, target_id, opts) do
+    Combat.execute_skill_attack(
+      caster,
+      target_id,
+      Keyword.put(opts, :notify_on_survive, {self(), __MODULE__, target_id})
+    )
+  end
 
-          _ =
-            StatusInterpreter.apply_status(target.unit_type, target.unit_id, :sc_ankle,
-              duration: @ankle_ms,
-              caster_id: id,
-              source_type: type
-            )
-        end
-
-        :ok
-
-      {:ok, %{hit?: false}} ->
-        :ok
-
-      {:error, _reason} = error ->
-        error
+  @doc """
+  Holds a player, or a monster that is not status immune, with Ankle for one
+  second once a connected hit's survival notice reaches the caster's session.
+  """
+  @impl Active
+  def deferred(target_id, caster) do
+    with {:ok, target} <- Combat.resolve_combatant(target_id),
+         true <- ankle_target?(target) do
+      _ =
+        StatusInterpreter.apply_status(target.unit_type, target.unit_id, :sc_ankle,
+          duration: @ankle_ms,
+          caster_id: caster.__struct__.get_unit_id(caster),
+          source_type: caster.__struct__.get_unit_type(caster)
+        )
     end
+
+    :ok
   end
 
   # A player, or a monster that is not status immune.

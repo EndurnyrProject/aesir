@@ -86,29 +86,31 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WsCarttermination do
 
   defp denominator(level), do: max(10 * (16 - level), 1)
 
-  @doc "Executes the paid weapon hit and its native surviving-hit stun."
+  @doc "Executes the paid weapon hit; its stun rolls when a connected hit leaves the target alive."
   @impl Active
   @spec cast(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, Active.caster()} | {:error, atom()}
   def cast(caster, {:unit, target_ref}, level, definition) do
-    case Combat.execute_skill_attack(caster, target_ref,
-           skill_id: definition.id,
-           skill_level: level,
-           skill_ratio: caster_ratio(caster, level),
-           skip_crit: true,
-           skip_range: true,
-           report_hit: true
-         ) do
-      {:ok, %{hit?: true, target_survives?: true}} ->
-        stun(caster, target_ref, level)
-        {:ok, caster}
+    with :ok <-
+           Combat.execute_skill_attack(caster, target_ref,
+             skill_id: definition.id,
+             skill_level: level,
+             skill_ratio: caster_ratio(caster, level),
+             skip_crit: true,
+             skip_range: true,
+             notify_on_survive: {self(), __MODULE__, {target_ref, level}}
+           ),
+         do: {:ok, caster}
+  end
 
-      {:ok, _report} ->
-        {:ok, caster}
-
-      {:error, _reason} = error ->
-        error
-    end
+  @doc """
+  Rolls the stun, at 5% per level, once a connected hit's survival notice
+  reaches the caster's session.
+  """
+  @impl Active
+  def deferred({target_ref, level}, caster) do
+    stun(caster, target_ref, level)
+    :ok
   end
 
   @doc "Uses the non-player ratio and raw typed monster target, without player requirements."
