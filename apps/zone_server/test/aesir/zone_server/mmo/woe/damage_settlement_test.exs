@@ -3,6 +3,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
   use Mimic
 
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
   import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.Map.MapFlags
@@ -39,6 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
   end
 
   setup :set_mimic_private
+  setup :disable_delay
   setup :verify_on_exit!
   setup :setup_ets_tables
 
@@ -141,8 +143,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
     :ok = StatusInterpreter.apply_status(:player, 14, :sc_aeterna)
     :ok = StatusInterpreter.apply_status(:player, 14, :sc_reflectshield, val1: 10)
 
-    expect_damage(target.pid, 56, {:player, 14})
     expect_damage(attacker.pid, 41, {:player, 24})
+    expect_damage(target.pid, 56, {:player, 14})
 
     assert {56, hit_info} = prepare(24, 100, ordinary_hit(), {:player, 14})
     assert :ok = deliver(target, 56, hit_info, {:player, 14})
@@ -204,14 +206,13 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
     target = register_player(33, @castle_map, %{short_weapon_damage_return: 30})
     :ok = StatusInterpreter.apply_status(:player, 33, :sc_kyrie, val2: 30, val3: 5)
     :ok = StatusInterpreter.apply_status(:player, 33, :sc_reflectshield, val1: 10)
+    expect_damage(attacker.pid, 27, {:player, 33})
     expect_damage(target.pid, 42, {:player, 32})
 
     expect(PlayerSession, :record_skill_hit, fn pid, 19, 1 ->
       assert pid == target.pid
       :ok
     end)
-
-    expect_damage(attacker.pid, 27, {:player, 33})
 
     assert {42, hit_info} = prepare(33, 100, skill_hit(:physical), {:player, 32})
     assert :ok = deliver(target, 42, hit_info, {:player, 32})
@@ -224,8 +225,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
 
     # Status: 40% of the settled 80 = 32, 80% on castle ground = 25, halved to 13.
     # Equipment: 30% of the raw 100 = 30, 80% = 24, halved to 12.
-    expect_damage(target.pid, 80, {:player, 80})
     expect_damage(attacker.pid, 25, {:player, 81})
+    expect_damage(target.pid, 80, {:player, 80})
 
     assert {80, hit_info} = prepare(81, 100, ordinary_hit(), {:player, 80})
     assert :ok = deliver(target, 80, hit_info, {:player, 80})
@@ -242,8 +243,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
     attacker = register_player(34, @castle_map)
     target = register_player(35, @castle_map, %{short_weapon_damage_return: 20})
     :ok = StatusInterpreter.apply_status(:player, 35, :sc_reflectshield, val1: 10)
-    expect_damage(target.pid, 4, {:player, 34})
     expect_damage(attacker.pid, 2, {:player, 35})
+    expect_damage(target.pid, 4, {:player, 34})
     assert :ok = deliver(target, 5, ordinary_hit(), {:player, 34})
 
     expect_damage(target.pid, 1, {:player, 34})
@@ -255,8 +256,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
     target = register_player(37, @castle_map, %{short_weapon_damage_return: 30})
     :ok = StatusInterpreter.apply_status(:player, 37, :sc_kyrie, val2: 1_000, val3: 5)
     :ok = StatusInterpreter.apply_status(:player, 37, :sc_reflectshield, val1: 10)
-    expect_damage(target.pid, 0, {:player, 36})
     expect_damage(attacker.pid, 24, {:player, 37})
+    expect_damage(target.pid, 0, {:player, 36})
 
     assert :ok = deliver(target, 100, ordinary_hit(), {:player, 36})
 
@@ -291,8 +292,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
     target = register_player(68, @castle_map, %{short_weapon_damage_return: 100})
     :ok = StatusInterpreter.apply_status(:player, 68, :sc_aeterna)
     :ok = StatusInterpreter.apply_status(:player, 68, :sc_reflectshield, val1: 10)
-    expect_damage(target.pid, 14, {:player, 67})
     expect_damage(attacker.pid, 12, {:player, 68})
+    expect_damage(target.pid, 14, {:player, 67})
 
     assert {settled, :ok} =
              DamageApplication.apply_weapon_swing(
@@ -443,17 +444,19 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
     refute StatusStorage.has_status?(:player, 51, :sc_kyrie)
   end
 
-  test "non-ground returns retain delivered basis and source absorption" do
+  test "off siege ground, returns read the pre-status equipment basis and bypass the attacker's statuses" do
     attacker = register_player(53, "prontera")
     target = register_player(54, "prontera", %{short_weapon_damage_return: 30})
     :ok = StatusInterpreter.apply_status(:player, 54, :sc_kyrie, val2: 30, val3: 5)
     :ok = StatusInterpreter.apply_status(:player, 54, :sc_reflectshield, val1: 10)
     :ok = StatusInterpreter.apply_status(:player, 53, :sc_aeterna)
+
+    # Status: 40% of the settled 70 = 28. Equipment: 30% of the raw 100 = 30.
+    expect_damage(attacker.pid, 58, {:player, 54})
     expect_damage(target.pid, 70, {:player, 53})
-    expect_damage(attacker.pid, 98, {:player, 54})
     assert {70, hit_info} = prepare(54, 100, ordinary_hit(), {:player, 53})
     assert :ok = deliver(target, 70, hit_info, {:player, 53})
-    refute StatusStorage.has_status?(:player, 53, :sc_aeterna)
+    assert StatusStorage.has_status?(:player, 53, :sc_aeterna)
   end
 
   describe "misc hit returns" do
@@ -465,15 +468,15 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
     end
 
     test "a short trap hit returns only the target's equipment return", ctx do
-      expect_damage(ctx.target.pid, 100, {:player, 71})
       expect_damage(ctx.attacker.pid, 30, {:player, 72})
+      expect_damage(ctx.target.pid, 100, {:player, 71})
 
       assert :ok = deliver(ctx.target, 100, misc_hit(116, true), {:player, 71})
     end
 
     test "any other short misc hit returns only Reflect Shield", ctx do
-      expect_damage(ctx.target.pid, 100, {:player, 71})
       expect_damage(ctx.attacker.pid, 40, {:player, 72})
+      expect_damage(ctx.target.pid, 100, {:player, 71})
 
       assert :ok = deliver(ctx.target, 100, misc_hit(129, true), {:player, 71})
     end
@@ -481,8 +484,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
     test "a short trap hit on a target without equipment return takes Reflect Shield", ctx do
       bare = register_player(73, "prontera")
       :ok = StatusInterpreter.apply_status(:player, 73, :sc_reflectshield, val1: 10)
-      expect_damage(bare.pid, 100, {:player, 71})
       expect_damage(ctx.attacker.pid, 40, {:player, 73})
+      expect_damage(bare.pid, 100, {:player, 71})
 
       assert :ok = deliver(bare, 100, misc_hit(116, true), {:player, 71})
     end
@@ -507,8 +510,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
     attacker = register_player(74, @castle_map)
     target = register_player(75, @castle_map, %{short_weapon_damage_return: 30})
 
-    expect_damage(target.pid, 60, {:player, 74})
     expect_damage(attacker.pid, 10, {:player, 75})
+    expect_damage(target.pid, 60, {:player, 74})
 
     assert :ok = deliver(target, 100, misc_hit(116, true), {:player, 74})
   end

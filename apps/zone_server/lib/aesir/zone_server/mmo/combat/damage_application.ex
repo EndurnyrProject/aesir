@@ -3,9 +3,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   Delivers already-calculated damage (and heals) to the owning unit session.
 
   The shared tail of every attack path: runs the hit through the pre-damage
-  status absorption hook, routes the final damage to the target's session by
-  unit type, runs the victim's post-damage reflect hook, and broadcasts combat
-  packets to nearby players. Keeps the attack paths free of concrete
+  status absorption hook, decides the damage the target returns to the
+  attacker, routes the final damage to the target's session by unit type, runs
+  the victim's post-damage hook, and broadcasts combat packets to nearby
+  players. Keeps the attack paths free of concrete
   session-module knowledge.
   """
 
@@ -57,7 +58,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   Attack paths that render damage must call this before constructing their
   packet, then pass the returned hit information to `apply_unit_damage/6`.
   Preparation records completion and, on ground, the distinct equipment
-  pre-status basis and settled status-return basis. This keeps visible damage
+  pre-status basis and settled status-return basis. It also decides the damage
+  the target returns to the attacker (Reflect Shield, melee-return equipment)
+  and schedules it from the target's session, as the hit is calculated. This keeps visible damage
   and HP loss identical without consuming modifiers such as Lex Aeterna twice.
 
   A valid Devotion link delivers the devotee's settled damage to the Crusader
@@ -106,6 +109,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
          %{bypass_reductions: true} = hit_info,
          attacker_id
        ) do
+    return_damage(target_type, target_id, {damage, damage}, hit_info, attacker_id)
+
     case reroute_to_crusader(target_type, target_id, damage, hit_info, attacker_id) do
       {:rerouted, _delivery} -> {0, forwarded(hit_info, damage)}
       :not_rerouted -> {damage, Map.put(hit_info, :pre_delivery_prepared?, true)}
@@ -113,15 +118,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   end
 
   defp prepare_ordinary_damage(target_type, target_id, damage, hit_info, attacker_id) do
-    {settled, hit_info} =
-      damage
-      |> reduce_magic_damage(target_type, target_id, hit_info)
-      |> absorb_unit_damage(target_type, target_id, hit_info, attacker_id)
-
+    raw = reduce_magic_damage(damage, target_type, target_id, hit_info)
+    {settled, hit_info} = absorb_unit_damage(raw, target_type, target_id, hit_info, attacker_id)
     {settled, hit_info} = intercept_magic(target_type, target_id, settled, hit_info)
     weapon = final_weapon_hit(settled, target_type, target_id, hit_info, attacker_id)
     settled = settle_misc_part(weapon, target_type, target_id, hit_info, attacker_id, nil)
-    hit_info = mark_misc_settled(hit_info, settled - weapon)
+    return_damage(target_type, target_id, {raw, settled}, hit_info, attacker_id)
 
     case reroute_to_crusader(target_type, target_id, settled, hit_info, attacker_id) do
       {:rerouted, _delivery} -> {0, forwarded(hit_info, settled)}
@@ -270,6 +272,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
   defp finish_ground_hit(target_type, target_id, settled, hit_info, attacker) do
     prepared_hit = Map.put(hit_info, :status_return_basis, settled)
+    raw = Map.get(hit_info, :equipment_return_basis, settled)
+    return_damage(target_type, target_id, {raw, settled}, prepared_hit, attacker)
 
     case reroute_to_crusader(target_type, target_id, settled, prepared_hit, attacker) do
       {:rerouted, _delivery} -> {0, forwarded(prepared_hit, settled)}
@@ -499,12 +503,20 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
          target_type,
          target_pid,
          target_id,
-         _swing,
+         swing,
          attacker
        ) do
     settled = final_weapon_swing(absorbed, target_type, target_id, hit_info, attacker)
 
     final_damage = component_total(settled)
+
+    return_damage(
+      target_type,
+      target_id,
+      {swing.raw_total, final_damage},
+      hit_info,
+      attacker
+    )
 
     case reroute_to_crusader(target_type, target_id, final_damage, hit_info, attacker) do
       {:rerouted, :ok} when is_map_key(hit_info, :swing_impact) ->
@@ -1026,10 +1038,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
   defp settle_misc_part(weapon, _target_type, _target_id, _hit_info, _attacker, _rate), do: weapon
 
-  # The settled INT part, which the equipment damage return never sees.
-  defp mark_misc_settled(hit_info, 0), do: hit_info
-  defp mark_misc_settled(hit_info, misc), do: Map.put(hit_info, :misc_settled, misc)
-
   # Status absorb hooks see the hit's source as `hit_info.attacker` (a typed
   # unit ref, or nil when unknown), e.g. Basilica letting only bosses through.
   # A hit a blocking status stopped is marked `blocked?: true`. A hit the Cicada
@@ -1321,171 +1329,167 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   defp settle_secondary(nil, _damage), do: nil
   defp settle_secondary(secondary, damage), do: %{secondary | damage: damage}
 
-  # Runs every victim post-delivery hook once for positive damage. Individual
-  # statuses own their hit-shape filters; reflected damage remains asynchronous.
-  defp after_damage_taken(
-         {:error, _reason},
-         _target_type,
-         _target_id,
-         _damage,
-         _hit_info,
-         _attacker
-       ),
-       do: :ok
+  # Runs every victim post-delivery hook once for positive damage, on the hit's
+  # settled damage on siege ground and on the damage it dealt elsewhere.
+  # Individual statuses own their hit-shape filters.
+  defp after_damage_taken({:error, _reason}, _type, _id, _damage, _hit_info, _attacker),
+    do: :ok
 
   defp after_damage_taken(
          _delivery,
          target_type,
          target_id,
          _damage,
-         %{ground_damage_rate: rate} = hit_info,
+         %{ground_damage_rate: _rate, status_return_basis: basis} = hit_info,
          attacker
-       ) do
-    status_hit =
-      hit_info
-      |> Map.put(:damage, hit_info.status_return_basis)
-      |> Map.put(:attacker, typed_attacker(attacker))
-      |> mark_trap_return(target_type, target_id)
+       )
+       when basis > 0,
+       do: dispatch_after_damage_taken(target_type, target_id, basis, hit_info, attacker)
 
-    status_return =
-      if status_hit.damage > 0,
-        do: StatusInterpreter.after_damage_taken(target_type, target_id, status_hit),
-        else: 0
-
-    equipment_return =
-      equipment_damage_return(
-        target_type,
-        target_id,
-        Map.put(status_hit, :damage, hit_info.equipment_return_basis)
-      )
-
-    returns = [
-      Rules.apply_rate(status_return, rate, hit_info),
-      Rules.apply_rate(equipment_return, rate, hit_info)
-    ]
-
-    apply_reflected_damage(returns, reflection_target(attacker), {target_type, target_id}, %{
-      reflected: true,
-      div: 1,
-      pre_delivery_prepared?: true
-    })
-  end
+  defp after_damage_taken(_delivery, _type, _id, _damage, %{ground_damage_rate: _}, _attacker),
+    do: :ok
 
   defp after_damage_taken(_delivery, target_type, target_id, damage, hit_info, attacker)
-       when damage > 0 do
-    delivered_hit =
-      hit_info
-      |> Map.put(:damage, damage)
-      |> Map.put(:attacker, typed_attacker(attacker))
-      |> mark_trap_return(target_type, target_id)
-
-    status_reflect = StatusInterpreter.after_damage_taken(target_type, target_id, delivered_hit)
-
-    equip_reflect =
-      equipment_damage_return(
-        target_type,
-        target_id,
-        Map.put(delivered_hit, :damage, max(damage - Map.get(hit_info, :misc_settled, 0), 0))
-      )
-
-    apply_reflected_damage(
-      [status_reflect, equip_reflect],
-      reflection_target(attacker),
-      {target_type, target_id}
-    )
-  end
+       when damage > 0,
+       do: dispatch_after_damage_taken(target_type, target_id, damage, hit_info, attacker)
 
   defp after_damage_taken(_delivery, _target_type, _target_id, _damage, _hit_info, _attacker),
     do: :ok
 
-  # Returned damage lands on the original attacker as a one-division battle
-  # hit whose attacker is the unit that returned it.
-  defp apply_reflected_damage(
-         amount,
-         attacker,
-         reflector,
-         hit_info \\ %{reflected: true, div: 1}
-       )
+  defp dispatch_after_damage_taken(target_type, target_id, damage, hit_info, attacker) do
+    delivered_hit = Map.merge(hit_info, %{damage: damage, attacker: typed_attacker(attacker)})
+    StatusInterpreter.after_damage_taken(target_type, target_id, delivered_hit)
+  end
 
-  defp apply_reflected_damage(returns, attacker_id, reflector, hit_info)
-       when is_integer(attacker_id) do
-    if returnable?(returns) do
-      case TargetResolver.resolve(attacker_id) do
-        {:ok, attacker_pid, attacker_state, attacker_type} ->
-          deliver_returned_damage(
-            returns,
-            attacker_state,
-            {attacker_type, attacker_pid, attacker_id},
-            reflector,
-            hit_info
-          )
+  # The damage a hit returns to its attacker (Reflect Shield, the target's
+  # melee-return equipment), decided as the hit is calculated: the status
+  # return reads the settled damage before Devotion, the equipment return the
+  # damage before the target's damage statuses (a misc hit's: its settled
+  # damage). On siege ground each return takes the map rate again. The
+  # returned hit lands after the attacker's attack motion, from the session of
+  # the unit that returns it.
+  defp return_damage(target_type, target_id, bases, hit_info, attacker)
+       when target_type in [:player, :mob, :homunculus] do
+    with {_type, _id} = attacker_ref <- absorb_attacker(attacker),
+         false <- Map.has_key?(hit_info, :settlement_error),
+         returns = returns(target_type, target_id, bases, hit_info, attacker_ref),
+         true <- returnable?(returns) do
+      schedule_return(returns, attacker, {target_type, target_id}, hit_info)
+    end
 
-        {:error, _reason} ->
-          :ok
-      end
-    else
-      :ok
+    :ok
+  end
+
+  defp return_damage(_target_type, _target_id, _bases, _hit_info, _attacker), do: :ok
+
+  # The status return and the equipment return, each rated on siege ground.
+  defp returns(target_type, target_id, {raw, settled}, hit_info, attacker_ref) do
+    status_hit =
+      hit_info
+      |> Map.merge(%{damage: settled, attacker: attacker_ref})
+      |> mark_trap_return(target_type, target_id)
+
+    equipment_basis = if Map.get(hit_info, :dmg_type) == :misc, do: settled, else: raw
+
+    status_return =
+      if settled > 0,
+        do: StatusInterpreter.damage_return(target_type, target_id, status_hit),
+        else: 0
+
+    equipment_return =
+      equipment_damage_return(target_type, target_id, %{status_hit | damage: equipment_basis})
+
+    case Map.get(hit_info, :ground_damage_rate) do
+      nil -> [status_return, equipment_return]
+      rate -> Enum.map([status_return, equipment_return], &Rules.apply_rate(&1, rate, hit_info))
     end
   end
 
-  defp apply_reflected_damage(
-         returns,
-         {attacker_type, attacker_id} = attacker_ref,
-         reflector,
-         hit_info
-       ) do
-    if returnable?(returns) do
-      case TargetResolver.resolve(attacker_ref) do
-        {:ok, attacker_pid, attacker_state, ^attacker_type} ->
-          deliver_returned_damage(
-            returns,
-            attacker_state,
-            {attacker_type, attacker_pid, attacker_id},
-            reflector,
-            hit_info
-          )
+  # The returned unit's `bReduceDamageReturn` cuts each return, which then
+  # never exceeds the returning unit's maximum HP.
+  defp schedule_return(returns, attacker, {reflector_type, reflector_id} = reflector, hit_info) do
+    with {:ok, pid, attacker_state, attacker_type} <- TargetResolver.resolve(attacker),
+         amount when amount > 0 <-
+           returned_amount(returns, attacker_state, max_hp(reflector_type, reflector_id)) do
+      target = attacker_state.__struct__.to_combatant(attacker_state)
+      destination = {attacker_type, pid, target.unit_id}
 
-        {:error, _reason} ->
-          :ok
+      case DelayedHit.return_delay(target, reflector_type, Map.get(hit_info, :skill_id)) do
+        0 ->
+          land_return(destination, attacker_state, amount, reflector)
+
+        delay ->
+          schedule_returned_landing(destination, attacker, target, amount, reflector, delay)
       end
-    else
-      :ok
     end
   end
 
-  defp apply_reflected_damage(_returns, _attacker, _reflector, _hit_info), do: :ok
+  # A returned hit lands from the returning unit's session; one gone by then
+  # still lands it (`DelayedHit.orphan/1`).
+  defp schedule_returned_landing(destination, attacker, target, amount, reflector, delay) do
+    with %Combatant{} = returner <- resolve_attacker(reflector) do
+      {_type, pid, _id} = destination
+      impact = DelayedHit.capture(returner, target.position, target, pid)
+
+      DelayedHit.schedule(%DelayedHit.Landing{
+        at: impact.started_at + delay,
+        caster: reflector,
+        impact: impact,
+        land: fn reflector_state, live_attacker ->
+          land_return(destination, live_attacker, amount, reflector)
+          reflector_state
+        end,
+        orphan: fn -> land_orphan_return(attacker, amount, reflector) end
+      })
+    end
+  end
+
+  defp max_hp(type, id) do
+    case UnitRegistry.get_unit_info(type, id) do
+      {:ok, %{stats: %{max_hp: max_hp}}} when is_integer(max_hp) and max_hp > 0 -> max_hp
+      _unknown -> nil
+    end
+  end
+
+  defp returned_amount(returns, attacker_state, max_hp) do
+    reduction = returned_damage_rate(attacker_state)
+
+    returns
+    |> Enum.map(fn amount -> amount |> reduce_return(reduction) |> cap_return(max_hp) end)
+    |> Enum.sum()
+  end
+
+  defp cap_return(amount, nil), do: amount
+  defp cap_return(amount, max_hp), do: min(amount, max_hp)
+
+  # Returned damage is a one-division battle hit whose attacker is the unit
+  # that returned it. It reaches HP directly: the attacker's damage statuses
+  # (Lex Aeterna, Kyrie Eleison) and the map rate never see it again.
+  @returned_hit %{reflected: true, div: 1, pre_delivery_prepared?: true}
+
+  defp land_return({type, pid, id}, attacker_state, amount, reflector) do
+    coma? = reflected_coma?(reflector, type, attacker_state)
+    hp = DelayedHit.hp(attacker_state)
+
+    if is_integer(hp),
+      do: DelayedHit.record_remaining({type, id}, if(coma?, do: 1, else: hp - amount))
+
+    apply_unit_damage(type, pid, id, amount, Map.put(@returned_hit, :coma?, coma?), reflector)
+  end
+
+  # A returning unit gone before its return lands still lands it, on a
+  # living attacker wherever it stands.
+  defp land_orphan_return(attacker, amount, reflector) do
+    with {:ok, pid, state, type} <- TargetResolver.resolve(attacker),
+         :ok <- TargetResolver.ensure_targetable(state, type) do
+      target = state.__struct__.to_combatant(state)
+      land_return({type, pid, target.unit_id}, state, amount, reflector)
+    end
+  end
 
   # Nothing returns to a hit whose returns are all empty, as a zero return
   # never needs the unit it would have gone back to.
   defp returnable?(returns), do: Enum.any?(returns, &(&1 > 0))
-
-  # The unit the damage is returned to cuts each return by its own
-  # `bReduceDamageReturn` percent (`battle_calc_return_damage`); only players
-  # carry equipment, and the two returns are reduced separately.
-  defp deliver_returned_damage(
-         returns,
-         attacker_state,
-         {attacker_type, pid, id},
-         reflector,
-         hit_info
-       ) do
-    reduction = returned_damage_rate(attacker_state)
-
-    case returns |> Enum.map(&reduce_return(&1, reduction)) |> Enum.sum() do
-      amount when amount > 0 ->
-        apply_unit_damage(
-          attacker_type,
-          pid,
-          id,
-          amount,
-          Map.put(hit_info, :coma?, reflected_coma?(reflector, attacker_type, attacker_state)),
-          reflector
-        )
-
-      _nothing ->
-        :ok
-    end
-  end
 
   defp returned_damage_rate(%PlayerState{stats: %{modifiers: %{equipment: equip}}}),
     do: Map.get(equip, :reduce_damage_return, 0)
@@ -1600,6 +1604,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
           absorb_unit_damage(damage, target_type, target_id, hit_info, attacker)
 
         settled = final_weapon_hit(absorbed, target_type, target_id, hit_info, attacker)
+        return_damage(target_type, target_id, {damage, settled}, hit_info, attacker)
         {settled, Map.put(hit_info, :pre_delivery_prepared?, true)}
     end
   end
@@ -1727,10 +1732,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   defp note_kill_attack_type(target_pid, attacker, bf, skill_id) do
     MobSession.note_hit_type(target_pid, attacker, bf, skill_id)
   end
-
-  defp reflection_target(nil), do: nil
-  defp reflection_target(attacker_id) when is_integer(attacker_id), do: attacker_id
-  defp reflection_target(attacker_ref), do: typed_attacker(attacker_ref)
 
   defp typed_attacker(nil), do: nil
 

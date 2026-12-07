@@ -156,10 +156,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.CartTerminationBehaviorTest do
 
     entry = %StatusEntry{type: :sc_reflectshield, val1: 10}
     hit = %{damage: 100, dmg_type: :physical, is_short: true, skill_id: 485}
-    assert :ok = ReflectShield.after_damage_taken({:mob, 202}, entry, hit, %{})
-
-    assert {:reflect, 40} =
-             ReflectShield.after_damage_taken({:mob, 202}, entry, %{hit | skill_id: 5}, %{})
+    assert 0 == ReflectShield.damage_return({:mob, 202}, entry, hit, %{})
+    assert 40 == ReflectShield.damage_return({:mob, 202}, entry, %{hit | skill_id: 5}, %{})
   end
 
   test "raw_monster_cast_uses_nonplayer_ratio_and_typed_stun" do

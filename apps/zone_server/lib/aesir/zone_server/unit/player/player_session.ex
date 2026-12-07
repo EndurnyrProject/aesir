@@ -2028,6 +2028,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     state = SkillTextInputHandler.clear(state)
     state = SkillHandler.cancel_deferred(state)
     state = SpiritSphereHandler.discard(state)
+    :ok = DelayedHit.drop_all()
 
     game_state = FameHandler.drain(nil, state.game_state)
     game_state = PlayerState.clear_pending_forced_movement(game_state)

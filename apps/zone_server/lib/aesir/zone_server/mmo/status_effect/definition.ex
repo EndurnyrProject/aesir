@@ -422,18 +422,27 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
   Post-damage hook fired on the victim after a delivered hit reduced its HP.
 
   Runs inside the attacker's process for every positive delivered hit. Each
-  status filters the damage shape it owns. Returning `{:reflect, amount}` sends
-  `amount` damage back to the typed attacker through the asynchronous damage
-  path; `:remove` expires the exact status generation, and `:ok` does nothing.
-  `hit_info` carries the delivered `:damage`, typed `:attacker`, and the hit's
-  `:dmg_type`, `:is_short` and `:element`.
+  status filters the damage shape it owns. `:remove` expires the exact status
+  generation, and `:ok` does nothing. `hit_info` carries the delivered
+  `:damage`, typed `:attacker`, and the hit's `:dmg_type`, `:is_short` and
+  `:element`.
 
   Statuses that do not implement it are excluded from dispatch entirely (the
   registry indexes the implementers), so a hit on a victim holding none costs
   one registry read.
   """
-  @callback after_damage_taken(target(), StatusEntry.t(), map(), context()) ::
-              :ok | :remove | {:reflect, non_neg_integer()}
+  @callback after_damage_taken(target(), StatusEntry.t(), map(), context()) :: :ok | :remove
+
+  @doc """
+  The damage the holder returns to its attacker for one hit, decided when the
+  hit is calculated, before it lands.
+
+  Runs inside the attacker's process. `hit_info` carries the hit's settled
+  `:damage`, typed `:attacker`, `:dmg_type`, `:is_short` and `:skill_id`; each
+  status filters the hit shape it returns. Returns the amount, 0 for none.
+  Only implementers are dispatched (the registry indexes them).
+  """
+  @callback damage_return(target(), StatusEntry.t(), map(), context()) :: non_neg_integer()
 
   @doc """
   Final step of a weapon hit on the holder, after its damage statuses and the
@@ -626,6 +635,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
           | :on_dealt_damage
           | :on_damage
           | :after_damage_taken
+          | :damage_return
           | :final_weapon_hit
           | :on_movement_intent
           | :on_committed_action
@@ -752,6 +762,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
     before_normal_attack? = Module.defines?(env.module, {:before_normal_attack, 4})
     attack_replacement? = Module.defines?(env.module, {:attack_replacement, 3})
     after_damage_taken? = Module.defines?(env.module, {:after_damage_taken, 4})
+    damage_return? = Module.defines?(env.module, {:damage_return, 4})
     final_weapon_hit? = Module.defines?(env.module, {:final_weapon_hit, 4})
     movement_intent? = Module.defines?(env.module, {:on_movement_intent, 4})
     committed_action? = Module.defines?(env.module, {:on_committed_action, 4})
@@ -788,6 +799,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
         end
       end
 
+    damage_return_default = damage_return_default(damage_return?)
     final_weapon_hit_default = final_weapon_hit_default(final_weapon_hit?)
     movement_intent_default = movement_intent_default(movement_intent?)
     committed_action_default = committed_action_default(committed_action?)
@@ -804,6 +816,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
       |> maybe_add_capability(dealt_damage?, :on_dealt_damage)
       |> maybe_add_capability(damage?, :on_damage)
       |> maybe_add_capability(after_damage_taken?, :after_damage_taken)
+      |> maybe_add_capability(damage_return?, :damage_return)
       |> maybe_add_capability(final_weapon_hit?, :final_weapon_hit)
       |> maybe_add_capability(movement_intent?, :on_movement_intent)
       |> maybe_add_capability(committed_action?, :on_committed_action)
@@ -818,6 +831,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
       unquote(before_normal_attack_default)
       unquote(attack_replacement_default)
       unquote(after_damage_taken_default)
+      unquote(damage_return_default)
       unquote(final_weapon_hit_default)
       unquote(movement_intent_default)
       unquote(committed_action_default)
@@ -866,6 +880,15 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
     quote do
       @impl true
       def on_movement_intent(_target, instance, _position, _context), do: {:ok, instance}
+    end
+  end
+
+  defp damage_return_default(true), do: nil
+
+  defp damage_return_default(false) do
+    quote do
+      @impl true
+      def damage_return(_target, _instance, _hit_info, _context), do: 0
     end
   end
 

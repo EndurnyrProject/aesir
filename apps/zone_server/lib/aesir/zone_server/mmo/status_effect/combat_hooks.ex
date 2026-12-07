@@ -438,56 +438,55 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
 
   Runs inside the attacker's process. Every status on the victim implementing
   `c:Definition.after_damage_taken/4` sees the delivered `hit_info` (carrying the
-  final `:damage`) and may return `{:reflect, amount}`; the amounts are summed
-  into the total damage the caller sends back to the attacker. A victim holding
-  no implementing status stays on a constant-time registry-read no-op path.
+  final `:damage`). A victim holding no implementing status stays on a
+  constant-time registry-read no-op path.
   """
-  @spec after_damage_taken(unit_type(), integer(), map()) :: non_neg_integer()
+  @spec after_damage_taken(unit_type(), integer(), map()) :: :ok
   def after_damage_taken(unit_type, unit_id, hit_info) do
-    implementing = Registry.statuses_implementing(:after_damage_taken)
+    unit_type
+    |> implementers(unit_id, :after_damage_taken)
+    |> Enum.each(fn {instance, definition} ->
+      context = ContextBuilder.build_context(unit_type, unit_id, instance.source_id, instance)
 
-    if MapSet.size(implementing) == 0 do
-      0
-    else
-      unit_type
-      |> StatusStorage.get_unit_statuses(unit_id)
-      |> Enum.filter(&MapSet.member?(implementing, &1.type))
-      |> Enum.reduce(0, fn instance, acc ->
-        acc + dispatch_after_damage_taken(unit_type, unit_id, instance, hit_info)
-      end)
-    end
+      case definition.module.after_damage_taken({unit_type, unit_id}, instance, hit_info, context) do
+        :ok ->
+          :ok
+
+        :remove ->
+          Removal.expire_status_if_current(unit_type, unit_id, instance.type, instance)
+
+        result ->
+          raise "invalid after_damage_taken result for #{instance.type}: #{inspect(result)}"
+      end
+    end)
   end
 
-  defp dispatch_after_damage_taken(unit_type, unit_id, instance, hit_info) do
-    case Registry.get_definition(instance.type) do
-      nil ->
-        0
+  @doc """
+  The damage the victim's statuses return to the attacker for one hit, summed
+  over every held status implementing `c:Definition.damage_return/4`. Runs
+  inside the attacker's process when the hit is calculated.
+  """
+  @spec damage_return(unit_type(), integer(), map()) :: non_neg_integer()
+  def damage_return(unit_type, unit_id, hit_info) do
+    unit_type
+    |> implementers(unit_id, :damage_return)
+    |> Enum.reduce(0, fn {instance, definition}, acc ->
+      context = ContextBuilder.build_context(unit_type, unit_id, instance.source_id, instance)
+      acc + definition.module.damage_return({unit_type, unit_id}, instance, hit_info, context)
+    end)
+  end
 
-      definition ->
-        context = ContextBuilder.build_context(unit_type, unit_id, instance.source_id, instance)
+  defp implementers(unit_type, unit_id, capability) do
+    implementing = Registry.statuses_implementing(capability)
 
-        case definition.module.after_damage_taken(
-               {unit_type, unit_id},
-               instance,
-               hit_info,
-               context
-             ) do
-          :ok ->
-            0
-
-          {:reflect, amount} when is_integer(amount) and amount > 0 ->
-            amount
-
-          {:reflect, _amount} ->
-            0
-
-          :remove ->
-            Removal.expire_status_if_current(unit_type, unit_id, instance.type, instance)
-            0
-
-          result ->
-            raise "invalid after_damage_taken result for #{instance.type}: #{inspect(result)}"
-        end
+    if MapSet.size(implementing) == 0 do
+      []
+    else
+      for instance <- StatusStorage.get_unit_statuses(unit_type, unit_id),
+          MapSet.member?(implementing, instance.type),
+          definition = Registry.get_definition(instance.type),
+          definition != nil,
+          do: {instance, definition}
     end
   end
 

@@ -469,6 +469,49 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
     refute_received {:"$gen_cast", {:unit, {:record_skill_hit, _, _}}}
   end
 
+  describe "returned damage" do
+    setup do
+      stub(StatusInterpreter, :damage_return, fn
+        :mob, 9326, %{damage: 20} -> 7
+        _type, _id, _hit -> 0
+      end)
+
+      caster = caster()
+      mob = mob(9326, pid: relay())
+      cast_at = System.monotonic_time(:millisecond)
+
+      assert {:ok, %{hit?: true}} = bash(caster, mob)
+      refute_received {:"$gen_cast", {:unit, {:apply_damage, 7, _, _}}}
+      :ok = DelayedHit.drop_all()
+
+      assert_receive {:relayed,
+                      {:combat,
+                       {:schedule_hit, %DelayedHit.Landing{caster: {:mob, 9326}} = landing}}}
+
+      %{caster: caster, mob: mob, landing: landing, cast_at: cast_at}
+    end
+
+    test "Reflect Shield's reflected damage lands after the hit's amotion", ctx do
+      assert ctx.landing.at - ctx.cast_at >= PlayerState.to_combatant(ctx.caster).amotion
+
+      :ok = DelayedHit.track(ctx.landing)
+      DelayedHit.land_due(ctx.landing.at, ctx.mob)
+
+      assert_received {:"$gen_cast",
+                       {:unit, {:apply_damage, 7, {:mob, 9326}, %{reflected: true}}}}
+    end
+
+    test "reflected damage still lands when the reflector is gone", ctx do
+      :ok = DelayedHit.track(ctx.landing)
+      :ok = UnitRegistry.unregister_unit(:mob, 9326)
+      :ok = DelayedHit.drop_all()
+
+      assert_receive {:"$gen_cast",
+                      {:unit, {:apply_damage, 7, {:mob, 9326}, %{reflected: true}}}},
+                     2_000
+    end
+  end
+
   describe "survival notice" do
     test "names each splash target it rides on" do
       stub(Config, :delay_battle_damage?, fn -> false end)
@@ -604,9 +647,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
   defp mob(id, opts \\ []) do
     mob = build(:mob_state, instance_id: id, x: 101, y: 100, map_name: "prontera")
     mob = %{mob | hp: Keyword.get(opts, :hp, mob.hp)}
-    :ok = UnitRegistry.register_unit(:mob, id, MobState, mob, self())
+    :ok = UnitRegistry.register_unit(:mob, id, MobState, mob, Keyword.get(opts, :pid, self()))
     :ok = SpatialIndex.add_unit(:mob, id, mob.x, mob.y, mob.map_name)
     mob
+  end
+
+  # A session stand-in that forwards what it receives to the test.
+  defp relay do
+    test_pid = self()
+
+    spawn_link(fn ->
+      Stream.repeatedly(fn -> receive do: (message -> send(test_pid, {:relayed, message})) end)
+      |> Stream.run()
+    end)
   end
 
   defp bash(caster, target, opts \\ [], ref \\ nil) do

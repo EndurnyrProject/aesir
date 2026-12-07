@@ -13,6 +13,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   caster's map, moved beyond the distance at scheduling plus 14 cells, or is a
   player under spawn invincibility, and when the caster itself is between maps.
   A dead monster's session lands its pending hits from where it fell.
+
+  Damage a unit returns for a hit it was dealt (Reflect Shield, equipment
+  returns) lands from the returning unit's session the same way, except that
+  a returning unit gone by then still lands it, as damage its target deals
+  itself (`orphan`).
   """
 
   use TypedStruct
@@ -54,12 +59,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
     @typedoc """
     A scheduled landing: when (monotonic ms), whose, against what, and what
     landing does. `land` receives the caster's unit state at landing and the
-    live target state, and returns the caster's updated unit state.
+    live target state, and returns the caster's updated unit state. `orphan`,
+    when set, lands the hit at its due time once its caster is gone.
     """
     field :at, integer()
     field :caster, DelayedHit.caster()
     field :impact, Impact.t()
     field :land, (struct(), struct() -> struct())
+    field :orphan, (-> any()) | nil, enforce: false, default: nil
   end
 
   @doc """
@@ -103,6 +110,28 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
     end
   end
 
+  @doc """
+  The milliseconds before the damage a unit returns for a hit lands: the
+  attacker's attack motion, 0 for a ground skill's hit, an attack motion of at
+  most 1 ms or the `delay_battle_damage` setting turned off. Unless the
+  returning unit (`reflector_type`) is a player, it is capped at one second.
+  """
+  @spec return_delay(Combatant.t(), atom(), integer() | nil) :: non_neg_integer()
+  def return_delay(%Combatant{} = attacker, reflector_type, skill_id) do
+    with true <- Config.delay_battle_damage?() and not ground_skill?(skill_id),
+         motion when is_integer(motion) and motion > 1 <- motion(attacker) do
+      if reflector_type == :player, do: motion, else: min(motion, @non_player_cap)
+    else
+      _immediate -> 0
+    end
+  end
+
+  defp motion(%Combatant{unit_type: :mob, unit_id: id}), do: mob_motion(id)
+  defp motion(%Combatant{amotion: amotion}), do: amotion
+
+  defp ground_skill?(skill_id),
+    do: is_integer(skill_id) and match?({:ok, %{target_type: :ground}}, Catalog.by_id(skill_id))
+
   defp in_person?(opts),
     do: Keyword.get(opts, :delivery) != :unit and not immediate_skill?(opts[:skill_id])
 
@@ -134,7 +163,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
 
   @doc """
   Schedules a landing in its caster's session: recorded at once when this
-  process is that session, else sent to it. A caster that is gone drops it.
+  process is that session, else sent to it. A caster that is gone drops it, or
+  hands it to `orphan/1`.
   """
   @spec schedule(Landing.t()) :: :ok
   def schedule(%Landing{caster: {type, id}} = landing) do
@@ -147,8 +177,27 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
         :ok
 
       _gone ->
-        :ok
+        orphan(landing)
     end
+  end
+
+  @doc """
+  Lands a landing whose caster is gone at its due time, through its `orphan`
+  function, outside any session. A landing without one is dropped.
+  """
+  @spec orphan(Landing.t()) :: :ok
+  def orphan(%Landing{orphan: nil}), do: :ok
+
+  def orphan(%Landing{at: at, orphan: orphan}) do
+    wait = max(at - System.monotonic_time(:millisecond), 0)
+
+    {:ok, _pid} =
+      Task.start(fn ->
+        Process.sleep(wait)
+        orphan.()
+      end)
+
+    :ok
   end
 
   @doc """
@@ -289,10 +338,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
     end
   end
 
-  @doc "Drops every pending landing of this process."
+  @doc """
+  Drops every pending landing of this process, as its caster leaves the
+  world; each one with an `orphan` still lands (`orphan/1`).
+  """
   @spec drop_all() :: :ok
   def drop_all do
-    Process.delete(@ledger)
+    for {_at, batch} <- Process.delete(@ledger) || %{}, landing <- batch, do: orphan(landing)
     :ok
   end
 

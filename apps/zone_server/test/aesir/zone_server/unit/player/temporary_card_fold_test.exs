@@ -3,6 +3,7 @@ defmodule Aesir.ZoneServer.Unit.Player.TemporaryCardFoldTest do
   use Mimic
 
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
 
   alias Aesir.Commons.GameMode
   alias Aesir.Commons.Models.Character
@@ -34,6 +35,7 @@ defmodule Aesir.ZoneServer.Unit.Player.TemporaryCardFoldTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_private
+  setup :disable_delay
   setup :setup_ets_tables
 
   setup do

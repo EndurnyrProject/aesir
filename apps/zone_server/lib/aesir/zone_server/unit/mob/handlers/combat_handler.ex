@@ -126,7 +126,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   @spec handle_schedule_hit(DelayedHit.Landing.t(), MobState.t()) :: {:noreply, MobState.t()}
   def handle_schedule_hit(landing, %MobState{} = state) do
     # A dead summon has left the world with its pending hits.
-    unless state.is_dead and summoned?(state), do: :ok = DelayedHit.track(landing)
+    if state.is_dead and summoned?(state),
+      do: :ok = DelayedHit.orphan(landing),
+      else: :ok = DelayedHit.track(landing)
+
     {:noreply, state}
   end
 

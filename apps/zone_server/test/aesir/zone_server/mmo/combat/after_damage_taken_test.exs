@@ -3,6 +3,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AfterDamageTakenTest do
   use Mimic
 
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
   import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
@@ -24,12 +25,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AfterDamageTakenTest do
       properties: [:buff]
 
     @impl true
-    def after_damage_taken(_target, _instance, hit_info, _context) do
+    def damage_return(_target, _instance, hit_info, _context) do
       if Map.get(hit_info, :dmg_type) == :physical and Map.get(hit_info, :is_short, false) and
            not Map.get(hit_info, :reflected, false) and
            not Map.get(hit_info, :redirected, false),
-         do: {:reflect, div(hit_info.damage, 2)},
-         else: :ok
+         do: div(hit_info.damage, 2),
+         else: 0
     end
   end
 
@@ -43,6 +44,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AfterDamageTakenTest do
   end
 
   setup :set_mimic_from_context
+  setup :disable_delay
   setup :verify_on_exit!
   setup :setup_ets_tables
 
@@ -116,7 +118,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AfterDamageTakenTest do
 
   defp melee_hit, do: %{dmg_type: :physical, is_short: true, element: :neutral}
 
-  describe "after_damage_taken reflect hook" do
+  describe "damage return" do
     test "reflects a fraction of a melee weapon hit back to the attacker asynchronously" do
       victim = spawn_session(:victim)
       attacker = spawn_session(:attacker)

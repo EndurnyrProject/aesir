@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
 
   require Logger
 
+  alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.MobSkill.Selector, as: MobSkillSelector
   alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -639,6 +640,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
       Lifecycle.publish_departure(:mob, state.instance_id, state.map_name, :termination)
     end
 
+    :ok = DelayedHit.drop_all()
     Trigger.on_removed({:mob, state.instance_id})
     SpatialIndex.remove_unit(:mob, state.instance_id)
     Broadcast.publish_mob_despawn(state.map_name, state.instance_id)

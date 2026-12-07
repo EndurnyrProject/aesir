@@ -3,6 +3,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrReflectshieldTest do
   use Mimic
 
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
 
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
@@ -20,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrReflectshieldTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_from_context
+  setup :disable_delay
   setup :verify_on_exit!
 
   @victim_id 4100

@@ -3,6 +3,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
   use Mimic
 
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
   import Aesir.ZoneServer.Factory
 
   alias Aesir.Net.DamageDealt
@@ -83,6 +84,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
   end
 
   setup :set_mimic_from_context
+  setup :disable_delay
   setup :verify_on_exit!
   setup :setup_ets_tables
 

@@ -59,7 +59,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooksTest do
 
   test "an empty capability index is a no-op" do
     assert Interpreter.before_normal_attack(:player, 1, %{}) == nil
-    assert Interpreter.after_damage_taken(:player, 1, %{damage: 1}) == 0
+    assert Interpreter.after_damage_taken(:player, 1, %{damage: 1}) == :ok
   end
 
   test "before_normal_attack atomically claims bounded swing metadata" do
@@ -101,7 +101,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooksTest do
 
     hit_info = %{damage: 40, attacker: {:mob, 2}, dmg_type: :magic, is_short: false}
 
-    assert Interpreter.after_damage_taken(:player, 1, hit_info) == 0
+    assert Interpreter.after_damage_taken(:player, 1, hit_info) == :ok
     assert_received {:after_damage_taken, ^hit_info}
     refute StatusStorage.has_status?(:player, 1, :sc_test_remove_after_damage)
   end
@@ -110,32 +110,32 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooksTest do
     entry = %StatusEntry{type: :sc_reflectshield, val1: 5}
     target = {:player, 1}
 
-    assert {:reflect, 25} =
-             ReflectShield.after_damage_taken(
+    assert 25 ==
+             ReflectShield.damage_return(
                target,
                entry,
                %{damage: 100, dmg_type: :physical, is_short: true},
                %{}
              )
 
-    assert :ok =
-             ReflectShield.after_damage_taken(
+    assert 0 ==
+             ReflectShield.damage_return(
                target,
                entry,
                %{damage: 100, dmg_type: :physical, is_short: false},
                %{}
              )
 
-    assert :ok =
-             ReflectShield.after_damage_taken(
+    assert 0 ==
+             ReflectShield.damage_return(
                target,
                entry,
                %{damage: 100, dmg_type: :magic, is_short: true},
                %{}
              )
 
-    assert :ok =
-             ReflectShield.after_damage_taken(
+    assert 0 ==
+             ReflectShield.damage_return(
                target,
                entry,
                %{damage: 100, dmg_type: :physical, is_short: true, reflected: true},

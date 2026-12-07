@@ -31,10 +31,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.CrusaderGuardStatusesTest do
       stub(SpecialEffect, :play, fn _unit, _effect, _area -> :ok end)
       copy = %StatusEntry{type: :sc_reflectshield, val1: 5, state: %{inherited: true}}
 
-      assert :ok = ReflectShield.after_damage_taken({:player, 1}, copy, @melee, %{})
+      assert 0 == ReflectShield.damage_return({:player, 1}, copy, @melee, %{})
 
-      assert {:reflect, 25} =
-               ReflectShield.after_damage_taken(
+      assert 25 ==
+               ReflectShield.damage_return(
                  {:player, 1},
                  copy,
                  Map.put(@melee, :skill_id, 5),
@@ -60,10 +60,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.CrusaderGuardStatusesTest do
       :ok = SpatialIndex.add_player(2, 18, 10, "prontera")
       own = %StatusEntry{type: :sc_reflectshield, val1: 5, state: %{}}
 
-      assert :ok = ReflectShield.after_damage_taken({:player, 2}, own, @melee, %{})
+      assert 0 == ReflectShield.damage_return({:player, 2}, own, @melee, %{})
 
       :ok = SpatialIndex.update_position(2, 17, 10, "prontera")
-      assert {:reflect, 25} = ReflectShield.after_damage_taken({:player, 2}, own, @melee, %{})
+      assert 25 == ReflectShield.damage_return({:player, 2}, own, @melee, %{})
     end
   end
 

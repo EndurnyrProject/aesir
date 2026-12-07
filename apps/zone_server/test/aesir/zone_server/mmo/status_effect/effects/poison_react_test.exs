@@ -59,7 +59,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.PoisonReactTest do
       {:error, :out_of_range}
     end)
 
-    assert 0 =
+    assert :ok =
              Interpreter.after_damage_taken(
                :player,
                holder.character_id,
@@ -76,7 +76,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.PoisonReactTest do
     set_chance(holder.character_id, 0)
     reject(&Combat.execute_skill_attack/3)
 
-    assert 0 =
+    assert :ok =
              Interpreter.after_damage_taken(
                :player,
                holder.character_id,
@@ -96,7 +96,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.PoisonReactTest do
       {:ok, %{hit?: false}}
     end)
 
-    assert 0 =
+    assert :ok =
              Interpreter.after_damage_taken(
                :player,
                holder.character_id,
@@ -114,13 +114,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.PoisonReactTest do
 
     hit = delivered_hit({:mob, 3_005})
 
-    assert 0 =
+    assert :ok =
              Interpreter.after_damage_taken(:player, holder.character_id, %{
                hit
                | basic_attack?: false
              })
 
-    assert 0 =
+    assert :ok =
              Interpreter.after_damage_taken(:player, holder.character_id, %{
                hit
                | dmg_type: :magic

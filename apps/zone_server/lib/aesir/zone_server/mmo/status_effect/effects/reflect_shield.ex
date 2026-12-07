@@ -3,10 +3,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ReflectShield do
   Reflect Shield (SC_REFLECTSHIELD).
 
   Toggled by CR_REFLECTSHIELD while a shield is equipped, for 300 seconds.
-  Implements `after_damage_taken/4`: `val1` carries the skill level, and every
+  Implements `damage_return/4`: `val1` carries the skill level, and every
   short-range physical or misc hit that is neither reflected nor redirected
-  reflects `(10 + 3 * val1)` percent of the delivered damage back to the
-  attacker. Cart Termination does not trigger this status in either mode.
+  returns `(10 + 3 * val1)` percent of its settled damage to the attacker,
+  decided when the hit is calculated. Cart Termination does not trigger this
+  status in either mode.
   A short trap hit on a player whose equipment returns melee damage
   (`trap_return?`) is returned by that equipment instead. A copy
   inherited through Devotion (`state.inherited`) reflects skills only, and a
@@ -43,20 +44,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ReflectShield do
   def on_expire(target, instance, _context), do: DevotionMirror.ended(target, instance)
 
   @impl true
-  @spec after_damage_taken({atom(), integer()}, StatusEntry.t(), map(), map()) ::
-          :ok | {:reflect, non_neg_integer()}
-  def after_damage_taken(target, %StatusEntry{val1: level} = entry, hit_info, _context) do
-    if reflectable?(hit_info) and reflects?(target, entry, hit_info) do
-      amount = div(hit_info.damage * (10 + 3 * level), 100)
-
-      if amount > 0 do
-        SpecialEffect.play(target, :reflectshield, :area)
-        {:reflect, amount}
-      else
-        :ok
-      end
+  def damage_return(target, %StatusEntry{val1: level} = entry, hit_info, _context) do
+    with true <- reflectable?(hit_info) and reflects?(target, entry, hit_info),
+         amount when amount > 0 <- div(hit_info.damage * (10 + 3 * level), 100) do
+      SpecialEffect.play(target, :reflectshield, :area)
+      amount
     else
-      :ok
+      _nothing -> 0
     end
   end
 
