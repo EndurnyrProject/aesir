@@ -257,7 +257,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptioTest do
 
   @tag game_mode: :pre_renewal
   test "classic still needs the listed 400 SP" do
-    assert %{sp: 1_000} = PrRedemptio.dynamic_cost(caster(7), :self, 1, PrRedemptio.definition())
+    assert %{sp: 400} = PrRedemptio.dynamic_cost(caster(7), :self, 1, PrRedemptio.definition())
 
     low = put_in(caster(7).stats.current_state.sp, 300)
     assert %{sp: 400} = PrRedemptio.dynamic_cost(low, :self, 1, PrRedemptio.definition())
@@ -320,5 +320,48 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptioTest do
     assert updated.stats.current_state.hp == 1
     assert_received {:revival_attempt, ^first_pid}
     assert_received {:revival_attempt, ^second_pid}
+  end
+
+  describe "cast SP requirements" do
+    setup :set_mimic_from_context
+
+    setup do
+      stub(ModifierCalculator, :get_all_modifiers, fn :player, 1_000 -> %{} end)
+      :ok
+    end
+
+    @tag game_mode: :pre_renewal
+    test "classic rejects cast begin with 399 SP" do
+      low = put_in(caster(7).stats.current_state.sp, 399)
+
+      assert {:error, :insufficient_sp} = Interpreter.begin_cast(low, 1014, 1, :self)
+    end
+
+    @tag game_mode: :pre_renewal
+    test "classic completion drains the remaining SP even when five revives waive the EXP penalty" do
+      target_ids = Enum.to_list(2_000..2_004)
+      stub(PartyManager, :get, fn 7 -> {:ok, party_state([1_000 | target_ids])} end)
+
+      stub(UnitRegistry, :get_unit, fn :player, id when id in 2_000..2_004 ->
+        {:ok, {PlayerState, corpse(id, 114, 100), self()}}
+      end)
+
+      stub(PlayerSession, :resurrect, fn _pid, 1_000, 50 -> :ok end)
+
+      assert {:ok, updated} = Interpreter.complete_cast(caster(7), 1014, 1, :self)
+
+      assert updated.stats.current_state.sp == 0
+      assert updated.stats.progression.base_exp == 123_456
+    end
+
+    test "completing a cast with no party corpse spends only the listed SP" do
+      stub(PartyManager, :get, fn 7 -> {:ok, party_state([1_000])} end)
+
+      assert {:failed, updated, :no_targets} =
+               Interpreter.complete_cast(caster(7), 1014, 1, :self)
+
+      assert updated.stats.current_state == %CurrentState{hp: 1_000, sp: mode_value(200, 600)}
+      assert updated.stats.progression.base_exp == 123_456
+    end
   end
 end

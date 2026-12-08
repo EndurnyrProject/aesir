@@ -268,12 +268,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   Spawn invincibility, GM invisibility and the caster's Voice of Siren exclude
   even a self recipient. PvP/GvG no-party flags and battleground team differences
   exclude other party members; guild relationships do not override that refusal.
-  Hiding and walls do not block this delivery. Status application retains its
-  own life/immunity checks.
+  A caster whose account group bans it from acting on players reaches nobody,
+  itself included. Hiding and walls do not block this delivery. Status
+  application retains its own life/immunity checks.
   """
   @spec cash_party_recipient?(PlayerState.t(), PlayerState.t()) :: boolean()
   def cash_party_recipient?(caster, target) do
     targetable?(target) and not siren_recipient?(caster, target) and
+      not CombatPermissions.blocked?(
+        {:player, caster.character_id},
+        {:player, target.character_id}
+      ) and
       cash_party_related?(caster, target)
   end
 

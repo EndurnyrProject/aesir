@@ -6,7 +6,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.GuildAuraSource do
   (Great Leadership / Glorious Wounds / Cold Heart / Sharp Gaze); vals carry
   the four levels (`val1`-`val4`). Each 1s tick scans radius 2 around the
   master's current cell and applies short-lived flat stat buffs to same-guild
-  players that are not invincible; leaving the radius self-heals via buff
+  players that are not invincible and that the master's account group does not
+  ban it from acting on; leaving the radius self-heals via buff
   expiry, so no removal bookkeeping exists. The master is excluded unless
   `guild_aura_affects_master` is enabled. Permanent while carried and never persisted - the social handler
   re-applies it on login and on guild skill changes.
@@ -22,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.GuildAuraSource do
     tick_interval: 1_000
 
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -66,9 +68,15 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.GuildAuraSource do
   end
 
   defp aura_target?(master_id, master_id, _guild_id),
-    do: Config.guild_aura_affects_master() and not Invincibility.active?({:player, master_id})
+    do:
+      Config.guild_aura_affects_master() and not Invincibility.active?({:player, master_id}) and
+        not blocked?(master_id, master_id)
 
-  defp aura_target?(char_id, _master_id, guild_id), do: member_of?(char_id, guild_id)
+  defp aura_target?(char_id, master_id, guild_id),
+    do: member_of?(char_id, guild_id) and not blocked?(master_id, char_id)
+
+  defp blocked?(master_id, char_id),
+    do: CombatPermissions.blocked?({:player, master_id}, {:player, char_id})
 
   defp member_of?(char_id, guild_id) do
     case UnitRegistry.get_unit(:player, char_id) do

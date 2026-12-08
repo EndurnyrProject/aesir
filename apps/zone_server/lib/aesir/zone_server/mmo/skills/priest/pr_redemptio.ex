@@ -1,16 +1,17 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
   @moduledoc """
   Redemptio (PR_REDEMPTIO). The Priest platinum skill that revives every nearby
-  party corpse at half HP and leaves its caster at one HP. Refused on siege
-  ground in both modes, after the cast and its cost: the caster still drops to
-  one HP and, in pre-renewal, still pays the experience penalty for the corpses
-  it counted.
+  party corpse at half HP and leaves its caster at one HP. A corpse the caster's
+  account group bans it from acting on is not counted, so a `:pvp`-banned caster
+  fails like a cast with no corpse, spending only the listed SP. On siege
+  ground, corpses are counted but not revived, so the caster still drops to
+  one HP and pays the mode's penalties.
 
   Renewal: 800 SP, a 3.2 s cast plus 0.8 s fixed (DEX does not shorten it), and no
-  further cost. Pre-renewal: refused when the cast begins while the caster
-  holds less than 1% of the next level's base experience, a 4 s cast, the caster's whole SP (at least the listed
-  400), and base experience charged 0.2% of the next level for every revive short of
-  five (nothing when five or more are revived).
+  further cost. Pre-renewal: a 4 s cast that requires at least 1% of the next
+  level's base experience to begin and spends 400 SP at completion. If at least
+  one corpse is counted, it drains the remaining SP and charges 0.2% of the
+  next level's base experience for each corpse short of five.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     id: 1014,
@@ -32,6 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Geometry
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Cost
@@ -61,8 +63,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
     with {:ok, party} <- PartyManager.get(party_id),
          [_corpse | _rest] = corpses <- eligible_corpses(party, caster, definition.splash_radius) do
       caster
+      |> classic_penalties(length(corpses))
       |> set_hp_to_one()
-      |> classic_exp_penalty(length(corpses))
       |> revive_corpses(caster_id, corpses)
     else
       [] -> {:failed, caster, :no_targets}
@@ -107,6 +109,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
     target_state.map_name == caster.map_name and
       Unit.corpse?(target_state) and
       not Invincibility.active?(target_state) and
+      not CombatPermissions.blocked?(
+        {:player, caster.character_id},
+        {:player, target_state.character_id}
+      ) and
       Geometry.in_tile_range?(
         caster.x,
         caster.y,
@@ -145,26 +151,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
     next > 0 and progression.base_exp * 100 < next * @classic_exp_needed_percent
   end
 
-  @doc "Classic empties the caster's SP: the cost is all of it, never below the listed 400."
+  @doc "A completed cast spends the listed SP even when no corpse is counted."
   @impl Active
   @spec dynamic_cost(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) :: Cost.t()
-  def dynamic_cost(%{stats: %{current_state: %{sp: sp}}}, _target, _level, definition) do
-    listed = hd(definition.sp_cost)
-    sp = if GameMode.mode() == :pre_renewal, do: max(listed, sp), else: listed
-    %Cost{sp: sp}
-  end
+  def dynamic_cost(_caster, _target, _level, definition), do: %Cost{sp: hd(definition.sp_cost)}
 
-  # Classic charges base experience for every revive short of five: 1% of the next
-  # level split five ways, so 0.2% per missing revive.
-  defp classic_exp_penalty(caster, revived) when revived >= @classic_revive_limit, do: caster
-
-  defp classic_exp_penalty(%{stats: %{progression: progression}} = caster, revived) do
+  defp classic_penalties(caster, counted) do
     if GameMode.mode() == :pre_renewal do
-      missing = @classic_revive_limit - revived
-      loss = min(progression.base_exp, div(Leveling.next_base_exp(progression) * missing, 500))
-      put_in(caster.stats.progression.base_exp, progression.base_exp - loss)
+      caster = classic_exp_penalty(caster, counted)
+      put_in(caster.stats.current_state.sp, 0)
     else
       caster
     end
+  end
+
+  # Classic charges base experience for every corpse short of five: 1% of the next
+  # level split five ways, so 0.2% per missing corpse.
+  defp classic_exp_penalty(caster, counted) when counted >= @classic_revive_limit, do: caster
+
+  defp classic_exp_penalty(%{stats: %{progression: progression}} = caster, counted) do
+    missing = @classic_revive_limit - counted
+    loss = min(progression.base_exp, div(Leveling.next_base_exp(progression) * missing, 500))
+    put_in(caster.stats.progression.base_exp, progression.base_exp - loss)
   end
 end

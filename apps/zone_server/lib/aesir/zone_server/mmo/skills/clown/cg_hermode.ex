@@ -13,6 +13,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgHermode do
   exit; the caster gets none. Every placement strips the Hermode removal-set
   buffs from party and guild allies. The caster is always rooted and pays one
   SP every five seconds. No partner is required.
+
+  A caster whose account group bans it from acting on players reaches no ally
+  in either mode: renewal grants it to nobody, the caster included, and the
+  classic field strips no ally's buffs.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     id: 488,
@@ -33,6 +37,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgHermode do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Guild.Relations
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
@@ -99,15 +104,21 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgHermode do
   end
 
   defp strip_ally_buffs(%Group{caster_type: type, caster_id: id} = group, mover) do
-    if mover != {type, id} and Field.reaches?(:party_or_guild, group, mover),
-      do: ClearBuffs.clear(mover, [:hermode])
+    if mover != {type, id} and not CombatPermissions.blocked?({type, id}, mover) and
+         Field.reaches?(:party_or_guild, group, mover),
+       do: ClearBuffs.clear(mover, [:hermode])
 
     :ok
   end
 
   defp party_or_guild?(caster, target) do
-    caster.character_id == target.character_id or
-      (is_integer(caster.party_id) and caster.party_id > 0 and caster.party_id == target.party_id) or
-      Relations.friendly?(caster.guild_id, target.guild_id)
+    not CombatPermissions.blocked?(
+      {:player, caster.character_id},
+      {:player, target.character_id}
+    ) and
+      (caster.character_id == target.character_id or
+         (is_integer(caster.party_id) and caster.party_id > 0 and
+            caster.party_id == target.party_id) or
+         Relations.friendly?(caster.guild_id, target.guild_id))
   end
 end

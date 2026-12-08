@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GuildArea do
   alias Aesir.ZoneServer.Guild.Manager, as: GuildManager
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skills.Guild.GuildCooldown
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -48,7 +49,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GuildArea do
   @doc """
   Char ids of same-guild players (caster included) within `radius` cells of
   the caster's live position, counted as a square, leaving out invincible
-  players. Empty for a guildless caster.
+  players and players the caster's account group bans it from acting on (a
+  `:pvp` ban leaves out everyone, the caster too). Empty for a guildless caster.
   """
   @spec guildmates_in_range(PlayerState.t(), pos_integer()) :: [non_neg_integer()]
   def guildmates_in_range(%PlayerState{guild_id: guild_id}, _radius)
@@ -66,7 +68,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GuildArea do
           x + radius,
           y + radius
         )
-        |> Enum.filter(&(same_guild?(&1, guild_id) and not Invincibility.active?({:player, &1})))
+        |> Enum.filter(&guildmate?(&1, char_id, guild_id))
 
       _missing ->
         []
@@ -117,6 +119,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GuildArea do
       _other ->
         :ok
     end
+  end
+
+  defp guildmate?(char_id, caster_id, guild_id) do
+    same_guild?(char_id, guild_id) and not Invincibility.active?({:player, char_id}) and
+      not CombatPermissions.blocked?({:player, caster_id}, {:player, char_id})
   end
 
   defp same_guild?(char_id, guild_id) do

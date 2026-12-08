@@ -41,7 +41,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrMagnificat do
       duration: Enum.at(definition.duration, level - 1)
     ]
 
-    StatusInterpreter.apply_status(:player, caster_id, :sc_magnificat, params)
+    if PartySplash.caster_included?(caster),
+      do: StatusInterpreter.apply_status(:player, caster_id, :sc_magnificat, params)
+
     splash_to_party(caster, definition.splash_radius, params)
     {:ok, caster}
   end

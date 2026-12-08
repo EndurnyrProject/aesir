@@ -40,7 +40,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrImpositio do
   def cast(%{character_id: caster_id} = caster, :self, level, definition) do
     params = params(caster_id, level, definition)
 
-    StatusInterpreter.apply_status(:player, caster_id, :sc_impositio, params)
+    if definition.target_type != :self or PartySplash.caster_included?(caster),
+      do: StatusInterpreter.apply_status(:player, caster_id, :sc_impositio, params)
 
     if definition.target_type == :self,
       do: splash_to_party(caster, definition.splash_radius, params)

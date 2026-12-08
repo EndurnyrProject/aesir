@@ -9,10 +9,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuff do
   alias Aesir.Net.SkillEffect
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Geometry
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skills.Shared.PartySplash
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Party.State, as: PartyState
@@ -48,7 +50,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuff do
 
   The reference starts the status on the caster and on each member
   independently and never fails the cast for a refused recipient, so a refusal
-  is skipped rather than propagated.
+  is skipped rather than propagated. A caster in a party skips itself and every
+  member its account group bans it from acting on (`PartySplash.caster_included?/1`).
   """
   @spec apply(PlayerState.t(), atom(), keyword(), non_neg_integer(), (PlayerState.t() ->
                                                                         boolean())) :: :ok
@@ -56,7 +59,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuff do
     {own, params} = Keyword.pop(params, :own, [])
     own_params = Keyword.merge(params, own)
 
-    StatusInterpreter.apply_status(:player, caster.character_id, status, own_params)
+    if PartySplash.caster_included?(caster),
+      do: StatusInterpreter.apply_status(:player, caster.character_id, status, own_params)
 
     caster
     |> party_members()
@@ -228,6 +232,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuff do
         candidate.map_name == caster.map_name and
           Unit.living?(candidate) and
           not Invincibility.active?(candidate) and
+          not CombatPermissions.blocked?({:player, caster.character_id}, {:player, char_id}) and
           Geometry.in_tile_range?(caster.x, caster.y, candidate.x, candidate.y, range) and
           eligible?.(candidate)
 
