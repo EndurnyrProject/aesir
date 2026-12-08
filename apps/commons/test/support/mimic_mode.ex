@@ -1,21 +1,13 @@
 defmodule Aesir.MimicMode do
   @moduledoc """
-  Scoped replacement for `Mimic.set_mimic_global/1`.
+  Legacy global-mode setup, `setup {Aesir.MimicMode, :global}`. Do not add new uses.
 
-  Mimic hands global mode back only when its server processes the owning
-  process's `:DOWN`, and it monitors that process only if the process also set
-  a stub or an expectation. A test that goes global without stubbing therefore
-  pins the mode to a pid that is already gone, and every later test that calls
-  `stub/3` raises "Stub cannot be called by the current process. Only the
-  global owner is allowed." - whole modules at a time, since sync test modules
-  run back to back. Even when the owner is monitored, the `:DOWN` races the
-  next test starting.
-
-  Use it wherever Mimic's own `setup :set_mimic_global` would go:
-
-      setup {Aesir.MimicMode, :global}
-
-  The mode is handed back before the next test runs.
+  It was written when Mimic handed global mode back only on the owner's `:DOWN`,
+  which leaked the mode into the next test. Mimic 2.5 releases global mode in an
+  `on_exit` callback of its own, so a test file claims its mode with
+  `setup :set_mimic_from_context` (private when the module is async, global when it
+  is sync). The remaining callers are allowlisted by the zone server's Mimic
+  conventions test, and that list only shrinks.
   """
 
   import ExUnit.Callbacks, only: [on_exit: 1]
