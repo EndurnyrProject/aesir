@@ -16,6 +16,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction do
   player's summons are no enemies there. On a versus map both strike every unit.
   A summon's damage counts for its owner.
 
+  Whatever the rule, the caster's master never strikes a target its group bans
+  it from fighting, nor a target whose master is attack-immune (unless that
+  master is its own), nor a spawn-invincible or GM-invisible player.
+
   Renewal and pre-renewal agree, at all ten levels.
   """
   use Aesir.ZoneServer.Mmo.Skill,
@@ -39,6 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction do
 
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
@@ -67,7 +72,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction do
       target_skill_units: true,
       hits_ice_wall: true,
       shoot_range_los: true,
-      authorize: target_rule(caster),
+      authorize: permitted(target_rule(caster), master(caster)),
       damage_source: damage_source(caster),
       base_distance: definition.knockback,
       native_requires_survival: true,
@@ -80,6 +85,21 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction do
 
   defp current_hp(%MobState{hp: hp}), do: hp
   defp current_hp(%PlayerState{stats: %{current_state: %{hp: hp}}}), do: hp
+
+  defp permitted(rule, source) do
+    fn attacker, target ->
+      not CombatPermissions.blocked?(source, target) and
+        not CombatPermissions.immune?(source, target) and
+        Targeting.targetable?(target) and rule.(attacker, target)
+    end
+  end
+
+  defp master(%PlayerState{character_id: id}), do: {:player, id}
+
+  defp master(%MobState{owner_player_id: owner_id}) when is_integer(owner_id),
+    do: {:player, owner_id}
+
+  defp master(%MobState{instance_id: id}), do: {:mob, id}
 
   # Everyone on versus ground; elsewhere a player or a Marine Sphere strikes the
   # player's enemies and own summons, and any other monster strikes everyone.

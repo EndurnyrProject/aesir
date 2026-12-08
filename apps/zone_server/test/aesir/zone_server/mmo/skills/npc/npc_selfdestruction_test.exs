@@ -1,6 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestructionTest do
   use ExUnit.Case, async: true
   import Mimic
+  import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
@@ -48,7 +49,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestructionTest do
     test "blasts every unit and trap but a hidden one with its HP, then dies with no killer",
          %{caster_pid: caster_pid} do
       caster = mob_caster(instance_id: 10, hp: 345)
-      stub(UnitRegistry, :get_unit, fn :mob, 10 -> {:ok, {MobState, caster, caster_pid}} end)
+
+      stub(UnitRegistry, :get_unit, fn
+        :mob, 10 -> {:ok, {MobState, caster, caster_pid}}
+        _type, _id -> {:error, :not_found}
+      end)
 
       assert {:ok, ^caster} = NpcSelfdestruction.cast(caster, {:unit, 10}, 10, definition())
 
@@ -61,10 +66,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestructionTest do
       assert opts[:damage_source].(:mob) == {:mob, 10}
 
       attacker = %{unit_type: :mob, unit_id: 10}
-      assert opts[:authorize].(attacker, %{unit_type: :mob, unit_id: 30})
-      assert opts[:authorize].(attacker, %{unit_type: :player, unit_id: 21})
-      assert opts[:authorize].(attacker, %{unit_type: :skill_unit, unit_id: 40})
-      refute opts[:authorize].(attacker, %{unit_type: :mob, unit_id: 33})
+      assert opts[:authorize].(attacker, build(:mob_combatant, unit_id: 30))
+      assert opts[:authorize].(attacker, build(:player_combatant, unit_id: 21))
+
+      assert opts[:authorize].(
+               attacker,
+               build(:player_combatant, unit_type: :skill_unit, unit_id: 40)
+             )
+
+      refute opts[:authorize].(attacker, build(:mob_combatant, unit_id: 33))
 
       assert_received {:zapped, ^caster_pid, 345, nil, %{passive?: true}}
     end
@@ -86,24 +96,29 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestructionTest do
         :mob, 31 -> {:ok, {MobState, mob_caster(owner_player_id: 99), caster_pid}}
         :mob, 32 -> {:ok, {MobState, mob_caster(owner_player_id: 20), caster_pid}}
         :mob, _id -> {:ok, {MobState, mob_caster([]), caster_pid}}
+        _type, _id -> {:error, :not_found}
       end)
 
       assert {:ok, ^caster} = NpcSelfdestruction.cast(caster, {:unit, 10}, 1, definition())
 
       assert_received {:splash, opts}
       authorize = opts[:authorize]
-      assert authorize.(caster, %{unit_type: :mob, unit_id: 30})
-      refute authorize.(caster, %{unit_type: :mob, unit_id: 31})
-      assert authorize.(caster, %{unit_type: :mob, unit_id: 32})
+      assert authorize.(caster, build(:mob_combatant, unit_id: 30))
+      refute authorize.(caster, build(:mob_combatant, unit_id: 31))
+      assert authorize.(caster, build(:mob_combatant, unit_id: 32))
 
-      assert authorize.(caster, %{
-               unit_type: :homunculus,
-               unit_id: 50,
-               social_root: {:player, 20}
-             })
+      assert authorize.(
+               caster,
+               build(:player_combatant,
+                 unit_type: :homunculus,
+                 unit_id: 50,
+                 social_root: {:player, 20},
+                 reward_root: {:player, 20}
+               )
+             )
 
-      refute authorize.(caster, %{unit_type: :player, unit_id: 21})
-      assert authorize.(caster, %{unit_type: :skill_unit, unit_id: 40})
+      refute authorize.(caster, build(:player_combatant, unit_id: 21))
+      assert authorize.(caster, build(:player_combatant, unit_type: :skill_unit, unit_id: 40))
       assert opts[:damage_source].(:mob) == 20
       assert opts[:damage_source].(:player) == {:player, 20}
     end
@@ -111,12 +126,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestructionTest do
     test "a Marine Sphere on versus ground strikes everyone", %{caster_pid: caster_pid} do
       caster = mob_caster(instance_id: 10, hp: 200, owner_player_id: 20, summon_kind: :sphere)
       stub(MapFlags, :versus?, fn "test_map" -> true end)
-      stub(UnitRegistry, :get_unit, fn :mob, 10 -> {:ok, {MobState, caster, caster_pid}} end)
+
+      stub(UnitRegistry, :get_unit, fn
+        :mob, 10 -> {:ok, {MobState, caster, caster_pid}}
+        _type, _id -> {:error, :not_found}
+      end)
 
       assert {:ok, ^caster} = NpcSelfdestruction.cast(caster, {:unit, 10}, 1, definition())
 
       assert_received {:splash, opts}
-      assert opts[:authorize].(caster, %{unit_type: :player, unit_id: 20})
+      assert opts[:authorize].(caster, build(:player_combatant, unit_id: 20))
     end
   end
 
@@ -135,6 +154,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestructionTest do
         :player, 20 -> {:ok, {PlayerState, caster, caster_pid}}
         :mob, 31 -> {:ok, {MobState, mob_caster(owner_player_id: 20), caster_pid}}
         :mob, _id -> {:ok, {MobState, mob_caster([]), caster_pid}}
+        _type, _id -> {:error, :not_found}
       end)
 
       %{caster: caster}
@@ -156,18 +176,22 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestructionTest do
 
       authorize = opts[:authorize]
       attacker = %{unit_type: :player, unit_id: 20}
-      assert authorize.(attacker, %{unit_type: :mob, unit_id: 30})
-      assert authorize.(attacker, %{unit_type: :mob, unit_id: 31})
+      assert authorize.(attacker, build(:mob_combatant, unit_id: 30))
+      assert authorize.(attacker, build(:mob_combatant, unit_id: 31))
 
-      assert authorize.(attacker, %{
-               unit_type: :homunculus,
-               unit_id: 32,
-               social_root: {:player, 20}
-             })
+      assert authorize.(
+               attacker,
+               build(:player_combatant,
+                 unit_type: :homunculus,
+                 unit_id: 32,
+                 social_root: {:player, 20},
+                 reward_root: {:player, 20}
+               )
+             )
 
-      assert authorize.(attacker, %{unit_type: :skill_unit, unit_id: 40})
-      refute authorize.(attacker, %{unit_type: :player, unit_id: 21})
-      refute authorize.(attacker, %{unit_type: :mob, unit_id: 33})
+      assert authorize.(attacker, build(:player_combatant, unit_type: :skill_unit, unit_id: 40))
+      refute authorize.(attacker, build(:player_combatant, unit_id: 21))
+      refute authorize.(attacker, build(:mob_combatant, unit_id: 33))
 
       assert_received {:zapped, ^caster_pid, 777, nil, %{passive?: true}}
     end
@@ -179,8 +203,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestructionTest do
 
       assert_received {:splash, opts}
       attacker = %{unit_type: :player, unit_id: 20}
-      assert opts[:authorize].(attacker, %{unit_type: :player, unit_id: 21})
-      refute opts[:authorize].(attacker, %{unit_type: :mob, unit_id: 33})
+      assert opts[:authorize].(attacker, build(:player_combatant, unit_id: 21))
+      refute opts[:authorize].(attacker, build(:mob_combatant, unit_id: 33))
     end
   end
 

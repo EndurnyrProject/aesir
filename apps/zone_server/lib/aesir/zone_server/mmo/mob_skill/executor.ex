@@ -57,6 +57,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Emote
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -497,7 +498,8 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   end
 
   # The enemies the random roll indexes: living units in the square of `range`
-  # cells around the mob it can see and may attack, in the map's block order,
+  # cells around the mob it can see and may attack (not invincible, not
+  # immune), in the map's block order,
   # at most the first 30.
   defp random_targets(%MobState{} = state, range) do
     caster = MobState.to_combatant(state)
@@ -518,7 +520,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   defp random_target?(caster, viewer, {unit_type, unit_id} = ref) do
     case UnitRegistry.get_unit(unit_type, unit_id) do
       {:ok, {module, unit, _pid}} ->
-        Unit.living?(unit) and visible?(viewer, ref) and
+        Unit.living?(unit) and visible?(viewer, ref) and not Invincibility.active?(unit) and
           Relationship.enemy?(caster, module.to_combatant(unit))
 
       {:error, :not_found} ->

@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.AttackPositioning
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Combat.Relationship
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
@@ -76,7 +77,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   defp valid_target(%MobState{target_ref: nil}), do: nil
 
   defp valid_target(%MobState{target_ref: target_ref} = state) do
-    if can_target?(state, target_ref), do: target_ref, else: nil
+    if can_keep?(state, target_ref), do: target_ref, else: nil
   end
 
   defp change_target(%MobState{attacked_ref: attacker} = state, attacker) do
@@ -134,7 +135,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
       {:ok, {x, y, map_name}} when map_name == state.map_name ->
         distance = Geometry.chebyshev_distance(state.x, state.y, x, y)
 
-        distance <= @area_size and enemy?(state, attacker) and
+        distance <= @area_size and enemy?(state, attacker) and not immune?(state, attacker) and
           (distance <= MobState.get_attack_range(state) or
              reachable?(state, attacker, distance + MobState.get_chase_range(state)))
 
@@ -217,42 +218,37 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     AttackPositioning.adjacent_attack_cell({state.x, state.y}, target, walkable?)
   end
 
-  # A guild's guardian fights nothing off active siege ground.
-  defp can_target?(%MobState{guild_id: guild_id, map_name: map_name} = state, target_ref)
+  # A guild's guardian fights nothing off active siege ground. The kept target
+  # (the attacked event's current target, a taunt's lock) is checked without
+  # the relation: group bans and attack immunity are left to the attack order.
+  defp can_keep?(%MobState{guild_id: guild_id, map_name: map_name} = state, target_ref)
        when guild_id > 0,
-       do: Rules.active?(map_name) and target_allowed?(state, target_ref)
+       do: Rules.active?(map_name) and keep_allowed?(state, target_ref)
 
-  defp can_target?(%MobState{} = state, target_ref), do: target_allowed?(state, target_ref)
+  defp can_keep?(%MobState{} = state, target_ref), do: keep_allowed?(state, target_ref)
 
-  defp target_allowed?(%MobState{} = state, {:player, _target_id} = target_ref) do
-    enemy?(state, target_ref) and not gangster_protected?(state, target_ref) and
+  # A target the mob may select is one it may keep that is also its enemy: a
+  # group ban or the owner's attack immunity spares a Homunculus.
+  defp can_target?(state, {:homunculus, _id} = target_ref),
+    do: can_keep?(state, target_ref) and relation_enemy?(state, target_ref)
+
+  defp can_target?(state, target_ref), do: can_keep?(state, target_ref)
+
+  defp keep_allowed?(%MobState{} = state, {:player, _target_id} = target_ref) do
+    kept_enemy?(state, target_ref) and not gangster_protected?(state, target_ref) and
       attack_visible?(state, target_ref)
   end
 
-  defp target_allowed?(%MobState{guild_id: 0} = state, {:homunculus, _id} = target_ref) do
-    living_enemy?(state, target_ref)
-  end
+  defp keep_allowed?(state, target_ref), do: kept_enemy?(state, target_ref)
 
-  defp target_allowed?(%MobState{guild_id: guild_id} = state, {:homunculus, id})
-       when guild_id > 0 do
-    case UnitRegistry.get_unit(:homunculus, id) do
-      {:ok, {module, target, _pid}} ->
-        combatant = module.to_combatant(target)
+  defp guild_friendly?(%MobState{guild_id: 0}, _combatant), do: false
 
-        Unit.living?(target) and
-          Relationship.enemy?(MobState.to_combatant(state), combatant) and
-          not Relations.friendly?(state.guild_id, owner_guild_id(combatant))
+  defp guild_friendly?(state, combatant),
+    do: Relations.friendly?(state.guild_id, owner_guild_id(combatant))
 
-      {:error, :not_found} ->
-        false
-    end
-  end
-
-  defp target_allowed?(_state, _target_ref), do: false
-
-  # Whether the mob may fight `target_ref` at all: a living, non-allied unit
-  # that is not invincible.
-  defp enemy?(%MobState{} = state, {:player, target_id}) do
+  # Whether the mob may keep `target_ref` as its target: a living unit outside
+  # its guild's friends, and a player that is not invincible.
+  defp kept_enemy?(%MobState{} = state, {:player, target_id}) do
     case UnitRegistry.get_unit(:player, target_id) do
       {:ok, {_module, target, _pid}} ->
         Unit.living?(target) and
@@ -264,8 +260,43 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     end
   end
 
-  defp enemy?(state, {:homunculus, _id} = target_ref), do: target_allowed?(state, target_ref)
-  defp enemy?(_state, _target_ref), do: false
+  defp kept_enemy?(state, {:homunculus, id}) do
+    case UnitRegistry.get_unit(:homunculus, id) do
+      {:ok, {module, target, _pid}} ->
+        Unit.living?(target) and not guild_friendly?(state, module.to_combatant(target))
+
+      {:error, :not_found} ->
+        false
+    end
+  end
+
+  defp kept_enemy?(_state, _target_ref), do: false
+
+  # Whether the mob may fight `target_ref` at all: a target it may keep that,
+  # for a Homunculus, the relation also makes its enemy.
+  defp enemy?(state, {:homunculus, _id} = target_ref),
+    do: kept_enemy?(state, target_ref) and relation_enemy?(state, target_ref)
+
+  defp enemy?(state, target_ref), do: kept_enemy?(state, target_ref)
+
+  defp relation_enemy?(state, {type, id}) do
+    case UnitRegistry.get_unit(type, id) do
+      {:ok, {module, target, _pid}} ->
+        Relationship.enemy?(MobState.to_combatant(state), module.to_combatant(target))
+
+      {:error, :not_found} ->
+        false
+    end
+  end
+
+  # Attack immunity refuses only the enemy checks (search, chase change,
+  # retaliation, random pick, attack order), never the kept target's validity
+  # or a taunt's lock: a chased immune player is dropped at the next attack.
+  defp immune?(%MobState{owner_player_id: owner}, target_ref) when is_integer(owner),
+    do: CombatPermissions.immune?({:player, owner}, target_ref)
+
+  defp immune?(%MobState{instance_id: id}, target_ref),
+    do: CombatPermissions.immune?({:mob, id}, target_ref)
 
   # Whether the mob can act on an enemy it may fight: the enemy is targetable
   # and visible to it. A charm does not hide its charmer: the charmed mob may
@@ -282,17 +313,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
       class: MobState.monster_class(state),
       detector: MobState.detector?(state)
     }
-  end
-
-  defp living_enemy?(state, {type, id}) do
-    case UnitRegistry.get_unit(type, id) do
-      {:ok, {module, target, _pid}} ->
-        Unit.living?(target) and
-          Relationship.enemy?(MobState.to_combatant(state), module.to_combatant(target))
-
-      {:error, :not_found} ->
-        false
-    end
   end
 
   defp owner_guild_id(combatant) do
@@ -407,7 +427,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   defp valid_target?(state, {type, id} = target) do
     case SpatialIndex.get_unit_position(type, id) do
       {:ok, {_x, _y, map_name}} when map_name == state.map_name ->
-        enemy?(state, target) and not gangster_protected?(state, target) and
+        kept_enemy?(state, target) and not gangster_protected?(state, target) and
           (MobState.attacking?(state) or attack_visible?(state, target))
 
       _other ->
@@ -470,7 +490,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
       state
       |> units_in_range(view_range)
       |> Enum.reject(&(&1 == current))
-      |> Enum.filter(&(can_target?(state, &1) and not too_strong?(state, &1)))
+      |> Enum.filter(&search_candidate?(state, &1))
       |> Enum.reduce({current, current_distance}, fn candidate, {best, best_distance} ->
         distance = target_distance(state, candidate)
 
@@ -486,6 +506,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
 
     MobState.set_target(state, target)
   end
+
+  defp search_candidate?(state, candidate),
+    do:
+      can_target?(state, candidate) and not immune?(state, candidate) and
+        not too_strong?(state, candidate)
 
   # A homunculus pick is never replaced by a unit of another kind.
   defp homunculus_kept?({:homunculus, _id}, {type, _candidate}), do: type != :homunculus
@@ -535,6 +560,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     |> units_in_range(range)
     |> Enum.filter(fn candidate ->
       candidate != state.target_ref and can_target?(state, candidate) and
+        not immune?(state, candidate) and
         target_in_attack_range?(state, candidate)
     end)
     |> List.last()
@@ -671,7 +697,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
       candidates =
         state
         |> units_in_range(range)
-        |> Enum.filter(&(enemy?(state, &1) and visible?(state, &1)))
+        |> Enum.filter(&(enemy?(state, &1) and not immune?(state, &1) and visible?(state, &1)))
         |> Enum.take(30)
 
       pick_attack_target(state, candidates)
@@ -740,7 +766,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   end
 
   defp attack_target_valid?(state, target) do
-    enemy?(state, target) and attack_visible?(state, target)
+    enemy?(state, target) and not immune?(state, target) and attack_visible?(state, target)
   end
 
   defp charmed_by?(state, {:player, target_id}),
@@ -946,7 +972,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     state = if provoke?, do: %{state | provoke_flag: target_ref}, else: state
 
     if (is_nil(state.target_ref) or can_change_target?(state, target_ref)) and
-         can_target?(state, target_ref),
+         can_keep?(state, target_ref),
        do: state |> MobState.set_target(target_ref) |> settle_provoke(target_ref),
        else: state
   end
