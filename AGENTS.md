@@ -1,13 +1,7 @@
 # AGENTS.md
 
-This file provides guidelines for agentic coding agents operating in this repository.
-
-## The Project
-
-Aesir is a Ragnarok Online emulator written in Elixir. The objective is a stable, professional,
-well-implemented server that follows good Elixir practices and is correct with respect to the
-Ragnarok Online mechanics, renewal and pre-renewal alike. The server talks to a custom Rust
-client over QUIC using a Protobuf wire protocol (it is not the legacy kRO TCP/packet protocol).
+Aesir is a Ragnarok Online emulator written in Elixir. The server talks to a custom Rust client
+over QUIC using a Protobuf wire protocol (it is not the legacy kRO TCP/packet protocol).
 
 ## Mechanics Parity: rAthena Is the Reference
 
@@ -36,169 +30,17 @@ user, and never assume a path. Docs and skills write it as `<rathena>`.
 - **Pre-existing divergences you touch are fixed too** (boy scout rule). Engine-wide ones are
   raised with the user to scope.
 
-The working procedure (per-skill parity checklist, review lens, audit limits) is in the
-**aesir-workflow** skill; the mode-research method is in **aesir-game-modes**; how tests assert
-parity is in **aesir-testing**.
+## Architecture Rules
 
-## Project Structure
-
-An Elixir umbrella (`apps/`) with four OTP applications:
-
-1. **commons** - Shared functionality used by every server
-   - Network layer (QUIC transport + Protobuf protocol)
-   - Authentication (`Aesir.Commons.Auth`, bcrypt)
-   - Database models and `Aesir.Repo` (Ecto/Postgres)
-   - Distributed session management (`SessionManager`, via Horde)
-   - Inter-server communication (`inter_server/`, via Phoenix.PubSub)
-   - Cluster setup (`cluster/`, via libcluster)
-
-2. **account_server** - Authentication and login
-   - Login request handling, account validation
-   - Char-server list / selection, client version (`packetver`) checking
-   - Hands the authenticated session to the char server
-
-3. **char_server** - Character lifecycle
-   - Character creation, listing, selection, deletion, slot management
-   - Character data management
-   - Hands off to a zone server on character select
-
-4. **zone_server** - In-game world (by far the largest app)
-   - Maps (walkability cache, per-map coordinators, pathfinding)
-   - Units/entities (players, mobs, NPCs) and their state
-   - MMO mechanics (combat, skills, status effects, jobs, items, leveling)
-   - NPC scripting engine and dialog DSL
-   - GM commands
-   - Game content and the rAthena data-import pipeline
-
-### Key Architectural Components
-
-- **Umbrella Structure**: Each server is a separate OTP application within an umbrella project.
-- **Distributed System**: libcluster for node discovery, Phoenix.PubSub for inter-server messaging.
-- **Persistent Storage**: Ecto with Postgres (accounts, characters, inventory).
-- **In-Memory / Cluster State**: Horde (distributed Registry) for sessions; ETS and `:persistent_term`
-  for hot zone-server state (unit registry, map cache, status storage, NPC index, etc.).
-- **Network Layer**: QUIC (`erlang_quic` via the `:quic` dep) with a Protobuf protocol (`:protox`).
-
-## Network & Protocol
-
-The wire protocol is a single Protobuf schema, not hand-rolled binary packets.
-`apps/commons/proto/aesir.proto` is the single source of truth; `Aesir.Commons.Network.Proto`
-generates the `Aesir.Net.*` structs from it, every frame carries exactly one `Aesir.Net.Envelope`,
-and transport is QUIC (`QuicListener`/`QuicConnection`, framing in `QuinnetCodec`).
-
-To add or change a message, load the **aesir-protocol** skill (Envelope numbering, routing
-annotations, `mix aesir.gen.proto_routing`, `MessageRouter`, and when not to add a message).
-
-## Session Management
-
-The session system manages player connections and state across servers:
-
-1. **Session Creation**: Started in the account server during login.
-2. **Session Validation**: Used by char/zone servers to verify authentication.
-3. **Distributed Storage**: Sessions are carried as Horde.Registry values (cluster-wide access);
-   they are not persisted.
-4. **Server Tracking**: Monitors which players are on which servers.
-5. **Heartbeat System**: Detects disconnected nodes and cleans up orphaned sessions.
-
-### Key Session Functions (`Aesir.Commons.SessionManager`)
-
-- `create_session/2` - Creates a new session after successful login.
-- `validate_session/3` - Validates session credentials when changing servers.
-- `set_user_online/4` - Marks a user as online on a specific server (last two args optional).
-- `end_session/1` - Cleans up session data when a user logs out.
-- `register_server/6`, `update_server_heartbeat/2`, `get_servers/1` - Server registry/heartbeat.
-
-Always verify the exact signature in the source before use; do not assume.
-
-## Database Models
-
-Ecto schemas live in `apps/commons/lib/aesir/commons/models/` (`Aesir.Commons.Models.*`). The core
-ones are `Account`, `Character` and `InventoryItem`; the rest cover storage and cart items,
-party/guild/castle data, quests, homunculi, pets, persisted statuses and cooldowns, and script
-variables. List the directory rather than assuming a schema exists.
-
-Most zone-server runtime state (live unit state, status effects, map cells, NPC placements) is held
-in memory (ETS / `:persistent_term`) and only the durable bits are persisted back via
-`CharacterPersistence` and the inventory persistence layer.
-
-## Zone Server Subsystems
-
-The zone server (`apps/zone_server/lib/aesir/zone_server/`) is where most work happens.
-`MechanicsSupervisor` loads the runtime catalogs in order (map cache, items, NPC registry and
-verifiers, warps, shops, mob skills, castles, ...) and then starts the runtime supervisors.
-
-- **`unit/`** - Polymorphic entity system. The `Unit` behaviour abstracts players/mobs/NPCs;
-  `UnitRegistry` (ETS) keys live units by `{unit_type, unit_id}`; `SpatialIndex` does proximity
-  queries; `Broadcast`/`SnapshotBuilder` push deltas to nearby players.
-  - **`unit/player/`** - `PlayerSession` (GenServer) is the **single writer** for a player; all
-    mutations route through it via cast/call handlers (movement, combat, skills, inventory, status,
-    health, experience, stats, warp, script effects). `PlayerState` is an immutable snapshot.
-  - **`unit/mob/`** - `MobSession` (GenServer, 1 s lazy AI tick) per mob instance; the map's
-    `Coordinator` drives the hard think per nearby player every 100 ms; `AIStateMachine` is the pure
-    hard-think body over the mob's skill state (idle/walk/berserk/angry/rush/follow).
-- **`mmo/`** - Game mechanics. `combat/` (melee + magic damage, hit/crit, element/race/size mods),
-  `skill/` + `skills/` (skill behaviour, catalog, cast/cooldown interpreter, ground units, and the
-  individual skill modules), `status_effect/` (definition behaviour, interpreter, registry, ETS
-  storage, tick manager, display metadata, and the individual effect modules), `job_management/`,
-  `item_management/` (includes `ScriptCompiler` that compiles item scripts), `mob_management/`,
-  `mob_skill/`, `homunculus/`, `pet_management/`, `quest_management/`, `woe/` (castles, guardians,
-  economy, scheduler), plus `Leveling`, `StatPoint`, `SkillTree`, and generated `constants/`
-  (`Efst`, `Opt1/2/3`, `Option`, `EffectId`, ...).
-- **`map/`** - `MapCache` (ETS walkability from `priv/maps.mcache`), `GatLoader`/`CacheLoader`
-  (build the cache from `.gat`), `Coordinator` (per-map game loop: spatial index, spawns, snapshot
-  broadcast), `MapManager` (lifecycle). `Pathfinding` (A*) and `Geometry` live at the app root.
-- **`navigation/`** - Cross-map route search over the cached portal graph (`Router`, `PortalGraph`).
-- **`party/` + `guild/`** - Party and guild managers, membership, EXP share, guild storage.
-- **`npc/` + `script/`** - The NPC system and scripting engine (see below).
-- **`gm/`** - `Dispatcher` parses a `GmCommand` line, gates on GM level, runs `Command` modules
-  (e.g. `@item`, `@warp`) and replies with a `ChatNotice`.
-- **`content/`** - Concrete game content, e.g. bespoke NPC modules under `content/npc/<map>/`.
-
-## NPC System & Scripting DSL
-
-NPCs are declarative Elixir modules under `content/npc/<map>/` with no compile-time coupling to
-the engine: `Npc` (`use` macro with a `spawn:` placement list and an `on_talk/1` callback),
-`Npc.Registry` (boot-time `:persistent_term` index composed with the `GameMode` overlay),
-`Npc.Verifier`, `Npc.Warps` (from `priv/db/<mode>/warps/*.yml`), and `Script.Dsl` / `Script.Ctx` /
-`Script.Interaction` for dialog, effect, and read ops.
-
-Load the **aesir-npc** skill before writing or porting any NPC, warp, or script buildin.
-
-## Data & Content Pipeline
-
-Game data is imported from rAthena into YAML/cache files under each app's `priv/`, then loaded at
-boot. The mix tasks in `apps/zone_server/lib/mix/tasks/` are idempotent, deterministic importers,
-one per domain (`aesir.import.items`, `.mobs`, `.mob_skills`, `.spawns`, `.warps`, `.jobs`,
-`.skill_tree`, `.quests`, `.shops`, `.refine`, `.random_options`, ...; list the directory for the
-rest). Run them from the repository root:
-
-- Database importers take `mix aesir.import.<domain> <rathena_root> [--mode re|pre-re]` and write
-  `priv/db/<mode>/`. `--mode` defaults to `re`; they do **not** read `AESIR_DB_MODE`. Always pass
-  the rAthena root explicitly (see "Mechanics Parity"); the built-in default `../rathena` does
-  not resolve.
-- `mix aesir.gen.constants <rathena_root>` generates `mmo/constants/*.ex` from rAthena headers.
-- `mix aesir.import.npcs <rathena_root> [--only <glob>] [--force]` transpiles the enabled shared,
-  renewal, and pre-renewal NPC graphs into one scoped module corpus.
-- `mix aesir.import.mapcache [<gat_dir>] [<out>]` builds `priv/maps.mcache` from `.gat` files.
-
-At runtime, zone DBs use `:commons, :game_mode`: `AESIR_DB_MODE=renewal` selects `re/` and
-`AESIR_DB_MODE=pre_renewal` the shipped `pre-re/` corpus. With the variable unset,
-`config/config.exs` boots pre-renewal, so set it explicitly whenever the mode matters. Its pinned source,
-complete regeneration sequence, and intentional exclusions are documented in
-`apps/zone_server/priv/db/pre-re/README.md`. Local `priv/db/import/` YAML is gitignored and loads
-after shipped data: keyed rows override, maps merge, and spawns append-only per map (base spawns
-kept, import spawns added); warps and shops append. Restart after edits, or call the relevant
-catalog's `reload/0`.
-
-NPC import has its own rules (all-scope runs, `--only` semantics, manifest ownership,
-`_conflicts/` and stale-output handling, helper resolution). Read the transpiler section of the
-**aesir-npc** skill before running `mix aesir.import.npcs`.
+- **Single writer, no cross-session transactions**: a player or mob is mutated only through its
+  own session (`PlayerSession`, `MobSession`); never build offer/claim or two-phase-commit
+  protocols between sessions. `StatusStorage` is the deliberate exception.
+- Always validate sessions before processing user requests.
+- Always pass the rAthena root explicitly to importers; the built-in default `../rathena` does
+  not resolve. Read the transpiler section of the **aesir-npc** skill before running
+  `mix aesir.import.npcs`.
 
 ## Testing
-
-Load the **aesir-testing** skill before writing, changing, running, or auditing any test. It owns
-what to test, the gates, the run commands and how to read them, factories, async rules, Mimic
-modes, integration isolation, and the flake checklist. These rules always apply:
 
 - **Test logic, not data or wiring.** Unit test formulas and mechanics, parsers and compilers,
   handlers with real branching, catalog invariants (one test over the whole catalog), and
@@ -213,92 +55,32 @@ modes, integration isolation, and the flake checklist. These rules always apply:
   `Db.Layout`), shared formulas and combat orchestration, test support, or data layout.
 - **Integrations are expensive** (about 10 minutes per mode): targeted files first, one mode at a
   time, the full suite at most once per change, and never a full re-run to check a fix.
-- **Factories, not builders.** Rows come from `Aesir.Factory` (`insert(:character)`), runtime
-  structs from `Aesir.ZoneServer.Factory` (`build(:guild_state)`). No per-file fixture functions.
-- **Async by default.** `async: true` unless a sync reason listed in the skill applies; every file
-  that stubs claims its Mimic mode with `setup :set_mimic_from_context`.
 - **Never loosen production types for tests.** A spec or function head that takes a struct names
   the struct; do not widen it to `map()`/`%{}` so a test can pass a partial value. Build the real
   struct (extend the factory).
 - **Never edit an existing test to make it pass** without asking the user.
 
-## Build, Lint, and Test
-
-- **Run all apps**: `mix aesir.all`
-- **Run account server**: `mix aesir.account`
-- **Run char server**: `mix aesir.char`
-- **Run zone server**: `mix aesir.zone`
-- **Format code**: `mix format`
-- **Lint code**: `mix credo --strict`
-- **Run Renewal unit tests and doctests (umbrella root)**: `mix test.re`
-- **Run Renewal integrations (umbrella root)**: `mix test.integration.re`
-- **Run pre-renewal unit tests and doctests (umbrella root)**: `mix test.pre_re`
-- **Run pre-renewal integrations (umbrella root)**: `mix test.integration.pre_re`
-- **Run a single test file**: `mix test path/to/test_file.exs`
-- **Run a single test**: `mix test path/to/test_file.exs:line_number`
-- Dialyzer is run via `mix dialyzer` in each app; the umbrella root does not have a Dialyzer PLT.
-
-Test commands run per mode; how they select the mode, run integrations, and how to read the
-umbrella output are in the **aesir-testing** skill.
-
-## Tool Preferences
-
-- For Elixir/Hex library documentation, prefer the docs MCP tooling over guessing from memory.
-
-## Delegation
-
-- Use `Explore` or `scout` for read-only lookups, and pass `model: "haiku"` for mechanical search
-  or extraction work.
-- Reserve `engineer`/`senior_engineer` and the default model for work that writes, edits, or needs
-  judgment. Only the coordinating agent runs Mix commands, serially; never concurrent builds or
-  suites against the shared `aesir_test` database.
-
 ## Code Style
 
-- **Formatting**: Adhere to `.formatter.exs`. Run `mix format` before committing.
-- **Linting**: Follow `.credo.exs`. Run `mix credo --strict`.
-- **Naming**: `snake_case` for variables/functions, `CamelCase` for modules.
-- **Error Handling**: Use `with` for complex paths and pattern-match on returns. Avoid exceptions for
-  control flow; return `{:ok, result}` / `{:error, reason}`.
-- **Typespecs**: Add `@spec` to all public functions, except `@impl` callbacks: the behaviour's
-  `@callback` already types them. Restate a spec on a callback only when it narrows it
+- **Error Handling**: Avoid exceptions for control flow; return `{:ok, result}` / `{:error, reason}`.
+- **Typespecs**: Restate a spec on an `@impl` callback only when it narrows it
   (`:: no_return()`, one caster struct instead of the union).
 - **Keep carried types shallow**: Dialyzer expands a type in full at every mention, so anything
   reachable from `PlayerState`, `SessionState` or `Script.Ctx` is paid for in thousands of specs,
   and a recursive type there also defeats Dialyzer's size cap. A struct that only carries a value
   for another module, without reading it, uses that module's shallow type
   (`EquipScript.compiled()`, `Ctx.inline_session()`), never a recursive one.
-- **Docs**: Add `@moduledoc`/`@doc` to public modules/functions and `@typedoc` to public types.
-- **Prefer `with` over nested `case`**.
 - **No superfluous comments**: Prefer module/function docs; comment inline only when genuinely needed.
-- **Structs**: define structs with `TypedStruct` (`use TypedStruct` + `typedstruct do field ... end`),
-  marking required fields `enforce: true`, so the struct, `@enforce_keys` and `@type t()` come
-  from one declaration. Prefer it over plain `defstruct` with a hand-written `@type t()`.
-- **Aliases**: Always `alias` modules at the top of the file instead of using fully-qualified names.
-- **Numbers**: Numbers larger than 9999 must use underscores, e.g. `10_000`.
 - **Tell, don't ask**: Avoid `get`/`put` patterns; prefer passing state through function calls.
 - **Reduce coupling**: Prefer `Phoenix.PubSub` to decouple subsystems when possible; broadcast events
   rather than calling another subsystem's modules directly, so producers and consumers stay independent.
 - **Keep compile times low**: Avoid baking large/derived data into compile-time module attributes or
   generated functions: they recompile every dependent module on change. Prefer loading data at runtime
-  and caching it in `:persistent_term` (with a `reload/0`), as in
-  `Aesir.ZoneServer.Mmo.ItemManagement.Items` and `MobManagement.Mobs`.
+  and caching it in `:persistent_term` (with a `reload/0`).
 
-## Development Guidelines
+## Tools and Delegation
 
-1. **Verify Everything**: Check function signatures, return values, and schema field names. Never
-   assume a function or field exists.
-2. **Protocol Changes**: New wire messages go through `apps/commons/proto/aesir.proto` and the
-   generated `Aesir.Net.*` structs; do not hand-roll binary packets.
-3. **Session Management**: Always validate sessions before processing user requests.
-4. **Error Handling**: Use the `{:ok, result}` / `{:error, reason}` pattern instead of raising.
-5. **Testing**: Follow "Testing" above. Cover the logic you add, including its error paths;
-   do not add tests for data, wiring, or declarative modules.
-6. **Documentation**: Document modules and functions; for protocol messages document field meaning.
-7. **Mechanics**: renewal and pre-renewal are both first-class and must match rAthena exactly;
-   see "Mechanics Parity" above.
-8. **Never assume a function signature or return value**: Always check the definition.
-9. **Single writer, no cross-session transactions**: a player or mob is mutated only through its
-   own session; never build offer/claim or two-phase-commit protocols between sessions.
-   `StatusStorage` is the deliberate exception. The full rule and the exactly-once pattern
-   (`StatusStorage.take_status/3`) are in the **aesir-units** skill.
+- For Elixir/Hex library documentation, prefer the docs MCP tooling over guessing from memory.
+- Use `Explore` or `scout` for read-only lookups, and pass `model: "haiku"` for mechanical search
+  or extraction work. Never run concurrent builds or suites in the same checkout; each jj
+  workspace has its own test database.
