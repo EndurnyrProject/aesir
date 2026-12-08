@@ -7,21 +7,6 @@ defmodule Aesir.Credo.Check.NoDefstruct do
   use Credo.Check,
     base_priority: :high,
     category: :readability,
-    param_defaults: [
-      # Existing violators. This list only shrinks.
-      files: %{
-        excluded: [
-          "apps/commons/lib/aesir/commons/cluster/entry.ex",
-          "apps/commons/lib/aesir/commons/inter_server/schemas/online_user.ex",
-          "apps/commons/lib/aesir/commons/inter_server/schemas/server_status.ex",
-          "apps/commons/lib/aesir/commons/inter_server/schemas/session.ex",
-          "apps/commons/lib/aesir/commons/network/quic_connection.ex",
-          "apps/zone_server/lib/aesir/zone_server/mmo/skill_tree/entry.ex",
-          "apps/zone_server/lib/aesir/zone_server/mmo/skills/monk/combo.ex",
-          "apps/zone_server/lib/aesir/zone_server/mmo/waiting_room.ex"
-        ]
-      }
-    ],
     explanations: [check: "Declare structs with `use TypedStruct` + `typedstruct do ... end`."]
 
   alias Credo.IssueMeta

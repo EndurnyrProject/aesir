@@ -40,6 +40,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.Combo do
   ends sooner.
   """
 
+  use TypedStruct
+
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
   alias Aesir.ZoneServer.Mmo.Skill.Learned
@@ -64,13 +66,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.Combo do
           spheres: non_neg_integer(),
           fury?: boolean()
         }
-  defstruct stage: :idle, deadline: nil, generation: 0
 
-  @type t() :: %__MODULE__{
-          stage: stage(),
-          deadline: integer() | nil,
-          generation: non_neg_integer()
-        }
+  typedstruct do
+    field :stage, stage(), default: :idle
+    field :deadline, integer()
+    field :generation, non_neg_integer(), default: 0
+  end
 
   @doc """
   The target a combo skill's use is aimed at, given the target the player

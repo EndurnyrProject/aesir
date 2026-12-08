@@ -23,21 +23,22 @@ defmodule Aesir.ZoneServer.Mmo.WaitingRoom do
   pure, testable data layer.
   """
 
+  use TypedStruct
+
   import Aesir.ZoneServer.EtsTable, only: [table_for: 1]
 
   alias Aesir.ZoneServer.Config
 
   defmodule Member do
     @moduledoc "A player currently in a waiting room."
-    @enforce_keys [:char_id, :account_id, :name]
-    defstruct [:char_id, :account_id, :name]
+    use TypedStruct
 
     @typedoc "A waiting-room member."
-    @type t() :: %__MODULE__{
-            char_id: integer(),
-            account_id: integer(),
-            name: String.t()
-          }
+    typedstruct enforce: true do
+      field :char_id, integer()
+      field :account_id, integer()
+      field :name, String.t()
+    end
   end
 
   @player_room_id_base 0x5800_0000
@@ -61,39 +62,23 @@ defmodule Aesir.ZoneServer.Mmo.WaitingRoom do
           | :no_zeny
           | :kicked
 
-  @enforce_keys [:room_id, :owner, :title, :limit]
-  defstruct room_id: nil,
-            owner: nil,
-            title: "",
-            limit: 0,
-            trigger: 0,
-            event_ref: "",
-            zeny: 0,
-            min_lvl: 1,
-            max_lvl: 99,
-            pass: "",
-            public?: true,
-            enabled?: true,
-            members: [],
-            kick_list: MapSet.new()
-
   @typedoc "A chat room owned by an NPC or a player."
-  @type t() :: %__MODULE__{
-          room_id: room_id(),
-          owner: owner(),
-          title: String.t(),
-          limit: pos_integer(),
-          trigger: non_neg_integer(),
-          event_ref: String.t(),
-          zeny: non_neg_integer(),
-          min_lvl: non_neg_integer(),
-          max_lvl: non_neg_integer(),
-          pass: String.t(),
-          public?: boolean(),
-          enabled?: boolean(),
-          members: [Member.t()],
-          kick_list: MapSet.t(integer())
-        }
+  typedstruct do
+    field :room_id, room_id(), enforce: true
+    field :owner, owner(), enforce: true
+    field :title, String.t(), enforce: true, default: ""
+    field :limit, pos_integer(), enforce: true, default: 0
+    field :trigger, non_neg_integer(), default: 0
+    field :event_ref, String.t(), default: ""
+    field :zeny, non_neg_integer(), default: 0
+    field :min_lvl, non_neg_integer(), default: 1
+    field :max_lvl, non_neg_integer(), default: 99
+    field :pass, String.t(), default: ""
+    field :public?, boolean(), default: true
+    field :enabled?, boolean(), default: true
+    field :members, [Member.t()], default: []
+    field :kick_list, MapSet.t(integer()), default: MapSet.new()
+  end
 
   @doc """
   Creates a room for `npc_gid`, failing when it already has one.

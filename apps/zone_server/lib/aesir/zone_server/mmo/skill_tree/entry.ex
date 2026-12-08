@@ -13,20 +13,14 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree.Entry do
   this resolved schema.
   """
 
-  @enforce_keys [:skill_id, :owner_job_id, :max_level]
-  defstruct skill_id: nil,
-            owner_job_id: nil,
-            max_level: nil,
-            base_level: 0,
-            job_level: 0,
-            requires: []
+  use TypedStruct
 
-  @type t() :: %__MODULE__{
-          skill_id: non_neg_integer(),
-          owner_job_id: non_neg_integer(),
-          max_level: pos_integer(),
-          base_level: non_neg_integer(),
-          job_level: non_neg_integer(),
-          requires: [{non_neg_integer(), pos_integer()}]
-        }
+  typedstruct do
+    field :skill_id, non_neg_integer(), enforce: true
+    field :owner_job_id, non_neg_integer(), enforce: true
+    field :max_level, pos_integer(), enforce: true
+    field :base_level, non_neg_integer(), default: 0
+    field :job_level, non_neg_integer(), default: 0
+    field :requires, [{non_neg_integer(), pos_integer()}], default: []
+  end
 end

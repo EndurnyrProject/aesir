@@ -23,6 +23,7 @@ defmodule Aesir.Commons.Cluster.Entry do
     * `:ttl`    - optional inactivity timeout (ms); reset on update/replace
   """
   use GenServer, restart: :temporary
+  use TypedStruct
 
   alias Aesir.Commons.Cluster
 
@@ -32,15 +33,13 @@ defmodule Aesir.Commons.Cluster.Entry do
   @reassert_base_delay 500
   @reassert_jitter 500
 
-  defstruct [:key, :value, :anchor_ref, :ttl, :timer_ref]
-
-  @type t :: %__MODULE__{
-          key: term(),
-          value: term(),
-          anchor_ref: reference() | nil,
-          ttl: pos_integer() | nil,
-          timer_ref: reference() | nil
-        }
+  typedstruct do
+    field :key, term()
+    field :value, term()
+    field :anchor_ref, reference()
+    field :ttl, pos_integer()
+    field :timer_ref, reference()
+  end
 
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts)
