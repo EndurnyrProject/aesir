@@ -11,6 +11,8 @@ defmodule Mix.Tasks.Aesir.Import.Jobs do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Mix.Tasks.Aesir.Import
 
   alias Aesir.ZoneServer.Mmo.JobManagement.Importer

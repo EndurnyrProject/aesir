@@ -10,6 +10,8 @@ defmodule Mix.Tasks.Aesir.Import.StatusCalcFlags do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags
   alias Mix.Tasks.Aesir.Import
 

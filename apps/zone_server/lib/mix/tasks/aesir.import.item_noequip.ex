@@ -14,6 +14,8 @@ defmodule Mix.Tasks.Aesir.Import.ItemNoequip do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   import Bitwise
 
   alias Mix.Tasks.Aesir.Import

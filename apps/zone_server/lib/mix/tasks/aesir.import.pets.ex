@@ -16,6 +16,8 @@ defmodule Mix.Tasks.Aesir.Import.Pets do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Aesir.ZoneServer.Mmo.ItemManagement.EquipScript
   alias Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Resolver
   alias Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Transpiler

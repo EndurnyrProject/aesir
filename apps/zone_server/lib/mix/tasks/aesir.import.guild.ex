@@ -13,6 +13,8 @@ defmodule Mix.Tasks.Aesir.Import.Guild do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Mix.Tasks.Aesir.Import
 
   @skill_ids %{

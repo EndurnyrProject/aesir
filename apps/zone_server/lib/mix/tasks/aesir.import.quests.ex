@@ -18,6 +18,8 @@ defmodule Mix.Tasks.Aesir.Import.Quests do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Mix.Tasks.Aesir.Import
 
   alias Aesir.ZoneServer.Mmo.QuestManagement.Importer

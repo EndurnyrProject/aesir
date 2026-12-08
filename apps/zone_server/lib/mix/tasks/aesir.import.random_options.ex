@@ -29,6 +29,8 @@ defmodule Mix.Tasks.Aesir.Import.RandomOptions do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Aesir.ZoneServer.Mmo.ItemManagement.EquipScript
   alias Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Transpiler
   alias Mix.Tasks.Aesir.Import

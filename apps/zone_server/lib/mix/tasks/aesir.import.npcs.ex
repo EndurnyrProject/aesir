@@ -26,6 +26,8 @@ defmodule Mix.Tasks.Aesir.Import.Npcs do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Mix.Tasks.Aesir.Import
 
   alias Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Resolver

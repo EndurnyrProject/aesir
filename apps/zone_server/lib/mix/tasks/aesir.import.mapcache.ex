@@ -17,6 +17,8 @@ defmodule Mix.Tasks.Aesir.Import.Mapcache do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Aesir.ZoneServer.Map.Loader
 
   @gat_dir Path.join(~w(apps zone_server priv maps))

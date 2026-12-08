@@ -15,6 +15,8 @@ defmodule Mix.Tasks.Aesir.Import.Statpoint do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Mix.Tasks.Aesir.Import
 
   @impl Mix.Task

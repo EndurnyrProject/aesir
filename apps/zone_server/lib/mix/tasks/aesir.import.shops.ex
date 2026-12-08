@@ -36,6 +36,8 @@ defmodule Mix.Tasks.Aesir.Import.Shops do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Mix.Tasks.Aesir.Import
 
   alias Aesir.ZoneServer.Db.Layout

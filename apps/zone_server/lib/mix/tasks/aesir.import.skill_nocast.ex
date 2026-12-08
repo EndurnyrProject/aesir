@@ -12,6 +12,8 @@ defmodule Mix.Tasks.Aesir.Import.SkillNocast do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   import Bitwise
 
   alias Mix.Tasks.Aesir.Import

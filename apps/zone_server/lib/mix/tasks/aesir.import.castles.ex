@@ -23,6 +23,8 @@ defmodule Mix.Tasks.Aesir.Import.Castles do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Mix.Tasks.Aesir.Import
 
   @emperium_rooms %{

@@ -27,6 +27,8 @@ defmodule Mix.Tasks.Aesir.Import.MapFlags do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   import Bitwise
 
   alias Aesir.ZoneServer.Map.CacheLoader

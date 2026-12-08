@@ -17,6 +17,8 @@ defmodule Mix.Tasks.Aesir.Import.Arrows do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Mix.Tasks.Aesir.Import
 
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition

@@ -10,6 +10,8 @@ defmodule Mix.Tasks.Aesir.Import.Produce do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Mix.Tasks.Aesir.Import
 
   @doc "Imports production data from the optional source root."

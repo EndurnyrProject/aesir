@@ -9,6 +9,8 @@ defmodule Mix.Tasks.Aesir.Import.Homunculi do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Mix.Tasks.Aesir.Import
 
   alias Aesir.ZoneServer.Mmo.Homunculus.Catalog

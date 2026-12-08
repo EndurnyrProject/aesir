@@ -4,6 +4,70 @@
 # If you find anything wrong or unclear in this file, please report an
 # issue on GitHub: https://github.com/rrrene/credo/issues
 #
+# Existing violators of the module doc and spec rules. These lists only shrink.
+moduledoc_baseline = [
+  "apps/char_server/lib/aesir/char_server/config/network.ex",
+  "apps/char_server/lib/aesir/char_server/config/server_info.ex",
+  "apps/zone_server/lib/aesir/zone_server/config/network.ex",
+  "apps/zone_server/lib/aesir/zone_server/config/server_info.ex",
+  "apps/zone_server/lib/aesir/zone_server/ets_table.ex",
+  "apps/zone_server/lib/aesir/zone_server/map/coordinator.ex",
+  "apps/zone_server/lib/aesir/zone_server/mechanics_supervisor.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/status_effect/effects/decoration_of_music.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/status_effect/effects/fstone.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/status_effect/effects/gangster_paradise.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/status_effect/effects/hat_effect.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/status_effect/effects/ljosalfar.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/status_effect/effects/maple_falls.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/status_effect/effects/mermaid_longing.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/status_effect/effects/moon_star.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/status_effect/effects/strange_lights.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/status_effect/effects/summer.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/status_effect/effects/super_star.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/status_effect/effects/time_accessory.ex"
+]
+
+specs_baseline = [
+  "apps/char_server/lib/aesir/char_server/auth.ex",
+  "apps/char_server/lib/aesir/char_server/character_session.ex",
+  "apps/char_server/lib/aesir/char_server/characters.ex",
+  "apps/char_server/lib/aesir/char_server/config/server_info.ex",
+  "apps/commons/lib/aesir/commons/application.ex",
+  "apps/commons/lib/aesir/commons/auth.ex",
+  "apps/commons/lib/aesir/commons/banner.ex",
+  "apps/commons/lib/aesir/commons/cluster/supervisor.ex",
+  "apps/commons/lib/aesir/commons/inter_server/pubsub.ex",
+  "apps/commons/lib/aesir/commons/models/account.ex",
+  "apps/commons/lib/aesir/commons/models/character.ex",
+  "apps/commons/lib/aesir/commons/status_params.ex",
+  "apps/commons/lib/aesir/commons/utils.ex",
+  "apps/zone_server/lib/aesir/zone_server/character_loader.ex",
+  "apps/zone_server/lib/aesir/zone_server/config/server_info.ex",
+  "apps/zone_server/lib/aesir/zone_server/ets_table.ex",
+  "apps/zone_server/lib/aesir/zone_server/geometry.ex",
+  "apps/zone_server/lib/aesir/zone_server/gm/dispatcher.ex",
+  "apps/zone_server/lib/aesir/zone_server/mechanics_supervisor.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/skills/alchemist/am_callhomun.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/skills/alchemist/am_rest.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/skills/alchemist/am_resurrecthomun.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/skills/knight/kn_chargeatk.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/skills/mage/mg_safetywall.ex",
+  "apps/zone_server/lib/aesir/zone_server/mmo/skills/wizard/wz_meteor.ex",
+  "apps/zone_server/lib/aesir/zone_server/script/dsl/player_effects.ex",
+  "apps/zone_server/lib/aesir/zone_server/unit/look_type.ex",
+  "apps/zone_server/lib/aesir/zone_server/unit/mob/mob_supervisor.ex",
+  "apps/zone_server/lib/aesir/zone_server/unit/player/handlers/movement_handler.ex",
+  "apps/zone_server/lib/aesir/zone_server/unit/player/handlers/packet_handler.ex",
+  "apps/zone_server/lib/aesir/zone_server/unit/player/handlers/sit_handler.ex",
+  "apps/zone_server/lib/aesir/zone_server/unit/player/handlers/stats_manager.ex",
+  "apps/zone_server/lib/aesir/zone_server/unit/player/handlers/status_manager.ex",
+  "apps/zone_server/lib/aesir/zone_server/unit/player/player_session.ex",
+  "apps/zone_server/lib/aesir/zone_server/unit/player/player_state.ex",
+  "apps/zone_server/lib/aesir/zone_server/unit/player/player_supervisor.ex",
+  "apps/zone_server/lib/aesir/zone_server/unit/spatial_index.ex",
+  "apps/zone_server/lib/aesir/zone_server/unit/trade/session.ex"
+]
+
 %{
   #
   # You can have as many configs as you like in the `configs:` field.
@@ -44,7 +108,7 @@
       # If you create your own checks, you must specify the source files for
       # them here, so they can be loaded by Credo before running the analysis.
       #
-      requires: [],
+      requires: ["credo/checks/"],
       #
       # If you want to enforce a style guide and need a more traditional linting
       # experience, you can change `strict` to `true` below:
@@ -102,7 +166,8 @@
           {Credo.Check.Readability.LargeNumbers, []},
           {Credo.Check.Readability.MaxLineLength, [priority: :low, max_length: 120]},
           {Credo.Check.Readability.ModuleAttributeNames, []},
-          # {Credo.Check.Readability.ModuleDoc, []},
+          {Credo.Check.Readability.ModuleDoc, [files: %{excluded: moduledoc_baseline}]},
+          {Credo.Check.Readability.Specs, [files: %{excluded: specs_baseline}]},
           {Credo.Check.Readability.ModuleNames, []},
           {Credo.Check.Readability.ParenthesesInCondition, []},
           # {Credo.Check.Readability.ParenthesesOnZeroArityDefs, []},
@@ -162,7 +227,15 @@
           {Credo.Check.Warning.UnusedRegexOperation, []},
           {Credo.Check.Warning.UnusedStringOperation, []},
           {Credo.Check.Warning.UnusedTupleOperation, []},
-          {Credo.Check.Warning.WrongTestFileExtension, []}
+          {Credo.Check.Warning.WrongTestFileExtension, []},
+
+          #
+          ## Aesir checks (credo/checks/)
+          #
+          {Aesir.Credo.Check.ImportTaskRequiresCompile, []},
+          {Aesir.Credo.Check.NoDefstruct, []},
+          {Aesir.Credo.Check.NoSelfGenServerCall, []},
+          {Aesir.Credo.Check.NoSnapshotBuilderInSessions, []}
         ],
         disabled: [
           #
@@ -187,7 +260,6 @@
           {Credo.Check.Readability.SeparateAliasRequire, []},
           {Credo.Check.Readability.SingleFunctionToBlockPipe, []},
           {Credo.Check.Readability.SinglePipe, []},
-          {Credo.Check.Readability.Specs, []},
           {Credo.Check.Readability.StrictModuleLayout, []},
           {Credo.Check.Readability.WithCustomTaggedTuple, []},
           {Credo.Check.Refactor.ABCSize, []},

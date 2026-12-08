@@ -16,6 +16,8 @@ defmodule Mix.Tasks.Aesir.Import.Refine do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Mix.Tasks.Aesir.Import
 
   @groups %{

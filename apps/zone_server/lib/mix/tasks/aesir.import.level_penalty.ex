@@ -20,6 +20,8 @@ defmodule Mix.Tasks.Aesir.Import.LevelPenalty do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Mix.Tasks.Aesir.Import
 
   @source Path.join(~w(db re level_penalty.yml))

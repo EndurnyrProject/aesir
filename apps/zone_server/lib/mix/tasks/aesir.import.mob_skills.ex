@@ -21,6 +21,8 @@ defmodule Mix.Tasks.Aesir.Import.MobSkills do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Mix.Tasks.Aesir.Import
 
   alias Aesir.ZoneServer.Mmo.MobSkill.Db

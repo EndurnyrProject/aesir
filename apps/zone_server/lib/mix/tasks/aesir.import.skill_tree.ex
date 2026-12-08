@@ -22,6 +22,8 @@ defmodule Mix.Tasks.Aesir.Import.SkillTree do
   """
   use Mix.Task
 
+  @requirements ["compile"]
+
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Mix.Tasks.Aesir.Import
 

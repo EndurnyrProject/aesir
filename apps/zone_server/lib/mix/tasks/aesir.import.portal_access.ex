@@ -10,6 +10,8 @@ defmodule Mix.Tasks.Aesir.Import.PortalAccess do
   @shortdoc "Imports mode-scoped Warp Portal access data"
   use Mix.Task
 
+  @requirements ["compile"]
+
   import Bitwise
 
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
