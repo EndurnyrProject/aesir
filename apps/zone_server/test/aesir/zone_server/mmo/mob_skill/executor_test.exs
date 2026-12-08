@@ -720,8 +720,9 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
       gid = 1_500_010
       caster = mob(%{target_ref: {:homunculus, gid}})
 
-      stub(UnitRegistry, :get_unit, fn :homunculus, ^gid ->
-        {:ok, {HomunculusState, homunculus_state(gid, 100), self()}}
+      stub(UnitRegistry, :get_unit, fn
+        :homunculus, ^gid -> {:ok, {HomunculusState, homunculus_state(gid, 100), self()}}
+        :mob, 5001 -> {:error, :not_found}
       end)
 
       expect(Combat, :execute_magic_attack, fn ^caster, {:homunculus, ^gid}, opts ->
@@ -751,6 +752,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
 
       stub(UnitRegistry, :get_unit, fn
         :mob, 42 -> {:error, :not_found}
+        :mob, 5001 -> {:error, :not_found}
         :player, 42 -> {:ok, {PlayerState, player_state(42), self()}}
       end)
 

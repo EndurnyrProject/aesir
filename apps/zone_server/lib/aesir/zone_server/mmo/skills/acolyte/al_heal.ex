@@ -3,8 +3,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHeal do
   Heal (AL_HEAL). Restores HP on an ally, or strikes an enemy whose defence
   element is undead with a holy magic attack whose base is the strike amount,
   ignoring MDEF but taking cardfix, skill rates and the element step. Only a
-  player's Heal strikes: a demon-race target, an undead-element target friendly
-  to the caster, and every target of a non-player caster are healed normally.
+  player's Heal strikes: a demon-race target and every target of a non-player
+  caster are healed normally. A player's Heal on an undead target that is not
+  its enemy (itself, an ally, or a target its combat ban or the target's attack
+  immunity forbids) fails with the SP spent and nothing healed.
 
   The amount is `Combat.SkillHeal`'s recipe for both modes: the base from the
   caster's base level and effective INT (9999 from level 11), halved for a
@@ -88,44 +90,46 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHeal do
   @doc """
   Casts Heal on the given target.
 
-  Branches on the target: an enemy whose defence element is undead takes a
-  holy magic attack on the halved strike amount; every other target
-  (including players, allies and unresolvable targets) has the amount restored
-  as HP.
+  Branches on the target, for a player caster: an enemy whose defence element
+  is undead takes a holy magic attack on the halved strike amount, and any other
+  undead target fails the cast. Every other target (including unresolvable
+  ones, and every target of a non-player caster) has the amount restored as HP.
   """
   @spec cast(Active.caster(), :self | {:unit, integer()}, pos_integer(), struct()) ::
-          {:ok, Active.caster()} | {:error, atom()}
+          {:ok, Active.caster()}
+          | {:failed, PlayerState.t(), :invalid_target}
+          | {:error, atom()}
   def cast(caster, target, level, _definition) do
     combatant = caster.__struct__.to_combatant(caster)
     target = Active.resolve_target_id(caster, target)
-    offensive? = match?(%PlayerState{}, caster) and offensive_target?(combatant, target)
 
-    amount =
-      SkillHeal.amount(
-        SkillHeal.caster(caster),
-        heal_target_ref(target),
-        28,
-        level,
-        not offensive?
-      )
+    case undead_target(caster, target) do
+      :enemy ->
+        attack_undead(caster, target, amount(caster, target, level, false), level)
 
-    if offensive? do
-      attack_undead(caster, target, amount, level)
+      :non_enemy ->
+        {:failed, caster, :invalid_target}
+
+      :living ->
+        heal_living_target(caster, target, amount(caster, target, level, true), combatant.unit_id)
+    end
+  end
+
+  defp amount(caster, target, level, heal?),
+    do: SkillHeal.amount(SkillHeal.caster(caster), heal_target_ref(target), 28, level, heal?)
+
+  defp undead_target(%PlayerState{} = caster, target) do
+    with {:ok, target_combatant} <- Combat.resolve_combatant(target),
+         true <- RaceModifiers.undead_target?(target_combatant) do
+      if Targeting.validate_enemy_relation_allow_dead(caster, target_combatant) == :ok,
+        do: :enemy,
+        else: :non_enemy
     else
-      heal_living_target(caster, target, amount, combatant.unit_id)
+      _living_or_unresolved -> :living
     end
   end
 
-  defp offensive_target?(caster, target) do
-    case Combat.resolve_combatant(target) do
-      {:ok, target_combatant} ->
-        RaceModifiers.undead_target?(target_combatant) and
-          Targeting.enemy?(caster, target_combatant)
-
-      _unresolved ->
-        false
-    end
-  end
+  defp undead_target(_caster, _target), do: :living
 
   defp attack_undead(caster, target, damage, level) do
     case Combat.execute_magic_attack(caster, target,

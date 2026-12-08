@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Combat.Relationship
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.MobManagement.MobMode
@@ -320,13 +321,20 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
     :mo_kitranslation
   ]
 
+  defguardp castend_checked(type, name)
+            when type == :target_enemy or name in @attack_type_any or
+                   name in @party_or_guild_only_support
+
   @doc """
   Whether an attack-type skill aimed at a unit standing in Blinding Mist fails
-  at cast end: three times in four. Support, self and ground skills, and targets
-  outside the fog, never fail. `rng` is a `(100 -> 1..100)` roll.
+  at cast end: three times in four. Support, self and ground skills, Lex
+  Divina, and targets outside the fog, never fail. `rng` is a
+  `(100 -> 1..100)` roll.
   """
   @spec fogged_out?(term(), map(), (pos_integer() -> pos_integer())) :: boolean()
   def fogged_out?(target, definition, rng \\ &:rand.uniform/1)
+
+  def fogged_out?(_target, %{id: @lex_divina}, _rng), do: false
 
   def fogged_out?({:unit, target_id}, %{target_type: type, name: name}, rng)
       when type == :target_enemy or name in @attack_type_any do
@@ -454,38 +462,97 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
 
   @doc """
   Whether a skill `caster` (a typed reference) completes on `target` fails
-  because the target is an invincible player. Attack-type skills fail on one,
-  though Lex Divina still reaches a silenced one. Party-only and guild-only
-  support skills fail on one unless it is the caster. Every other support skill
-  reaches it. Checked when the skill completes, never when its cast begins.
+  because the target is an invincible player, or because of a combat ban or
+  attack immunity (`castend_banned?/3`). Attack-type skills fail on an
+  invincible player, though Lex Divina still reaches a silenced one. Party-only
+  and guild-only support skills fail on one unless it is the caster. Every other
+  support skill reaches it. Checked when the skill completes, never when its
+  cast begins.
   """
   @spec castend_refused?(Ref.t() | nil, term(), map()) :: boolean()
-  def castend_refused?(caster, {:unit, target_id}, %{target_type: type, name: name} = definition)
-      when type == :target_enemy or name in @attack_type_any or
-             name in @party_or_guild_only_support do
-    case TargetResolver.resolve(target_id) do
-      {:ok, _pid, state, :player} ->
-        Invincibility.active?(state) and
-          refused_on_invincible?(caster, definition, bare_id(target_id))
+  def castend_refused?(caster, target, definition),
+    do: castend_refusal(caster, target, definition) != nil
 
-      _not_player ->
-        false
+  @doc """
+  Whether a skill `caster` (a typed reference) completing on `target` fails
+  because of its master's combat permissions (`CombatPermissions`). An
+  attack-type skill fails when the caster's master is banned from the target's
+  master or that master is immune to its attacks, though Lex Divina still
+  reaches a silenced target. A party-only or guild-only support skill fails on
+  another unit whose master the caster's master is banned from. Checked when
+  the skill completes, never when its cast begins.
+  """
+  @spec castend_banned?(Ref.t() | nil, term(), map()) :: boolean()
+  def castend_banned?(caster, target, definition),
+    do: castend_refusal(caster, target, definition) == :invalid_target
+
+  @doc """
+  Why a skill `caster` (a typed reference) completing on `target` fails, from
+  one lookup of the target: `:invalid_target` under a combat ban or attack
+  immunity (`castend_banned?/3`), else `:target_invincible` on an invincible
+  player it may not reach (`castend_refused?/3`), else `nil`.
+  """
+  @spec castend_refusal(Ref.t() | nil, term(), map()) ::
+          :invalid_target | :target_invincible | nil
+  def castend_refusal(caster, {:unit, target_id}, %{target_type: type, name: name} = definition)
+      when castend_checked(type, name) do
+    case TargetResolver.resolve(target_id) do
+      {:ok, _pid, state, unit_type} ->
+        ref = {unit_type, bare_id(target_id)}
+
+        cond do
+          banned?(caster, ref, definition) -> :invalid_target
+          invincible_refused?(caster, ref, state, definition) -> :target_invincible
+          true -> nil
+        end
+
+      _unresolved ->
+        nil
     end
   end
 
-  def castend_refused?(_caster, _target, _definition), do: false
+  def castend_refusal(_caster, _target, _definition), do: nil
 
-  defp refused_on_invincible?(caster, %{name: name}, target_id)
+  defp invincible_refused?(caster, {:player, _id} = ref, state, definition),
+    do: Invincibility.active?(state) and refused_on_invincible?(caster, ref, definition)
+
+  defp invincible_refused?(_caster, _ref, _state, _definition), do: false
+
+  defp refused_on_invincible?(caster, ref, %{name: name})
        when name in @party_or_guild_only_support,
-       do: caster != {:player, target_id}
+       do: caster != ref
 
-  defp refused_on_invincible?(_caster, definition, target_id),
-    do: not silenced_lex_divina?(definition, target_id)
+  defp refused_on_invincible?(_caster, ref, definition),
+    do: not silenced_lex_divina?(definition, ref)
 
-  defp silenced_lex_divina?(%{id: @lex_divina}, id),
-    do: StatusStorage.has_status?(:player, id, :sc_silence)
+  defp banned?(nil, _ref, _definition), do: false
 
-  defp silenced_lex_divina?(_definition, _id), do: false
+  defp banned?(caster, caster, %{name: name}) when name in @party_or_guild_only_support,
+    do: false
+
+  defp banned?(caster, ref, %{name: name}) when name in @party_or_guild_only_support,
+    do: CombatPermissions.blocked?(caster_master(caster), ref)
+
+  defp banned?(caster, ref, definition) do
+    source = caster_master(caster)
+
+    (CombatPermissions.blocked?(source, ref) or CombatPermissions.immune?(source, ref)) and
+      not silenced_lex_divina?(definition, ref)
+  end
+
+  defp caster_master({:player, _id} = ref), do: ref
+
+  defp caster_master({type, id} = ref) do
+    case UnitRegistry.get_unit(type, id) do
+      {:ok, {_module, state, _pid}} -> relationship_combatant(state)
+      {:error, :not_found} -> ref
+    end
+  end
+
+  defp silenced_lex_divina?(%{id: @lex_divina}, {type, id}),
+    do: StatusStorage.has_status?(type, id, :sc_silence)
+
+  defp silenced_lex_divina?(_definition, _ref), do: false
 
   @doc """
   The units standing in the square of `radius` cells around `{x, y}` on

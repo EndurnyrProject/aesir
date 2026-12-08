@@ -336,8 +336,8 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
       Targeting.castend_immune?({:mob, caster_id}, {:unit, {type, id}}, definition) ->
         {:error, {:not_ok, :silent}}
 
-      Targeting.castend_refused?({:mob, caster_id}, {:unit, {type, id}}, definition) ->
-        {:error, :target_invincible}
+      reason = Targeting.castend_refusal({:mob, caster_id}, {:unit, {type, id}}, definition) ->
+        {:error, reason}
 
       Targeting.fogged_out?({:unit, {type, id}}, definition) ->
         {:error, :fogged_out}

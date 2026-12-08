@@ -143,14 +143,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
     end
   end
 
-  # Only an enemy undead may be attacked. The reference refuses the offensive
-  # conversion on every other undead target with a failure that keeps the
-  # requirement paid and spares the gemstone.
+  # Only an enemy undead may be attacked, under the map's versus rules. The
+  # reference refuses the offensive conversion on every other undead target with
+  # a failure that keeps the requirement paid and spares the gemstone.
   defp offensive?(caster, target_state) do
-    Targeting.enemy?(
+    Targeting.validate_enemy_relation_allow_dead(
       caster.__struct__.to_combatant(caster),
       target_state.__struct__.to_combatant(target_state)
-    )
+    ) == :ok
   end
 
   defp hp_percent(level), do: Enum.at([10, 30, 50, 80], level - 1)

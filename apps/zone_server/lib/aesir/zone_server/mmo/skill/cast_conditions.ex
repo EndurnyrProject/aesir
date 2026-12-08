@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.Skill.Unit.PlacementCheck
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
@@ -187,13 +188,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   # without a `Targeting.validate_enemy` call: `unit_type_of/1` only reports
   # `:skill_unit` for a cell the registry already confirmed is targetable, so
   # it is a valid enemy target by construction.
-  defp check_default_target(game_state, {:unit, target_id}, %{target_type: :target_enemy}) do
+  defp check_default_target(
+         game_state,
+         {:unit, target_id},
+         %{target_type: :target_enemy} = definition
+       ) do
     with :ok <- ensure_targetable_unit(target_id) do
       case unit_type_of(target_id) do
         :mob -> :ok
         :skill_unit -> :ok
-        :player -> validate_enemy_player(game_state, target_id)
         :not_found -> :ok
+        unit_type -> validate_enemy_unit(game_state, unit_type, target_id, definition)
       end
     end
   end
@@ -236,17 +241,27 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
     end
   end
 
-  # A target that vanishes between position resolution and the typed re-resolution
-  # rejects like a non-enemy instead of crashing.
-  defp validate_enemy_player(game_state, target_id) do
-    case TargetResolver.resolve(:player, target_id) do
-      {:ok, _pid, target_state, :player} ->
-        Targeting.validate_enemy_relation_allow_dead(game_state, target_state)
+  # A player or homunculus target that is not an enemy refuses the skill, except
+  # that Lex Divina reaches any silenced one. A target that vanishes between
+  # position resolution and the typed re-resolution rejects like a non-enemy
+  # instead of crashing.
+  defp validate_enemy_unit(game_state, unit_type, target_id, definition) do
+    id = target_unit_id(target_id)
 
-      _ ->
-        {:error, :invalid_target}
+    with {:ok, _pid, target_state, ^unit_type} <- TargetResolver.resolve(unit_type, id),
+         {:error, _reason} = refused <-
+           Targeting.validate_enemy_relation_allow_dead(game_state, target_state) do
+      if silenced_lex_divina?(definition, unit_type, id), do: :ok, else: refused
+    else
+      :ok -> :ok
+      _unresolved -> {:error, :invalid_target}
     end
   end
+
+  defp silenced_lex_divina?(%{name: :pr_lexdivina}, unit_type, id),
+    do: StatusStorage.has_status?(unit_type, id, :sc_silence)
+
+  defp silenced_lex_divina?(_definition, _unit_type, _id), do: false
 
   defp ensure_corpse_target(unit_id) do
     result =
@@ -335,9 +350,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   The cast-end refusals of the target, all before any requirement is spent: a
   non-damaging cast at the Emperium and a `no_trap_primary` skill at a trap
   fail silently; an attack-type skill at a used trap fails, and at a live one
-  unless it is `target_trap`; a skill completing on an invincible player it may not reach
-  fails; then Blinding Mist fails attack-type skills aimed at a fog holder
-  three times in four.
+  unless it is `target_trap`; a skill its caster's combat ban or the target's
+  attack immunity forbids fails; a skill completing on an invincible player it
+  may not reach fails; then Blinding Mist fails attack-type skills aimed at a
+  fog holder three times in four.
   """
   @spec check_castend_target(Active.caster(), Active.target(), Definition.t()) ::
           :ok
@@ -359,7 +375,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
         {:error, :invalid_target}
 
       Targeting.castend_refused?(caster_ref(caster), target, definition) ->
-        {:error, :target_invincible}
+        if Targeting.castend_banned?(caster_ref(caster), target, definition),
+          do: {:error, :invalid_target},
+          else: {:error, :target_invincible}
 
       Targeting.fogged_out?(target, definition) ->
         {:error, :fogged_out}

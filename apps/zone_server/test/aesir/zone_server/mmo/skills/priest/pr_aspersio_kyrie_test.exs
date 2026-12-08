@@ -1,5 +1,6 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersioKyrieTest do
   use ExUnit.Case, async: false
+  import Aesir.ZoneServer.Factory
   import Mimic
 
   alias Aesir.Commons.Models.InventoryItem
@@ -27,7 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersioKyrieTest do
 
   test "Aspersio applies its status with the selected level and duration" do
     assert {:ok, definition} = Catalog.by_id(68)
-    caster = %{character_id: 1_000}
+    caster = build(:player_state, character_id: 1_000)
 
     expect(StatusInterpreter, :apply_status, fn :player, 1_000, :sc_aspersio, params ->
       assert params[:val1] == 3
@@ -43,7 +44,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersioKyrieTest do
     caster = %{character_id: 1_000}
 
     stub(Combat, :resolve_combatant, fn 2_000 ->
-      {:ok, %{unit_type: :mob, race: :undead, element: {:undead, 1}}}
+      {:ok, build(:mob_combatant, unit_id: 2_000, race: :undead, element: {:undead, 1})}
     end)
 
     expect(Combat, :execute_magic_attack, fn ^caster, 2_000, opts ->
@@ -203,7 +204,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersioKyrieTest do
     end)
 
     stub(Combat, :resolve_combatant, fn 2_000 ->
-      {:ok, %{unit_type: :mob, race: :undead, element: {:undead, 1}}}
+      {:ok, build(:mob_combatant, unit_id: 2_000, race: :undead, element: {:undead, 1})}
     end)
 
     expect(Combat, :execute_magic_attack, fn ^paid, 2_000, opts ->
@@ -259,7 +260,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersioKyrieTest do
     :ok = StatusInterpreter.apply_status(:player, 1_000, :sc_fireweapon, duration: 30_000)
 
     assert {:ok, _caster} =
-             PrAspersio.cast(%{character_id: 1_000}, :self, 1, PrAspersio.definition())
+             PrAspersio.cast(
+               build(:player_state, character_id: 1_000),
+               :self,
+               1,
+               PrAspersio.definition()
+             )
 
     refute StatusStorage.has_status?(:player, 1_000, :sc_fireweapon)
     assert %{val1: 1} = StatusStorage.get_status(:player, 1_000, :sc_aspersio)
@@ -273,6 +279,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersioKyrieTest do
     assert updated.stats.current_state.sp == 78
     assert updated.inventory == %{}
     assert %{val1: 3} = StatusStorage.get_status(:player, 1_000, :sc_aspersio)
+  end
+
+  test "an undead caster's Aspersio on itself fails, keeping SP spent and the Holy Water spared" do
+    caster = game_state(%{68 => 1}, %{0 => catalyst(1)})
+    caster = put_in(caster.stats.modifiers.status_effects, %{element_override: {:undead, 1}})
+    reject(&StatusInterpreter.apply_status/4)
+
+    assert {:failed, failed, :invalid_target} = SkillInterpreter.cast(caster, 68, 1, :self)
+    assert failed.stats.current_state.sp == 86
+    assert failed.inventory == %{0 => catalyst(1)}
   end
 
   defp game_state(learned_skills, inventory) do

@@ -2,7 +2,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersio do
   @moduledoc """
   Aspersio (PR_ASPERSIO). Endows a player's weapon with the holy element for 1 minute
   plus 30 s per level, or strikes an undead enemy with a holy magic attack on a
-  base of 40 that ignores MDEF, the element table and element cards.
+  base of 40 that ignores MDEF, the element table and element cards. On any other
+  undead target, the caster itself included, the cast fails: its SP is spent and
+  its Holy Water is spared.
 
   Renewal and pre-renewal agree: 9-cell range, 14 to 30 SP, one Holy Water, and a
   2 s delay.
@@ -28,28 +30,35 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersio do
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
 
   # The whole target decision is the implementation's, after the requirement is
-  # paid: the reference refuses only a non-undead monster there, and it reports
-  # that with the animation rather than a cast failure. A target that cannot be
-  # resolved at all is already refused before the cost by the interpreter's own
-  # target checks.
+  # paid: the reference refuses a non-undead monster there, and it reports that
+  # with the animation rather than a cast failure; an undead target that is not
+  # an enemy fails the cast before the Holy Water is consumed. A target that
+  # cannot be resolved at all is already refused before the cost by the
+  # interpreter's own target checks.
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, PlayerState.t()} | {:error, atom()}
-  def cast(%{character_id: caster_id} = caster, :self, level, definition) do
-    apply_endow(caster, :player, caster_id, caster_id, level, definition)
+          {:ok, PlayerState.t()}
+          | {:failed, PlayerState.t(), :invalid_target, :spare_items}
+          | {:error, atom()}
+  def cast(%PlayerState{character_id: caster_id} = caster, :self, level, definition) do
+    if undead?(PlayerState.to_combatant(caster)),
+      do: {:failed, caster, :invalid_target, :spare_items},
+      else: apply_endow(caster, :player, caster_id, caster_id, level, definition)
   end
 
   def cast(%{character_id: caster_id} = caster, {:unit, target_id}, level, definition) do
-    case target_kind(target_id) do
+    case target_kind(caster, target_id) do
       :player -> apply_endow(caster, :player, caster_id, target_id, level, definition)
       :homunculus -> apply_endow(caster, :homunculus, caster_id, target_id, level, definition)
       :undead_enemy -> damage_undead(caster, target_id, level, definition)
+      :undead_non_enemy -> {:failed, caster, :invalid_target, :spare_items}
       # A non-undead monster is refused inside the implementation, which only
       # reports the animation: the cast succeeds and its item is consumed.
       :invalid -> {:ok, caster}
@@ -83,13 +92,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersio do
 
   defp undead?(target), do: RaceModifiers.undead_target?(target)
 
-  defp target_kind(target_id) do
-    case Combat.resolve_combatant(target_id) do
-      {:ok, %{unit_type: :player}} -> :player
-      {:ok, %{unit_type: :homunculus}} -> :homunculus
-      {:ok, %{unit_type: :mob} = target} -> if undead?(target), do: :undead_enemy, else: :invalid
-      {:ok, _target} -> :invalid
-      {:error, _reason} = error -> error
+  defp target_kind(caster, target_id) do
+    with {:ok, target} <- Combat.resolve_combatant(target_id) do
+      cond do
+        undead?(target) -> undead_kind(caster, target)
+        target.unit_type in [:player, :homunculus] -> target.unit_type
+        true -> :invalid
+      end
     end
+  end
+
+  defp undead_kind(caster, target) do
+    if Targeting.validate_enemy_relation_allow_dead(caster, target) == :ok,
+      do: :undead_enemy,
+      else: :undead_non_enemy
   end
 end

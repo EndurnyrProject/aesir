@@ -41,15 +41,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexdivina do
   def cast(caster, {:unit, target_id}, level, definition) do
     caster_id = Caster.for(caster).id(caster)
 
+    unit_id = unit_id(target_id)
+
     with {:ok, %{unit_type: unit_type}} <- Combat.resolve_combatant(target_id) do
-      if StatusStorage.has_status?(unit_type, target_id, :sc_silence) do
-        StatusInterpreter.remove_status(unit_type, target_id, :sc_silence)
+      if StatusStorage.has_status?(unit_type, unit_id, :sc_silence) do
+        StatusInterpreter.remove_status(unit_type, unit_id, :sc_silence)
       else
         duration = silence_duration(caster, level, definition)
 
         payload = %{
           unit_type: unit_type,
-          target_id: target_id,
+          target_id: unit_id,
           caster_id: caster_id,
           duration: duration
         }
@@ -60,6 +62,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexdivina do
       {:ok, caster}
     end
   end
+
+  defp unit_id({_type, id}), do: id
+  defp unit_id(id) when is_integer(id), do: id
 
   # A monster's Lex Divina lasts Silence's own default: Silence Attack's level 1 Duration2.
   defp silence_duration(%MobState{}, _level, _definition) do

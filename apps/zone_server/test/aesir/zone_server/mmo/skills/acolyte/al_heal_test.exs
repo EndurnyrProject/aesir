@@ -250,16 +250,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHealTest do
       assert {:ok, ^caster} = AlHeal.cast(caster, {:unit, @ally_id}, 5, definition)
     end
 
-    test "an undead-element target friendly to the caster is healed, not damaged",
+    test "an undead-element target friendly to the caster fails the cast, keeping SP spent and healing nothing",
          %{caster: caster, definition: definition} do
       stub(Combat, :resolve_combatant, fn _id ->
         {:ok,
          %{PlayerState.to_combatant(%{caster | character_id: @ally_id}) | element: {:undead, 1}}}
       end)
 
-      expect(Combat, :apply_heal, fn :player, @ally_id, 350, 1000 -> :ok end)
+      reject(&Combat.apply_heal/4)
+      reject(&Combat.execute_magic_attack/3)
 
-      assert {:ok, ^caster} = AlHeal.cast(caster, {:unit, @ally_id}, 5, definition)
+      assert {:failed, ^caster, :invalid_target} =
+               AlHeal.cast(caster, {:unit, @ally_id}, 5, definition)
     end
   end
 
