@@ -62,7 +62,6 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.Stats do
             :watk,
             :matk,
             :def,
-            :def_cut_rate,
             :mdef,
             :hit,
             :flee,

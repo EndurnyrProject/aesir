@@ -29,6 +29,22 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeysTest do
     end
   end
 
+  describe "bIgnoreDefRace and bIgnoreDefClass" do
+    test "set a per-hand flag apart from the shared rate" do
+      assert BonusKeys.flag_param_schema("bIgnoreDefRace") ==
+               {:ok, %{family: :ignore_def_race_flag, param: :race, amount: 1}}
+
+      assert BonusKeys.slot_destination({:ignore_def_race_flag, :brute}, nil) ==
+               {:ignore_def_race_flag, :brute}
+
+      assert BonusKeys.slot_destination({:ignore_def_class_flag, :boss}, :weapon) ==
+               {:left_ignore_def_class_flag, :boss}
+
+      assert BonusKeys.slot_destination({:ignore_def_race_flag, :brute}, :shield) == nil
+      assert BonusKeys.slot_destination({:ignore_def_race_flag, :brute}, :arrow) == nil
+    end
+  end
+
   describe "bNonCritAtkRate" do
     test "resolves to its own destination, excluded for ammunition scripts" do
       assert BonusKeys.destination("bNonCritAtkRate") == {:ok, :non_crit_atk_rate}

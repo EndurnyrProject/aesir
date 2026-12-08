@@ -29,7 +29,6 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas do
             | :watk
             | :matk
             | :def
-            | :def_cut_rate
             | :mdef
             | :hit
             | :flee
@@ -91,14 +90,11 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas do
   @callback derive(input()) :: result()
 
   @doc """
-  Status DEF before the VIT share: the base DEF plus the flat status DEF, less
-  Divest Shield's percent cut. The VIT share is added after it.
+  Status DEF before the VIT share: the base DEF plus the flat status DEF. The
+  percent status steps run per hit, and the VIT share is added after them.
   """
   @spec status_def(integer(), modifiers()) :: integer()
-  def status_def(base_def, modifiers) do
-    value = base_def + Map.get(modifiers, :def, 0)
-    value - div(value * Map.get(modifiers, :def_cut_rate, 0), 100)
-  end
+  def status_def(base_def, modifiers), do: base_def + Map.get(modifiers, :def, 0)
 
   @doc "The hard DEF share uses the stored signed VIT, after capping status-adjusted VIT."
   @spec def_vit_share(integer(), integer()) :: integer()

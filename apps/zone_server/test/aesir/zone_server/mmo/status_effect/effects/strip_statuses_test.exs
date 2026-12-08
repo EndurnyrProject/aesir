@@ -50,8 +50,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.StripStatusesTest do
   end
 
   test "Divest Shield, Armor and Helm cut a homunculus's DEF, VIT and INT and change no player stat" do
-    assert StripShield.modifiers(entry(:sc_stripshield, 0), %{unit_type: :homunculus}) ==
-             %{def_cut_rate: 15}
+    shield = entry(:sc_stripshield, 0)
+    assert StripShield.modifiers(shield, %{unit_type: :homunculus}) == %{}
+    assert StripShield.defense_step(:def, shield, 40, %{unit_type: :homunculus}) == 34
+    assert StripShield.defense_step(:def, shield, 40, %{unit_type: :player}) == 40
 
     assert StripArmor.modifiers(entry(:sc_striparmor, 0), %{unit_type: :homunculus}) ==
              %{vit_cut_rate: 40}

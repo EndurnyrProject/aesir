@@ -221,6 +221,14 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
     addsize: {:left_addsize, :arrow_addsize}
   }
 
+  # Per-hand DEF-ignore flags: an ordinary item's land on the right hand, a
+  # left-hand weapon's (and its cards') on the left hand; a shield's own script
+  # and the ammunition set none.
+  @hand_flag_families %{
+    ignore_def_race_flag: :left_ignore_def_race_flag,
+    ignore_def_class_flag: :left_ignore_def_class_flag
+  }
+
   @destination_scales %{perfect_dodge: 10}
 
   @param_keys %{
@@ -309,14 +317,15 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
   @bitwise_destinations MapSet.new([:no_regen])
 
   # Single-argument `bonus` keys whose lone argument is a param constant
-  # (`bonus bIgnoreDefRace,RC_Brute;`) rather than an amount. rAthena treats
-  # these as full (100%) effects for the named param, so they compile to a
-  # `{:bonus, {family, param}, amount}` with the amount baked in — the same
-  # `{family, param}` destinations their `*Rate` `bonus2` siblings sum into.
+  # (`bonus bIgnoreDefRace,RC_Brute;`) rather than an amount, compiled to a
+  # `{:bonus, {family, param}, amount}` with the amount baked in. bIgnoreMdefRace
+  # sums 100 into its `*Rate` sibling. bIgnoreDefRace and bIgnoreDefClass are
+  # per-hand flags, kept apart from the shared `*Rate` percent: a hand whose
+  # flag matches skips the target's DEF entirely.
   @flag_param_keys %{
-    "bignoredefrace" => %{family: :ignore_def_race, param: :race, amount: 100},
+    "bignoredefrace" => %{family: :ignore_def_race_flag, param: :race, amount: 1},
     "bignoremdefrace" => %{family: :ignore_mdef_race, param: :race, amount: 100},
-    "bignoredefclass" => %{family: :ignore_def_class, param: :class, amount: 100},
+    "bignoredefclass" => %{family: :ignore_def_class_flag, param: :class, amount: 1},
     "bdefratioatkclass" => %{family: :def_ratio_atk_class, param: :class, amount: 1}
   }
 
@@ -508,6 +517,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
   Weapon ATK (bAtk, `:weapon_atk`) is the reference's per-hand `SP_ATK1`: an
   ordinary item adds it to the right hand, a left-hand weapon to the left hand
   (`:left_weapon_atk`), and a shield's own script and the ammunition add none.
+  The DEF-ignore flags (bIgnoreDefRace, bIgnoreDefClass) split the same way
+  (`left_ignore_def_*_flag`).
   """
   @spec slot_destination(destination() | tuple(), lr_flag()) :: destination() | tuple() | nil
   def slot_destination(dest, nil), do: dest
@@ -520,6 +531,13 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
       {:shield, _families} -> {family, param}
       {:weapon, {left, _arrow}} -> {left, param}
       {:arrow, {_left, arrow}} -> {arrow, param}
+    end
+  end
+
+  def slot_destination({family, param}, lr_flag) when is_map_key(@hand_flag_families, family) do
+    case lr_flag do
+      :weapon -> {Map.fetch!(@hand_flag_families, family), param}
+      _shield_or_arrow -> nil
     end
   end
 

@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
+  alias Aesir.ZoneServer.Mmo.Combat.TargetedPenalty
   alias Aesir.ZoneServer.Mmo.Mechanics
   alias Aesir.ZoneServer.Mmo.Mechanics.MagicDamage
   alias Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack
@@ -344,7 +345,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
   defp folded_hard_defense(combat_stats, entries, context),
     do: Defense.calculate(:def, combat_stats.def, entries, context)
 
-  @doc "Prepares physical DEF for one hit: equipment ignore, soft defense variance, then passives."
+  @doc """
+  Prepares physical DEF for one hit: equipment ignore, the targeted penalty,
+  soft defense variance, then passives.
+  """
   @spec physical_defense(Combatant.t(), Combatant.t() | nil, atom(), atom()) ::
           {integer(), integer()}
   def physical_defense(defender, attacker, status_def_mode, def_ignore_mode) do
@@ -355,8 +359,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
         do: EquipmentBonuses.ignore_def_rate(attacker, defender),
         else: 0
 
-    soft = soft - div(soft * rate, 100)
-    soft = if defender.unit_type == :player, do: max(soft, 1), else: soft
+    {hard, soft} =
+      TargetedPenalty.defense(
+        defender,
+        {hard - div(hard * rate, 100), soft - div(soft * rate, 100)}
+      )
+
     soft = if status_def_mode == :ignore_status_def, do: 0, else: soft
 
     eska? =
@@ -365,8 +373,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
 
     vit_def = Mechanics.defense().vit_def(soft, defender.unit_type, eska?, &:rand.uniform/1)
 
-    {hard - div(hard * rate, 100),
-     vit_def + RaceModifiers.divine_protection_def(defender, attacker)}
+    {hard, vit_def + RaceModifiers.divine_protection_def(defender, attacker)}
   end
 
   defp calculate_soft_defense(%{unit_type: :player} = defender) do

@@ -429,6 +429,61 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipmentBonusesTest do
 
       assert EquipmentBonuses.ignore_def_rate(attacker, defender) == 0
     end
+
+    test "the per-hand flags add nothing to the shared rate" do
+      defender = build(:mob_combatant, race: :brute, class: :normal)
+
+      attacker =
+        with_equip_modifiers(build(:player_combatant), %{{:ignore_def_race_flag, :brute} => 1})
+
+      assert EquipmentBonuses.ignore_def_rate(attacker, defender) == 0
+    end
+  end
+
+  describe "hand_ignores_def?/4" do
+    setup do
+      right = build(:weapon_hand)
+      left = build(:weapon_hand, slot: :left_hand)
+
+      %{
+        defender: build(:mob_combatant, race: :brute, class: :boss),
+        dual: build(:player_combatant, right_hand: right, left_hand: left),
+        left_only: build(:player_combatant, right_hand: nil, left_hand: left)
+      }
+    end
+
+    test "a right flag ignores DEF for the right hand only", ctx do
+      attacker = with_equip_modifiers(ctx.dual, %{{:ignore_def_race_flag, :brute} => 1})
+
+      assert EquipmentBonuses.hand_ignores_def?(attacker, ctx.defender, :right_hand, nil)
+      refute EquipmentBonuses.hand_ignores_def?(attacker, ctx.defender, :left_hand, nil)
+    end
+
+    test "a dual-wield left weapon's flag moves to the right hand", ctx do
+      attacker = with_equip_modifiers(ctx.dual, %{{:left_ignore_def_class_flag, :all} => 1})
+
+      assert EquipmentBonuses.hand_ignores_def?(attacker, ctx.defender, :right_hand, nil)
+      refute EquipmentBonuses.hand_ignores_def?(attacker, ctx.defender, :left_hand, nil)
+    end
+
+    test "a left weapon striking alone keeps its own flag, but not on a skill", ctx do
+      attacker =
+        with_equip_modifiers(ctx.left_only, %{{:left_ignore_def_race_flag, :brute} => 1})
+
+      assert EquipmentBonuses.hand_ignores_def?(attacker, ctx.defender, :left_hand, nil)
+      refute EquipmentBonuses.hand_ignores_def?(attacker, ctx.defender, :left_hand, 5)
+      assert EquipmentBonuses.hand_ignores_def?(attacker, ctx.defender, :right_hand, 5)
+    end
+
+    test "a flag for another race or class ignores nothing", ctx do
+      attacker =
+        with_equip_modifiers(ctx.dual, %{
+          {:ignore_def_race_flag, :plant} => 1,
+          {:ignore_def_class_flag, :normal} => 1
+        })
+
+      refute EquipmentBonuses.hand_ignores_def?(attacker, ctx.defender, :right_hand, nil)
+    end
   end
 
   describe "ignore_mdef_rate/2" do

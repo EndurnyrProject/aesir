@@ -14,17 +14,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.StripShield do
     icon: :noequipshield
 
   @doc """
-  A homunculus holder loses 15 percent of its DEF after its additive
-  bonuses; a monster's cut is part of its calculated stats, and a player only
-  loses the equipment.
+  A non-player holder loses 15 percent of its hard DEF at this step of the
+  status DEF order, after Provoke and before Fling. A player only loses the
+  equipment.
   """
   @impl true
-  def defense_step(:def, entry, value, %{unit_type: :mob}),
-    do: value - div(value * entry.val2, 100)
+  def defense_step(:def, _entry, value, %{unit_type: type}) when type != :player,
+    do: value - div(value * 15, 100)
 
   def defense_step(_channel, _entry, value, _context), do: value
-
-  @impl true
-  def modifiers(_instance, %{unit_type: :homunculus}), do: %{def_cut_rate: 15}
-  def modifiers(_instance, _context), do: %{}
 end

@@ -508,14 +508,52 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses do
 
   @doc """
   Percent of the defender's hard and soft DEF ignored by the attacker's equipment,
-  capped at 100. Sums the by-race (`bIgnoreDefRace`/`bIgnoreDefRaceRate`) and
-  by-class (`bIgnoreDefClass`/`bIgnoreDefClassRate`) contributions against the
-  defender's race and class.
+  capped at 100, shared by both hands. Sums the by-race (`bIgnoreDefRaceRate`)
+  and by-class (`bIgnoreDefClassRate`) contributions against the defender's race
+  and class.
   """
   @spec ignore_def_rate(Combatant.t(), Combatant.t()) :: rate()
   def ignore_def_rate(%Combatant{} = attacker, %Combatant{race: race, class: class}) do
     min(read(attacker, :ignore_def_race, race) + read(attacker, :ignore_def_class, class), 100)
   end
+
+  @doc """
+  Whether the attacker's equipment flags (`bIgnoreDefRace`, `bIgnoreDefClass`)
+  let the hand that deals this hit skip the defender's DEF entirely.
+
+  The right hand takes its own flags. A left weapon's flags move to the right
+  hand whenever the attack is right-handed (every skill, and every normal
+  attack except a left weapon's alone), so a dual-wield left hand never ignores
+  DEF through them; only a left weapon striking alone does.
+  """
+  @spec hand_ignores_def?(Combatant.t(), Combatant.t(), :right_hand | :left_hand, integer() | nil) ::
+          boolean()
+  def hand_ignores_def?(%Combatant{} = attacker, %Combatant{} = defender, hand, skill_id) do
+    right? = ignore_def_flag?(attacker, defender, :ignore_def_race_flag, :ignore_def_class_flag)
+
+    left? =
+      ignore_def_flag?(
+        attacker,
+        defender,
+        :left_ignore_def_race_flag,
+        :left_ignore_def_class_flag
+      )
+
+    right_handed? = skill_id != nil or attacker.right_hand != nil or attacker.left_hand == nil
+
+    case hand do
+      :right_hand -> right? or (left? and right_handed?)
+      :left_hand -> left? and not right_handed?
+    end
+  end
+
+  defp ignore_def_flag?(
+         attacker,
+         %Combatant{race: race, class: class},
+         race_family,
+         class_family
+       ),
+       do: read(attacker, race_family, race) + read(attacker, class_family, class) > 0
 
   @doc """
   Percent of the defender's hard MDEF ignored by the attacker's equipment,

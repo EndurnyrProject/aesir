@@ -59,6 +59,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   alias Aesir.ZoneServer.Mmo.Combat.SkillLanding
   alias Aesir.ZoneServer.Mmo.Combat.SkillRange
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
+  alias Aesir.ZoneServer.Mmo.Combat.TargetedPenalty
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -2483,7 +2484,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
   defp skill_flee_stats(target, skill_id) do
     %{
-      flee: target.combat_stats.flee,
+      flee: TargetedPenalty.flee(target),
       perfect_dodge: if(skill_id == @sacrifice, do: target.combat_stats.perfect_dodge, else: 0),
       unit_id: target.unit_id
     }

@@ -30411,7 +30411,7 @@
   name: Stephane Jack Earnest Wolf Card
   on_equip: |-
     ctx = bonus(ctx, :hit, 50)
-    ctx = bonus(ctx, {:ignore_def_class, :boss}, 100)
+    ctx = bonus(ctx, {:ignore_def_class_flag, :boss}, 1)
     ctx
   type: card
   weight: 10
@@ -35401,7 +35401,7 @@
     ctx = bonus(ctx, {:addele, :earth}, 15)
     ctx = bonus(ctx, {:magic_addele, :wind}, 15)
     ctx = bonus(ctx, {:magic_addele, :earth}, 15)
-    ctx = autobonus(ctx, %{primary: [{:bonus, :varcast_rate, -70}, {:bonus, :delay_rate, -70}, {:bonus, {:ignore_def_race, :all}, 100}, {:bonus, {:ignore_mdef_race, :all}, 100}], trigger: :attack, secondary: [], battle_flag: 851}, 5, 10000)
+    ctx = autobonus(ctx, %{primary: [{:bonus, :varcast_rate, -70}, {:bonus, :delay_rate, -70}, {:bonus, {:ignore_def_race_flag, :all}, 1}, {:bonus, {:ignore_mdef_race, :all}, 100}], trigger: :attack, secondary: [], battle_flag: 851}, 5, 10000)
     ctx
   subtype: enchant
   type: card

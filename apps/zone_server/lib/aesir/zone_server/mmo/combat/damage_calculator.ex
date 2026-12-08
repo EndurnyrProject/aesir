@@ -161,7 +161,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   end
 
   @doc """
-  Calculates left-hand weapon damage without attacker cardfix or equipment DEF-ignore.
+  Calculates left-hand weapon damage without attacker cardfix.
 
   The selected left hand supplies weapon ATK, refine, overrefine, subtype, and
   element. Global attacker modifiers and every defender-side channel remain active.
@@ -517,7 +517,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
          total_atk = modified_atk + scalar_banes(attacker, defender, classic_player?),
          total_atk = apply_res_reduction(total_atk, defender),
          {:ok, defended, defense} <-
-           scalar_defense_stage(total_atk, defender, attacker, attack_path, defense_mode) do
+           scalar_defense_stage(total_atk, defender, attacker, defense_mode) do
       hit = %{
         attacker: attacker,
         defender: defender,
@@ -579,10 +579,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   # DEF and the post-defense stage run only for an attack with damage before
   # them; one with nothing stays at 0 and prepares no defense.
-  defp scalar_defense_stage(0, _defender, _attacker, _attack_path, _mode), do: {:ok, 0, %{}}
+  defp scalar_defense_stage(0, _defender, _attacker, _mode), do: {:ok, 0, %{}}
 
-  defp scalar_defense_stage(total_atk, defender, attacker, attack_path, mode),
-    do: scalar_defense(total_atk, defender, attacker, attack_path, mode)
+  defp scalar_defense_stage(total_atk, defender, attacker, mode),
+    do: scalar_defense(total_atk, defender, attacker, mode)
 
   defp scalar_post_defense(damage, _hit, _classic_player?, 0), do: damage
 
@@ -729,31 +729,23 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   # way out, so the DEF-ignoring paths must too or a float reaches the HP pools.
   # Each path also returns the defense it prepared, whose single VIT draw the
   # classic Magnum Break share reuses.
-  defp scalar_defense(damage, defender, attacker, path, mode)
+  defp scalar_defense(damage, defender, attacker, mode)
        when mode in [:ignore, :soft_only] do
     defense =
-      if classic?(), do: player_defense_context(defender, attacker, path, :normal), else: %{}
+      if classic?(), do: player_defense_context(defender, attacker, :normal), else: %{}
 
     {:ok, damage, defense}
   end
 
-  defp scalar_defense(damage, defender, attacker, path, mode) do
-    {status_mode, ignore_mode, formula} = scalar_defense_modes(path, mode)
-    defense = defense_context(defender, attacker, status_mode, ignore_mode)
+  defp scalar_defense(damage, defender, attacker, mode) do
+    {status_mode, formula} = scalar_defense_modes(mode)
+    defense = defense_context(defender, attacker, status_mode, :apply_equipment_def_ignore)
     {:ok, defense_damage(damage, defense, formula), defense}
   end
 
-  defp scalar_defense_modes(_path, :ignore_status),
-    do: {:ignore_status_def, :apply_equipment_def_ignore, :renewal}
-
-  defp scalar_defense_modes(_path, :simple),
-    do: {:apply_status_def, :apply_equipment_def_ignore, :simple}
-
-  defp scalar_defense_modes(:secondary, :normal),
-    do: {:apply_status_def, :omit_equipment_def_ignore, :renewal}
-
-  defp scalar_defense_modes(_path, :normal),
-    do: {:apply_status_def, :apply_equipment_def_ignore, :renewal}
+  defp scalar_defense_modes(:ignore_status), do: {:ignore_status_def, :renewal}
+  defp scalar_defense_modes(:simple), do: {:apply_status_def, :simple}
+  defp scalar_defense_modes(:normal), do: {:apply_status_def, :renewal}
 
   defp calculate_player_pipeline_damage(attacker, defender, opts, attack_path, defense_mode) do
     hit = %{
@@ -839,7 +831,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       hit.opts,
       attack_path,
       {hit.defense_mode,
-       defense || player_defense_context(hit.defender, attacker, attack_path, hit.defense_mode)},
+       defense || player_defense_context(hit.defender, attacker, hit.defense_mode)},
       parts,
       hit.critical
     )
@@ -923,7 +915,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
     put_in(
       hand.context.defense,
-      player_defense_context(hit.defender, hand.attacker, hit.attack_path, mode)
+      player_defense_context(hit.defender, hand.attacker, mode)
     )
   end
 
@@ -1006,16 +998,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   defp classic_left_stage(nil, _hit, _defense, _reduce?), do: nil
 
-  defp classic_left_stage(hand, hit, defense, reduce?) do
-    defense =
-      if reduce? and EquipmentBonuses.ignore_def_rate(hit.attacker, hit.defender) != 0 do
-        %{defense | hard_def: elem(DamageInputs.status_defense(hit.defender), 0)}
-      else
-        defense
-      end
-
-    classic_hand_stage(put_in(hand.context.defense, defense), hit, reduce?)
-  end
+  defp classic_left_stage(hand, hit, defense, reduce?),
+    do: classic_hand_stage(put_in(hand.context.defense, defense), hit, reduce?)
 
   # Renewal's weapon element property rate, which Meteor Assault never takes.
   defp watk_element_rate(_modifiers, @meteor_assault), do: 0
@@ -1472,8 +1456,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
           else: defender_cards(defender, attacker, opts, elements)
         ),
       defense: defense,
-      defense_mode:
-        if(defense_mode in [:simple, :ignore, :soft_only], do: defense_mode, else: :normal),
+      defense_mode: hand_defense_mode(defense_mode, attacker, defender, attack_path, skill_id),
       skill_id: skill_id,
       base_atk_rate: Keyword.get(opts, :base_atk_rate, 100),
       bonus_atk: Keyword.get(opts, :bonus_atk, 0),
@@ -1611,7 +1594,32 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   defp right_weapon_element(_attacker), do: :neutral
 
-  defp player_defense_context(defender, attacker, _attack_path, :soft_only) do
+  # A hand that reduces by the normal formula skips it when the attacker's
+  # equipment flags ignore the target's DEF for that hand. The simple defense
+  # always subtracts.
+  defp hand_defense_mode(mode, _attacker, _defender, _path, _skill_id)
+       when mode in [:simple, :ignore, :soft_only],
+       do: mode
+
+  defp hand_defense_mode(_mode, attacker, defender, attack_path, skill_id) do
+    hand = attack_hand(attacker, attack_path, skill_id)
+
+    if EquipmentBonuses.hand_ignores_def?(attacker, defender, hand, skill_id),
+      do: :ignore,
+      else: :normal
+  end
+
+  # The hand dealing this calculation: the left hand on the second hand's call
+  # or for a left weapon's normal attack alone, otherwise the right hand (every
+  # skill uses the right hand).
+  defp attack_hand(_attacker, :secondary, _skill_id), do: :left_hand
+
+  defp attack_hand(%{right_hand: nil, left_hand: %WeaponHand{}}, _path, nil),
+    do: :left_hand
+
+  defp attack_hand(_attacker, _path, _skill_id), do: :right_hand
+
+  defp player_defense_context(defender, attacker, :soft_only) do
     {hard, soft} = DamageInputs.status_defense(defender)
 
     %{
@@ -1622,16 +1630,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     }
   end
 
-  defp player_defense_context(defender, attacker, attack_path, defense_mode) do
+  defp player_defense_context(defender, attacker, defense_mode) do
     status_mode =
       if defense_mode == :ignore_status, do: :ignore_status_def, else: :apply_status_def
 
-    ignore_mode =
-      if attack_path == :secondary,
-        do: :omit_equipment_def_ignore,
-        else: :apply_equipment_def_ignore
-
-    defense_context(defender, attacker, status_mode, ignore_mode)
+    defense_context(defender, attacker, status_mode, :apply_equipment_def_ignore)
   end
 
   # The hit's prepared defense: status DEF, equipment ignore and the VIT draw.

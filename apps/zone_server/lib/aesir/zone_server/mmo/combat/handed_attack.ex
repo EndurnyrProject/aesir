@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HandedAttack do
   alias Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
+  alias Aesir.ZoneServer.Mmo.Combat.TargetedPenalty
   alias Aesir.ZoneServer.Mmo.Skill.Passives
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -95,7 +96,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HandedAttack do
         hit_rate_bonus_pct: Map.get(attacker.combat_stats, :hit_rate_bonus_pct, 0)
       },
       %{
-        flee: defender.combat_stats.flee,
+        flee: TargetedPenalty.flee(defender),
         perfect_dodge: defender.combat_stats.perfect_dodge,
         unit_id: defender.unit_id,
         hit_rate_taken_flat: HitCalculations.normal_attack_hit_taken_flat(attacker, defender)

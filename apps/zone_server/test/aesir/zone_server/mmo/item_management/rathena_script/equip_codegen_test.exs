@@ -636,16 +636,16 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegenTest do
     end
 
     test "single-argument flag-param keys carry the schema's implicit amount" do
-      assert {:ok, [{:bonus, {:ignore_def_race, :brute}, 100}]} =
+      assert {:ok, [{:bonus, {:ignore_def_race_flag, :brute}, 1}]} =
                compile("bonus bIgnoreDefRace,RC_Brute;")
 
-      assert {:ok, [{:bonus, {:ignore_def_race, :all}, 100}]} =
+      assert {:ok, [{:bonus, {:ignore_def_race_flag, :all}, 1}]} =
                compile("bonus bIgnoreDefRace,RC_All;")
 
       assert {:ok, [{:bonus, {:ignore_mdef_race, :all}, 100}]} =
                compile("bonus bIgnoreMDefRace,RC_All;")
 
-      assert {:ok, [{:bonus, {:ignore_def_class, :normal}, 100}]} =
+      assert {:ok, [{:bonus, {:ignore_def_class_flag, :normal}, 1}]} =
                compile("bonus bIgnoreDefClass,Class_Normal;")
 
       assert {:ok, [{:bonus, {:def_ratio_atk_class, :boss}, 1}]} =

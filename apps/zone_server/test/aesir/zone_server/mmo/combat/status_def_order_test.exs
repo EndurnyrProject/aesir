@@ -38,6 +38,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.StatusDefOrderTest do
     assert {38, _soft} = DamageInputs.status_defense(homunculus)
   end
 
+  test "a homunculus loses Divest Shield's share after Poison, before its VIT hard DEF" do
+    homunculus =
+      :homunculus_state
+      |> build(world_gid: 1_002)
+      |> HomunculusStats.recompute(%{vit: 40, def: 40})
+      |> HomunculusState.to_combatant()
+
+    :ok = StatusStorage.apply_status(:homunculus, homunculus.unit_id, :sc_poison, val1: 1)
+    :ok = StatusStorage.apply_status(:homunculus, homunculus.unit_id, :sc_stripshield, val1: 1)
+    # Base DEF 40 is poisoned to 30, Divest Shield takes 4, then VIT's +8.
+    assert {34, _soft} = DamageInputs.status_defense(homunculus)
+  end
+
   @tag game_mode: :pre_renewal
   test "Acid Terror subtracts poisoned soft defense from the base without rolling" do
     player = build(:player_state, character_id: 481, stats: %{combat_stats: %CombatStats{}})
@@ -140,6 +153,42 @@ defmodule Aesir.ZoneServer.Mmo.Combat.StatusDefOrderTest do
              :apply_status_def,
              :apply_equipment_def_ignore
            ) == expected
+  end
+
+  @tag game_mode: :renewal
+  test "a weapon's DEF-ignore flag skips DEF for one hand, while the rate serves both" do
+    stub(:rand, :uniform, fn _ -> 1 end)
+    defended = build(:mob_combatant, def: 50, soft_def: 30)
+    bare = build(:mob_combatant, def: 0, soft_def: 0)
+
+    dual =
+      build(:player_combatant,
+        right_hand: build(:weapon_hand),
+        left_hand: build(:weapon_hand, slot: :left_hand)
+      )
+
+    hands = fn attacker, target ->
+      {:ok, right} = DamageCalculator.calculate_damage(attacker, target, skip_crit: true)
+
+      {:ok, left} =
+        DamageCalculator.calculate_secondary_hand_damage(attacker, target,
+          left_components: right.left_components,
+          skip_crit: true
+        )
+
+      {right.damage, left.damage}
+    end
+
+    {right_bare, left_bare} = hands.(dual, bare)
+    {_right, left_defended} = hands.(dual, defended)
+    assert left_defended < left_bare
+
+    # A dual-wield left weapon's flag moves to the right hand.
+    flagged = %{dual | equip_modifiers: %{{:left_ignore_def_race_flag, :all} => 1}}
+    assert hands.(flagged, defended) == {right_bare, left_defended}
+
+    rated = %{dual | equip_modifiers: %{{:ignore_def_race, :all} => 100}}
+    assert hands.(rated, defended) == {right_bare, left_bare}
   end
 
   test "Divine Protection against a demon monster joins after status reductions and variance" do

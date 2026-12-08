@@ -865,7 +865,7 @@
   name: Caesar's Sword
   on_equip: |-
     ctx = bonus(ctx, {:addrace, :plant}, 25)
-    ctx = bonus(ctx, {:ignore_def_race, :plant}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :plant}, 1)
     ctx
   range: 1
   refineable: true
@@ -1573,7 +1573,7 @@
     - both_hand
   name: Dragon Slayer
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :dragon}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :dragon}, 1)
     ctx = bonus(ctx, {:addrace, :dragon}, 15)
     ctx
   range: 1
@@ -1639,8 +1639,8 @@
     - both_hand
   name: Executioner
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :demi_human}, 100)
-    ctx = bonus(ctx, {:ignore_def_race, :player_human}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :demi_human}, 1)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :player_human}, 1)
     ctx = bonus(ctx, {:addrace, :demi_human}, 20)
     ctx = bonus(ctx, {:addrace, :player_human}, 20)
     ctx = bonus(ctx, {:subrace, :demi_human}, -10)
@@ -1750,8 +1750,8 @@
     - both_hand
   name: Executioner
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :demi_human}, 100)
-    ctx = bonus(ctx, {:ignore_def_race, :player_human}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :demi_human}, 1)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :player_human}, 1)
     ctx = bonus(ctx, {:addrace, :demi_human}, 20)
     ctx = bonus(ctx, {:addrace, :player_human}, 20)
     ctx = bonus(ctx, {:subrace, :demi_human}, -10)
@@ -1874,8 +1874,8 @@
     - both_hand
   name: Executioner
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :demi_human}, 100)
-    ctx = bonus(ctx, {:ignore_def_race, :player_human}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :demi_human}, 1)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :player_human}, 1)
     ctx = bonus(ctx, {:addrace, :demi_human}, 20)
     ctx = bonus(ctx, {:addrace, :player_human}, 20)
     ctx = bonus(ctx, {:subrace, :demi_human}, -10)
@@ -1902,7 +1902,7 @@
     - both_hand
   name: Dragon Slayer
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :dragon}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :dragon}, 1)
     ctx = bonus(ctx, {:addrace, :dragon}, 15)
     ctx
   range: 1
@@ -2047,7 +2047,7 @@
   on_equip: |-
     ctx = auto_cast(ctx, %{force: 1, flag: 593, trigger: :attack, skill_id: 83}, 3, 30)
     ctx = auto_cast(ctx, %{force: 0, flag: 593, trigger: :attack, skill_id: 88}, 5, 50)
-    ctx = autobonus(ctx, %{primary: [{:bonus, {:ignore_def_class, :normal}, 100}], trigger: :attack, secondary: [], battle_flag: 849}, 50, 5000)
+    ctx = autobonus(ctx, %{primary: [{:bonus, {:ignore_def_class_flag, :normal}, 1}], trigger: :attack, secondary: [], battle_flag: 849}, 50, 5000)
     ctx
   range: 1
   refineable: true
@@ -3119,7 +3119,7 @@
     - right_hand
   name: Weeder Knife
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :plant}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :plant}, 1)
     ctx = bonus(ctx, {:addrace, :plant}, 15)
     ctx = bonus(ctx, {:subrace, :plant}, 15)
     ctx
@@ -3156,8 +3156,8 @@
     - right_hand
   name: Combat Knife
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :demi_human}, 100)
-    ctx = bonus(ctx, {:ignore_def_race, :player_human}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :demi_human}, 1)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :player_human}, 1)
     ctx = bonus(ctx, {:subrace, :demi_human}, 10)
     ctx = bonus(ctx, {:subrace, :player_human}, 10)
     ctx = bonus(ctx, {:subrace, :demon}, -10)
@@ -3325,7 +3325,7 @@
     - right_hand
   name: Exorciser
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :demon}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :demon}, 1)
     ctx = bonus(ctx, {:subrace, :demon}, 5)
     ctx = bonus(ctx, {:subrace, :demi_human}, -10)
     ctx = bonus(ctx, {:subrace, :player_human}, -10)
@@ -4088,8 +4088,8 @@
     - both_hand
   name: Bloody Roar
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :demi_human}, 100)
-    ctx = bonus(ctx, {:ignore_def_race, :player_human}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :demi_human}, 1)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :player_human}, 1)
     ctx = bonus(ctx, :flee, (0 - (stat(ctx, :agi) + base_level(ctx))))
     ctx = bonus(ctx, :hp_regen, -100)
     ctx = bonus(ctx, :sp_regen, -100)
@@ -4269,8 +4269,8 @@
     - both_hand
   name: Refined Bloody Roar
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :demi_human}, 100)
-    ctx = bonus(ctx, {:ignore_def_race, :player_human}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :demi_human}, 1)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :player_human}, 1)
     ctx = bonus(ctx, {:hp_regen_bonus, 5000}, 3)
     ctx
   range: 1
@@ -5417,9 +5417,9 @@
   name: Slaughter
   on_equip: |-
     ctx = set(ctx, :atk_ele, :earth)
-    ctx = bonus(ctx, {:ignore_def_race, :brute}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :brute}, 1)
     ctx = bonus(ctx, {:coma_race, :brute}, 40)
-    ctx = bonus(ctx, {:ignore_def_race, :player_doram}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :player_doram}, 1)
     ctx = bonus(ctx, {:coma_race, :player_doram}, 40)
     ctx
   range: 1
@@ -6390,7 +6390,7 @@
     - right_hand
   name: Brocca
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_class, :normal}, 100)
+    ctx = bonus(ctx, {:ignore_def_class_flag, :normal}, 1)
     ctx = bonus(ctx, {:addele, :neutral}, 25)
     ctx
   range: 3
@@ -6566,8 +6566,8 @@
     - right_hand
   name: Hunting Spear
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :brute}, 100)
-    ctx = bonus(ctx, {:ignore_def_race, :player_doram}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :brute}, 1)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :player_doram}, 1)
     ctx = bonus(ctx, {:add_monster_drop, 517, :brute}, 1000)
     ctx = auto_cast(ctx, %{force: 1, flag: 593, trigger: :attack, skill_id: 399}, 3, 100)
     ctx
@@ -6609,7 +6609,7 @@
     - right_hand
   name: Refined Brocca
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_class, :normal}, 100)
+    ctx = bonus(ctx, {:ignore_def_class_flag, :normal}, 1)
     ctx = bonus(ctx, {:addsize, :medium}, 20)
     ctx
   range: 3
@@ -6772,8 +6772,8 @@
   no_guild_storage: true
   no_trade: true
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :brute}, 100)
-    ctx = bonus(ctx, {:ignore_def_race, :player_doram}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :brute}, 1)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :player_doram}, 1)
     ctx = bonus(ctx, {:add_monster_drop, 517, :brute}, 1000)
     ctx = auto_cast(ctx, %{force: 1, flag: 593, trigger: :attack, skill_id: 399}, 3, 500)
     ctx
@@ -7333,7 +7333,7 @@
     - both_hand
   name: Gae Bolg
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :dragon}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :dragon}, 1)
     ctx = bonus(ctx, {:addclass, :boss}, 10)
     ctx
   range: 3
@@ -7423,8 +7423,8 @@
     - both_hand
   name: Ahlspiess
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_class, :normal}, 100)
-    ctx = bonus(ctx, {:ignore_def_class, :boss}, 100)
+    ctx = bonus(ctx, {:ignore_def_class_flag, :normal}, 1)
+    ctx = bonus(ctx, {:ignore_def_class_flag, :boss}, 1)
     ctx = bonus(ctx, {:addrace, :demi_human}, 10)
     ctx = bonus(ctx, {:addrace, :player_human}, 10)
     ctx = auto_cast(ctx, %{force: 1, flag: 593, trigger: :attack, skill_id: 56}, 5, 30)
@@ -7477,7 +7477,7 @@
     - both_hand
   name: Gae Bolg
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :dragon}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :dragon}, 1)
     ctx = bonus(ctx, {:addclass, :boss}, 10)
     ctx
   range: 3
@@ -7530,8 +7530,8 @@
     ctx = bonus(ctx, :str, 2)
     ctx = bonus(ctx, {:addrace, :demi_human}, 25)
     ctx = bonus(ctx, {:addrace, :player_human}, 25)
-    ctx = bonus(ctx, {:ignore_def_race, :demi_human}, 100)
-    ctx = bonus(ctx, {:ignore_def_race, :player_human}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :demi_human}, 1)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :player_human}, 1)
     ctx = bonus(ctx, :unbreakable_weapon, 1)
     ctx
   range: 3
@@ -7693,8 +7693,8 @@
     - both_hand
   name: Ahlspiess
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_class, :normal}, 100)
-    ctx = bonus(ctx, {:ignore_def_class, :boss}, 100)
+    ctx = bonus(ctx, {:ignore_def_class_flag, :normal}, 1)
+    ctx = bonus(ctx, {:ignore_def_class_flag, :boss}, 1)
     ctx = bonus(ctx, {:addrace, :demi_human}, 10)
     ctx = bonus(ctx, {:addrace, :player_human}, 10)
     ctx = auto_cast(ctx, %{force: 1, flag: 593, trigger: :attack, skill_id: 56}, 5, 30)
@@ -9165,7 +9165,7 @@
   name: Legacy of Dragon
   on_equip: |-
     ctx = bonus(ctx, :int, 3)
-    ctx = bonus(ctx, {:ignore_def_race, :dragon}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :dragon}, 1)
     ctx = bonus(ctx, {:sp_gain_race, :dragon}, 10)
     ctx
   range: 1
@@ -11611,7 +11611,7 @@
   name: Dragon Wing
   on_equip: |-
     ctx = bonus(ctx, {:add_monster_drop, 1765, :dragon}, 300)
-    ctx = bonus(ctx, {:ignore_def_race, :dragon}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :dragon}, 1)
     ctx
   range: 5
   refineable: true
@@ -45114,7 +45114,7 @@
     - right_hand
   name: Dragon Killer
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :dragon}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :dragon}, 1)
     ctx = bonus(ctx, {:exp_add_race, :dragon}, 10)
     ctx
   range: 1
@@ -45625,8 +45625,8 @@
   no_storage: true
   no_trade: true
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :demi_human}, 100)
-    ctx = bonus(ctx, {:ignore_def_race, :player_human}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :demi_human}, 1)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :player_human}, 1)
     ctx = bonus(ctx, {:subrace, :demi_human}, 10)
     ctx = bonus(ctx, {:subrace, :player_human}, 10)
     ctx = bonus(ctx, {:subrace, :demon}, -10)
@@ -45904,7 +45904,7 @@
     - right_hand
   name: Dragon Killer
   on_equip: |-
-    ctx = bonus(ctx, {:ignore_def_race, :dragon}, 100)
+    ctx = bonus(ctx, {:ignore_def_race_flag, :dragon}, 1)
     ctx = bonus(ctx, {:exp_add_race, :dragon}, 10)
     ctx
   range: 1
@@ -48131,7 +48131,7 @@
   on_equip: |-
     ctx = set(ctx, :atk_ele, :water)
     ctx = grant_skill(ctx, 15, 5)
-    ctx = autobonus(ctx, %{primary: [{:bonus, {:ignore_def_class, :normal}, 100}], trigger: :attack, secondary: [], battle_flag: 849}, 50, 5000)
+    ctx = autobonus(ctx, %{primary: [{:bonus, {:ignore_def_class_flag, :normal}, 1}], trigger: :attack, secondary: [], battle_flag: 849}, 50, 5000)
     ctx
   range: 1
   refineable: true
@@ -48164,7 +48164,7 @@
   on_equip: |-
     ctx = set(ctx, :atk_ele, :fire)
     ctx = grant_skill(ctx, 83, 3)
-    ctx = autobonus(ctx, %{primary: [{:bonus, {:ignore_def_class, :normal}, 100}], trigger: :attack, secondary: [], battle_flag: 849}, 50, 5000)
+    ctx = autobonus(ctx, %{primary: [{:bonus, {:ignore_def_class_flag, :normal}, 1}], trigger: :attack, secondary: [], battle_flag: 849}, 50, 5000)
     ctx
   range: 1
   refineable: true

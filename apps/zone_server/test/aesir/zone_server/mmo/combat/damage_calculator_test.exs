@@ -1988,7 +1988,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
       opts = [base_damage: 1_000, skip_crit: true]
       primary = 2_000
       without_cards = 1_000
-      secondary = mode_value(820, 1)
+      secondary = 1_000
 
       assert {:ok, %{damage: ^primary}} =
                DamageCalculator.calculate_damage(attacker, defender, opts)
@@ -2027,7 +2027,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculatorTest do
       defender = build(:mob_combatant, race: :brute, def: 50, soft_def: 10)
       primary = mode_value(317, 284)
       without_cards = mode_value(182, 142)
-      secondary = mode_value(135, 64)
+      secondary = mode_value(162, 142)
 
       assert {:ok, %{damage: ^primary}} =
                DamageCalculator.calculate_damage(attacker, defender, skip_crit: true)

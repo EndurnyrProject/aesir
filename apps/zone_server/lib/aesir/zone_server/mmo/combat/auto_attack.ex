@@ -37,6 +37,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.Combat.SkillLanding
   alias Aesir.ZoneServer.Mmo.Combat.SpDrain
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
+  alias Aesir.ZoneServer.Mmo.Combat.TargetedPenalty
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Passives
@@ -442,7 +443,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     }
 
     target_stats = %{
-      flee: target.combat_stats.flee,
+      flee: TargetedPenalty.flee(target),
       perfect_dodge: 0,
       unit_id: target.unit_id
     }
@@ -2107,7 +2108,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     }
 
     defender_stats = %{
-      flee: defender_combatant.combat_stats.flee,
+      flee: TargetedPenalty.flee(defender_combatant),
       perfect_dodge: defender_combatant.combat_stats.perfect_dodge,
       unit_id: defender_combatant.unit_id,
       hit_rate_taken_flat:
