@@ -95,6 +95,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()}
+          | {:ok, PlayerState.t(), :no_consume}
           | {:failed, PlayerState.t(), atom()}
           | {:failed, PlayerState.t(), atom(), :spare_items}
           | {:error, atom()}
@@ -108,14 +109,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
     end
   end
 
-  defp target_kind(:player, target_state) do
-    if Unit.corpse?(target_state), do: :corpse, else: living_undead_kind(target_state)
-  end
-
-  defp target_kind(_unit_type, target_state), do: living_undead_kind(target_state)
-
-  defp living_undead_kind(target_state) do
-    if Unit.living?(target_state) and undead?(target_state), do: :undead, else: :invalid
+  # An undead target is classified before a corpse: an undead player corpse is
+  # struck, never revived.
+  defp target_kind(unit_type, target_state) do
+    cond do
+      undead?(target_state) -> :undead
+      unit_type == :player and Unit.corpse?(target_state) -> :corpse
+      true -> :invalid
+    end
   end
 
   # A corpse on siege ground is refused after the requirement is paid, with the
@@ -133,13 +134,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
     end
   end
 
+  # A dead enemy undead ends the use with no effect, no failure and the
+  # gemstone spared.
   defp strike_undead(caster, target_id, target_state, level, definition) do
-    if offensive?(caster, target_state) do
-      with {:ok, _ref} <- attack_undead(caster, target_id, target_state, level, definition) do
-        {:ok, caster}
-      end
-    else
-      {:failed, caster, :invalid_target, :spare_items}
+    cond do
+      not offensive?(caster, target_state) ->
+        {:failed, caster, :invalid_target, :spare_items}
+
+      not Unit.living?(target_state) ->
+        {:ok, caster, :no_consume}
+
+      true ->
+        with {:ok, _ref} <- attack_undead(caster, target_id, target_state, level, definition) do
+          {:ok, caster}
+        end
     end
   end
 

@@ -2,6 +2,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrectionTest do
   use ExUnit.Case, async: true
   use Mimic
 
+  import Aesir.ZoneServer.Factory
+
   alias Aesir.Commons.Models.Character
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
@@ -74,7 +76,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrectionTest do
   test "levels 1 through 4 revive a player corpse at 10, 30, 50, and 80 percent HP" do
     assert {:ok, definition} = Catalog.by_id(54)
     target_pid = self()
-    corpse = %PlayerState{action_state: :dead, stats: %{current_state: %{hp: 0}}}
+    corpse = corpse(%{})
 
     stub(TargetResolver, :resolve, fn 2_000 -> {:ok, target_pid, corpse, :player} end)
 
@@ -104,12 +106,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrectionTest do
   end
 
   test "a siege-ground corpse refusal is reported after the requirement is paid" do
-    corpse = %PlayerState{
-      character_id: 2_000,
-      map_name: "aldeg_cas01",
-      action_state: :dead,
-      stats: %{current_state: %{hp: 0}}
-    }
+    corpse = corpse(%{character_id: 2_000, map_name: "aldeg_cas01"})
 
     stub(TargetResolver, :resolve, fn 2_000 -> {:ok, self(), corpse, :player} end)
     stub(Rules, :ground?, fn "aldeg_cas01" -> true end)
@@ -122,12 +119,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrectionTest do
   end
 
   test "Resurrection map set: a corpse on a WoE:TE or battleground map is refused" do
-    corpse = %PlayerState{
-      character_id: 2_000,
-      map_name: "prontera",
-      action_state: :dead,
-      stats: %{current_state: %{hp: 0}}
-    }
+    corpse = corpse(%{character_id: 2_000, map_name: "prontera"})
 
     stub(TargetResolver, :resolve, fn 2_000 -> {:ok, self(), corpse, :player} end)
     reject(&PlayerSession.resurrect/3)
@@ -400,5 +392,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrectionTest do
 
     caster = player(@caster_id, "Caster")
     assert {:ok, ^caster} = AllResurrection.cast(caster, {:unit, 2_000}, 4, definition)
+  end
+
+  # A dead player with real stats at 0 HP, so its element can be read.
+  defp corpse(attrs) do
+    corpse = build(:player_state, Map.put(attrs, :action_state, :dead))
+    put_in(corpse.stats.current_state.hp, 0)
   end
 end

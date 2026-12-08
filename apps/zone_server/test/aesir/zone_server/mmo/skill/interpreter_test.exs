@@ -2989,7 +2989,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
     end
 
     test "a stale Resurrection corpse session retains SP and its Blue Gemstone" do
-      corpse = %PlayerState{action_state: :dead, stats: %{current_state: %{hp: 0}}}
+      corpse = put_in(build(:player_state, action_state: :dead).stats.current_state.hp, 0)
       gs = resurrection_game_state()
 
       stub(TargetResolver, :resolve, fn 2_000 -> {:ok, self(), corpse, :player} end)
@@ -3005,7 +3005,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
     end
 
     test "Into the Abyss waives a Blue Gemstone for Resurrection" do
-      corpse = %PlayerState{action_state: :dead, stats: %{current_state: %{hp: 0}}}
+      corpse = put_in(build(:player_state, action_state: :dead).stats.current_state.hp, 0)
       gs = %{resurrection_game_state() | inventory: %{}}
 
       :ok = StatusStorage.apply_status(:player, 1000, :sc_intoabyss)
@@ -3092,7 +3092,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
     end
 
     test "a successful corpse Resurrection charges SP and its Blue Gemstone" do
-      corpse = %PlayerState{action_state: :dead, stats: %{current_state: %{hp: 0}}}
+      corpse = put_in(build(:player_state, action_state: :dead).stats.current_state.hp, 0)
 
       stub(TargetResolver, :resolve, fn 2_000 -> {:ok, self(), corpse, :player} end)
       stub(Combat, :resolve_target_position, fn 2_000 -> {:ok, :player, {14, 10, "prontera"}} end)
