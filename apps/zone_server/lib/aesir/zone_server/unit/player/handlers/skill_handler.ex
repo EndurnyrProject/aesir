@@ -2609,6 +2609,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   def toggle_show_delay(%{game_state: game_state} = state),
     do: StateCommit.commit(state, %{game_state | show_delay: not game_state.show_delay})
 
+  @doc "Toggles attack immunity, publishes the updated combat flags, and notifies the player."
+  @spec toggle_attack_immune(SessionState.t()) :: SessionState.t()
+  def toggle_attack_immune(%{game_state: game_state} = state) do
+    state = StateCommit.commit(state, %{game_state | attack_immune: not game_state.attack_immune})
+    player = state.game_state
+    UnitRegistry.put_combat_flags(player.character_id, self(), PlayerState.combat_flags(player))
+
+    text =
+      if player.attack_immune,
+        do: "You are now immune to attacks.",
+        else: "Returned to normal state."
+
+    MessageRouter.send_to(state.connection_pid, %ChatNotice{kind: :INFO, text: text})
+    state
+  end
+
   @doc false
   @spec report_cast_failure(integer(), non_neg_integer(), term()) :: :ok
   def report_cast_failure(_skill_id, _character_id, {:not_ok, :silent}), do: :ok

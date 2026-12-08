@@ -4,7 +4,7 @@ defmodule Aesir.ZoneServer.Gm.Command do
 
   Each command is an isolated module implementing this behaviour and registered
   in the `Dispatcher` registry. The dispatcher handles parsing, permission
-  gating and feedback; a command only validates its args and performs its effect.
+  gating and feedback. A command may return `:ok` to send its own reply.
   """
 
   @type ctx :: %{
@@ -14,5 +14,5 @@ defmodule Aesir.ZoneServer.Gm.Command do
 
   @callback name() :: String.t()
   @callback required_level() :: non_neg_integer()
-  @callback execute(args :: [String.t()], ctx()) :: {:ok, String.t()} | {:error, String.t()}
+  @callback execute(args :: [String.t()], ctx()) :: :ok | {:ok, String.t()} | {:error, String.t()}
 end

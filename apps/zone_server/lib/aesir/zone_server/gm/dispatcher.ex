@@ -1,13 +1,15 @@
 defmodule Aesir.ZoneServer.Gm.Dispatcher do
   @moduledoc """
   Parses a GM command line (a leading `@` is optional), looks up the command
-  module, gates on the caller's account `gm_level`, executes it, and sends the
-  result back to the GM as a private `ChatNotice`: `INFO` when the command
-  succeeded, `ERROR` when it failed, is unknown or is not permitted.
+  module, gates on the caller's account `gm_level`, and executes it. Replies
+  are private `ChatNotice` messages: `INFO` on success or `ERROR` on failure,
+  unknown commands, or insufficient permission. When a command returns `:ok`,
+  it owns the reply and the dispatcher sends nothing.
   """
 
   alias Aesir.Commons.Auth
   alias Aesir.Net.ChatNotice
+  alias Aesir.ZoneServer.Gm.Commands.MonsterIgnore
   alias Aesir.ZoneServer.Network.MessageRouter
 
   # Registered commands keyed by their lowercase token.
@@ -30,7 +32,9 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
     "mount" => Aesir.ZoneServer.Gm.Commands.Mount,
     "pvpon" => Aesir.ZoneServer.Gm.Commands.PvpOn,
     "pvpoff" => Aesir.ZoneServer.Gm.Commands.PvpOff,
-    "showdelay" => Aesir.ZoneServer.Gm.Commands.ShowDelay
+    "showdelay" => Aesir.ZoneServer.Gm.Commands.ShowDelay,
+    "monsterignore" => MonsterIgnore,
+    "battleignore" => MonsterIgnore
   }
 
   @spec dispatch(String.t(), Aesir.ZoneServer.Gm.Command.ctx()) :: :ok
@@ -68,6 +72,8 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
       {:error, "Insufficient permission"}
     end
   end
+
+  defp reply(_ctx, :ok), do: :ok
 
   defp reply(ctx, {:ok, text}),
     do: MessageRouter.send_to(ctx.connection_pid, %ChatNotice{kind: :INFO, text: text})

@@ -441,6 +441,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     GenServer.cast(pid, {:skill, :toggle_show_delay})
   end
 
+  @doc "Toggles attack immunity in this player's session."
+  @spec toggle_attack_immune(pid()) :: :ok
+  def toggle_attack_immune(pid) do
+    GenServer.cast(pid, {:skill, :toggle_attack_immune})
+  end
+
   @doc """
   Applies a status effect to the player.
   Delegates to the StatusEffect.Interpreter and triggers stats recalculation.
@@ -1787,6 +1793,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @impl true
   def handle_cast({:skill, :toggle_show_delay}, state) do
     {:noreply, SkillHandler.toggle_show_delay(state)}
+  end
+
+  @impl true
+  def handle_cast({:skill, :toggle_attack_immune}, state) do
+    {:noreply, SkillHandler.toggle_attack_immune(state)}
   end
 
   # Skill: the spirit-sphere write path (Monk). Summon/consume timed spheres
