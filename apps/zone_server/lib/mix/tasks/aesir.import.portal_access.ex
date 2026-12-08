@@ -15,7 +15,7 @@ defmodule Mix.Tasks.Aesir.Import.PortalAccess do
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Mix.Tasks.Aesir.Import
 
-  @permission_flags ~w(any_warp can_trade can_trade_bounded trade_unconditional)
+  @permission_flags ~w(any_warp can_trade can_trade_bounded trade_unconditional disable_pvm disable_pvp)
 
   @impl Mix.Task
   def run(args) do
@@ -40,14 +40,8 @@ defmodule Mix.Tasks.Aesir.Import.PortalAccess do
       "jobs" => job_restrictions(Path.join([root, "db", dir, "job_noenter_map.txt"])),
       "groups" =>
         Map.new(groups, fn {id, group} ->
-          {to_string(id),
-           %{
-             "level" => Map.get(group, "Level", 0),
-             "any_warp" => permission?(id, groups, "any_warp", []),
-             "can_trade" => permission?(id, groups, "can_trade", []),
-             "can_trade_bounded" => permission?(id, groups, "can_trade_bounded", []),
-             "trade_unconditional" => permission?(id, groups, "trade_unconditional", [])
-           }}
+          permissions = Map.new(@permission_flags, &{&1, permission?(id, groups, &1, [])})
+          {to_string(id), Map.put(permissions, "level", Map.get(group, "Level", 0))}
         end)
     }
   end

@@ -89,7 +89,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PortalAccessImportTest do
              "level" => 1,
              "can_trade" => true,
              "can_trade_bounded" => true,
-             "trade_unconditional" => false
+             "trade_unconditional" => false,
+             "disable_pvm" => false,
+             "disable_pvp" => false
            }
 
     assert renewal["groups"]["5"]["any_warp"] == true
@@ -104,5 +106,41 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PortalAccessImportTest do
       assert renewal["groups"]["8"][permission] == false
       assert renewal["groups"]["9"][permission] == true
     end
+  end
+
+  @tag :tmp_dir
+  test "imports direct, inherited and all-permission combat bans", %{tmp_dir: root} do
+    for dir <- ["npc/re", "db/re", "conf"] do
+      File.mkdir_p!(Path.join(root, dir))
+    end
+
+    File.write!(Path.join(root, "npc/re/scripts_main.conf"), "")
+    File.write!(Path.join(root, "db/re/job_noenter_map.txt"), "")
+
+    File.write!(Path.join(root, "conf/groups.yml"), """
+    Body:
+      - Id: 1
+        Name: NoMonsterCombat
+        Permissions:
+          disable_pvm: true
+      - Id: 2
+        Name: NoPlayerCombat
+        Permissions:
+          disable_pvp: true
+      - Id: 3
+        Name: Inherited
+        Inherit:
+          NoPlayerCombat: true
+      - Id: 4
+        Name: All
+        Permissions:
+          all_permission: true
+    """)
+
+    groups = PortalAccess.build(root, :renewal)["groups"]
+
+    assert %{"disable_pvm" => true, "disable_pvp" => false} = groups["1"]
+    assert %{"disable_pvm" => false, "disable_pvp" => true} = groups["3"]
+    assert %{"disable_pvm" => true, "disable_pvp" => true} = groups["4"]
   end
 end

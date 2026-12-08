@@ -13,6 +13,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PortalAccess do
   @key __MODULE__
   @flags [:nomemo, :nowarpto, :gvg_te, :gvg_te_castle]
 
+  @typedoc "A type of combat that an account group cannot initiate."
+  @type combat_ban :: :pvm | :pvp
+
   @doc "Reloads the mode-scoped portal access data."
   @spec reload() :: :ok
   def reload do
@@ -64,6 +67,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PortalAccess do
       can_trade_bounded: Map.get(group, "can_trade_bounded", false),
       trade_unconditional: Map.get(group, "trade_unconditional", false)
     }
+  end
+
+  @doc "Returns the account group's combat bans; an unknown group has none."
+  @spec combat_bans(group_id :: integer()) :: MapSet.t(combat_ban())
+  def combat_bans(group_id) do
+    group = Map.get(index()["groups"], to_string(group_id), %{})
+
+    for {flag, ban} <- [{"disable_pvm", :pvm}, {"disable_pvp", :pvp}],
+        group[flag] == true,
+        into: MapSet.new(),
+        do: ban
   end
 
   @doc "Checks the destination's map data and the entering player's job restriction."

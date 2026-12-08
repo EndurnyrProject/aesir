@@ -26,3 +26,37 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PortalAccessTest do
     assert PortalAccess.job_allowed?(restriction, 0, %{}, 32)
   end
 end
+
+defmodule Aesir.ZoneServer.Mmo.Skill.PortalAccessCombatBansTest do
+  # Reloading the portal access index writes to shared state.
+  use ExUnit.Case, async: false
+
+  alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Db.Layout
+  alias Aesir.ZoneServer.DbTestSetup
+  alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
+
+  @tag :tmp_dir
+  test "returns only the combat bans enabled for a group", %{tmp_dir: root} do
+    path = Path.join(root, Layout.rel_path("portal_access.yml", GameMode.mode()))
+    File.mkdir_p!(Path.dirname(path))
+
+    File.write!(path, """
+    groups:
+      '1': {disable_pvm: true, disable_pvp: false}
+      '2': {disable_pvm: false, disable_pvp: true}
+      '3': {disable_pvm: true, disable_pvp: true}
+      '4': {disable_pvm: false, disable_pvp: false}
+    """)
+
+    :ok = DbTestSetup.stub_root(root)
+    on_exit(&PortalAccess.reload/0)
+    :ok = PortalAccess.reload()
+
+    assert PortalAccess.combat_bans(1) == MapSet.new([:pvm])
+    assert PortalAccess.combat_bans(2) == MapSet.new([:pvp])
+    assert PortalAccess.combat_bans(3) == MapSet.new([:pvm, :pvp])
+    assert PortalAccess.combat_bans(4) == MapSet.new()
+    assert PortalAccess.combat_bans(5) == MapSet.new()
+  end
+end
