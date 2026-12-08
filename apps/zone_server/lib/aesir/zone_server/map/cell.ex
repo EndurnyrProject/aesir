@@ -15,12 +15,14 @@ defmodule Aesir.ZoneServer.Map.Cell do
 
     @typedoc """
     `cell_id` is nil for permanent `:base` water; `cell_ids` lists every
-    consumable skill-unit cell (Deluge, Hidden Water) on the coordinate.
+    consumable skill-unit cell (Deluge, Hidden Water) on the coordinate, and
+    `terrain` tells whether map water lies beneath them.
     """
     typedstruct do
       field :origin, :base | :skill_unit | :water_ball, enforce: true
       field :cell_id, non_neg_integer() | nil, enforce: true
       field :cell_ids, [non_neg_integer()], default: []
+      field :terrain, boolean(), default: false
     end
   end
 
@@ -355,7 +357,12 @@ defmodule Aesir.ZoneServer.Map.Cell do
 
     cond do
       cell_ids != [] ->
-        %WaterSource{origin: :skill_unit, cell_id: hd(cell_ids), cell_ids: cell_ids}
+        %WaterSource{
+          origin: :skill_unit,
+          cell_id: hd(cell_ids),
+          cell_ids: cell_ids,
+          terrain: MapData.water?(map, x, y)
+        }
 
       MapData.water?(map, x, y) ->
         %WaterSource{origin: :base, cell_id: nil}

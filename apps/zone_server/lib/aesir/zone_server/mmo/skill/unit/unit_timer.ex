@@ -54,6 +54,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
   alias Aesir.ZoneServer.Map.LineOfSight
   alias Aesir.ZoneServer.Mmo.MobSkill.Event, as: MobSkillEvent
   alias Aesir.ZoneServer.Mmo.Skill.Ground
+  alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
@@ -77,8 +78,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
   @typedoc "How a group left the pass."
   @type outcome :: :ok | :expire | {:failed, atom(), term()}
 
-  @typedoc "Runs a manager command now and returns the groups it changed, as stored."
-  @type run_command :: (Ground.command() -> [Group.t()])
+  @typedoc """
+  Runs a manager command for the striking group now and returns the groups it
+  changed, as stored.
+  """
+  @type run_command :: (Ground.command(), Group.t() -> [Group.t()])
 
   @typedoc "Prepares a cell's current group before it acts, or removes it."
   @type prepare_cell :: (Cell.t(), Group.t(), integer() -> Group.t() | nil)
@@ -113,7 +117,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
         ticksets,
         now,
         invoke,
-        run_command \\ fn _command -> [] end,
+        run_command \\ fn _command, _source -> [] end,
         prepare_cell \\ fn _cell, group, _now -> group end
       ) do
     ticksets = Map.reject(ticksets, fn {_key, next} -> next <= now end)
@@ -217,7 +221,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
     due =
       Enum.filter(
         reached(group, cell),
-        &(Map.get(ticksets, key(group, &1), now) <= now and not Invincibility.active?(&1))
+        &(Map.get(ticksets, key(group, &1), now) <= now and not Invincibility.active?(&1) and
+            Targeting.unit_permitted?(group, &1))
       )
 
     case due do
@@ -306,8 +311,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
   end
 
   defp run_commands(commands, by_id, striking_id, env) do
+    {source, _module, _outcome} = Map.fetch!(by_id, striking_id)
+
     commands
-    |> Enum.flat_map(env.run_command)
+    |> Enum.flat_map(&env.run_command.(&1, source))
     |> Enum.reduce(by_id, fn %Group{group_id: id} = changed, by_id ->
       case Map.fetch(by_id, id) do
         {:ok, {group, module, outcome}} when id == striking_id ->

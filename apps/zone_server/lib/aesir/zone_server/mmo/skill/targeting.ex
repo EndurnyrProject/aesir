@@ -128,6 +128,24 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   end
 
   @doc """
+  Whether the ground unit `group` may act on `ref` at all, before the unit's
+  own target rules: never when its placer's master is banned from `ref`'s
+  master, nor on another master's attack-immune player unless the unit reaches
+  party members only. The placer itself is never immune to its own unit, though
+  its ban still applies to itself. A placer that has left acts as its own master.
+  """
+  @spec unit_permitted?(Group.t(), Ref.t()) :: boolean()
+  def unit_permitted?(%Group{caster_type: type, caster_id: id} = group, ref) do
+    source = caster_master({type, id})
+
+    not CombatPermissions.blocked?(source, ref) and
+      (party_reach?(group) or not CombatPermissions.immune?(source, ref))
+  end
+
+  defp party_reach?(%Group{state: %{performance: %{reach: :party}}}), do: true
+  defp party_reach?(%Group{}), do: false
+
+  @doc """
   Validates that `target` is a living enemy of `attacker` that can be targeted:
   an invincible player cannot (`Unit.Player.Invincibility`).
   """
@@ -203,8 +221,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   finite Quagmire, Demonstration, Hunter trap, or Improvised Defense skills; a
   monster's Improvised Defense is accepted from its actual monster caster. The
   player fields other than Improvised Defense may reach normally protected
-  player-side targets when placed on a versus map; other placements retain
-  ordinary enemy targeting. The field's concrete
+  player-side targets when placed on a versus map, though never a target its
+  caster is banned from nor another player's attack-immune unit; other
+  placements retain ordinary enemy targeting. The field's concrete
   skill identity is always checked by siege objective rules.
   """
   @spec validate_field_target(Group.t(), map(), map()) :: :ok | {:error, atom()}
@@ -1002,9 +1021,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
 
   defp validate_field_self(%Group{}, _target), do: :ok
 
-  defp validate_field_relationship(group, attacker, target) do
-    if group.field_all_targets, do: :ok, else: validate_enemy(attacker, target)
+  defp validate_field_relationship(%Group{field_all_targets: true}, attacker, target) do
+    if CombatPermissions.blocked?(attacker, target) or CombatPermissions.immune?(attacker, target),
+      do: {:error, :invalid_target},
+      else: :ok
   end
+
+  defp validate_field_relationship(%Group{}, attacker, target),
+    do: validate_enemy(attacker, target)
 
   defp versus_context(map_name) when is_binary(map_name) do
     cond do

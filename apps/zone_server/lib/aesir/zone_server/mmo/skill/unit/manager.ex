@@ -666,7 +666,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
             state.ticksets,
             now,
             &Handler.invoke/3,
-            &run_manager_command(&1, now),
+            &run_manager_command(&1, &2, now),
             &prepare_unit_cell/3
           )
 
@@ -1053,10 +1053,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
 
   # Returns the groups the command changed, as stored; a group whose last cell
   # it removed comes back without cells.
-  defp run_manager_command({:spend_traps, map_name, {x, y}, radius}, now),
-    do: Traps.spend_in_area(map_name, x, y, radius, now)
+  defp run_manager_command({:spend_traps, map_name, {x, y}, radius}, source, now),
+    do: Traps.spend_in_area(source, map_name, x, y, radius, now)
 
-  defp run_manager_command({:remove_cells, group_id, cells}, _now) do
+  defp run_manager_command({:remove_cells, group_id, cells}, _source, _now) do
     case Storage.get(group_id) do
       nil ->
         []

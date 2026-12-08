@@ -84,11 +84,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport do
 
   @doc """
   Whether the field's unit events reach `mover` (the unit's target check): never
-  an invincible player, and only the handler's targets when it grants a status.
+  an invincible player nor a unit its placer may not act on
+  (`Targeting.unit_permitted?/2`), and only the handler's targets when it grants
+  a status.
   """
   @spec target?(Group.t(), mover()) :: boolean()
   def target?(%Group{} = group, mover) do
-    not Invincibility.active?(mover) and
+    not Invincibility.active?(mover) and Targeting.unit_permitted?(group, mover) and
       case spec(group) do
         {:ok, spec} -> spec.target?.(mover)
         :error -> true

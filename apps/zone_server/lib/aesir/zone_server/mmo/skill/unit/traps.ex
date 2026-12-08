@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Traps do
 
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cells
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.GroupLifecycle
@@ -20,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Traps do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombat
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapState
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapTransition
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @type owner :: {atom(), integer()}
   @type unit_available :: (atom(), integer(), String.t() -> boolean())
@@ -56,35 +58,39 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Traps do
 
   @doc """
   Spends every Claymore-spendable armed trap in the square area around a
-  point. Returns the groups it changed, as stored.
+  point that the `source` group may act on. If a trap's placer is no longer
+  registered, the trap is its own master and neither bans nor immunity apply.
+  Returns the groups it changed, as stored.
   """
-  @spec spend_in_area(String.t(), integer(), integer(), non_neg_integer(), integer()) ::
+  @spec spend_in_area(Group.t(), String.t(), integer(), integer(), non_neg_integer(), integer()) ::
           [Group.t()]
-  def spend_in_area(map_name, x, y, radius, now) do
+  def spend_in_area(%Group{} = source, map_name, x, y, radius, now) do
     map_name
     |> groups_in_area(x, y, radius)
-    |> Enum.flat_map(&spend(&1, now))
+    |> Enum.flat_map(&spend(&1, source, now))
   end
 
-  defp spend(%Group{} = group, now) do
-    case TrapTransition.from_group(group) do
-      {:ok, %TrapState{phase: :armed, claymore_spendable?: true}} ->
-        used = TrapTransition.transition(group, :used, sprung_expiry(group, now))
+  defp spend(%Group{caster_type: type, caster_id: id} = group, source, now) do
+    with {:ok, %TrapState{phase: :armed, claymore_spendable?: true}} <-
+           TrapTransition.from_group(group),
+         true <-
+           not UnitRegistry.unit_exists?(type, id) or
+             Targeting.unit_permitted?(source, {type, id}) do
+      used = TrapTransition.transition(group, :used, sprung_expiry(group, now))
 
-        case TrapTransition.persist(group, used) do
-          :ok ->
-            [used]
+      case TrapTransition.persist(group, used) do
+        :ok ->
+          [used]
 
-          {:error, reason} ->
-            Logger.error(
-              "Skill.Unit.Manager spend_traps failed group_id=#{group.group_id}: #{inspect(reason)}"
-            )
+        {:error, reason} ->
+          Logger.error(
+            "Skill.Unit.Manager spend_traps failed group_id=#{group.group_id}: #{inspect(reason)}"
+          )
 
-            []
-        end
-
-      _ineligible ->
-        []
+          []
+      end
+    else
+      _ineligible -> []
     end
   end
 

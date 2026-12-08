@@ -7,7 +7,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlWarp do
 
   The portal opens after two seconds and visits its occupants once. Later
   entries require a player's walk destination to be the portal cell. Chat-room
-  occupants and corpses cannot enter. Each qualifying entry spends one of
+  occupants, corpses and players the caster may not act on (its combat ban, or
+  another player's attack immunity) cannot enter. Each qualifying entry spends one of
   `level + 6` uses before checking destination access. An exact same-map,
   same-cell destination puts the whole portal into its working state, preventing
   further player entries. A caster may hold three live portals.
@@ -256,7 +257,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlWarp do
          true <- Unit.living?(target),
          nil <- target.waiting_room,
          true <- walk_destination(target) == group.center,
-         true <- Targeting.placement_reaches?(definition(), {:player, player_id}) do
+         true <- Targeting.placement_reaches?(definition(), {:player, player_id}),
+         true <- Targeting.unit_permitted?(group, {:player, player_id}) do
       working = target.map_name == map and {target.x, target.y} == {x, y}
       updated = %{group | state: state |> Map.put(:uses, uses - 1) |> Map.put(:working, working)}
       if PortalAccess.allowed?(target, map), do: PlayerSession.warp(pid, map, x, y)

@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.WaterBall do
   """
 
   alias Aesir.ZoneServer.Map.Cell, as: MapCell
+  alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cells
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
@@ -18,10 +19,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.WaterBall do
 
   @doc """
   Stores an invisible sequence group and one cell per entry of `cells`, in
-  order. Every consumable skill-unit cell on an entry (Deluge, Hidden Water) is
-  removed from its group. A player's sequence keeps only the entries that held
-  such a unit or map water; a Water Ball token alone is not water. Any other
-  caster keeps every entry.
+  order. A player's sequence keeps only the entries that hold map water or a
+  consumable skill-unit cell (Deluge, Hidden Water) whose placer may act on the
+  caster (`Targeting.unit_permitted?/2`); a Water Ball token alone is not
+  water. Any other caster keeps every entry. Every consumable skill-unit cell
+  on a kept entry is removed from its group.
   """
   @spec register_sequence(Group.t(), [Group.cell()]) ::
           {:ok, Group.t()} | {:error, :no_water_source | :visible_sequence | term()}
@@ -125,26 +127,43 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.WaterBall do
 
   defp materialize_cell(group, x, y, sequence_index) do
     source = MapCell.water_source(group.map_name, x, y)
-    consumed? = consume_water_sources(source)
+    owned = owned_sources(source)
 
-    if consumed? or group.caster_type != :player or match?(%{origin: :base}, source),
-      do: create_cell(group, x, y, sequence_index),
-      else: :skip
+    if water?(group, source, owned) do
+      Enum.each(owned, &consume_water_source/1)
+      create_cell(group, x, y, sequence_index)
+    else
+      :skip
+    end
   end
 
-  defp consume_water_sources(%MapCell.WaterSource{origin: :skill_unit, cell_ids: source_ids}),
-    do:
-      Enum.reduce(source_ids, false, fn id, consumed? -> consume_water_source(id) or consumed? end)
+  defp owned_sources(%MapCell.WaterSource{origin: :skill_unit, cell_ids: source_ids}) do
+    Enum.flat_map(source_ids, fn source_id ->
+      with %Cell{} = source <- Storage.get_cell(source_id),
+           %Group{} = owner <- Storage.get(source.group_id) do
+        [{source, owner}]
+      else
+        nil -> []
+      end
+    end)
+  end
 
-  defp consume_water_sources(_source), do: false
+  defp owned_sources(_source), do: []
 
-  defp consume_water_source(source_id) do
-    with %Cell{} = source <- Storage.get_cell(source_id),
-         %Group{} = owner <- Storage.get(source.group_id) do
-      GroupLifecycle.remove_cells(owner, MapSet.new([{source.x, source.y}]))
-      true
-    else
-      nil -> false
+  defp water?(%Group{caster_type: :player, caster_id: id}, source, owned) do
+    match?(%MapCell.WaterSource{origin: :base}, source) or
+      match?(%MapCell.WaterSource{terrain: true}, source) or
+      Enum.any?(owned, fn {_source, owner} ->
+        Targeting.unit_permitted?(owner, {:player, id})
+      end)
+  end
+
+  defp water?(%Group{}, _source, _owned), do: true
+
+  defp consume_water_source({%Cell{x: x, y: y}, %Group{group_id: group_id}}) do
+    case Storage.get(group_id) do
+      %Group{} = owner -> GroupLifecycle.remove_cells(owner, MapSet.new([{x, y}]))
+      nil -> :ok
     end
   end
 

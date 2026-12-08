@@ -15,7 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field.Tick do
 
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
-  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Combat.SkillHeal
@@ -59,32 +58,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field.Tick do
          true <- type in types(group),
          {:ok, {_module, state, _pid}} <- UnitRegistry.get_unit(type, id),
          true <- Unit.living?(state) do
-      if effect == :idun_heal, do: permitted?(group, target), else: enemy?(group, state)
+      if effect == :idun_heal,
+        do: Targeting.unit_permitted?(group, target),
+        else: enemy?(group, state)
     else
       _ -> false
-    end
-  end
-
-  @doc """
-  Whether the field's performer may act on `target`: never when the
-  performer's group bans it, nor on another attack-immune player unless the
-  field reaches party members only.
-  """
-  @spec permitted?(Group.t(), {atom(), integer()}) :: boolean()
-  def permitted?(%Group{} = group, target) do
-    source = performer(group)
-
-    not CombatPermissions.blocked?(source, target) and
-      (group.state.performance.reach == :party or
-         not CombatPermissions.immune?(source, target))
-  end
-
-  defp performer(%Group{caster_type: :player, caster_id: id}), do: {:player, id}
-
-  defp performer(%Group{caster_type: type, caster_id: id}) do
-    case Combat.resolve_combatant(type, id) do
-      {:ok, combatant} -> combatant
-      _gone -> {type, id}
     end
   end
 

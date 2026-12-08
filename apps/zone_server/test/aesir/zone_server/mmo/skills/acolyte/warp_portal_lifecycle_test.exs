@@ -25,11 +25,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.WarpPortalLifecycleTest do
       stats: %{current_state: %{hp: 1}}
     }
 
-    stub(UnitRegistry, :get_unit, fn :player, 3000 -> {:ok, {PlayerState, player, self()}} end)
+    stub(UnitRegistry, :get_unit, fn
+      :player, 3000 -> {:ok, {PlayerState, player, self()}}
+      :player, 3002 -> {:ok, {PlayerState, %{player | character_id: 3002, x: 99}, self()}}
+    end)
+
     stub(SpatialIndex, :units_in_cell, fn "prontera", 100, 100 -> [{:player, 3000}] end)
 
     group = %Group{
       group_id: 1,
+      caster_type: :player,
+      caster_id: 3002,
       skill_name: :al_warp,
       level: 2,
       center: {100, 100},
@@ -54,6 +60,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.WarpPortalLifecycleTest do
 
     group = %Group{
       group_id: 1,
+      caster_type: :player,
+      caster_id: 3002,
       skill_name: :al_warp,
       level: 2,
       center: {100, 100},
@@ -71,7 +79,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.WarpPortalLifecycleTest do
       stats: %{current_state: %{hp: 1}}
     }
 
-    stub(UnitRegistry, :get_unit, fn :player, 3000 -> {:ok, {PlayerState, player, self()}} end)
+    stub(UnitRegistry, :get_unit, fn
+      :player, 3000 -> {:ok, {PlayerState, player, self()}}
+      :player, 3002 -> {:ok, {PlayerState, %{player | character_id: 3002, x: 99}, self()}}
+    end)
+
     assert {:ok, unchanged} = AlWarp.on_touch(group, {:player, 3000})
     assert unchanged.state.uses == 8
     refute_received {:"$gen_cast", {:movement, {:warp, _, _, _}}}
@@ -87,11 +99,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.WarpPortalLifecycleTest do
       stats: %{current_state: %{hp: 1}}
     }
 
-    stub(UnitRegistry, :get_unit, fn :player, 3000 -> {:ok, {PlayerState, target, self()}} end)
+    stub(UnitRegistry, :get_unit, fn
+      :player, 3000 -> {:ok, {PlayerState, target, self()}}
+      :player, 3002 -> {:ok, {PlayerState, %{target | character_id: 3002, x: 99}, self()}}
+    end)
+
     stub(PortalAccess, :allowed?, fn %PlayerState{character_id: 3000}, "izlude" -> false end)
 
     group = %Group{
       group_id: 1,
+      caster_type: :player,
+      caster_id: 3002,
       skill_name: :al_warp,
       level: 2,
       center: {100, 100},
@@ -120,10 +138,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.WarpPortalLifecycleTest do
       stats: %{current_state: %{hp: 1}}
     }
 
-    stub(UnitRegistry, :get_unit, fn :player, 3000 -> {:ok, {PlayerState, target, self()}} end)
+    stub(UnitRegistry, :get_unit, fn
+      :player, 3000 -> {:ok, {PlayerState, target, self()}}
+      :player, 3002 -> {:ok, {PlayerState, %{target | character_id: 3002, x: 99}, self()}}
+    end)
 
     group = %Group{
       group_id: 1,
+      caster_type: :player,
+      caster_id: 3002,
       skill_name: :al_warp,
       level: 2,
       map_name: "prontera",

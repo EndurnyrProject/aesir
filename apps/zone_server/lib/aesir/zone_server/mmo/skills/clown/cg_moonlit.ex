@@ -68,6 +68,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgMoonlit do
   def on_touch(%Group{state: %{performance: %{performers: performers}}} = group, {type, id}) do
     with false <- type == :player and id in performers,
          true <- Targeting.placement_reaches?(definition(), {type, id}),
+         true <- Targeting.unit_permitted?(group, {type, id}),
          {:ok, {_module, unit, _pid}} <- UnitRegistry.get_unit(type, id) do
       {dx, dy} = Geometry.facing_delta(unit.dir)
       Knockback.knockback(type, id, unit.x - dx, unit.y - dy, 2)

@@ -283,7 +283,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field do
   def reaches?(reach, %Group{} = group, {type, id}) do
     case UnitRegistry.get_unit(type, id) do
       {:ok, {_module, target, _pid}} ->
-        eligible_unit?(reach, group, type, target) and Tick.permitted?(group, {type, id})
+        eligible_unit?(reach, group, type, target) and
+          Targeting.unit_permitted?(group, {type, id})
 
       _ ->
         false

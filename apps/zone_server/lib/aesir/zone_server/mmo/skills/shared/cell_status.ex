@@ -26,7 +26,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.CellStatus do
   def grant(%Group{} = group, definition, status, params, {unit_type, unit_id} = unit) do
     if CombatTarget.combat_unit?(unit) and living?(unit) and
          not StatusStorage.has_status?(unit_type, unit_id, status) and
-         Targeting.placement_reaches?(definition, unit) do
+         Targeting.placement_reaches?(definition, unit) and
+         Targeting.unit_permitted?(group, unit) do
       StatusInterpreter.apply_status(
         unit_type,
         unit_id,

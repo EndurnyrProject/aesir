@@ -41,7 +41,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Ground do
   @typedoc """
   An action a unit strike asks the manager to run at once, without invoking
   any group's own strike callbacks: Claymore Trap's spend command marks the
-  armed traps in its blast area used, so detonations never recurse;
+  armed traps in its blast area that the striking group may act on used, so
+  detonations never recurse;
   `:remove_cells` deletes cells of the striking group itself (a Fire Wall cell
   whose hit budget ran out), running `on_out` for their occupants and ending
   the group with its last cell. `{:after_cell, command}` runs the command only

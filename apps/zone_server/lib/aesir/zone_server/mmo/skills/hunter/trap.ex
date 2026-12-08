@@ -113,7 +113,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.Trap do
   Whether `mover` may trigger this trap relative to its exact caster group.
 
   Player traps follow the supported field policy, including active versus maps.
-  Mob traps retain their PvE player and Homunculus hostility.
+  Mob traps retain their PvE player and Homunculus hostility, except towards a
+  unit their placer may not act on (`Targeting.unit_permitted?/2`).
   """
   @spec enemy?(Group.t(), {atom(), integer()}) :: boolean()
   def enemy?(%Group{caster_type: :player} = group, {mover_type, mover_id}) do
@@ -129,7 +130,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.Trap do
 
   def enemy?(%Group{caster_type: :mob} = group, {mover_type, mover_id})
       when mover_type in [:player, :homunculus] do
-    Targeting.validate_field_status(group, %{unit_type: mover_type, unit_id: mover_id}) == :ok
+    Targeting.unit_permitted?(group, {mover_type, mover_id}) and
+      Targeting.validate_field_status(group, %{unit_type: mover_type, unit_id: mover_id}) == :ok
   end
 
   def enemy?(%Group{}, {_mover_type, _mover_id}), do: false
