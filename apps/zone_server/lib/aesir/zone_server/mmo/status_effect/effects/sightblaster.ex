@@ -7,7 +7,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Sightblaster do
   consumes the status only after the whole sweep. Misses, reflected spells and
   suppressed hits leave it armed. Movement alone never triggers a strike.
 
-  Trap strikes do not consume the status. An armed caster is immune to trap
+  A contact the caster's group bans, or an attack-immune player's unit, is
+  neither struck nor lifts trap immunity. Trap strikes do not consume the
+  status. An armed caster is immune to trap
   triggers until a skill-unit contact temporarily lifts that immunity; the
   next tick restores it. Renewal strikes for 600% Fire MATK, classic for 100%,
   with three cells of knockback on a damaging hit.
@@ -26,6 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Sightblaster do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell
@@ -102,6 +105,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Sightblaster do
 
   defp eligible?(caster_id, {type, id} = contact) do
     with true <- living_contact?(contact),
+         true <- permitted?({:player, caster_id}, contact),
          {:ok, definition} <- Catalog.by_id(@skill_id) do
       Targeting.validate_skill_use(
         %{unit_type: :player, unit_id: caster_id},
@@ -112,6 +116,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Sightblaster do
     else
       _unavailable -> false
     end
+  end
+
+  defp permitted?(caster, contact) do
+    not CombatPermissions.blocked?(caster, contact) and
+      not CombatPermissions.immune?(caster, contact)
   end
 
   defp trap?({:skill_unit, cell_id}) do

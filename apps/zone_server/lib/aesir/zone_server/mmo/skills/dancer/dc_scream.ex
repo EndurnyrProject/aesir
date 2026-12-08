@@ -122,6 +122,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcScream do
     unless {unit_type, unit_id} == {payload.caster_type, payload.caster_id} do
       with {:ok, _pid, target, ^unit_type} <- TargetResolver.resolve(unit_type, unit_id),
            false <- excluded_player?(target),
+           false <- Targeting.permission_refused?(caster, {unit_type, unit_id}),
            {:ok, success_rate, duration} <- eligibility(caster, target, level) do
         OnHitEffects.direct(caster, {unit_type, unit_id}, BattleFlags.type_bit(:misc), @skill_id)
 

@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot do
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
@@ -78,7 +79,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot do
     |> party_recipients(radius)
     |> then(fn party -> [caster | party] end)
     |> Enum.uniq_by(& &1.character_id)
-    |> Enum.filter(&reachable?/1)
+    |> Enum.filter(&reachable?(caster, &1))
   end
 
   defp recipients(%PlayerState{} = caster, :players, radius) do
@@ -99,7 +100,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot do
 
     [caster | nearby]
     |> Enum.uniq_by(& &1.character_id)
-    |> Enum.filter(&reachable?/1)
+    |> Enum.filter(&reachable?(caster, &1))
   end
 
   defp recipients(%PlayerState{} = caster, :enemy, radius) do
@@ -111,7 +112,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot do
     )
   end
 
-  defp reachable?(player), do: Unit.living?(player) and not Invincibility.active?(player)
+  # An ally song's group ban still applies to every recipient, the caster included.
+  defp reachable?(caster, player) do
+    Unit.living?(player) and not Invincibility.active?(player) and
+      not CombatPermissions.blocked?(
+        {:player, caster.character_id},
+        {:player, player.character_id}
+      )
+  end
 
   defp party_recipients(%PlayerState{party_id: party_id}, _radius) when party_id in [nil, 0],
     do: []

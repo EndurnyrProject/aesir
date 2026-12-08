@@ -212,7 +212,7 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
   end
 
   describe "Ruwach aura" do
-    test "a session-driven cast applies sc_ruwach, reveals a concealed unit, and splashes" do
+    test "a session-driven cast applies sc_ruwach, reveals concealed units, and strikes the revealed enemy" do
       caster =
         start_player_session(
           id: 9301,
@@ -246,6 +246,19 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
       mob =
         start_mob_session(unit_id: 93_050, map_name: "prontera", position: {150, 151}, hp: 100)
 
+      visible =
+        start_mob_session(unit_id: 93_051, map_name: "prontera", position: {149, 150}, hp: 100)
+
+      on_exit(fn -> StatusStorage.remove_status(:mob, mob.unit_id, :sc_hiding) end)
+
+      assert :ok =
+               StatusInterpreter.apply_status(:mob, mob.unit_id, :sc_hiding,
+                 caster_id: mob.unit_id,
+                 source_type: :mob
+               )
+
+      assert StatusStorage.has_status?(:mob, mob.unit_id, :sc_hiding)
+
       ruwach = catalog_id(:al_ruwach)
       learn(caster.pid, ruwach)
       flush_packets()
@@ -259,9 +272,12 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
         target_id: caster.character.id
       })
 
-      # The pulse splashes the in-range mob with a holy AL_RUWACH hit.
+      # The pulse strikes the concealed mob it revealed with a holy AL_RUWACH hit;
+      # the visible mob is not hit.
       mob_id = mob.unit_id
+      visible_id = visible.unit_id
       assert_receive {:packet_sent, %SkillDamage{skill_id: 24, target_id: ^mob_id}, _}, 1_000
+      refute_receive {:packet_sent, %SkillDamage{skill_id: 24, target_id: ^visible_id}, _}, 600
 
       # The pulse runs from `on_apply`, which the status interpreter calls before
       # it commits the row - so the splash packet above can arrive first. Poll

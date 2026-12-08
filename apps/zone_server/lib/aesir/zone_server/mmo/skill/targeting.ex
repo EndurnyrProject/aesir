@@ -117,6 +117,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   @tatamigaeshi 527
 
   @doc """
+  Whether an enemy check from the `caster` unit snapshot on `target` is refused
+  by a combat ban of the caster's master or the attack immunity of the
+  target's master. A player-owned monster answers to its owner.
+  """
+  @spec permission_refused?(PlayerState.t() | MobState.t(), Ref.t()) :: boolean()
+  def permission_refused?(caster, target) do
+    source = relationship_combatant(caster)
+    CombatPermissions.blocked?(source, target) or CombatPermissions.immune?(source, target)
+  end
+
+  @doc """
   Validates that `target` is a living enemy of `attacker` that can be targeted:
   an invincible player cannot (`Unit.Player.Invincibility`).
   """

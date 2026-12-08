@@ -278,12 +278,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field do
     )
   end
 
-  @doc "Whether the field's `reach` lets it target `mover`."
+  @doc "Whether the field's `reach` lets it target `mover` and its performer may act on it."
   @spec reaches?(atom(), Group.t(), {atom(), integer()}) :: boolean()
   def reaches?(reach, %Group{} = group, {type, id}) do
     case UnitRegistry.get_unit(type, id) do
-      {:ok, {_module, target, _pid}} -> eligible_unit?(reach, group, type, target)
-      _ -> false
+      {:ok, {_module, target, _pid}} ->
+        eligible_unit?(reach, group, type, target) and Tick.permitted?(group, {type, id})
+
+      _ ->
+        false
     end
   end
 

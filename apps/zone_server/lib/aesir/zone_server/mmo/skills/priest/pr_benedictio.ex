@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrBenedictio do
 
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
   alias Aesir.ZoneServer.Mmo.Combat.SkillHeal
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
@@ -133,11 +134,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrBenedictio do
       duration: Enum.at(definition.duration, level - 1)
     ]
 
+    source = {:player, caster.character_id}
+
     caster.map_name
     |> units_in_square(x, y, definition.splash_radius)
     |> Enum.filter(&match?({:player, _id}, &1))
-    |> Enum.each(fn {:player, target_id} ->
-      with {:ok, {module, state, _pid}} <- UnitRegistry.get_unit(:player, target_id),
+    |> Enum.each(fn {:player, target_id} = target ->
+      with false <- CombatPermissions.blocked?(source, target),
+           false <- CombatPermissions.immune?(source, target),
+           {:ok, {module, state, _pid}} <- UnitRegistry.get_unit(:player, target_id),
            true <- Unit.living?(state),
            false <- Invincibility.active?(state),
            false <- undead_or_demon?(module, state) do

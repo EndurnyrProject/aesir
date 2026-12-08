@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoAbsorbspirits do
     cast_time: [renewal: [], pre_renewal: [2_000]],
     fixed_cast_time: [renewal: [500], pre_renewal: []]
 
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.Skill.Active
@@ -71,9 +72,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoAbsorbspirits do
 
   @impl Active
   def cast(caster, :self, _level, _definition) do
-    {spheres, consumed} = SpiritSpheres.clear(caster.spirit_spheres)
-    reward = Formulas.absorb_player_sphere_sp(length(consumed))
-    {:deferred, %{caster | spirit_spheres: spheres}, {:absorb_local, reward}}
+    self_ref = {:player, caster.character_id}
+
+    if CombatPermissions.blocked?(self_ref, self_ref) do
+      {:failed, caster, :invalid_target}
+    else
+      {spheres, consumed} = SpiritSpheres.clear(caster.spirit_spheres)
+      reward = Formulas.absorb_player_sphere_sp(length(consumed))
+      {:deferred, %{caster | spirit_spheres: spheres}, {:absorb_local, reward}}
+    end
   end
 
   def cast(caster, {:unit, target_id}, _level, _definition) do
