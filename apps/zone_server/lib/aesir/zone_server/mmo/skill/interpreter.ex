@@ -48,6 +48,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Interpreter do
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.ItemCast
   alias Aesir.ZoneServer.Mmo.Skill.Origin
+  alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.UseRestrictions
   alias Aesir.ZoneServer.Npc.SkillCaster
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -901,6 +902,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Interpreter do
   This path skips learned level, SP/HP/zeny, catalysts, ammo, weight, cooldown,
   cast time, range, and the act-delay gate. It arms neither cooldown nor act
   delay because the command has no cooldown and its synthetic caster is one-shot.
+  The cast-end target refusal still applies: an attack-type support skill such
+  as Dispell fails on an attack-immune or invincible player.
+
   """
   @spec npc_cast(SkillCaster.t(), integer() | atom(), pos_integer(), {:unit, integer()}) ::
           {:ok, SkillCaster.t()} | {:error, atom()}
@@ -912,8 +916,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Interpreter do
          :ok <- CastConditions.check_support_target(definition),
          :ok <- CastConditions.check_npc_facilities(definition),
          {:ok, module} <- CastConditions.fetch_active_module(definition),
-         :ok <- module.validate(caster, {:unit, target_id}, level, definition) do
+         :ok <- module.validate(caster, {:unit, target_id}, level, definition),
+         nil <- Targeting.castend_refusal({:npc, caster.npc_gid}, {:unit, target_id}, definition) do
       invoke_npc_cast(module, caster, {:unit, target_id}, level, definition)
+    else
+      reason when is_atom(reason) -> {:error, reason}
+      error -> error
     end
   end
 

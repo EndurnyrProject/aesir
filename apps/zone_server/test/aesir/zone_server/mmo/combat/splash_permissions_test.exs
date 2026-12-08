@@ -107,15 +107,25 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashPermissionsTest do
     plain = player(11, 10)
     immune = player(12, 10)
     homunculus = homunculus(immune, 11, 11)
-    put_flags(immune, [:immune])
-
-    SkillAttack.execute_splash_attack(caster, {10, 10}, 2, skill_id: @bash, skill_level: 1)
-    MagicAttack.execute_magic_splash(caster, {10, 10}, 2, skill_id: @bash, skill_level: 1)
-
     plain_id = plain.character_id
-    assert_received {:calculated, ^plain_id}
-    assert_received {:calculated, ^plain_id}
     immune_id = immune.character_id
+
+    splash = fn ->
+      SkillAttack.execute_splash_attack(caster, {10, 10}, 2, skill_id: @bash, skill_level: 1)
+      MagicAttack.execute_magic_splash(caster, {10, 10}, 2, skill_id: @bash, skill_level: 1)
+    end
+
+    splash.()
+
+    for id <- [plain_id, immune_id, homunculus, plain_id, immune_id, homunculus] do
+      assert_received {:calculated, ^id}
+    end
+
+    put_flags(immune, [:immune])
+    splash.()
+
+    assert_received {:calculated, ^plain_id}
+    assert_received {:calculated, ^plain_id}
     refute_received {:calculated, ^immune_id}
     refute_received {:calculated, ^homunculus}
   end
@@ -226,7 +236,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashPermissionsTest do
         map_name: @map,
         x: x,
         y: y,
-        hp: 100
+        hp: 100,
+        lifecycle: :active
       )
 
     :ok = UnitRegistry.register_unit(:homunculus, gid, HomunculusState, homunculus, self())

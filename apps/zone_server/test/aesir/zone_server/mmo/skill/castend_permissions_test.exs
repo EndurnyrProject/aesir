@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastendPermissionsTest do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.MobSkill.Executor
   alias Aesir.ZoneServer.Mmo.Skill.CastConditions
+  alias Aesir.ZoneServer.Mmo.Skill.Interpreter
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessing
   alias Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHeal
@@ -20,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastendPermissionsTest do
   alias Aesir.ZoneServer.Mmo.Skills.Professor.PfSoulchange
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Npc.SkillCaster
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
@@ -197,6 +199,26 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastendPermissionsTest do
 
       assert {:failed, ^caster, :invalid_target, :spare_items} =
                PrAspersio.cast(caster, {:unit, summon.instance_id}, 1, PrAspersio.definition())
+    end
+  end
+
+  describe "scripted NPC casts" do
+    test "Dispell fails on an immune player and keeps their buffs; support still reaches them" do
+      npc = SkillCaster.new(2_001, 99, 60, {150, 150}, "prontera")
+      plain = calculated_player().character_id
+      immune = calculated_player(attack_immune: true).character_id
+
+      for id <- [plain, immune] do
+        assert {:ok, ^npc} = Interpreter.npc_cast(npc, :al_incagi, 10, {:unit, id})
+      end
+
+      assert {:error, :invalid_target} =
+               Interpreter.npc_cast(npc, :sa_dispell, 5, {:unit, immune})
+
+      assert StatusStorage.has_status?(:player, immune, :sc_increaseagi)
+
+      assert {:ok, ^npc} = Interpreter.npc_cast(npc, :sa_dispell, 5, {:unit, plain})
+      refute StatusStorage.has_status?(:player, plain, :sc_increaseagi)
     end
   end
 

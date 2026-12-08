@@ -187,6 +187,22 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.AiRuntimeTest do
     assert stopped.homunculus_runtime.movement_timer_ref == nil
   end
 
+  test "a chase toward a monster the owner's group may not attack never starts" do
+    register_mob(910, 8, 2)
+    session = active_session()
+    owner_id = session.game_state.character_id
+    :ok = UnitRegistry.put_combat_flags(owner_id, self(), MapSet.new([:pvm]))
+
+    refused = MovementHandler.chase(session, {:mob, 910})
+
+    assert refused.homunculus.target == nil
+    assert refused.homunculus_runtime.movement_path == []
+    assert refused.homunculus_runtime.movement_timer_ref == nil
+
+    :ok = UnitRegistry.put_combat_flags(owner_id, self(), MapSet.new())
+    assert MovementHandler.chase(session, {:mob, 910}).homunculus.target == {:mob, 910}
+  end
+
   test "standby cancels movement and clears casting and target state" do
     session = active_session()
     moving = MovementHandler.move_to(session, {6, 2})

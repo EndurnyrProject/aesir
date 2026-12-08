@@ -52,7 +52,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.CombatPermissions do
   """
   @spec immune?(side(), side()) :: boolean()
   def immune?(source, target) do
-    case target_master(target) do
+    case immunity_master(target) do
       {:player, id} = master ->
         MapSet.member?(UnitRegistry.combat_flags(id), :immune) and
           source_master(source) != master
@@ -78,6 +78,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.CombatPermissions do
     do: climb(Relationship.social_root(combatant), root)
 
   defp target_master({_type, _id} = ref), do: climb(ref, owner(ref))
+
+  # Immunity lives only on a registered player, the top of any chain, so the
+  # target's owners are climbed without presence checks.
+  defp immunity_master(%Combatant{} = combatant), do: source_master(combatant)
+  defp immunity_master({_type, _id} = ref), do: top_owner(ref)
 
   defp top_owner(ref) do
     case owner(ref) do

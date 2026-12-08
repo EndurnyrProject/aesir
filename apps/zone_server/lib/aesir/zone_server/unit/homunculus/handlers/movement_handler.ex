@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.MovementHandler do
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapCache
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Homunculus.Stats
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
@@ -153,10 +154,15 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.MovementHandler do
     |> put_standby(true)
   end
 
-  @doc "Paths toward a live typed target and stops within attack range."
+  @doc """
+  Paths toward a live typed target and stops within attack range. A target the
+  owner's combat bans or the target master's attack immunity refuse is dropped
+  before any path starts.
+  """
   @spec chase(SessionState.t(), Unit.Ref.t()) :: SessionState.t()
   def chase(%SessionState{} = session, target_ref) do
     with %HomunculusState{} = homunculus <- session.homunculus,
+         false <- attack_refused?(homunculus, target_ref),
          {:ok, {target_x, target_y, target_map}} <- target_position(target_ref),
          true <- target_map == homunculus.map_name,
          true <-
@@ -169,6 +175,13 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.MovementHandler do
       false -> stop(session, false)
       _invalid -> stop(session, true)
     end
+  end
+
+  defp attack_refused?(%HomunculusState{owner_character_id: owner}, target_ref) do
+    source = {:player, owner}
+
+    CombatPermissions.blocked?(source, target_ref) or
+      CombatPermissions.immune?(source, target_ref)
   end
 
   @doc "Consumes exactly one matching movement timer and advances at most one cell."
