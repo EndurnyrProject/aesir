@@ -1102,8 +1102,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     end
   end
 
-  defp choose_evasion_window(_attacker), do: nil
-
   defp apply_evasion_effects(player, {%HandedAttack{evasion_effects: effects}, _delivery}),
     do: Enum.reduce(effects, player, fn effect, current -> effect.(current) end)
 

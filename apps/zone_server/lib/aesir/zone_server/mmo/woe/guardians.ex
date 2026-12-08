@@ -281,9 +281,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Guardians do
     end
   end
 
-  @spec guardup_level(non_neg_integer() | nil) :: 0..3
-  defp guardup_level(nil), do: 0
-
+  @spec guardup_level(non_neg_integer()) :: 0..3
   defp guardup_level(guild_id) do
     case GuildManager.get(guild_id) do
       {:ok, guild} -> GuildState.skill_level(guild, @guardup_skill_id)

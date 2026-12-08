@@ -263,7 +263,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargets do
   Wall) may still be struck: the caster's master is not banned from the cell's
   placer, and the placer is not immune to the caster's attacks.
   """
-  @spec skill_unit_permitted?(Combatant.t() | map(), Combatant.t() | Ref.t()) :: boolean()
+  @spec skill_unit_permitted?(Combatant.t() | Ref.t() | map(), Combatant.t() | Ref.t()) ::
+          boolean()
   def skill_unit_permitted?(%{relation_unavailable: true, unit_id: id}, target),
     do: skill_unit_permitted?({:player, id}, target)
 
