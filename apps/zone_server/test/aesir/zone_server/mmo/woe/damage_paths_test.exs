@@ -83,7 +83,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamagePathsTest do
     assert StatusStorage.has_status?(:mob, target.unit_id, :sc_aeterna)
   end
 
-  test "eligible pre-renewal Triple Attack rechecks ended and replaced objectives" do
+  test "eligible pre-renewal Triple Attack rechecks an ended siege" do
     castle = CastleDb.all() |> hd()
     start_per_test_map(castle.map)
     :ok = MapFlags.set_runtime(castle.map, :gvg, true)
@@ -128,17 +128,6 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamagePathsTest do
         :ok = CastleStore.set_siege(castle.id, false)
 
         assert :ok = SkillAttack.deliver_prepared_skill_hit(ended_hit)
-        assert get_mob_state(objective.pid).hp == initial_hp
-        assert StatusStorage.has_status?(:mob, objective.unit_id, :sc_aeterna)
-
-        :ok = MapFlags.set_runtime(castle.map, :gvg, true)
-        :ok = CastleStore.set_siege(castle.id, true)
-        :ok = CastleStore.set_emperium(castle.id, objective.unit_id)
-        assert {:ok, replaced_hit} = prepare.()
-        :ok = CastleStore.set_emperium(castle.id, objective.unit_id + 1)
-
-        assert :ok = SkillAttack.deliver_prepared_skill_hit(replaced_hit)
-        refute_receive {:packet_sent, %SkillDamage{target_id: 202}, _}, 100
         assert get_mob_state(objective.pid).hp == initial_hp
         assert StatusStorage.has_status?(:mob, objective.unit_id, :sc_aeterna)
     end

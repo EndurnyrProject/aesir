@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinStatusLifecycleIntegrationTest do
   alias Aesir.Repo
   alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.GatType
+  alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Option
@@ -367,7 +368,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinStatusLifecycleIntegrationTest do
     damage = hp_before - get_mob_state(target.pid).hp
     assert damage > 0
     assert StatusStorage.has_status?(:mob, target.unit_id, :sc_autoguard)
-    assert StatusStorage.has_status?(:mob, target.unit_id, :sc_poison)
+    assert eventually(fn -> StatusStorage.has_status?(:mob, target.unit_id, :sc_poison) end)
     assert inventory_amount(armed.pid, @venom_knife_item) == 1
 
     unarmed = start_assassin(%{@venom_knife => 1}, {5, 6})
@@ -655,7 +656,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinStatusLifecycleIntegrationTest do
   end
 
   defp put_wall(map_name, x, y) do
-    {:ok, map} = Aesir.ZoneServer.Map.MapCache.get(map_name)
+    {:ok, map} = MapCache.get(map_name)
     updated = MapData.set_cell(map, x, y, GatType.wall())
     :ets.insert(EtsTable.table_for(:map_cache), {map_name, updated})
   end
