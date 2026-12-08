@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.LineTargets do
 
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Map.LineOfSight
+  alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
@@ -31,7 +32,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.LineTargets do
 
   `target_skill_units: true` makes a monster caster's search reach targetable
   traps on the chosen cells, and `hits_ice_wall: true` its Ice Wall cells;
-  either is an enemy of any monster, whoever placed it. A player's or
+  either is an enemy of any monster, whoever placed it, unless the monster's
+  master is banned from the placer or the placer is immune. A player's or
   homunculus's search never reaches a skill unit.
   """
   @spec select(String.t(), {integer(), integer()}, {integer(), integer()}, map(), keyword()) ::
@@ -71,7 +73,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.LineTargets do
 
       (traps? and TrapCombatTarget.targetable?(target_ref)) or
           (ice_wall? and CombatTarget.ice_wall?(target_ref)) ->
-        skill_unit_on_line?(target_ref, cell_set, sighted?)
+        SplashTargets.skill_unit_permitted?(caster, target_ref) and
+          skill_unit_on_line?(target_ref, cell_set, sighted?)
 
       true ->
         false

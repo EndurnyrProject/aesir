@@ -561,7 +561,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     )
   end
 
-  defp validate_physical_skill_target(_attacker, %{unit_type: :skill_unit}, 214), do: :ok
+  defp validate_physical_skill_target(attacker, %{unit_type: :skill_unit} = target, 214),
+    do: skill_unit_target(attacker, target)
 
   defp validate_physical_skill_target(attacker, target, _skill_id),
     do: Targeting.validate_enemy(attacker, target)
@@ -1774,10 +1775,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     end
   end
 
-  defp validate_trap_splash_enemy(_attacker, %{unit_type: :skill_unit}), do: :ok
+  defp validate_trap_splash_enemy(attacker, %{unit_type: :skill_unit} = target),
+    do: skill_unit_target(attacker, target)
 
   defp validate_trap_splash_enemy(attacker, target),
     do: Targeting.validate_enemy(attacker, target)
+
+  defp skill_unit_target(attacker, target) do
+    if SplashTargets.skill_unit_permitted?(attacker, target),
+      do: :ok,
+      else: {:error, :invalid_target}
+  end
 
   defp misc_damage_opts(base_damage, element, skill_id, attack_flag, misc_opts) do
     opts = [

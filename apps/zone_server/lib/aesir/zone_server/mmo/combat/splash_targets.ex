@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargets do
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell, as: SkillUnitCell
@@ -251,10 +252,25 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SplashTargets do
   # otherwise reject the caster as its own target.
   defp splash_hittable?(_caster, _target, target_ref, target_ref), do: true
 
-  defp splash_hittable?(_caster, %{unit_type: :skill_unit}, _target_ref, _caster_ref), do: true
+  defp splash_hittable?(caster, %{unit_type: :skill_unit} = target, _target_ref, _caster_ref),
+    do: skill_unit_permitted?(caster, target)
 
   defp splash_hittable?(caster, target, _target_ref, _caster_ref),
     do: splash_enemy?(caster, target)
+
+  @doc """
+  Whether a skill-unit cell admitted as an enemy of any caster (a trap, an Ice
+  Wall) may still be struck: the caster's master is not banned from the cell's
+  placer, and the placer is not immune to the caster's attacks.
+  """
+  @spec skill_unit_permitted?(Combatant.t() | map(), Combatant.t() | Ref.t()) :: boolean()
+  def skill_unit_permitted?(%{relation_unavailable: true, unit_id: id}, target),
+    do: skill_unit_permitted?({:player, id}, target)
+
+  def skill_unit_permitted?(caster, target) do
+    not CombatPermissions.blocked?(caster, target) and
+      not CombatPermissions.immune?(caster, target)
+  end
 
   defp resolve_splash_caster(%{unit_type: _unit_type} = caster), do: caster
 

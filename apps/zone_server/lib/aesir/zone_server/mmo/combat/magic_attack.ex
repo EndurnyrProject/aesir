@@ -1531,10 +1531,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   end
 
   # A skill unit reaches a strike only when its selection admitted it as an enemy.
-  defp validate_magic_splash_enemy(_attacker, %{unit_type: :skill_unit}), do: :ok
+  defp validate_magic_splash_enemy(attacker, %{unit_type: :skill_unit} = target),
+    do: skill_unit_target(attacker, target)
 
   defp validate_magic_splash_enemy(attacker, target),
     do: Targeting.validate_enemy(attacker, target)
+
+  defp skill_unit_target(attacker, target) do
+    if SplashTargets.skill_unit_permitted?(attacker, target),
+      do: :ok,
+      else: {:error, :invalid_target}
+  end
 
   defp merge_magic_splash_result(results, nil), do: results
 
