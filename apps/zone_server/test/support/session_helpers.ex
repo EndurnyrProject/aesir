@@ -5,8 +5,10 @@ defmodule Aesir.ZoneServer.SessionHelpers do
   for testing multi-player interactions.
   """
 
+  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.MapLoaded
+  alias Aesir.Repo
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Unit.Mob.MobSession
@@ -67,6 +69,7 @@ defmodule Aesir.ZoneServer.SessionHelpers do
     # The session spawns the player where the character record says it is,
     # so the requested map and position are written there first.
     character = %{character | last_map: map_name, last_x: x, last_y: y}
+    ensure_account(character)
 
     {:ok, pid} =
       PlayerSession.start_link(%{
@@ -400,6 +403,29 @@ defmodule Aesir.ZoneServer.SessionHelpers do
   end
 
   # Private helper functions
+
+  # The session reads its account's group when it starts, so the account a
+  # test character names must exist. The sequence is raised past the inserted
+  # id so a later factory account cannot collide with it.
+  defp ensure_account(%Character{account_id: id}) when is_integer(id) do
+    if is_nil(Repo.get(Account, id)) do
+      Repo.insert!(%Account{
+        id: id,
+        userid: "session_helper_#{id}",
+        user_pass: "password",
+        email: "session_helper_#{id}@test.local"
+      })
+
+      Repo.query!(
+        "SELECT setval('accounts_id_seq', GREATEST($1, (SELECT last_value FROM accounts_id_seq)))",
+        [id]
+      )
+    end
+
+    :ok
+  end
+
+  defp ensure_account(_character), do: :ok
 
   defp create_test_character(opts) do
     %Character{
