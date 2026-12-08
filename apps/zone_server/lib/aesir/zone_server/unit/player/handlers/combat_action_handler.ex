@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.AttackPositioning
   alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit.Landing
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
@@ -81,16 +82,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
       "Attack request: player #{state.game_state.character_id} -> target #{target_id} (action #{action_type})"
     )
 
-    case validate_target_acquirable(state.game_state, target_id) do
-      :ok ->
-        acquire_and_attack(state, target_id, action_type)
+    case acquire_target(state.game_state, target_id) do
+      {:error, :invalid_target} ->
+        refuse_attack_order(state)
 
-      {:error, reason} ->
+      {:error, reason} when reason in [:different_map, :out_of_view] ->
         Logger.debug(
           "Attack rejected: target #{target_id} not acquirable for player #{state.game_state.character_id} (#{inspect(reason)})"
         )
 
         {:noreply, state}
+
+      resolution ->
+        acquire_and_attack(state, target_id, action_type, resolution)
     end
   end
 
@@ -99,39 +103,27 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   # and within view range (the square the coordinator uses to decide
   # what entities a client is told about). This rejects cross-map attacks and
   # attacks on units the client never received, and stops the move-to-attack
-  # logic from auto-walking the player toward an unseen target.
-  defp validate_target_acquirable(game_state, target_id) do
-    case get_target_location(target_id) do
-      {:ok, {target_map, target_x, target_y}} ->
-        cond do
-          target_map != game_state.map_name ->
-            {:error, :different_map}
-
-          Geometry.chebyshev_distance(game_state.x, game_state.y, target_x, target_y) >
-              Config.view_range() ->
-            {:error, :out_of_view}
-
-          true ->
-            :ok
-        end
-
-      {:error, _reason} ->
-        # Target is not in the index. A non-existent target cannot be attacked
-        # anyway; the downstream range/path logic returns the player to idle.
-        # This gate only rejects targets whose position the client can resolve
-        # but is not allowed to act on (wrong map / outside view range).
-        :ok
+  # logic from auto-walking the player toward an unseen target. A visible
+  # target the player may not attack refuses the order before the attack delay
+  # is consulted, so a refused retarget also drops the current attack.
+  # A target missing from the index passes through as its resolution error.
+  defp acquire_target(game_state, target_id) do
+    with {:ok, type, {x, y, map}} <- Combat.resolve_target_position(target_id),
+         :ok <- ensure_in_view(game_state, map, x, y) do
+      permit_target(game_state, {type, target_id}, {x, y})
     end
   end
 
-  defp get_target_location(target_id) do
-    case Combat.resolve_target_position(target_id) do
-      {:ok, _type, {x, y, map}} -> {:ok, {map, x, y}}
-      {:error, reason} -> {:error, reason}
-    end
+  defp ensure_in_view(%{map_name: map_name}, map, _x, _y) when map != map_name,
+    do: {:error, :different_map}
+
+  defp ensure_in_view(game_state, _map, x, y) do
+    if Geometry.chebyshev_distance(game_state.x, game_state.y, x, y) > Config.view_range(),
+      do: {:error, :out_of_view},
+      else: :ok
   end
 
-  defp acquire_and_attack(state, target_id, action_type) do
+  defp acquire_and_attack(state, target_id, action_type, resolution) do
     # Store the action type in game state for later use
     state = %{state | game_state: %{state.game_state | combat_action_type: action_type}}
 
@@ -143,10 +135,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
       PlayerState.attack_wait(state.game_state, attack_delay, AttackSpeed.current_timestamp())
 
     if wait == 0 do
-      # Check if target is in range
-      case check_attack_range(state, target_id) do
+      case range_to(state.game_state, resolution) do
         {:in_range, _distance} ->
-          # Target is in range, execute attack immediately
           execute_immediate_attack(state, target_id)
 
         {:out_of_range, target_pos} ->
@@ -163,6 +153,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
       {:noreply, state}
     end
   end
+
+  defp refuse_attack_order(%{game_state: %{action_state: :combat_moving}} = state),
+    do: {:noreply, cancel_combat_intent(state)}
+
+  defp refuse_attack_order(state), do: handle_stop_attack(state)
 
   @doc """
   Handles reaching the attack position after combat movement.
@@ -334,35 +329,31 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
 
   # Private functions
 
-  defp check_attack_range(state, target_id) do
-    attack_range = Stats.attack_range(state.game_state.stats)
+  defp check_attack_range(state, target_id),
+    do: range_to(state.game_state, get_target_position(state.game_state, target_id))
 
-    case get_target_position(target_id) do
-      {:ok, {target_x, target_y}} ->
-        distance =
-          Geometry.chebyshev_distance(
-            state.game_state.x,
-            state.game_state.y,
-            target_x,
-            target_y
-          )
+  defp range_to(game_state, {:ok, {target_x, target_y} = target_pos}) do
+    distance = Geometry.chebyshev_distance(game_state.x, game_state.y, target_x, target_y)
 
-        if distance <= attack_range do
-          {:in_range, distance}
-        else
-          {:out_of_range, {target_x, target_y}}
-        end
+    if distance <= Stats.attack_range(game_state.stats),
+      do: {:in_range, distance},
+      else: {:out_of_range, target_pos}
+  end
 
-      {:error, reason} ->
-        {:error, reason}
+  defp range_to(_game_state, {:error, _reason} = error), do: error
+
+  defp get_target_position(game_state, target_id) do
+    with {:ok, type, {x, y, _map}} <- Combat.resolve_target_position(target_id) do
+      permit_target(game_state, {type, target_id}, {x, y})
     end
   end
 
-  defp get_target_position(target_id) do
-    case Combat.resolve_target_position(target_id) do
-      {:ok, _type, {x, y, _map}} -> {:ok, {x, y}}
-      {:error, reason} -> {:error, reason}
-    end
+  defp permit_target(game_state, target, position) do
+    source = {:player, game_state.character_id}
+
+    if CombatPermissions.blocked?(source, target) or CombatPermissions.immune?(source, target),
+      do: {:error, :invalid_target},
+      else: {:ok, position}
   end
 
   defp execute_immediate_attack(state, target_id) do
@@ -847,7 +838,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   end
 
   defp handle_target_out_of_range(state, target_id, transitioned_state) do
-    case get_target_position(target_id) do
+    case get_target_position(state.game_state, target_id) do
       {:ok, {new_x, new_y}} ->
         updated_state = %{state | game_state: transitioned_state}
 

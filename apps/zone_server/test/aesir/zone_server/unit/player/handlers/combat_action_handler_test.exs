@@ -429,8 +429,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandlerTest do
     test "the attack handler preserves in-range attacks for every target type" do
       skill_unit_id = SkillUnitId.first()
 
-      stub(UnitRegistry, :get_unit, fn :skill_unit, ^skill_unit_id ->
-        {:ok, {nil, nil, self()}}
+      stub(UnitRegistry, :get_unit, fn
+        :skill_unit, ^skill_unit_id -> {:ok, {nil, nil, self()}}
+        :mob, 2001 -> {:error, :not_found}
       end)
 
       stub(SkillUnitManager, :targetable_cell, fn manager_pid, ^skill_unit_id
@@ -1276,9 +1277,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandlerTest do
 
       stub(SpatialIndex, :get_all_units_in_range, fn _map, _x, _y, _r -> [{:player, 5000}] end)
 
-      stub(UnitRegistry, :get_unit, fn :player, 5000 ->
-        {:ok,
-         {PlayerState, %PlayerState{action_state: :dead, stats: %{current_state: %{hp: 0}}}, nil}}
+      stub(UnitRegistry, :get_unit, fn
+        :player, 5000 ->
+          {:ok,
+           {PlayerState, %PlayerState{action_state: :dead, stats: %{current_state: %{hp: 0}}},
+            nil}}
+
+        :mob, 2000 ->
+          {:error, :not_found}
       end)
 
       stub_open_terrain()
@@ -1300,7 +1306,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandlerTest do
       end)
 
       stub(SpatialIndex, :get_all_units_in_range, fn _map, _x, _y, _r -> [{:player, 5000}] end)
-      stub(UnitRegistry, :get_unit, fn :player, 5000 -> {:error, :not_found} end)
+
+      stub(UnitRegistry, :get_unit, fn
+        :player, 5000 -> {:error, :not_found}
+        :mob, 2000 -> {:error, :not_found}
+      end)
+
       stub_open_terrain()
       capture_moves(:approach)
 

@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.Combat.AttackValidator
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Combat.Critical
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
@@ -2082,12 +2083,20 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   defp validate_player_target(attacker, target, :player),
     do: Targeting.validate_enemy(attacker, target)
 
-  defp validate_player_target(_attacker, _target, _target_type), do: :ok
+  defp validate_player_target(attacker, target, _target_type),
+    do: validate_combat_permissions(attacker, target)
 
-  defp validate_homunculus_target(_attacker, _target, :skill_unit), do: :ok
+  defp validate_homunculus_target(attacker, target, :skill_unit),
+    do: validate_combat_permissions(attacker, target)
 
   defp validate_homunculus_target(attacker, target, _type),
     do: Targeting.validate_enemy(attacker, target)
+
+  defp validate_combat_permissions(attacker, target) do
+    if CombatPermissions.blocked?(attacker, target) or CombatPermissions.immune?(attacker, target),
+      do: {:error, :invalid_target},
+      else: :ok
+  end
 
   defp check_hit_and_calculate_damage(attacker_combatant, defender_combatant) do
     attacker_stats = %{
