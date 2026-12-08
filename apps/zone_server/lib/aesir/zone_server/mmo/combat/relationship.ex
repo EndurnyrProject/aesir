@@ -1,13 +1,15 @@
 defmodule Aesir.ZoneServer.Mmo.Combat.Relationship do
   @moduledoc """
-  Pure relationship decisions over typed combatants and unit references, with
-  an explicit versus context for player-versus-player hostility. Guild
+  Relationship decisions over typed combatants and unit references, with an
+  explicit versus context for player-versus-player hostility. Guild
   friendliness (equal guild or an alliance) is read from the node-local
-  guild registry via `Aesir.ZoneServer.Guild.Relations.friendly?/2`.
+  guild registry via `Aesir.ZoneServer.Guild.Relations.friendly?/2`; combat
+  bans and attack immunity from `CombatPermissions`.
   """
 
   alias Aesir.ZoneServer.Guild.Relations
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Unit.Ref
 
   @typedoc "A field-owned predicate over a typed unit reference."
@@ -63,9 +65,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Relationship do
   `{:pvp, noparty, noguild}` party/guild protection applies unless the matching
   override is set. Mob and homunculus-vs-mob branches are identical across all
   contexts.
+
+  The check is directional: never an enemy when `attacker`'s master is banned
+  from `target`'s master, or `target`'s master is immune to attacks
+  (`CombatPermissions`).
   """
   @spec enemy?(Combatant.t(), Combatant.t(), versus()) :: boolean()
   def enemy?(%Combatant{} = attacker, %Combatant{} = target, versus) do
+    side_enemy?(attacker, target, versus) and
+      not CombatPermissions.blocked?(attacker, target) and
+      not CombatPermissions.immune?(attacker, target)
+  end
+
+  defp side_enemy?(attacker, target, versus) do
     attacker_root = social_root(attacker)
     target_root = social_root(target)
 
@@ -89,14 +101,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Relationship do
   social root (itself and the units it owns), a member of the same nonzero party
   unless a PvP or GvG map turns party protection off, or a member of the same
   or an allied guild unless a PvP map turns guild protection off. PvE maps
-  keep both protections.
+  keep both protections. Never an ally when `attacker`'s master is banned from
+  `target`'s master; attack immunity does not apply.
   """
   @spec ally?(Combatant.t(), Combatant.t(), versus()) :: boolean()
   def ally?(%Combatant{} = attacker, %Combatant{} = target, versus) do
-    Ref.equal?(social_root(attacker), social_root(target)) or
-      (same_party?(attacker, target) and
-         not (match?({:pvp, true, _noguild}, versus) or match?({:gvg, true}, versus))) or
-      (friendly_guild?(attacker, target) and not match?({:pvp, _noparty, true}, versus))
+    (Ref.equal?(social_root(attacker), social_root(target)) or
+       (same_party?(attacker, target) and
+          not (match?({:pvp, true, _noguild}, versus) or match?({:gvg, true}, versus))) or
+       (friendly_guild?(attacker, target) and not match?({:pvp, _noparty, true}, versus))) and
+      not CombatPermissions.blocked?(attacker, target)
   end
 
   @doc "Returns whether a player may directly support the exact owned Homunculus."

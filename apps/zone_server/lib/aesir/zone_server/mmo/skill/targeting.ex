@@ -945,13 +945,21 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
       party_id: Map.get(unit, :party_id, 0),
       guild_id: Map.get(unit, :guild_id, 0),
       map_name: Map.get(unit, :map_name),
-      monster_id: Map.get(unit, :monster_id) || Map.get(unit, :mob_id)
+      monster_id: Map.get(unit, :monster_id) || Map.get(unit, :mob_id),
+      master_root: master_root(unit)
     }
 
     unit
     |> relationship_roots(attrs)
     |> Combatant.new!()
   end
+
+  defp master_root(%Combatant{master_root: root}), do: root
+
+  defp master_root(%MobState{owner_player_id: owner}) when is_integer(owner),
+    do: {:player, owner}
+
+  defp master_root(_unit), do: nil
 
   defp enrich_homunculus(combatant, versus)
 

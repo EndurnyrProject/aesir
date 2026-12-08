@@ -15,8 +15,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget do
 
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Id, as: SkillUnitId
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.Stats.BaseStats
@@ -144,6 +146,27 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget do
     end
   end
 
+  @doc """
+  The unit that placed the cell's group, or `nil` when the cell or its group is
+  gone or the group names no placer.
+  """
+  @spec placer(Cell.t() | {:skill_unit, pos_integer()}) :: Ref.t() | nil
+  def placer({:skill_unit, cell_id}) do
+    case Storage.get_cell(cell_id) do
+      %Cell{} = cell -> placer(cell)
+      nil -> nil
+    end
+  end
+
+  def placer(%Cell{group_id: group_id}) do
+    with %Group{caster_type: type, caster_id: id} when is_integer(id) <- Storage.get(group_id),
+         {:ok, ref} <- Ref.new(type, id) do
+      ref
+    else
+      _no_placer -> nil
+    end
+  end
+
   @doc "Builds the lightweight defender used for basic attacks against a cell."
   @spec to_combatant(Cell.t()) :: Combatant.t()
   def to_combatant(%Cell{} = cell) do
@@ -152,6 +175,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget do
     %Combatant{
       unit_id: cell.cell_id,
       unit_type: :skill_unit,
+      master_root: placer(cell),
       base_stats: %BaseStats{str: 0, agi: 0, vit: 0, int: 0, dex: 0, luk: 0},
       combat_stats: %CombatStats{
         atk: 0,

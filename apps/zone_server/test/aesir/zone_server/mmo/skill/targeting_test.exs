@@ -6,6 +6,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TargetingTest do
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -878,6 +880,48 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TargetingTest do
       refute Targeting.attack_visible?(%{class: :normal, detector: false}, target)
       assert Targeting.attack_visible?(%{class: :boss, detector: false}, target)
       assert Targeting.attack_visible?(%{class: :normal, detector: true}, target)
+    end
+  end
+
+  describe "combat permissions in enemy validation" do
+    test "a :pvp-banned player is refused another player's summon" do
+      attacker = build(:player_state)
+      owner = build(:player_state)
+      :ok = UnitRegistry.register_player(attacker, self())
+      :ok = UnitRegistry.register_player(owner, self())
+      summon = build(:mob_state, owner_player_id: owner.character_id)
+
+      assert :ok = Targeting.validate_enemy_relation(attacker, summon)
+
+      :ok = UnitRegistry.put_combat_flags(attacker.character_id, self(), MapSet.new([:pvp]))
+
+      assert {:error, :invalid_target} = Targeting.validate_enemy_relation(attacker, summon)
+    end
+
+    test "an immune player's skill unit is refused as an enemy" do
+      attacker = build(:player_state)
+      placer = build(:player_state)
+      :ok = UnitRegistry.register_player(placer, self())
+      group = build(:skill_unit_group, caster_type: :player, caster_id: placer.character_id)
+      :ok = Storage.insert(group)
+
+      cell =
+        build(:skill_unit_cell,
+          group_id: group.group_id,
+          map_name: "prontera",
+          x: 1,
+          y: 1,
+          hp: 100
+        )
+
+      :ok = Storage.insert_cell(cell)
+      trap = CombatTarget.to_combatant(cell)
+
+      assert :ok = Targeting.validate_enemy_relation(attacker, trap)
+
+      :ok = UnitRegistry.put_combat_flags(placer.character_id, self(), MapSet.new([:immune]))
+
+      assert {:error, :invalid_target} = Targeting.validate_enemy_relation(attacker, trap)
     end
   end
 end

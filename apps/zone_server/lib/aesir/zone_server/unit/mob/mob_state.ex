@@ -401,6 +401,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
   @impl Aesir.ZoneServer.Unit
   def corpse?(%__MODULE__{}), do: false
 
+  defp owner_root(%__MODULE__{owner_player_id: owner}) when is_integer(owner),
+    do: {:player, owner}
+
+  defp owner_root(%__MODULE__{}), do: nil
+
   @impl Aesir.ZoneServer.Unit
   def to_combatant(%__MODULE__{} = mob_state) do
     mob_data = mob_state.mob_data
@@ -411,6 +416,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
       unit_id: mob_state.instance_id,
       unit_type: :mob,
       social_root: {:mob, mob_state.instance_id},
+      master_root: owner_root(mob_state),
       reward_root: nil,
       guild_id: mob_state.guild_id,
       base_stats: %BaseStats{

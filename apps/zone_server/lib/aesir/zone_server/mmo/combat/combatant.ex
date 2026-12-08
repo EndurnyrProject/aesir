@@ -48,6 +48,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Combatant do
     field :unit_id, integer(), enforce: true
     field :unit_type, unit_type(), enforce: true
     field :social_root, Ref.t()
+    # The unit this combatant answers to for combat permission checks when it
+    # differs from its social root: a player-owned monster's owner, a skill
+    # unit's placer.
+    field :master_root, Ref.t()
     field :reward_root, {:player, pos_integer()}
     field :party_id, non_neg_integer(), default: 0
     field :guild_id, non_neg_integer(), default: 0
