@@ -4,6 +4,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkBerserkTest do
 
   import Aesir.TestWait
 
+  alias Aesir.Commons.Auth
+  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
@@ -35,6 +37,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkBerserkTest do
     stub(SkillCooldownPersistence, :restore_on_spawn, fn state -> state end)
     stub(SkillCooldownPersistence, :save_cooldowns, fn _game_state -> :ok end)
     stub(QuestPersistence, :load_on_spawn, fn state -> state end)
+    stub(Auth, :get_account!, fn _ -> %Account{group_id: 0} end)
     :ok
   end
 

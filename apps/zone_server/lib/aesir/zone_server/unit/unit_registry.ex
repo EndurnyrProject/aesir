@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Unit.UnitRegistry do
 
   import Aesir.ZoneServer.EtsTable, only: [table_for: 1]
 
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Unit
@@ -375,13 +376,49 @@ defmodule Aesir.ZoneServer.Unit.UnitRegistry do
   `get_unit_info/2` working (it dispatches `get_entity_info/1` on the stored
   module) and is the single source of truth for the player's live state.
 
-  Also maintains a reverse `account_id -> char_id` lookup index.
+  Also maintains a reverse `account_id -> char_id` lookup index and a side
+  entry for non-empty combat flags.
   """
   @spec register_player(PlayerState.t(), pid()) :: :ok
   def register_player(%PlayerState{character_id: char_id, account_id: account_id} = state, pid) do
     register_unit(:player, char_id, PlayerState, state, pid)
 
     :ets.insert(table_for(:unit_registry), {{:account_index, account_id}, char_id})
+    write_combat_flags(char_id, PlayerState.combat_flags(state))
+  end
+
+  @doc "Returns a player's registered combat flags, or an empty set on a miss."
+  @spec combat_flags(char_id :: integer()) :: MapSet.t(CombatPermissions.flag())
+  def combat_flags(char_id) do
+    case :ets.lookup(table_for(:unit_registry), {:combat_flags, char_id}) do
+      [{{:combat_flags, ^char_id}, flags}] -> flags
+      [] -> MapSet.new()
+    end
+  end
+
+  @doc "Replaces the current owner's combat flags, deleting the entry for an empty set."
+  @spec put_combat_flags(
+          char_id :: integer(),
+          owner_pid :: pid(),
+          MapSet.t(CombatPermissions.flag())
+        ) ::
+          :ok
+  def put_combat_flags(char_id, owner_pid, flags) do
+    case get_player_pid(char_id) do
+      {:ok, ^owner_pid} -> write_combat_flags(char_id, flags)
+      _ -> :ok
+    end
+  end
+
+  defp write_combat_flags(char_id, flags) do
+    table = table_for(:unit_registry)
+    key = {:combat_flags, char_id}
+
+    if MapSet.size(flags) == 0 do
+      :ets.delete(table, key)
+    else
+      :ets.insert(table, {key, flags})
+    end
 
     :ok
   end
@@ -450,6 +487,7 @@ defmodule Aesir.ZoneServer.Unit.UnitRegistry do
     case get_unit(:player, char_id) do
       {:ok, {_module, state, stored_pid}} when owner_pid == nil or owner_pid == stored_pid ->
         cleanup_account_index(state)
+        :ets.delete(table_for(:unit_registry), {:combat_flags, char_id})
         unregister_unit(:player, char_id)
 
       {:ok, {_module, _state, stored_pid}} ->

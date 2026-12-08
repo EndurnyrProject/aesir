@@ -7,8 +7,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionLingerTest do
 
   @moduletag :capture_log
 
+  alias Aesir.Commons.Auth
   alias Aesir.Commons.Cluster
   alias Aesir.Commons.ClusterTestHelper
+  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.SessionManager
   alias Aesir.ZoneServer.CharacterPersistence
@@ -30,6 +32,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionLingerTest do
     test = self()
 
     Enum.each([Persistence, StatusPersistence, QuestPersistence], &Mimic.copy/1)
+    stub(Auth, :get_account!, fn _ -> %Account{group_id: 0} end)
     stub(Persistence, :load_inventory, fn _char_id -> [] end)
     stub(StatusPersistence, :restore_on_spawn, fn state -> state end)
     stub(StatusPersistence, :save_statuses, fn char_id -> send(test, {:saved, char_id}) end)

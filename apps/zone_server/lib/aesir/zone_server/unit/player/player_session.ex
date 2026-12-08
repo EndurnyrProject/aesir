@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   require Logger
 
+  alias Aesir.Commons.Auth
   alias Aesir.Commons.SessionManager
   alias Aesir.Net.ItemVanished
   alias Aesir.Net.SkillUnitDespawn
@@ -21,6 +22,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Constants.DespawnReason
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
+  alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Basilica
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Navigation.Target
@@ -872,7 +874,17 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   defp continue_init(args, character, updated_game_state) do
     connection_pid = args[:connection_pid]
-    final_game_state = PlayerState.set_process_pid(updated_game_state, self())
+    account_id = updated_game_state.account_id
+
+    combat_bans =
+      if account_id do
+        Auth.get_account!(account_id).group_id |> PortalAccess.combat_bans()
+      else
+        MapSet.new()
+      end
+
+    final_game_state =
+      PlayerState.set_process_pid(%{updated_game_state | combat_bans: combat_bans}, self())
 
     # Monitor the connection process to detect crashes
     connection_monitor_ref = Process.monitor(connection_pid)

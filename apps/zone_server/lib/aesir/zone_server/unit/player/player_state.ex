@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
+  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Fame
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.ItemManagement.EquipLocation
@@ -27,6 +28,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
   alias Aesir.ZoneServer.Mmo.Option
   alias Aesir.ZoneServer.Mmo.Race
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
+  alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonMission
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
@@ -226,6 +228,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     # (`@showdelay`); off by default, ephemeral.
     field :show_delay, boolean(), default: false
 
+    # Login-time bans and session-only immunity are never persisted.
+    field :combat_bans, MapSet.t(PortalAccess.combat_ban()), default: MapSet.new()
+    field :attack_immune, boolean(), default: false
+
     # Inventory keyed by stable session index
     field :inventory, %{non_neg_integer() => InventoryItem.t()}, default: %{}
     # Catalyst-consumption deltas staged by a skill cast for the handler to
@@ -336,6 +342,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     # spawn. Read-only for now (no marriage system); backs the `getpartnerid`
     # script read.
     field :partner_id, non_neg_integer(), default: 0
+  end
+
+  @doc "Returns the player's group combat bans and any session attack immunity."
+  @spec combat_flags(t()) :: MapSet.t(CombatPermissions.flag())
+  def combat_flags(%__MODULE__{combat_bans: bans, attack_immune: immune?}) do
+    if immune?, do: MapSet.put(bans, :immune), else: bans
   end
 
   @doc """

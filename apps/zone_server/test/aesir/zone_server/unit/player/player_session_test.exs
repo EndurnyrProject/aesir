@@ -4,6 +4,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.Commons.Auth
+  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Net.MapLoaded
@@ -155,6 +157,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
     Mimic.copy(Persistence)
     Mimic.copy(QuestPersistence)
 
+    stub(Auth, :get_account!, fn _ -> %Account{group_id: 0} end)
     stub(Persistence, :load_inventory, fn _char_id -> [] end)
     stub(StatusPersistence, :restore_on_spawn, fn state -> state end)
     stub(StatusPersistence, :save_statuses, fn _char_id -> :ok end)

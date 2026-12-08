@@ -21,6 +21,8 @@ defmodule Aesir.ZoneServer.Unit.SessionHygieneTest do
   import ExUnit.CaptureLog
   import Aesir.ZoneServer.SessionHelpers
 
+  alias Aesir.Commons.Auth
+  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -315,6 +317,7 @@ defmodule Aesir.ZoneServer.Unit.SessionHygieneTest do
     Mimic.copy(QuestPersistence)
     Mimic.copy(CharacterPersistence)
 
+    stub(Auth, :get_account!, fn _ -> %Account{group_id: 0} end)
     stub(Persistence, :load_inventory, fn _char_id -> [] end)
     stub(StatusPersistence, :restore_on_spawn, fn state -> state end)
     stub(StatusPersistence, :save_statuses, fn _char_id -> :ok end)
