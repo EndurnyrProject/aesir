@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbashTest do
   alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.Knockback
+  alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -339,6 +340,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbashTest do
       refute_received {:push, {:mob, 2}, _}
       assert hits() == [{:mob, 1}, {:mob, 1}]
     end
+
+    test "reached enemies are bowled in the map's block order, not by coordinate" do
+      place(%{{:mob, 1} => {11, 20}, {:mob, 2} => {13, 19}, {:player, 7} => {13, 21}})
+
+      stub(SplashTargets, :select, fn "prontera", _center, 6, _caster, _hits_caster, _opts ->
+        [{:player, 7}, {:mob, 2}, {:mob, 1}]
+      end)
+
+      bowl(3, {:mob, 1}, fn 8 -> 6 end)
+
+      assert hits() == [{:player, 7}, {:player, 7}, {:mob, 2}, {:mob, 2}, {:mob, 1}, {:mob, 1}]
+    end
   end
 
   defp bowl(level, target, rng) do
@@ -354,7 +367,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbashTest do
       {:ok, {x, y, "prontera"}}
     end)
 
-    stub(Combat, :splash_targets, fn "prontera", _center, 6, _caster -> Map.keys(positions) end)
+    stub(SplashTargets, :select, fn "prontera", _center, 6, _caster, _hits_caster, _opts ->
+      Map.keys(positions)
+    end)
   end
 
   defp hits do

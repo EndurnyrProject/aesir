@@ -14,6 +14,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbash.Chain do
   rolling. Finally it takes its own hit. Every enemy is bowled at most once per
   cast, and a chained enemy outside the lane is not bowled at all.
 
+  The enemies a roll reaches are bowled in the map's block order. A monster's
+  roll also reaches live traps and Ice Wall cells, which count as collisions
+  and take the hits like any enemy; a trap can be pushed, an Ice Wall cannot.
+  A player's or homunculus's roll reaches characters only.
+
   Each hit is an ordinary physical skill attack with its own hit roll. The
   primary target's hits are never re-checked at delivery; every other hit is
   a splash hit.
@@ -22,8 +27,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbash.Chain do
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapData
-  alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.Knockback
+  alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
@@ -54,7 +59,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbash.Chain do
         map: map_data,
         level: level,
         attack: attack,
-        rng: rng
+        rng: rng,
+        selection: selection(combatant)
       }
 
       _ = bowl(ctx, primary, 0, %{visited: MapSet.new(), moved: %{}})
@@ -138,20 +144,21 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbash.Chain do
     end
   end
 
+  # Only a unit bowled this cast has moved, and a bowled unit is skipped before
+  # anything is drawn for it, so the index's block order is the order to bowl in.
   defp enemies_in(ctx, area, center, state) do
     ctx.caster.map_name
-    |> Combat.splash_targets(center, @candidate_radius, ctx.caster)
-    |> Enum.flat_map(&in_area(&1, area, state))
-    |> Enum.sort()
-    |> Enum.map(&elem(&1, 1))
+    |> SplashTargets.select(center, @candidate_radius, ctx.caster, false, ctx.selection)
+    |> Enum.filter(&in_area?(&1, area, state))
   end
 
-  defp in_area(ref, area, state) do
-    with {:ok, {x, y} = cell} <- position(ref, state),
-         true <- inside?(area, cell) do
-      [{{y, x}, ref}]
-    else
-      _outside -> []
+  defp selection(%{unit_type: :mob}), do: [target_skill_units: true, hits_ice_wall: true]
+  defp selection(_caster), do: []
+
+  defp in_area?(ref, area, state) do
+    case position(ref, state) do
+      {:ok, cell} -> inside?(area, cell)
+      :error -> false
     end
   end
 

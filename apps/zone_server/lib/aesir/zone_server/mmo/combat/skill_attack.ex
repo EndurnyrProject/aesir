@@ -558,14 +558,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       target_id,
       opts,
       damage_calculator,
-      &validate_physical_skill_target(&1, &2, Keyword.fetch!(opts, :skill_id))
+      &validate_physical_skill_target/2
     )
   end
 
-  defp validate_physical_skill_target(attacker, %{unit_type: :skill_unit} = target, 214),
+  # Which skill units an attack may reach is decided where its targets are
+  # chosen (cast-end checks, splash selection); a struck cell only answers to
+  # its placer's combat permissions.
+  defp validate_physical_skill_target(attacker, %{unit_type: :skill_unit} = target),
     do: skill_unit_target(attacker, target)
 
-  defp validate_physical_skill_target(attacker, target, _skill_id),
+  defp validate_physical_skill_target(attacker, target),
     do: Targeting.validate_enemy(attacker, target)
 
   defp execute_single_target_attack(

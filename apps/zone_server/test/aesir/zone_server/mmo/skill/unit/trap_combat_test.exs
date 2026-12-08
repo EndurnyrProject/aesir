@@ -317,6 +317,111 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTest do
     assert Enum.all?(cells, &(Storage.get_cell(&1.cell_id).hp < full[&1.cell_id]))
   end
 
+  describe "classic Bowling Bash chain" do
+    setup do
+      stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
+      test_pid = self()
+
+      stub(Combat, :execute_skill_attack, fn caster, ref, opts ->
+        result =
+          if elem(ref, 0) == :skill_unit,
+            do: call_original(Combat, :execute_skill_attack, [caster, ref, opts]),
+            else: :ok
+
+        send(test_pid, {:struck, ref, result})
+        result
+      end)
+
+      :ok
+    end
+
+    test "a monster's roll collides with an Ice Wall, which takes the hit and stays put", %{
+      player: player
+    } do
+      walls = place_ice_wall(player)
+      target = %{player | character_id: 2, x: 11, y: 10}
+      UnitRegistry.register_unit(:player, 2, PlayerState, target, self())
+      :ok = SpatialIndex.add_unit(:player, 2, 11, 10, @map)
+      caster = %{register_mob(3, {10, 10}) | dir: 6}
+
+      bowl(caster, %{unit_type: :player, unit_id: 2}, 3, fn 8 -> 6 end)
+
+      struck = struck()
+      assert Enum.count(struck, &(&1 == {{:player, 2}, :ok})) == 2
+
+      for {{:skill_unit, cell_id} = ref, {x, y}} <- walls do
+        assert {ref, :ok} in struck
+        assert {:ok, {^x, ^y, @map}} = SpatialIndex.get_unit_position(:skill_unit, cell_id)
+      end
+    end
+
+    test "a player's roll passes an Ice Wall by", %{player: player} do
+      place_ice_wall(player)
+      register_mob(7, {11, 10})
+      :ok = SpatialIndex.add_unit(:mob, 7, 11, 10, @map)
+      caster = %{player | x: 10, y: 10, dir: 6}
+
+      bowl(caster, %{unit_type: :mob, unit_id: 7}, 3, fn _ -> flunk("no chained enemy") end)
+
+      assert struck() == [{{:mob, 7}, :ok}, {{:mob, 7}, :ok}]
+    end
+
+    test "a monster's roll bowls a live trap, pushing and striking it without wearing it", %{
+      manager: manager,
+      player: player
+    } do
+      assert {:ok, group} = Unit.place(player, :ht_landmine, 1, {13, 10})
+      [cell] = Storage.get_cells_by_group(group.group_id)
+      target = %{player | character_id: 2, x: 11, y: 10}
+      UnitRegistry.register_unit(:player, 2, PlayerState, target, self())
+      :ok = SpatialIndex.add_unit(:player, 2, 11, 10, @map)
+      caster = %{register_mob(3, {10, 10}) | dir: 6}
+
+      bowl(caster, %{unit_type: :player, unit_id: 2}, 3, fn 8 -> 6 end)
+
+      assert struck() == [
+               {{:skill_unit, cell.cell_id}, :ok},
+               {{:skill_unit, cell.cell_id}, :ok},
+               {{:player, 2}, :ok},
+               {{:player, 2}, :ok}
+             ]
+
+      assert {:ok, %{x: 14, y: 10, hp: 3_500}} = Manager.targetable_cell(manager, cell.cell_id)
+    end
+  end
+
+  defp place_ice_wall(player) do
+    assert {:ok, group} = Unit.place(player, :wz_icewall, 1, {13, 10})
+
+    walls =
+      for cell <- Storage.get_cells_by_group(group.group_id),
+          cell.x in 11..13 and cell.y in 9..11,
+          into: %{},
+          do: {{:skill_unit, cell.cell_id}, {cell.x, cell.y}}
+
+    assert map_size(walls) > 0
+    walls
+  end
+
+  defp bowl(caster, primary, level, rng) do
+    KnBowlingbash.cast_at(
+      :pre_renewal,
+      caster,
+      primary,
+      level,
+      KnBowlingbash.definition(),
+      rng
+    )
+  end
+
+  defp struck do
+    receive do
+      {:struck, ref, result} -> [{ref, result} | struck()]
+    after
+      0 -> []
+    end
+  end
+
   defp register_mob(id, {x, y}) do
     {:ok, data} = Mobs.by_id(1002)
 
