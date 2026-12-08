@@ -111,6 +111,11 @@ defmodule Aesir.ZoneServer.Npc do
   defmacro __before_compile__(env) do
     mod = env.module
     raw_spawn = Module.get_attribute(mod, :npc_spawn) || []
+
+    if raw_spawn == [] and
+         match?(["Aesir", "ZoneServer", "Content", "Npc" | _], Module.split(mod)),
+       do: raise(ArgumentError, "#{inspect(mod)} needs at least one spawn: entry")
+
     scope = Module.get_attribute(mod, :npc_content_scope)
     placements = Macro.escape(Enum.map(raw_spawn, &to_placement!(&1, scope)))
     id = derive_npc_id(mod)

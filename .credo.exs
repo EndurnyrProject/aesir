@@ -233,9 +233,17 @@ specs_baseline = [
           ## Aesir checks (credo/checks/)
           #
           {Aesir.Credo.Check.ImportTaskRequiresCompile, []},
+          {Aesir.Credo.Check.NoCompileTimeGameMode, []},
           {Aesir.Credo.Check.NoDefstruct, []},
+          {Aesir.Credo.Check.NoGameModeInOrchestration, []},
+          {Aesir.Credo.Check.NoHardcodedPlayerRace, []},
+          {Aesir.Credo.Check.NoMapPutOnSessionState, []},
+          {Aesir.Credo.Check.NoReferenceSourceCitations, []},
           {Aesir.Credo.Check.NoSelfGenServerCall, []},
-          {Aesir.Credo.Check.NoSnapshotBuilderInSessions, []}
+          {Aesir.Credo.Check.NoSkillStateWrites, []},
+          {Aesir.Credo.Check.NoSnapshotBuilderInSessions, []},
+          {Aesir.Credo.Check.NoStatusCaseTables, []},
+          {Aesir.Credo.Check.NoStatusKnowledgeInCasters, []}
         ],
         disabled: [
           #
