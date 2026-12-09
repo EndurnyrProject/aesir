@@ -97,6 +97,20 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.MovementHandler do
   end
 
   @doc """
+  Turns the exact living Homunculus to `dir` where it stands. Anything else
+  leaves the session unchanged.
+  """
+  @spec turn(SessionState.t(), pos_integer(), 0..7) :: SessionState.t()
+  def turn(%SessionState{} = session, gid, dir) do
+    with %HomunculusState{world_gid: ^gid} = homunculus <- session.homunculus,
+         true <- HomunculusState.living?(homunculus) do
+      StateCommit.commit(session, %{homunculus | dir: dir})
+    else
+      _invalid -> session
+    end
+  end
+
+  @doc """
   Warps the exact living Homunculus endpoint to `(x, y)` on `map_name`: it
   stops, leaves the ground units of its old cell and appears on the new one
   (`StateCommit.commit_warp/2`). Anything else leaves the session unchanged.

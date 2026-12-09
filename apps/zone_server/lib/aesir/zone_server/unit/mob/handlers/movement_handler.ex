@@ -376,6 +376,25 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
   def handle_blow(_stamp, _from, _distance, _opts, %MobState{} = state), do: {:noreply, state}
 
   @doc """
+  Turns the monster to `dir` where it stands. A turn requested on another map
+  or before the monster's last warp, teleport or death (its `deferred_epoch`)
+  is dropped.
+  """
+  @spec handle_turn({String.t(), non_neg_integer()}, 0..7, MobState.t()) ::
+          {:noreply, MobState.t()}
+  def handle_turn(
+        {map_name, epoch},
+        dir,
+        %MobState{map_name: map_name, deferred_epoch: epoch} = state
+      ) do
+    turned = MobState.update_direction(state, dir)
+    :ok = Movement.turn(:mob, turned.instance_id, turned, map_name)
+    {:noreply, turned}
+  end
+
+  def handle_turn(_stamp, _dir, %MobState{} = state), do: {:noreply, state}
+
+  @doc """
   Commits displacement only when the live session still matches its expected cell.
   """
   @spec handle_displacement(

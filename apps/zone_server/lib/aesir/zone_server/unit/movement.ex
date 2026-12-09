@@ -314,6 +314,17 @@ defmodule Aesir.ZoneServer.Unit.Movement do
   defp leave_ground_units(unit_type, unit_id), do: Trigger.on_removed({unit_type, unit_id})
 
   @doc """
+  Records a unit turning where it stands: the unit registry takes
+  `updated_state` and the unit is marked dirty for its map, without the
+  status, ground or contact effects of a position change.
+  """
+  @spec turn(unit_type(), unit_id(), map(), String.t()) :: :ok
+  def turn(unit_type, unit_id, updated_state, map_name) do
+    UnitRegistry.update_unit_state(unit_type, unit_id, updated_state)
+    mark_dirty(map_name, unit_type, unit_id, move_state(updated_state.movement_state))
+  end
+
+  @doc """
   Records a unit in its map's dirty set with the given `move_state`.
 
   Re-marking the same unit overwrites the previous entry, so only the most

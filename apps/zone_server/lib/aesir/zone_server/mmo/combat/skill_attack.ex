@@ -171,6 +171,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     - `:hit_rate_bonus_flat` - flat percentage points added to the hit rate
       after the clamp and the relative bonuses (Rapid Smiting's +20)
       (default `0`)
+    - `:raw_hit_rate_bonus` - flat percentage points the skill adds to the raw
+      hit rate, before the clamp (Back Stab's renewal +level) (default `0`)
     - `:element` - forces the attack element for this hit, overriding the
       weapon element (e.g. Envenom's poison, Sand Attack's earth)
     - `:mastery_atk_bonus` - renewal only: the skill's own mastery ATK for a
@@ -435,6 +437,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
           hit_divisions: Keyword.get(opts, :hit_divisions, 1),
           hit_rate_bonus_pct: hit_rate_bonus_pct,
           hit_rate_bonus_flat: Keyword.get(opts, :hit_rate_bonus_flat, 0),
+          raw_hit_rate_bonus: Keyword.get(opts, :raw_hit_rate_bonus, 0),
           ignore_flee: Keyword.get(opts, :ignore_flee, false),
           knockback_options: knockback_options(opts)
         }
@@ -606,6 +609,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         hit_divisions: Keyword.get(opts, :hit_divisions, 1),
         hit_rate_bonus_pct: hit_rate_bonus_pct,
         hit_rate_bonus_flat: Keyword.get(opts, :hit_rate_bonus_flat, 0),
+        raw_hit_rate_bonus: Keyword.get(opts, :raw_hit_rate_bonus, 0),
         ignore_flee: Keyword.get(opts, :ignore_flee, false),
         fled: Keyword.get(opts, :fled, false),
         target_state: target_state,
@@ -761,6 +765,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
             knockback_options: knockback_options(opts),
             hit_rate_bonus_pct: Keyword.get(opts, :hit_rate_bonus_pct, 0),
             hit_rate_bonus_flat: Keyword.get(opts, :hit_rate_bonus_flat, 0),
+            raw_hit_rate_bonus: Keyword.get(opts, :raw_hit_rate_bonus, 0),
             hit_divisions: Keyword.get(opts, :hit_divisions, 1),
             delivery: Keyword.get(opts, :delivery, :unit),
             display: display_overrides(opts),
@@ -809,6 +814,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       knockback_options: knockback_options(opts),
       hit_rate_bonus_pct: Keyword.get(opts, :hit_rate_bonus_pct, 0),
       hit_rate_bonus_flat: Keyword.get(opts, :hit_rate_bonus_flat, 0),
+      raw_hit_rate_bonus: Keyword.get(opts, :raw_hit_rate_bonus, 0),
       hit_divisions: Keyword.get(opts, :hit_divisions, 1),
       splash_center: center,
       delivery: Keyword.get(opts, :delivery, :direct),
@@ -892,6 +898,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
           knockback_options: knockback_options(opts),
           hit_rate_bonus_pct: Keyword.get(opts, :hit_rate_bonus_pct, 0),
           hit_rate_bonus_flat: Keyword.get(opts, :hit_rate_bonus_flat, 0),
+          raw_hit_rate_bonus: Keyword.get(opts, :raw_hit_rate_bonus, 0),
           hit_divisions: Keyword.get(opts, :hit_divisions, 1),
           delivery: line_delivery(Keyword.get(opts, :delivery, :direct), primary),
           display: display_overrides(opts),
@@ -1054,6 +1061,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         hit_divisions: Map.get(result_opts, :hit_divisions, 1),
         hit_rate_bonus_pct: hit_rate_bonus_pct,
         hit_rate_bonus_flat: Map.get(result_opts, :hit_rate_bonus_flat, 0),
+        raw_hit_rate_bonus: Map.get(result_opts, :raw_hit_rate_bonus, 0),
         ignore_flee: ignore_flee?,
         target_state: target_state,
         delivery: Map.get(result_opts, :delivery, :direct),
@@ -2028,7 +2036,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
   defp rolled_hit_result(attacker, target_stats, critical, hit_opts) do
     attacker
-    |> hit_stats(hit_opts.hit_rate_bonus_pct, hit_opts.hit_rate_bonus_flat)
+    |> hit_stats(hit_opts)
     |> Map.put(:critical, critical)
     |> HitCalculations.calculate_hit_result(target_stats)
   end
@@ -2473,14 +2481,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
   # The cast skill's own accuracy bonus and the attacker's standing bonus stay
   # separate: they compound on the clamped hit rate rather than summing.
-  defp hit_stats(attacker, hit_rate_bonus_pct, hit_rate_bonus_flat) do
+  defp hit_stats(attacker, hit_opts) do
     %{
       hit: attacker.combat_stats.hit,
       char_id: attacker.unit_id,
       perfect_hit: EquipmentBonuses.perfect_hit_rate(attacker),
-      skill_hit_rate_bonus_pct: hit_rate_bonus_pct,
+      raw_hit_rate_bonus: Map.get(hit_opts, :raw_hit_rate_bonus, 0),
+      skill_hit_rate_bonus_pct: hit_opts.hit_rate_bonus_pct,
       hit_rate_bonus_pct: Map.get(attacker.combat_stats, :hit_rate_bonus_pct, 0),
-      hit_rate_bonus_flat: hit_rate_bonus_flat
+      hit_rate_bonus_flat: hit_opts.hit_rate_bonus_flat
     }
   end
 

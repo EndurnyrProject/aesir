@@ -7,14 +7,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
   the caster first slips to the cell behind the target (a cell it cannot reach,
   or a warp fired by the landing, fails the skill), then Hiding ends and the
   strike comes from the landed cell (a player runs both as the move's landing
-  steps, `movement_step/3`), the hit is rolled normally, a
+  steps, `movement_step/3`; a monster lands within its cast), the hit is rolled
+  with the level added to the raw hit rate, a
   dagger repeats the one calculated damage over two hits, a 5 plus 2 per level
   percent 4.5 s stun lands on hit, and a
   0.5 s cooldown applies. Pre-renewal: the caster must already stand behind the
   target, the hit never misses, and there is no stun or cooldown. In both
   modes a caster on the target's own cell, and in pre-renewal one not behind
-  it, is refused silently before the cost is paid (`validate/4`). Turning the
-  target and the renewal flat HIT bonus are not modelled.
+  it, is refused silently before the cost is paid (`validate/4`). In both
+  modes the caster's Hiding ends, then the target turns to face the way the
+  caster came from (back toward the caster in pre-renewal, away from it after
+  the renewal slip), then the strike lands.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
@@ -36,13 +39,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Mmo.Combat
-  alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Facing
+  alias Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -82,7 +86,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
   @impl Active
   def cast(caster, {:unit, target_ref}, level, definition) do
     with {:ok, _pid, target, target_type} <- TargetResolver.resolve(target_ref) do
-      payload = {target_type, target_ref, level, strike_opts(caster, definition, level)}
+      payload =
+        {target_type, target_ref, level, turn_direction(caster, target),
+         strike_opts(caster, definition, level)}
 
       case approach(caster, target) do
         {:ok, nil} ->
@@ -121,7 +127,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
   end
 
   defp strike_opts(caster, definition, level) do
-    mode_opts() ++
+    mode_opts(level) ++
       [
         skill_id: definition.id,
         skill_level: level,
@@ -131,13 +137,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
       ]
   end
 
-  defp strike(attacker, {target_type, target_ref, level, opts}) do
+  defp strike(attacker, {target_type, target_ref, level, dir, opts}) do
+    :ok = Facing.request_turn({target_type, unit_id(target_ref)}, dir)
+
     Combat.execute_skill_attack(
       attacker,
       target_ref,
       opts ++ rider(target_type, target_ref, level)
     )
   end
+
+  # The target turns to face back along the line the caster struck from,
+  # measured from the caster's cell when the cast completes.
+  defp turn_direction(%{x: x, y: y}, %{x: target_x, y: target_y}),
+    do: rem(Geometry.facing({x, y}, {target_x, target_y}) + 4, 8)
 
   # Renewal's stun is the strike's additional effect.
   defp rider(target_type, target_ref, level) do
@@ -164,9 +177,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
     end
   end
 
-  defp mode_opts do
+  defp mode_opts(level) do
     case GameMode.mode() do
-      :renewal -> []
+      :renewal -> [raw_hit_rate_bonus: level]
       :pre_renewal -> [ignore_flee: true]
     end
   end
@@ -181,7 +194,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
   defp break_hiding(%PlayerState{character_id: caster_id}),
     do: StatusInterpreter.remove_status(:player, caster_id, :sc_hiding)
 
-  defp break_hiding(_caster), do: :ok
+  defp break_hiding(%MobState{instance_id: caster_id}),
+    do: StatusInterpreter.remove_status(:mob, caster_id, :sc_hiding)
 
   # Renewal moves the caster to the cell one step beyond the target, along the
   # direction from the caster to it, before the attack. The cell must be
@@ -199,8 +213,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
   defp slip_destination(_caster, _target), do: {:error, :invalid_destination}
 
   # A player moves when the cast commits, then ends Hiding and strikes from
-  # the landed cell; a monster requests its own relocation and strikes from
-  # the slipped cell at once.
+  # the landed cell; a monster lands within its cast, then ends Hiding and
+  # strikes from the landed cell at once.
   defp slip(%PlayerState{} = caster, {x, y}, payload) do
     directive = %ForcedMovement{
       map_name: caster.map_name,
@@ -213,9 +227,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
     {:ok, PlayerState.put_pending_forced_movement(caster, directive)}
   end
 
-  defp slip(%MobState{instance_id: id} = caster, {x, y}, payload) do
-    _ = Knockback.relocate(:mob, id, x, y)
-    with :ok <- strike(%{caster | x: x, y: y}, payload), do: {:ok, caster}
+  defp slip(%MobState{} = caster, {x, y}, payload) do
+    landed = MovementHandler.relocate(caster, x, y)
+    break_hiding(landed)
+    with :ok <- strike(landed, payload), do: {:ok, landed}
   end
 
   # The unit step of the 8-way direction of `{dx, dy}`, quadrant by quadrant:

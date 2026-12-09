@@ -563,6 +563,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   def force_stop_homunculus(owner_pid, gid),
     do: GenServer.cast(owner_pid, {:homunculus, {:force_stop, gid}})
 
+  @doc "Turns this owner's exact active Homunculus to `dir` where it stands."
+  @spec turn_homunculus(pid(), pos_integer(), 0..7) :: :ok
+  def turn_homunculus(owner_pid, gid, dir),
+    do: GenServer.cast(owner_pid, {:homunculus, {:turn, gid, dir}})
+
   @doc "Requests displacement of this owner's exact active Homunculus endpoint."
   @spec displace_homunculus(
           pid(),
@@ -1460,6 +1465,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     {:noreply, HomunculusMovementHandler.force_stop(state, gid)}
   end
 
+  def handle_cast({:homunculus, {:turn, gid, dir}}, state) do
+    {:noreply, HomunculusMovementHandler.turn(state, gid, dir)}
+  end
+
   def handle_cast({:homunculus, command}, state) do
     HomunculusCommandHandler.cast(command, state)
   end
@@ -1535,6 +1544,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   def handle_cast({:movement, {:blow, stamp, from, distance, opts}}, state) do
     MovementHandler.handle_blow(stamp, from, distance, opts, state)
+  end
+
+  def handle_cast({:movement, {:turn, stamp, dir}}, state) do
+    MovementHandler.handle_turn(stamp, dir, state)
   end
 
   def handle_cast({:movement, {:displace, expected_x, expected_y, map_name, x, y}}, state) do

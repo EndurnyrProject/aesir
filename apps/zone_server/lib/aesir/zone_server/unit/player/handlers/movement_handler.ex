@@ -1261,6 +1261,26 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   def handle_blow(_stamp, _from, _distance, _opts, %SessionState{} = state),
     do: {:noreply, state}
 
+  @doc """
+  Turns the player to `dir` where it stands. A turn requested on another map
+  or before the player's last warp or death (its `deferred_epoch`) is dropped.
+  """
+  @spec handle_turn({String.t(), non_neg_integer()}, 0..7, SessionState.t()) ::
+          {:noreply, SessionState.t()}
+  def handle_turn(
+        {map_name, epoch},
+        dir,
+        %SessionState{
+          game_state: %PlayerState{map_name: map_name, deferred_epoch: epoch} = game_state
+        } = state
+      ) do
+    turned = PlayerState.update_direction(game_state, dir)
+    :ok = Movement.turn(:player, turned.character_id, turned, map_name)
+    {:noreply, %{state | game_state: turned}}
+  end
+
+  def handle_turn(_stamp, _dir, %SessionState{} = state), do: {:noreply, state}
+
   # A push a wall shortens to nothing still lands on a player that does not
   # resist it: it ends any skill use the player remembered and stops its walk.
   defp stop_unpushed(%{game_state: game_state} = state, distance, opts) when distance > 0 do

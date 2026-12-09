@@ -11,6 +11,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
   alias Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Facing
+  alias Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -76,6 +78,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
     {:ok, staged} = RgBackstap.cast(caster, {:unit, @target_id}, level, definition())
     [{:end_status, :sc_hiding}, {:call, RgBackstap, strike}] = staged.pending_forced_movement.then
     strike
+  end
+
+  defp received_steps(acc \\ []) do
+    receive do
+      step when step in [:landed, :revealed, :turned, :struck] -> received_steps([step | acc])
+    after
+      0 -> Enum.reverse(acc)
+    end
   end
 
   defp assert_refused_in_place(refused, position) do
@@ -156,16 +166,34 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
   end
 
   @tag game_mode: :renewal
-  test "mob casters slip by relocating themselves and attack from the slipped cell" do
+  test "mob casters land within the cast, end Hiding, turn the target, then strike" do
+    test_pid = self()
     caster = mob(@caster_id, 10, 11, 0)
-    attacker = %{caster | y: 9}
+    landed = %{caster | y: 9, dir: 4}
     target = mob(@target_id, 10, 10, 0)
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
-    expect(Knockback, :relocate, fn :mob, @caster_id, 10, 9 -> {:ok, {10, 9}} end)
 
-    expect(Combat, :execute_skill_attack, fn ^attacker, @target_id, opts ->
+    expect(MovementHandler, :relocate, fn ^caster, 10, 9 ->
+      send(test_pid, :landed)
+      landed
+    end)
+
+    expect(StatusInterpreter, :remove_status, fn :mob, @caster_id, :sc_hiding ->
+      send(test_pid, :revealed)
+      :ok
+    end)
+
+    # Struck from the north, the target turns north, away from the landed cell.
+    expect(Facing, :request_turn, fn {:mob, @target_id}, 0 ->
+      send(test_pid, :turned)
+      :ok
+    end)
+
+    expect(Combat, :execute_skill_attack, fn ^landed, @target_id, opts ->
       assert opts[:skill_ratio] == 700
+      assert opts[:raw_hit_rate_bonus] == 10
       assert opts[:notify_on_survive] == {self(), RgBackstap, {:mob, @target_id, 10}}
+      send(test_pid, :struck)
       :ok
     end)
 
@@ -176,8 +204,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
       :ok
     end)
 
-    assert {:ok, ^caster} = RgBackstap.cast(caster, {:unit, @target_id}, 10, definition())
-    assert :ok = RgBackstap.deferred({:mob, @target_id, 10}, caster)
+    assert {:ok, ^landed} = RgBackstap.cast(caster, {:unit, @target_id}, 10, definition())
+    assert received_steps() == [:landed, :revealed, :turned, :struck]
+    assert :ok = RgBackstap.deferred({:mob, @target_id, 10}, landed)
   end
 
   @tag game_mode: :renewal
@@ -370,6 +399,44 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
     expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
       assert opts[:skill_ratio] == 700
       refute Keyword.has_key?(opts, :notify_on_survive)
+      :ok
+    end)
+
+    assert {:ok, ^caster} = RgBackstap.cast(caster, {:unit, @target_id}, 10, definition())
+  end
+
+  @tag game_mode: :pre_renewal
+  test "classic Back Stab turns the target to face the caster, so a second from there fails" do
+    test_pid = self()
+    caster = player(@katar_id, 10, 9)
+    target = mob(@target_id, 10, 10, 0)
+    stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
+    stub(Combat, :execute_skill_attack, fn ^caster, @target_id, _opts -> :ok end)
+
+    expect(Facing, :request_turn, fn {:mob, @target_id}, dir ->
+      send(test_pid, {:turned, dir})
+      :ok
+    end)
+
+    assert {:ok, ^caster} = RgBackstap.cast(caster, {:unit, @target_id}, 1, definition())
+    assert_received {:turned, 4}
+
+    turned = %{target | dir: 4}
+    stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), turned, :mob} end)
+
+    assert {:error, :target_restricted} =
+             RgBackstap.validate(caster, {:unit, @target_id}, 1, definition())
+  end
+
+  @tag game_mode: :pre_renewal
+  test "a classic monster's Back Stab ends its own Hiding before the strike" do
+    caster = mob(@caster_id, 10, 9, 0)
+    target = mob(@target_id, 10, 10, 0)
+    stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
+    expect(StatusInterpreter, :remove_status, fn :mob, @caster_id, :sc_hiding -> :ok end)
+
+    expect(Combat, :execute_skill_attack, fn ^caster, @target_id, opts ->
+      refute Keyword.has_key?(opts, :raw_hit_rate_bonus)
       :ok
     end)
 

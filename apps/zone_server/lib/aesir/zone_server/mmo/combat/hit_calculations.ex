@@ -33,6 +33,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
   bonuses applied in that order to the already-clamped base hit rate: the first
   is the cast skill's own accuracy bonus, the second the attacker's standing
   bonus from passives and gear. They compound; omitted call sites read as 0.
+  `raw_hit_rate_bonus` is the cast skill's own flat bonus, added to the raw
+  rate before the clamp (Back Stab's renewal +level).
   `critical` decides the attack's critical; it runs only after the perfect
   dodge check fails, and omitted call sites never crit.
   """
@@ -41,6 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
           :char_id => integer(),
           optional(:critical) => (-> boolean()),
           optional(:perfect_hit) => non_neg_integer(),
+          optional(:raw_hit_rate_bonus) => integer(),
           optional(:skill_hit_rate_bonus_pct) => integer(),
           optional(:hit_rate_bonus_pct) => integer(),
           optional(:hit_rate_bonus_flat) => integer()
@@ -106,7 +109,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
   Calculates the hit rate percentage
 
   ## Formula
-  hit_rate = mode_base + attacker.hit - target.flee
+  hit_rate = mode_base + attacker.hit - target.flee + raw_hit_rate_bonus
 
   The mode base is `0` in renewal and `80` in pre-renewal.
 
@@ -121,7 +124,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
 
   ## Parameters
     - attacker_stats: Map containing attacker's hit stat and the optional
-      skill_hit_rate_bonus_pct, hit_rate_bonus_pct, and hit_rate_bonus_flat (a
+      raw_hit_rate_bonus (a skill's flat bonus to the raw rate, before the
+      clamp), skill_hit_rate_bonus_pct, hit_rate_bonus_pct, and hit_rate_bonus_flat (a
       flat addition applied after the clamp and the relative bonuses, e.g.
       Rapid Smiting's +20)
     - target_stats: Map containing target's flee stat and the optional
@@ -144,7 +148,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
   @spec calculate_hit_rate(attacker_stats(), target_stats()) :: 0..100
   def calculate_hit_rate(attacker_stats, target_stats) do
     raw_hit_rate =
-      Mechanics.player_formulas().hit_rate_base() + attacker_stats.hit - target_stats.flee
+      Mechanics.player_formulas().hit_rate_base() + attacker_stats.hit - target_stats.flee +
+        Map.get(attacker_stats, :raw_hit_rate_bonus, 0)
 
     clamped_hit_rate = max(0, min(100, raw_hit_rate))
 

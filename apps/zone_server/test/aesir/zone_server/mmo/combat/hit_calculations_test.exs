@@ -178,6 +178,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculationsTest do
       assert HitCalculations.calculate_hit_rate(%{hit: 200, hit_rate_bonus_pct: -200}, %{flee: 0}) ==
                0
     end
+
+    @tag game_mode: :renewal
+    test "raw_hit_rate_bonus joins the raw rate before the clamp and the relative bonuses" do
+      # 100 - 105 + 10 = 5: added after the clamp it would give 0 + 10 = 10.
+      assert HitCalculations.calculate_hit_rate(%{hit: 100, raw_hit_rate_bonus: 10}, %{flee: 105}) ==
+               5
+
+      # (100 - 90 + 10) + 50% = 30: added after the relative bonus it would give 25.
+      attacker = %{hit: 100, raw_hit_rate_bonus: 10, hit_rate_bonus_pct: 50}
+      assert HitCalculations.calculate_hit_rate(attacker, %{flee: 90}) == 30
+    end
   end
 
   describe "perfect_hit_triggered?/1" do
