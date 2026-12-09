@@ -54,7 +54,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HomunculusHardDefTest do
 
     target =
       %{homunculus | world_gid: gid}
-      |> Stats.recompute(modifiers)
+      |> Stats.recompute(modifiers, StatusStorage.get_unit_statuses(:homunculus, gid))
       |> HomunculusState.to_combatant()
 
     attacker = build(:player_combatant, equip_modifiers: %{{:ignore_def_race, :all} => 25})

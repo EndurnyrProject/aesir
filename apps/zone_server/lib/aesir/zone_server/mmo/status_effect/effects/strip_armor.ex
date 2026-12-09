@@ -15,11 +15,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.StripArmor do
     icon: :noequiparmor
 
   @doc """
-  A homunculus holder loses 40 percent of its VIT after its additive
-  bonuses; a monster's cut is part of its calculated stats, and a player only
-  loses the equipment.
+  A homunculus holder loses 40 percent (val2) of its VIT after its additive
+  bonuses, in its calculated stats; a monster's val2 is set before it is
+  stored, and a player only loses the equipment.
   """
   @impl true
-  def modifiers(_instance, %{unit_type: :homunculus}), do: %{vit_cut_rate: 40}
-  def modifiers(_instance, _context), do: %{}
+  def on_apply({:homunculus, _id}, instance, %{loaded: false}),
+    do: {:ok, %{instance | val2: 40}}
+
+  def on_apply(_target, instance, _context), do: {:ok, instance}
 end

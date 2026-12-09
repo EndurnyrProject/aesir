@@ -172,7 +172,6 @@ defmodule Aesir.ZoneServer.Unit.Stats do
       luk: stats.base_stats.luk,
       # No separate modifier layer here, so the calculated stats are the base ones.
       total_stats: primary_stats(stats),
-      unbuffed_stats: primary_stats(stats),
       # HP/SP
       max_hp: stats.derived_stats.max_hp,
       max_sp: stats.derived_stats.max_sp,

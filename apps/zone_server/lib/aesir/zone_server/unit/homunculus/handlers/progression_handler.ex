@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.ProgressionHandler do
   alias Aesir.ZoneServer.Mmo.Homunculus.SkillTree
   alias Aesir.ZoneServer.Mmo.Homunculus.Stats
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Homunculus.Persistence
@@ -167,7 +168,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.ProgressionHandler do
     modifiers =
       ModifierCalculator.get_all_modifiers(:homunculus, gid, HomunculusState.get_stats(state))
 
-    Stats.recompute(state, modifiers)
+    Stats.recompute(state, modifiers, StatusStorage.get_unit_statuses(:homunculus, gid))
   end
 
   defp recompute(%HomunculusState{} = state), do: Stats.recompute(state)

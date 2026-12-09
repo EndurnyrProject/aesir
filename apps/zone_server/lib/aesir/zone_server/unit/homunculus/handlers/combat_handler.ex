@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.HitStop
   alias Aesir.ZoneServer.Unit.Homunculus.Clock
@@ -262,7 +263,12 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
     modifiers =
       ModifierCalculator.get_all_modifiers(:homunculus, homunculus.world_gid)
 
-    recomputed = Stats.recompute(homunculus, modifiers)
+    recomputed =
+      Stats.recompute(
+        homunculus,
+        modifiers,
+        StatusStorage.get_unit_statuses(:homunculus, homunculus.world_gid)
+      )
 
     if speed_status?(status_id),
       do: StateCommit.copy_owner_walk_speed(recomputed, session),

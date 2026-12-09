@@ -312,7 +312,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
   end
 
   @impl Aesir.ZoneServer.Unit
-  def get_stats(%__MODULE__{base: base, calculated: calculated} = mob) do
+  def get_stats(%__MODULE__{calculated: calculated} = mob) do
     # The status-effect view of a mob: published primary stats, vitals, level
     # and the calculated combat numbers. Derived combat stats live in
     # `to_combatant/1`.
@@ -325,7 +325,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
       luk: calculated.luk,
       # A mob carries no job, equipment or allocated split: its stats are calculated.
       total_stats: primary_stats(calculated),
-      unbuffed_stats: primary_stats(base || calculated),
       base_level: get_level(mob),
       job_level: 1,
       hp: mob.hp,

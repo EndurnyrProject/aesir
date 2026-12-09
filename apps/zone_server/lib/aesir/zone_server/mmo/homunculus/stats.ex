@@ -5,11 +5,17 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.Stats do
   Durable maximum HP and SP are retained as raw growth values. Passive bonuses
   and transient status modifiers are applied only to the returned runtime
   snapshot, so repeated derivation cannot compound them.
+
+  Primary stats come from the held status entries applied to the base stats in
+  the non-player stat order (`PrimaryStats`), not from the aggregated modifier
+  map, so steps such as Blessing's halving see only the statuses before them.
   """
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Homunculus.Catalog
   alias Aesir.ZoneServer.Mmo.Mechanics
+  alias Aesir.ZoneServer.Mmo.StatusEffect.PrimaryStats
+  alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.WalkSpeed
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
 
@@ -23,21 +29,25 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.Stats do
 
   @instruction_str [1, 1, 3, 4, 4]
   @instruction_int [1, 2, 2, 4, 5]
-  @cut_keys %{vit: :vit_cut_rate, int: :int_cut_rate}
 
   @typedoc "Status modifier values already aggregated for this Homunculus."
   @type modifiers :: %{optional(atom()) => number()}
 
-  @doc "Derives effective resources, base stats, combat values, and passive regeneration rates."
-  @spec recompute(HomunculusState.t(), modifiers()) :: HomunculusState.t()
-  def recompute(%HomunculusState{} = state, modifiers \\ %{}) when is_map(modifiers) do
+  @doc """
+  Derives effective resources, primary stats, combat values, and passive
+  regeneration rates from the aggregated status `modifiers` and the held
+  status entries.
+  """
+  @spec recompute(HomunculusState.t(), modifiers(), [StatusEntry.t()]) :: HomunculusState.t()
+  def recompute(%HomunculusState{} = state, modifiers \\ %{}, statuses \\ [])
+      when is_map(modifiers) and is_list(statuses) do
     state = ensure_raw_maxima(state)
     brain = passive_rank(state, @brain_surgery, @lif_classes)
     skin = passive_rank(state, @adamantium_skin, @amistr_classes)
     instruct = passive_rank(state, @instruction_change, @vanilmirth_classes)
 
     base = base_stats(state, instruct)
-    effective = effective_stats(base, modifiers)
+    effective = effective_stats(base, statuses)
 
     max_hp =
       max(
@@ -178,15 +188,11 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.Stats do
     }
   end
 
-  # A percent cut (Divest Armor, Divest Helm) applies after the additive bonuses.
-  defp effective_stats(base, modifiers) do
-    Map.new(base, fn {stat, value} ->
-      {stat,
-       cut(value + modifier(modifiers, stat), modifier(modifiers, Map.get(@cut_keys, stat)))}
-    end)
+  defp effective_stats(base, statuses) do
+    held = Map.new(statuses, &{&1.type, &1})
+    mode = GameMode.mode()
+    Map.new(base, fn {stat, value} -> {stat, PrimaryStats.calculate(stat, value, held, mode)} end)
   end
-
-  defp cut(value, rate), do: value - div(value * rate, 100)
 
   defp ranked(_values, 0), do: 0
   defp ranked(values, rank), do: Enum.at(values, rank - 1, 0)

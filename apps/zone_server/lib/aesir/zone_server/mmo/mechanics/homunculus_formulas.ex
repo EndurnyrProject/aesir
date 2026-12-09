@@ -96,13 +96,16 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas do
   @spec status_def(integer(), modifiers()) :: integer()
   def status_def(base_def, modifiers), do: base_def + Map.get(modifiers, :def, 0)
 
-  @doc "The hard DEF share uses the stored signed VIT, after capping status-adjusted VIT."
+  @doc """
+  The hard DEF share of the status-adjusted VIT, already stored as a signed
+  16-bit value (`PrimaryStats`), against the base VIT read the same way.
+  """
   @spec def_vit_share(integer(), integer()) :: integer()
   def def_vit_share(vit, vit), do: 0
 
   def def_vit_share(base_vit, effective_vit) do
-    <<base::signed-16, effective::signed-16>> = <<base_vit::16, clamp_ushort(effective_vit)::16>>
-    div(effective, 5) - div(base, 5)
+    <<base::signed-16>> = <<base_vit::16>>
+    div(effective_vit, 5) - div(base, 5)
   end
 
   @doc "A weapon bound plus the flat status weapon ATK, held to `0..65_535`."

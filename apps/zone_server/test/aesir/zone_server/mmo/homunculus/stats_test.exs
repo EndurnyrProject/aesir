@@ -42,15 +42,38 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.StatsTest do
   end
 
   test "Divest percent cuts apply after the additive status bonuses" do
-    cut =
-      Stats.recompute(state(6_001, %{}), %{
-        vit: 2,
-        vit_cut_rate: 40,
-        int_cut_rate: 40
-      })
+    statuses = [
+      status(:sc_change, val1: 1, val2: 30, val3: 20),
+      status(:sc_striparmor, val2: 40),
+      status(:sc_striphelm, val2: 40)
+    ]
 
-    assert cut.vit == 12
-    assert cut.int == 15
+    cut = Stats.recompute(state(6_001, %{}), %{}, statuses)
+
+    assert cut.vit == 29
+    assert cut.int == 27
+  end
+
+  test "undead Blessing halves after the bonuses before it and does not compound" do
+    statuses = [
+      status(:sc_change, val1: 1, val2: 30, val3: 20),
+      status(:sc_truesight, val1: 1),
+      status(:sc_blessing, val1: 10, val2: 0),
+      status(:sc_increasing, val1: 1)
+    ]
+
+    blessed = Stats.recompute(state(6_001, %{}), %{}, statuses)
+
+    assert Map.take(blessed, [:str, :agi, :vit, :int, :dex, :luk]) ==
+             %{str: 18, agi: 29, vit: 53, int: 25, dex: 27, luk: 15}
+
+    assert Stats.recompute(blessed, %{}, statuses) == blessed
+  end
+
+  test "Curse sets LUK to 0 whatever else raises it" do
+    statuses = [status(:sc_truesight, val1: 1), status(:sc_curse, val1: 1)]
+
+    assert Stats.recompute(state(6_001, %{}), %{}, statuses).luk == 0
   end
 
   test "Brain Surgery applies only to Lif forms without compounding" do
@@ -113,7 +136,10 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.StatsTest do
   end
 
   test "Change stat deltas use each mode's incremental DEF and MDEF truncation boundaries" do
-    effective = Stats.recompute(state(6_001, %{}), %{vit: 29, int: 19, def: 15, mdef: 7})
+    effective =
+      Stats.recompute(state(6_001, %{}), %{def: 15, mdef: 7}, [
+        status(:sc_change, val1: 1, val2: 29, val3: 19)
+      ])
 
     assert effective.vit == 47
     assert effective.int == 44
@@ -126,15 +152,16 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.StatsTest do
   test "derives mode-specific combat bounds and all Homunculus status reader channels" do
     modifiers = %{
       haste_rate: 80,
-      vit: 30,
-      int: 20,
       def: 15,
       atk_rate: 40,
       hom_aspd_rate: 120,
       flee: 50
     }
 
-    effective = Stats.recompute(state(6_001, %{}), modifiers)
+    effective =
+      Stats.recompute(state(6_001, %{}), modifiers, [
+        status(:sc_change, val1: 1, val2: 30, val3: 20)
+      ])
 
     assert %{str: 31, agi: 20, vit: 48, int: 45, dex: 40, luk: 10} = effective
     assert effective.combat_stats.atk == mode_value(115, 40)
@@ -215,6 +242,8 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.StatsTest do
   defp mode_value(renewal, pre_renewal) do
     %{renewal: renewal, pre_renewal: pre_renewal}[GameMode.mode()]
   end
+
+  defp status(type, vals), do: build(:status_entry, [type: type] ++ vals)
 
   defp state(class_id, learned_skills) do
     build(:homunculus_state,

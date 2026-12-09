@@ -6,11 +6,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Blessing do
   otherwise petrification is cured. Either cure succeeds without applying a
   new Blessing, even when a stronger Blessing is already held. Players receive
   val1 as their normal stat increase. Against a non-player undead or demon
-  target val2 is 0, and the buff halves those three stats instead. The halving works on the
-  recipient's calculated stats (allocated points plus job and equipment
-  contributions), not on the allocated points alone; it deliberately reads the
-  value without the status layer, since it emits a delta on the very stats it
-  reads and would otherwise compound on every recalculation.
+  target val2 is 0, and the buff halves those three stats instead; that
+  halving is a step of the non-player stat calculation (`PrimaryStats`), since
+  it applies to the stat value the statuses before it have built.
 
   Renewal: the buff also grants HIT equal to twice the skill level. That bonus
   is unconditional — a hostile recipient still gets it, and it is never halved.
@@ -34,17 +32,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Blessing do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @impl true
-  def modifiers(%{val2: 0} = instance, context) do
-    stats = context.target.unbuffed_stats
-
-    %{
-      str: -div(stats.str, 2),
-      int: -div(stats.int, 2),
-      dex: -div(stats.dex, 2),
-      hit: hit_bonus(instance)
-    }
-  end
-
   def modifiers(instance, _context) do
     %{
       str: instance.val2,

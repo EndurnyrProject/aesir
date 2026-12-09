@@ -2,7 +2,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DecreaseAgi do
   @moduledoc """
   Decrease AGI (SC_DECREASEAGI).
 
-  Lowers AGI by 2 + skill level (val1) and reduces movement speed, stripping
+  Lowers AGI by 2 + skill level (val2, set on apply for every holder) and
+  reduces movement speed, stripping
   active speed buffs when applied. The reference's movement speed recalculation
   applies a flat `max(val, 25)` slow regardless of skill level, modelled here as
   `movement_speed: 25` (positive = slower).
@@ -38,4 +39,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DecreaseAgi do
       movement_speed: 25
     }
   end
+
+  @impl true
+  def on_apply(_target, instance, %{loaded: false}),
+    do: {:ok, %{instance | val2: 2 + instance.val1}}
+
+  def on_apply(_target, instance, _context), do: {:ok, instance}
 end

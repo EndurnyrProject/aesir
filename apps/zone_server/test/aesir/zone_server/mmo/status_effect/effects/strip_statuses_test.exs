@@ -55,11 +55,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.StripStatusesTest do
     assert StripShield.defense_step(:def, shield, 40, %{unit_type: :homunculus}) == 34
     assert StripShield.defense_step(:def, shield, 40, %{unit_type: :player}) == 40
 
-    assert StripArmor.modifiers(entry(:sc_striparmor, 0), %{unit_type: :homunculus}) ==
-             %{vit_cut_rate: 40}
+    for {module, type} <- [{StripArmor, :sc_striparmor}, {StripHelm, :sc_striphelm}] do
+      assert {:ok, %{val2: 40}} =
+               module.on_apply({:homunculus, 1}, entry(type, 0), %{loaded: false})
 
-    assert StripHelm.modifiers(entry(:sc_striphelm, 0), %{unit_type: :homunculus}) ==
-             %{int_cut_rate: 40}
+      assert {:ok, %{val2: 0}} = module.on_apply({:player, 1}, entry(type, 0), %{loaded: false})
+    end
 
     for {module, type} <- [
           {StripShield, :sc_stripshield},

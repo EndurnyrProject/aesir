@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.StateCommit do
   alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
@@ -124,7 +125,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.StateCommit do
         %HomunculusState{} = homunculus,
         opts \\ []
       ) do
-    validate_active!(prepare_active(session, homunculus, 1, %{}))
+    validate_active!(prepare_active(session, homunculus, 1, %{}, []))
 
     with :ok <- recover_owner_presence(homunculus.owner_character_id) do
       WorldId.allocate(
@@ -147,7 +148,8 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.StateCommit do
       )
       when is_integer(gid) and gid > 0 do
     modifiers = activation_modifiers(homunculus, gid)
-    active = prepare_active(session, homunculus, gid, modifiers)
+    statuses = activation_statuses(homunculus, gid)
+    active = prepare_active(session, homunculus, gid, modifiers, statuses)
     validate_active!(active)
     commit(session, active)
   end
@@ -164,9 +166,11 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.StateCommit do
     end
   end
 
-  defp prepare_active(session, homunculus, gid, modifiers) do
+  defp prepare_active(session, homunculus, gid, modifiers, statuses) do
     owner = session.game_state
-    homunculus = homunculus |> Stats.recompute(modifiers) |> copy_owner_walk_speed(session)
+
+    homunculus =
+      homunculus |> Stats.recompute(modifiers, statuses) |> copy_owner_walk_speed(session)
 
     %{
       homunculus
@@ -189,6 +193,11 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.StateCommit do
       )
 
   defp activation_modifiers(%HomunculusState{}, _gid), do: %{}
+
+  defp activation_statuses(%HomunculusState{world_gid: gid}, gid),
+    do: StatusStorage.get_unit_statuses(:homunculus, gid)
+
+  defp activation_statuses(%HomunculusState{}, _gid), do: []
 
   defp validate_active!(active) do
     unless active_world_state?(active) do

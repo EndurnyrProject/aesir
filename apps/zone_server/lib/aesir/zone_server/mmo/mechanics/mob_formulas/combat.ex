@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas.Combat do
 
   alias Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags
   alias Aesir.ZoneServer.Mmo.StatusEffect.Defense
+  alias Aesir.ZoneServer.Mmo.StatusEffect.PrimaryStats
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Unit.Mob.Calculated
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -30,7 +31,11 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas.Combat do
         calculated,
         fn {flag, field}, calculated ->
           if flag in flags do
-            Map.put(calculated, field, primary(field, Map.fetch!(base, field), entries, mode))
+            Map.put(
+              calculated,
+              field,
+              PrimaryStats.calculate(field, Map.fetch!(base, field), entries, mode)
+            )
           else
             calculated
           end
@@ -323,82 +328,6 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas.Combat do
     value(entries, :sc_blessing, :val1) * 2 + value(entries, :sc_twohandquicken, :val1) * 2 +
       value(entries, :sc_adrenaline, :val1) * 3 + fixed(entries, :sc_adrenaline, 5) +
       if(value(entries, :sc_nibelungen, :val2) == 7, do: 50, else: 0)
-  end
-
-  defp primary(:luk, _base, entries, _mode) when is_map_key(entries, :sc_curse), do: 0
-
-  defp primary(field, base, entries, mode) do
-    bonus = if mode == :renewal and value(entries, :sc_nibelungen, :val2) == 6, do: 15, else: 0
-    value = calculate_primary(field, base, entries) + bonus
-    value = min(max(value, 0), 65_535)
-    Integer.mod(value + 32_768, 65_536) - 32_768
-  end
-
-  defp calculate_primary(:str, base, entries) do
-    value =
-      base + value(entries, :sc_incallstatus, :val1) + fixed(entries, :sc_battleorder, 5) +
-        value(entries, :sc_gd_leadership, :val1) + fixed(entries, :sc_loud, 4) +
-        fixed(entries, :sc_truesight, 5) + value(entries, :sc_nen, :val1)
-
-    blessing(value, entries)
-  end
-
-  defp calculate_primary(:agi, base, entries) do
-    concentrate(base, entries, :val3) + value(entries, :sc_incallstatus, :val1) +
-      value(entries, :sc_gd_soulcold, :val1) + fixed(entries, :sc_truesight, 5) +
-      value(entries, :sc_increaseagi, :val2) - value(entries, :sc_decreaseagi, :val2) -
-      value(entries, :sc_quagmire, :val2)
-  end
-
-  defp calculate_primary(:vit, base, entries) do
-    value =
-      base + value(entries, :sc_incallstatus, :val1) + value(entries, :sc_change, :val2) +
-        value(entries, :sc_gd_glorywounds, :val1) + fixed(entries, :sc_truesight, 5)
-
-    value - div(value * value(entries, :sc_striparmor, :val2), 100)
-  end
-
-  defp calculate_primary(:int, base, entries) do
-    value =
-      base + value(entries, :sc_incallstatus, :val1) + value(entries, :sc_change, :val3) +
-        fixed(entries, :sc_battleorder, 5) + fixed(entries, :sc_truesight, 5)
-
-    value = blessing(value, entries) + value(entries, :sc_nen, :val1)
-    value - div(value * value(entries, :sc_striphelm, :val2), 100)
-  end
-
-  defp calculate_primary(:dex, base, entries) do
-    value =
-      concentrate(base, entries, :val4) + value(entries, :sc_incallstatus, :val1) +
-        fixed(entries, :sc_battleorder, 5) + value(entries, :sc_gd_hawkeyes, :val1) +
-        fixed(entries, :sc_truesight, 5) - value(entries, :sc_quagmire, :val2)
-
-    blessing(value, entries)
-  end
-
-  defp calculate_primary(:luk, base, entries) do
-    base + value(entries, :sc_incallstatus, :val1) + fixed(entries, :sc_truesight, 5) +
-      fixed(entries, :sc_gloria, 30)
-  end
-
-  defp concentrate(base, entries, field) do
-    if Map.has_key?(entries, :sc_quagmire) do
-      base
-    else
-      base +
-        div(
-          (base - value(entries, :sc_concentrate, field)) * value(entries, :sc_concentrate, :val2),
-          100
-        )
-    end
-  end
-
-  defp blessing(value, entries) do
-    case entries[:sc_blessing] do
-      nil -> value
-      %{val2: 0} -> value - div(value, 2)
-      %{val2: bonus} -> value + bonus
-    end
   end
 
   defp base_attack(str, level, :renewal), do: min(max(str + level, 0), 65_535)
