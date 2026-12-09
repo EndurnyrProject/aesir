@@ -254,7 +254,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.HomunculusInterpreterTest do
 
     for {updated, expected} <- [
           {%{caster | lifecycle: :dead, hp: 0, action_state: :dead}, :dead},
-          {%{caster | movement_state: :moving}, :moving},
           {%{caster | action_state: :attacking}, :busy},
           {%{caster | class_id: 6_002}, :wrong_species},
           {%{caster | learned_skills: %{}}, :skill_not_learned},
@@ -391,6 +390,30 @@ defmodule Aesir.ZoneServer.Mmo.Skill.HomunculusInterpreterTest do
     assert hom_status.val2 == 120
   end
 
+  describe "a walking Homunculus" do
+    test "stops on its cell and drops its target as its cast starts" do
+      session = walking_session()
+      register_active(session.homunculus, session.game_state)
+
+      assert {:ok, cast} = CastingHandler.begin(session, 8_002, 3, :self)
+      assert cast.homunculus.movement_state == :standing
+      assert cast.homunculus.action_state == :idle
+      assert cast.homunculus.target == nil
+      assert {cast.homunculus.x, cast.homunculus.y} == {10, 10}
+      assert cast.homunculus_runtime.movement_timer_ref == nil
+      assert cast.homunculus_runtime.movement_path == []
+      assert StatusStorage.get_status(:homunculus, 1_500_001, :sc_avoid)
+    end
+
+    test "keeps walking when its cast is refused before it starts" do
+      session = walking_session()
+      session = %{session | homunculus: %{session.homunculus | sp: 0}}
+      register_active(session.homunculus, session.game_state)
+
+      assert {:error, :insufficient_sp, ^session} = CastingHandler.begin(session, 8_002, 3, :self)
+    end
+  end
+
   test "cancel clears a lower-level timed-cast setup without settling resources" do
     token = make_ref()
     timer_ref = :erlang.start_timer(60_000, self(), :unused)
@@ -413,6 +436,27 @@ defmodule Aesir.ZoneServer.Mmo.Skill.HomunculusInterpreterTest do
     UnitRegistry.unregister_unit(:player, 100)
     UnitRegistry.unregister_unit(:homunculus, 1_500_001)
     StatusStorage.remove_status(:player, 100, :sc_hiding)
+  end
+
+  defp walking_session do
+    timer_ref = :erlang.start_timer(60_000, self(), :unused)
+    on_exit(fn -> :erlang.cancel_timer(timer_ref) end)
+    session = session()
+
+    homunculus = %{
+      session.homunculus
+      | action_state: :moving,
+        movement_state: :moving,
+        target: {:mob, 9_001}
+    }
+
+    runtime = %{
+      session.homunculus_runtime
+      | movement_timer_ref: timer_ref,
+        movement_path: [{11, 10}, {12, 10}]
+    }
+
+    %{session | homunculus: homunculus, homunculus_runtime: runtime}
   end
 
   defp session do

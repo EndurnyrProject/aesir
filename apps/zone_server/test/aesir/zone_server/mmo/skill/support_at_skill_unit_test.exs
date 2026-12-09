@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SupportAtSkillUnitTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapState
   alias Aesir.ZoneServer.Mmo.Skills.LordKnight.LkHeadcrush
   alias Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler
+  alias Aesir.ZoneServer.Unit.Homunculus.Runtime
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -281,6 +282,33 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SupportAtSkillUnitTest do
       assert_received {:wall_hit, cell_id, damage, {:homunculus, 1_500_001}}
       assert cell_id == wall.cell_id
       assert damage > 0
+    end
+
+    test "a walking one aimed at a Pneuma cell stops before its cast fails as it ends", %{
+      pneuma: cell
+    } do
+      timer_ref = :erlang.start_timer(60_000, self(), :unused)
+      homunculus = %{homunculus() | action_state: :moving, movement_state: :moving}
+
+      session = %SessionState{
+        game_state: caster(@caprice),
+        connection_pid: self(),
+        homunculus: homunculus,
+        homunculus_runtime: %Runtime{
+          private_dirty: false,
+          movement_timer_ref: timer_ref,
+          movement_path: [{51, 50}]
+        }
+      }
+
+      command = {:cast_skill, @caprice, 1, {:target_id, cell.cell_id}}
+
+      assert {:reply, {:error, :invalid_target}, failed} =
+               CommandHandler.call(command, {self(), make_ref()}, session)
+
+      assert failed.homunculus.movement_state == :standing
+      assert failed.homunculus.sp == 100
+      assert failed.homunculus_runtime.movement_timer_ref == nil
     end
 
     test "Caprice aimed by its owner at a Pneuma cell fails unpaid as the cast ends", %{

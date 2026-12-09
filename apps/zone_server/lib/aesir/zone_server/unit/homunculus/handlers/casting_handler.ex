@@ -14,12 +14,14 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CastingHandler do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.ElementModifiers
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Caster.Homunculus, as: CasterHomunculus
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Homunculus.Clock
   alias Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler
   alias Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler
   alias Aesir.ZoneServer.Unit.Homunculus.Handlers.ItemEffectHandler
+  alias Aesir.ZoneServer.Unit.Homunculus.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Homunculus.Handlers.ProgressionHandler
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Homunculus.Persistence
@@ -132,16 +134,43 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CastingHandler do
 
   defp begin_current(session, homunculus, id, level, target) do
     case Interpreter.begin_cast(homunculus, id, level, target) do
-      {:instant, updated} -> finish(session, updated, [])
-      {:instant, updated, effects} -> finish(session, updated, effects)
-      {:casting, updated, info} -> schedule(session, updated, info)
-      {:failed, updated, _reason} -> finish(session, updated, [])
-      {:failed, updated, _reason, _variant} -> finish(session, updated, [])
-      {:skipped, updated, _reason} -> finish(session, updated, [])
-      {:error, reason, refreshed} -> {:error, reason, StateCommit.commit(session, refreshed)}
-      {:error, reason} -> {:error, reason, session}
+      {:instant, updated} ->
+        session |> halt_walk(updated) |> finish(updated, [])
+
+      {:instant, updated, effects} ->
+        session |> halt_walk(updated) |> finish(updated, effects)
+
+      {:casting, updated, info} ->
+        started = CasterHomunculus.on_cast_start(updated, info.skill_id)
+        session |> halt_walk(started) |> schedule(started, info)
+
+      {:failed, updated, _reason} ->
+        session |> halt_walk(updated) |> finish(updated, [])
+
+      {:failed, updated, _reason, _variant} ->
+        session |> halt_walk(updated) |> finish(updated, [])
+
+      {:skipped, updated, _reason} ->
+        session |> halt_walk(updated) |> finish(updated, [])
+
+      {:error, reason, refreshed} ->
+        {:error, reason, session |> halt_walk(refreshed) |> StateCommit.commit(refreshed)}
+
+      {:error, reason} ->
+        {:error, reason, session}
     end
   end
+
+  # A cast that started stopped a walk on the Homunculus's cell
+  # (`Skill.Caster.Homunculus.on_cast_start/2`), even one that then failed as it
+  # ended; the walk's timers and path stop with it. A refused cast keeps walking.
+  defp halt_walk(
+         %SessionState{homunculus: %HomunculusState{movement_state: :moving} = current} = session,
+         %HomunculusState{movement_state: :standing}
+       ),
+       do: MovementHandler.force_stop(session, current.world_gid)
+
+  defp halt_walk(session, _updated), do: session
 
   defp complete_current(session, homunculus, casting) do
     case Interpreter.complete_cast(

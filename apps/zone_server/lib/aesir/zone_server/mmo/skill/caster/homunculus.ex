@@ -59,22 +59,34 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Homunculus do
 
   @impl true
   def castable_state(%HomunculusState{} = caster, _skill_id, phase) do
-    expected_action = if phase == :begin, do: :idle, else: :casting
-
     cond do
       not Unit.living?(caster) ->
         {:error, :dead}
 
-      caster.movement_state != :standing ->
+      phase != :begin and caster.movement_state != :standing ->
         {:error, :moving}
 
-      caster.action_state != expected_action ->
+      caster.action_state not in castable_actions(phase) ->
         {:error, :busy}
 
       true ->
         :ok
     end
   end
+
+  # A walking Homunculus may start a cast: the walk stops as it starts
+  # (`on_cast_start/2`).
+  defp castable_actions(:begin), do: [:idle, :moving]
+  defp castable_actions(_phase), do: [:casting]
+
+  @doc """
+  A cast that passed its begin checks drops the attack target and stops a walk
+  on the cell the Homunculus stands on, before the cast ends, even when it then
+  fails. The session halts the walk itself (`CastingHandler`).
+  """
+  @impl true
+  def on_cast_start(%HomunculusState{} = caster, _skill_id),
+    do: %{caster | action_state: :idle, movement_state: :standing, target: nil}
 
   @impl true
   def castable_status(%HomunculusState{} = caster, skill_id) do
@@ -163,7 +175,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Homunculus do
   end
 
   @impl true
-  def act_ready?(%HomunculusState{action_state: :idle}, _now), do: true
+  def act_ready?(%HomunculusState{action_state: action}, _now) when action in [:idle, :moving],
+    do: true
+
   def act_ready?(%HomunculusState{}, _now), do: false
 
   @impl true

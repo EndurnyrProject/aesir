@@ -689,17 +689,18 @@ defmodule Aesir.ZoneServer.Integration.HomunculusCommandsIntegrationTest do
       low_hp_state
     )
 
-    busy = start_owner()
-    assert_success(busy, 40, {:move, %HomunculusMoveCommand{x: 151, y: 150}})
-    busy_state = inspect_state(busy, 41)
+    walking = start_owner()
+    assert_success(walking, 40, {:move, %HomunculusMoveCommand{x: 151, y: 150}})
 
-    assert_error(
-      busy,
+    assert_success(
+      walking,
       42,
-      {:cast_skill, %HomunculusCastSkillCommand{skill_id: 8002, level: 1, target: {:self, true}}},
-      :HOMUNCULUS_ERROR_BUSY,
-      busy_state
+      {:cast_skill, %HomunculusCastSkillCommand{skill_id: 8002, level: 1, target: {:self, true}}}
     )
+
+    homunculus = PlayerSession.get_state(walking.pid).homunculus
+    assert homunculus.movement_state == :standing
+    assert StatusStorage.has_status?(:homunculus, homunculus.world_gid, :sc_avoid)
   end
 
   defp assert_runtime_cleared(pid) do
