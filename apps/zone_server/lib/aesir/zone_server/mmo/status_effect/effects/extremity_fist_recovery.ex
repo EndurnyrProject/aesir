@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ExtremityFistRecovery do
     bypass_resistance: true,
     properties: [:debuff],
     calc_flags: [:regen],
+    flags: [:recalc_now_on_start],
     duration: 3_000,
     icon: :extremityfist
 

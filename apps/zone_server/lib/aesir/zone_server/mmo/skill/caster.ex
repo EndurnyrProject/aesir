@@ -4,8 +4,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster do
   """
 
   alias Aesir.ZoneServer.Mmo.Skill.CastTime
-  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Berserk
-  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Memorize
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Npc.SkillCaster
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
@@ -49,13 +47,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster do
 
   def apply_cast_reactions(caster, reactions) do
     adapter = __MODULE__.for(caster)
-    type = adapter.unit_type(caster)
-    id = adapter.id(caster)
 
-    Enum.each(reactions, fn
-      :consume_memorize -> Memorize.consume_charge(type, id)
-      :end_suffragium -> StatusInterpreter.remove_status(type, id, :sc_suffragium)
-    end)
+    :ok =
+      StatusInterpreter.apply_cast_reactions(
+        adapter.unit_type(caster),
+        adapter.id(caster),
+        reactions
+      )
 
     case caster do
       %PlayerState{} -> __MODULE__.Player.refresh_after_cast_reactions(caster)
@@ -67,7 +65,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster do
   Sets a living player's or mob's HP in the snapshot returned to its cast handler.
 
   Requests below 1 do nothing and the result is capped at maximum HP. Raising
-  HP bypasses healing restrictions. Lowering HP is passive and can end Berserk.
+  HP bypasses healing restrictions. Lowering HP is passive: held statuses react
+  to it (Berserk can end).
   The owning session must commit the returned snapshot.
   """
   @spec set_hp(PlayerState.t(), integer()) :: PlayerState.t()
@@ -78,7 +77,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster do
       %{current_state: %{hp: current} = vitals, derived_stats: %{max_hp: cap}}
       when current > 0 ->
         hp = min(requested, cap)
-        Berserk.end_on_hp_loss(:player, caster.character_id, current, hp)
+        StatusInterpreter.on_hp_loss(:player, caster.character_id, current, hp)
         %{caster | stats: %{stats | current_state: %{vitals | hp: hp}}}
 
       _dead_or_uninitialized ->
@@ -89,7 +88,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster do
   def set_hp(%MobState{is_dead: false, hp: current} = caster, requested)
       when current > 0 and requested > 0 do
     hp = min(requested, caster.calculated.max_hp)
-    Berserk.end_on_hp_loss(:mob, caster.instance_id, current, hp)
+    StatusInterpreter.on_hp_loss(:mob, caster.instance_id, current, hp)
     %{caster | hp: hp}
   end
 

@@ -22,5 +22,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.IntoAbyss do
       pre_renewal: []
     ],
     duration: [renewal: 180_000, pre_renewal: 60_000],
+    flags: [:waive_gemstones],
     icon: :intoabyss
 end

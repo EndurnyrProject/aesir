@@ -34,7 +34,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skills.Rogue.PlagiarismCopyable
   alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
-  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Berserk
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusEffect.Upkeep
@@ -845,7 +844,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
     if amount < hp do
       state = put_hp(state, hp - amount)
-      Berserk.end_on_hp_loss(:player, state.game_state.character_id, hp, hp - amount)
+      StatusInterpreter.on_hp_loss(:player, state.game_state.character_id, hp, hp - amount)
       {:noreply, state}
     else
       {:noreply, state}

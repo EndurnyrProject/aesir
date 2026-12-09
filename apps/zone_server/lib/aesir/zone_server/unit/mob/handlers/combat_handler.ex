@@ -16,7 +16,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Mmo.ItemDrop.LootOwnership
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
-  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Berserk
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.RichmanKim
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEntry
@@ -333,7 +332,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   def handle_zap_hp(amount, %{is_dead: false, hp: hp} = state)
       when is_integer(amount) and amount > 0 and amount < hp do
     state = StateCommit.commit(%{state | hp: hp - amount})
-    Berserk.end_on_hp_loss(:mob, state.instance_id, hp, state.hp)
+    StatusInterpreter.on_hp_loss(:mob, state.instance_id, hp, state.hp)
     SpawnView.notify_hp_update(state)
     {:noreply, state}
   end

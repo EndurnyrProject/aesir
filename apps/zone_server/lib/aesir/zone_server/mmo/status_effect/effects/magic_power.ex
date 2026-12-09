@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.MagicPower do
     clear_buff_flags: [:remove_on_hermode],
     properties: [:buff],
     calc_flags: [:matk],
+    flags: [renewal: [], pre_renewal: [:recalc_now_on_end]],
     no_save: true,
     icon: :magicpower
 

@@ -384,6 +384,36 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Interpreter do
   end
 
   @doc """
+  Applies the cast-time reactions a unit's cast earned to its held statuses,
+  each through the status's `cast_reaction/3`.
+  """
+  @spec apply_cast_reactions(unit_type(), integer(), [
+          Aesir.ZoneServer.Mmo.Skill.CastTime.reaction()
+        ]) :: :ok
+  def apply_cast_reactions(unit_type, unit_id, reactions) do
+    for entry <- StatusStorage.get_unit_statuses(unit_type, unit_id),
+        %{module: module} <- [Registry.get_definition(entry.type)],
+        reaction <- reactions,
+        do: module.cast_reaction(reaction, {unit_type, unit_id}, entry)
+
+    :ok
+  end
+
+  @doc """
+  Lets a living unit's held statuses react to HP lost without a hit, from
+  `before` to `hp`, ending those whose `on_hp_loss/4` returns `:remove`.
+  """
+  @spec on_hp_loss(unit_type(), integer(), integer(), integer()) :: :ok
+  def on_hp_loss(unit_type, unit_id, before, hp) do
+    for entry <- StatusStorage.get_unit_statuses(unit_type, unit_id),
+        %{module: module} <- [Registry.get_definition(entry.type)],
+        module.on_hp_loss({unit_type, unit_id}, entry, before, hp) == :remove,
+        do: remove_status_if_current(unit_type, unit_id, entry.type, entry, target_hp: hp)
+
+    :ok
+  end
+
+  @doc """
   Returns the aggregated stat modifiers from all active statuses on a unit.
   """
   @spec get_all_modifiers(unit_type(), integer()) :: map()

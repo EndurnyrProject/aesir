@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   alias Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Registry, as: StatusRegistry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.WeaponTypes
   alias Aesir.ZoneServer.Unit.Inventory
@@ -536,11 +537,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   """
   @impl true
   def on_cast_start(%PlayerState{character_id: id} = caster, skill_id) do
-    amplified? = StatusStorage.has_status?(:player, id, :sc_magicpower)
+    ending_now = held_with_flag(id, :recalc_now_on_end)
 
     case StatusInterpreter.on_committed_action(:player, id, {:skill, skill_id}) do
       :changed ->
-        updated = recalculate_started(caster, amplified?)
+        updated = recalculate_started(caster, ending_now)
         %{updated | walk_speed: StatusManager.walk_speed_for(updated.stats)}
 
       :unchanged ->
@@ -589,13 +590,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
     end
   end
 
-  # These statuses recalculate at once even while hits are pending: the ones
-  # that adjust HP or SP as they start, and, in pre-renewal, Mystical
-  # Amplification's end.
+  # Statuses flagged to recalculate at once when they start or end do so even
+  # while hits are pending: the ones that adjust HP or SP as they start, and,
+  # in pre-renewal, Mystical Amplification's end.
   defp forced_status_event?(status_id, :apply),
-    do: status_id in [:sc_berserk, :sc_extremityfist, :sc_merc_hpup, :sc_merc_spup]
+    do: status_id in StatusRegistry.statuses_with_flag(:recalc_now_on_start)
 
-  defp forced_status_event?(:sc_magicpower, :removed), do: GameMode.mode() == :pre_renewal
+  defp forced_status_event?(status_id, :removed),
+    do: status_id in StatusRegistry.statuses_with_flag(:recalc_now_on_end)
+
   defp forced_status_event?(_status_id, _event), do: false
 
   defp recalculate_status(current, status_id, event, flags) do
@@ -612,15 +615,20 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
     %{current | stats: stats, walk_speed: speed}
   end
 
-  # Ending Mystical Amplification recalculates at once even while hits are
-  # pending (user ruling: in full); any other cast-start change waits.
-  defp recalculate_started(%PlayerState{character_id: id} = caster, true = _amplified?) do
-    if StatusStorage.has_status?(:player, id, :sc_magicpower),
+  # A cast start ending a status flagged to recalculate at once on its end
+  # (Mystical Amplification) recalculates in full even while hits are pending
+  # (user ruling); any other cast-start change waits.
+  defp recalculate_started(%PlayerState{character_id: id} = caster, ending_now) do
+    if Enum.all?(ending_now, &StatusStorage.has_status?(:player, id, &1)),
       do: StatusManager.recalculate_stats(caster),
       else: StatusManager.force_recalculate_stats(caster)
   end
 
-  defp recalculate_started(caster, false), do: StatusManager.recalculate_stats(caster)
+  defp held_with_flag(id, flag) do
+    flag
+    |> StatusRegistry.statuses_with_flag()
+    |> Enum.filter(&StatusStorage.has_status?(:player, id, &1))
+  end
 
   @doc "Refreshes the owning player's snapshot after cast-time status consumption."
   @spec refresh_after_cast_reactions(PlayerState.t()) :: PlayerState.t()
@@ -846,7 +854,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
 
   def effective_item_cost(caster, definition) do
     if equip_modifier(caster, :no_gemstone) > 0 or
-         StatusStorage.has_status?(:player, caster.character_id, :sc_intoabyss),
+         StatusInterpreter.has_active_flag?(:player, caster.character_id, :waive_gemstones),
        do: waive_gemstones(definition),
        else: definition.item_cost
   end

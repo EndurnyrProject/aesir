@@ -15,11 +15,6 @@ defmodule Aesir.Credo.Check.NoStatusKnowledgeInCasters do
           "apps/zone_server/lib/aesir/zone_server/mmo/skill/cast_time.ex",
           "apps/zone_server/lib/aesir/zone_server/mmo/skill/caster.ex",
           "apps/zone_server/lib/aesir/zone_server/mmo/skill/caster/"
-        ],
-        # Existing violators. This list only shrinks.
-        excluded: [
-          "apps/zone_server/lib/aesir/zone_server/mmo/skill/caster.ex",
-          "apps/zone_server/lib/aesir/zone_server/mmo/skill/caster/player.ex"
         ]
       }
     ],

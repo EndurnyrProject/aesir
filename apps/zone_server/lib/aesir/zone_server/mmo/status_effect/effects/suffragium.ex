@@ -30,6 +30,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Suffragium do
   def cast_time_input(instance),
     do: {:suffragium, Map.get(instance.state || %{}, :cast_time_reduction, 0)}
 
+  @impl true
+  def cast_reaction(:end_suffragium, target, _instance), do: remove_status(target, :sc_suffragium)
+  def cast_reaction(_reaction, _target, _instance), do: :ok
+
   @doc "Variable cast reduction in percent: 5 plus 5 per level in renewal, 15 per level in classic."
   @spec reduction(pos_integer()) :: pos_integer()
   def reduction(level) do

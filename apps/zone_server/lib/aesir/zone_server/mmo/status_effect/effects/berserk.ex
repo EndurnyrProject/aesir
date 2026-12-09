@@ -23,7 +23,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Berserk do
     tick_interval: 10_000,
     prevented_by: [:sc_saturdaynightfever, :sc__bloodylust],
     icon: :berserk,
-    opt3: :berserk
+    opt3: :berserk,
+    flags: [:recalc_now_on_start]
 
   import Bitwise
 
@@ -94,17 +95,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Berserk do
     end
   end
 
-  @doc "Ends held Berserk after HP loss leaves the holder alive at or below 100 HP."
-  @spec end_on_hp_loss(:player | :mob, integer(), integer(), integer()) :: :ok
-  def end_on_hp_loss(type, id, before, hp) when hp in 1..@end_hp and hp < before do
-    with %StatusEntry{} = entry <- StatusStorage.get_status(type, id, :sc_berserk) do
-      Interpreter.remove_status_if_current(type, id, :sc_berserk, entry, target_hp: hp)
-    end
+  @doc "Ends Berserk when HP lost without a hit leaves the holder at or below 100 HP."
+  @impl true
+  def on_hp_loss(_target, _instance, before, hp) when hp in 1..@end_hp and hp < before,
+    do: :remove
 
-    :ok
-  end
-
-  def end_on_hp_loss(_type, _id, _before, _hp), do: :ok
+  def on_hp_loss(_target, _instance, _before, _hp), do: :ok
 
   @impl true
   def on_damage(_target, _instance, _damage_info, %{target: %{hp: hp}}) when hp <= @end_hp,

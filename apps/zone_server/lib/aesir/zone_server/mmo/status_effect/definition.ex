@@ -43,7 +43,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
       `:remove_on_move` ends the status on every position change on the
       holder's map, its own cell included, but not on a warp; `:send_look`
       shows a player holder's saved clothes colour again when the status ends;
-      `:no_forced_end` (with `:no_clear_buff`) refuses a script's `sc_end`
+      `:no_forced_end` (with `:no_clear_buff`) refuses a script's `sc_end`;
+      `:recalc_now_on_start` and `:recalc_now_on_end` recalculate a player
+      holder's stats at once when the status starts or ends, even while delayed
+      hits are pending; `:waive_gemstones` waives a player holder's gemstone
+      catalysts
     - `:prevented_by` - statuses that prevent this one from being applied
     - `:conflicts_with` - statuses that cannot coexist with this one
     - `:end_on_start` - statuses removed when this one is applied
@@ -518,6 +522,19 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
   """
   @callback after_cast_delay_reduction(StatusEntry.t(), SkillDefinition.t()) :: integer()
 
+  @doc """
+  Applies a cast-time reaction the holder's cast earned (see
+  `Skill.CastTime.reaction()`) to this status, when it is the one the reaction
+  spends. Defaults to doing nothing.
+  """
+  @callback cast_reaction(CastTime.reaction(), target(), StatusEntry.t()) :: :ok
+
+  @doc """
+  Reacts to HP the living holder lost without a hit, from `before` to `hp`.
+  `:remove` ends the status. Defaults to `:ok`.
+  """
+  @callback on_hp_loss(target(), StatusEntry.t(), integer(), integer()) :: :ok | :remove
+
   @doc "Changes the running physical defense, or sets it and stops later changes."
   @callback defense_step(:def | :def2, StatusEntry.t(), integer(), Defense.context()) ::
               integer() | {:set, integer()}
@@ -702,6 +719,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
       def after_cast_delay_reduction(_instance, _definition), do: 0
 
       @impl true
+      def cast_reaction(_reaction, _target, _instance), do: :ok
+
+      @impl true
+      def on_hp_loss(_target, _instance, _before, _hp), do: :ok
+
+      @impl true
       def overlap(_target, held, incoming),
         do: Definition.level_overlap(metadata(), held, incoming)
 
@@ -724,6 +747,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
                      dynamic_option: 1,
                      cast_time_input: 1,
                      after_cast_delay_reduction: 2,
+                     cast_reaction: 3,
+                     on_hp_loss: 4,
                      overlap: 3
     end
   end

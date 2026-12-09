@@ -36,6 +36,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Memorize do
   @impl true
   def cast_time_input(_instance), do: {:memorize, true}
 
+  @impl true
+  def cast_reaction(:consume_memorize, {type, id}, _instance), do: consume_charge(type, id)
+  def cast_reaction(_reaction, _target, _instance), do: :ok
+
   @doc "Spends one timing charge and ends Foresight after the fifth."
   @spec consume_charge(atom(), integer()) :: :ok
   def consume_charge(type, id) do
