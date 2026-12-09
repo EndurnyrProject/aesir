@@ -11,15 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AtkPercent do
   monster base by it.
   """
 
-  alias Aesir.Commons.GameMode
-
-  @spiral_pierce 397
-
-  # Skills that take no mastery, refine, Star Crumb or spirit sphere bonus: Shield
-  # Chain, Shield Boomerang, Acid Terror, Investigate, Asura Strike, Sacrifice,
-  # both Dragon Breaths, Self Destruction, Shield Press, Earth Drive and the
-  # monster Dragon Breath.
-  @mastery_exempt_skills [480, 251, 230, 266, 271, 368, 2008, 5004, 2267, 2310, 2323, 731]
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
 
   @max 65_535
 
@@ -32,17 +24,20 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AtkPercent do
   @doc """
   Whether a skill takes the mastery block (`:all`: renewal's whole mastery ATK,
   classic's post-defense masteries and spirit spheres, and the ATK percent), the
-  classic refine bonus or the classic Star Crumb bonus. Classic Spiral Pierce
-  keeps only the refine and Star Crumb bonuses. A normal attack (`nil`) takes
-  everything.
+  classic refine bonus or the classic Star Crumb bonus, as its definition's
+  `masteries` declares. A normal attack (`nil`) or a skill absent from the
+  catalog takes everything.
   """
   @spec stacks_masteries?(integer() | nil, bonus()) :: boolean()
-  def stacks_masteries?(skill_id, _bonus) when skill_id in @mastery_exempt_skills, do: false
+  def stacks_masteries?(nil, _bonus), do: true
 
-  def stacks_masteries?(@spiral_pierce, bonus),
-    do: GameMode.mode() != :pre_renewal or bonus in [:refine, :star]
-
-  def stacks_masteries?(_skill_id, _bonus), do: true
+  def stacks_masteries?(skill_id, bonus) do
+    case Catalog.by_id(skill_id) do
+      {:ok, %{masteries: :none}} -> false
+      {:ok, %{masteries: :refine_and_star}} -> bonus in [:refine, :star]
+      _all_or_unknown -> true
+    end
+  end
 
   @doc "The capped ATK percent of a unit's attack, `100` when nothing applies."
   @spec percent(atom(), integer() | nil, modifiers()) :: 0..65_535

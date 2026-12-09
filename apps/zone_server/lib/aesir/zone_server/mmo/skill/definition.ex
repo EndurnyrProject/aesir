@@ -138,6 +138,36 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   whose DB TargetType is Support (every `:target_ally` skill is); see
   `support?/1`.
 
+  The combat exceptions below are engine-only and mode-keyable; each marks a
+  skill the damage, proc or range rules treat differently from every other.
+
+  - `masteries` (default `:all`): which flat bonuses a weapon hit stacks.
+    `:none` takes no mastery, refine, Star Crumb or spirit sphere bonus and,
+    for a player, no ATK percent; `:refine_and_star` keeps only the refine and
+    Star Crumb bonuses.
+  - `ignore_status_skill_ratio`: the skill ratio takes no status adds (Over
+    Thrust, Frenzy). `ignore_atk_percent`: no caster's ATK percent applies.
+  - `ignore_hilt_binding`, `ignore_weapon_element_rate`, `ignore_edp` and
+    `ignore_kihop`: the hit takes no Hilt Binding ATK, no weapon element
+    property rate, no renewal EDP multiplier, no Kihop rate.
+  - `forced_neutral`: the hit takes a neutral attribute step after its own.
+  - `element_after_defense`: a component-built player hit re-takes its element
+    after defense.
+  - `unsplit_on_plant`: the hit keeps its whole hit count against an
+    infinite-defense target the ruleset accepts.
+  - `no_add_eff`: the hit never rolls the attacker's equipment additional
+    effects.
+  - `range_class`: overrides the hit's short/long class per caster, as
+    `[all: class]`, `[mob: class]` or `[non_player: class]`; the first entry
+    matching the caster wins.
+  - `no_target_break`: a connected hit rolls no equipment break on its target
+    (the attacker's own break rolls stay).
+  - `self_hit_weapon`: a hit on its own caster counts as a weapon attack for
+    the equipment procs.
+  - `knockback_on_any_hit`: a connected hit pushes even below one damage per
+    division.
+  - `allow_perfect_dodge`: the target's perfect dodge applies to the hit.
+
   `vulture_range` and `snake_eye_range` mark skills whose cast range grows with
   the caster's Vulture's Eye and Snake Eye, respectively. Their learned levels
   are added after the 14-cell server cap for player casters, regardless of
@@ -281,6 +311,22 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :zeny_paid_by_effect, boolean(), default: false
     field :shows_own_effect, boolean(), default: false
     field :keeps_walk, boolean(), default: false
+    field :masteries, :all | :none | :refine_and_star, default: :all
+    field :ignore_status_skill_ratio, boolean(), default: false
+    field :ignore_atk_percent, boolean(), default: false
+    field :ignore_hilt_binding, boolean(), default: false
+    field :ignore_weapon_element_rate, boolean(), default: false
+    field :ignore_edp, boolean(), default: false
+    field :ignore_kihop, boolean(), default: false
+    field :forced_neutral, boolean(), default: false
+    field :element_after_defense, boolean(), default: false
+    field :unsplit_on_plant, boolean(), default: false
+    field :no_add_eff, boolean(), default: false
+    field :range_class, [{:all | :mob | :non_player, :short | :long}], default: []
+    field :no_target_break, boolean(), default: false
+    field :self_hit_weapon, boolean(), default: false
+    field :knockback_on_any_hit, boolean(), default: false
+    field :allow_perfect_dodge, boolean(), default: false
     field :equip_lock_after_cast, :duration1 | nil, default: nil
     field :after_cast_delay, [non_neg_integer()], default: []
     field :cooldown, [non_neg_integer()], default: []
@@ -375,6 +421,23 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     zeny_paid_by_effect: :boolean,
     shows_own_effect: :boolean,
     keeps_walk: :boolean,
+    masteries: {:enum, [:all, :none, :refine_and_star]},
+    ignore_status_skill_ratio: :boolean,
+    ignore_atk_percent: :boolean,
+    ignore_hilt_binding: :boolean,
+    ignore_weapon_element_rate: :boolean,
+    ignore_edp: :boolean,
+    ignore_kihop: :boolean,
+    forced_neutral: :boolean,
+    element_after_defense: :boolean,
+    unsplit_on_plant: :boolean,
+    no_add_eff: :boolean,
+    range_class:
+      {:list, {:tuple, [{:enum, [:all, :mob, :non_player]}, {:enum, [:short, :long]}]}},
+    no_target_break: :boolean,
+    self_hit_weapon: :boolean,
+    knockback_on_any_hit: :boolean,
+    allow_perfect_dodge: :boolean,
     equip_lock_after_cast: {:enum, [nil, :duration1]},
     after_cast_delay: {:list, :integer},
     cooldown: {:list, :integer},
@@ -454,7 +517,23 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     :no_target_self,
     :require_ammo,
     :ammo_qty,
-    :max_level
+    :max_level,
+    :masteries,
+    :ignore_status_skill_ratio,
+    :ignore_atk_percent,
+    :ignore_hilt_binding,
+    :ignore_weapon_element_rate,
+    :ignore_edp,
+    :ignore_kihop,
+    :forced_neutral,
+    :element_after_defense,
+    :unsplit_on_plant,
+    :no_add_eff,
+    :range_class,
+    :no_target_break,
+    :self_hit_weapon,
+    :knockback_on_any_hit,
+    :allow_perfect_dodge
   ]
 
   @doc """

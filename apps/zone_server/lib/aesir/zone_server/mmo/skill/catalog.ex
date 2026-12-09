@@ -58,6 +58,20 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Catalog do
   @spec by_name(atom()) :: {:ok, Definition.t()} | :error
   def by_name(name), do: Map.fetch(index().by_name, name)
 
+  @doc """
+  Whether the skill `id` sets the boolean definition `flag`. A hit without a
+  skill (`nil`) or a skill absent from the catalog sets none.
+  """
+  @spec flag?(integer() | nil, atom()) :: boolean()
+  def flag?(nil, _flag), do: false
+
+  def flag?(id, flag) do
+    case by_id(id) do
+      {:ok, definition} -> Map.fetch!(definition, flag)
+      :error -> false
+    end
+  end
+
   @doc "The skill module for `name`, regardless of its capabilities (active, passive, ...)."
   @spec module_for(atom()) :: {:ok, module()} | :error
   def module_for(name), do: Map.fetch(index().modules, name)

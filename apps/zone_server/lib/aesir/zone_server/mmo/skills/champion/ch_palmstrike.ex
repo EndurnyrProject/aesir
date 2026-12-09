@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChPalmstrike do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 370,
     name: :ch_palmstrike,
+    knockback_on_any_hit: true,
     display_name: "Raging Palm Strike",
     max_level: 5,
     ignore_dex: true,

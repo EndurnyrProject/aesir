@@ -261,20 +261,14 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack do
   """
   @callback split_atk_percent(integer(), integer()) :: {integer(), integer()}
 
-  @doc "Whether the skill skips the ATK percent."
-  @callback skips_atk_percent?(pos_integer() | nil) :: boolean()
-
   @doc """
   Adds the post-defense status ATK to a non-staged hit's defended damage and
   keeps the minimum of 1.
   """
   @callback add_post_defense_atk(integer(), integer()) :: integer()
 
-  @doc "Skills whose hit takes a neutral attribute step after its own."
-  @callback forced_neutral_skills() :: [pos_integer()]
-
-  @doc "Kihop's percent on the attacker's ordinary weapon base for this skill."
-  @callback kihop_rate(Combatant.t(), pos_integer() | nil) :: non_neg_integer()
+  @doc "Kihop's percent on the attacker's ordinary weapon base."
+  @callback kihop_rate(Combatant.t()) :: non_neg_integer()
 
   @doc """
   The attacker card options that depend on the ruleset, given Advanced Katar

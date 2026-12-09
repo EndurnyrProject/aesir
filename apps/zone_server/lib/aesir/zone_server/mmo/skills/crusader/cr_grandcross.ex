@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 254,
     name: :cr_grandcross,
+    self_hit_weapon: true,
     dummy_unit: true,
     cast_cancel: false,
     requires: [],

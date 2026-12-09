@@ -21,6 +21,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmDemonstration do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 229,
     name: :am_demonstration,
+    range_class: [mob: :short],
+    no_add_eff: true,
     no_reiteration: true,
     no_footset: true,
     unit_range: 1,

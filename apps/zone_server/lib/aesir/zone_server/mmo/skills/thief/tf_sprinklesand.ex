@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfSprinklesand do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 149,
     name: :tf_sprinklesand,
+    ignore_edp: true,
     ignore_atk_card: [renewal: false, pre_renewal: true],
     requires: [],
     display_name: "Sand Attack",

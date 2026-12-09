@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtooth do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 137,
     name: :as_grimtooth,
+    ignore_edp: true,
     requires: [],
     display_name: "Grimtooth",
     max_level: 5,

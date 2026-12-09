@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoTripleattack do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 263,
     name: :mo_tripleattack,
+    unsplit_on_plant: true,
     hit: :multi_hit,
     display_name: "Raging Trifecta Blow",
     ignore_status_delay: true,

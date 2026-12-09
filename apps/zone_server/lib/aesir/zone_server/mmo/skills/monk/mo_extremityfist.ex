@@ -48,6 +48,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfist do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 271,
     name: :mo_extremityfist,
+    masteries: :none,
+    forced_neutral: [renewal: true, pre_renewal: false],
     # Every weapon but a bow or a two-handed staff.
     require_weapon: [
       :fist,

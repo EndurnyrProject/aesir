@@ -491,6 +491,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
          allow_when_hidden: true,
          target_trap: true,
          no_trap_primary: true,
+         ignore_edp: true,
          duration2: List.duplicate(1_000, 5),
          sp_cost: List.duplicate(3, 5),
          require_weapon: [:katar],
@@ -570,7 +571,8 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
          item_cost: mode_value([], [%{id: 716, amount: 1}]),
          requires: [],
          ignore_atk_card: true,
-         ignore_flee: true
+         ignore_flee: true,
+         ignore_edp: true
        ), :active},
       {AsSonicaccel,
        definition(
@@ -603,7 +605,8 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
          quest_owner_job: :assassin,
          ignore_atk_card: true,
          ignore_auto_guard: true,
-         ignore_cicada: true
+         ignore_cicada: true,
+         ignore_edp: true
        ), :active}
     ]
   end

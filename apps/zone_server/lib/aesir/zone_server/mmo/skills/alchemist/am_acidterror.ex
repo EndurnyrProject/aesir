@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterror do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 230,
     name: :am_acidterror,
+    masteries: :none,
     ignore_atk_card: true,
     ignore_auto_guard: true,
     ignore_cicada: true,

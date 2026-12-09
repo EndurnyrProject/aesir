@@ -53,7 +53,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  @grand_cross 254
   @lock {__MODULE__, :on_skill_lock}
   @polymorph_scale 10_000
 
@@ -280,7 +279,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
       }
 
       decisions =
-        if skill_id in [337, 485],
+        if Catalog.flag?(skill_id, :no_target_break),
           do: EquipBreak.resolve(context, break_target(target), skill_id: skill_id),
           else: EquipBreak.resolve(context, break_target(target))
 
@@ -661,12 +660,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
 
   defp no_damage_skill?(_skill_id), do: false
 
-  # The counter stage's attack flag. Grand Cross striking its own caster turns
-  # it into a weapon hit for the attack autobonuses and when-hit procs alike.
-  defp counter_flag(%{skill_id: @grand_cross, attack_flag: flag}, caster_id, {:player, caster_id}) do
-    flag
-    |> Bitwise.bor(BattleFlags.type_bit(:weapon))
-    |> Bitwise.band(Bitwise.bnot(BattleFlags.type_bit(:magic)))
+  # The counter stage's attack flag. A skill that counts its hit on its own
+  # caster as a weapon hit (Grand Cross) does so for the attack autobonuses and
+  # when-hit procs alike.
+  defp counter_flag(%{skill_id: skill_id, attack_flag: flag}, caster_id, {:player, caster_id}) do
+    if Catalog.flag?(skill_id, :self_hit_weapon),
+      do:
+        flag
+        |> Bitwise.bor(BattleFlags.type_bit(:weapon))
+        |> Bitwise.band(Bitwise.bnot(BattleFlags.type_bit(:magic))),
+      else: flag
   end
 
   defp counter_flag(%{attack_flag: flag}, _wearer_id, _other), do: flag

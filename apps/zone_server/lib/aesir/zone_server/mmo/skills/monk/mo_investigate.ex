@@ -21,6 +21,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoInvestigate do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 266,
     name: :mo_investigate,
+    masteries: :none,
+    forced_neutral: [renewal: true, pre_renewal: false],
     cast_cancel: false,
     # Player-coupled at runtime (character_id), but accepted by the previous mob gate.
     # Kept mob-selectable with [] to preserve exact pre-migration behaviour; a mob caster

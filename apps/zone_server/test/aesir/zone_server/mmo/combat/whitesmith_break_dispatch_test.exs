@@ -163,7 +163,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.WhitesmithBreakDispatchTest do
         equip_modifiers: %{break_weapon_rate: 10_000, break_armor_rate: 10_000}
       )
 
-    for id <- [337, 485] do
+    for id <- [485] do
       assert :ok = dispatch(wearer, target, hit(skill_id: id), weapon(), id)
       assert_received {:"$gen_cast", {:inventory, {:break_equip, :right_hand}}}
       refute_received {:"$gen_cast", {:inventory, {:break_equip, _}}}

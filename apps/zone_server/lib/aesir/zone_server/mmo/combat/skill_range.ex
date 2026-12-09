@@ -11,9 +11,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillRange do
   The rules, in order:
 
   1. A trap skill is always short (classic Fire Pillar is a trap too).
-  2. A monster's Arrow Shower and Bomb are short, and Shadow Slash is short for
-     every caster. Renewal Brandish Spear is long for every caster, and Spiral
-     Pierce for every caster but a player.
+  2. The skill definition's `range_class` overrides the class for the casters
+     it names (a monster's Arrow Shower, Shadow Slash, renewal Brandish Spear,
+     a non-player's Spiral Pierce).
   3. A monster, pet or homunculus is short within 3 cells (Chebyshev) of its
      target and long beyond.
   4. Any other caster is short when the skill's server range is below 4 cells
@@ -22,7 +22,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillRange do
   A non-player without a known position falls through to rule 4.
   """
 
-  alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
@@ -30,11 +29,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillRange do
   @typedoc "Whether a hit lands at melee or ranged distance."
   @type range :: :short | :long
 
-  # Arrow Shower and Bomb cast by a monster.
-  @monster_short_skills [47, 229]
-  @brandish_spear 57
-  @spiral_pierce 397
-  @shadow_slash 530
   @distance_units [:mob, :pet, :homunculus]
   @max_server_range 14
   @non_player_self_range 9
@@ -58,14 +52,24 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillRange do
   end
 
   defp override(attacker, skill_id) do
-    cond do
-      always_short?(skill_id) -> :short
-      attacker.unit_type == :mob and skill_id in @monster_short_skills -> :short
-      skill_id == @brandish_spear and GameMode.mode() == :renewal -> :long
-      skill_id == @spiral_pierce and attacker.unit_type != :player -> :long
-      true -> nil
+    case Catalog.by_id(skill_id) do
+      {:ok, %Definition{is_trap: true}} ->
+        :short
+
+      {:ok, %Definition{range_class: classes}} ->
+        Enum.find_value(classes, &caster_class(&1, attacker.unit_type))
+
+      :error ->
+        nil
     end
   end
+
+  defp caster_class({caster, class}, unit_type),
+    do: if(caster_matches?(caster, unit_type), do: class)
+
+  defp caster_matches?(:all, _unit_type), do: true
+  defp caster_matches?(:mob, unit_type), do: unit_type == :mob
+  defp caster_matches?(:non_player, unit_type), do: unit_type != :player
 
   @doc """
   The server-side range of a skill at `skill_level` for `attacker`, in cells.
@@ -101,15 +105,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillRange do
     |> Definition.range_at_level(skill_level)
     |> abs()
     |> min(@max_server_range)
-  end
-
-  defp always_short?(skill_id), do: skill_id == @shadow_slash or trap_skill?(skill_id)
-
-  defp trap_skill?(skill_id) do
-    case Catalog.by_id(skill_id) do
-      {:ok, %Definition{is_trap: is_trap}} -> is_trap
-      :error -> false
-    end
   end
 
   defp by_distance(%{position: {x1, y1}}, %{position: {x2, y2}}, _skill_id, _skill_level) do

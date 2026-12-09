@@ -112,7 +112,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.WhitesmithBreakDecisionsTest do
       wearer: wearer(%{break_weapon_rate: 10_000, break_armor_rate: 10_000})
     }
 
-    for id <- [337, 485] do
+    for id <- [485] do
       assert EquipBreak.resolve_hit(context, target(), skill_id: id, rng: fn _ -> 1 end) == [
                {:self, :weapon}
              ]

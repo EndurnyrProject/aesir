@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.OnHitEffects do
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.EquipAddEff
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -55,12 +56,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.OnHitEffects do
   @bf_misc BattleFlag.id(:misc)
   @bf_short BattleFlag.id(:short)
   @bf_long BattleFlag.id(:long)
-
-  # Skills whose hits never roll the attacker's bAddEff entries: Cart
-  # Termination, Bomb, Reflect Shield (and the mercenary's), Hell's Plant, and
-  # classic Soul Breaker.
-  @no_add_eff_skills [485, 229, 252, 8205, 2491]
-  @classic_no_add_eff_skills [379]
 
   @add_eff_level 7
   @add_eff_delay_ms 100
@@ -282,13 +277,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.OnHitEffects do
 
   defp entries(party, list), do: EquipAddEff.entries(Map.get(party, :equip_modifiers, %{}), list)
 
-  defp add_eff_skill?(nil), do: true
-
-  defp add_eff_skill?(skill_id) do
-    skill_id not in @no_add_eff_skills and
-      not (GameMode.mode() == :pre_renewal and
-             skill_id in @classic_no_add_eff_skills)
-  end
+  defp add_eff_skill?(skill_id), do: not Catalog.flag?(skill_id, :no_add_eff)
 
   defp inflict_add_eff(attacker, defender, roll, attack_flag) do
     attacker

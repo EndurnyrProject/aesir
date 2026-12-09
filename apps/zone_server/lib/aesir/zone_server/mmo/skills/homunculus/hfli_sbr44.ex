@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliSbr44 do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 8012,
     name: :hfli_sbr44,
+    element_after_defense: true,
     display_name: "S.B.R.44",
     max_level: 3,
     target_type: :target_enemy,

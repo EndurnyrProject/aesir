@@ -237,21 +237,13 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
   @impl true
   def split_atk_percent(adds, delta), do: {adds, delta}
 
-  @doc "Classic applies the ATK percent to every skill, Sacrifice included."
-  @impl true
-  def skips_atk_percent?(_skill_id), do: false
-
   @doc "The minimum of 1 comes before the post-defense status ATK."
   @impl true
   def add_post_defense_atk(damage, status_atk), do: max(damage, 1) + status_atk
 
-  @doc "Cart Revolution and Stave Crasher."
-  @impl true
-  def forced_neutral_skills, do: [153, 365]
-
   @doc "Kihop's party-based rate for every skill that takes the weapon base."
   @impl true
-  def kihop_rate(attacker, _skill_id), do: TkPower.atk_rate(attacker, :pre_renewal)
+  def kihop_rate(attacker), do: TkPower.atk_rate(attacker, :pre_renewal)
 
   @doc "The range rate and Advanced Katar Mastery both join the attacker's card product."
   @impl true

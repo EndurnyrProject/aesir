@@ -21,12 +21,10 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.Mechanics.Defense.Renewal, as: Defense
   alias Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Taekwon.TkPower
 
   @behaviour PhysicalAttack
-
-  @sacrifice 368
-  @spiral_pierce 397
 
   @typedoc "One hand's attack components between the renewal stages."
   @type components :: %{
@@ -156,7 +154,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
   def finish_attack(damage, context), do: critical_damage(damage, context)
 
   defp edp_component(damage, %{edp_level: level} = context) when level > 0 do
-    if Map.get(context, :skill_id) in [149, 141, 406, 137, 1004],
+    if Catalog.flag?(Map.get(context, :skill_id), :ignore_edp),
       do: damage,
       else: div(damage * (250 + 30 * level), 100)
   end
@@ -259,22 +257,13 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
   @impl true
   def split_atk_percent(adds, delta), do: {adds + delta, 0}
 
-  @doc "Sacrifice skips every status ratio stage, the ATK percent included."
-  @impl true
-  def skips_atk_percent?(skill_id), do: skill_id == @sacrifice
-
   @doc "The post-defense status ATK joins before the minimum of 1."
   @impl true
   def add_post_defense_atk(damage, status_atk), do: max(damage + status_atk, 1)
 
-  @doc "Cart Revolution, Stave Crasher, Investigate, Asura Strike, Shield Boomerang and Shield Chain."
+  @doc "Kihop's flat rate."
   @impl true
-  def forced_neutral_skills, do: [153, 365, 266, 271, 251, 480]
-
-  @doc "Kihop's flat rate; Spiral Pierce builds its own base, which Kihop does not raise."
-  @impl true
-  def kihop_rate(_attacker, @spiral_pierce), do: 0
-  def kihop_rate(attacker, _skill_id), do: TkPower.atk_rate(attacker, :renewal)
+  def kihop_rate(attacker), do: TkPower.atk_rate(attacker, :renewal)
 
   @doc "Neither the range rate nor Advanced Katar Mastery joins the attacker's card product."
   @impl true

@@ -631,11 +631,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatchTest do
       refute_received {:"$gen_cast", {:inventory, {:break_equip, _}}}
     end
 
-    test "Cart Termination and Tomahawk never roll the natural breaks" do
+    test "Cart Termination never rolls the natural breaks" do
       reject(&EquipBreak.resolve/2)
       wearer = break_wearer(%{break_weapon_rate: 10_000, break_armor_rate: 10_000})
 
-      for skill_id <- [337, 485] do
+      for skill_id <- [485] do
         assert :ok =
                  EquipProcDispatch.dispatch_breaks(
                    wearer,

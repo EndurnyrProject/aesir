@@ -24,6 +24,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassault do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 406,
     name: :asc_meteorassault,
+    ignore_edp: true,
+    ignore_weapon_element_rate: true,
     ignore_cicada: true,
     requires: [],
     display_name: "Meteor Assault",

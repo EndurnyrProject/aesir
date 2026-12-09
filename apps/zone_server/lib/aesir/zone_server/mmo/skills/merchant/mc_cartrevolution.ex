@@ -21,6 +21,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McCartrevolution do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 153,
     name: :mc_cartrevolution,
+    ignore_hilt_binding: true,
+    forced_neutral: true,
     display_name: "Cart Revolution",
     max_level: 1,
     target_type: :target_enemy,

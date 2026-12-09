@@ -77,9 +77,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
-  @palm_strike_id 370
-  @sacrifice 368
-
   # Siege refusals of a target that was never eligible at cast end, so no
   # damage was calculated or paid; the rest reject after calculation.
   @cast_end_refusals [
@@ -2441,8 +2438,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     end
   end
 
-  # A hit pushes only when it dealt at least one damage per division, except
-  # Palm Strike, which pushes whenever it connected.
+  # A hit pushes only when it dealt at least one damage per division, unless the
+  # skill pushes on any connected hit (Palm Strike).
   defp maybe_apply_skill_knockback(
          attacker,
          target,
@@ -2450,9 +2447,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
          %{hit?: true, damage: damage, divisions: divisions},
          result,
          opts
-       )
-       when damage >= divisions or skill_id == @palm_strike_id,
-       do: Knockback.skill(attacker, target, skill_id, result, opts)
+       ) do
+    if damage >= divisions or Catalog.flag?(skill_id, :knockback_on_any_hit),
+      do: Knockback.skill(attacker, target, skill_id, result, opts),
+      else: :ok
+  end
 
   defp maybe_apply_skill_knockback(_attacker, _target, _skill_id, _hit, _result, _opts), do: :ok
 
@@ -2488,7 +2487,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   defp skill_flee_stats(target, skill_id) do
     %{
       flee: TargetedPenalty.flee(target),
-      perfect_dodge: if(skill_id == @sacrifice, do: target.combat_stats.perfect_dodge, else: 0),
+      perfect_dodge:
+        if(Catalog.flag?(skill_id, :allow_perfect_dodge),
+          do: target.combat_stats.perfect_dodge,
+          else: 0
+        ),
       unit_id: target.unit_id
     }
   end

@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwMagiccrasher do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 365,
     name: :hw_magiccrasher,
+    forced_neutral: true,
     hit: :multi_hit,
     requires: [],
     display_name: "Stave Crasher",

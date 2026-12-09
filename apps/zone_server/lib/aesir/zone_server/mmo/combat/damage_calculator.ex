@@ -50,10 +50,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   alias Aesir.ZoneServer.Unit.Player.WeaponHand
 
   @emperium_mob_id 1288
-  @unsplit_plant_skills [263, 267]
-  @cart_revolution 153
-  @sacrifice 368
-  @meteor_assault 406
 
   @typedoc """
   Result of damage calculation containing final damage and critical hit status.
@@ -672,7 +668,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
         damage
 
       player? and Mechanics.physical_attack().player_recipe() == :components ->
-        post_defense_element(damage, hit, element, sacrifice_group?(opts))
+        post_defense_element(damage, hit, element, element_after_defense?(opts))
 
       player? ->
         damage
@@ -993,9 +989,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   defp classic_left_stage(hand, hit, defense, reduce?),
     do: classic_hand_stage(put_in(hand.context.defense, defense), hit, reduce?)
 
-  # Renewal's weapon element property rate, which Meteor Assault never takes.
-  defp watk_element_rate(_modifiers, @meteor_assault), do: 0
-  defp watk_element_rate(modifiers, _skill_id), do: Map.get(modifiers, :watk_element_rate, 0)
+  # Renewal's weapon element property rate, unless the skill ignores it.
+  defp watk_element_rate(modifiers, skill_id) do
+    if Catalog.flag?(skill_id, :ignore_weapon_element_rate),
+      do: 0,
+      else: Map.get(modifiers, :watk_element_rate, 0)
+  end
 
   # Advanced Katar Mastery's percent for a player wielding a katar.
   defp katar_atk_rate(%{unit_type: :player} = attacker) do
@@ -1050,18 +1049,20 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     }
   end
 
-  # The ATK percent's points over 100. Renewal's Sacrifice skips every status
-  # ratio stage, the percent included; classic applies the percent after the
-  # ratio regardless.
+  # The ATK percent's points over 100, none for a skill that ignores it.
   defp atk_percent_delta(unit_type, skill_id, modifiers) do
-    if Mechanics.physical_attack().skips_atk_percent?(skill_id),
+    if Catalog.flag?(skill_id, :ignore_atk_percent),
       do: 0,
       else: AtkPercent.delta(unit_type, skill_id, modifiers)
   end
 
-  # The status adds to the skill ratio (Over Thrust, Frenzy), which Sacrifice skips.
-  defp status_skill_ratio(_modifiers, @sacrifice), do: 0
-  defp status_skill_ratio(modifiers, _skill_id), do: Map.get(modifiers, :skill_ratio, 0)
+  # The status adds to the skill ratio (Over Thrust, Frenzy), unless the skill
+  # ignores them.
+  defp status_skill_ratio(modifiers, skill_id) do
+    if Catalog.flag?(skill_id, :ignore_status_skill_ratio),
+      do: 0,
+      else: Map.get(modifiers, :skill_ratio, 0)
+  end
 
   defp classic_edp(damage, hit, left \\ fn -> 0 end) do
     with false <- Keyword.get(hit.opts, :ignore_element, false),
@@ -1114,14 +1115,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   defp classic_watk_status(_hit), do: nil
 
-  defp ignore_atk_card?(nil), do: false
-
-  defp ignore_atk_card?(skill_id) do
-    case Catalog.by_id(skill_id) do
-      {:ok, definition} -> definition.ignore_atk_card
-      :error -> false
-    end
-  end
+  defp ignore_atk_card?(skill_id), do: Catalog.flag?(skill_id, :ignore_atk_card)
 
   # The normal attack behind the Magnum Break share: a normal attack is its own,
   # a skill rolls a fresh one (critical when the skill hit is).
@@ -1146,9 +1140,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     })
   end
 
-  # Hilt Binding's ATK, which Cart Revolution never takes.
+  # Hilt Binding's ATK, unless the skill ignores it.
   defp hilt_binding_atk(attacker, opts) do
-    if Keyword.get(opts, :skill_id) == @cart_revolution,
+    if Catalog.flag?(Keyword.get(opts, :skill_id), :ignore_hilt_binding),
       do: 0,
       else: Map.get(physical_snapshot(attacker), :hilt_binding_atk, 0)
   end
@@ -1247,7 +1241,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     components
     |> RenewalAttack.after_component_elements(context)
     |> RenewalAttack.calculate_components(context)
-    |> post_defense_element(hit, element, sacrifice_group?(hit.opts))
+    |> post_defense_element(hit, element, element_after_defense?(hit.opts))
     |> RenewalAttack.finish_attack(context)
   end
 
@@ -1339,15 +1333,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       damage =
         if primary?, do: element_step(damage, element, hit, allow_negative: true), else: damage
 
-      if Keyword.get(hit.opts, :skill_id) in Mechanics.physical_attack().forced_neutral_skills(),
+      if Catalog.flag?(Keyword.get(hit.opts, :skill_id), :forced_neutral),
         do: element_step(damage, :neutral, hit, allow_negative: true),
         else: damage
     end
   end
 
-  # PA_SACRIFICE, RK_DRAGONBREATH(_WATER), NC_SELFDESTRUCTION and HFLI_SBR44 re-take
-  # their element even for renewal players.
-  defp sacrifice_group?(opts), do: Keyword.get(opts, :skill_id) in [368, 2008, 5004, 2267, 8012]
+  defp element_after_defense?(opts),
+    do: Catalog.flag?(Keyword.get(opts, :skill_id), :element_after_defense)
 
   # Renewal Envenom's flat ATK is player mastery ATK; classic adds it
   # after the attribute step and takes the element again.
@@ -1470,8 +1463,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
         Map.get(attacker.equip_modifiers, :crit_atk_rate, 0) +
           Map.get(attacker_modifiers, :crit_atk_rate, 0),
       non_crit_atk_rate: EquipmentBonuses.non_crit_atk_rate(attacker),
-      ignore_noncrit_atk_bonus: ignore_noncrit_atk_bonus?(skill_id),
-      kihop_rate: Mechanics.physical_attack().kihop_rate(attacker, skill_id)
+      ignore_noncrit_atk_bonus: Catalog.flag?(skill_id, :ignore_noncrit_atk_bonus),
+      kihop_rate:
+        if(Catalog.flag?(skill_id, :ignore_kihop),
+          do: 0,
+          else: Mechanics.physical_attack().kihop_rate(attacker)
+        )
     })
     |> Map.merge(range_rates(attacker, opts))
   end
@@ -1487,17 +1484,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
         short_atk_rate: Map.get(attacker.equip_modifiers, :short_atk_rate, 0),
         long_atk_rate: 0
       }
-  end
-
-  # A skill absent from the catalog cannot carry the flag, so its hit stays
-  # eligible, as does an ordinary swing.
-  defp ignore_noncrit_atk_bonus?(nil), do: false
-
-  defp ignore_noncrit_atk_bonus?(skill_id) do
-    case Catalog.by_id(skill_id) do
-      {:ok, definition} -> definition.ignore_noncrit_atk_bonus
-      :error -> false
-    end
   end
 
   # The attacker's cards for one hand of a physical hit: none for a non-player or
@@ -1674,14 +1660,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   defp emperium?(defender), do: Map.get(defender, :monster_id) == @emperium_mob_id
 
-  # Triple Attack and Finger Offensive keep their whole hit count against an
-  # infinite-defense target; classic requires the target's DEF to be exactly 100.
+  # Unsplit-plant skills keep their whole hit count against an infinite-defense
+  # target the ruleset accepts.
   defp plant_kind(defender, opts) do
     cond do
       emperium?(defender) ->
         :emperium
 
-      Keyword.get(opts, :skill_id) in @unsplit_plant_skills and
+      Catalog.flag?(Keyword.get(opts, :skill_id), :unsplit_on_plant) and
           Mechanics.physical_attack().unsplit_plant?(defender.combat_stats.def) ->
         :unsplit
 

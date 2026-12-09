@@ -15,6 +15,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WsCarttermination do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 485,
     name: :ws_carttermination,
+    no_add_eff: true,
+    no_target_break: true,
     display_name: "Cart Termination",
     max_level: 10,
     duration2: [renewal: List.duplicate(4500, 10), pre_renewal: List.duplicate(5000, 10)],

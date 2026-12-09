@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipBreak do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.Stats
 
@@ -118,7 +119,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipBreak do
   The original attacker supplies held Meltdown rates and classic Over Thrust
   additions. The optional wearer supplies equipment rates and self prevention.
   The dispatched source independently needs Meltdown to strip non-player targets.
-  Skill ids 337 and 485 exclude target attempts, never preceding self attempts.
+  Skills flagged `no_target_break` exclude target attempts, never preceding self
+  attempts.
   No mutation or session dispatch occurs here. `:rng` retains the 1..10,000 draw.
   """
   @spec resolve_hit(hit_context(), hit_target(), keyword()) :: [decision()]
@@ -126,7 +128,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipBreak do
     rng = Keyword.get(opts, :rng, @default_rng)
     self_decisions = hit_self_decisions(wearer, attacker, rng)
 
-    if Keyword.get(opts, :skill_id) in [337, 485] do
+    if Catalog.flag?(Keyword.get(opts, :skill_id), :no_target_break) do
       self_decisions
     else
       {weapon_bonus, armor_bonus} = meltdown_rates(attacker)
