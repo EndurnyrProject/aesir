@@ -190,7 +190,14 @@ defmodule Aesir.ZoneServer.Integration.DancerActiveSkillsTest do
     PlayerSession.warp(same_map.dancer.pid, @map, 160, 140)
     assert eventually(fn -> player_position(same_map.dancer.pid) == {160, 140} end)
 
-    Process.sleep(3_200)
+    refute_eventually(
+      fn ->
+        Enum.any?(pairs, fn %{target: target} ->
+          StatusStorage.has_status?(:mob, target.unit_id, :sc_stun)
+        end)
+      end,
+      3_200
+    )
 
     Enum.each(pairs, fn %{target: target} ->
       refute StatusStorage.has_status?(:mob, target.unit_id, :sc_stun)

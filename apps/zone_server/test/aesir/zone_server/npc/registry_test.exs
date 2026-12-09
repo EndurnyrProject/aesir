@@ -1,5 +1,6 @@
 defmodule Aesir.ZoneServer.Npc.RegistryTest do
   use ExUnit.Case, async: false
+  import Aesir.TestWait
   import ExUnit.CaptureLog
   import Mimic
 
@@ -364,21 +365,12 @@ defmodule Aesir.ZoneServer.Npc.RegistryTest do
     Enum.find(module.spawn(), &(&1.x == x))
   end
 
-  defp wait_until_unregistered(gid, deadline \\ System.monotonic_time(:millisecond) + 500)
-
-  defp wait_until_unregistered(gid, deadline) do
-    case Elixir.Registry.lookup(Aesir.ZoneServer.Npc.SessionRegistry, gid) do
-      [] ->
-        true
-
-      _still_registered ->
-        if System.monotonic_time(:millisecond) < deadline do
-          Process.sleep(5)
-          wait_until_unregistered(gid, deadline)
-        else
-          false
-        end
-    end
+  defp wait_until_unregistered(gid) do
+    eventually(
+      fn -> Elixir.Registry.lookup(Aesir.ZoneServer.Npc.SessionRegistry, gid) == [] end,
+      500,
+      5
+    )
   end
 
   describe "module_at/3" do

@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Integration.ViewPaletteTest do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.StatusTickManager
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @moduletag :capture_log
 
@@ -131,7 +132,10 @@ defmodule Aesir.ZoneServer.Integration.ViewPaletteTest do
       flush_packets()
 
       # The recast waits out the first cast's after-cast delay.
-      Process.sleep(1_000)
+      assert_eventually(fn ->
+        PlayerState.act_ready?(get_player_state(pid), System.monotonic_time(:millisecond))
+      end)
+
       start_cast(pid, id, 5)
       :ok = :sys.suspend(pid)
       assert :sys.get_state(pid).game_state.casting != nil

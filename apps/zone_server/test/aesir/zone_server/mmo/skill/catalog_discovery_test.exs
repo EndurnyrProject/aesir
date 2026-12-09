@@ -18,7 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CatalogDiscoveryTest.StubSkill do
 end
 
 defmodule Aesir.ZoneServer.Mmo.Skill.CatalogDiscoveryTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.CatalogDiscoveryTest.StubSkill

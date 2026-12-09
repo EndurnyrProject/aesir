@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Factory do
   alias Aesir.ZoneServer.Guild.Member
   alias Aesir.ZoneServer.Guild.State
   alias Aesir.ZoneServer.Map.Coordinator
+  alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Homunculus.Ai.CandidateSnapshot
   alias Aesir.ZoneServer.Mmo.Homunculus.Ai.Config, as: AiConfig
@@ -166,6 +167,20 @@ defmodule Aesir.ZoneServer.Factory do
   @spec coordinator_state_factory() :: Coordinator.t()
   def coordinator_state_factory do
     %Coordinator{map_name: "prontera"}
+  end
+
+  @doc "A walkable map. Supply its name and dimensions when the test depends on them."
+  @spec map_data_factory(%{
+          optional(:name) => String.t(),
+          optional(:width) => pos_integer(),
+          optional(:height) => pos_integer()
+        }) :: MapData.t()
+  def map_data_factory(attrs) do
+    MapData.new(
+      Map.get(attrs, :name, "test_map"),
+      Map.get(attrs, :width, 5),
+      Map.get(attrs, :height, 5)
+    )
   end
 
   @doc "An unstored status entry with empty custom state. Set the type and any values the test uses."

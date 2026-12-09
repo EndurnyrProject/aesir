@@ -1,9 +1,9 @@
 defmodule Aesir.ZoneServer.Integration.HomunculusLifecycleIntegrationTest do
   use Aesir.ZoneServer.IntegrationCase
 
+  import Aesir.Factory, only: [insert: 2]
+
   alias Aesir.Commons.GameMode
-  alias Aesir.Commons.Models.Account
-  alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Homunculus
 
   alias Aesir.Net.HomunculusDeleteCommand
@@ -54,7 +54,21 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifecycleIntegrationTest do
 
   @tag integration_pre_re: false
   test "one owner journey creates, rests, recalls, dies, resurrects, reconnects, and deletes" do
-    character = character_fixture()
+    character =
+      insert(:character,
+        class: 18,
+        base_level: 50,
+        job_level: 50,
+        hp: 5_000,
+        max_hp: 5_000,
+        sp: 500,
+        max_sp: 500,
+        last_map: @map,
+        last_x: 50,
+        last_y: 50,
+        learned_skills: %{"238" => 1, "243" => 1, "244" => 1, "247" => 5}
+      )
+
     seed_item(character.id, @embryo)
     seed_item(character.id, @seed)
     seed_item(character.id, @pet_food)
@@ -155,7 +169,21 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifecycleIntegrationTest do
 
   @tag integration_pre_re: false
   test "Rest cooldown survives an immediate disconnect and reconnect" do
-    character = character_fixture()
+    character =
+      insert(:character,
+        class: 18,
+        base_level: 50,
+        job_level: 50,
+        hp: 5_000,
+        max_hp: 5_000,
+        sp: 500,
+        max_sp: 500,
+        last_map: @map,
+        last_x: 50,
+        last_y: 50,
+        learned_skills: %{"238" => 1, "243" => 1, "244" => 1, "247" => 5}
+      )
+
     insert_homunculus(character.id)
     first = start(Repo.preload(character, :homunculus))
 
@@ -183,7 +211,21 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifecycleIntegrationTest do
   end
 
   test "confirmed deletion cancels an in-flight Resurrection without settlement" do
-    character = character_fixture()
+    character =
+      insert(:character,
+        class: 18,
+        base_level: 50,
+        job_level: 50,
+        hp: 5_000,
+        max_hp: 5_000,
+        sp: 500,
+        max_sp: 500,
+        last_map: @map,
+        last_x: 50,
+        last_y: 50,
+        learned_skills: %{"238" => 1, "243" => 1, "244" => 1, "247" => 5}
+      )
+
     insert_dead_homunculus(character.id)
     session = start(Repo.preload(character, :homunculus))
     before_sp = PlayerSession.get_state(session.pid).game_state.stats.current_state.sp
@@ -218,7 +260,21 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifecycleIntegrationTest do
   end
 
   test "abrupt owner death reconnect removes registry and spatial ghosts before one restore" do
-    character = character_fixture()
+    character =
+      insert(:character,
+        class: 18,
+        base_level: 50,
+        job_level: 50,
+        hp: 5_000,
+        max_hp: 5_000,
+        sp: 500,
+        max_sp: 500,
+        last_map: @map,
+        last_x: 50,
+        last_y: 50,
+        learned_skills: %{"238" => 1, "243" => 1, "244" => 1, "247" => 5}
+      )
+
     insert_homunculus(character.id)
     first = start(Repo.preload(character, :homunculus))
     old = PlayerSession.get_state(first.pid).homunculus
@@ -244,7 +300,21 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifecycleIntegrationTest do
   end
 
   test "failed create transaction survives reconnect without consuming or publishing success" do
-    character = character_fixture()
+    character =
+      insert(:character,
+        class: 18,
+        base_level: 50,
+        job_level: 50,
+        hp: 5_000,
+        max_hp: 5_000,
+        sp: 500,
+        max_sp: 500,
+        last_map: @map,
+        last_x: 50,
+        last_y: 50,
+        learned_skills: %{"238" => 1, "243" => 1, "244" => 1, "247" => 5}
+      )
+
     seed_item(character.id, @embryo)
     first = start(character)
 
@@ -253,7 +323,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifecycleIntegrationTest do
     end)
 
     cast(first.pid, @call, 1)
-    Process.sleep(100)
+    _ = :sys.get_state(first.pid)
     refute_receive {:packet_sent, %SkillEffect{skill_id: @call}, _}, 50
     assert PlayerSession.get_state(first.pid).homunculus == nil
     :ok = PlayerSession.disconnect(first.pid)
@@ -268,7 +338,21 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifecycleIntegrationTest do
   end
 
   test "failed delete transaction survives reconnect with the same companion and world presence" do
-    character = character_fixture()
+    character =
+      insert(:character,
+        class: 18,
+        base_level: 50,
+        job_level: 50,
+        hp: 5_000,
+        max_hp: 5_000,
+        sp: 500,
+        max_sp: 500,
+        last_map: @map,
+        last_x: 50,
+        last_y: 50,
+        learned_skills: %{"238" => 1, "243" => 1, "244" => 1, "247" => 5}
+      )
+
     row = insert_homunculus(character.id)
     first = start(Repo.preload(character, :homunculus))
 
@@ -336,38 +420,6 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifecycleIntegrationTest do
              UnitRegistry.get_unit(:homunculus, gid)
 
     assert {:ok, {_, _, @map}} = SpatialIndex.get_unit_position(:homunculus, gid)
-  end
-
-  defp character_fixture do
-    suffix = System.unique_integer([:positive])
-
-    account =
-      %Account{}
-      |> Account.changeset(%{
-        userid: "home2e#{suffix}",
-        user_pass: "password",
-        email: "home2e#{suffix}@example.com"
-      })
-      |> Repo.insert!()
-
-    %Character{}
-    |> Character.changeset(%{
-      account_id: account.id,
-      char_num: 0,
-      name: "HomE2E#{suffix}",
-      class: 18,
-      base_level: 50,
-      job_level: 50,
-      hp: 5_000,
-      max_hp: 5_000,
-      sp: 500,
-      max_sp: 500,
-      learned_skills: %{"238" => 1, "243" => 1, "244" => 1, "247" => 5},
-      last_map: @map,
-      last_x: 50,
-      last_y: 50
-    })
-    |> Repo.insert!()
   end
 
   defp insert_homunculus(character_id) do

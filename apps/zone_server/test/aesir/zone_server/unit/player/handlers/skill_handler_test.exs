@@ -496,7 +496,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
 
     test "an OnTouch script that warps the lander drops the later steps once it yields",
          %{id: id} do
-      script = spawn(fn -> Process.sleep(:infinity) end)
+      script = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       on_exit(fn -> Process.exit(script, :kill) end)
 
       stub(TouchHandler, :scan, fn state ->
@@ -523,7 +523,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
 
     test "a touch that starts no script continues at once, even under a running script",
          %{id: id} do
-      script = spawn(fn -> Process.sleep(:infinity) end)
+      script = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       on_exit(fn -> Process.exit(script, :kill) end)
       stub(TouchHandler, :scan, fn state -> state end)
       test_pid = self()
@@ -541,7 +541,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
 
     test "a tail whose lander warped, moved or died before the script yields never runs",
          %{id: id} do
-      script = spawn(fn -> Process.sleep(:infinity) end)
+      script = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       on_exit(fn -> Process.exit(script, :kill) end)
 
       stub(TouchHandler, :scan, fn state ->
@@ -570,7 +570,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
 
     test "a tail drops after a move away and back, and runs after a map-load acknowledgement",
          %{id: id} do
-      script = spawn(fn -> Process.sleep(:infinity) end)
+      script = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       on_exit(fn -> Process.exit(script, :kill) end)
 
       stub(TouchHandler, :scan, fn state ->
@@ -606,7 +606,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
 
     test "after a status-end touch script, a warp keeps the later steps; a death or a move drops them",
          %{id: id} do
-      script = spawn(fn -> Process.sleep(:infinity) end)
+      script = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       on_exit(fn -> Process.exit(script, :kill) end)
 
       stub(TouchHandler, :scan, fn state ->
@@ -664,7 +664,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       assert catch_exit(run_movepos(movepos_state(id), exiting)) == :timeout
       assert_received {:saved, %{sp: _, hp: _, zeny: _}, []}
 
-      script = spawn(fn -> Process.sleep(:infinity) end)
+      script = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       on_exit(fn -> Process.exit(script, :kill) end)
 
       stub(TouchHandler, :scan, fn state ->
@@ -697,7 +697,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       assert_raise RuntimeError, fn -> run_movepos(movepos_state(id), raising) end
       assert_received {:saved, %{sp: _, hp: _, zeny: _}, []}
 
-      script = spawn(fn -> Process.sleep(:infinity) end)
+      script = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       on_exit(fn -> Process.exit(script, :kill) end)
 
       stub(TouchHandler, :scan, fn state ->

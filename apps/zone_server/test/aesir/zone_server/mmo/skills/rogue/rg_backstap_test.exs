@@ -34,7 +34,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
   @right_hand 2
 
   defp definition do
-    Catalog.reload()
     {:ok, definition} = Catalog.by_id(212)
     definition
   end

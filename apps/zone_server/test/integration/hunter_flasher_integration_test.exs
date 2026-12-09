@@ -53,11 +53,14 @@ defmodule Aesir.ZoneServer.Integration.HunterFlasherIntegrationTest do
 
     assert visibility == Trap.visibility(:ht_flasher)
 
+    before = System.monotonic_time(:millisecond)
     walk(player.pid, {153, 150})
 
     assert eventually(fn ->
              match?(%Group{state: %{trap: %TrapState{phase: :used}}}, Storage.get(group_id))
            end)
+
+    after_ = System.monotonic_time(:millisecond)
 
     assert %Group{
              visibility: ^visibility,
@@ -65,7 +68,7 @@ defmodule Aesir.ZoneServer.Integration.HunterFlasherIntegrationTest do
              state: %{trap: %TrapState{phase: :used}}
            } = Storage.get(group_id)
 
-    assert_in_delta used_expires_at - System.monotonic_time(:millisecond), 1_500, 200
+    assert used_expires_at >= before + 1_500 and used_expires_at <= after_ + 1_500
 
     # The blindness starts 1 s after the trap fires.
     assert eventually(fn -> StatusStorage.has_status?(:player, @player_id, :sc_blind) end)
@@ -79,7 +82,7 @@ defmodule Aesir.ZoneServer.Integration.HunterFlasherIntegrationTest do
 
     walk(player.pid, {155, 150})
     walk(player.pid, {153, 150})
-    Process.sleep(200)
+    :ok = Manager.tick()
 
     assert StatusStorage.get_status(:player, @player_id, :sc_blind).started_at == blind.started_at
 

@@ -146,7 +146,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSelfBuffsTest do
     stub(Resistance, :roll_success, fn _ -> true end)
     stub(Resistance, :roll_rate, fn _ -> true end)
 
-    pid = spawn(fn -> Process.sleep(:infinity) end)
+    pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     stats = %{max_hp: 1_000, hp: 1_000, sp: 100, max_sp: 100, level: 50, base_level: 50}
 
     stub(UnitRegistry, :get_unit_info, fn _unit_type, _unit_id ->

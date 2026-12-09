@@ -17,13 +17,14 @@ defmodule Aesir.ZoneServer.Integration.GuildAlliancesIntegrationTest do
 
   use Aesir.ZoneServer.IntegrationCase
 
+  import Aesir.Factory, only: [insert: 2]
+
   @moduletag :capture_log
 
   import Ecto.Query
   import Aesir.ZoneServer.EtsTable, only: [table_for: 1]
 
   alias Aesir.Commons.ClusterTestHelper
-  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Guild, as: GuildModel
   alias Aesir.Commons.Models.GuildRelation
@@ -66,12 +67,12 @@ defmodule Aesir.ZoneServer.Integration.GuildAlliancesIntegrationTest do
     {ex, ey} = castle.emperium
 
     {master_a, guild_a} = create_guild_master("MasterA", castle.map, {ex + 2, ey})
-    member_a_char = character_fixture("MemberA", castle.map, {ex + 1, ey})
+    member_a_char = insert_siege_character("MemberA", castle.map, {ex + 1, ey})
     member_a = start_player_session(character: member_a_char)
     :ok = invite_and_accept(master_a, member_a, member_a_char, guild_a)
 
     {master_b, guild_b} = create_guild_master("MasterB", castle.map, {ex + 2, ey + 1})
-    member_b_char = character_fixture("MemberB", castle.map, {ex + 1, ey + 1})
+    member_b_char = insert_siege_character("MemberB", castle.map, {ex + 1, ey + 1})
     member_b = start_player_session(character: member_b_char)
     :ok = invite_and_accept(master_b, member_b, member_b_char, guild_b)
 
@@ -275,14 +276,14 @@ defmodule Aesir.ZoneServer.Integration.GuildAlliancesIntegrationTest do
     {gx, gy} = Enum.at(castle.guardians, 0).cell
 
     # Guild B's members are sent out when the siege starts; these arrive after.
-    raider_char = character_fixture("RaiderB", castle.map, {gx + 1, gy})
+    raider_char = insert_siege_character("RaiderB", castle.map, {gx + 1, gy})
     {:ok, _guild_b_state} = GuildManager.add_member(guild_b, raider_char)
     raider_char = Repo.get!(Character, raider_char.id)
     raider = start_player_session(character: raider_char)
 
     emperium_unit_id = CastleStore.get(@castle_id).emperium_unit_id
     {ex, ey} = castle.emperium
-    sieger_char = character_fixture("SiegerB", castle.map, {ex + 1, ey})
+    sieger_char = insert_siege_character("SiegerB", castle.map, {ex + 1, ey})
     {:ok, _guild_b_state} = GuildManager.add_member(guild_b, sieger_char)
     sieger = start_player_session(character: Repo.get!(Character, sieger_char.id))
 
@@ -293,7 +294,7 @@ defmodule Aesir.ZoneServer.Integration.GuildAlliancesIntegrationTest do
 
     refute scan(get_mob_state(guardian_pid)).target_ref
 
-    bystander_char = character_fixture("Bystander", castle.map, {gx - 1, gy})
+    bystander_char = insert_siege_character("Bystander", castle.map, {gx - 1, gy})
     _bystander = start_player_session(character: bystander_char)
 
     scanned = scan(get_mob_state(guardian_pid))
@@ -338,16 +339,16 @@ defmodule Aesir.ZoneServer.Integration.GuildAlliancesIntegrationTest do
 
     :ok = WoeServer.stop()
 
-    ally_c_char = character_fixture("AllyC", "prontera", {150, 150})
+    ally_c_char = insert_siege_character("AllyC", "prontera", {150, 150})
     {:ok, ally_c} = GuildManager.create("AllyC", ally_c_char)
 
-    ally_d_char = character_fixture("AllyD", "prontera", {150, 150})
+    ally_d_char = insert_siege_character("AllyD", "prontera", {150, 150})
     {:ok, ally_d} = GuildManager.create("AllyD", ally_d_char)
 
     :ok = Relations.ally(guild_a, ally_c.guild_id)
     :ok = Relations.ally(guild_a, ally_d.guild_id)
 
-    ally_e_char = character_fixture("AllyE", "prontera", {150, 150})
+    ally_e_char = insert_siege_character("AllyE", "prontera", {150, 150})
     {:ok, _ally_e} = GuildManager.create("AllyE", ally_e_char)
 
     flush_packets()
@@ -493,7 +494,7 @@ defmodule Aesir.ZoneServer.Integration.GuildAlliancesIntegrationTest do
   end
 
   defp create_guild_master(name, map, {x, y}) do
-    character = character_fixture(name, map, {x, y})
+    character = insert_siege_character(name, map, {x, y})
     {:ok, guild} = GuildManager.create(name, character)
     character = Repo.get!(Character, character.id)
     session = start_player_session(character: character)
@@ -522,52 +523,15 @@ defmodule Aesir.ZoneServer.Integration.GuildAlliancesIntegrationTest do
     :ok
   end
 
-  defp account_fixture(userid) do
-    {:ok, account} =
-      %Account{}
-      |> Account.changeset(%{
-        userid: userid,
-        user_pass: "password",
-        sex: "M",
-        email: "#{userid}@aesir.test"
-      })
-      |> Repo.insert()
-
-    account
-  end
-
-  defp character_fixture(name, map, {x, y}) do
-    account = account_fixture(name)
-
-    {:ok, character} =
-      %{
-        account_id: account.id,
-        char_num: 0,
+  defp insert_siege_character(name, map, {x, y}),
+    do:
+      insert(:siege_character,
         name: name,
-        class: 0,
-        base_level: 99,
-        job_level: 50,
-        str: 99,
-        agi: 99,
-        vit: 1,
-        int: 1,
-        dex: 99,
-        luk: 0,
-        hp: 10_000,
-        max_hp: 10_000,
-        sp: 1_000,
-        max_sp: 1_000,
-        zeny: 20_000,
         last_map: map,
         last_x: x,
         last_y: y,
-        save_map: "prontera",
-        save_x: 150,
-        save_y: 150
-      }
-      |> Character.new()
-      |> Repo.insert()
-
-    character
-  end
+        status_point: 48,
+        hair_color: 1,
+        clothes_color: 1
+      )
 end

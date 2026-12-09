@@ -120,12 +120,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsCloakingTest do
     :ok = UnitRegistry.register_unit(:mob, 3, MobState, mob, self())
 
     assert {:ok, ^mob} = AsCloaking.begin_attempt(mob, :self, 1, AsCloaking.definition())
+    before = System.monotonic_time(:millisecond)
     assert :ok = AsCloaking.mob_cast(mob, {:unit, :player, 99}, 1, AsCloaking.definition(), %{})
+    after_ = System.monotonic_time(:millisecond)
 
     assert %{val1: 1, tick: 0, expires_at: expires_at} =
              StatusStorage.get_status(:mob, 3, :sc_cloaking)
 
-    assert_in_delta expires_at - System.monotonic_time(:millisecond), 10_000, 100
+    assert expires_at >= before + 10_000 and expires_at <= after_ + 10_000
 
     assert :unchanged = StatusInterpreter.on_committed_action(:mob, 3, {:skill, 136})
     assert StatusStorage.has_status?(:mob, 3, :sc_cloaking)

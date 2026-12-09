@@ -71,8 +71,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSpreadattackTest do
   end
 
   test "spread_area_test: the primary target and every other target take the full hit" do
-    primary_pid = spawn(fn -> Process.sleep(:infinity) end)
-    other_pid = spawn(fn -> Process.sleep(:infinity) end)
+    primary_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
+    other_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     caster = mob_caster()
     primary = target(2, 12, 10)
     other = target(3, 13, 10)

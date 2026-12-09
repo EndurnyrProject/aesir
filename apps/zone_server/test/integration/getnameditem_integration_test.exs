@@ -1,10 +1,10 @@
 defmodule Aesir.ZoneServer.Integration.GetNamedItemIntegrationTest do
   use Aesir.ZoneServer.IntegrationCase
 
-  alias Aesir.Commons.Models.Account
+  import Aesir.Factory, only: [insert: 1]
+
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.SessionManager
-  alias Aesir.Repo
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemCraft
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Dsl
@@ -12,9 +12,8 @@ defmodule Aesir.ZoneServer.Integration.GetNamedItemIntegrationTest do
   @jellopy 909
 
   setup do
-    suffix = System.unique_integer([:positive])
-    recipient = character_fixture("recipient#{suffix}")
-    creator = character_fixture("creator#{suffix}")
+    recipient = insert(:character)
+    creator = insert(:character)
 
     session =
       start_player_session(character: recipient, map_name: "prontera", position: {150, 150})
@@ -64,26 +63,5 @@ defmodule Aesir.ZoneServer.Integration.GetNamedItemIntegrationTest do
 
     :ok = SessionManager.set_user_online(account_id, :zone_server, character_id, "prontera")
     on_exit(fn -> SessionManager.end_session(account_id) end)
-  end
-
-  defp character_fixture(prefix) do
-    account =
-      %Account{}
-      |> Account.changeset(%{
-        userid: prefix,
-        user_pass: "password",
-        email: "#{prefix}@aesir.test"
-      })
-      |> Repo.insert!()
-
-    %Character{}
-    |> Character.changeset(%{
-      account_id: account.id,
-      char_num: 0,
-      name: String.capitalize(prefix),
-      class: 0
-    })
-    |> Repo.insert!()
-    |> Repo.preload(:account)
   end
 end

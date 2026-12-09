@@ -174,11 +174,15 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
     for rank <- [1, 3, 5] do
       fleet_session = session(learned_skills: %{@moon => 3, @fleet => 5}, sp: 100)
       register_homunculus(fleet_session.homunculus)
+      before = System.monotonic_time(:millisecond)
       assert {:ok, _cast} = CastingHandler.begin(fleet_session, @fleet, rank, :self)
+      after_ = System.monotonic_time(:millisecond)
       fleet = StatusStorage.get_status(:homunculus, @gid, :sc_fleet)
       assert {fleet.source_id, fleet.source_type} == {@gid, :homunculus}
       assert {fleet.val1, fleet.val2, fleet.val3} == {rank, 30 * rank, 5 + 5 * rank}
-      assert_in_delta fleet.expires_at - System.monotonic_time(:millisecond), duration(rank), 100
+
+      assert fleet.expires_at >= before + duration(rank) and
+               fleet.expires_at <= after_ + duration(rank)
 
       modifiers = ModifierCalculator.get_all_modifiers(:homunculus, @gid)
       assert modifiers.hom_aspd_rate == 30 * rank

@@ -1,6 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.Woe.PersistenceTest do
   use Aesir.DataCase, async: false
 
+  import Aesir.TestWait
   import Ecto.Query
 
   alias Aesir.Commons.Models.Guild
@@ -65,7 +66,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.PersistenceTest do
 
       assert :ok = Persistence.persist(2, 999)
 
-      wait_for_ownership(2, 999, 50, 10)
+      assert_eventually(fn -> Persistence.load_all()[2].guild_id == 999 end, 500, 10)
     end
   end
 
@@ -189,22 +190,5 @@ defmodule Aesir.ZoneServer.Mmo.Woe.PersistenceTest do
     Repo.all(
       from(a in GuildActivityLog, where: a.guild_id == ^guild.id, select: {a.kind, a.subject})
     )
-  end
-
-  defp wait_for_ownership(castle_id, expected_guild_id, retries, delay_ms) do
-    cond do
-      Persistence.load_all()[castle_id].guild_id == expected_guild_id ->
-        :ok
-
-      retries > 0 ->
-        Process.sleep(delay_ms)
-        wait_for_ownership(castle_id, expected_guild_id, retries - 1, delay_ms)
-
-      true ->
-        flunk(
-          "Async persist did not write guild_id #{expected_guild_id} for castle #{castle_id} " <>
-            "within #{retries * delay_ms}ms"
-        )
-    end
   end
 end

@@ -124,7 +124,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionLingerTest do
       spawn(fn ->
         :ok = SessionManager.set_user_online(@account_id, :zone_server, @char_id, "prontera")
         send(test, :online)
-        Process.sleep(:infinity)
+
+        receive do
+          :disconnect -> :ok
+        end
       end)
 
     assert_receive :online, 2_000

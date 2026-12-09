@@ -197,14 +197,16 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifSkillsTest do
     state = PlayerSession.get_state(session.pid)
     foreign_id = state.game_state.character_id + 10_000
 
+    before = System.monotonic_time(:millisecond)
     assert {:ok, _cast} = direct_cast(session.pid, 8_002, 5)
+    after_ = System.monotonic_time(:millisecond)
 
     owner = StatusStorage.get_status(:player, state.game_state.character_id, :sc_avoid)
     lif = StatusStorage.get_status(:homunculus, state.homunculus.world_gid, :sc_avoid)
     assert {owner.val1, owner.val2} == {5, 50}
     assert {lif.val1, lif.val2} == {5, 200}
-    assert_in_delta owner.expires_at - System.monotonic_time(:millisecond), 20_000, 200
-    assert_in_delta lif.expires_at - System.monotonic_time(:millisecond), 20_000, 200
+    assert owner.expires_at >= before + 20_000 and owner.expires_at <= after_ + 20_000
+    assert lif.expires_at >= before + 20_000 and lif.expires_at <= after_ + 20_000
     assert eventually(fn -> PlayerSession.get_state(session.pid).game_state.walk_speed == 75 end)
     assert [^owner] = StatusStorage.get_unit_statuses(:player, state.game_state.character_id)
     assert [^lif] = StatusStorage.get_unit_statuses(:homunculus, state.homunculus.world_gid)
@@ -247,11 +249,13 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifSkillsTest do
 
     session = start_lif(class_id: 6_009, sp: 300, learned_skills: %{"8004" => 3})
     state = PlayerSession.get_state(session.pid)
+    before = System.monotonic_time(:millisecond)
     assert {:ok, cast} = direct_cast(session.pid, 8_004, 3)
+    after_ = System.monotonic_time(:millisecond)
 
     status = StatusStorage.get_status(:homunculus, state.homunculus.world_gid, :sc_change)
     assert {status.val1, status.val2, status.val3} == {3, 90, 60}
-    assert_in_delta status.expires_at - System.monotonic_time(:millisecond), 300_000, 200
+    assert status.expires_at >= before + 300_000 and status.expires_at <= after_ + 300_000
     assert cast.homunculus.sp == state.homunculus.sp - 100
 
     assert_in_delta cast.homunculus.cooldowns[8_004] - System.monotonic_time(:millisecond),
@@ -261,7 +265,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifSkillsTest do
     assert :ok =
              StatusInterpreter.remove_status(:homunculus, state.homunculus.world_gid, :sc_change)
 
-    Process.sleep(20)
+    _ = :sys.get_state(session.pid)
     assert PlayerSession.get_state(session.pid).homunculus.hp == cast.homunculus.hp
     assert PlayerSession.get_state(session.pid).homunculus.sp == cast.homunculus.sp
 

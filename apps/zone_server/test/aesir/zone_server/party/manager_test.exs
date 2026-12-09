@@ -21,7 +21,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     :ok
   end
 
-  defp party_fixture(leader_name) do
+  defp start_party(leader_name) do
     leader = insert(:character, name: leader_name)
     {:ok, state} = Manager.create("Party-#{leader_name}", leader)
     {leader, state}
@@ -205,7 +205,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
 
   describe "add_member/2" do
     test "maps the joining character's persisted job and resources into the member snapshot" do
-      {_leader, created} = party_fixture("JoinLeader")
+      {_leader, created} = start_party("JoinLeader")
 
       joiner =
         insert(:character,
@@ -232,7 +232,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "adds the member, persists party_id, and broadcasts {:party_updated, state}" do
-      {_leader, created} = party_fixture("Ivan")
+      {_leader, created} = start_party("Ivan")
       joiner = insert(:character, name: "Judy")
 
       Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{created.party_id}")
@@ -247,7 +247,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "rejects a same-account character without mutating state" do
-      {leader, created} = party_fixture("Karl")
+      {leader, created} = start_party("Karl")
 
       alt =
         insert(:character, account: leader.account, char_num: 1)
@@ -260,7 +260,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "rejects a full party without mutating state" do
-      {_leader, created} = party_fixture("Liam")
+      {_leader, created} = start_party("Liam")
 
       full_state =
         Enum.reduce(2..Config.max_party(), created, fn n, acc ->
@@ -282,7 +282,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "two concurrent adds into the last slot yield exactly one success and one party_full" do
-      {_leader, created} = party_fixture("Nora")
+      {_leader, created} = start_party("Nora")
 
       filled_state =
         Enum.reduce(2..(Config.max_party() - 1), created, fn n, acc ->
@@ -309,7 +309,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
 
   describe "remove_member/2" do
     test "drops a non-leader member, resets party_id, and broadcasts {:party_updated, state}" do
-      {_leader, created} = party_fixture("Oscar")
+      {_leader, created} = start_party("Oscar")
       joiner = insert(:character, name: "Peggy")
       {:ok, joined} = Manager.add_member(created.party_id, joiner)
 
@@ -322,7 +322,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "removing the leader disbands the party" do
-      {leader, created} = party_fixture("Quinn")
+      {leader, created} = start_party("Quinn")
 
       assert :ok = Manager.remove_member(created.party_id, leader.id)
       assert {:error, :not_found} = Manager.get(created.party_id)
@@ -334,7 +334,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "old leader leaving after a leadership transfer does not disband the party" do
-      {leader, created} = party_fixture("Xavier")
+      {leader, created} = start_party("Xavier")
       target = insert(:character, name: "Yolanda")
       {:ok, joined} = Manager.add_member(created.party_id, target)
 
@@ -351,7 +351,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
 
   describe "kick/3" do
     test "succeeds for an offline target and broadcasts {:party_updated, state}" do
-      {leader, created} = party_fixture("Randy")
+      {leader, created} = start_party("Randy")
       target = insert(:character, name: "Sybil")
       {:ok, joined} = Manager.add_member(created.party_id, target)
       force_member(joined.party_id, target.id, online: false)
@@ -365,7 +365,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "rejects a non-leader requester" do
-      {_leader, created} = party_fixture("Trent")
+      {_leader, created} = start_party("Trent")
       member = insert(:character, name: "Ursula")
       {:ok, joined} = Manager.add_member(created.party_id, member)
 
@@ -374,13 +374,13 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "rejects a target that is not a member" do
-      {leader, created} = party_fixture("Victor")
+      {leader, created} = start_party("Victor")
 
       assert {:error, :not_member} = Manager.kick(created.party_id, leader.id, 0)
     end
 
     test "the leader kicking themselves disbands the party" do
-      {leader, created} = party_fixture("Wendy")
+      {leader, created} = start_party("Wendy")
 
       assert :ok = Manager.kick(created.party_id, leader.id, leader.id)
       assert {:error, :not_found} = Manager.get(created.party_id)
@@ -402,7 +402,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "swaps the leader for an online same-map target and broadcasts" do
-      {leader, created} = party_fixture("Xena")
+      {leader, created} = start_party("Xena")
       target = insert(:character, name: "Yusuf")
       {:ok, joined} = Manager.add_member(created.party_id, target)
 
@@ -415,7 +415,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "rejects an offline target" do
-      {leader, created} = party_fixture("Zane")
+      {leader, created} = start_party("Zane")
       target = insert(:character, name: "Yara")
       {:ok, joined} = Manager.add_member(created.party_id, target)
       force_member(joined.party_id, target.id, online: false)
@@ -425,7 +425,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "rejects a target on a different map" do
-      {leader, created} = party_fixture("Abel")
+      {leader, created} = start_party("Abel")
       target = insert(:character, name: "Beth")
       {:ok, joined} = Manager.add_member(created.party_id, target)
       force_member(joined.party_id, target.id, map_name: "geffen")
@@ -435,7 +435,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "rejects a non-leader requester" do
-      {_leader, created} = party_fixture("Cleo")
+      {_leader, created} = start_party("Cleo")
       target = insert(:character, name: "Dagny")
       {:ok, joined} = Manager.add_member(created.party_id, target)
 
@@ -444,7 +444,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "rejects a target that is not a member" do
-      {leader, created} = party_fixture("Elke")
+      {leader, created} = start_party("Elke")
 
       assert {:error, :not_member} = Manager.transfer_leader(created.party_id, leader.id, 0)
     end
@@ -456,7 +456,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
 
   describe "set_options/4" do
     test "leader can toggle exp_share on within the level-spread boundary and it broadcasts" do
-      {leader, created} = party_fixture("Felix")
+      {leader, created} = start_party("Felix")
       target = insert(:character, name: "Greta", base_level: 1 + Config.party_share_level())
       {:ok, joined} = Manager.add_member(created.party_id, target)
 
@@ -470,7 +470,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "leader toggles item pickup share on and off, persists it, and rebuilds it" do
-      {leader, created} = party_fixture("PickupShare")
+      {leader, created} = start_party("PickupShare")
 
       assert {:ok, enabled} = Manager.set_options(created.party_id, leader.id, false, true)
       assert enabled.exp_share == false
@@ -487,7 +487,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "toggling either option preserves the other option" do
-      {leader, created} = party_fixture("IndependentOptions")
+      {leader, created} = start_party("IndependentOptions")
 
       assert {:ok, exp_enabled} = Manager.set_options(created.party_id, leader.id, true, false)
       assert {:ok, item_enabled} = Manager.set_options(created.party_id, leader.id, true, true)
@@ -500,7 +500,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "allows item pickup share with an out-of-range level spread" do
-      {leader, created} = party_fixture("PickupWithoutLevelGate")
+      {leader, created} = start_party("PickupWithoutLevelGate")
 
       target =
         insert(:character,
@@ -516,7 +516,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "rejects enabling exp_share when the online level spread exceeds party_share_level" do
-      {leader, created} = party_fixture("Harlan")
+      {leader, created} = start_party("Harlan")
       target = insert(:character, name: "Ines", base_level: 2 + Config.party_share_level())
       {:ok, joined} = Manager.add_member(created.party_id, target)
 
@@ -525,7 +525,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "rejects a non-leader requester" do
-      {_leader, created} = party_fixture("Jarod")
+      {_leader, created} = start_party("Jarod")
       target = insert(:character, name: "Kiona")
       {:ok, joined} = Manager.add_member(created.party_id, target)
 
@@ -545,7 +545,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
 
   describe "push_map_change/3" do
     test "updates the member's map_name and broadcasts {:party_updated, state}" do
-      {_leader, created} = party_fixture("Tara")
+      {_leader, created} = start_party("Tara")
       target = insert(:character, name: "Ulric")
       {:ok, joined} = Manager.add_member(created.party_id, target)
 
@@ -557,7 +557,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "never touches exp_share even when the spread is already out of range" do
-      {leader, created} = party_fixture("Vito")
+      {leader, created} = start_party("Vito")
 
       target =
         insert(:character,
@@ -573,7 +573,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "returns {:error, :not_member} for a char_id that is not a member" do
-      {_leader, created} = party_fixture("Xander")
+      {_leader, created} = start_party("Xander")
 
       assert {:error, :not_member} = Manager.push_map_change(created.party_id, 0, "geffen")
     end
@@ -585,7 +585,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
 
   describe "set_online/3" do
     test "updates the member's online flag and broadcasts {:party_updated, state}" do
-      {_leader, created} = party_fixture("Yara")
+      {_leader, created} = start_party("Yara")
       target = insert(:character, name: "Zebulon")
       {:ok, joined} = Manager.add_member(created.party_id, target)
 
@@ -597,7 +597,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "bringing a far-level member online auto-disables exp_share" do
-      {leader, created} = party_fixture("Aldo")
+      {leader, created} = start_party("Aldo")
 
       target =
         insert(:character,
@@ -616,7 +616,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "taking the out-of-range member offline narrows the spread but does not re-enable exp_share" do
-      {leader, created} = party_fixture("Cato")
+      {leader, created} = start_party("Cato")
 
       target =
         insert(:character,
@@ -638,7 +638,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "returns {:error, :not_member} for a char_id that is not a member" do
-      {_leader, created} = party_fixture("Egon")
+      {_leader, created} = start_party("Egon")
 
       assert {:error, :not_member} = Manager.set_online(created.party_id, 0, false)
     end
@@ -662,7 +662,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "returns {:error, :not_member} without changing the party" do
-      {_leader, created} = party_fixture("SyncMissing")
+      {_leader, created} = start_party("SyncMissing")
       member = ZoneFactory.build(:party_member, char_id: created.leader_char_id + 1)
 
       assert {:error, :not_member} =
@@ -672,7 +672,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "rejects a snapshot whose identity differs from the member key" do
-      {leader, created} = party_fixture("SyncIdentity")
+      {leader, created} = start_party("SyncIdentity")
       %Member{} = old_member = Map.fetch!(created.members, leader.id)
       member = %Member{old_member | char_id: leader.id + 1}
 
@@ -685,7 +685,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "replaces the complete snapshot and broadcasts only the member event" do
-      {leader, created} = party_fixture("SyncChanged")
+      {leader, created} = start_party("SyncChanged")
       %Member{} = old_member = Map.fetch!(created.members, leader.id)
 
       member = %Member{
@@ -711,7 +711,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "identical snapshots are a no-op" do
-      {leader, created} = party_fixture("SyncNoop")
+      {leader, created} = start_party("SyncNoop")
       member = Map.fetch!(created.members, leader.id)
 
       Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{created.party_id}")
@@ -722,7 +722,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "base-level changes disable invalid EXP share and emit both updates" do
-      {leader, created} = party_fixture("SyncLevelLeader")
+      {leader, created} = start_party("SyncLevelLeader")
       target = insert(:character, name: "SyncLevelTarget")
       {:ok, joined} = Manager.add_member(created.party_id, target)
       {:ok, shared} = Manager.set_options(joined.party_id, leader.id, true, false)
@@ -744,7 +744,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "online-only changes stay runtime-only when EXP share is enabled" do
-      {leader, created} = party_fixture("SyncOnlineLeader")
+      {leader, created} = start_party("SyncOnlineLeader")
 
       target =
         insert(:character,
@@ -772,7 +772,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "valid-spread base-level changes stay runtime-only" do
-      {leader, created} = party_fixture("SyncValidLevelLeader")
+      {leader, created} = start_party("SyncValidLevelLeader")
       target = insert(:character, name: "SyncValidLevelTarget")
       {:ok, joined} = Manager.add_member(created.party_id, target)
       {:ok, shared} = Manager.set_options(joined.party_id, leader.id, true, false)
@@ -797,7 +797,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "persistence failure rolls back the entry and emits no updates" do
-      {leader, created} = party_fixture("SyncRollbackLeader")
+      {leader, created} = start_party("SyncRollbackLeader")
       target = insert(:character, name: "SyncRollbackTarget")
       {:ok, joined} = Manager.add_member(created.party_id, target)
       {:ok, shared} = Manager.set_options(joined.party_id, leader.id, true, false)
@@ -821,7 +821,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "ordinary snapshot changes stay runtime-only" do
-      {leader, created} = party_fixture("SyncRuntimeOnly")
+      {leader, created} = start_party("SyncRuntimeOnly")
       %Member{} = old_member = Map.fetch!(created.members, leader.id)
 
       member = %Member{
@@ -847,7 +847,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
     end
 
     test "concurrent updates to different members retain both snapshots" do
-      {leader, created} = party_fixture("SyncConcurrentLeader")
+      {leader, created} = start_party("SyncConcurrentLeader")
       target = insert(:character, name: "SyncConcurrentTarget")
       {:ok, joined} = Manager.add_member(created.party_id, target)
       %Member{} = current_leader = Map.fetch!(joined.members, leader.id)

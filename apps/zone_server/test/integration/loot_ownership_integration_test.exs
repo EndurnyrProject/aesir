@@ -4,7 +4,8 @@ defmodule Aesir.ZoneServer.Integration.LootOwnershipIntegrationTest do
   @moduletag :capture_log
 
   alias Aesir.Commons.ClusterTestHelper
-  alias Aesir.Commons.Models.Account
+  import Aesir.Factory, only: [insert: 2]
+
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.ItemAdded
   alias Aesir.Net.ItemOnGround
@@ -15,7 +16,6 @@ defmodule Aesir.ZoneServer.Integration.LootOwnershipIntegrationTest do
   alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Map.MapData
-  alias Aesir.ZoneServer.Map.MapManager
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItem
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore
   alias Aesir.ZoneServer.Mmo.ItemDrop.LootOwnership
@@ -32,7 +32,7 @@ defmodule Aesir.ZoneServer.Integration.LootOwnershipIntegrationTest do
   @boss_windows {170, 90, 50}
 
   setup do
-    {:ok, _coordinator} = ensure_coordinator(@map)
+    {:ok, _coordinator} = start_per_test_map(@map)
     previous = override_loot_config()
 
     on_exit(fn ->
@@ -61,7 +61,7 @@ defmodule Aesir.ZoneServer.Integration.LootOwnershipIntegrationTest do
 
     assert owner_id == owner.character.id
 
-    Process.sleep(total_window(@normal_windows) + 60)
+    await_unlock(ground_id, 2, Enum.sum(Tuple.to_list(@normal_windows)) + 60)
     pick_up(bystander, ground_id)
 
     assert_receive {:packet_sent, %ItemAdded{nameid: @potion}, _}, 1_000
@@ -83,7 +83,7 @@ defmodule Aesir.ZoneServer.Integration.LootOwnershipIntegrationTest do
                     _},
                    1_000
 
-    Process.sleep(elem(@normal_windows, 0) + 60)
+    await_unlock(ground_id, 0, elem(@normal_windows, 0) + 60)
     pick_up(second, ground_id)
 
     assert_receive {:packet_sent, %PickupResult{ground_id: ^ground_id, result: :OK}, _}, 1_000
@@ -139,8 +139,8 @@ defmodule Aesir.ZoneServer.Integration.LootOwnershipIntegrationTest do
   end
 
   test "party pickup-share grants and revokes the first owner's phase" do
-    leader_character = character_fixture("Leader")
-    member_character = character_fixture("Member")
+    leader_character = insert_looter("Leader")
+    member_character = insert_looter("Member")
 
     {:ok, party} = PartyManager.create("Looters#{leader_character.id}", leader_character)
     {:ok, party} = PartyManager.add_member(party.party_id, member_character)
@@ -183,7 +183,7 @@ defmodule Aesir.ZoneServer.Integration.LootOwnershipIntegrationTest do
 
     smith =
       start_looter(
-        character_fixture("Smith", class: 10, learned_skills: %{"1013" => 1}),
+        insert_looter("Smith", class: 10, learned_skills: %{"1013" => 1}),
         @field_map
       )
 
@@ -261,44 +261,44 @@ defmodule Aesir.ZoneServer.Integration.LootOwnershipIntegrationTest do
     session
   end
 
-  defp start_looter(name, map), do: name |> character_fixture() |> start_looter(map)
+  defp start_looter(name, map), do: name |> insert_looter() |> start_looter(map)
 
-  defp character_fixture(prefix, attrs \\ []) do
-    unique = System.unique_integer([:positive])
-    userid = "loot#{unique}"
+  @looter_attrs [
+    base_level: 50,
+    job_level: 50,
+    hp: 500,
+    max_hp: 500,
+    sp: 500,
+    max_sp: 500,
+    zeny: 500,
+    status_point: 48,
+    hair: 1,
+    hair_color: 1,
+    clothes_color: 1,
+    last_map: @map,
+    last_x: 150,
+    last_y: 150,
+    save_map: @map,
+    save_x: 150,
+    save_y: 150
+  ]
+  defp insert_looter(prefix, attrs \\ []),
+    do:
+      insert(
+        :character,
+        Keyword.merge(
+          [{:name, "#{prefix}#{System.unique_integer([:positive])}"} | @looter_attrs],
+          attrs
+        )
+      )
 
-    {:ok, account} =
-      %Account{}
-      |> Account.changeset(%{
-        userid: userid,
-        user_pass: "password",
-        sex: "M",
-        email: "#{userid}@aesir.test"
-      })
-      |> Repo.insert()
+  defp await_unlock(ground_id, phase, timeout) do
+    {:ok, %GroundItem{unlock_at: unlock_at}} = GroundItemStore.get(@map, ground_id)
 
-    character_attrs = %{
-      account_id: account.id,
-      char_num: 0,
-      name: "#{prefix}#{unique}",
-      class: Keyword.get(attrs, :class, 0),
-      base_level: 50,
-      job_level: 50,
-      hp: 500,
-      max_hp: 500,
-      sp: 500,
-      max_sp: 500,
-      learned_skills: Keyword.get(attrs, :learned_skills, %{}),
-      last_map: @map,
-      last_x: 150,
-      last_y: 150,
-      save_map: @map,
-      save_x: 150,
-      save_y: 150
-    }
-
-    {:ok, character} = character_attrs |> Character.new() |> Repo.insert()
-    character
+    assert_eventually(
+      fn -> System.monotonic_time(:millisecond) >= elem(unlock_at, phase) end,
+      timeout
+    )
   end
 
   defp override_loot_config do
@@ -324,22 +324,5 @@ defmodule Aesir.ZoneServer.Integration.LootOwnershipIntegrationTest do
       {key, nil} -> Application.delete_env(:zone_server, key)
       {key, value} -> Application.put_env(:zone_server, key, value)
     end)
-  end
-
-  defp total_window({first, second, third}), do: first + second + third
-
-  defp ensure_coordinator(map_name), do: ensure_coordinator(map_name, 40)
-
-  defp ensure_coordinator(map_name, 0), do: MapManager.get_coordinator(map_name)
-
-  defp ensure_coordinator(map_name, retries) do
-    case MapManager.get_coordinator(map_name) do
-      {:ok, pid} ->
-        {:ok, pid}
-
-      _error ->
-        Process.sleep(50)
-        ensure_coordinator(map_name, retries - 1)
-    end
   end
 end

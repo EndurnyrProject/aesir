@@ -1,6 +1,8 @@
 defmodule Aesir.Commons.Utils.ServerTickTest do
   use ExUnit.Case, async: true
 
+  import Aesir.TestWait
+
   alias Aesir.Commons.Utils.ServerTick
 
   doctest ServerTick
@@ -16,7 +18,7 @@ defmodule Aesir.Commons.Utils.ServerTickTest do
 
     test "returns different values when called multiple times" do
       tick1 = ServerTick.now()
-      Process.sleep(1)
+      assert_eventually(fn -> ServerTick.now() != tick1 end, 100, 1)
       tick2 = ServerTick.now()
 
       # Should be different (unless we hit the exact same millisecond)

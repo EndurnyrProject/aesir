@@ -1,6 +1,8 @@
 defmodule Aesir.ZoneServer.CharacterPersistenceTest do
   use Aesir.DataCase, async: false
 
+  import Aesir.TestWait
+
   alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Repo
@@ -76,7 +78,7 @@ defmodule Aesir.ZoneServer.CharacterPersistenceTest do
     test "async mode returns :ok immediately", %{character: character} do
       assert :ok = CharacterPersistence.update_character(character.id, %{hp: 50}, async: true)
 
-      Process.sleep(100)
+      assert_eventually(fn -> Repo.get!(Character, character.id).hp == 50 end)
 
       updated = Repo.get(Character, character.id)
       assert updated.hp == 50
@@ -193,7 +195,12 @@ defmodule Aesir.ZoneServer.CharacterPersistenceTest do
                  async: true
                )
 
-      Process.sleep(100)
+      assert_eventually(fn ->
+        match?(
+          %Character{last_x: 150, last_y: 250, last_map: "geffen.gat"},
+          Repo.get(Character, character.id)
+        )
+      end)
 
       updated = Repo.get(Character, character.id)
       assert updated.last_x == 150
@@ -255,7 +262,9 @@ defmodule Aesir.ZoneServer.CharacterPersistenceTest do
       assert :ok =
                CharacterPersistence.update_stats(character.id, %{hp: 75, sp: 25}, async: true)
 
-      Process.sleep(100)
+      assert_eventually(fn ->
+        match?(%Character{hp: 75, sp: 25}, Repo.get(Character, character.id))
+      end)
 
       updated = Repo.get(Character, character.id)
       assert updated.hp == 75

@@ -224,7 +224,11 @@ defmodule Aesir.ZoneServer.Integration.LordKnightSkillsTest do
                )
 
       assert StatusStorage.has_status?(:mob, mob.unit_id, :sc_bleeding)
-      Process.sleep(1_100)
+
+      assert_eventually(fn ->
+        PlayerState.act_ready?(get_player_state(knight.pid), System.monotonic_time(:millisecond))
+      end)
+
       flush_packets()
       cast(knight, 399, 10, mob.unit_id)
 
@@ -245,19 +249,19 @@ defmodule Aesir.ZoneServer.Integration.LordKnightSkillsTest do
     flush_packets()
 
     assert Enum.any?(1..15, fn _ ->
+             wait_for_act_delay(knight.pid)
              cast(knight, 398, 5, normal.unit_id)
              assert_receive {:packet_sent, %SkillDamage{src_id: ^id, skill_id: 398}, _}, 1_000
              applied? = StatusStorage.has_status?(:mob, normal.unit_id, :sc_bleeding)
-             unless applied?, do: Process.sleep(550)
              applied?
            end)
 
-    Process.sleep(550)
+    wait_for_act_delay(knight.pid)
     cast(knight, 398, 5, undead.unit_id)
     assert_receive {:packet_sent, %SkillDamage{src_id: ^id, skill_id: 398}, _}, 1_000
     refute StatusStorage.has_status?(:mob, undead.unit_id, :sc_bleeding)
 
-    Process.sleep(550)
+    wait_for_act_delay(knight.pid)
     cast(knight, 398, 5, boss.unit_id)
     assert_receive {:packet_sent, %SkillCastFailed{skill_id: 398}, _}, 1_000
     assert get_mob_state(boss.pid).hp == 100_000
@@ -446,6 +450,12 @@ defmodule Aesir.ZoneServer.Integration.LordKnightSkillsTest do
     session = start_player_session(character: character, position: {150, 150})
     on_exit(fn -> if Process.alive?(session.pid), do: end_player_session(session) end)
     session
+  end
+
+  defp wait_for_act_delay(pid) do
+    assert_eventually(fn ->
+      PlayerState.act_ready?(get_player_state(pid), System.monotonic_time(:millisecond))
+    end)
   end
 
   defp cast(knight, skill_id, level, target_id \\ nil) do

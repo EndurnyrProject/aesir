@@ -343,7 +343,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrAutoguardTest do
     }
 
   defp devote(devotee_id, crusader_id) do
-    crusader_pid = spawn(fn -> Process.sleep(:infinity) end)
+    crusader_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
     crusader = %PlayerState{
       character_id: crusader_id,

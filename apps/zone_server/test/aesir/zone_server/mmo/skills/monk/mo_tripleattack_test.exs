@@ -3,7 +3,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoTripleattackTest do
 
   import Aesir.TestEtsSetup
 
-  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Formulas
   alias Aesir.ZoneServer.Mmo.Skills.Monk.MoTripleattack
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -11,11 +10,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoTripleattackTest do
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
 
   setup :setup_ets_tables
-
-  setup do
-    Catalog.reload()
-    :ok
-  end
 
   @tag game_mode: :renewal
   test "the Renewal thirty-percent roll returns the complete replacement directive" do

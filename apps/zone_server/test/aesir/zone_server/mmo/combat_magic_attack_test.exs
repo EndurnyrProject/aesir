@@ -2321,13 +2321,9 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
       caster = %{build_caster() | party_id: 10}
       ally_id = 2002
       enemy_id = 2003
-      self_pid = spawn(fn -> Process.sleep(:infinity) end)
-      ally_pid = spawn(fn -> Process.sleep(:infinity) end)
-      enemy_pid = spawn(fn -> Process.sleep(:infinity) end)
-
-      on_exit(fn ->
-        Enum.each([self_pid, ally_pid, enemy_pid], &Process.exit(&1, :kill))
-      end)
+      self_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
+      ally_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
+      enemy_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
       states = %{
         self_pid => caster,

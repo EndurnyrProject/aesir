@@ -1,7 +1,8 @@
 defmodule Aesir.ZoneServer.Integration.PetFoundationIntegrationTest do
   use Aesir.ZoneServer.IntegrationCase
 
-  alias Aesir.Commons.Models.Account
+  import Aesir.Factory, only: [insert: 2]
+
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Pet
   alias Aesir.Net.MapLoaded
@@ -54,7 +55,16 @@ defmodule Aesir.ZoneServer.Integration.PetFoundationIntegrationTest do
     # Scaling the capture rate past the 10,000 roll base pins the catch roll.
     stub(Config, :pet_catch_rate, fn -> 10_000 end)
 
-    character = character_fixture("PetE2E")
+    character =
+      insert(:character,
+        base_level: 10,
+        job_level: 10,
+        learned_skills: %{"1" => 9},
+        last_map: @map,
+        last_x: 50,
+        last_y: 50
+      )
+
     seed_item(character.id, @unripe_apple)
     seed_item(character.id, @incubator)
     owner = start(character, @map, {50, 50})
@@ -115,10 +125,32 @@ defmodule Aesir.ZoneServer.Integration.PetFoundationIntegrationTest do
 
   test "a scripted getitem egg hatches and the hatched egg cannot be traded",
        %{definition: definition} do
-    character = character_fixture("PetGet")
+    character =
+      insert(:character,
+        base_level: 10,
+        job_level: 10,
+        learned_skills: %{"1" => 9},
+        last_map: @map,
+        last_x: 50,
+        last_y: 50
+      )
+
     seed_item(character.id, @incubator)
     owner = start(character, @map, {50, 50})
-    partner = start(character_fixture("PetMate"), @map, {51, 50})
+
+    partner =
+      start(
+        insert(:character,
+          base_level: 10,
+          job_level: 10,
+          learned_skills: %{"1" => 9},
+          last_map: @map,
+          last_x: 50,
+          last_y: 50
+        ),
+        @map,
+        {51, 50}
+      )
 
     owner.pid |> npc_ctx() |> Dsl.give_item(definition.egg_item_id, 1)
 
@@ -213,34 +245,6 @@ defmodule Aesir.ZoneServer.Integration.PetFoundationIntegrationTest do
       end)
 
     index + 2
-  end
-
-  defp character_fixture(prefix) do
-    suffix = System.unique_integer([:positive])
-
-    account =
-      %Account{}
-      |> Account.changeset(%{
-        userid: "pete2e#{suffix}",
-        user_pass: "password",
-        email: "pete2e#{suffix}@example.com"
-      })
-      |> Repo.insert!()
-
-    %Character{}
-    |> Character.changeset(%{
-      account_id: account.id,
-      char_num: 0,
-      name: "#{prefix}#{suffix}",
-      class: 0,
-      base_level: 10,
-      job_level: 10,
-      learned_skills: %{"1" => 9},
-      last_map: @map,
-      last_x: 50,
-      last_y: 50
-    })
-    |> Repo.insert!()
   end
 
   defp seed_item(character_id, nameid) do

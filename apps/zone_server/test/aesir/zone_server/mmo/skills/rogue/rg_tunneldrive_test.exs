@@ -1,14 +1,9 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgTunneldriveTest do
   use ExUnit.Case, async: true
 
-  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Passives
   alias Aesir.ZoneServer.Mmo.Skills.Rogue.RgTunneldrive
   alias Aesir.ZoneServer.PlayerStateFixture
-
-  setup do
-    Catalog.reload()
-  end
 
   test "provides its hiding movement penalty through the passive" do
     player =

@@ -242,8 +242,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.DivestTest do
 
   @tag game_mode: :renewal
   test "renewal carries the source's cast table and SP" do
-    Catalog.reload()
-
     for {id, sp_cost} <- @sp_costs do
       assert {:ok, definition} = Catalog.by_id(id)
       assert definition.cast_time == [560, 720, 880, 1_140, 1_200]
@@ -255,8 +253,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.DivestTest do
 
   @tag game_mode: :pre_renewal
   test "classic carries the source's one-second cast and SP" do
-    Catalog.reload()
-
     for {id, sp_cost} <- @sp_costs do
       assert {:ok, definition} = Catalog.by_id(id)
       assert definition.cast_time == List.duplicate(1_000, 5)

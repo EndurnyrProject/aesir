@@ -52,7 +52,7 @@ defmodule Aesir.ZoneServer.Integration.CrusaderMobCastTest do
 
     assert eventually(fn -> current_hp(target.pid) < target_hp end)
 
-    Process.sleep(200)
+    refute_eventually(fn -> current_mob_hp(mob.pid) != mob_hp end, 200)
     assert current_mob_hp(mob.pid) == mob_hp
   end
 

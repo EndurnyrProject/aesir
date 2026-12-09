@@ -289,15 +289,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptioTest do
 
   test "counts corpses before revival attempts and tries every eligible target" do
     test_pid = self()
-    first_pid = spawn(fn -> Process.sleep(:infinity) end)
-    second_pid = spawn(fn -> Process.sleep(:infinity) end)
+    first_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
+    second_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     first = corpse(2_000, 114, 100)
     second = corpse(2_001, 100, 86)
-
-    on_exit(fn ->
-      Process.exit(first_pid, :kill)
-      Process.exit(second_pid, :kill)
-    end)
 
     stub(PartyManager, :get, fn 7 -> {:ok, party_state([1_000, 2_000, 2_001])} end)
 

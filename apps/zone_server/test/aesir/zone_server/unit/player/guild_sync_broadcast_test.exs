@@ -1,12 +1,12 @@
 defmodule Aesir.ZoneServer.Unit.Player.GuildSyncBroadcastTest do
   use Aesir.DataCase, async: false
 
+  import Aesir.Factory, only: [insert: 2]
+
   import Aesir.TestEtsSetup
 
   alias Aesir.Commons.ClusterTestHelper
-  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
-  alias Aesir.Repo
   alias Aesir.ZoneServer.Guild.Manager
   alias Aesir.ZoneServer.Guild.Member
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -25,7 +25,7 @@ defmodule Aesir.ZoneServer.Unit.Player.GuildSyncBroadcastTest do
   end
 
   test "a committed state change for a guild member broadcasts GuildMemberUpdate on guild:{id}" do
-    master = char_fixture("Warlord")
+    master = insert(:starting_character, name: "Warlord")
     {:ok, guild} = Manager.create("Broadcasters", master)
 
     Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{guild.guild_id}")
@@ -43,31 +43,6 @@ defmodule Aesir.ZoneServer.Unit.Player.GuildSyncBroadcastTest do
     assert member.char_id == master.id
     assert member.hp == 420
     assert member.online == true
-  end
-
-  defp account_fixture(userid) do
-    {:ok, account} =
-      %Account{}
-      |> Account.changeset(%{
-        userid: userid,
-        user_pass: "password",
-        sex: "M",
-        email: "#{userid}@example.com"
-      })
-      |> Repo.insert()
-
-    account
-  end
-
-  defp char_fixture(name) do
-    account = account_fixture(name)
-
-    {:ok, character} =
-      %{account_id: account.id, name: name, char_num: 0, class: 0, base_level: 1}
-      |> Character.new()
-      |> Repo.insert()
-
-    character
   end
 
   defp player_state(%Character{} = character, guild_id, hp) do

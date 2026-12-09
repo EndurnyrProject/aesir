@@ -75,7 +75,7 @@ defmodule Aesir.ZoneServer.Integration.EquipDrainSplashTest do
       packets = attack_until_landed(player, mob.unit_id, %{})
       [%DamageDealt{damage: damage}] = damage_for(packets, mob.unit_id)
 
-      Process.sleep(100)
+      assert_eventually(fn -> current_hp(player) < 1 + damage end, 100)
       assert current_hp(player) < 1 + damage
     end
   end
@@ -86,7 +86,6 @@ defmodule Aesir.ZoneServer.Integration.EquipDrainSplashTest do
         Keyword.merge([str: 99, dex: 99, map_name: @map, position: {150, 150}], opts)
       )
 
-    Process.sleep(50)
     flush_packets()
     player
   end

@@ -247,7 +247,7 @@ defmodule Aesir.ZoneServer.NpcEventsIntegrationTest do
       refute_receive :should_not_fire, 400
 
       frozen = NpcSession.get_timer(gid)
-      Process.sleep(30)
+      refute_eventually(fn -> NpcSession.get_timer(gid) != frozen end, 30)
       assert NpcSession.get_timer(gid) == frozen
     end
   end

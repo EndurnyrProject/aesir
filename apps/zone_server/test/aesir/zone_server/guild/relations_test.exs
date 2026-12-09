@@ -23,7 +23,7 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     :ok
   end
 
-  defp guild_fixture(master_name) do
+  defp start_guild(master_name) do
     master = insert(:character, name: master_name)
     {:ok, state} = Manager.create("Guild-#{master_name}", master)
     state.guild_id
@@ -62,9 +62,9 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "true from either side once allied, false for unrelated guilds" do
-      a = guild_fixture("AlliedA")
-      b = guild_fixture("AlliedB")
-      c = guild_fixture("AlliedC")
+      a = start_guild("AlliedA")
+      b = start_guild("AlliedB")
+      c = start_guild("AlliedC")
 
       assert :ok = Relations.ally(a, b)
 
@@ -82,8 +82,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "defers to allied?/2 for distinct ids" do
-      a = guild_fixture("FriendlyA")
-      b = guild_fixture("FriendlyB")
+      a = start_guild("FriendlyA")
+      b = start_guild("FriendlyB")
 
       refute Relations.friendly?(a, b)
       assert :ok = Relations.ally(a, b)
@@ -93,13 +93,13 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
 
   describe "load/1" do
     test "empty map for a guild with no relation rows" do
-      a = guild_fixture("LoadEmpty")
+      a = start_guild("LoadEmpty")
       assert Relations.load(a) == %{}
     end
 
     test "maps the other guild id to a Relation struct" do
-      a = guild_fixture("LoadA")
-      b = guild_fixture("LoadB")
+      a = start_guild("LoadA")
+      b = start_guild("LoadB")
       assert :ok = Relations.ally(a, b)
 
       assert %{^b => %Relation{guild_id: ^b, name: "Guild-LoadB", kind: :ally}} =
@@ -107,8 +107,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "carries the other guild's level, member count, master name and emblem version" do
-      a = guild_fixture("LoadSummaryA")
-      b = guild_fixture("LoadSummaryB")
+      a = start_guild("LoadSummaryA")
+      b = start_guild("LoadSummaryB")
       {:ok, _} = Manager.add_member(b, insert(:character, name: "LoadSummaryMember"))
       Repo.update_all(from(g in GuildModel, where: g.id == ^b), set: [level: 7, emblem_id: 4])
       assert :ok = Relations.declare_antagonist(a, b)
@@ -127,26 +127,26 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
 
   describe "request_check/2" do
     test ":same_guild when both ids are equal" do
-      a = guild_fixture("CheckSame")
+      a = start_guild("CheckSame")
       assert {:error, :same_guild} = Relations.request_check(a, a)
     end
 
     test ":not_found when a guild row is missing" do
-      a = guild_fixture("CheckReal")
+      a = start_guild("CheckReal")
       assert {:error, :not_found} = Relations.request_check(a, a + 1_000_000)
     end
 
     test ":siege_active when a siege is active" do
-      a = guild_fixture("CheckSiegeA")
-      b = guild_fixture("CheckSiegeB")
+      a = start_guild("CheckSiegeA")
+      b = start_guild("CheckSiegeB")
       stub(WoeServer, :active?, fn -> true end)
 
       assert {:error, :siege_active} = Relations.request_check(a, b)
     end
 
     test ":already_allied when an ally row exists in either direction" do
-      a = guild_fixture("CheckAllyA")
-      b = guild_fixture("CheckAllyB")
+      a = start_guild("CheckAllyA")
+      b = start_guild("CheckAllyB")
       assert :ok = Relations.ally(a, b)
 
       assert {:error, :already_allied} = Relations.request_check(a, b)
@@ -154,8 +154,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test ":ally_limit when either guild already has 3 allies" do
-      a = guild_fixture("CheckLimitA")
-      [b, c, d, e] = for n <- 1..4, do: guild_fixture("CheckLimitPeer#{n}")
+      a = start_guild("CheckLimitA")
+      [b, c, d, e] = for n <- 1..4, do: start_guild("CheckLimitPeer#{n}")
       assert :ok = Relations.ally(a, b)
       assert :ok = Relations.ally(a, c)
       assert :ok = Relations.ally(a, d)
@@ -164,16 +164,16 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test ":ok when nothing refuses the request" do
-      a = guild_fixture("CheckOkA")
-      b = guild_fixture("CheckOkB")
+      a = start_guild("CheckOkA")
+      b = start_guild("CheckOkB")
       assert :ok = Relations.request_check(a, b)
     end
   end
 
   describe "ally/2" do
     test "creates symmetric ally rows, updates both live entries, and broadcasts" do
-      a = guild_fixture("AllyHappyA")
-      b = guild_fixture("AllyHappyB")
+      a = start_guild("AllyHappyA")
+      b = start_guild("AllyHappyB")
 
       Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{a}")
       Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{b}")
@@ -194,8 +194,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "removes antagonist rows in both directions" do
-      a = guild_fixture("AllyClearsA")
-      b = guild_fixture("AllyClearsB")
+      a = start_guild("AllyClearsA")
+      b = start_guild("AllyClearsB")
       assert :ok = Relations.declare_antagonist(a, b)
       assert :ok = Relations.declare_antagonist(b, a)
 
@@ -208,7 +208,7 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "refuses :same_guild and writes nothing" do
-      a = guild_fixture("AllySameA")
+      a = start_guild("AllySameA")
       before = total_relation_count()
 
       assert {:error, :same_guild} = Relations.ally(a, a)
@@ -216,8 +216,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "refuses :siege_active and writes nothing" do
-      a = guild_fixture("AllySiegeA")
-      b = guild_fixture("AllySiegeB")
+      a = start_guild("AllySiegeA")
+      b = start_guild("AllySiegeB")
       before = total_relation_count()
       stub(WoeServer, :active?, fn -> true end)
 
@@ -226,8 +226,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "refuses :already_allied and writes nothing further" do
-      a = guild_fixture("AllyDupA")
-      b = guild_fixture("AllyDupB")
+      a = start_guild("AllyDupA")
+      b = start_guild("AllyDupB")
       assert :ok = Relations.ally(a, b)
       before = total_relation_count()
 
@@ -236,8 +236,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "the fourth ally fails with :ally_limit and writes nothing" do
-      a = guild_fixture("AllyLimitA")
-      [b, c, d, e] = for n <- 1..4, do: guild_fixture("AllyLimitPeer#{n}")
+      a = start_guild("AllyLimitA")
+      [b, c, d, e] = for n <- 1..4, do: start_guild("AllyLimitPeer#{n}")
       assert :ok = Relations.ally(a, b)
       assert :ok = Relations.ally(a, c)
       assert :ok = Relations.ally(a, d)
@@ -249,7 +249,7 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "refuses :not_found for a missing guild and writes nothing" do
-      a = guild_fixture("AllyMissingA")
+      a = start_guild("AllyMissingA")
       before = total_relation_count()
 
       assert {:error, :not_found} = Relations.ally(a, a + 1_000_000)
@@ -259,8 +259,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
 
   describe "break/2" do
     test "deletes both ally rows" do
-      a = guild_fixture("BreakA")
-      b = guild_fixture("BreakB")
+      a = start_guild("BreakA")
+      b = start_guild("BreakB")
       assert :ok = Relations.ally(a, b)
 
       assert :ok = Relations.break(a, b)
@@ -271,15 +271,15 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "refuses :not_related when no ally row exists and writes nothing" do
-      a = guild_fixture("BreakNoneA")
-      b = guild_fixture("BreakNoneB")
+      a = start_guild("BreakNoneA")
+      b = start_guild("BreakNoneB")
 
       assert {:error, :not_related} = Relations.break(a, b)
     end
 
     test "refuses :siege_active and leaves the alliance intact" do
-      a = guild_fixture("BreakSiegeA")
-      b = guild_fixture("BreakSiegeB")
+      a = start_guild("BreakSiegeA")
+      b = start_guild("BreakSiegeB")
       assert :ok = Relations.ally(a, b)
       stub(WoeServer, :active?, fn -> true end)
 
@@ -290,8 +290,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
 
   describe "declare_antagonist/2" do
     test "inserts a single a -> b row" do
-      a = guild_fixture("AntagHappyA")
-      b = guild_fixture("AntagHappyB")
+      a = start_guild("AntagHappyA")
+      b = start_guild("AntagHappyB")
 
       assert :ok = Relations.declare_antagonist(a, b)
 
@@ -303,13 +303,13 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "refuses :same_guild" do
-      a = guild_fixture("AntagSameA")
+      a = start_guild("AntagSameA")
       assert {:error, :same_guild} = Relations.declare_antagonist(a, a)
     end
 
     test "refuses :already_antagonist and writes nothing further" do
-      a = guild_fixture("AntagDupA")
-      b = guild_fixture("AntagDupB")
+      a = start_guild("AntagDupA")
+      b = start_guild("AntagDupB")
       assert :ok = Relations.declare_antagonist(a, b)
       before = total_relation_count()
 
@@ -318,8 +318,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "replaces an existing alliance outside a siege" do
-      a = guild_fixture("AntagConvertA")
-      b = guild_fixture("AntagConvertB")
+      a = start_guild("AntagConvertA")
+      b = start_guild("AntagConvertB")
       assert :ok = Relations.ally(a, b)
 
       assert :ok = Relations.declare_antagonist(a, b)
@@ -330,8 +330,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "refuses :siege_active against an existing alliance and leaves it intact" do
-      a = guild_fixture("AntagSiegeA")
-      b = guild_fixture("AntagSiegeB")
+      a = start_guild("AntagSiegeA")
+      b = start_guild("AntagSiegeB")
       assert :ok = Relations.ally(a, b)
       stub(WoeServer, :active?, fn -> true end)
 
@@ -341,8 +341,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "the fourth antagonist fails with :antagonist_limit and writes nothing" do
-      a = guild_fixture("AntagLimitA")
-      [b, c, d, e] = for n <- 1..4, do: guild_fixture("AntagLimitPeer#{n}")
+      a = start_guild("AntagLimitA")
+      [b, c, d, e] = for n <- 1..4, do: start_guild("AntagLimitPeer#{n}")
       assert :ok = Relations.declare_antagonist(a, b)
       assert :ok = Relations.declare_antagonist(a, c)
       assert :ok = Relations.declare_antagonist(a, d)
@@ -356,8 +356,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
 
   describe "siege check resilience" do
     test "a Woe.Server call timeout blocks the write instead of being read as no siege" do
-      a = guild_fixture("SiegeTimeoutA")
-      b = guild_fixture("SiegeTimeoutB")
+      a = start_guild("SiegeTimeoutA")
+      b = start_guild("SiegeTimeoutB")
       before = total_relation_count()
 
       stub(WoeServer, :active?, fn ->
@@ -370,8 +370,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "an absent Woe.Server still counts as no siege" do
-      a = guild_fixture("SiegeAbsentA")
-      b = guild_fixture("SiegeAbsentB")
+      a = start_guild("SiegeAbsentA")
+      b = start_guild("SiegeAbsentB")
 
       stub(WoeServer, :active?, fn ->
         exit({:noproc, {GenServer, :call, [WoeServer, :active?, 5_000]}})
@@ -383,8 +383,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
 
   describe "remove_antagonist/2" do
     test "deletes the a -> b antagonist row" do
-      a = guild_fixture("RemoveAntagA")
-      b = guild_fixture("RemoveAntagB")
+      a = start_guild("RemoveAntagA")
+      b = start_guild("RemoveAntagB")
       assert :ok = Relations.declare_antagonist(a, b)
 
       assert :ok = Relations.remove_antagonist(a, b)
@@ -393,8 +393,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "refuses :not_related when no antagonist row exists" do
-      a = guild_fixture("RemoveAntagNoneA")
-      b = guild_fixture("RemoveAntagNoneB")
+      a = start_guild("RemoveAntagNoneA")
+      b = start_guild("RemoveAntagNoneB")
 
       assert {:error, :not_related} = Relations.remove_antagonist(a, b)
     end
@@ -402,8 +402,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
 
   describe "activity log" do
     test "forming and breaking an alliance is logged on both guilds with the other's name" do
-      a = guild_fixture("LogAllyA")
-      b = guild_fixture("LogAllyB")
+      a = start_guild("LogAllyA")
+      b = start_guild("LogAllyB")
 
       assert :ok = Relations.ally(a, b)
       assert :ok = Relations.break(b, a)
@@ -416,8 +416,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "declaring and removing an antagonist is logged on the declaring guild only" do
-      a = guild_fixture("LogAntagA")
-      b = guild_fixture("LogAntagB")
+      a = start_guild("LogAntagA")
+      b = start_guild("LogAntagB")
 
       assert :ok = Relations.declare_antagonist(a, b)
       assert :ok = Relations.remove_antagonist(a, b)
@@ -432,8 +432,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "an alliance that replaces an antagonist declaration logs its removal" do
-      a = guild_fixture("LogReplaceA")
-      b = guild_fixture("LogReplaceB")
+      a = start_guild("LogReplaceA")
+      b = start_guild("LogReplaceB")
       assert :ok = Relations.declare_antagonist(a, b)
 
       assert :ok = Relations.ally(a, b)
@@ -445,8 +445,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "an antagonist declaration that replaces an alliance logs the break on both guilds" do
-      a = guild_fixture("LogTurnA")
-      b = guild_fixture("LogTurnB")
+      a = start_guild("LogTurnA")
+      b = start_guild("LogTurnB")
       assert :ok = Relations.ally(a, b)
 
       assert :ok = Relations.declare_antagonist(a, b)
@@ -456,8 +456,8 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     end
 
     test "a refused write logs nothing" do
-      a = guild_fixture("LogRefusedA")
-      b = guild_fixture("LogRefusedB")
+      a = start_guild("LogRefusedA")
+      b = start_guild("LogRefusedB")
 
       assert {:error, :not_related} = Relations.break(a, b)
 

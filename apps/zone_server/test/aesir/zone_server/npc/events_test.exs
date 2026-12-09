@@ -73,7 +73,13 @@ defmodule Aesir.ZoneServer.Npc.EventsTest do
     def on_talk(ctx), do: ctx
 
     @impl true
-    def on_event("OnExit", _ctx), do: exit(:boom)
+    def on_event("OnExit", _ctx) do
+      send(:events_test_probe, {:exiting, self()})
+
+      receive do
+        :exit -> exit(:boom)
+      end
+    end
   end
 
   defmodule DialogNpc do
@@ -214,7 +220,10 @@ defmodule Aesir.ZoneServer.Npc.EventsTest do
       log =
         capture_log(fn ->
           assert :ok = Events.trigger("Exit::OnExit")
-          Process.sleep(50)
+          assert_receive {:exiting, pid}
+          ref = Process.monitor(pid)
+          send(pid, :exit)
+          assert_receive {:DOWN, ^ref, :process, ^pid, :boom}
         end)
 
       assert log =~ "npc event crashed"

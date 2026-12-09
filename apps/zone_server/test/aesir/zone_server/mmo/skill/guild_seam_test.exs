@@ -1,9 +1,9 @@
 defmodule Aesir.ZoneServer.Mmo.Skill.GuildSeamTest do
   use Aesir.DataCase, async: false
 
+  import Aesir.Factory, only: [insert: 2]
+
   alias Aesir.Commons.ClusterTestHelper
-  alias Aesir.Commons.Models.Account
-  alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Guild, as: GuildModel
   alias Aesir.Repo
   alias Aesir.ZoneServer.Guild.Manager
@@ -20,27 +20,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.GuildSeamTest do
     :ok
   end
 
-  defp char_fixture(name) do
-    {:ok, account} =
-      %Account{}
-      |> Account.changeset(%{
-        userid: name,
-        user_pass: "password",
-        sex: "M",
-        email: "#{name}@example.com"
-      })
-      |> Repo.insert()
-
-    {:ok, character} =
-      %{account_id: account.id, name: name, char_num: 0, class: 0, base_level: 1}
-      |> Character.new()
-      |> Repo.insert()
-
-    character
-  end
-
-  defp guild_fixture(master_name, learned_skills) do
-    master = char_fixture(master_name)
+  defp start_guild(master_name, learned_skills) do
+    master = insert(:starting_character, name: master_name)
     {:ok, state} = Manager.create("Guild-#{master_name}", master)
 
     {1, nil} =
@@ -58,7 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.GuildSeamTest do
 
   describe "knows?/4 for guild-band skills" do
     test "the master casts at up to the guild's learned rank, on any ground" do
-      {master, guild} = guild_fixture("SeamMaster", %{"10004" => 3})
+      {master, guild} = start_guild("SeamMaster", %{"10004" => 3})
       me = %{caster(master.id, guild.guild_id) | map_name: "prontera"}
 
       assert :ok = PlayerCaster.knows?(me, @gd_extension, 3, :begin)
@@ -68,7 +49,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.GuildSeamTest do
     end
 
     test "an unlearned guild skill is dropped silently" do
-      {master, guild} = guild_fixture("SeamUnlearned", %{})
+      {master, guild} = start_guild("SeamUnlearned", %{})
 
       assert {:error, :guild_skill_unavailable} =
                PlayerCaster.knows?(
@@ -80,7 +61,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.GuildSeamTest do
     end
 
     test "a non-master guild member is dropped silently" do
-      {_master, guild} = guild_fixture("SeamPeon", %{"10004" => 3})
+      {_master, guild} = start_guild("SeamPeon", %{"10004" => 3})
 
       assert {:error, :guild_skill_unavailable} =
                PlayerCaster.knows?(caster(999_999, guild.guild_id), @gd_extension, 1, :begin)
@@ -101,7 +82,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.GuildSeamTest do
 
   describe "guild skill cooldowns" do
     test "live on the caster's own cooldown map" do
-      {master, guild} = guild_fixture("SeamCooldown", %{"10004" => 3})
+      {master, guild} = start_guild("SeamCooldown", %{"10004" => 3})
       me = caster(master.id, guild.guild_id)
       now = System.monotonic_time(:millisecond)
 

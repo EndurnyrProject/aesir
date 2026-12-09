@@ -36,7 +36,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
   @right_hand 2
 
   defp definition do
-    Catalog.reload()
     {:ok, definition} = Catalog.by_id(136)
     definition
   end

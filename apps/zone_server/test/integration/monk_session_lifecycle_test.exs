@@ -105,9 +105,6 @@ defmodule Aesir.ZoneServer.Integration.MonkSessionLifecycleTest do
       :ok = GenServer.stop(monk.pid, :normal)
       assert_receive {:DOWN, ^ref, :process, _, :normal}, 1_000
 
-      # The discarded timer fires no work after teardown; the session is gone and
-      # its status storage was cleared, so nothing is left to converge for it.
-      Process.sleep(80)
       assert StatusStorage.get_unit_statuses(:player, 7_004) == []
     end
 

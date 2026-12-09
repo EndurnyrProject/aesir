@@ -116,7 +116,7 @@ defmodule Aesir.ZoneServer.Integration.RefineIntegrationTest do
 
   describe "forced break on an equipped weapon-lv1 sword" do
     test "destroys the row, consumes zeny, and drops the equipped atk contribution" do
-      %{refine: refine, material: material, price: price} = break_fixture()
+      %{refine: refine, material: material, price: price} = break_requirements()
       character = insert_character(zeny: 200_000)
       seed_inventory(character.id, nameid: @sword, amount: 1, refine: refine, equip: @right_hand)
       seed_inventory(character.id, nameid: material, amount: 1)
@@ -152,7 +152,7 @@ defmodule Aesir.ZoneServer.Integration.RefineIntegrationTest do
     end
   end
 
-  defp break_fixture do
+  defp break_requirements do
     Map.fetch!(
       %{
         renewal: %{refine: 12, material: @bradium, price: 100_000},

@@ -24,7 +24,6 @@ defmodule Aesir.ZoneServer.Integration.ShortWeaponDamageReturnIntegrationTest do
       player = start_player_session(position: {150, 150}, vit: 1)
       mob = start_mob_session(position: {151, 150}, hp: 100_000, max_hp: 100_000)
 
-      Process.sleep(50)
       equip_player_with(player, %{short_weapon_damage_return: 50})
 
       player_hp = current_hp(player.pid)
@@ -43,8 +42,6 @@ defmodule Aesir.ZoneServer.Integration.ShortWeaponDamageReturnIntegrationTest do
     test "without the bonus, a landed melee mob hit reflects nothing" do
       player = start_player_session(position: {150, 150}, vit: 1)
       mob = start_mob_session(position: {151, 150}, hp: 100_000, max_hp: 100_000)
-
-      Process.sleep(50)
 
       player_hp = current_hp(player.pid)
       mob_hp = current_mob_hp(mob.pid)

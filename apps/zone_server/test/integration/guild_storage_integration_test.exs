@@ -6,10 +6,11 @@ defmodule Aesir.ZoneServer.Integration.GuildStorageIntegrationTest do
 
   use Aesir.ZoneServer.IntegrationCase
 
+  import Aesir.Factory, only: [insert: 2]
+
   @moduletag :capture_log
 
   alias Aesir.Commons.ClusterTestHelper
-  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Guild, as: GuildModel
   alias Aesir.Commons.Models.InventoryItem
@@ -61,7 +62,7 @@ defmodule Aesir.ZoneServer.Integration.GuildStorageIntegrationTest do
 
   test "one member holds the window exclusively until closing it" do
     %{guild_id: guild_id, master: member_a, members: [member_b]} =
-      guild_fixture(skill_level: 1, member_count: 1, can_storage: true)
+      start_storage_guild(skill_level: 1, member_count: 1, can_storage: true)
 
     {:ok, _row} =
       GuildStoragePersistence.insert_item(guild_id, %{nameid: @potion, amount: 7, identify: 1})
@@ -104,7 +105,7 @@ defmodule Aesir.ZoneServer.Integration.GuildStorageIntegrationTest do
 
   test "a holder session death frees the claim without a restart or manual release" do
     %{guild_id: guild_id, master: member_a, members: [member_b]} =
-      guild_fixture(skill_level: 1, member_count: 1, can_storage: true)
+      start_storage_guild(skill_level: 1, member_count: 1, can_storage: true)
 
     session_a = start_session(member_a)
     session_b = start_session(member_b)
@@ -125,7 +126,7 @@ defmodule Aesir.ZoneServer.Integration.GuildStorageIntegrationTest do
 
   test "deposit and withdraw preserve every identity-bearing item attribute" do
     %{guild_id: guild_id, master: master} =
-      guild_fixture(skill_level: 1, member_count: 0)
+      start_storage_guild(skill_level: 1, member_count: 0)
 
     craft = ItemCraft.to_map(ItemCraft.forged(:fire, 3, master.id))
     random_options = [%{id: 1, value: 5, param: 0}]
@@ -194,7 +195,7 @@ defmodule Aesir.ZoneServer.Integration.GuildStorageIntegrationTest do
 
   test "disband deletes the open container and the session cannot write it back" do
     %{guild_id: guild_id, master: master} =
-      guild_fixture(skill_level: 1, member_count: 0)
+      start_storage_guild(skill_level: 1, member_count: 0)
 
     {:ok, _row} =
       GuildStoragePersistence.insert_item(guild_id, %{nameid: @potion, amount: 7, identify: 1})
@@ -222,7 +223,7 @@ defmodule Aesir.ZoneServer.Integration.GuildStorageIntegrationTest do
 
   test "expulsion force-closes the member and frees the claim for another member" do
     %{guild_id: guild_id, master: master, members: [expelled, next_member]} =
-      guild_fixture(skill_level: 1, member_count: 2, can_storage: true)
+      start_storage_guild(skill_level: 1, member_count: 2, can_storage: true)
 
     expelled_session = start_session(expelled)
     next_session = start_session(next_member)
@@ -244,7 +245,7 @@ defmodule Aesir.ZoneServer.Integration.GuildStorageIntegrationTest do
 
   test "voluntary departure force-closes the member and frees the claim" do
     %{guild_id: guild_id, members: [departing, next_member]} =
-      guild_fixture(skill_level: 1, member_count: 2, can_storage: true)
+      start_storage_guild(skill_level: 1, member_count: 2, can_storage: true)
 
     departing_session = start_session(departing)
     next_session = start_session(next_member)
@@ -265,7 +266,7 @@ defmodule Aesir.ZoneServer.Integration.GuildStorageIntegrationTest do
 
   test "edit_position grants storage access to the same previously denied member" do
     %{guild_id: guild_id, master: master, members: [member]} =
-      guild_fixture(skill_level: 1, member_count: 1)
+      start_storage_guild(skill_level: 1, member_count: 1)
 
     session = start_session(member)
     request_guild_storage(session.pid)
@@ -293,7 +294,7 @@ defmodule Aesir.ZoneServer.Integration.GuildStorageIntegrationTest do
 
   test "an unlearned guild storage skill refuses even the guild master" do
     %{guild_id: guild_id, master: master} =
-      guild_fixture(skill_level: 0, member_count: 0)
+      start_storage_guild(skill_level: 0, member_count: 0)
 
     session = start_session(master)
     request_guild_storage(session.pid)
@@ -306,7 +307,7 @@ defmodule Aesir.ZoneServer.Integration.GuildStorageIntegrationTest do
   end
 
   test "the opened capacity reflects the live guild storage skill level" do
-    %{master: master} = guild_fixture(skill_level: 3, member_count: 0)
+    %{master: master} = start_storage_guild(skill_level: 3, member_count: 0)
     session = start_session(master)
 
     assert %StorageOpened{capacity: 400} = open_guild_storage!(session.pid)
@@ -316,7 +317,7 @@ defmodule Aesir.ZoneServer.Integration.GuildStorageIntegrationTest do
     {:ok, _coordinator} = start_per_test_map("izlude")
 
     %{guild_id: guild_id, master: holder, members: [next_member]} =
-      guild_fixture(skill_level: 1, member_count: 1, can_storage: true)
+      start_storage_guild(skill_level: 1, member_count: 1, can_storage: true)
 
     holder_session = start_session(holder)
     next_session = start_session(next_member)
@@ -335,19 +336,19 @@ defmodule Aesir.ZoneServer.Integration.GuildStorageIntegrationTest do
     assert Lock.held_by?(guild_id, next_session.pid)
   end
 
-  defp guild_fixture(opts) do
+  defp start_storage_guild(opts) do
     skill_level = Keyword.fetch!(opts, :skill_level)
     member_count = Keyword.get(opts, :member_count, 0)
     can_storage = Keyword.get(opts, :can_storage, false)
 
-    master = character_fixture("M")
+    master = insert_storage_character("M")
     name = "GS#{System.unique_integer([:positive])}"
     {:ok, guild} = GuildManager.create(name, master)
 
     members =
       if member_count > 0 do
         Enum.map(1..member_count, fn _index ->
-          member = character_fixture("N")
+          member = insert_storage_character("N")
           {:ok, _state} = GuildManager.add_member(guild.guild_id, member)
           member
         end)
@@ -444,39 +445,17 @@ defmodule Aesir.ZoneServer.Integration.GuildStorageIntegrationTest do
            } = item
   end
 
-  defp account_fixture(prefix) do
-    suffix = System.unique_integer([:positive])
-    userid = "gs#{String.downcase(prefix)}#{suffix}"
-
-    %Account{}
-    |> Account.changeset(%{
-      userid: userid,
-      user_pass: "password",
-      sex: "M",
-      email: "#{userid}@example.com"
-    })
-    |> Repo.insert!()
-  end
-
-  defp character_fixture(prefix) do
-    account = account_fixture(prefix)
-    suffix = System.unique_integer([:positive])
-
-    %{
-      account_id: account.id,
-      char_num: 0,
-      name: "GS#{prefix}#{suffix}",
-      class: 0,
-      base_level: 50,
-      job_level: 50,
-      last_map: @map,
-      last_x: elem(@npc_position, 0),
-      last_y: elem(@npc_position, 1),
-      save_map: @map,
-      save_x: elem(@npc_position, 0),
-      save_y: elem(@npc_position, 1)
-    }
-    |> Character.new()
-    |> Repo.insert!()
-  end
+  defp insert_storage_character(prefix),
+    do:
+      insert(:starting_character,
+        name: "GS#{prefix}#{System.unique_integer([:positive])}",
+        base_level: 50,
+        job_level: 50,
+        last_map: @map,
+        last_x: elem(@npc_position, 0),
+        last_y: elem(@npc_position, 1),
+        save_map: @map,
+        save_x: elem(@npc_position, 0),
+        save_y: elem(@npc_position, 1)
+      )
 end

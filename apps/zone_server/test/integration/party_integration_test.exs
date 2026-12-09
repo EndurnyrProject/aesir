@@ -27,11 +27,12 @@ defmodule Aesir.ZoneServer.Integration.PartyIntegrationTest do
 
   use Aesir.ZoneServer.IntegrationCase
 
+  import Aesir.Factory, only: [insert: 2]
+
   @moduletag :capture_log
 
   alias Aesir.Commons.ClusterTestHelper
   alias Aesir.Commons.GameMode
-  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.ChatLine
   alias Aesir.Net.ChatSend
@@ -278,9 +279,11 @@ defmodule Aesir.ZoneServer.Integration.PartyIntegrationTest do
   # by `PartyHandler` as it happens -- no relog needed (see moduledoc).
   defp form_party([{leader_name, leader_level, leader_map} | member_specs], opts \\ []) do
     leader_char =
-      character_fixture(
-        leader_name,
+      insert(
+        :starting_character,
         %{
+          name: leader_name,
+          learned_skills: %{"1" => 9},
           base_level: leader_level,
           job_level: 9,
           last_map: leader_map,
@@ -311,9 +314,11 @@ defmodule Aesir.ZoneServer.Integration.PartyIntegrationTest do
 
   defp invite_and_accept(leader_session, party_id, {name, level, map_name}, opts) do
     member_char =
-      character_fixture(
-        name,
+      insert(
+        :starting_character,
         %{
+          name: name,
+          learned_skills: %{"1" => 9},
           base_level: level,
           job_level: 9,
           last_map: map_name,
@@ -385,32 +390,5 @@ defmodule Aesir.ZoneServer.Integration.PartyIntegrationTest do
     after
       0 -> :ok
     end
-  end
-
-  defp account_fixture(userid) do
-    {:ok, account} =
-      %Account{}
-      |> Account.changeset(%{
-        userid: userid,
-        user_pass: "password",
-        sex: "M",
-        email: "#{userid}@example.com"
-      })
-      |> Repo.insert()
-
-    account
-  end
-
-  defp character_fixture(name, attrs) do
-    attrs = Map.put_new(attrs, :learned_skills, %{"1" => 9})
-    account = account_fixture(name)
-
-    {:ok, character} =
-      attrs
-      |> Enum.into(%{char_num: 0, class: 0, base_level: 1, account_id: account.id, name: name})
-      |> Character.new()
-      |> Repo.insert()
-
-    character
   end
 end

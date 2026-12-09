@@ -12,7 +12,7 @@ defmodule Aesir.ZoneServer.Gm.Commands.RepairAllTest do
   defp ctx, do: %{game_state: %PlayerState{character_name: "GmChar"}, connection_pid: self()}
 
   defp register_target(char_id, name) do
-    pid = spawn(fn -> Process.sleep(:infinity) end)
+    pid = start_supervised!({Task, fn -> receive do: (:stop -> :ok) end})
 
     UnitRegistry.register_player(
       %PlayerState{character_id: char_id, account_id: 1, character_name: name},

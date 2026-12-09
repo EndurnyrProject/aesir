@@ -1,5 +1,5 @@
 defmodule Aesir.ZoneServer.Mmo.Skill.CatalogTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition

@@ -56,8 +56,9 @@ defmodule Aesir.ZoneServer.Npc.OnInitTest do
 
     @impl true
     def on_event("OnInit", ctx) do
-      Process.sleep(:infinity)
-      ctx
+      receive do
+        :finish_init -> ctx
+      end
     end
   end
 

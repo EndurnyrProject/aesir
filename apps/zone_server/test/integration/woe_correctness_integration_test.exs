@@ -10,6 +10,8 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
 
   use Aesir.ZoneServer.IntegrationCase
 
+  import Aesir.Factory, only: [insert: 2]
+
   import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
 
   setup :disable_delay
@@ -21,7 +23,6 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
   alias Aesir.Commons.ClusterTestHelper
   alias Aesir.Commons.GameMode
   alias Aesir.Commons.InterServer.PubSub, as: ServerPubSub
-  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Guild, as: GuildModel
   alias Aesir.Net.ActionRequest
@@ -130,11 +131,11 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
     assert_receive {:announcement, %Announcement{text: "WoE has begun"}}, 1000
     {attacker, guild_id} = guild_player(castle)
     grant_approval(guild_id)
-    owner_character = character_fixture(castle.map, castle.respawn)
+    owner_character = insert_siege_character(castle.map, castle.respawn)
     {:ok, _guild} = GuildManager.add_member(guild_id, owner_character)
     owner = start_player_session(character: Repo.get!(Character, owner_character.id))
-    outsider = start_player_session(character: character_fixture(castle.map, castle.respawn))
-    loading = start_player_session(character: character_fixture("prontera", {150, 150}))
+    outsider = start_player_session(character: insert_siege_character(castle.map, castle.respawn))
+    loading = start_player_session(character: insert_siege_character("prontera", {150, 150}))
     {x, y} = castle.respawn
     :ok = PlayerSession.warp(loading.pid, castle.map, x, y)
     assert_eventually(fn -> get_player_state(loading.pid).pending_map_load == :warp end)
@@ -156,7 +157,7 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
     replacement = await_replacement(old_id)
 
     stale_outsider =
-      start_player_session(character: character_fixture(castle.map, castle.respawn))
+      start_player_session(character: insert_siege_character(castle.map, castle.respawn))
 
     flush_packets()
     :ok = PlayerSession.eject_from_castle(outsider.pid, @castle_id, castle.map, 1)
@@ -190,7 +191,7 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
     :ok = WoeServer.start()
     {attacker, guild_id} = guild_player(castle)
     grant_approval(guild_id)
-    outsider = start_player_session(character: character_fixture(castle.map, castle.respawn))
+    outsider = start_player_session(character: insert_siege_character(castle.map, castle.respawn))
     old_id = CastleStore.get(@castle_id).emperium_unit_id
     source_map = castle.map
     flush_packets()
@@ -342,7 +343,7 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
     :ok = ServerPubSub.subscribe_to_announcements()
     :ok = WoeServer.start()
     assert_receive {:announcement, %Announcement{text: "WoE has begun"}}, 1000
-    outsider = start_player_session(character: character_fixture(castle.map, castle.respawn))
+    outsider = start_player_session(character: insert_siege_character(castle.map, castle.respawn))
     old_id = CastleStore.get(@castle_id).emperium_unit_id
     {:ok, {_module, mob, pid}} = UnitRegistry.get_unit(:mob, old_id)
 
@@ -395,7 +396,7 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
 
   defp guild_player(castle) do
     {x, y} = castle.emperium
-    character = character_fixture(castle.map, {x + 1, y})
+    character = insert_siege_character(castle.map, {x + 1, y})
     {:ok, guild} = GuildManager.create("Siege#{character.id}", character)
     character = Repo.get!(Character, character.id)
     player = start_player_session(character: character)
@@ -415,47 +416,13 @@ defmodule Aesir.ZoneServer.Integration.WoeCorrectnessIntegrationTest do
     :ok
   end
 
-  defp character_fixture(map, {x, y}) do
-    unique = System.unique_integer([:positive])
-
-    {:ok, account} =
-      %Account{}
-      |> Account.changeset(%{
-        userid: "w17_#{unique}",
-        user_pass: "password",
-        sex: "M",
-        email: "w17_#{unique}@aesir.test"
-      })
-      |> Repo.insert()
-
-    {:ok, character} =
-      %Character{}
-      |> Character.changeset(%{
-        account_id: account.id,
-        char_num: 0,
-        name: "Siege#{unique}",
-        class: 0,
-        base_level: 99,
-        job_level: 50,
-        str: 99,
-        agi: 99,
-        vit: 1,
-        int: 1,
-        dex: 99,
-        luk: 0,
-        hp: 10_000,
-        max_hp: 10_000,
-        sp: 1000,
-        max_sp: 1000,
+  defp insert_siege_character(map, {x, y}),
+    do:
+      insert(:siege_character,
+        name: "Siege#{System.unique_integer([:positive])}",
         last_map: map,
         last_x: x,
         last_y: y,
-        save_map: "prontera",
-        save_x: 150,
-        save_y: 150
-      })
-      |> Repo.insert()
-
-    character
-  end
+        zeny: 0
+      )
 end

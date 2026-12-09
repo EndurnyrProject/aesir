@@ -74,7 +74,7 @@ defmodule Aesir.ZoneServer.Map.BossReconciliationTest do
     test_pid = self()
 
     stub(MobSupervisor, :start_link, fn _map ->
-      {:ok, spawn(fn -> Process.sleep(:infinity) end)}
+      {:ok, start_supervised!({Agent, fn -> nil end}, id: make_ref(), restart: :temporary)}
     end)
 
     stub(MobSupervisor, :spawn_mob, fn _map, %MobState{} = mob_state, _opts ->

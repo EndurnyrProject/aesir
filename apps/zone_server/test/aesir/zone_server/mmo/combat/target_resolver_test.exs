@@ -16,8 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.TargetResolverTest do
   describe "resolve/2 for players" do
     test "resolves another player from the typed registry snapshot without a session call" do
       snapshot = build(:player_state, character_id: 2001)
-      other_pid = spawn(fn -> Process.sleep(:infinity) end)
-      on_exit(fn -> Process.exit(other_pid, :kill) end)
+      other_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
       stub(UnitRegistry, :get_player_pid, fn 2001 -> {:ok, other_pid} end)
 

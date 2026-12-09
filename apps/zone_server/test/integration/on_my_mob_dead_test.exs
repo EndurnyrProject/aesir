@@ -150,8 +150,6 @@ defmodule Aesir.ZoneServer.Integration.OnMyMobDeadTest do
             {:mob_died, mob_state.instance_id, player.character.id},
             coordinator_state
           )
-
-          Process.sleep(50)
         end)
 
       assert log =~ "no_handler"

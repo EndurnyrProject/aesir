@@ -13,13 +13,14 @@ defmodule Aesir.ZoneServer.Integration.CastleEconomyIntegrationTest do
 
   use Aesir.ZoneServer.IntegrationCase
 
+  import Aesir.Factory, only: [insert: 2]
+
   @moduletag :capture_log
 
   import Aesir.ZoneServer.EtsTable, only: [table_for: 1]
   import Ecto.Query
 
   alias Aesir.Commons.ClusterTestHelper
-  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Guild, as: GuildModel
   alias Aesir.Commons.Models.GuildCastle
@@ -301,7 +302,7 @@ defmodule Aesir.ZoneServer.Integration.CastleEconomyIntegrationTest do
   end
 
   defp create_guild(name, master_name) do
-    master = character_fixture(master_name, %{})
+    master = insert(:castle_owner_character, name: master_name)
     :ok = seed_emperium(master.id, 2)
     session = start_session(master)
 
@@ -357,47 +358,5 @@ defmodule Aesir.ZoneServer.Integration.CastleEconomyIntegrationTest do
 
   defp start_session(%Character{} = character) do
     start_player_session(character: character, map_name: "prontera", position: {150, 150})
-  end
-
-  defp character_fixture(name, attrs) do
-    account = account_fixture(name)
-
-    {:ok, character} =
-      attrs
-      |> Enum.into(%{
-        char_num: 0,
-        class: 0,
-        base_level: 50,
-        hp: 100,
-        max_hp: 100,
-        account_id: account.id,
-        name: name,
-        last_map: "prontera",
-        last_x: 150,
-        last_y: 150,
-        save_map: "prontera",
-        save_x: 150,
-        save_y: 150
-      })
-      |> Character.new()
-      |> Repo.insert()
-
-    character
-  end
-
-  defp account_fixture(_name) do
-    unique = System.unique_integer([:positive])
-
-    {:ok, account} =
-      %Account{}
-      |> Account.changeset(%{
-        userid: "cecon_#{unique}",
-        user_pass: "password",
-        sex: "M",
-        email: "cecon_#{unique}@example.com"
-      })
-      |> Repo.insert()
-
-    account
   end
 end

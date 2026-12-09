@@ -3,6 +3,7 @@ defmodule Aesir.ZoneServer.Map.CoordinatorGroundItemTest do
   use Mimic
 
   import Aesir.TestEtsSetup
+  import Aesir.TestWait
   import Aesir.ZoneServer.Factory
 
   alias Aesir.Net.ItemOnGround
@@ -274,7 +275,8 @@ defmodule Aesir.ZoneServer.Map.CoordinatorGroundItemTest do
 
       ownership = %LootOwnership{first: 1001, second: 2002, third: 3003}
       item = drop_item(ownership: {ownership, false})
-      Process.sleep(100)
+      {_, _, public_at} = item.unlock_at
+      assert_eventually(fn -> System.monotonic_time(:millisecond) >= public_at end, 100, 5)
       party_ctx = %{party_id: 0, pickup_share: false}
 
       assert {:reply, {:ok, ^item}, _} =

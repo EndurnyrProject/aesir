@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Script.DslEventsTest do
 
   @moduletag :capture_log
 
+  import Aesir.TestWait
   import ExUnit.CaptureLog
 
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
@@ -143,7 +144,7 @@ defmodule Aesir.ZoneServer.Script.DslEventsTest do
 
       # The calling script holds the lock: the event waits in the queue until
       # the script's process ends, then runs after the dequeue delay.
-      script = spawn(fn -> Process.sleep(:infinity) end)
+      script = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       ref = Process.monitor(script)
 
       state = %SessionState{
@@ -245,7 +246,7 @@ defmodule Aesir.ZoneServer.Script.DslEventsTest do
       assert frozen >= 10
       assert Dsl.getnpctimer(ctx) == NpcSession.get_timer(gid)
 
-      Process.sleep(20)
+      refute_eventually(fn -> Dsl.getnpctimer(ctx) != frozen end, 20, 5)
       assert Dsl.getnpctimer(ctx) == frozen
     end
 
@@ -298,7 +299,14 @@ defmodule Aesir.ZoneServer.Script.DslEventsTest do
       frozen_a = NpcSession.get_timer(gid_a)
       frozen_b = NpcSession.get_timer(gid_b)
 
-      Process.sleep(20)
+      refute_eventually(
+        fn ->
+          NpcSession.get_timer(gid_a) != frozen_a or NpcSession.get_timer(gid_b) != frozen_b
+        end,
+        20,
+        5
+      )
+
       assert NpcSession.get_timer(gid_a) == frozen_a
       assert NpcSession.get_timer(gid_b) == frozen_b
     end

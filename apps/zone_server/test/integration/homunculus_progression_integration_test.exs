@@ -1,8 +1,8 @@
 defmodule Aesir.ZoneServer.Integration.HomunculusProgressionIntegrationTest do
   use Aesir.ZoneServer.IntegrationCase
 
-  alias Aesir.Commons.Models.Account
-  alias Aesir.Commons.Models.Character
+  import Aesir.Factory, only: [insert: 2]
+
   alias Aesir.Commons.Models.Homunculus
   alias Aesir.Commons.Models.InventoryItem
 
@@ -95,8 +95,6 @@ defmodule Aesir.ZoneServer.Integration.HomunculusProgressionIntegrationTest do
     assert learned_row.active_remaining_ms == clock_row.active_remaining_ms
     assert learned_row.cooldowns == clock_row.cooldowns
 
-    Process.sleep(50)
-
     second_mob =
       start_mob_session(
         map_name: @map,
@@ -176,8 +174,6 @@ defmodule Aesir.ZoneServer.Integration.HomunculusProgressionIntegrationTest do
     assert initial_active_remaining <= clock_row.active_remaining_ms
     assert clock_row.active_remaining_ms - initial_active_remaining < 10_000
     assert clock_row.cooldowns["8001"] > 0
-
-    Process.sleep(50)
 
     simulate_incoming_message(evolved_owner.pid, %UseItem{
       index: item_index(evolved_owner.pid, @stone)
@@ -262,7 +258,6 @@ defmodule Aesir.ZoneServer.Integration.HomunculusProgressionIntegrationTest do
     end)
 
     simulate_incoming_message(rollback.pid, %UseItem{index: item_index(rollback.pid, @stone)})
-    Process.sleep(100)
     assert PlayerSession.get_state(rollback.pid).homunculus == rollback_before
     :ok = PlayerSession.disconnect(rollback.pid)
 
@@ -351,7 +346,19 @@ defmodule Aesir.ZoneServer.Integration.HomunculusProgressionIntegrationTest do
   end
 
   defp owner_session(opts) do
-    character = character_fixture()
+    character =
+      insert(:character,
+        class: 18,
+        base_level: 50,
+        job_level: 50,
+        hp: 5_000,
+        max_hp: 5_000,
+        sp: 500,
+        max_sp: 500,
+        last_map: @map,
+        last_x: 50,
+        last_y: 50
+      )
 
     if Keyword.get(opts, :stone?, false) do
       {:ok, _} =
@@ -393,37 +400,6 @@ defmodule Aesir.ZoneServer.Integration.HomunculusProgressionIntegrationTest do
       end)
 
     index + 2
-  end
-
-  defp character_fixture do
-    suffix = System.unique_integer([:positive])
-
-    account =
-      %Account{}
-      |> Account.changeset(%{
-        userid: "homprog#{suffix}",
-        user_pass: "password",
-        email: "homprog#{suffix}@example.com"
-      })
-      |> Repo.insert!()
-
-    %Character{}
-    |> Character.changeset(%{
-      account_id: account.id,
-      char_num: 0,
-      name: "HomProg#{suffix}",
-      class: 18,
-      base_level: 50,
-      job_level: 50,
-      hp: 5_000,
-      max_hp: 5_000,
-      sp: 500,
-      max_sp: 500,
-      last_map: @map,
-      last_x: 50,
-      last_y: 50
-    })
-    |> Repo.insert!()
   end
 
   defp insert_homunculus(character_id, opts) do

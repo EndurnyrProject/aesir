@@ -265,14 +265,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtoothTest do
 
     refute StatusStorage.has_status?(:mob, target.instance_id, :sc_quagmire)
 
-    for target_ref <- [{:mob, 100}, {:mob, 101}, {:player, 2}, {:skill_unit, 0x4000_0001}] do
+    before = System.monotonic_time(:millisecond)
+    assert :ok = AsGrimtooth.deferred({3, {:mob, 100}}, caster)
+    after_ = System.monotonic_time(:millisecond)
+
+    for target_ref <- [{:mob, 101}, {:player, 2}, {:skill_unit, 0x4000_0001}] do
       assert :ok = AsGrimtooth.deferred({3, target_ref}, caster)
     end
 
     assert status = StatusStorage.get_status(:mob, target.instance_id, :sc_quagmire)
     assert status.val1 == 0
     assert status.val2 == 0
-    assert_in_delta status.expires_at - System.monotonic_time(:millisecond), 1_000, 100
+    assert status.expires_at >= before + 1_000 and status.expires_at <= after_ + 1_000
 
     refute StatusStorage.has_status?(:mob, immune_target.instance_id, :sc_quagmire)
     refute StatusStorage.has_status?(:player, player_target.character_id, :sc_quagmire)

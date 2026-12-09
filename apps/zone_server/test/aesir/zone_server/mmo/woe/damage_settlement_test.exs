@@ -727,8 +727,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
   end
 
   defp register_player(id, map_name, equip_modifiers \\ %{}) do
-    pid = spawn(fn -> Process.sleep(:infinity) end)
-    on_exit(fn -> Process.exit(pid, :kill) end)
+    pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
     player =
       PlayerStateFixture.build(%{

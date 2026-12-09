@@ -133,7 +133,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
 
   test "a normalized physical total reaches Energy Coat once with one SP charge" do
     target_id = 33
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     stub_unit_info(target_id)
 
     player_state =
@@ -175,7 +175,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
 
   test "absorbs each hand on its own, right hand first, and delivers once" do
     target_id = 10
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     test_pid = self()
     stub_unit_info(target_id)
     Registry.register_module(HalfDamage)
@@ -218,7 +218,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
 
   test "full absorption of each hand zeroes both components and makes one zero-damage delivery" do
     target_id = 12
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     stub_unit_info(target_id)
     Registry.register_module(FullAbsorb)
 
@@ -247,7 +247,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
 
   test "delivers and dispatches victim post-damage once for the aggregate" do
     target_id = 14
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     stub_unit_info(target_id)
     Registry.register_module(AfterDamage)
 
@@ -276,7 +276,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
     # The mob instance id equals the victim character id: the delivery must
     # carry the exact {:mob, 20} ref, proving no char/mob id-space collision.
     target_id = 20
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     stub_unit_info(target_id)
     Registry.register_module(AfterDamage)
 
@@ -310,7 +310,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
     setup do
       target_id = 40
       attacker_id = 41
-      attacker_pid = spawn(fn -> Process.sleep(:infinity) end)
+      attacker_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
       stub_unit_info(target_id)
       register_attacker(attacker_id, attacker_pid, %{reduce_damage_return: 50})
       Registry.register_module(HalfCounter)
@@ -374,7 +374,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
 
     test "a dual-wield swing gives the stage only its right-hand part", ctx do
       %{target_id: target_id, attacker_id: attacker_id, attacker_pid: attacker_pid} = ctx
-      target_pid = spawn(fn -> Process.sleep(:infinity) end)
+      target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
       {settled, :ok} =
         DamageApplication.apply_weapon_swing(
@@ -440,7 +440,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
     test "equipment damage return reflects only the weapon part", ctx do
       stub_unit_info(ctx.target_id, %{equip_modifiers: %{short_weapon_damage_return: 30}})
       attacker_id = 61
-      attacker_pid = spawn(fn -> Process.sleep(:infinity) end)
+      attacker_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
       register_attacker(attacker_id, attacker_pid, %{})
       test_pid = self()
 
@@ -450,7 +450,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
       end)
 
       stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
-      target_pid = spawn(fn -> Process.sleep(:infinity) end)
+      target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
       {damage, hit} =
         DamageApplication.prepare_unit_damage(:player, ctx.target_id, 100, ctx.hit, attacker_id)
@@ -478,7 +478,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
 
   test "a hit is marked to stop its walking target unless the target's endure time runs" do
     target_id = 22
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     stub_unit_info(target_id)
     test_pid = self()
 
@@ -500,7 +500,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
 
   test "delivers the skill id and level to a player victim" do
     target_id = 19
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     stub_unit_info(target_id)
 
     expect(PlayerSession, :apply_damage, fn ^target_pid, 40, {:player, 20}, _metadata -> :ok end)
@@ -519,7 +519,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
 
   test "positive coma delivery preserves skill identity and post-damage hooks once" do
     target_id = 23
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     stub_unit_info(target_id)
     Registry.register_module(AfterDamage)
 
@@ -547,7 +547,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
   end
 
   test "positive mob coma delivery preserves typed source without stale kill classification" do
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
     reject(&MobSession.note_hit_type/4)
     reject(&MobSession.apply_damage/4)
@@ -582,7 +582,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
 
   test "zero prepared coma damage still comas the owner without a post-damage hook" do
     target_id = 26
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     stub_unit_info(target_id)
     Registry.register_module(AfterDamage)
 
@@ -616,7 +616,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
   end
 
   test "a missed attack's coma is rolled and delivered for no damage" do
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     attacker = build(:player_combatant, unit_id: 20)
     target = build(:mob_combatant, unit_id: 29)
     test_pid = self()
@@ -645,7 +645,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
   end
 
   defp devote(devotee_id, crusader_id) do
-    crusader_pid = spawn(fn -> Process.sleep(:infinity) end)
+    crusader_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
     crusader =
       build(:player_state, character_id: crusader_id, stats: %{current_state: %{hp: 100}})
@@ -671,7 +671,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
 
   test "Devotion comas the devotee on its own roll and rolls afresh for the Crusader" do
     devotee_id = 27
-    devotee_pid = spawn(fn -> Process.sleep(:infinity) end)
+    devotee_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     crusader_pid = devote(devotee_id, 28)
 
     expect(PlayerSession, :apply_damage, fn ^crusader_pid, 40, {:player, 20}, _info -> :ok end)
@@ -718,7 +718,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
     setup do
       devotee_id = 29
       crusader_id = 30
-      crusader_pid = spawn(fn -> Process.sleep(:infinity) end)
+      crusader_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
       crusader =
         build(:player_state, character_id: crusader_id, stats: %{current_state: %{hp: 100}})
@@ -814,7 +814,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
 
   test "fully absorbed zero damage does not dispatch post-damage" do
     target_id = 19
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     stub_unit_info(target_id)
     Registry.register_module(FullAbsorb)
     Registry.register_module(AfterDamage)
@@ -863,7 +863,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
   end
 
   test "preserves the one-hit delivery error contract" do
-    manager_pid = spawn(fn -> Process.sleep(:infinity) end)
+    manager_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
     expect(SkillUnitManager, :damage_targetable_cell, fn ^manager_pid, 16, 150, {:player, 20} ->
       {:error, :not_targetable}
@@ -885,7 +885,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
 
   test "a zero-damage miss performs no absorption or delivery" do
     target_id = 13
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     stub_unit_info(target_id)
     Registry.register_module(FullAbsorb)
 
@@ -910,7 +910,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
 
   test "settles a primary-only swing without secondary division" do
     target_id = 17
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     stub_unit_info(target_id)
     Registry.register_module(HalfDamage)
 

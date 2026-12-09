@@ -23,10 +23,11 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
 
   use Aesir.ZoneServer.IntegrationCase
 
+  import Aesir.Factory, only: [insert: 2]
+
   @moduletag :capture_log
 
   alias Aesir.Commons.ClusterTestHelper
-  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Guild, as: GuildModel
   alias Aesir.Commons.Models.GuildExpulsion
@@ -60,7 +61,7 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
 
   describe "create with Emperium" do
     test "a valid create consumes exactly one Emperium and masters the requester" do
-      master = character_fixture("Founder", %{base_level: 50})
+      master = insert(:prontera_character, name: "Founder", base_level: 50)
       seed_emperium(master.id, 2)
       session = start_session(master)
 
@@ -81,7 +82,7 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
     test "a duplicate name is rejected and the Emperium is left untouched" do
       {_first, _guild_id} = create_guild("Dup", "Owner1")
 
-      other = character_fixture("Owner2", %{})
+      other = insert(:prontera_character, name: "Owner2")
       seed_emperium(other.id, 2)
       session = start_session(other)
 
@@ -100,7 +101,7 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
     end
 
     test "a missing Emperium is rejected without creating the guild" do
-      loner = character_fixture("Empty", %{})
+      loner = insert(:prontera_character, name: "Empty")
       session = start_session(loner)
 
       simulate_incoming_message(session.pid, %GuildCreateRequest{name: "NoEmp"})
@@ -137,7 +138,7 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
     test "cross-session invite -> accept joins at Newbie; expel records history and allows re-invite" do
       {master_session, guild_id} = create_guild("Roster", "Master")
 
-      member = character_fixture("Recruit", %{})
+      member = insert(:prontera_character, name: "Recruit")
       member_session = start_session(member)
 
       invite_and_accept(master_session, member_session, member, guild_id)
@@ -178,7 +179,7 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
       {master_session, guild_id} = create_guild("Recruiters", "Recruiter")
       master_id = master_session.character.id
 
-      member = character_fixture("Hopeful", %{})
+      member = insert(:prontera_character, name: "Hopeful")
       member_session = start_session(member)
 
       simulate_incoming_message(master_session.pid, %GuildInviteRequest{
@@ -257,11 +258,11 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
     test "granting/revoking can_invite and member->position assignment change effective permissions" do
       {master_session, guild_id} = create_guild("Ranks", "Chief")
 
-      officer = character_fixture("Officer", %{})
+      officer = insert(:prontera_character, name: "Officer")
       officer_session = start_session(officer)
       invite_and_accept(master_session, officer_session, officer, guild_id)
 
-      recruit = character_fixture("Recruit", %{})
+      recruit = insert(:prontera_character, name: "Recruit")
       _recruit_session = start_session(recruit)
 
       # Baseline: a Newbie has no invite flag.
@@ -332,7 +333,7 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
 
       assert_position_edit_ok()
 
-      other_recruit = character_fixture("Recruit2", %{})
+      other_recruit = insert(:prontera_character, name: "Recruit2")
       start_session(other_recruit)
 
       simulate_incoming_message(officer_session.pid, %GuildInviteRequest{
@@ -348,7 +349,7 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
     test "the master leaving disbands the guild and clears every member's guild_id" do
       {master_session, guild_id} = create_guild("Doomed", "Chieftain")
 
-      member = character_fixture("Follower", %{})
+      member = insert(:prontera_character, name: "Follower")
       member_session = start_session(member)
       invite_and_accept(master_session, member_session, member, guild_id)
 
@@ -378,7 +379,7 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
     test "a member joining broadcasts a GuildInfo to a subscribed bystander session" do
       {master_session, guild_id} = create_guild("Broadcasters", "Warden")
 
-      member = character_fixture("Joiner", %{})
+      member = insert(:prontera_character, name: "Joiner")
       member_session = start_session(member)
 
       simulate_incoming_message(master_session.pid, %GuildInviteRequest{
@@ -426,7 +427,7 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
                       _},
                      1_000
 
-      observer = character_fixture("Observer", %{})
+      observer = insert(:prontera_character, name: "Observer")
       observer_session = start_session(observer)
 
       master_char_id = master_session.character.id
@@ -447,7 +448,7 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
   end
 
   defp create_guild(name, master_name) do
-    master = character_fixture(master_name, %{base_level: 50})
+    master = insert(:prontera_character, name: master_name, base_level: 50)
     seed_emperium(master.id, 2)
     session = start_session(master)
 
@@ -513,41 +514,6 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
       })
 
     :ok
-  end
-
-  defp account_fixture(userid) do
-    {:ok, account} =
-      %Account{}
-      |> Account.changeset(%{
-        userid: userid,
-        user_pass: "password",
-        sex: "M",
-        email: "#{userid}@example.com"
-      })
-      |> Repo.insert()
-
-    account
-  end
-
-  defp character_fixture(name, attrs) do
-    account = account_fixture(name)
-
-    {:ok, character} =
-      attrs
-      |> Enum.into(%{
-        char_num: 0,
-        class: 0,
-        base_level: 1,
-        account_id: account.id,
-        name: name,
-        last_map: "prontera",
-        last_x: 150,
-        last_y: 150
-      })
-      |> Character.new()
-      |> Repo.insert()
-
-    character
   end
 
   defp bmp(width, height) do

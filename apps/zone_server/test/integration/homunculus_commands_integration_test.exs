@@ -836,7 +836,6 @@ defmodule Aesir.ZoneServer.Integration.HomunculusCommandsIntegrationTest do
     position = Keyword.get(opts, :position, {150, 150})
     session = start_player_session(character: character, map_name: "prontera", position: position)
     on_exit(fn -> if Process.alive?(session.pid), do: end_player_session(session) end)
-    Process.sleep(20)
     flush_packets()
     session
   end

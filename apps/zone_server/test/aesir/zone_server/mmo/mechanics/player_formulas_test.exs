@@ -28,8 +28,26 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
   setup :set_mimic_from_context
   setup :verify_on_exit!
 
+  @formula_stats [
+    base_stats: %UnitStats.BaseStats{
+      str: 50,
+      agi: 40,
+      vit: 30,
+      int: 49,
+      dex: 35,
+      luk: 21,
+      pow: 4,
+      sta: 6,
+      wis: 9,
+      spl: 3,
+      con: 2,
+      crt: 12
+    },
+    progression: %Stats.PlayerProgression{base_level: 60, job_level: 40, job_id: 1}
+  ]
+
   test "classic scalar leaves use the trans-era formulas" do
-    values = formula_values(stats_fixture())
+    values = formula_values(formula_stats())
 
     # rAthena src/map/status.cpp:2400-2414, 2475-2515, 2700-2738.
     assert {
@@ -52,7 +70,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
   end
 
   test "an unarmed real player uses status ATK once instead of rolling the display aggregate" do
-    stats = Calculator.calculate_combat_stats(stats_fixture())
+    stats = Calculator.calculate_combat_stats(formula_stats())
 
     attacker = %{
       build(:player_combatant)
@@ -67,7 +85,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
 
   test "real equipment projects weapon level without leaving weapon ATK in the flat bucket" do
     stats =
-      stats_fixture()
+      formula_stats()
       |> EquipmentFold.apply_equipment_modifiers([
         %InventoryItem{nameid: 1501, equip: 2, refine: 0}
       ])
@@ -81,7 +99,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
     stub(ModifierCalculator, :get_battle_modifiers, fn _, _ -> %{} end)
 
     stats =
-      %{stats_fixture() | modifiers: %Modifiers{status_effects: %{max_weapon_damage: true}}}
+      %{formula_stats() | modifiers: %Modifiers{status_effects: %{max_weapon_damage: true}}}
       |> EquipmentFold.apply_equipment_modifiers([
         %InventoryItem{nameid: 1201, equip: 2, refine: 0}
       ])
@@ -123,7 +141,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
 
       stats =
         %{
-          stats_fixture()
+          formula_stats()
           | right_hand: hand,
             derived_stats: %UnitStats.DerivedStats{max_hp: 100, max_sp: 10},
             modifiers: %Modifiers{
@@ -171,7 +189,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
 
     stats =
       %{
-        stats_fixture()
+        formula_stats()
         | modifiers: %Modifiers{
             equipment: %{vit: 10, agi: 1, def: 20, def_rate: 25},
             status_effects: %{def: 5}
@@ -242,7 +260,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
 
   test "classic formulas clamp Quagmire-shaped negative effective stats" do
     stats = %{
-      stats_fixture()
+      formula_stats()
       | base_stats: zero_base_stats(),
         modifiers: %Modifiers{
           status_effects: %{str: -50, agi: -40, vit: -30, int: -49, dex: -35, luk: -21}
@@ -336,7 +354,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
   test "classic production HIT and FLEE floor the combined flat modifiers" do
     stub(Mechanics, :player_formulas, fn -> PreRenewal end)
     stub(Passives, :flee_bonus, fn _stats -> -1 end)
-    fixture = stats_fixture()
+    fixture = formula_stats()
 
     stats = %{
       fixture
@@ -357,7 +375,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
     stub(Mechanics, :player_formulas, fn -> PreRenewal end)
     stub(ModifierCalculator, :get_battle_modifiers, fn _, _ -> %{} end)
 
-    fixture = stats_fixture()
+    fixture = formula_stats()
 
     stats = %{
       fixture
@@ -480,7 +498,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
     ]
 
     for {modifiers, {max_hp, max_sp}} <- cases do
-      result = Calculator.calculate_derived_stats(%{derived_fixture(1) | modifiers: modifiers})
+      result = Calculator.calculate_derived_stats(%{derived_stats(1) | modifiers: modifiers})
       assert {result.derived_stats.max_hp, result.derived_stats.max_sp} === {max_hp, max_sp}
     end
   end
@@ -490,14 +508,14 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
     stub(JobManagement, :get_base_aspd, fn :swordman, :dagger -> {:ok, 650} end)
 
     dual = %{
-      stats_fixture()
+      formula_stats()
       | base_stats: %UnitStats.BaseStats{agi: 40, dex: 35},
         right_hand: weapon_hand(:dagger, :right_hand),
         left_hand: weapon_hand(:dagger, :left_hand)
     }
 
     penalized = %{
-      stats_fixture()
+      formula_stats()
       | base_stats: zero_base_stats(),
         right_hand: weapon_hand(:dagger, :right_hand),
         modifiers: %Modifiers{
@@ -516,7 +534,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
     stub(Mechanics, :player_formulas, fn -> PreRenewal end)
 
     stats = %{
-      stats_fixture()
+      formula_stats()
       | modifiers: %Modifiers{
           equipment: %{matk: 7, matk_rate: 10, wmatk_min: 10, wmatk_max: 20},
           status_effects: %{matk: 3}
@@ -536,7 +554,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
 
   test "classic critical transforms exact LUK tenths before deriving the display" do
     stub(Mechanics, :player_formulas, fn -> PreRenewal end)
-    fixture = stats_fixture()
+    fixture = formula_stats()
 
     cases = [
       {nil, %{}, {76, 7}},
@@ -564,7 +582,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
   test "classic critical keeps passive and flat modifiers in their native precision" do
     stub(Mechanics, :player_formulas, fn -> PreRenewal end)
     stub(Passives, :critical_bonus, fn _stats -> 7 end)
-    fixture = stats_fixture()
+    fixture = formula_stats()
 
     stats = %{
       fixture
@@ -583,7 +601,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
 
   test "classic critical consumer uses exact modified effective LUK" do
     stub(Mechanics, :player_formulas, fn -> PreRenewal end)
-    fixture = stats_fixture()
+    fixture = formula_stats()
 
     stats = %{
       fixture
@@ -599,7 +617,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
   test "Renewal critical keeps effective LUK, level and modifier tenths through rate and Katar stages" do
     stub(Mechanics, :player_formulas, fn -> Renewal end)
     stub(Passives, :critical_bonus, fn _stats -> 7 end)
-    fixture = stats_fixture()
+    fixture = formula_stats()
 
     stats = %{
       fixture
@@ -631,41 +649,20 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
           {4014, {125, 12}},
           {99_999, {100, 10}}
         ] do
-      %{derived_stats: derived} = Calculator.calculate_derived_stats(derived_fixture(job_id))
+      %{derived_stats: derived} = Calculator.calculate_derived_stats(derived_stats(job_id))
       assert {derived.max_hp, derived.max_sp} === expected
     end
   end
 
-  defp stats_fixture do
-    build(:player_stats,
-      base_stats: %UnitStats.BaseStats{
-        str: 50,
-        agi: 40,
-        vit: 30,
-        int: 49,
-        dex: 35,
-        luk: 21,
-        pow: 4,
-        sta: 6,
-        wis: 9,
-        spl: 3,
-        con: 2,
-        crt: 12
-      },
-      progression: %Stats.PlayerProgression{base_level: 60, job_level: 40, job_id: 1}
-    )
-  end
+  defp formula_stats, do: build(:player_stats, @formula_stats)
 
-  defp derived_fixture(job_id) do
-    fixture = stats_fixture()
-
-    %{
-      fixture
-      | base_stats: zero_base_stats(),
-        progression: %{fixture.progression | base_level: 1, job_level: 1, job_id: job_id},
+  defp derived_stats(job_id),
+    do:
+      build(:player_stats,
+        base_stats: zero_base_stats(),
+        progression: %Stats.PlayerProgression{base_level: 1, job_level: 1, job_id: job_id},
         modifiers: %Modifiers{passive: %{max_sp_rate: 0}}
-    }
-  end
+      )
 
   defp formula_values(stats) do
     Map.new(

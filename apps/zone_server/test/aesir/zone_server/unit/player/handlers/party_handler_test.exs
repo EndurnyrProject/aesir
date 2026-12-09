@@ -2,10 +2,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
   use Aesir.DataCase, async: false
   use Mimic
 
+  import Aesir.Factory, only: [insert: 2]
+
   import Aesir.TestEtsSetup
 
   alias Aesir.Commons.ClusterTestHelper
-  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.PartyActionResult
   alias Aesir.Net.PartyCreateRequest
@@ -37,47 +38,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     :ok
   end
 
-  defp account_fixture(userid) do
-    {:ok, account} =
-      %Account{}
-      |> Account.changeset(%{
-        userid: userid,
-        user_pass: "password",
-        sex: "M",
-        email: "#{userid}@example.com"
-      })
-      |> Repo.insert()
-
-    account
-  end
-
   @nv_basic_id 1
 
-  # Every fixture is trained to full Basic Skill (level 9) by default, since
-  # this file's cases exercise party mechanics, not the Basic Skill gate
-  # itself (covered separately in the "Basic Skill gate" describe block).
-  defp character_fixture(attrs) do
-    {:ok, character} =
-      attrs
-      |> Enum.into(%{
-        char_num: 0,
-        class: 0,
-        base_level: 1,
-        learned_skills: %{@nv_basic_id => 9}
-      })
-      |> Character.new()
-      |> Repo.insert()
+  defp insert_party_character(name),
+    do: insert(:starting_character, name: name, learned_skills: %{@nv_basic_id => 9})
 
-    character
-  end
-
-  defp character_fixture(name, attrs) do
-    account = account_fixture(name)
-    character_fixture(Map.merge(%{account_id: account.id, name: name}, attrs))
-  end
-
-  defp party_fixture(leader_name) do
-    leader = character_fixture(leader_name, %{})
+  defp start_party(leader_name) do
+    leader = insert_party_character(leader_name)
     {:ok, party_state} = PartyManager.create("Party-#{leader_name}", leader)
     {leader, party_state}
   end
@@ -95,7 +62,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
 
   describe "handle_create_request/2" do
     test "a valid name creates a party and acks success" do
-      leader = character_fixture("Alice", %{})
+      leader = insert_party_character("Alice")
 
       assert {:noreply, _state} =
                PartyHandler.handle_create_request(
@@ -111,7 +78,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     test "a valid name attaches the requester's own session to the new party" do
-      leader = character_fixture("Alice2", %{})
+      leader = insert_party_character("Alice2")
       state = state_for(leader)
 
       stats = %{
@@ -163,8 +130,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     test "a duplicate name acks NAME_TAKEN" do
-      {_leader, _party} = party_fixture("Bobby")
-      other = character_fixture("Carol", %{})
+      {_leader, _party} = start_party("Bobby")
+      other = insert_party_character("Carol")
 
       assert {:noreply, _state} =
                PartyHandler.handle_create_request(
@@ -178,7 +145,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     test "already being in a party acks ALREADY_IN_PARTY" do
-      {leader, _party} = party_fixture("Dave")
+      {leader, _party} = start_party("Dave")
 
       assert {:noreply, _state} =
                PartyHandler.handle_create_request(
@@ -199,7 +166,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
   describe "handle_create_request/2 Basic Skill gate" do
     test "a requester with NV_BASIC below level 7 acks BASIC_SKILL_REQUIRED" do
       low_skill =
-        character_fixture("TooGreen", %{learned_skills: %{@nv_basic_id => 6}})
+        insert(:starting_character, name: "TooGreen", learned_skills: %{@nv_basic_id => 6})
 
       assert {:noreply, _state} =
                PartyHandler.handle_create_request(
@@ -220,7 +187,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
 
     test "a requester with NV_BASIC at level 7 creates a party and acks success" do
       trained =
-        character_fixture("JustEnough", %{learned_skills: %{@nv_basic_id => 7}})
+        insert(:starting_character, name: "JustEnough", learned_skills: %{@nv_basic_id => 7})
 
       assert {:noreply, _state} =
                PartyHandler.handle_create_request(
@@ -236,8 +203,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
 
   describe "handle_invite_request/2" do
     test "a non-leader acks NOT_LEADER and sends no notify" do
-      {_leader, party} = party_fixture("Erin")
-      member = character_fixture("Frank", %{})
+      {_leader, party} = start_party("Erin")
+      member = insert_party_character("Frank")
       {:ok, _joined} = PartyManager.add_member(party.party_id, member)
 
       assert {:noreply, _state} =
@@ -254,7 +221,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     test "a requester with no party acks NOT_LEADER" do
-      loner = character_fixture("Gina", %{})
+      loner = insert_party_character("Gina")
 
       assert {:noreply, _state} =
                PartyHandler.handle_invite_request(
@@ -268,8 +235,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     test "an offline target acks TARGET_OFFLINE" do
-      {leader, _party} = party_fixture("Heidi")
-      target = character_fixture("Ivan", %{})
+      {leader, _party} = start_party("Heidi")
+      target = insert_party_character("Ivan")
 
       assert {:noreply, _state} =
                PartyHandler.handle_invite_request(
@@ -287,8 +254,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     test "a target already in a party acks ALREADY_IN_PARTY" do
-      {leader, _party} = party_fixture("Judy")
-      {target, _other_party} = party_fixture("Karl")
+      {leader, _party} = start_party("Judy")
+      {target, _other_party} = start_party("Karl")
       register_online(target)
 
       assert {:noreply, _state} =
@@ -307,18 +274,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     test "a full party acks PARTY_FULL and sends no notify" do
-      {leader, party} = party_fixture("Liam")
+      {leader, party} = start_party("Liam")
 
       filled =
         Enum.reduce(2..Config.max_party(), party, fn n, acc ->
-          joiner = character_fixture("Liam#{n}", %{})
+          joiner = insert_party_character("Liam#{n}")
           {:ok, joined_state} = PartyManager.add_member(acc.party_id, joiner)
           joined_state
         end)
 
       assert PartyState.full?(filled)
 
-      overflow_target = character_fixture("Overflow", %{})
+      overflow_target = insert_party_character("Overflow")
       register_online(overflow_target)
 
       assert {:noreply, _state} =
@@ -335,8 +302,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     test "a valid invite by target_char_id resolves the target, delivers, and acks success" do
-      {leader, party} = party_fixture("Nora")
-      target = character_fixture("Otto", %{})
+      {leader, party} = start_party("Nora")
+      target = insert_party_character("Otto")
       register_online(target)
 
       expect(PlayerSession, :deliver_party_invite, fn _pid, invite ->
@@ -357,8 +324,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     test "a valid invite resolves the target by name via the UnitRegistry reverse lookup" do
-      {leader, _party} = party_fixture("Petra")
-      target = character_fixture("Quinn", %{})
+      {leader, _party} = start_party("Petra")
+      target = insert_party_character("Quinn")
       register_online(target)
 
       expect(PlayerSession, :deliver_party_invite, fn _pid, _invite -> :ok end)
@@ -375,8 +342,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     test "the notify carries the party snapshot and the inviter" do
-      {leader, party} = party_fixture("Ursa")
-      target = character_fixture("Vito", %{})
+      {leader, party} = start_party("Ursa")
+      target = insert_party_character("Vito")
       register_online(target)
 
       expect(PlayerSession, :deliver_party_invite, fn _pid, invite ->
@@ -407,8 +374,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
 
   describe "handle_invite_response/2" do
     test "accept with a live pending invite calls add_member and acks success" do
-      {_leader, party} = party_fixture("Randy")
-      invitee = character_fixture("Sybil", %{})
+      {_leader, party} = start_party("Randy")
+      invitee = insert_party_character("Sybil")
 
       pending = %{
         pending_party_invite: %{
@@ -440,8 +407,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     test "accept attaches the invitee's own session to the joined party" do
-      {_leader, party} = party_fixture("Randy2")
-      invitee = character_fixture("Sybil2", %{})
+      {_leader, party} = start_party("Randy2")
+      invitee = insert_party_character("Sybil2")
 
       pending = %{
         pending_party_invite: %{
@@ -483,7 +450,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     test "accept with an expired pending invite acks a failure without crashing" do
-      invitee = character_fixture("Trent", %{})
+      invitee = insert_party_character("Trent")
 
       pending = %{
         pending_party_invite: %{
@@ -507,7 +474,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     test "accept with no pending invite acks a failure without crashing" do
-      invitee = character_fixture("Ursula", %{})
+      invitee = insert_party_character("Ursula")
 
       assert {:noreply, _new_state} =
                PartyHandler.handle_invite_response(
@@ -521,8 +488,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     test "decline clears the pending invite and acks success without joining" do
-      {_leader, party} = party_fixture("Victor")
-      invitee = character_fixture("Wendy", %{})
+      {_leader, party} = start_party("Victor")
+      invitee = insert_party_character("Wendy")
 
       pending = %{
         pending_party_invite: %{
@@ -555,8 +522,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
 
   describe "handle_kick_request/2" do
     test "the leader kicks a member and acks success" do
-      {leader, party} = party_fixture("Xena")
-      member = character_fixture("Yusuf", %{})
+      {leader, party} = start_party("Xena")
+      member = insert_party_character("Yusuf")
       {:ok, _joined} = PartyManager.add_member(party.party_id, member)
 
       assert {:noreply, _state} =
@@ -573,8 +540,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     test "a non-leader is rejected with NOT_LEADER" do
-      {_leader, party} = party_fixture("Zane")
-      member = character_fixture("Abel", %{})
+      {_leader, party} = start_party("Zane")
+      member = insert_party_character("Abel")
       {:ok, _joined} = PartyManager.add_member(party.party_id, member)
 
       assert {:noreply, _state} =
@@ -591,8 +558,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
 
   describe "handle_leader_request/2" do
     test "the leader transfers leadership to an online, same-map member" do
-      {leader, party} = party_fixture("Beth")
-      target = character_fixture("Cleo", %{})
+      {leader, party} = start_party("Beth")
+      target = insert_party_character("Cleo")
       {:ok, _joined} = PartyManager.add_member(party.party_id, target)
 
       assert {:noreply, _state} =
@@ -611,7 +578,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
 
   describe "handle_options_request/2" do
     test "the leader enables even-share and item pickup share" do
-      {leader, party} = party_fixture("Dagny")
+      {leader, party} = start_party("Dagny")
 
       assert {:noreply, _state} =
                PartyHandler.handle_options_request(
@@ -631,8 +598,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
 
   describe "handle_leave_request/2" do
     test "a non-leader member leaves and acks success" do
-      {_leader, party} = party_fixture("Elke")
-      member = character_fixture("Felix", %{})
+      {_leader, party} = start_party("Elke")
+      member = insert_party_character("Felix")
       {:ok, _joined} = PartyManager.add_member(party.party_id, member)
 
       assert {:noreply, _state} =
@@ -646,7 +613,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     test "the leader leaving disbands the party" do
-      {leader, party} = party_fixture("Greta")
+      {leader, party} = start_party("Greta")
 
       assert {:noreply, _state} =
                PartyHandler.handle_leave_request(%PartyLeaveRequest{}, state_for(leader))

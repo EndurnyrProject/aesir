@@ -409,7 +409,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.AbsorbDamageTest do
   end
 
   defp setup_player_mock(player_id, sp \\ 80) do
-    player_pid = spawn(fn -> Process.sleep(:infinity) end)
+    player_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
     stub(UnitRegistry, :get_unit_info, fn _unit_type, _unit_id ->
       {:ok,

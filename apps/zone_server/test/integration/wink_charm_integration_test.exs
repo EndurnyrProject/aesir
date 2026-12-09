@@ -353,7 +353,7 @@ defmodule Aesir.ZoneServer.Integration.WinkCharmIntegrationTest do
 
   defp force_tick(mob) do
     send(mob.pid, {:ai, :tick})
-    Process.sleep(30)
+    _ = :sys.get_state(mob.pid)
   end
 
   defp force_ticks(mob, count), do: Enum.each(1..count, fn _ -> force_tick(mob) end)

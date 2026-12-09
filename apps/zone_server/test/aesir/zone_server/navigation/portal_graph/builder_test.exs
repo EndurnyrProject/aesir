@@ -59,9 +59,9 @@ defmodule Aesir.ZoneServer.Navigation.PortalGraph.BuilderTest do
   end
 
   test "walk edges carry the weighted flood cost", %{map_source: map_source} do
-    cache_map(MapData.new("nav_start", 7, 7))
-    middle = cache_map(MapData.new("nav_middle", 7, 7))
-    cache_map(MapData.new("nav_end", 7, 7))
+    cache_map(build(:map_data, name: "nav_start", width: 7, height: 7))
+    middle = cache_map(build(:map_data, name: "nav_middle", width: 7, height: 7))
+    cache_map(build(:map_data, name: "nav_end", width: 7, height: 7))
 
     put_warps([
       warp("enter_middle", "nav_start", {1, 1}, "nav_middle", {0, 0}),
@@ -82,15 +82,14 @@ defmodule Aesir.ZoneServer.Navigation.PortalGraph.BuilderTest do
   end
 
   test "a blocked landing is nudged to its nearest walkable cell", %{map_source: map_source} do
-    cache_map(MapData.new("nav_start", 7, 7))
+    cache_map(build(:map_data, name: "nav_start", width: 7, height: 7))
 
     middle =
-      "nav_middle"
-      |> MapData.new(7, 7)
+      build(:map_data, name: "nav_middle", width: 7, height: 7)
       |> MapData.set_cell(2, 2, GatType.wall())
       |> cache_map()
 
-    cache_map(MapData.new("nav_end", 7, 7))
+    cache_map(build(:map_data, name: "nav_end", width: 7, height: 7))
 
     put_warps([
       warp("blocked_landing", "nav_start", {1, 1}, "nav_middle", {2, 2}),
@@ -110,15 +109,17 @@ defmodule Aesir.ZoneServer.Navigation.PortalGraph.BuilderTest do
     map_source: map_source,
     warp_source: warp_source
   } do
-    cache_map(MapData.new("nav_start", 6, 4))
+    cache_map(build(:map_data, name: "nav_start", width: 6, height: 4))
 
     middle =
-      for x <- 0..4, y <- [0, 2], reduce: MapData.new("nav_middle", 6, 4) do
+      for x <- 0..4,
+          y <- [0, 2],
+          reduce: build(:map_data, name: "nav_middle", width: 6, height: 4) do
         map_data -> MapData.set_cell(map_data, x, y, GatType.wall())
       end
       |> cache_map()
 
-    cache_map(MapData.new("nav_end", 6, 4))
+    cache_map(build(:map_data, name: "nav_end", width: 6, height: 4))
 
     put_warps([
       warp("enter_middle", "nav_start", {1, 1}, "nav_middle", {0, 1}),
@@ -139,7 +140,7 @@ defmodule Aesir.ZoneServer.Navigation.PortalGraph.BuilderTest do
 
   test "portals touching a statically excluded map are absent", %{map_source: map_source} do
     for map_name <- ["nav_allowed", "nav_hidden", "nav_other"] do
-      cache_map(MapData.new(map_name, 5, 5))
+      cache_map(build(:map_data, name: map_name, width: 5, height: 5))
     end
 
     :persistent_term.put(Exclusions, MapSet.new(["nav_hidden"]))
@@ -160,105 +161,105 @@ defmodule Aesir.ZoneServer.Navigation.PortalGraph.BuilderTest do
     assert PortalGraph.fetch("out_of_hidden") == :error
   end
 
-  test "unchanged inputs reuse the ETF graph", %{map_source: map_source} do
-    seed_cache_fixture()
-    put_warps([warp("first", "nav_a", {1, 1}, "nav_b", {1, 1})])
+  describe "graph cache" do
+    setup do
+      for name <- ["nav_a", "nav_b"] do
+        cache_map(build(:map_data, name: name))
+      end
 
-    first = Builder.load(map_cache_path: map_source)
+      :ok
+    end
 
-    put_warps([
-      warp("first", "nav_a", {1, 1}, "nav_b", {1, 1}),
-      warp("second", "nav_b", {2, 2}, "nav_a", {2, 2})
-    ])
+    test "unchanged inputs reuse the ETF graph", %{map_source: map_source} do
+      put_warps([warp("first", "nav_a", {1, 1}, "nav_b", {1, 1})])
 
-    second = Builder.load(map_cache_path: map_source)
+      first = Builder.load(map_cache_path: map_source)
 
-    assert first == second
-    refute Map.has_key?(second.portals, "second")
-  end
+      put_warps([
+        warp("first", "nav_a", {1, 1}, "nav_b", {1, 1}),
+        warp("second", "nav_b", {2, 2}, "nav_a", {2, 2})
+      ])
 
-  test "changing a warp source within the same POSIX second invalidates the cache", %{
-    map_source: map_source,
-    warp_source: warp_source
-  } do
-    seed_cache_fixture()
-    put_warps([warp("first", "nav_a", {1, 1}, "nav_b", {1, 1})])
-    _graph = Builder.load(map_cache_path: map_source)
+      second = Builder.load(map_cache_path: map_source)
 
-    put_warps([
-      warp("first", "nav_a", {1, 1}, "nav_b", {1, 1}),
-      warp("second", "nav_b", {2, 2}, "nav_a", {2, 2})
-    ])
+      assert first == second
+      refute Map.has_key?(second.portals, "second")
+    end
 
-    mtime = File.stat!(warp_source, time: :posix).mtime
-    File.write!(warp_source, "[changed]\n")
-    File.touch!(warp_source, mtime)
+    test "changing a warp source within the same POSIX second invalidates the cache", %{
+      map_source: map_source,
+      warp_source: warp_source
+    } do
+      put_warps([warp("first", "nav_a", {1, 1}, "nav_b", {1, 1})])
+      _graph = Builder.load(map_cache_path: map_source)
 
-    assert File.stat!(warp_source, time: :posix).mtime == mtime
+      put_warps([
+        warp("first", "nav_a", {1, 1}, "nav_b", {1, 1}),
+        warp("second", "nav_b", {2, 2}, "nav_a", {2, 2})
+      ])
 
-    rebuilt = Builder.load(map_cache_path: map_source)
+      mtime = File.stat!(warp_source, time: :posix).mtime
+      File.write!(warp_source, "[changed]\n")
+      File.touch!(warp_source, mtime)
 
-    assert Map.has_key?(rebuilt.portals, "second")
-  end
+      assert File.stat!(warp_source, time: :posix).mtime == mtime
 
-  test "changing maps.mcache contents invalidates the cache", %{map_source: map_source} do
-    seed_cache_fixture()
-    put_warps([warp("first", "nav_a", {1, 1}, "nav_b", {1, 1})])
-    _graph = Builder.load(map_cache_path: map_source)
+      rebuilt = Builder.load(map_cache_path: map_source)
 
-    put_warps([
-      warp("first", "nav_a", {1, 1}, "nav_b", {1, 1}),
-      warp("second", "nav_b", {2, 2}, "nav_a", {2, 2})
-    ])
+      assert Map.has_key?(rebuilt.portals, "second")
+    end
 
-    File.write!(map_source, "changed")
+    test "changing maps.mcache contents invalidates the cache", %{map_source: map_source} do
+      put_warps([warp("first", "nav_a", {1, 1}, "nav_b", {1, 1})])
+      _graph = Builder.load(map_cache_path: map_source)
 
-    rebuilt = Builder.load(map_cache_path: map_source)
+      put_warps([
+        warp("first", "nav_a", {1, 1}, "nav_b", {1, 1}),
+        warp("second", "nav_b", {2, 2}, "nav_a", {2, 2})
+      ])
 
-    assert Map.has_key?(rebuilt.portals, "second")
-  end
+      File.write!(map_source, "changed")
 
-  test "changing a static exclusion source invalidates the cache", %{
-    exclusion_source: exclusion_source,
-    map_source: map_source
-  } do
-    seed_cache_fixture()
-    put_warps([warp("first", "nav_a", {1, 1}, "nav_b", {1, 1})])
-    _graph = Builder.load(map_cache_path: map_source)
+      rebuilt = Builder.load(map_cache_path: map_source)
 
-    put_warps([
-      warp("first", "nav_a", {1, 1}, "nav_b", {1, 1}),
-      warp("second", "nav_b", {2, 2}, "nav_a", {2, 2})
-    ])
+      assert Map.has_key?(rebuilt.portals, "second")
+    end
 
-    File.write!(exclusion_source, "[changed]\n")
+    test "changing a static exclusion source invalidates the cache", %{
+      exclusion_source: exclusion_source,
+      map_source: map_source
+    } do
+      put_warps([warp("first", "nav_a", {1, 1}, "nav_b", {1, 1})])
+      _graph = Builder.load(map_cache_path: map_source)
 
-    rebuilt = Builder.load(map_cache_path: map_source)
+      put_warps([
+        warp("first", "nav_a", {1, 1}, "nav_b", {1, 1}),
+        warp("second", "nav_b", {2, 2}, "nav_a", {2, 2})
+      ])
 
-    assert Map.has_key?(rebuilt.portals, "second")
-  end
+      File.write!(exclusion_source, "[changed]\n")
 
-  test "a corrupt ETF cache is rebuilt", %{map_source: map_source, tmp_dir: root} do
-    seed_cache_fixture()
-    put_warps([warp("first", "nav_a", {1, 1}, "nav_b", {1, 1})])
-    _graph = Builder.load(map_cache_path: map_source)
+      rebuilt = Builder.load(map_cache_path: map_source)
 
-    put_warps([
-      warp("first", "nav_a", {1, 1}, "nav_b", {1, 1}),
-      warp("second", "nav_b", {2, 2}, "nav_a", {2, 2})
-    ])
+      assert Map.has_key?(rebuilt.portals, "second")
+    end
 
-    File.write!(cache_path(root), "not an external term")
+    test "a corrupt ETF cache is rebuilt", %{map_source: map_source, tmp_dir: root} do
+      put_warps([warp("first", "nav_a", {1, 1}, "nav_b", {1, 1})])
+      _graph = Builder.load(map_cache_path: map_source)
 
-    rebuilt = Builder.load(map_cache_path: map_source)
+      put_warps([
+        warp("first", "nav_a", {1, 1}, "nav_b", {1, 1}),
+        warp("second", "nav_b", {2, 2}, "nav_a", {2, 2})
+      ])
 
-    assert Map.has_key?(rebuilt.portals, "second")
-    assert %{graph: ^rebuilt} = cache_path(root) |> File.read!() |> :erlang.binary_to_term()
-  end
+      File.write!(cache_path(root), "not an external term")
 
-  defp seed_cache_fixture do
-    cache_map(MapData.new("nav_a", 5, 5))
-    cache_map(MapData.new("nav_b", 5, 5))
+      rebuilt = Builder.load(map_cache_path: map_source)
+
+      assert Map.has_key?(rebuilt.portals, "second")
+      assert %{graph: ^rebuilt} = cache_path(root) |> File.read!() |> :erlang.binary_to_term()
+    end
   end
 
   defp cache_path(root) do

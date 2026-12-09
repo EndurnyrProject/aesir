@@ -30,7 +30,7 @@ defmodule Aesir.Commons.Cluster.EntryTest do
   end
 
   test "stops (and unregisters) when its anchor dies" do
-    anchor = spawn(fn -> Process.sleep(:infinity) end)
+    anchor = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
     {:ok, pid} = start_entry(key: {:t, 3}, value: %{}, anchor: anchor)
     ref = Process.monitor(pid)
     Process.exit(anchor, :kill)

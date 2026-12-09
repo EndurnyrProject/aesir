@@ -1,8 +1,9 @@
 defmodule Aesir.ZoneServer.Npc.ModeGatingIntegrationTest do
   use ExUnit.Case, async: false
 
+  import Aesir.ZoneServer.Factory
+
   alias Aesir.ZoneServer.EtsTable
-  alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Npc.Registry
   alias Aesir.ZoneServer.Npc.SessionDynamicSupervisor
   alias Aesir.ZoneServer.Npc.Transpiler
@@ -22,11 +23,88 @@ defmodule Aesir.ZoneServer.Npc.ModeGatingIntegrationTest do
   @session_supervisor_key {SessionDynamicSupervisor, :server}
   @session_tables [:npc_session_flags, :npc_display_overrides]
 
-  @tag :tmp_dir
+  @moduletag :tmp_dir
+  setup %{tmp_dir: tmp_dir} do
+    root = Path.join(tmp_dir, "rathena")
+
+    write!(root, "npc/re/scripts_main.conf", """
+    import: npc/zzz_task8_mode_gating/shared.conf
+    import: npc/re/zzz_task8_mode_gating/enabled.conf
+    """)
+
+    write!(root, "npc/pre-re/scripts_main.conf", """
+    import: npc/zzz_task8_mode_gating/shared.conf
+    import: npc/pre-re/zzz_task8_mode_gating/enabled.conf
+    """)
+
+    write!(root, "npc/zzz_task8_mode_gating/shared.conf", """
+    npc: npc/zzz_task8_mode_gating/shared.txt
+    """)
+
+    write!(root, "npc/re/zzz_task8_mode_gating/enabled.conf", """
+    npc: npc/re/zzz_task8_mode_gating/placements.txt
+    npc: npc/re/zzz_task8_mode_gating/renewal_only.txt
+    """)
+
+    write!(root, "npc/pre-re/zzz_task8_mode_gating/enabled.conf", """
+    npc: npc/pre-re/zzz_task8_mode_gating/placements.txt
+    npc: npc/pre-re/zzz_task8_mode_gating/pre_renewal_only.txt
+    """)
+
+    write!(root, "npc/zzz_task8_mode_gating/shared.txt", """
+    -\tscript\t::ZzzTask8ModeGatingSharedBody\t-1,{
+    end;
+
+    OnInit:
+    end;
+
+    #{@shared_label}:
+    end;
+    }
+    #{@map},10,10,4\tduplicate(ZzzTask8ModeGatingSharedBody)\tShared#task8::#{@fanout_name}\t54,1,1
+    """)
+
+    write!(root, "npc/re/zzz_task8_mode_gating/placements.txt", """
+    #{@map},20,20,4\tduplicate(ZzzTask8ModeGatingSharedBody)\tRenewalA#task8::#{@fanout_name}\t54,1,1
+    #{@map},21,21,4\tduplicate(ZzzTask8ModeGatingSharedBody)\tRenewalB#task8::#{@fanout_name}\t54,1,1
+    """)
+
+    write!(root, "npc/pre-re/zzz_task8_mode_gating/placements.txt", """
+    #{@map},30,30,4\tduplicate(ZzzTask8ModeGatingSharedBody)\tPreRenewalA#task8::#{@fanout_name}\t54,1,1
+    #{@map},31,31,4\tduplicate(ZzzTask8ModeGatingSharedBody)\tPreRenewalB#task8::#{@fanout_name}\t54,1,1
+    """)
+
+    write!(root, "npc/re/zzz_task8_mode_gating/renewal_only.txt", """
+    #{@map},40,40,4\tscript\tRenewal Only#task8::ZzzTask8ModeGatingRenewalOnly\t54,1,1,{
+    end;
+
+    OnInit:
+    end;
+
+    #{@renewal_label}:
+    end;
+    }
+    """)
+
+    write!(root, "npc/pre-re/zzz_task8_mode_gating/pre_renewal_only.txt", """
+    #{@map},50,50,4\tscript\tPre-Renewal Only#task8::ZzzTask8ModeGatingPreRenewalOnly\t54,1,1,{
+    end;
+
+    OnInit:
+    end;
+
+    #{@pre_renewal_label}:
+    end;
+    }
+    """)
+
+    %{rathena_root: root}
+  end
+
   test "generated NPCs expose only the shared and active-mode registry composition", %{
-    tmp_dir: tmp_dir
+    tmp_dir: tmp_dir,
+    rathena_root: rathena_root
   } do
-    rathena_root = Path.join(tmp_dir, "rathena")
     out_root = Path.join(tmp_dir, "out")
     previous_registry = :persistent_term.get(Registry, :missing)
     previous_session_supervisor = process_dictionary_entry(@session_supervisor_key)
@@ -57,10 +135,8 @@ defmodule Aesir.ZoneServer.Npc.ModeGatingIntegrationTest do
       unload_modules(@generated_modules)
 
       map_cache = EtsTable.table_for(:map_cache)
-      :ets.insert(map_cache, {@map, MapData.new(@map, 400, 400)})
+      :ets.insert(map_cache, {@map, build(:map_data, name: @map, width: 400, height: 400)})
       on_exit(fn -> :ets.delete(map_cache, @map) end)
-
-      write_fixture!(rathena_root)
 
       result = Transpiler.run(rathena_root, out_root: out_root)
 
@@ -258,79 +334,6 @@ defmodule Aesir.ZoneServer.Npc.ModeGatingIntegrationTest do
 
   defp restore_registry(:missing), do: :persistent_term.erase(Registry)
   defp restore_registry(registry), do: :persistent_term.put(Registry, registry)
-
-  defp write_fixture!(root) do
-    write!(root, "npc/re/scripts_main.conf", """
-    import: npc/zzz_task8_mode_gating/shared.conf
-    import: npc/re/zzz_task8_mode_gating/enabled.conf
-    """)
-
-    write!(root, "npc/pre-re/scripts_main.conf", """
-    import: npc/zzz_task8_mode_gating/shared.conf
-    import: npc/pre-re/zzz_task8_mode_gating/enabled.conf
-    """)
-
-    write!(root, "npc/zzz_task8_mode_gating/shared.conf", """
-    npc: npc/zzz_task8_mode_gating/shared.txt
-    """)
-
-    write!(root, "npc/re/zzz_task8_mode_gating/enabled.conf", """
-    npc: npc/re/zzz_task8_mode_gating/placements.txt
-    npc: npc/re/zzz_task8_mode_gating/renewal_only.txt
-    """)
-
-    write!(root, "npc/pre-re/zzz_task8_mode_gating/enabled.conf", """
-    npc: npc/pre-re/zzz_task8_mode_gating/placements.txt
-    npc: npc/pre-re/zzz_task8_mode_gating/pre_renewal_only.txt
-    """)
-
-    write!(root, "npc/zzz_task8_mode_gating/shared.txt", """
-    -\tscript\t::ZzzTask8ModeGatingSharedBody\t-1,{
-    end;
-
-    OnInit:
-    end;
-
-    #{@shared_label}:
-    end;
-    }
-    #{@map},10,10,4\tduplicate(ZzzTask8ModeGatingSharedBody)\tShared#task8::#{@fanout_name}\t54,1,1
-    """)
-
-    write!(root, "npc/re/zzz_task8_mode_gating/placements.txt", """
-    #{@map},20,20,4\tduplicate(ZzzTask8ModeGatingSharedBody)\tRenewalA#task8::#{@fanout_name}\t54,1,1
-    #{@map},21,21,4\tduplicate(ZzzTask8ModeGatingSharedBody)\tRenewalB#task8::#{@fanout_name}\t54,1,1
-    """)
-
-    write!(root, "npc/pre-re/zzz_task8_mode_gating/placements.txt", """
-    #{@map},30,30,4\tduplicate(ZzzTask8ModeGatingSharedBody)\tPreRenewalA#task8::#{@fanout_name}\t54,1,1
-    #{@map},31,31,4\tduplicate(ZzzTask8ModeGatingSharedBody)\tPreRenewalB#task8::#{@fanout_name}\t54,1,1
-    """)
-
-    write!(root, "npc/re/zzz_task8_mode_gating/renewal_only.txt", """
-    #{@map},40,40,4\tscript\tRenewal Only#task8::ZzzTask8ModeGatingRenewalOnly\t54,1,1,{
-    end;
-
-    OnInit:
-    end;
-
-    #{@renewal_label}:
-    end;
-    }
-    """)
-
-    write!(root, "npc/pre-re/zzz_task8_mode_gating/pre_renewal_only.txt", """
-    #{@map},50,50,4\tscript\tPre-Renewal Only#task8::ZzzTask8ModeGatingPreRenewalOnly\t54,1,1,{
-    end;
-
-    OnInit:
-    end;
-
-    #{@pre_renewal_label}:
-    end;
-    }
-    """)
-  end
 
   defp write!(root, relative, contents) do
     path = Path.join(root, relative)

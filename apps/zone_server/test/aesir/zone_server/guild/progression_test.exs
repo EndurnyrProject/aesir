@@ -17,7 +17,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     :ok
   end
 
-  defp guild_fixture(master_name) do
+  defp start_guild(master_name) do
     master = insert(:character, name: master_name)
     {:ok, state} = Manager.create("Guild-#{master_name}", master)
     {master, state}
@@ -25,7 +25,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
 
   describe "contribute_exp/3" do
     test "accumulates exp below the first threshold without leveling" do
-      {_master, state} = guild_fixture("ExpAccum")
+      {_master, state} = start_guild("ExpAccum")
       contribution = first_threshold() - 1
 
       assert :ok = Manager.contribute_exp(state.guild_id, state.master_char_id, contribution)
@@ -37,7 +37,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     end
 
     test "crossing a threshold levels up, grants a point, persists, and broadcasts" do
-      {_master, state} = guild_fixture("ExpLevel")
+      {_master, state} = start_guild("ExpLevel")
       Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{state.guild_id}")
 
       assert :ok =
@@ -57,7 +57,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     end
 
     test "a multi-level jump grants one point per level" do
-      {_master, state} = guild_fixture("ExpJump")
+      {_master, state} = start_guild("ExpJump")
 
       assert :ok =
                Manager.contribute_exp(
@@ -73,7 +73,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     end
 
     test "scales contributions by the guild_exp_rate config" do
-      {_master, state} = guild_fixture("ExpRate")
+      {_master, state} = start_guild("ExpRate")
       Application.put_env(:zone_server, :guild_exp_rate, 200)
       on_exit(fn -> Application.delete_env(:zone_server, :guild_exp_rate) end)
 
@@ -90,7 +90,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     end
 
     test "clamps at the level cap without further level-ups" do
-      {_master, state} = guild_fixture("ExpCap")
+      {_master, state} = start_guild("ExpCap")
 
       {1, nil} =
         from(g in GuildModel, where: g.id == ^state.guild_id)
@@ -112,7 +112,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     end
 
     test "progression survives an entry restart" do
-      {_master, state} = guild_fixture("ExpRestart")
+      {_master, state} = start_guild("ExpRestart")
 
       assert :ok =
                Manager.contribute_exp(state.guild_id, state.master_char_id, first_threshold() + 5)
@@ -125,7 +125,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     end
 
     test "credits the paying member the amount before the guild exp rate" do
-      {master, state} = guild_fixture("ExpMember")
+      {master, state} = start_guild("ExpMember")
       Application.put_env(:zone_server, :guild_exp_rate, 200)
       on_exit(fn -> Application.delete_env(:zone_server, :guild_exp_rate) end)
 
@@ -139,7 +139,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     end
 
     test "a member's contribution survives an entry restart" do
-      {master, state} = guild_fixture("ExpMemberRestart")
+      {master, state} = start_guild("ExpMemberRestart")
       assert :ok = Manager.contribute_exp(state.guild_id, master.id, 300)
 
       ClusterTestHelper.clear_all()
@@ -148,7 +148,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     end
 
     test "a member's contribution is capped at MAX_GUILD_EXP, and so is what the guild gains" do
-      {master, state} = guild_fixture("ExpMemberCap")
+      {master, state} = start_guild("ExpMemberCap")
 
       {1, nil} =
         from(c in Character, where: c.id == ^master.id)
@@ -165,7 +165,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     end
 
     test "a contribution from a character that is not a member is dropped" do
-      {_master, state} = guild_fixture("ExpStranger")
+      {_master, state} = start_guild("ExpStranger")
       stranger = insert(:character, name: "ExpStrangerChar")
 
       assert :ok = Manager.contribute_exp(state.guild_id, stranger.id, 1_000)
@@ -175,7 +175,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     end
 
     test "a level-up is written to the activity log with the level reached" do
-      {master, state} = guild_fixture("ExpLogged")
+      {master, state} = start_guild("ExpLogged")
 
       assert :ok =
                Manager.contribute_exp(
@@ -191,7 +191,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
 
   describe "View.guild_info/1 progression fields" do
     test "carries level, exp, next_exp, points, and learned skills" do
-      {_master, state} = guild_fixture("ViewProg")
+      {_master, state} = start_guild("ViewProg")
       :ok = Manager.contribute_exp(state.guild_id, state.master_char_id, first_threshold() + 5)
       {:ok, after_state} = Manager.get(state.guild_id)
 
@@ -207,7 +207,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     end
 
     test "next_exp is 0 at the level cap" do
-      {_master, state} = guild_fixture("ViewCap")
+      {_master, state} = start_guild("ViewCap")
       {:ok, guild_state} = Manager.get(state.guild_id)
 
       info = View.guild_info(%{guild_state | level: 50})
@@ -235,7 +235,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
 
   describe "allocate_skill_point/3" do
     test "spends a point, learns the skill, persists, and broadcasts" do
-      {master, state} = guild_fixture("AllocOk")
+      {master, state} = start_guild("AllocOk")
       :ok = grant_points(state.guild_id, 2)
       Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{state.guild_id}")
 
@@ -254,7 +254,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     end
 
     test "rejects a non-master caller without mutating" do
-      {_master, state} = guild_fixture("AllocNotMaster")
+      {_master, state} = start_guild("AllocNotMaster")
       :ok = grant_points(state.guild_id, 2)
 
       assert {:error, :not_master} =
@@ -266,14 +266,14 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     end
 
     test "rejects with no points available" do
-      {master, state} = guild_fixture("AllocNoPoints")
+      {master, state} = start_guild("AllocNoPoints")
 
       assert {:error, :no_skill_points} =
                Manager.allocate_skill_point(state.guild_id, master.id, 10_000)
     end
 
     test "rejects unmet prerequisites" do
-      {master, state} = guild_fixture("AllocPrereq")
+      {master, state} = start_guild("AllocPrereq")
       :ok = grant_points(state.guild_id, 1)
 
       # GD_KAFRACONTRACT requires GD_APPROVAL 1
@@ -282,7 +282,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     end
 
     test "rejects exceeding max level, including GLORYGUILD at 0" do
-      {master, state} = guild_fixture("AllocMax")
+      {master, state} = start_guild("AllocMax")
       :ok = grant_points(state.guild_id, 3)
 
       {:ok, _} = Manager.allocate_skill_point(state.guild_id, master.id, 10_000)
@@ -295,7 +295,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     end
 
     test "rejects ids outside the tree and unknown guilds" do
-      {master, state} = guild_fixture("AllocUnknown")
+      {master, state} = start_guild("AllocUnknown")
       :ok = grant_points(state.guild_id, 1)
 
       assert {:error, :unknown_skill} =
@@ -307,7 +307,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
 
   describe "edit_position tax clamp" do
     test "clamps tax to guild_exp_limit and stores in-range values" do
-      {master, state} = guild_fixture("TaxClamp")
+      {master, state} = start_guild("TaxClamp")
 
       {:ok, clamped} =
         Manager.edit_position(state.guild_id, master.id, %{
@@ -333,7 +333,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     end
 
     test "an edit without tax preserves the existing tax" do
-      {master, state} = guild_fixture("TaxPreserve")
+      {master, state} = start_guild("TaxPreserve")
 
       {:ok, _} =
         Manager.edit_position(state.guild_id, master.id, %{

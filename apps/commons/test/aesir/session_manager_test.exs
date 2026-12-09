@@ -1,6 +1,8 @@
 defmodule Aesir.Commons.SessionManagerTest do
   use ExUnit.Case, async: false
 
+  import Aesir.TestWait
+
   alias Aesir.Commons.ClusterTestHelper
   alias Aesir.Commons.SessionManager
 
@@ -94,7 +96,10 @@ defmodule Aesir.Commons.SessionManagerTest do
       spawn(fn ->
         SessionManager.set_user_online(6, :zone_server, 60, "prontera")
         send(parent, :online)
-        Process.sleep(:infinity)
+
+        receive do
+          :disconnect -> :ok
+        end
       end)
 
     assert_receive :online, 1_000
@@ -102,7 +107,7 @@ defmodule Aesir.Commons.SessionManagerTest do
 
     Process.exit(owner, :kill)
 
-    assert until_true(fn -> SessionManager.get_online_user(6) == {:error, :not_found} end)
+    assert eventually(fn -> SessionManager.get_online_user(6) == {:error, :not_found} end, 500)
   end
 
   test "set_user_online takes over presence ownership from a prior owner" do
@@ -113,7 +118,10 @@ defmodule Aesir.Commons.SessionManagerTest do
       spawn(fn ->
         SessionManager.set_user_online(7, :char_server)
         send(parent, :prior_online)
-        Process.sleep(:infinity)
+
+        receive do
+          :disconnect -> :ok
+        end
       end)
 
     assert_receive :prior_online, 1_000
@@ -125,21 +133,7 @@ defmodule Aesir.Commons.SessionManagerTest do
 
     # killing the PRIOR owner must NOT remove presence (it is now owned by us)
     Process.exit(prior, :kill)
-    Process.sleep(200)
+    refute_eventually(fn -> SessionManager.get_online_user(7) == {:error, :not_found} end, 200)
     assert {:ok, %{server_type: :zone_server}} = SessionManager.get_online_user(7)
-  end
-
-  defp until_true(fun, retries \\ 20) do
-    cond do
-      fun.() ->
-        true
-
-      retries > 0 ->
-        Process.sleep(25)
-        until_true(fun, retries - 1)
-
-      true ->
-        false
-    end
   end
 end

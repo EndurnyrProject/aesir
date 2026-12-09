@@ -119,7 +119,15 @@ defmodule Aesir.Commons.Cluster.DistributedTest do
            )
 
     true = :rpc.call(n2, Node, :disconnect, [n1])
-    Process.sleep(500)
+
+    assert eventually(
+             fn ->
+               peers = :rpc.call(n2, Node, :list, [])
+               is_list(peers) and n1 not in peers
+             end,
+             @cluster_wait
+           )
+
     true = :rpc.call(n2, Node, :connect, [n1])
 
     assert eventually(

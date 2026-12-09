@@ -17,7 +17,7 @@ defmodule Aesir.ZoneServer.Gm.Commands.ZenyTest do
   end
 
   test "grants zeny to a named online character" do
-    target = spawn(fn -> Process.sleep(:infinity) end)
+    target = start_supervised!({Task, fn -> receive do: (:stop -> :ok) end})
 
     UnitRegistry.register_player(
       %PlayerState{character_id: 2000, account_id: 1, character_name: "Target Char"},

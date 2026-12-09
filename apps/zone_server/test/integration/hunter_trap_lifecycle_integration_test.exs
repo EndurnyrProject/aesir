@@ -24,7 +24,6 @@ defmodule Aesir.ZoneServer.Integration.HunterTrapLifecycleIntegrationTest do
   alias Aesir.Net.GroundSkillCast
   alias Aesir.Net.MoveRequest
   alias Aesir.Repo
-  alias Aesir.ZoneServer.Map.MapManager
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItem
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
@@ -196,9 +195,7 @@ defmodule Aesir.ZoneServer.Integration.HunterTrapLifecycleIntegrationTest do
              state: %{trap: %TrapState{return_item_on_expiry?: true}}
            } = find_group(:ht_skidtrap)
 
-    # The return item is dropped through the map's coordinator, which boots
-    # lazily after the application starts.
-    assert eventually(fn -> match?({:ok, _pid}, MapManager.get_coordinator(@map)) end)
+    {:ok, _coordinator} = start_per_test_map(@map)
 
     assert :ok = Manager.tick(manager, expires_at)
 
@@ -219,7 +216,7 @@ defmodule Aesir.ZoneServer.Integration.HunterTrapLifecycleIntegrationTest do
     blast = paid_trap_group(20_005, :ht_blastmine, @blastmine, caster, {161, 160})
     claymore = paid_trap_group(20_006, :ht_claymoretrap, @claymoretrap, caster, {163, 160})
 
-    assert eventually(fn -> match?({:ok, _pid}, MapManager.get_coordinator(@map)) end)
+    {:ok, _coordinator} = start_per_test_map(@map)
     assert :ok = Manager.register(blast)
     assert :ok = Manager.register(claymore)
     assert :ok = Manager.tick(manager, blast.expires_at)

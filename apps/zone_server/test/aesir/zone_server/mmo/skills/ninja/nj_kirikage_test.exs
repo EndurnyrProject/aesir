@@ -193,7 +193,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKirikageTest do
       :ok = SpatialIndex.add_unit(:mob, id, 10, 15, "kirikage")
       :ok = StatusStorage.apply_status(:mob, id, :sc_hiding, duration: 60_000)
       target = build(:player_state, character_id: @target_id, map_name: "kirikage", x: 15, y: 15)
-      observer = start_supervised!({Task, fn -> Process.sleep(:infinity) end})
+      observer = start_supervised!({Agent, fn -> nil end})
       :ok = UnitRegistry.register_unit(:player, @target_id, PlayerState, target, observer)
       :ok = SpatialIndex.add_unit(:player, @target_id, 15, 15, "kirikage")
 

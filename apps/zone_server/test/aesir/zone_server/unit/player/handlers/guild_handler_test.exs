@@ -1,13 +1,14 @@
 defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
   use Aesir.DataCase, async: false
 
+  import Aesir.Factory, only: [insert: 2]
+
   import Ecto.Query
   use Mimic
 
   import Aesir.TestEtsSetup
 
   alias Aesir.Commons.ClusterTestHelper
-  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Guild, as: GuildModel
   alias Aesir.Commons.Models.GuildExpulsion
@@ -58,50 +59,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     :ok
   end
 
-  defp account_fixture(userid) do
-    {:ok, account} =
-      %Account{}
-      |> Account.changeset(%{
-        userid: userid,
-        user_pass: "password",
-        sex: "M",
-        email: "#{userid}@example.com"
-      })
-      |> Repo.insert()
-
-    account
-  end
-
-  defp character_fixture(attrs) do
-    {:ok, character} =
-      attrs
-      |> Enum.into(%{char_num: 0, class: 0, base_level: 1})
-      |> Character.new()
-      |> Repo.insert()
-
-    character
-  end
-
-  defp character_fixture(name, attrs) do
-    account = account_fixture(name)
-    character_fixture(Map.merge(%{account_id: account.id, name: name}, attrs))
-  end
-
-  defp guild_fixture(master_name) do
-    master = character_fixture(master_name, %{})
+  defp start_guild(master_name) do
+    master = insert(:starting_character, name: master_name)
     {:ok, guild_state} = GuildManager.create("Guild-#{master_name}", master)
     {Repo.get(Character, master.id), guild_state}
   end
 
   defp add_member(guild_id, name) do
-    member = character_fixture(name, %{})
+    member = insert(:starting_character, name: name)
     {:ok, _state} = GuildManager.add_member(guild_id, member)
     Repo.get(Character, member.id)
   end
 
   # A guild whose Newbie position grants `can_relations`, and a member holding it.
-  defp diplomat_fixture(master_name, member_name) do
-    {master, guild} = guild_fixture(master_name)
+  defp grant_diplomat_position(master_name, member_name) do
+    {master, guild} = start_guild(master_name)
     diplomat = add_member(guild.guild_id, member_name)
 
     {:ok, _state} =
@@ -143,7 +115,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_create_request/2" do
     test "a valid name consumes one Emperium, creates the guild, and sends GuildInfo" do
-      master = character_fixture("Alice", %{})
+      master = insert(:starting_character, name: "Alice")
       state = with_emperium(state_for(master))
 
       expect(InventoryOps, :remove, fn char_id, inventory, 0, 1 ->
@@ -175,8 +147,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a duplicate name acks NAME_TAKEN and leaves the Emperium untouched" do
-      {_master, _guild} = guild_fixture("Bobby")
-      other = character_fixture("Carol", %{})
+      {_master, _guild} = start_guild("Bobby")
+      other = insert(:starting_character, name: "Carol")
       state = with_emperium(state_for(other))
 
       reject(&InventoryOps.remove/4)
@@ -197,7 +169,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "already being in a guild acks ALREADY_IN_GUILD and leaves the Emperium untouched" do
-      {master, _guild} = guild_fixture("Dave")
+      {master, _guild} = start_guild("Dave")
       state = with_emperium(state_for(master))
 
       reject(&InventoryOps.remove/4)
@@ -217,7 +189,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a missing Emperium acks NO_EMPERIUM without creating the guild" do
-      loner = character_fixture("Ellie", %{})
+      loner = insert(:starting_character, name: "Ellie")
       state = state_for(loner)
 
       reject(&InventoryOps.remove/4)
@@ -262,9 +234,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     @tag game_mode: :pre_renewal
     test "pre-renewal blocks it when the guild is created and when the master logs in" do
       before = System.monotonic_time(:millisecond)
-      assert blocked?(create_guild(character_fixture("Blocker", %{})), before)
+      assert blocked?(create_guild(insert(:starting_character, name: "Blocker")), before)
 
-      {master, guild} = guild_fixture("Relogger")
+      {master, guild} = start_guild("Relogger")
       member = add_member(guild.guild_id, "Follower")
 
       assert blocked?(SocialHandler.subscribe_guild(state_for(master)).game_state, before)
@@ -273,17 +245,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
     @tag game_mode: :renewal
     test "renewal blocks nothing" do
-      assert create_guild(character_fixture("NoBlocker", %{})).skill_cooldowns == %{}
+      assert create_guild(insert(:starting_character, name: "NoBlocker")).skill_cooldowns == %{}
 
-      {master, _guild} = guild_fixture("NoRelogger")
+      {master, _guild} = start_guild("NoRelogger")
       assert SocialHandler.subscribe_guild(state_for(master)).game_state.skill_cooldowns == %{}
     end
   end
 
   describe "handle_invite_request/2" do
     test "the master invites an online target, delivers, and acks success" do
-      {master, guild} = guild_fixture("Fiona")
-      target = character_fixture("Gill", %{})
+      {master, guild} = start_guild("Fiona")
+      target = insert(:starting_character, name: "Gill")
       register_online(target)
 
       expect(PlayerSession, :deliver_guild_invite, fn _pid, invite ->
@@ -308,9 +280,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a member without the INVITE flag acks NO_PERMISSION and delivers nothing" do
-      {_master, guild} = guild_fixture("Hana")
+      {_master, guild} = start_guild("Hana")
       newbie = add_member(guild.guild_id, "Ivos")
-      target = character_fixture("Josy", %{})
+      target = insert(:starting_character, name: "Josy")
       register_online(target)
 
       reject(&PlayerSession.deliver_guild_invite/2)
@@ -331,8 +303,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "an offline target acks TARGET_OFFLINE" do
-      {master, _guild} = guild_fixture("Kira")
-      target = character_fixture("Lios", %{})
+      {master, _guild} = start_guild("Kira")
+      target = insert(:starting_character, name: "Lios")
 
       assert {:noreply, _state} =
                GuildHandler.handle_invite_request(
@@ -350,8 +322,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a target already in a guild acks ALREADY_IN_GUILD" do
-      {master, _guild} = guild_fixture("Mira")
-      {other_master, _other} = guild_fixture("Nero")
+      {master, _guild} = start_guild("Mira")
+      {other_master, _other} = start_guild("Nero")
       register_online(other_master)
 
       assert {:noreply, _state} =
@@ -372,7 +344,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_invite_delivery/2" do
     test "stores the pending invite, sends GuildInviteNotify, and rejects a duplicate" do
-      invitee = character_fixture("Otto", %{})
+      invitee = insert(:starting_character, name: "Otto")
       invite = %{guild_id: 42, guild_name: "Vanguard", inviter_char_id: 1, inviter_name: "Alice"}
 
       assert {:reply, :ok, state} =
@@ -389,8 +361,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "the notify carries the inviting guild's snapshot and the inviter's id" do
-      {master, guild} = guild_fixture("Olwen")
-      invitee = character_fixture("Orrin", %{})
+      {master, guild} = start_guild("Olwen")
+      invitee = insert(:starting_character, name: "Orrin")
       guild_id = guild.guild_id
       master_id = master.id
 
@@ -423,8 +395,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_invite_response/2" do
     test "accept joins the target at the Newbie position and sends GuildInfo" do
-      {_master, guild} = guild_fixture("Petra")
-      invitee = character_fixture("Quinn", %{})
+      {_master, guild} = start_guild("Petra")
+      invitee = insert(:starting_character, name: "Quinn")
 
       pending = %{
         pending_guild_invite: %{
@@ -463,8 +435,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "accept logs the join with the inviter as actor" do
-      {master, guild} = guild_fixture("Perrin")
-      invitee = character_fixture("Quenby", %{})
+      {master, guild} = start_guild("Perrin")
+      invitee = insert(:starting_character, name: "Quenby")
 
       pending = %{
         pending_guild_invite: %{
@@ -486,8 +458,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "decline clears the pending invite and acks success without joining" do
-      {_master, guild} = guild_fixture("Rhea")
-      invitee = character_fixture("Sven", %{})
+      {_master, guild} = start_guild("Rhea")
+      invitee = insert(:starting_character, name: "Sven")
 
       pending = %{
         pending_guild_invite: %{
@@ -514,7 +486,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "an expired pending invite acks a failure without crashing" do
-      invitee = character_fixture("Tara", %{})
+      invitee = insert(:starting_character, name: "Tara")
 
       pending = %{
         pending_guild_invite: %{
@@ -540,9 +512,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_alliance_request/2" do
     test "a non-master requester acks NO_PERMISSION and delivers nothing" do
-      {_master, guild} = guild_fixture("Aria")
+      {_master, guild} = start_guild("Aria")
       newbie = add_member(guild.guild_id, "Milo")
-      target = character_fixture("Nash", %{})
+      target = insert(:starting_character, name: "Nash")
 
       reject(&PlayerSession.deliver_alliance_request/2)
 
@@ -562,8 +534,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a target who is not their guild's master acks NO_PERMISSION" do
-      {master, _guild} = guild_fixture("Bram")
-      {_target_master, target_guild} = guild_fixture("Cleo")
+      {master, _guild} = start_guild("Bram")
+      {_target_master, target_guild} = start_guild("Cleo")
       target_newbie = add_member(target_guild.guild_id, "Dorn")
       register_online(target_newbie)
 
@@ -583,7 +555,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a target in the requester's own guild acks SAME_GUILD" do
-      {master, guild} = guild_fixture("Egon")
+      {master, guild} = start_guild("Egon")
       member = add_member(guild.guild_id, "Fira")
       register_online(member)
 
@@ -603,8 +575,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a guildless target acks NOT_MEMBER" do
-      {master, _guild} = guild_fixture("Gwen")
-      target = character_fixture("Hollis", %{})
+      {master, _guild} = start_guild("Gwen")
+      target = insert(:starting_character, name: "Hollis")
 
       assert {:noreply, _state} =
                GuildHandler.handle_alliance_request(
@@ -622,8 +594,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a valid request against an online target master delivers and acks success" do
-      {master, guild} = guild_fixture("Lena")
-      {target_master, _target_guild} = guild_fixture("Milo")
+      {master, guild} = start_guild("Lena")
+      {target_master, _target_guild} = start_guild("Milo")
       register_online(target_master)
 
       expect(PlayerSession, :deliver_alliance_request, fn _pid, request ->
@@ -650,8 +622,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a target with a request already pending acks REQUEST_PENDING" do
-      {master, guild} = guild_fixture("Jora")
-      {target_master, _target_guild} = guild_fixture("Kellan")
+      {master, guild} = start_guild("Jora")
+      {target_master, _target_guild} = start_guild("Kellan")
       register_online(target_master)
 
       expect(PlayerSession, :deliver_alliance_request, fn _pid, request ->
@@ -677,7 +649,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_alliance_delivery/2" do
     test "stores the pending request, sends GuildAllianceRequestNotify, and rejects a duplicate" do
-      target_master = character_fixture("Ivor", %{})
+      target_master = insert(:starting_character, name: "Ivor")
 
       request = %{
         from_guild_id: 42,
@@ -706,7 +678,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_alliance_response/2" do
     test "no pending request for guild_id acks NOT_MEMBER" do
-      {master, _guild} = guild_fixture("Nadia")
+      {master, _guild} = start_guild("Nadia")
 
       assert {:noreply, _state} =
                GuildHandler.handle_alliance_response(
@@ -724,7 +696,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "accept calls Relations.ally/2 with (responder_guild_id, from_guild_id) and clears the pending request" do
-      {responder, responder_guild} = guild_fixture("Otis")
+      {responder, responder_guild} = start_guild("Otis")
 
       pending = %{
         pending_alliance_request: %{
@@ -761,8 +733,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "decline notifies the requester with ALLIANCE_DECLINED and clears the pending request" do
-      {responder, _guild} = guild_fixture("Petra")
-      requester = character_fixture("Quill", %{})
+      {responder, _guild} = start_guild("Petra")
+      requester = insert(:starting_character, name: "Quill")
 
       pending = %{
         pending_alliance_request: %{
@@ -805,7 +777,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "an already-expired pending request acks NOT_MEMBER and clears the pending request" do
-      {responder, _guild} = guild_fixture("Renata")
+      {responder, _guild} = start_guild("Renata")
 
       pending = %{
         pending_alliance_request: %{
@@ -838,8 +810,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_alliance_break_request/2" do
     test "the master breaks an existing alliance" do
-      {master_a, guild_a} = guild_fixture("Rurik")
-      {master_b, guild_b} = guild_fixture("Silas")
+      {master_a, guild_a} = start_guild("Rurik")
+      {master_b, guild_b} = start_guild("Silas")
       register_online(master_b)
       assert :ok = Relations.ally(guild_a.guild_id, guild_b.guild_id)
 
@@ -859,8 +831,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "an active siege refuses the break with SIEGE_ACTIVE" do
-      {master_a, _guild_a} = guild_fixture("Tamsin")
-      {_master_b, guild_b} = guild_fixture("Ulric")
+      {master_a, _guild_a} = start_guild("Tamsin")
+      {_master_b, guild_b} = start_guild("Ulric")
 
       stub(WoeServer, :active?, fn -> true end)
 
@@ -882,8 +854,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_antagonist_request/2" do
     test "the master declares an antagonist against an online target's guild" do
-      {master, _guild} = guild_fixture("Vesna")
-      {target_master, _target_guild} = guild_fixture("Wren")
+      {master, _guild} = start_guild("Vesna")
+      {target_master, _target_guild} = start_guild("Wren")
       register_online(target_master)
 
       assert {:noreply, _state} =
@@ -902,15 +874,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "the antagonist limit refuses a fourth declaration" do
-      {master, guild} = guild_fixture("Xerxes")
+      {master, guild} = start_guild("Xerxes")
 
       Enum.each(1..3, fn n ->
-        {other_master, _other_guild} = guild_fixture("Yara#{n}")
+        {other_master, _other_guild} = start_guild("Yara#{n}")
         register_online(other_master)
         assert :ok = Relations.declare_antagonist(guild.guild_id, other_master.guild_id)
       end)
 
-      {fourth_master, _fourth_guild} = guild_fixture("Zelah")
+      {fourth_master, _fourth_guild} = start_guild("Zelah")
       register_online(fourth_master)
 
       assert {:noreply, _state} =
@@ -931,8 +903,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_antagonist_remove_request/2" do
     test "the master removes an existing antagonist declaration" do
-      {master, guild} = guild_fixture("Aldric")
-      {other_master, other_guild} = guild_fixture("Bellamy")
+      {master, guild} = start_guild("Aldric")
+      {other_master, other_guild} = start_guild("Bellamy")
       register_online(other_master)
       assert :ok = Relations.declare_antagonist(guild.guild_id, other_guild.guild_id)
 
@@ -952,8 +924,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a missing antagonist relation refuses with NOT_RELATED" do
-      {master, _guild} = guild_fixture("Cadmus")
-      {_other_master, other_guild} = guild_fixture("Delia")
+      {master, _guild} = start_guild("Cadmus")
+      {_other_master, other_guild} = start_guild("Delia")
 
       assert {:noreply, _state} =
                GuildHandler.handle_antagonist_remove_request(
@@ -973,8 +945,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "a member whose position grants can_relations" do
     test "requests an alliance, which is delivered to the target guild's master" do
-      {diplomat, guild} = diplomat_fixture("Eamon", "Edda")
-      {target_master, _target_guild} = guild_fixture("Faris")
+      {diplomat, guild} = grant_diplomat_position("Eamon", "Edda")
+      {target_master, _target_guild} = start_guild("Faris")
       register_online(target_master)
       target_pid = self()
 
@@ -996,8 +968,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "breaks an alliance and declares and removes an antagonist" do
-      {diplomat, guild} = diplomat_fixture("Garrick", "Gytha")
-      {other_master, other_guild} = guild_fixture("Hakon")
+      {diplomat, guild} = grant_diplomat_position("Garrick", "Gytha")
+      {other_master, other_guild} = start_guild("Hakon")
       register_online(other_master)
       assert :ok = Relations.ally(guild.guild_id, other_guild.guild_id)
       state = state_for(diplomat)
@@ -1034,7 +1006,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "still cannot answer an alliance request, which only the master does" do
-      {diplomat, _guild} = diplomat_fixture("Ivar", "Idunn")
+      {diplomat, _guild} = grant_diplomat_position("Ivar", "Idunn")
 
       pending = %{
         pending_alliance_request: %{
@@ -1065,7 +1037,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "alliance_request_expired/1" do
     test "an expired pending request notifies the requester and clears itself" do
-      requester = character_fixture("Finn", %{})
+      requester = insert(:starting_character, name: "Finn")
 
       pending = %{
         pending_alliance_request: %{
@@ -1076,7 +1048,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
         }
       }
 
-      responder = character_fixture("Greer", %{})
+      responder = insert(:starting_character, name: "Greer")
       state = Map.merge(state_for(responder), pending)
 
       expect(Broadcast, :to_player, fn char_id, packet ->
@@ -1106,7 +1078,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
         }
       }
 
-      responder = character_fixture("Halden", %{})
+      responder = insert(:starting_character, name: "Halden")
       state = Map.merge(state_for(responder), pending)
 
       assert {:noreply, ^state} = SocialHandler.alliance_request_expired(state)
@@ -1114,7 +1086,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "no pending request is a no-op" do
-      responder = character_fixture("Ilsa", %{})
+      responder = insert(:starting_character, name: "Ilsa")
       state = state_for(responder)
 
       assert {:noreply, ^state} = SocialHandler.alliance_request_expired(state)
@@ -1123,7 +1095,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_expel_request/2" do
     test "an EXPEL-holder removes the target and records an expulsion" do
-      {master, guild} = guild_fixture("Umah")
+      {master, guild} = start_guild("Umah")
       member = add_member(guild.guild_id, "Vlad")
 
       assert {:noreply, _state} =
@@ -1141,7 +1113,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a member without the EXPEL flag is rejected with NO_PERMISSION" do
-      {_master, guild} = guild_fixture("Wren")
+      {_master, guild} = start_guild("Wren")
       newbie = add_member(guild.guild_id, "Xander")
       victim = add_member(guild.guild_id, "Yuki")
 
@@ -1163,7 +1135,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "targeting the master is rejected with CANNOT_TARGET_MASTER" do
-      {master, _guild} = guild_fixture("Zeddy")
+      {master, _guild} = start_guild("Zeddy")
 
       assert {:noreply, _state} =
                GuildHandler.handle_expel_request(
@@ -1183,7 +1155,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_leave_request/2" do
     test "a member leaves and acks success" do
-      {_master, guild} = guild_fixture("Abel")
+      {_master, guild} = start_guild("Abel")
       member = add_member(guild.guild_id, "Beah")
 
       assert {:noreply, _state} =
@@ -1197,7 +1169,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "the master leaving disbands the guild and clears every member's guild_id" do
-      {master, guild} = guild_fixture("Cara")
+      {master, guild} = start_guild("Cara")
       member = add_member(guild.guild_id, "Dorian")
 
       assert {:noreply, _state} =
@@ -1215,7 +1187,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_position_edit_request/2" do
     test "the master edits a non-zero slot's flags" do
-      {master, guild} = guild_fixture("Elsa")
+      {master, guild} = start_guild("Elsa")
 
       assert {:noreply, _state} =
                GuildHandler.handle_position_edit_request(
@@ -1243,7 +1215,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "an older client preserves can_storage by omitting it" do
-      {master, guild} = guild_fixture("OlderClient")
+      {master, guild} = start_guild("OlderClient")
 
       assert {:ok, _state} =
                GuildManager.edit_position(guild.guild_id, master.id, %{
@@ -1274,7 +1246,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "sets can_notice and can_relations, and a request that omits them preserves both" do
-      {master, guild} = guild_fixture("Eirik")
+      {master, guild} = start_guild("Eirik")
 
       GuildHandler.handle_position_edit_request(
         %GuildPositionEditRequest{
@@ -1301,7 +1273,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a non-master member is rejected with NO_PERMISSION" do
-      {_master, guild} = guild_fixture("Finn")
+      {_master, guild} = start_guild("Finn")
       newbie = add_member(guild.guild_id, "Gwen")
 
       assert {:noreply, _state} =
@@ -1327,7 +1299,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_notice_edit_request/2" do
     test "the master edits the guild notice" do
-      {master, guild} = guild_fixture("Nadia")
+      {master, guild} = start_guild("Nadia")
 
       assert {:noreply, _state} =
                GuildHandler.handle_notice_edit_request(
@@ -1349,7 +1321,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a non-master member is rejected with NO_PERMISSION" do
-      {_master, guild} = guild_fixture("Oscar")
+      {_master, guild} = start_guild("Oscar")
       newbie = add_member(guild.guild_id, "Petra")
 
       assert {:noreply, _state} =
@@ -1380,7 +1352,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "the master learns a guild skill and gets a success ack" do
-      {master, guild} = guild_fixture("SkillMaster")
+      {master, guild} = start_guild("SkillMaster")
       :ok = grant_points(guild.guild_id, 1)
 
       assert {:noreply, _state} =
@@ -1403,7 +1375,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a non-master member is rejected without mutation" do
-      {_master, guild} = guild_fixture("SkillBoss")
+      {_master, guild} = start_guild("SkillBoss")
       newbie = add_member(guild.guild_id, "SkillPeon")
       :ok = grant_points(guild.guild_id, 1)
 
@@ -1426,7 +1398,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "spending without points reports NO_SKILL_POINTS" do
-      {master, guild} = guild_fixture("SkillBroke")
+      {master, guild} = start_guild("SkillBroke")
 
       assert {:noreply, _state} =
                GuildHandler.handle_skill_up_request(
@@ -1449,7 +1421,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_member_position_request/2" do
     test "the master assigns a member to a position slot" do
-      {master, guild} = guild_fixture("Hugo")
+      {master, guild} = start_guild("Hugo")
       member = add_member(guild.guild_id, "Idah")
 
       assert {:noreply, _state} =
@@ -1470,7 +1442,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a non-master member is rejected with NO_PERMISSION" do
-      {_master, guild} = guild_fixture("Jaey")
+      {_master, guild} = start_guild("Jaey")
       newbie = add_member(guild.guild_id, "Kaii")
       other = add_member(guild.guild_id, "Lena")
 
@@ -1494,7 +1466,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_emblem_upload_request/2" do
     test "the master uploads a valid emblem, bumping emblem_id and persisting the blob" do
-      {master, guild} = guild_fixture("Emil")
+      {master, guild} = start_guild("Emil")
       Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{guild.guild_id}")
       emblem = bmp(24, 24)
 
@@ -1521,7 +1493,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a non-master upload is rejected with NO_PERMISSION and leaves the emblem unchanged" do
-      {_master, guild} = guild_fixture("Fabio")
+      {_master, guild} = start_guild("Fabio")
       newbie = add_member(guild.guild_id, "Gina")
 
       assert {:noreply, _state} =
@@ -1544,7 +1516,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "an invalid emblem is rejected with INVALID_EMBLEM and leaves the emblem unchanged" do
-      {master, guild} = guild_fixture("Hilda")
+      {master, guild} = start_guild("Hilda")
 
       assert {:noreply, _state} =
                GuildHandler.handle_emblem_upload_request(
@@ -1568,7 +1540,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_emblem_request/2" do
     test "returns the stored emblem blob for an existing guild" do
-      {master, guild} = guild_fixture("Iris")
+      {master, guild} = start_guild("Iris")
       emblem = bmp(24, 24)
 
       {:ok, emblem_id} = GuildManager.change_emblem(guild.guild_id, master.id, emblem)
@@ -1591,7 +1563,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a request for a nonexistent guild acks an error without crashing" do
-      loner = character_fixture("Jonas", %{})
+      loner = insert(:starting_character, name: "Jonas")
 
       assert {:noreply, _state} =
                GuildHandler.handle_emblem_request(
@@ -1605,7 +1577,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a guild without an emblem acks an error without crashing" do
-      {master, guild} = guild_fixture("Klaus")
+      {master, guild} = start_guild("Klaus")
 
       assert {:noreply, _state} =
                GuildHandler.handle_emblem_request(

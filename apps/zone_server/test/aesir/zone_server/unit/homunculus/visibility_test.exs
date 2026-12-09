@@ -329,7 +329,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.VisibilityTest do
   test "activation removes a dead ghost, rejects a live duplicate, and allocates one unique gid" do
     owner = player_state(42, 50, 50)
     session = session(owner)
-    ghost_owner = spawn(fn -> Process.sleep(:infinity) end)
+    ghost_owner = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
     ghost = %{homunculus() | world_gid: 2, owner_session_pid: ghost_owner, x: 55, y: 50}
     register_homunculus(ghost, ghost_owner)
     ref = Process.monitor(ghost_owner)

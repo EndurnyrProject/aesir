@@ -7,9 +7,10 @@ defmodule Aesir.ZoneServer.Integration.PriestRedemptioTest do
 
   @moduletag :capture_log
 
+  import Aesir.Factory, only: [insert: 2]
+
   alias Aesir.Commons.ClusterTestHelper
   alias Aesir.Commons.GameMode
-  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Repo
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
@@ -23,7 +24,14 @@ defmodule Aesir.ZoneServer.Integration.PriestRedemptioTest do
 
   test "revives a retained nearby party corpse at 50 percent and returns the caster at one HP" do
     caster_character =
-      character_fixture("RedemptioCaster", %{
+      insert(:character, %{
+        name: "RedemptioCaster",
+        base_level: 99,
+        zeny: 500,
+        status_point: 48,
+        hair: 1,
+        hair_color: 1,
+        clothes_color: 1,
         class: 8,
         int: 99,
         learned_skills: %{"1014" => 1},
@@ -37,7 +45,14 @@ defmodule Aesir.ZoneServer.Integration.PriestRedemptioTest do
       })
 
     target_character =
-      character_fixture("RedemptioTarget", %{
+      insert(:character, %{
+        name: "RedemptioTarget",
+        base_level: 99,
+        zeny: 500,
+        status_point: 48,
+        hair: 1,
+        hair_color: 1,
+        clothes_color: 1,
         last_map: "prontera",
         last_x: 151,
         last_y: 150
@@ -79,27 +94,6 @@ defmodule Aesir.ZoneServer.Integration.PriestRedemptioTest do
       revived.action_state == :idle and
         revived.stats.current_state.hp == div(revived.stats.derived_stats.max_hp * 50, 100)
     end)
-  end
-
-  defp character_fixture(name, attrs) do
-    {:ok, account} =
-      %Account{}
-      |> Account.changeset(%{
-        userid: String.downcase(name),
-        user_pass: "password",
-        sex: "M",
-        email: "#{String.downcase(name)}@example.com"
-      })
-      |> Repo.insert()
-
-    {:ok, character} =
-      %{char_num: 0, class: 0, base_level: 99}
-      |> Map.merge(attrs)
-      |> Map.merge(%{account_id: account.id, name: name})
-      |> Character.new()
-      |> Repo.insert()
-
-    character
   end
 
   defp mode_value(renewal, pre_renewal),

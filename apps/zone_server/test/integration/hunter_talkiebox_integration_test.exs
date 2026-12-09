@@ -18,7 +18,6 @@ defmodule Aesir.ZoneServer.Integration.HunterTalkieboxIntegrationTest do
   alias Aesir.Net.SkillTextInputReply
   alias Aesir.Net.SkillTextInputRequest
   alias Aesir.Net.SkillUnitSpawn
-  alias Aesir.ZoneServer.Map.MapManager
   alias Aesir.ZoneServer.Mmo.MobSkill.Executor
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
@@ -117,7 +116,7 @@ defmodule Aesir.ZoneServer.Integration.HunterTalkieboxIntegrationTest do
       trap = Enum.find(Storage.all(), &(&1.skill_name == :ht_talkiebox))
 
       move_to(caster, {151, 150})
-      Process.sleep(1_100)
+      refute_receive {:packet_sent, %ChatLine{}, _}, 1_100
 
       assert %{visibility: visibility, state: %{trap: %{phase: :armed}}} =
                Storage.get(trap.group_id)
@@ -128,7 +127,7 @@ defmodule Aesir.ZoneServer.Integration.HunterTalkieboxIntegrationTest do
     end
 
     test "an untouched armed trap returns one floor trap on natural expiry" do
-      ensure_coordinator(@map)
+      {:ok, _coordinator} = start_per_test_map(@map)
       caster = start_caster(id: 98_520, position: {155, 150})
       place_trap(caster, {156, 150}, "never heard")
 
@@ -207,8 +206,6 @@ defmodule Aesir.ZoneServer.Integration.HunterTalkieboxIntegrationTest do
         outcome: {:text, "forged"}
       })
 
-      Process.sleep(50)
-
       staged = PlayerSession.get_state(caster.pid)
       assert staged.pending_skill_text_input.request_id == request_id
 
@@ -217,7 +214,7 @@ defmodule Aesir.ZoneServer.Integration.HunterTalkieboxIntegrationTest do
         outcome: {:text, "also forged"}
       })
 
-      Process.sleep(50)
+      _ = :sys.get_state(caster.pid)
       assert_unspent(caster)
       assert Storage.all() == []
     end
@@ -258,7 +255,7 @@ defmodule Aesir.ZoneServer.Integration.HunterTalkieboxIntegrationTest do
         outcome: {:text, "too late"}
       })
 
-      Process.sleep(50)
+      _ = :sys.get_state(caster.pid)
       assert_unspent(caster)
       assert Storage.all() == []
     end
@@ -387,20 +384,7 @@ defmodule Aesir.ZoneServer.Integration.HunterTalkieboxIntegrationTest do
   defp move_to(player, {x, y} = position) do
     simulate_incoming_message(player.pid, %MoveRequest{dest_x: x, dest_y: y})
     assert :ok = wait_for_position(:player, player.character.id, position)
-    Process.sleep(200)
-  end
-
-  defp ensure_coordinator(map_name), do: ensure_coordinator(map_name, 40)
-  defp ensure_coordinator(map_name, 0), do: MapManager.get_coordinator(map_name)
-
-  defp ensure_coordinator(map_name, retries) do
-    case MapManager.get_coordinator(map_name) do
-      {:ok, pid} ->
-        {:ok, pid}
-
-      _ ->
-        Process.sleep(50)
-        ensure_coordinator(map_name, retries - 1)
-    end
+    _ = :sys.get_state(player.pid)
+    :ok = Manager.tick()
   end
 end

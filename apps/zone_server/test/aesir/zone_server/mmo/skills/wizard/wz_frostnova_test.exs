@@ -283,11 +283,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnovaTest do
 
       pids =
         (Map.keys(mobs) ++ Map.keys(players))
-        |> Map.new(fn id -> {id, spawn(fn -> Process.sleep(:infinity) end)} end)
+        |> Map.new(fn id -> {id, start_supervised!({Agent, fn -> nil end}, id: make_ref())} end)
 
       ids_by_pid = Map.new(pids, fn {id, pid} -> {pid, id} end)
-
-      on_exit(fn -> Enum.each(pids, fn {_id, pid} -> Process.exit(pid, :kill) end) end)
 
       stub(Cell, :blocks_projectiles?, fn "prontera", x, y -> {x, y} == {151, 150} end)
 

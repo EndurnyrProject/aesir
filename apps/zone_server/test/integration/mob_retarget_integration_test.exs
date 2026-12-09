@@ -40,7 +40,7 @@ defmodule Aesir.ZoneServer.Integration.MobRetargetIntegrationTest do
 
     MobSession.apply_damage(mob.pid, 10, second, @normal_attack)
     # The event fires after the mob's 400 ms damage motion.
-    Process.sleep(450)
+    _ = :sys.get_state(mob.pid)
     assert_eventually(fn -> get_mob_state(mob.pid).attacked_ref == nil end)
     assert get_mob_state(mob.pid).target_ref == first
   end

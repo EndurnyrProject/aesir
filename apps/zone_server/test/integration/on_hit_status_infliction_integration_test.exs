@@ -41,7 +41,6 @@ defmodule Aesir.ZoneServer.Integration.OnHitStatusInflictionIntegrationTest do
           max_hp: 500
         )
 
-      Process.sleep(50)
       flush_packets()
 
       stats =
@@ -97,7 +96,11 @@ defmodule Aesir.ZoneServer.Integration.OnHitStatusInflictionIntegrationTest do
                  attack_flag: BattleFlags.build(:weapon, :short, false)
                )
 
-      Process.sleep(200)
+      refute_eventually(
+        fn -> StatusStorage.has_status?(:player, player.character.id, :sc_stun) end,
+        200
+      )
+
       refute StatusStorage.has_status?(:player, player.character.id, :sc_stun)
 
       assert {:error, :resisted} =

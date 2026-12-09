@@ -12,6 +12,8 @@ defmodule Aesir.ZoneServer.Integration.CastleGuardiansIntegrationTest do
 
   use Aesir.ZoneServer.IntegrationCase
 
+  import Aesir.Factory, only: [insert: 2]
+
   @moduletag :capture_log
 
   import Ecto.Query
@@ -19,7 +21,6 @@ defmodule Aesir.ZoneServer.Integration.CastleGuardiansIntegrationTest do
 
   alias Aesir.Commons.ClusterTestHelper
   alias Aesir.Commons.GameMode
-  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Guild, as: GuildModel
   alias Aesir.Commons.Models.GuildCastle
@@ -332,7 +333,14 @@ defmodule Aesir.ZoneServer.Integration.CastleGuardiansIntegrationTest do
   defp guild_player(castle), do: guild_player(castle, offset(castle.emperium))
 
   defp guild_player(castle, {x, y}) do
-    character = character_fixture(castle.map, {x, y})
+    character =
+      insert(:siege_character,
+        name: "Siege#{System.unique_integer([:positive])}",
+        last_map: castle.map,
+        last_x: x,
+        last_y: y
+      )
+
     {:ok, guild} = GuildManager.create("Siege#{character.id}", character)
     character = Repo.get!(Character, character.id)
     player = start_player_session(character: character)
@@ -340,49 +348,4 @@ defmodule Aesir.ZoneServer.Integration.CastleGuardiansIntegrationTest do
   end
 
   defp offset({x, y}), do: {x + 1, y}
-
-  defp character_fixture(map, {x, y}) do
-    unique = System.unique_integer([:positive])
-
-    {:ok, account} =
-      %Account{}
-      |> Account.changeset(%{
-        userid: "cg_#{unique}",
-        user_pass: "password",
-        sex: "M",
-        email: "cg_#{unique}@aesir.test"
-      })
-      |> Repo.insert()
-
-    {:ok, character} =
-      %Character{}
-      |> Character.changeset(%{
-        account_id: account.id,
-        char_num: 0,
-        name: "Siege#{unique}",
-        class: 0,
-        base_level: 99,
-        job_level: 50,
-        str: 99,
-        agi: 99,
-        vit: 1,
-        int: 1,
-        dex: 99,
-        luk: 0,
-        hp: 10_000,
-        max_hp: 10_000,
-        sp: 1000,
-        max_sp: 1000,
-        zeny: 20_000,
-        last_map: map,
-        last_x: x,
-        last_y: y,
-        save_map: "prontera",
-        save_x: 150,
-        save_y: 150
-      })
-      |> Repo.insert()
-
-    character
-  end
 end

@@ -104,7 +104,7 @@ defmodule Aesir.ZoneServer.Integration.BlastmineIntegrationTest do
            } = Storage.get(armed.group_id)
 
     assert used_until == armed.expires_at + 1_500
-    Process.sleep(25)
+    _ = :sys.get_state(player.pid)
     assert current_hp(player.pid) == initial_hp
 
     assert :ok = Manager.tick(manager, used_until - 1)

@@ -154,29 +154,20 @@ defmodule Aesir.ZoneServer.Npc.SessionTest do
     end
   end
 
-  defp wait_for_new_pid(gid, old_pid, deadline \\ System.monotonic_time(:millisecond) + 500)
+  defp wait_for_new_pid(gid, old_pid) do
+    registry = Aesir.ZoneServer.Npc.SessionRegistry
 
-  defp wait_for_new_pid(gid, old_pid, deadline) do
-    case Registry.lookup(Aesir.ZoneServer.Npc.SessionRegistry, gid) do
-      [{^old_pid, _}] ->
-        if System.monotonic_time(:millisecond) < deadline do
-          Process.sleep(5)
-          wait_for_new_pid(gid, old_pid, deadline)
-        else
-          flunk("session for gid #{gid} was never restarted")
-        end
+    assert eventually(
+             fn ->
+               match?([{pid, _}] when pid != old_pid, Registry.lookup(registry, gid))
+             end,
+             500,
+             5
+           ),
+           "session for gid #{gid} was never restarted"
 
-      [{new_pid, _}] ->
-        new_pid
-
-      [] ->
-        if System.monotonic_time(:millisecond) < deadline do
-          Process.sleep(5)
-          wait_for_new_pid(gid, old_pid, deadline)
-        else
-          flunk("session for gid #{gid} was never restarted")
-        end
-    end
+    [{pid, _}] = Registry.lookup(registry, gid)
+    pid
   end
 
   describe "ensure_started/1" do
@@ -240,7 +231,7 @@ defmodule Aesir.ZoneServer.Npc.SessionTest do
       frozen = Session.get_timer(gid)
       assert frozen >= 50
 
-      Process.sleep(30)
+      refute_eventually(fn -> Session.get_timer(gid) != frozen end, 30, 5)
       assert Session.get_timer(gid) == frozen
 
       refute_receive {:fired, ^gid, "OnTimer120"}, 150
@@ -290,7 +281,7 @@ defmodule Aesir.ZoneServer.Npc.SessionTest do
       start_test_session(gid, fn _gid, _label -> :ok end)
 
       :ok = Session.init_timer(gid)
-      Process.sleep(30)
+      assert_eventually(fn -> Session.get_timer(gid) >= 30 end, 100, 5)
       :ok = Session.start_timer(gid)
 
       assert Session.get_timer(gid) >= 30

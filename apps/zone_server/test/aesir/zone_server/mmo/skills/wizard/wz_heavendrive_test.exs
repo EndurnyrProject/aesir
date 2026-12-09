@@ -227,13 +227,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzHeavendriveTest do
       target_id = 3_001
       target = fake_unit(target_id, :player, 149, 150)
       registered_mob = fake_unit(target_id, :mob, 151, 150)
-      player_pid = spawn(fn -> Process.sleep(:infinity) end)
-      mob_pid = spawn(fn -> Process.sleep(:infinity) end)
-
-      on_exit(fn ->
-        Process.exit(player_pid, :kill)
-        Process.exit(mob_pid, :kill)
-      end)
+      player_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
+      mob_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
       stub(SpatialIndex, :get_all_units_in_range, fn "prontera", 150, 150, 2 ->
         [{:player, target_id}]
@@ -291,7 +286,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzHeavendriveTest do
       end)
 
       player_pids =
-        Map.new([1_000, 3_001, 3_002, 3_003], &{&1, spawn(fn -> Process.sleep(:infinity) end)})
+        Map.new(
+          [1_000, 3_001, 3_002, 3_003],
+          &{&1, start_supervised!({Agent, fn -> nil end}, id: make_ref())}
+        )
 
       stub(UnitRegistry, :get_unit, fn
         :player, unit_id ->

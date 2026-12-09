@@ -164,7 +164,7 @@ defmodule Aesir.ZoneServer.Script.InteractionTest do
   end
 
   test "a todo stub raise ends the interaction without killing the session" do
-    session = spawn(fn -> Process.sleep(:infinity) end)
+    session = start_session_stub()
     session_ref = Process.monitor(session)
 
     {:ok, pid} = Interaction.start(session, TodoNpc, base_ctx())
@@ -182,7 +182,7 @@ defmodule Aesir.ZoneServer.Script.InteractionTest do
   end
 
   test "an interaction crash does not kill the spawning session (no link)" do
-    session = spawn(fn -> Process.sleep(:infinity) end)
+    session = start_session_stub()
     session_ref = Process.monitor(session)
 
     {:ok, pid} = Interaction.start(session, CrashNpc, base_ctx())
@@ -191,6 +191,10 @@ defmodule Aesir.ZoneServer.Script.InteractionTest do
     assert_receive {:DOWN, ^ref, :process, ^pid, _crash_reason}, 500
     refute_receive {:DOWN, ^session_ref, :process, ^session, _}, 200
     assert Process.alive?(session)
+  end
+
+  defp start_session_stub do
+    start_supervised!({Task, fn -> receive do: (:stop -> :ok) end}, restart: :temporary)
   end
 
   # A fire-and-finish interaction may exit before the monitor is installed, in

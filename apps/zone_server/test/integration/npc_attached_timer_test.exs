@@ -52,7 +52,11 @@ defmodule Aesir.ZoneServer.NpcAttachedTimerIntegrationTest do
     def on_talk(ctx) do
       ctx = initnpctimer(ctx, "Clock#stack", 1)
       send(:npc_attached_timer_probe, :talker_running)
-      Process.sleep(900)
+
+      receive do
+        :allow_talker_to_wait -> :ok
+      end
+
       ctx = ctx |> mes("first") |> next()
       send(:npc_attached_timer_probe, :talker_resumed)
       ctx
@@ -280,6 +284,9 @@ defmodule Aesir.ZoneServer.NpcAttachedTimerIntegrationTest do
 
     assert_receive :talker_running, 1_000
     refute_receive :clock_ran, 700
+
+    %{interaction_lock: {talker, _ref, ^talker_gid}} = :sys.get_state(player.pid)
+    send(talker, :allow_talker_to_wait)
 
     assert_receive :clock_ran, 1_000
     assert Enum.any?(collect_packets_of_type(NpcDialog), &match?(%{npc_id: ^talker_gid}, &1))

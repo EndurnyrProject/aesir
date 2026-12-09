@@ -113,6 +113,8 @@ defmodule Aesir.ZoneServer.Integration.AssassinStatusLifecycleIntegrationTest do
     StatusTickManager.force_tick()
     assert eventually(fn -> not StatusStorage.has_status?(:player, assassin_id, :sc_cloaking) end)
 
+    before = System.monotonic_time(:millisecond)
+
     assert :ok =
              AsCloaking.mob_cast(
                get_mob_state(mob.pid),
@@ -122,8 +124,9 @@ defmodule Aesir.ZoneServer.Integration.AssassinStatusLifecycleIntegrationTest do
                %{}
              )
 
+    after_ = System.monotonic_time(:millisecond)
     assert %{tick: 0, expires_at: expires_at} = cloaking(:mob, mob.unit_id)
-    assert_in_delta expires_at - System.monotonic_time(:millisecond), 10_000, 100
+    assert expires_at >= before + 10_000 and expires_at <= after_ + 10_000
     make_expired(:mob, mob.unit_id, :sc_cloaking)
     StatusTickManager.force_tick()
     assert eventually(fn -> not StatusStorage.has_status?(:mob, mob.unit_id, :sc_cloaking) end)

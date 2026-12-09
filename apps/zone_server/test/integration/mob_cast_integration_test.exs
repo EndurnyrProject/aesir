@@ -120,19 +120,10 @@ defmodule Aesir.ZoneServer.Integration.MobCastIntegrationTest do
     row
   end
 
-  defp await_map_coordinator(map_name, attempts \\ 40)
-
-  defp await_map_coordinator(_map_name, 0), do: {:error, :map_coordinator_not_ready}
-
-  defp await_map_coordinator(map_name, attempts) do
-    case Registry.lookup(Aesir.ZoneServer.MapRegistry, map_name) do
-      [_ | _] ->
-        :ok
-
-      [] ->
-        Process.sleep(25)
-        await_map_coordinator(map_name, attempts - 1)
-    end
+  defp await_map_coordinator(map_name) do
+    if eventually(fn -> Registry.lookup(Aesir.ZoneServer.MapRegistry, map_name) != [] end, 1_000),
+      do: :ok,
+      else: {:error, :map_coordinator_not_ready}
   end
 
   defp caster_targeting(char_id, mob_id \\ @mob_id) do
@@ -889,7 +880,15 @@ defmodule Aesir.ZoneServer.Integration.MobCastIntegrationTest do
 
       send(mob.pid, {:casting, :complete})
 
-      Process.sleep(500)
+      assert_eventually(
+        fn ->
+          match?(
+            {:ok, position} when position != orig_position,
+            SpatialIndex.get_unit_position(:player, char_id)
+          )
+        end,
+        500
+      )
 
       {:ok, new_position} = SpatialIndex.get_unit_position(:player, char_id)
       assert new_position != orig_position

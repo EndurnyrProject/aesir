@@ -545,7 +545,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       other_character = %{character | id: 2, account_id: 200, name: "OtherPlayer"}
       other_game_state = %{PlayerState.new(other_character) | movement_state: :standing}
 
-      other_pid = spawn(fn -> Process.sleep(1000) end)
+      other_pid = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       UnitRegistry.register_player(other_game_state, other_pid)
 
       state = %{
@@ -583,7 +583,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
           spirit_sphere_revision: 7
       }
 
-      other_pid = spawn(fn -> Process.sleep(1000) end)
+      other_pid = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       UnitRegistry.register_player(other_game_state, other_pid)
 
       state = %{
@@ -619,7 +619,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
         {:ok, %GuildState{guild_id: 7, name: "Aesir", master_char_id: 2, emblem_id: 4}}
       end)
 
-      other_pid = spawn(fn -> Process.sleep(1000) end)
+      other_pid = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       UnitRegistry.register_player(other_game_state, other_pid)
 
       state = %{
@@ -656,7 +656,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
 
       expect(GuildManager, :get, fn 7 -> {:error, :not_found} end)
 
-      other_pid = spawn(fn -> Process.sleep(1000) end)
+      other_pid = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       UnitRegistry.register_player(other_game_state, other_pid)
 
       state = %{
@@ -702,7 +702,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       base = %{PlayerState.new(other_character) | movement_state: :standing}
       other_game_state = %{base | stats: %{base.stats | equipment: equipment}}
 
-      other_pid = spawn(fn -> Process.sleep(1000) end)
+      other_pid = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       UnitRegistry.register_player(other_game_state, other_pid)
 
       state = %{
@@ -737,7 +737,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       other_character = %{character | id: 2, account_id: 200, name: "OtherPlayer"}
       other_game_state = %{PlayerState.new(other_character) | movement_state: :standing}
 
-      other_pid = spawn(fn -> Process.sleep(1000) end)
+      other_pid = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       UnitRegistry.register_player(other_game_state, other_pid)
 
       state = %{
@@ -782,7 +782,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       other_character = %{character | id: 2, account_id: 200, name: "OtherPlayer"}
       other_game_state = %{PlayerState.new(other_character) | movement_state: :standing}
 
-      other_pid = spawn(fn -> Process.sleep(1000) end)
+      other_pid = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       UnitRegistry.register_player(other_game_state, other_pid)
 
       state = %{
@@ -818,7 +818,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       other_character = %{character | id: 2, account_id: 200, name: "OtherPlayer"}
       other_game_state = %{PlayerState.new(other_character) | movement_state: :standing}
 
-      other_pid = spawn(fn -> Process.sleep(1000) end)
+      other_pid = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       UnitRegistry.register_player(other_game_state, other_pid)
 
       state = %{

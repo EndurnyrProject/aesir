@@ -325,9 +325,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicDamageTest do
 
     test "rejects magic damage against another player until PvP exists" do
       caster = build_caster()
-      target_player = spawn(fn -> Process.sleep(:infinity) end)
-
-      on_exit(fn -> Process.exit(target_player, :kill) end)
+      target_player = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
       target_state = %{build_caster() | character_id: @target_id, x: 150, y: 150}
 
@@ -351,8 +349,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicDamageTest do
 
     test "Magic Rod publishes a missed skill hit rather than a numeric zero" do
       mob_caster = build_mob_state(@caster_id, 150, 150, {:neutral, 1})
-      target_player = spawn(fn -> Process.sleep(:infinity) end)
-      on_exit(fn -> Process.exit(target_player, :kill) end)
+      target_player = start_supervised!({Agent, fn -> nil end}, id: make_ref())
       test_pid = self()
       target_state = %{build_caster() | character_id: @target_id, x: 150, y: 150}
 
@@ -386,7 +383,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicDamageTest do
 
     test "allows a mob caster to damage a player target (mob skills are not PvP)" do
       mob_caster = build_mob_state(@caster_id, 150, 150, {:neutral, 1})
-      target_player = spawn(fn -> Process.sleep(:infinity) end)
+      target_player = start_supervised!({Agent, fn -> nil end}, id: make_ref())
       test_pid = self()
 
       target_state = %{build_caster() | character_id: @target_id, x: 150, y: 150}
@@ -451,8 +448,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicDamageTest do
     end
 
     test "a direct single-target cast carries skill_id, level and from_caster?: true" do
-      target_player = spawn(fn -> Process.sleep(:infinity) end)
-      on_exit(fn -> Process.exit(target_player, :kill) end)
+      target_player = start_supervised!({Agent, fn -> nil end}, id: make_ref())
       stub_player_target(target_player, self())
 
       assert {:ok, {:player, @target_id}} =
@@ -479,8 +475,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicDamageTest do
     # rAthena absorbs a direct cast's splash too: only `dsrc` being a placed unit
     # breaks the equality. Fireball splash therefore reaches Magic Rod.
     test "a direct cast's splash is still flagged from_caster?: true (Fireball)" do
-      target_player = spawn(fn -> Process.sleep(:infinity) end)
-      on_exit(fn -> Process.exit(target_player, :kill) end)
+      target_player = start_supervised!({Agent, fn -> nil end}, id: make_ref())
       stub_player_target(target_player, self())
 
       stub(SpatialIndex, :get_all_units_in_range, fn @map_name, 150, 150, 2 ->
@@ -506,8 +501,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicDamageTest do
     end
 
     test "ground skill-unit and status damage is never flagged from_caster?" do
-      target_player = spawn(fn -> Process.sleep(:infinity) end)
-      on_exit(fn -> Process.exit(target_player, :kill) end)
+      target_player = start_supervised!({Agent, fn -> nil end}, id: make_ref())
       stub_player_target(target_player, self())
 
       assert :ok = Combat.deal_damage(@target_id, 100, :water, :skill_unit)

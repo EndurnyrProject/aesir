@@ -19,7 +19,6 @@ defmodule Aesir.ZoneServer.Integration.AnnouncementIntegrationTest do
   alias Aesir.Net.Announcement, as: AnnouncementMsg
   alias Aesir.ZoneServer.Announcement
   alias Aesir.ZoneServer.Announcement.Flags
-  alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Npc.Placement
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
   alias Aesir.ZoneServer.Script.Ctx
@@ -100,8 +99,8 @@ defmodule Aesir.ZoneServer.Integration.AnnouncementIntegrationTest do
     end
 
     test "to_all reaches players on different maps via the coordinator fan-out" do
-      ensure_coordinator(@map_a)
-      ensure_coordinator(@map_b)
+      start_per_test_map(@map_a)
+      start_per_test_map(@map_b)
 
       _on_a = spawn_player(6301, @map_a, {150, 150})
       _on_b = spawn_player(6302, @map_b, {150, 150})
@@ -189,22 +188,6 @@ defmodule Aesir.ZoneServer.Integration.AnnouncementIntegrationTest do
   defp ctx_for(%{pid: pid, connection_pid: conn}) do
     game_state = get_player_state(pid)
     Ctx.from_session(%{game_state: game_state, connection_pid: conn}, {:npc, :test})
-  end
-
-  defp ensure_coordinator(map) do
-    case ProcessTree.get({Coordinator, map}) do
-      pid when is_pid(pid) ->
-        pid
-
-      _ ->
-        {:ok, pid} = Aesir.ZoneServer.IntegrationCase.start_per_test_map(map)
-        on_exit(fn -> stop_if_alive(pid) end)
-        pid
-    end
-  end
-
-  defp stop_if_alive(pid) do
-    if Process.alive?(pid), do: GenServer.stop(pid)
   end
 
   defp flush_announcements do

@@ -24,7 +24,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgCloseconfineTest do
   @target_id 2_000
 
   setup do
-    Catalog.reload()
     Registry.load_definitions()
     :ok
   end

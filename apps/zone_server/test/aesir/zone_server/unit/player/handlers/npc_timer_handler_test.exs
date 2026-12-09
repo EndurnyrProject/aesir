@@ -108,7 +108,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandlerTest do
     end
 
     test "waits while the open dialog's script runs, and takes over once it waits", context do
-      holder = spawn(fn -> Process.sleep(:infinity) end)
+      holder = start_supervised!({Agent, fn -> nil end})
       lock = {holder, make_ref(), 0x5000_0001}
       state = %{context.state | interaction_lock: lock, dialog_running?: true}
       state = NpcTimerHandler.start(state, context.gid, 0, context.npc_pid)

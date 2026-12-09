@@ -247,7 +247,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DevotionMirrorTest do
 
       {:ok, _} = CrAutoguard.cast(caster, :self, 4, def_of(:cr_autoguard))
       {:ok, _} = CrDefender.cast(caster, :self, 2, def_of(:cr_defender))
+      before = System.monotonic_time(:millisecond)
       {:ok, _} = CrDevotion.cast(caster, {:unit, 4001}, 1, def_of(:cr_devotion))
+      after_ = System.monotonic_time(:millisecond)
 
       guard = StatusStorage.get_status(:player, 4001, :sc_autoguard)
       defender = StatusStorage.get_status(:player, 4001, :sc_defender)
@@ -256,9 +258,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DevotionMirrorTest do
       assert %StatusEntry{val1: 2, state: %{reduction: 0, aspd_penalty: 0}} = defender
       refute StatusEntry.no_icon?(defender)
 
-      now = System.monotonic_time(:millisecond)
-      assert_in_delta guard.expires_at - now, 300_000, 100
-      assert_in_delta defender.expires_at - now, 180_000, 100
+      assert guard.expires_at >= before + 300_000 and guard.expires_at <= after_ + 300_000
+      assert defender.expires_at >= before + 180_000 and defender.expires_at <= after_ + 180_000
     end
 
     test "Endure is mirrored, except an infinite one or on siege ground" do

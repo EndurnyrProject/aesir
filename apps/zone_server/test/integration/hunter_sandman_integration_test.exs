@@ -74,7 +74,6 @@ defmodule Aesir.ZoneServer.Integration.HunterSandmanIntegrationTest do
     }
 
     assert :ok = Manager.register(group)
-    Process.sleep(200)
     assert %Group{state: %{trap: %TrapState{phase: :armed}}} = Storage.get(group.group_id)
 
     :ok = MobSession.move_to(boss.pid, 162, 160)
@@ -170,6 +169,7 @@ defmodule Aesir.ZoneServer.Integration.HunterSandmanIntegrationTest do
   defp move_to(player, {x, y} = position) do
     simulate_incoming_message(player.pid, %MoveRequest{dest_x: x, dest_y: y})
     assert :ok = wait_for_position(:player, player.character.id, position)
-    Process.sleep(200)
+    _ = :sys.get_state(player.pid)
+    :ok = Manager.tick()
   end
 end

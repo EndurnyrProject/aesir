@@ -86,7 +86,7 @@ defmodule Aesir.ZoneServerTest do
       stub(SessionManager, :consume_zone_token, fn 100, 50, _token -> :ok end)
       stub(CharacterLoader, :load_character, fn 50, 100 -> {:ok, character} end)
       stub(SessionManager, :set_user_online, fn 100, :zone_server, 50, "prontera" -> :ok end)
-      player_pid = spawn(fn -> Process.sleep(:infinity) end)
+      player_pid = start_supervised!({Agent, fn -> nil end})
 
       stub(PlayerSupervisor, :start_player, fn _args -> {:ok, player_pid} end)
 

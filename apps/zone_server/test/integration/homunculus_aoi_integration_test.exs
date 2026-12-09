@@ -1,8 +1,8 @@
 defmodule Aesir.ZoneServer.Integration.HomunculusAoiIntegrationTest do
   use Aesir.ZoneServer.IntegrationCase
 
-  alias Aesir.Commons.Models.Account
-  alias Aesir.Commons.Models.Character
+  import Aesir.Factory, only: [insert: 2]
+
   alias Aesir.Commons.Models.Homunculus
 
   alias Aesir.Net.CastCancel
@@ -364,7 +364,20 @@ defmodule Aesir.ZoneServer.Integration.HomunculusAoiIntegrationTest do
   end
 
   defp owner_session(opts \\ []) do
-    character = character_fixture("Owner")
+    character =
+      insert(:character,
+        class: 18,
+        base_level: 50,
+        job_level: 50,
+        hp: 2_000,
+        max_hp: 2_000,
+        sp: 500,
+        max_sp: 500,
+        last_map: @map,
+        last_x: 50,
+        last_y: 50,
+        learned_skills: %{"238" => 1, "243" => 1, "244" => 1}
+      )
 
     if Keyword.get(opts, :stone?, false) do
       for item_id <- [@stone, @seed] do
@@ -392,7 +405,21 @@ defmodule Aesir.ZoneServer.Integration.HomunculusAoiIntegrationTest do
   end
 
   defp observer_session(label, position, map_name \\ @map) do
-    character = character_fixture(Atom.to_string(label), position, map_name)
+    character =
+      insert(:character,
+        class: 18,
+        base_level: 50,
+        job_level: 50,
+        hp: 2_000,
+        max_hp: 2_000,
+        sp: 500,
+        max_sp: 500,
+        last_map: map_name,
+        last_x: elem(position, 0),
+        last_y: elem(position, 1),
+        learned_skills: %{"238" => 1, "243" => 1, "244" => 1}
+      )
+
     test_pid = self()
     connection = spawn_link(fn -> connection_loop(test_pid, label) end)
 
@@ -528,38 +555,6 @@ defmodule Aesir.ZoneServer.Integration.HomunculusAoiIntegrationTest do
       end)
 
     server_index + 2
-  end
-
-  defp character_fixture(prefix, position \\ {50, 50}, map_name \\ @map) do
-    suffix = System.unique_integer([:positive])
-
-    account =
-      %Account{}
-      |> Account.changeset(%{
-        userid: "aoi#{suffix}",
-        user_pass: "password",
-        email: "aoi#{suffix}@example.com"
-      })
-      |> Repo.insert!()
-
-    %Character{}
-    |> Character.changeset(%{
-      account_id: account.id,
-      char_num: 0,
-      name: "#{String.slice(prefix, 0, 3)}#{suffix}",
-      class: 18,
-      base_level: 50,
-      job_level: 50,
-      hp: 2_000,
-      max_hp: 2_000,
-      sp: 500,
-      max_sp: 500,
-      learned_skills: %{"238" => 1, "243" => 1, "244" => 1},
-      last_map: map_name,
-      last_x: elem(position, 0),
-      last_y: elem(position, 1)
-    })
-    |> Repo.insert!()
   end
 
   defp insert_homunculus(character_id, opts) do

@@ -27,7 +27,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgIntimidateTest do
   @target_id 2_000
 
   test "deals 100 plus 30 percent per level, then defers the warp by 800 ms" do
-    Catalog.reload()
     assert {:ok, definition} = Catalog.by_id(219)
 
     caster = player()
@@ -124,7 +123,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgIntimidateTest do
   end
 
   defp definition do
-    Catalog.reload()
     {:ok, definition} = Catalog.by_id(219)
     definition
   end
@@ -135,8 +133,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgIntimidateTest do
     caster = player()
     target = player(@target_id, 3)
     caster_pid = self()
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
-    on_exit(fn -> Process.exit(target_pid, :kill) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
     stub(TargetResolver, :resolve, fn {:player, @target_id} ->
       {:ok, target_pid, target, :player}
@@ -158,8 +155,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgIntimidateTest do
 
   test "warps a mob target beside the caster's new cell" do
     caster = player()
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
-    on_exit(fn -> Process.exit(target_pid, :kill) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
     stub(TargetResolver, :resolve, fn {:mob, @target_id} -> {:ok, target_pid, mob(), :mob} end)
     expect(Cell, :random_traversable, fn "prontera" -> {:ok, {66, 77}} end)
@@ -172,8 +168,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgIntimidateTest do
   end
 
   test "a Homunculus target moves through its owner's session" do
-    owner_pid = spawn(fn -> Process.sleep(:infinity) end)
-    on_exit(fn -> Process.exit(owner_pid, :kill) end)
+    owner_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
     homunculus =
       build(:homunculus_state,

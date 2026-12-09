@@ -1,8 +1,8 @@
 defmodule Aesir.ZoneServer.Integration.HomunculusAiIntegrationTest do
   use Aesir.ZoneServer.IntegrationCase
 
-  alias Aesir.Commons.Models.Account
-  alias Aesir.Commons.Models.Character
+  import Aesir.Factory, only: [insert: 2]
+
   alias Aesir.Commons.Models.Homunculus
 
   alias Aesir.Net.ActionRequest
@@ -33,10 +33,10 @@ defmodule Aesir.ZoneServer.Integration.HomunculusAiIntegrationTest do
     passive_mob = dormant_mob(passive_hom)
     replace_stance(passive.pid, 1, :HOMUNCULUS_AI_STANCE_PASSIVE)
     flush_packets()
-    Process.sleep(650)
+    passive_gid = passive_hom.world_gid
+    refute_receive {:packet_sent, %DamageDealt{src_id: ^passive_gid}, _}, 650
     assert MobSession.get_state(passive_mob.pid).hp == 10_000
     assert PlayerSession.get_state(passive.pid).homunculus.target == nil
-    passive_gid = passive_hom.world_gid
     refute_receive {:packet_sent, %DamageDealt{src_id: ^passive_gid}, _}, 50
 
     assist = owner_session()
@@ -142,7 +142,20 @@ defmodule Aesir.ZoneServer.Integration.HomunculusAiIntegrationTest do
   end
 
   defp owner_session do
-    character = character_fixture()
+    character =
+      insert(:character,
+        class: 18,
+        base_level: 50,
+        job_level: 50,
+        hp: 5_000,
+        max_hp: 5_000,
+        sp: 500,
+        max_sp: 500,
+        last_map: @map,
+        last_x: 50,
+        last_y: 50
+      )
+
     insert_homunculus(character.id)
     session = start(Repo.preload(character, :homunculus))
     Map.put(session, :character, character)
@@ -153,37 +166,6 @@ defmodule Aesir.ZoneServer.Integration.HomunculusAiIntegrationTest do
     on_exit(fn -> if Process.alive?(session.pid), do: end_player_session(session) end)
     flush_packets()
     session
-  end
-
-  defp character_fixture do
-    suffix = System.unique_integer([:positive])
-
-    account =
-      %Account{}
-      |> Account.changeset(%{
-        userid: "homai#{suffix}",
-        user_pass: "password",
-        email: "homai#{suffix}@example.com"
-      })
-      |> Repo.insert!()
-
-    %Character{}
-    |> Character.changeset(%{
-      account_id: account.id,
-      char_num: 0,
-      name: "HomAi#{suffix}",
-      class: 18,
-      base_level: 50,
-      job_level: 50,
-      hp: 5_000,
-      max_hp: 5_000,
-      sp: 500,
-      max_sp: 500,
-      last_map: @map,
-      last_x: 50,
-      last_y: 50
-    })
-    |> Repo.insert!()
   end
 
   defp insert_homunculus(character_id) do

@@ -16,7 +16,7 @@ defmodule Aesir.ZoneServer.Gm.Commands.ItemTest do
   # is stored under the PlayerState module. get_player_name/1 reads character_name
   # off that struct.
   defp register_target(char_id, name) do
-    pid = spawn(fn -> Process.sleep(:infinity) end)
+    pid = start_supervised!({Task, fn -> receive do: (:stop -> :ok) end})
 
     UnitRegistry.register_player(
       %PlayerState{character_id: char_id, account_id: 1, character_name: name},

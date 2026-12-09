@@ -14,6 +14,8 @@ defmodule Aesir.ZoneServer.Integration.WoeSiegeIntegrationTest do
 
   use Aesir.ZoneServer.IntegrationCase
 
+  import Aesir.Factory, only: [insert: 2]
+
   @moduletag :capture_log
 
   import Aesir.ZoneServer.EtsTable, only: [table_for: 1]
@@ -21,7 +23,6 @@ defmodule Aesir.ZoneServer.Integration.WoeSiegeIntegrationTest do
 
   alias Aesir.Commons.ClusterTestHelper
   alias Aesir.Commons.InterServer.PubSub, as: ServerPubSub
-  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Guild, as: GuildModel
   alias Aesir.Commons.Models.GuildCastle
@@ -176,13 +177,14 @@ defmodule Aesir.ZoneServer.Integration.WoeSiegeIntegrationTest do
       :ok = MapFlags.set_runtime(castle().map, :gvg, true)
 
       character =
-        character_fixture("WoeDead", %{
+        insert(:castle_owner_character,
+          name: "WoeDead",
           hp: 100,
           max_hp: 100,
           last_map: castle().map,
           last_x: 150,
           last_y: 150
-        })
+        )
 
       session =
         start_player_session(
@@ -261,11 +263,12 @@ defmodule Aesir.ZoneServer.Integration.WoeSiegeIntegrationTest do
       {rx, ry} = castle().respawn
 
       same_character =
-        character_fixture("GvgSame", %{
+        insert(:castle_owner_character,
+          name: "GvgSame",
           last_map: castle().map,
           last_x: rx,
           last_y: ry
-        })
+        )
 
       {:ok, _guild_state} = GuildManager.add_member(guild_id, same_character)
 
@@ -312,7 +315,7 @@ defmodule Aesir.ZoneServer.Integration.WoeSiegeIntegrationTest do
   end
 
   defp create_guild(name, master_name) do
-    master = character_fixture(master_name, %{})
+    master = insert(:castle_owner_character, name: master_name)
     :ok = seed_emperium(master.id, 2)
     session = start_session(master)
 
@@ -368,50 +371,6 @@ defmodule Aesir.ZoneServer.Integration.WoeSiegeIntegrationTest do
 
   defp start_session(%Character{} = character) do
     start_player_session(character: character, map_name: "prontera", position: {150, 150})
-  end
-
-  defp character_fixture(name, attrs) do
-    account = account_fixture(name)
-
-    {:ok, character} =
-      attrs
-      |> Enum.into(%{
-        char_num: 0,
-        class: 0,
-        base_level: 50,
-        hp: 100,
-        max_hp: 100,
-        account_id: account.id,
-        name: name,
-        last_map: "prontera",
-        last_x: 150,
-        last_y: 150,
-        save_map: "prontera",
-        save_x: 150,
-        save_y: 150
-      })
-      |> Character.new()
-      |> Repo.insert()
-
-    character
-  end
-
-  # Account userids are capped at 23 characters; the name part is shortened so
-  # the unique suffix never pushes the id over the limit.
-  defp account_fixture(userid) do
-    unique = System.unique_integer([:positive])
-
-    {:ok, account} =
-      %Account{}
-      |> Account.changeset(%{
-        userid: "woe_#{String.slice(userid, 0, 8)}_#{unique}",
-        user_pass: "password",
-        sex: "M",
-        email: "woe_#{unique}@example.com"
-      })
-      |> Repo.insert()
-
-    account
   end
 
   defp with_env(key, value, fun) do

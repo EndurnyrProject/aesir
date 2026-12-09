@@ -1,14 +1,9 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgCompulsionTest do
   use ExUnit.Case, async: true
 
-  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Passives
   alias Aesir.ZoneServer.Mmo.Skills.Rogue.RgCompulsion
   alias Aesir.ZoneServer.PlayerStateFixture
-
-  setup do
-    Catalog.reload()
-  end
 
   test "grants its shop discount through the passive" do
     player =

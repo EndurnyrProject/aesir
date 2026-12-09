@@ -268,7 +268,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtTrapIntegrationTest do
     :ok = :sys.resume(player.pid)
 
     assert_eventually(fn -> PlayerSession.get_state(player.pid).game_state.x == 48 end)
-    Process.sleep(50)
 
     state = PlayerSession.get_state(player.pid).game_state
     assert {state.x, state.y} == {48, 50}
@@ -324,7 +323,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtTrapIntegrationTest do
 
     :ok = Manager.register(ankle_group(6))
     assert :ok = pass(manager)
-    Process.sleep(50)
     assert {49, 50} == {MobSession.get_state(immune.pid).x, MobSession.get_state(immune.pid).y}
     assert Storage.get(6).state.trap.phase == :armed
     refute StatusStorage.has_status?(:mob, @mob_id, :sc_ankle)

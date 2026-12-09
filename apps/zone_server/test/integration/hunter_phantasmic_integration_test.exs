@@ -68,7 +68,7 @@ defmodule Aesir.ZoneServer.Integration.HunterPhantasmicIntegrationTest do
     })
 
     assert eventually(fn -> mob_hp(mob) == 0 end)
-    Process.sleep(100)
+    _ = :sys.get_state(mob.pid)
     assert mob_position(mob) == {151, 150}
   end
 
@@ -91,7 +91,7 @@ defmodule Aesir.ZoneServer.Integration.HunterPhantasmicIntegrationTest do
     })
 
     assert eventually(fn -> player_sp(hunter.pid) == initial_sp - 50 end)
-    Process.sleep(100)
+    _ = :sys.get_state(mob.pid)
     assert mob_hp(mob) == mob_hp_before
     assert mob_position(mob) == {151, 150}
   end
@@ -113,7 +113,8 @@ defmodule Aesir.ZoneServer.Integration.HunterPhantasmicIntegrationTest do
       target_id: mob.unit_id
     })
 
-    Process.sleep(200)
+    _ = :sys.get_state(hunter.pid)
+    _ = :sys.get_state(mob.pid)
     refute_received {:packet_sent, %SkillDamage{skill_id: @phantasmic_id}, _}
     assert player_sp(hunter.pid) == initial_sp
     assert mob_hp(mob) == mob_hp_before

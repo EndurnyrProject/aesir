@@ -41,7 +41,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterrorTest do
   end
 
   defp definition do
-    Catalog.reload()
     {:ok, definition} = Catalog.by_id(230)
     definition
   end

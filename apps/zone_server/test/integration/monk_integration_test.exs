@@ -21,8 +21,9 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
 
   import Mimic
 
+  import Aesir.Factory, only: [build: 2]
+
   alias Aesir.Commons.GameMode
-  alias Aesir.Commons.Models.Character
   alias Aesir.Net.GroundSkillCast
   alias Aesir.Net.SpiritSphereUpdate
   alias Aesir.ZoneServer.Map.Cell
@@ -132,9 +133,9 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
 
   describe "cross-session spirit exchange" do
     test "Ki Translation validates a party member, sends one delivery, and the target commits it" do
-      source = monk_fixture(5_001, party_id: 10, spheres: 1, position: {150, 150})
-      target = monk_fixture(5_002, party_id: 10, position: {151, 150})
-      _stranger = monk_fixture(5_099, party_id: 0, position: {152, 150})
+      source = register_monk(5_001, party_id: 10, spheres: 1, position: {150, 150})
+      target = register_monk(5_002, party_id: 10, position: {151, 150})
+      _stranger = register_monk(5_099, party_id: 0, position: {152, 150})
       flush_packets()
 
       # Real eligibility over the live registry: same-party member is valid, an
@@ -168,7 +169,7 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
     end
 
     test "Absorb clears the caster's own spheres locally but a player target is PvP-gated" do
-      caster = monk_fixture(5_003, spheres: 3, sp: 300)
+      caster = register_monk(5_003, spheres: 3, sp: 300)
 
       # Self absorb settles locally, clearing every sphere for a 7-per-sphere reward.
       assert {:deferred, cleared, %Deferred{effect: {:absorb_local, reward}}} =
@@ -192,7 +193,6 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
          {:absorb_spirit_spheres, Map.put(delivery_request(source, victim), :token, token)}}
       )
 
-      Process.sleep(50)
       assert sphere_count(victim.pid) == 2
       refute_receive {:"$gen_cast", {:skill, {:spirit_absorb_result, ^token, _, _}}}
     end
@@ -202,7 +202,7 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
     test "Trifecta replaces the swing, opens Quadruple, and flows into Thrust on the retained target" do
       stub(Formulas, :trifecta_activation_rate, fn _level -> 100 end)
 
-      monk = monk_fixture(2_001, spheres: 5, sp: 300)
+      monk = register_monk(2_001, spheres: 5, sp: 300)
       mob = spawn_target_mob(2_101, {151, 150}, hp: 200_000)
 
       # A normal swing is fully replaced by Trifecta and returns the Quadruple
@@ -232,7 +232,7 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
     end
 
     test "a Quadruple follow-up is not bound to the unit the chain last hit" do
-      monk = monk_fixture(2_002, spheres: 5, sp: 300)
+      monk = register_monk(2_002, spheres: 5, sp: 300)
       other = spawn_target_mob(2_102, {151, 150}, hp: 10_000)
 
       quad_state = %{monk | combo: Combo.open(Combo.new(), :quadruple, future())}
@@ -246,9 +246,9 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
 
   describe "Root establishment and level-gated follow-ups" do
     test "a player attacker is caught and both sides hold the paired lock" do
-      monk = monk_fixture(3_001, position: {150, 150})
+      monk = register_monk(3_001, position: {150, 150})
       arm_root_wait(monk.character_id, 5)
-      attacker = plain_player_fixture(3_101, {151, 150})
+      attacker = register_novice(3_101, {151, 150})
 
       MapFlags.set_runtime(@map, :pvp, true)
       on_exit(fn -> MapFlags.clear_runtime(@map, :pvp) end)
@@ -260,7 +260,7 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
     end
 
     test "a monster attacker is caught within two cells but not beyond" do
-      monk = monk_fixture(3_002, position: {150, 150})
+      monk = register_monk(3_002, position: {150, 150})
       arm_root_wait(monk.character_id, 5)
       mob = spawn_target_mob(4_100, {151, 150}, hp: 5_000)
 
@@ -287,7 +287,7 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
     end
 
     test "a live mob swing establishes the pair through the real combat path" do
-      monk = monk_fixture(3_003, position: {150, 150})
+      monk = register_monk(3_003, position: {150, 150})
       arm_root_wait(monk.character_id, 5)
       mob = spawn_target_mob(4_101, {151, 150}, hp: 5_000)
 
@@ -381,7 +381,7 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
     end
 
     test "Asura Strike requires Fury to be active" do
-      monk = monk_fixture(6_002, spheres: 5, sp: 300)
+      monk = register_monk(6_002, spheres: 5, sp: 300)
       mob = spawn_target_mob(6_102, {151, 150}, hp: 10_000)
 
       assert {:error, :requires_explosion_spirits} =
@@ -417,7 +417,7 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
 
   describe "Asura Strike full commitment" do
     test "drains SP and spheres, ends Fury, applies recovery, damages, and stages the move" do
-      monk = monk_fixture(6_004, spheres: 5, sp: 250, fury: true, position: {150, 150})
+      monk = register_monk(6_004, spheres: 5, sp: 250, fury: true, position: {150, 150})
       mob = spawn_target_mob(6_104, {151, 150}, hp: 1_000_000)
       hp_before = mob_hp(mob.pid)
 
@@ -443,7 +443,7 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
     test "an unwalkable relocation still lands the strike but stages no move" do
       stub(Cell, :traversable?, fn @map, _x, _y -> false end)
 
-      monk = monk_fixture(6_005, spheres: 5, sp: 250, fury: true, position: {150, 150})
+      monk = register_monk(6_005, spheres: 5, sp: 250, fury: true, position: {150, 150})
       mob = spawn_target_mob(6_105, {151, 150}, hp: 1_000_000)
       hp_before = mob_hp(mob.pid)
 
@@ -459,7 +459,7 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
     test "spends HP and SP, strikes the target, and pushes and stuns the enemy beside it" do
       stub(Formulas, :ki_explosion_stun_rate, fn -> 100 end)
 
-      monk = monk_fixture(6_006, sp: 200, hp: 9_000, position: {150, 150})
+      monk = register_monk(6_006, sp: 200, hp: 9_000, position: {150, 150})
       primary = spawn_target_mob(6_106, {151, 150}, hp: 500_000)
       splashed = spawn_target_mob(6_107, {152, 150}, hp: 500_000)
 
@@ -499,7 +499,7 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
   defp monk_character(id, opts) do
     {x, y} = Keyword.get(opts, :position, {150, 150})
 
-    %Character{
+    build(:character,
       id: id,
       account_id: id,
       name: "Monk#{id}",
@@ -534,7 +534,7 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
       hair_color: 1,
       clothes_color: 0,
       online: true
-    }
+    )
   end
 
   defp sphere_count(pid), do: SpiritSpheres.count(get_player_state(pid).spirit_spheres)
@@ -559,7 +559,7 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
   # Builds a registered Monk `PlayerState` (not a live session) with real,
   # calculated combat stats. The high DEX/base level over a low-flee mob keeps
   # skill hits deterministic (hit rate clamps to 100%).
-  defp monk_fixture(id, opts) do
+  defp register_monk(id, opts) do
     base = PlayerState.new(monk_character(id, opts))
     calculated = Calculator.calculate_stats(base.stats, id, [])
 
@@ -575,20 +575,20 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
 
     if Keyword.get(opts, :fury, false), do: apply_fury(id)
 
-    register_player_fixture(state)
+    register_player(state)
     state
   end
 
-  defp plain_player_fixture(id, {x, y}) do
+  defp register_novice(id, {x, y}) do
     character = %{monk_character(id, position: {x, y}) | class: 0, learned_skills: %{}}
     base = PlayerState.new(character)
     calculated = Calculator.calculate_stats(base.stats, id, [])
     state = %{base | stats: calculated}
-    register_player_fixture(state)
+    register_player(state)
     state
   end
 
-  defp register_player_fixture(state) do
+  defp register_player(state) do
     :ok = UnitRegistry.register_player(state, self())
     :ok = SpatialIndex.add_unit(:player, state.character_id, state.x, state.y, state.map_name)
   end
@@ -661,7 +661,7 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
   # a live mob's real swing claim it, so the Monk holds `root_level` and the mob
   # holds the monster level (5). Returns the Monk fixture and the caught mob.
   defp rooted_pair(monk_id, mob_id, root_level, opts) do
-    monk = monk_fixture(monk_id, Keyword.merge([position: {150, 150}], opts))
+    monk = register_monk(monk_id, Keyword.merge([position: {150, 150}], opts))
     arm_root_wait(monk_id, root_level)
     mob = spawn_target_mob(mob_id, {151, 150}, hp: 200_000)
 

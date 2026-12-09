@@ -28,13 +28,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsEnchantpoisonTest do
     register_player(caster)
     register_player(ally, 51, 50)
 
+    before = System.monotonic_time(:millisecond)
     assert {:ok, self_cast} = Interpreter.cast(caster, 138, 1, :self)
+    after_ = System.monotonic_time(:millisecond)
     assert self_cast.stats.current_state.sp == 80
-    assert_status(1, 1, 30_000)
+    assert_status(1, 1, 30_000, {before, after_})
 
+    before = System.monotonic_time(:millisecond)
     assert {:ok, ally_cast} = Interpreter.cast(caster, 138, 10, {:unit, 2})
+    after_ = System.monotonic_time(:millisecond)
     assert ally_cast.stats.current_state.sp == 80
-    assert_status(2, 10, 165_000)
+    assert_status(2, 10, 165_000, {before, after_})
   end
 
   test "non-party, cross-map, out-of-range, missing, and non-player targets fail uncommitted" do
@@ -99,13 +103,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsEnchantpoisonTest do
     refute StatusStorage.has_status?(:mob, 100, :sc_encpoison)
   end
 
-  defp assert_status(id, level, expected_duration) do
+  defp assert_status(id, level, expected_duration, {before, after_}) do
     assert %{} = status = StatusStorage.get_status(:player, id, :sc_encpoison)
     assert status.val1 == level
 
-    assert_in_delta status.expires_at - System.monotonic_time(:millisecond),
-                    expected_duration,
-                    100
+    assert status.expires_at >= before + expected_duration and
+             status.expires_at <= after_ + expected_duration
   end
 
   defp register_player(player, x \\ 50, y \\ 50) do

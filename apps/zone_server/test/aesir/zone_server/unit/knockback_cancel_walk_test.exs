@@ -28,13 +28,11 @@ defmodule Aesir.ZoneServer.Unit.KnockbackCancelWalkTest do
       {:movement, {:displace, 150, 150, @map_name, 153, 150}}
     )
 
-    Process.sleep(20)
     state = PlayerSession.get_state(player.pid).game_state
     assert {state.x, state.y, state.movement_state, state.walk_path} == {152, 150, :standing, []}
 
     flush_packets()
     GenServer.cast(player.pid, {:movement, {:displace, 152, 150, @map_name, -1, -1}})
-    Process.sleep(20)
     assert PlayerSession.get_state(player.pid).game_state.x == 152
     refute_packet_sent(Knockback)
 

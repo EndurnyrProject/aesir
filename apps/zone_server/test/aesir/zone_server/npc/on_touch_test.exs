@@ -693,7 +693,7 @@ defmodule Aesir.ZoneServer.Npc.OnTouchTest do
   end
 
   defp fake_dialog do
-    pid = spawn(fn -> Process.sleep(:infinity) end)
+    pid = start_supervised!({Agent, fn -> nil end}, id: make_ref(), restart: :temporary)
     {pid, Process.monitor(pid)}
   end
 

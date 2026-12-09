@@ -12,13 +12,14 @@ defmodule Aesir.ZoneServer.Integration.GuildProgressionIntegrationTest do
 
   use Aesir.ZoneServer.IntegrationCase
 
+  import Aesir.Factory, only: [insert: 2]
+
   @moduletag :capture_log
 
   import Ecto.Query
 
   alias Aesir.Commons.ClusterTestHelper
   alias Aesir.Commons.GameMode
-  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Guild, as: GuildModel
   alias Aesir.Net.GuildActionResult
@@ -54,7 +55,7 @@ defmodule Aesir.ZoneServer.Integration.GuildProgressionIntegrationTest do
     test "a taxed member kill levels the guild and notifies online members" do
       {master_session, guild_id} = create_guild("TaxLevelers", "TaxMaster")
 
-      member = character_fixture("TaxedMember", %{base_level: 98})
+      member = insert(:prontera_character, name: "TaxedMember", base_level: 98)
       member_session = start_session(member)
       invite_and_accept(master_session, member_session, member, guild_id)
 
@@ -109,7 +110,7 @@ defmodule Aesir.ZoneServer.Integration.GuildProgressionIntegrationTest do
     test "a taxed kill is credited to the member's own contribution and persisted" do
       {master_session, guild_id} = create_guild("TaxCredit", "CreditMaster")
 
-      member = character_fixture("CreditedMember", %{base_level: 98})
+      member = insert(:prontera_character, name: "CreditedMember", base_level: 98)
       member_session = start_session(member)
       invite_and_accept(master_session, member_session, member, guild_id)
 
@@ -149,11 +150,11 @@ defmodule Aesir.ZoneServer.Integration.GuildProgressionIntegrationTest do
 
       # Fill the base 16-member capacity (master + 15 offline members).
       for n <- 1..15 do
-        filler = character_fixture("ExtFiller#{n}", %{})
+        filler = insert(:prontera_character, name: "ExtFiller#{n}")
         {:ok, _} = GuildManager.add_member(guild_id, filler)
       end
 
-      seventeenth = character_fixture("ExtSeventeenth", %{})
+      seventeenth = insert(:prontera_character, name: "ExtSeventeenth")
       seventeenth_session = start_session(seventeenth)
 
       # At capacity the invite is refused outright.
@@ -192,7 +193,7 @@ defmodule Aesir.ZoneServer.Integration.GuildProgressionIntegrationTest do
 
     test "a non-master skill-up request is refused without spending the point" do
       {master_session, guild_id} = create_guild("NoPeons", "PeonMaster")
-      member = character_fixture("PeonMember", %{})
+      member = insert(:prontera_character, name: "PeonMember")
       member_session = start_session(member)
       invite_and_accept(master_session, member_session, member, guild_id)
 
@@ -297,7 +298,7 @@ defmodule Aesir.ZoneServer.Integration.GuildProgressionIntegrationTest do
       {master_session, guild_id} = create_guild("NoCastPeons", "NoCastMaster")
       seed_learned_skills(guild_id, %{"10010" => 1})
 
-      member = character_fixture("NoCastMember", %{})
+      member = insert(:prontera_character, name: "NoCastMember")
       member_session = start_session(member)
       invite_and_accept(master_session, member_session, member, guild_id)
 
@@ -316,7 +317,7 @@ defmodule Aesir.ZoneServer.Integration.GuildProgressionIntegrationTest do
     test "wire-allocating an aura skill starts buffing a nearby guildmate" do
       {master_session, guild_id} = create_guild("AuraGuild", "AuraMaster")
 
-      member = character_fixture("AuraMember", %{})
+      member = insert(:prontera_character, name: "AuraMember")
       member_session = start_session(member)
       invite_and_accept(master_session, member_session, member, guild_id)
 
@@ -352,7 +353,7 @@ defmodule Aesir.ZoneServer.Integration.GuildProgressionIntegrationTest do
   end
 
   defp create_guild(name, master_name) do
-    master = character_fixture(master_name, %{base_level: 50})
+    master = insert(:prontera_character, name: master_name, base_level: 50)
     seed_emperium(master.id, 2)
     session = start_session(master)
 
@@ -428,41 +429,6 @@ defmodule Aesir.ZoneServer.Integration.GuildProgressionIntegrationTest do
       })
 
     :ok
-  end
-
-  defp character_fixture(name, attrs) do
-    account = account_fixture(name)
-
-    {:ok, character} =
-      attrs
-      |> Enum.into(%{
-        char_num: 0,
-        class: 0,
-        base_level: 1,
-        account_id: account.id,
-        name: name,
-        last_map: "prontera",
-        last_x: 150,
-        last_y: 150
-      })
-      |> Character.new()
-      |> Repo.insert()
-
-    character
-  end
-
-  defp account_fixture(userid) do
-    {:ok, account} =
-      %Account{}
-      |> Account.changeset(%{
-        userid: userid,
-        user_pass: "password",
-        sex: "M",
-        email: "#{userid}@example.com"
-      })
-      |> Repo.insert()
-
-    account
   end
 
   # A pre-renewal master's guild skills are blocked for 5 minutes once the guild

@@ -82,7 +82,7 @@ defmodule Aesir.ZoneServer.Integration.BossMonsterIntegrationTest do
     # shortly after boot. Waiting for it before publishing the respawn map
     # keeps that map coordinator-free, so the respawn test owns its name and
     # its timers.
-    await_map_manager(100)
+    assert_eventually(fn -> MapManager.coordinator_status().initialized end, 5_000)
 
     index_key = Spawns
     _ = Spawns.all()
@@ -296,13 +296,17 @@ defmodule Aesir.ZoneServer.Integration.BossMonsterIntegrationTest do
       died_at = System.monotonic_time(:millisecond)
       {:noreply, before_restart} = Coordinator.handle_cast(death, before_restart)
 
-      assert [%BossRespawnRow{mob_id: @osiris_id}] = Repo.all(BossRespawnRow)
+      assert [%BossRespawnRow{mob_id: @osiris_id, respawn_at: deadline}] =
+               Repo.all(BossRespawnRow)
 
       simulate_restart(before_restart)
 
       # Real downtime, so a deadline restored from the row is distinguishable
       # from one restarted from scratch at reconcile time.
-      Process.sleep(2_500)
+      assert_eventually(
+        fn -> DateTime.diff(deadline, DateTime.utc_now(), :millisecond) <= 1_500 end,
+        2_500
+      )
 
       :ok = BossRespawn.reconcile()
       {:ok, after_restart} = Coordinator.init(map_name: @respawn_map)
@@ -328,19 +332,6 @@ defmodule Aesir.ZoneServer.Integration.BossMonsterIntegrationTest do
 
       assert [@osiris_id] == spawned_mob_ids()
       assert [] == Repo.all(BossRespawnRow)
-    end
-  end
-
-  defp await_map_manager(0) do
-    raise "MapManager did not finish starting map coordinators"
-  end
-
-  defp await_map_manager(attempts) do
-    if MapManager.coordinator_status().initialized do
-      :ok
-    else
-      Process.sleep(50)
-      await_map_manager(attempts - 1)
     end
   end
 
@@ -467,9 +458,8 @@ defmodule Aesir.ZoneServer.Integration.BossMonsterIntegrationTest do
   defp stub_mob_supervisor do
     test_pid = self()
 
-    stub(MobSupervisor, :start_link, fn _map ->
-      {:ok, spawn(fn -> Process.sleep(:infinity) end)}
-    end)
+    mob_supervisor = start_supervised!({Agent, fn -> nil end})
+    stub(MobSupervisor, :start_link, fn _map -> {:ok, mob_supervisor} end)
 
     stub(MobSupervisor, :spawn_mob, fn _map, %MobState{} = mob_state, _opts ->
       send(test_pid, {:spawned, mob_state})

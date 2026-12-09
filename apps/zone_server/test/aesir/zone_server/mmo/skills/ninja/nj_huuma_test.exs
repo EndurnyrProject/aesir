@@ -180,7 +180,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHuumaTest do
   end
 
   defp enemy(id, x, y) do
-    pid = start_supervised!({Task, fn -> Process.sleep(:infinity) end}, id: {:target, id})
+    pid = start_supervised!({Agent, fn -> nil end}, id: {:target, id})
     UnitRegistry.register_unit(:player, id, PlayerState, player(id, x, y), pid)
     :ok = SpatialIndex.add_unit(:player, id, x, y, @map)
     %{ref: {:unit, :player, id}, pid: pid}

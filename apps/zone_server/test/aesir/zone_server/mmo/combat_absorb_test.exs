@@ -82,7 +82,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatAbsorbTest do
   end
 
   defp stub_player_target(target_id) do
-    target_pid = spawn(fn -> Process.sleep(:infinity) end)
+    target_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     target = combatant(target_id, :player)
 
     target_state = %PlayerState{

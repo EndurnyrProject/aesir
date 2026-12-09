@@ -600,7 +600,122 @@ defmodule Mix.Tasks.Aesir.Import.ItemsTest do
   end
 
   describe "mode-selected source import" do
-    @tag :tmp_dir
+    @describetag :tmp_dir
+
+    setup %{tmp_dir: root} do
+      write_root(root, "item_db.yml", "ITEM_DB", "db/pre-re/item_db.yml")
+      write_root(root, "item_group_db.yml", "ITEM_GROUP_DB", "db/pre-re/item_group_db.yml")
+
+      write_body(root, "item_db.yml", "ITEM_DB", [
+        %{
+          "Id" => 501,
+          "AegisName" => "Pre_Potion",
+          "Name" => "Pre Potion",
+          "Type" => "Usable",
+          "Script" => "getitem Pre_Potion,1; getgroupitem IG_PRE_BOX;"
+        },
+        %{
+          "Id" => 2776,
+          "AegisName" => "Cool_Towel",
+          "Name" => "Adventurer's Trusty Towel",
+          "Type" => "Armor",
+          "Jobs" => %{"SuperNovice" => true, "Super_Novice" => false},
+          "Classes" => %{
+            "All_Baby" => true,
+            "All_Third" => true,
+            "All_Upper" => true,
+            "Normal" => true
+          },
+          "EquipScript" => "sc_start SC_SUMMER,INFINITE_TICK,0;",
+          "UnEquipScript" => "sc_end SC_SUMMER;"
+        },
+        %{
+          "Id" => 2777,
+          "AegisName" => "Ordinary_Status",
+          "Name" => "Ordinary Status",
+          "Type" => "Armor",
+          "Script" => "sc_start SC_SUMMER,5000,1;"
+        },
+        %{
+          "Id" => 2778,
+          "AegisName" => "Unrelated_Unequip",
+          "Name" => "Unrelated Unequip",
+          "Type" => "Armor",
+          "Script" => "bonus bVit,1;",
+          "UnEquipScript" => "heal 0,-100;"
+        },
+        %{
+          "Id" => 2779,
+          "AegisName" => "Unrelated_Equip_Lifecycle",
+          "Name" => "Unrelated Equip Lifecycle",
+          "Type" => "Armor",
+          "EquipScript" => "bonus bVit,2;",
+          "UnEquipScript" => "sc_end SC_HIDING;"
+        },
+        %{
+          "Id" => 4001,
+          "AegisName" => "Supported_Card",
+          "Name" => "Supported Card",
+          "Type" => "Card",
+          "Script" => "bonus bAgi,1;"
+        },
+        %{
+          "Id" => 4002,
+          "AegisName" => "Scriptless_Card",
+          "Name" => "Scriptless Card",
+          "Type" => "Card"
+        },
+        %{
+          "Id" => 4003,
+          "AegisName" => "Cleanup_Card",
+          "Name" => "Cleanup Card",
+          "Type" => "Card",
+          "Script" => "bonus bVit,2;",
+          "UnEquipScript" => "sc_end SC_HIDING;"
+        },
+        %{
+          "Id" => 4004,
+          "AegisName" => "Malformed_Main_Card",
+          "Name" => "Malformed Main Card",
+          "Type" => "Card",
+          "Script" => "bonus bVit,",
+          "UnEquipScript" => "sc_end SC_HIDING;"
+        },
+        %{
+          "Id" => 4005,
+          "AegisName" => "Modifier_Cleanup_Card",
+          "Name" => "Modifier Cleanup Card",
+          "Type" => "Card",
+          "Script" => "bonus bStr,1;",
+          "UnEquipScript" => "bonus bDex,1;"
+        },
+        %{
+          "Id" => 4006,
+          "AegisName" => "Future_EquipScript_Card",
+          "Name" => "Future EquipScript Card",
+          "Type" => "Card",
+          "EquipScript" => "bonus bDex,1;"
+        },
+        %{
+          "Id" => 4007,
+          "AegisName" => "Malformed_Cleanup_Card",
+          "Name" => "Malformed Cleanup Card",
+          "Type" => "Card",
+          "Script" => "bonus bInt,1;",
+          "UnEquipScript" => "sc_end SC_HIDING,"
+        }
+      ])
+
+      write_body(root, "item_group_db.yml", "ITEM_GROUP_DB", [
+        %{"Group" => "PRE_BOX", "SubGroups" => []}
+      ])
+
+      write_root(root, "skill_db.yml", "SKILL_DB", "db/pre-re/skill_db.yml")
+      write_body(root, "skill_db.yml", "SKILL_DB", [])
+
+      :ok
+    end
+
     test "bootstraps pre-renewal output without runtime catalogs", %{tmp_dir: tmp_dir} do
       originals = Map.new(@pre_files, &{&1, File.read(&1)})
 
@@ -613,7 +728,6 @@ defmodule Mix.Tasks.Aesir.Import.ItemsTest do
         File.rmdir(Path.join(~w(apps zone_server priv db pre-re items)))
       end)
 
-      write_source_fixture(tmp_dir)
       reject(&RuntimeItems.loaded?/0)
       reject(&RuntimeItems.by_id/1)
       reject(&RuntimeItems.by_aegis/1)
@@ -725,118 +839,6 @@ defmodule Mix.Tasks.Aesir.Import.ItemsTest do
       assert {%ItemDefinition{attack_element: :fire, on_equip: [{:set, :atk_ele, :fire}]}, nil} =
                Items.apply_transpile(def, script)
     end
-  end
-
-  defp write_source_fixture(root) do
-    write_root(root, "item_db.yml", "ITEM_DB", "db/pre-re/item_db.yml")
-    write_root(root, "item_group_db.yml", "ITEM_GROUP_DB", "db/pre-re/item_group_db.yml")
-
-    write_body(root, "item_db.yml", "ITEM_DB", [
-      %{
-        "Id" => 501,
-        "AegisName" => "Pre_Potion",
-        "Name" => "Pre Potion",
-        "Type" => "Usable",
-        "Script" => "getitem Pre_Potion,1; getgroupitem IG_PRE_BOX;"
-      },
-      %{
-        "Id" => 2776,
-        "AegisName" => "Cool_Towel",
-        "Name" => "Adventurer's Trusty Towel",
-        "Type" => "Armor",
-        "Jobs" => %{"SuperNovice" => true, "Super_Novice" => false},
-        "Classes" => %{
-          "All_Baby" => true,
-          "All_Third" => true,
-          "All_Upper" => true,
-          "Normal" => true
-        },
-        "EquipScript" => "sc_start SC_SUMMER,INFINITE_TICK,0;",
-        "UnEquipScript" => "sc_end SC_SUMMER;"
-      },
-      %{
-        "Id" => 2777,
-        "AegisName" => "Ordinary_Status",
-        "Name" => "Ordinary Status",
-        "Type" => "Armor",
-        "Script" => "sc_start SC_SUMMER,5000,1;"
-      },
-      %{
-        "Id" => 2778,
-        "AegisName" => "Unrelated_Unequip",
-        "Name" => "Unrelated Unequip",
-        "Type" => "Armor",
-        "Script" => "bonus bVit,1;",
-        "UnEquipScript" => "heal 0,-100;"
-      },
-      %{
-        "Id" => 2779,
-        "AegisName" => "Unrelated_Equip_Lifecycle",
-        "Name" => "Unrelated Equip Lifecycle",
-        "Type" => "Armor",
-        "EquipScript" => "bonus bVit,2;",
-        "UnEquipScript" => "sc_end SC_HIDING;"
-      },
-      %{
-        "Id" => 4001,
-        "AegisName" => "Supported_Card",
-        "Name" => "Supported Card",
-        "Type" => "Card",
-        "Script" => "bonus bAgi,1;"
-      },
-      %{
-        "Id" => 4002,
-        "AegisName" => "Scriptless_Card",
-        "Name" => "Scriptless Card",
-        "Type" => "Card"
-      },
-      %{
-        "Id" => 4003,
-        "AegisName" => "Cleanup_Card",
-        "Name" => "Cleanup Card",
-        "Type" => "Card",
-        "Script" => "bonus bVit,2;",
-        "UnEquipScript" => "sc_end SC_HIDING;"
-      },
-      %{
-        "Id" => 4004,
-        "AegisName" => "Malformed_Main_Card",
-        "Name" => "Malformed Main Card",
-        "Type" => "Card",
-        "Script" => "bonus bVit,",
-        "UnEquipScript" => "sc_end SC_HIDING;"
-      },
-      %{
-        "Id" => 4005,
-        "AegisName" => "Modifier_Cleanup_Card",
-        "Name" => "Modifier Cleanup Card",
-        "Type" => "Card",
-        "Script" => "bonus bStr,1;",
-        "UnEquipScript" => "bonus bDex,1;"
-      },
-      %{
-        "Id" => 4006,
-        "AegisName" => "Future_EquipScript_Card",
-        "Name" => "Future EquipScript Card",
-        "Type" => "Card",
-        "EquipScript" => "bonus bDex,1;"
-      },
-      %{
-        "Id" => 4007,
-        "AegisName" => "Malformed_Cleanup_Card",
-        "Name" => "Malformed Cleanup Card",
-        "Type" => "Card",
-        "Script" => "bonus bInt,1;",
-        "UnEquipScript" => "sc_end SC_HIDING,"
-      }
-    ])
-
-    write_body(root, "item_group_db.yml", "ITEM_GROUP_DB", [
-      %{"Group" => "PRE_BOX", "SubGroups" => []}
-    ])
-
-    write_root(root, "skill_db.yml", "SKILL_DB", "db/pre-re/skill_db.yml")
-    write_body(root, "skill_db.yml", "SKILL_DB", [])
   end
 
   defp write_root(root, file, type, import) do

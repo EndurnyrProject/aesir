@@ -111,7 +111,10 @@ defmodule Aesir.ZoneServer.Integration.LogoutIntegrationTest do
       spawn(fn ->
         :ok = SessionManager.set_user_online(account_id, :zone_server)
         send(test, :online)
-        Process.sleep(:infinity)
+
+        receive do
+          :stop -> :ok
+        end
       end)
 
     assert_receive :online, 2_000

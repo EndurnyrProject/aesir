@@ -135,11 +135,9 @@ defmodule Aesir.ZoneServer.Integration.HunterDetectingIntegrationTest do
   # Trap casts carry a variable cast time and an after-cast delay, so a cast
   # issued while the previous one is still resolving is rejected outright.
   defp place_trap(pid, skill_id, x, y) do
-    assert eventually(fn ->
-             cast_ground(pid, skill_id, 1, x, y)
-             Process.sleep(100)
-             trap_at?(skill_id, x, y)
-           end)
+    wait_for_act_delay(pid)
+    cast_ground(pid, skill_id, 1, x, y)
+    assert eventually(fn -> trap_at?(skill_id, x, y) end)
   end
 
   defp trap_at?(skill_id, x, y) do

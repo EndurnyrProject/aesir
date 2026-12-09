@@ -57,6 +57,55 @@ defmodule Aesir.Factory do
     }
   end
 
+  @doc "A Novice with the starter zeny, status points and colors from character creation."
+  @spec starting_character_factory() :: Character.t()
+  def starting_character_factory do
+    build(:character, zeny: 500, status_point: 48, hair_color: 1, clothes_color: 1)
+  end
+
+  @doc "A starting character at `{150, 150}` in Prontera."
+  @spec prontera_character_factory() :: Character.t()
+  def prontera_character_factory do
+    build(:starting_character, last_map: "prontera", last_x: 150, last_y: 150)
+  end
+
+  @doc "A level 50 castle owner with 100 HP and a save point in Prontera."
+  @spec castle_owner_character_factory() :: Character.t()
+  def castle_owner_character_factory do
+    build(:prontera_character,
+      base_level: 50,
+      hp: 100,
+      max_hp: 100,
+      save_map: "prontera",
+      save_x: 150,
+      save_y: 150
+    )
+  end
+
+  @doc "A level 99 Novice with siege stats and a save point in Prontera."
+  @spec siege_character_factory() :: Character.t()
+  def siege_character_factory do
+    build(:character,
+      base_level: 99,
+      job_level: 50,
+      str: 99,
+      agi: 99,
+      dex: 99,
+      luk: 0,
+      hp: 10_000,
+      max_hp: 10_000,
+      sp: 1_000,
+      max_sp: 1_000,
+      zeny: 20_000,
+      last_map: "prontera",
+      last_x: 150,
+      last_y: 150,
+      save_map: "prontera",
+      save_x: 150,
+      save_y: 150
+    )
+  end
+
   @doc "One identified Red Potion in a character's inventory."
   @spec inventory_item_factory() :: InventoryItem.t()
   def inventory_item_factory do

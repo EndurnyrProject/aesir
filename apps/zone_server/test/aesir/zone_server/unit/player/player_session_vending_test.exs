@@ -68,7 +68,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionVendingTest do
     test "sends VendingBoardShown when the entering unit has an open shop" do
       vendor = %{PlayerState.new(character(2, "Merchy")) | movement_state: :standing}
 
-      vendor_pid = spawn(fn -> Process.sleep(1000) end)
+      vendor_pid = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       UnitRegistry.register_player(vendor, vendor_pid)
       VendingRegistry.put(2, vendor_pid, shop("Cheap Pots"))
 
@@ -89,7 +89,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionVendingTest do
     test "sends no board when the entering unit has no shop" do
       vendor = %{PlayerState.new(character(2, "Plain")) | movement_state: :standing}
 
-      vendor_pid = spawn(fn -> Process.sleep(1000) end)
+      vendor_pid = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
       UnitRegistry.register_player(vendor, vendor_pid)
 
       state = %{

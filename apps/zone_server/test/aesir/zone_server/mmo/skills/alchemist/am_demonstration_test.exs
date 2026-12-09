@@ -168,8 +168,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmDemonstrationTest do
       test_pid = self()
       caster = caster_with_bottle()
       victim = %PlayerState{character_id: 2_000}
-      caster_pid = spawn(fn -> Process.sleep(:infinity) end)
-      on_exit(fn -> Process.exit(caster_pid, :kill) end)
+      caster_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
       stub(UnitRegistry, :get_unit, fn
         :player, @caster_id -> {:ok, {PlayerState, caster, caster_pid}}

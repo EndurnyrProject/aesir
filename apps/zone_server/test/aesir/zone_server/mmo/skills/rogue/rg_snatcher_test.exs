@@ -6,10 +6,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgSnatcherTest do
   alias Aesir.ZoneServer.Mmo.Skills.Rogue.RgSnatcher
   alias Aesir.ZoneServer.PlayerStateFixture
 
-  setup do
-    Catalog.reload()
-  end
-
   test "is discovered as a passive and includes TF_STEAL in its proc chance" do
     player =
       PlayerStateFixture.build(%{

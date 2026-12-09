@@ -127,7 +127,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandlerTest do
     end
   end
 
-  defp waiting_process, do: spawn(fn -> Process.sleep(:infinity) end)
+  defp waiting_process,
+    do: start_supervised!({Agent, fn -> nil end}, id: make_ref(), restart: :temporary)
 
   defp relay(to), do: spawn(fn -> receive do: (msg -> send(to, {:relayed, msg})) end)
 end

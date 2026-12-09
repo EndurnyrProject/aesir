@@ -55,10 +55,10 @@ defmodule Aesir.ZoneServer.Script.DslQuestTest do
   setup do
     Aesir.TestProbe.register!(:dsl_quest_probe)
 
-    defs = [@hunt]
-    index = %{all: defs, by_id: Map.new(defs, &{&1.id, &1})}
-    :persistent_term.put(Quests, index)
-    on_exit(fn -> :persistent_term.erase(Quests) end)
+    stub(Quests, :by_id, fn
+      id when id == @hunt.id -> {:ok, @hunt}
+      _id -> :error
+    end)
 
     :ok
   end

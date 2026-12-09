@@ -30,7 +30,6 @@ defmodule Aesir.ZoneServer.Integration.ExperienceIntegrationTest do
       # Default test mob grants 10 base / 5 job experience.
       mob = start_mob_session(unit_id: 7002, map_name: "prontera", position: {151, 150})
 
-      Process.sleep(50)
       flush_packets()
 
       # Lethal blow credited to the player drives the full death -> broadcast
@@ -94,7 +93,6 @@ defmodule Aesir.ZoneServer.Integration.ExperienceIntegrationTest do
   end
 
   defp kill(mob, player) do
-    Process.sleep(50)
     flush_packets()
 
     MobSession.apply_damage(mob.pid, 9_999, player.character.id)

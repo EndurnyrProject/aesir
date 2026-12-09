@@ -138,7 +138,7 @@ defmodule Aesir.Commons.Network.QuicConnectionTest do
   end
 
   test "closes the connection when the monitored player session dies" do
-    session = spawn(fn -> Process.sleep(:infinity) end)
+    session = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
     {pid, parent} = start_owner(session_data: %{player_session_pid: session})
     ref = Process.monitor(pid)
 

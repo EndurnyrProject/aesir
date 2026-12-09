@@ -11,10 +11,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
   """
   use Aesir.DataCase, async: false
 
+  import Aesir.Factory, only: [insert: 2]
+
   import Aesir.TestEtsSetup
 
   alias Aesir.Commons.ClusterTestHelper
-  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.PartyDisbanded
   alias Aesir.Net.PartyInfo
@@ -51,34 +52,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
     :ok
   end
 
-  defp account_fixture(userid) do
-    {:ok, account} =
-      %Account{}
-      |> Account.changeset(%{
-        userid: userid,
-        user_pass: "password",
-        sex: "M",
-        email: "#{userid}@example.com"
-      })
-      |> Repo.insert()
-
-    account
-  end
-
-  defp character_fixture(name, attrs) do
-    account = account_fixture("#{name}_acct")
-
-    {:ok, character} =
-      attrs
-      |> Enum.into(%{char_num: 0, class: 0, base_level: 1, account_id: account.id, name: name})
-      |> Character.new()
-      |> Repo.insert()
-
-    character
-  end
-
-  defp party_fixture(leader_name) do
-    leader = character_fixture(leader_name, %{})
+  defp start_party(leader_name) do
+    leader = insert(:starting_character, name: leader_name)
     {:ok, party_state} = PartyManager.create("Party-#{leader_name}", leader)
     {leader, party_state}
   end
@@ -105,8 +80,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
 
   describe "init/1 with a live party" do
     test "sends the enriched roster before processing the queued reconnect delta" do
-      {_leader, party} = party_fixture("OrderedLeader")
-      member = character_fixture("OrderedMember", %{})
+      {_leader, party} = start_party("OrderedLeader")
+      member = insert(:starting_character, name: "OrderedMember")
       {:ok, _joined} = PartyManager.add_member(party.party_id, member)
       {:ok, _offline} = PartyManager.set_online(party.party_id, member.id, false)
       member = Repo.get(Character, member.id)
@@ -144,8 +119,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
     end
 
     test "subscribes to the party topic and sends the initial PartyInfo snapshot" do
-      {_leader, party} = party_fixture("Alice")
-      member = character_fixture("Bobby", %{})
+      {_leader, party} = start_party("Alice")
+      member = insert(:starting_character, name: "Bobby")
       {:ok, _joined} = PartyManager.add_member(party.party_id, member)
       {:ok, _offline} = PartyManager.set_online(party.party_id, member.id, false)
       member = Repo.get(Character, member.id)
@@ -187,7 +162,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
 
   describe "init/1 kicked-while-offline reconciliation" do
     test "silently resets party_id to 0 when the party row is gone" do
-      character = character_fixture("Carol", %{party_id: 999_999})
+      character = insert(:starting_character, name: "Carol", party_id: 999_999)
 
       assert {:ok, state} =
                PlayerSession.init(%{character: character, connection_pid: self()})
@@ -198,10 +173,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
     end
 
     test "silently resets party_id to 0 when the character is absent from the live party" do
-      {_leader, party} = party_fixture("Dave")
+      {_leader, party} = start_party("Dave")
 
       stray =
-        character_fixture("Erin", %{party_id: party.party_id})
+        insert(:starting_character, name: "Erin", party_id: party.party_id)
 
       assert {:ok, state} =
                PlayerSession.init(%{character: stray, connection_pid: self()})
@@ -214,8 +189,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
 
   describe "terminate/2" do
     test "marks the member offline and other members see the flip via get/1" do
-      {leader, party} = party_fixture("Frank")
-      member = character_fixture("Gina", %{})
+      {leader, party} = start_party("Frank")
+      member = insert(:starting_character, name: "Gina")
       {:ok, joined} = PartyManager.add_member(party.party_id, member)
       assert Map.fetch!(joined.members, member.id).online == true
 
@@ -261,8 +236,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
 
   describe "handle_info({:social, {:party_updated, _}})" do
     test "relays a PartyInfo snapshot to the client when still a member" do
-      {_leader, party} = party_fixture("Henry")
-      member = character_fixture("Ivyx", %{})
+      {_leader, party} = start_party("Henry")
+      member = insert(:starting_character, name: "Ivyx")
       {:ok, joined} = PartyManager.add_member(party.party_id, member)
 
       state = %{
@@ -278,8 +253,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
     end
 
     test "unsubscribes and clears party_id when this member was removed" do
-      {_leader, party} = party_fixture("Jack")
-      member = character_fixture("Kimmy", %{})
+      {_leader, party} = start_party("Jack")
+      member = insert(:starting_character, name: "Kimmy")
       {:ok, _joined} = PartyManager.add_member(party.party_id, member)
 
       PubSub.subscribe(Aesir.PubSub, "party:#{party.party_id}")
@@ -374,7 +349,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
 
   describe "handle_info({:social, {:party_disbanded, _, _}})" do
     test "sends PartyDisbanded, unsubscribes, and clears party_id" do
-      {leader, party} = party_fixture("Liam")
+      {leader, party} = start_party("Liam")
 
       PubSub.subscribe(Aesir.PubSub, "party:#{party.party_id}")
 
@@ -414,7 +389,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
 
   describe "level-up pushes base_level to the party entry" do
     test "ExperienceHandler.handle_gain_exp/3 pushes the new base_level" do
-      {leader, party} = party_fixture("Mona")
+      {leader, party} = start_party("Mona")
 
       character = Repo.get(Character, leader.id)
       game_state = %{PlayerState.new(character) | party_id: party.party_id}
@@ -440,7 +415,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
       # concurrently-running `async: true` test that happens to call the
       # same function (e.g. a live `MobSession` tick) -- exactly the
       # narrowly-matched stubs a plain warp unit test would reach for.
-      {leader, party} = party_fixture("Nora")
+      {leader, party} = start_party("Nora")
 
       character = Repo.get(Character, leader.id)
 

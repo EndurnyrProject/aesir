@@ -105,7 +105,6 @@ defmodule Aesir.ZoneServer.Integration.AlchemistHomunculusLifecycleSkillsTest do
     end)
 
     cast(failed.pid, @call, 1)
-    Process.sleep(100)
 
     failed_after = PlayerSession.get_state(failed.pid)
     assert failed_after.game_state.inventory == failed_before.game_state.inventory
@@ -411,7 +410,6 @@ defmodule Aesir.ZoneServer.Integration.AlchemistHomunculusLifecycleSkillsTest do
       assert casting.game_state.stats.current_state.sp == before.game_state.stats.current_state.sp
       token = casting.game_state.casting.token
       send(session.pid, {:skill, {:cast_complete, make_ref()}})
-      Process.sleep(20)
       assert PlayerSession.get_state(session.pid).homunculus.lifecycle == :dead
 
       completed_at = System.monotonic_time(:millisecond)

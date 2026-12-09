@@ -2,6 +2,7 @@ defmodule Aesir.CharServerTest do
   use ExUnit.Case, async: true
   use Mimic
 
+  import Aesir.Factory, only: [build: 2]
   import ExUnit.CaptureLog
 
   alias Aesir.CharServer
@@ -9,7 +10,6 @@ defmodule Aesir.CharServerTest do
   alias Aesir.CharServer.CharacterSession
   alias Aesir.CharServer.Config.ServerInfo
   alias Aesir.Commons.GameMode
-  alias Aesir.Commons.Models.Character
   alias Aesir.Commons.SessionManager
   alias Aesir.Net.Character, as: NetCharacter
   alias Aesir.Net.CharAuthFailed
@@ -79,7 +79,7 @@ defmodule Aesir.CharServerTest do
     test "returns the mapped character list on a valid session" do
       updated_session = %{account_id: 1001, authenticated: true, username: "testuser"}
 
-      character = character_fixture(last_map: "prontera.gat")
+      character = build(:character, id: 5, name: "TestChar", last_map: "prontera.gat")
 
       CharacterSession
       |> stub(:validate_character_session, fn 1001, 123, 456, 0 ->
@@ -161,7 +161,8 @@ defmodule Aesir.CharServerTest do
     test "returns zone server info for a valid character slot" do
       session_data = %{account_id: 1001, authenticated: true, username: "testuser"}
 
-      character = character_fixture(last_map: "prontera", last_x: 150, last_y: 180)
+      character =
+        build(:character, id: 5, name: "TestChar", last_map: "prontera", last_x: 150, last_y: 180)
 
       cluster_id = ServerInfo.cluster_id()
 
@@ -198,7 +199,8 @@ defmodule Aesir.CharServerTest do
     test "logs error and returns session unchanged when no zone servers are available" do
       session_data = %{account_id: 1001, authenticated: true, username: "testuser"}
 
-      character = character_fixture(last_map: "prontera", last_x: 150, last_y: 180)
+      character =
+        build(:character, id: 5, name: "TestChar", last_map: "prontera", last_x: 150, last_y: 180)
 
       Characters
       |> stub(:select_character, fn 1001, 0 -> {:ok, character} end)
@@ -219,7 +221,7 @@ defmodule Aesir.CharServerTest do
   describe "character creation" do
     test "returns CharCreated with mapped character on success" do
       session_data = %{account_id: 1001}
-      character = character_fixture(id: 7, name: "Newbie")
+      character = build(:character, id: 7, name: "Newbie", last_map: "prontera")
 
       Characters
       |> stub(:create_character, fn 1001, _char_data -> {:ok, character} end)
@@ -243,7 +245,7 @@ defmodule Aesir.CharServerTest do
 
     test "passes the correct char_data map to create_character" do
       session_data = %{account_id: 1001}
-      character = character_fixture(id: 7, name: "Newbie")
+      character = build(:character, id: 7, name: "Newbie", last_map: "prontera")
 
       Characters
       |> stub(:create_character, fn 1001, char_data ->
@@ -422,7 +424,7 @@ defmodule Aesir.CharServerTest do
   describe "character list refresh" do
     test "returns CharList with characters on success" do
       session_data = %{account_id: 1001, authenticated: true}
-      character = character_fixture([])
+      character = build(:character, id: 5, name: "TestChar", last_map: "prontera")
 
       Characters
       |> stub(:list_characters, fn 1001, ^session_data -> {:ok, [character]} end)
@@ -507,49 +509,5 @@ defmodule Aesir.CharServerTest do
 
       assert log =~ "Unhandled"
     end
-  end
-
-  defp character_fixture(overrides) do
-    base = %Character{
-      id: 5,
-      name: "TestChar",
-      class: 0,
-      base_level: 1,
-      job_level: 1,
-      base_exp: 0,
-      job_exp: 0,
-      zeny: 0,
-      hp: 40,
-      max_hp: 40,
-      sp: 11,
-      max_sp: 11,
-      str: 1,
-      agi: 1,
-      vit: 1,
-      int: 1,
-      dex: 1,
-      luk: 1,
-      status_point: 0,
-      skill_point: 0,
-      hair: 1,
-      hair_color: 0,
-      clothes_color: 0,
-      weapon: 0,
-      shield: 0,
-      head_top: 0,
-      head_mid: 0,
-      head_bottom: 0,
-      robe: 0,
-      char_num: 0,
-      last_map: "prontera",
-      sex: "M",
-      option: 0,
-      karma: 0,
-      manner: 0,
-      rename: 0,
-      delete_date: nil
-    }
-
-    struct(base, overrides)
   end
 end

@@ -48,7 +48,6 @@ defmodule Aesir.ZoneServer.Integration.CombatIntegrationTest do
         )
 
       # Clear any spawn packets from initialization
-      Process.sleep(100)
       flush_packets()
 
       # Get player stats and state for combat
@@ -61,7 +60,6 @@ defmodule Aesir.ZoneServer.Integration.CombatIntegrationTest do
       damage_packet =
         Enum.reduce_while(1..30, nil, fn _, _acc ->
           assert Combat.execute_attack(stats, player_state, mob.unit_id) == :ok
-          Process.sleep(20)
 
           hit =
             DamageDealt
@@ -77,7 +75,6 @@ defmodule Aesir.ZoneServer.Integration.CombatIntegrationTest do
       assert damage_packet.damage > 0
 
       # Verify mob actually took damage
-      Process.sleep(50)
       mob_state = get_mob_state(mob.pid)
       assert mob_state.hp < 100
       assert mob_state.hp == 100 - damage_packet.damage
@@ -147,7 +144,6 @@ defmodule Aesir.ZoneServer.Integration.CombatIntegrationTest do
       assert length(packets) >= 2
 
       # TODO: Fix aggro checking - mob aggro system may work differently
-      # Process.sleep(50)
       # assert mob_has_aggro?(mob.unit_id, player1.character.id)
       # assert mob_has_aggro?(mob.unit_id, player2.character.id)
     end
@@ -181,7 +177,6 @@ defmodule Aesir.ZoneServer.Integration.CombatIntegrationTest do
       mob_state =
         Enum.reduce_while(1..30, get_mob_state(mob.pid), fn _, _acc ->
           Combat.execute_attack(stats, player_state, mob.unit_id)
-          Process.sleep(20)
           state = get_mob_state(mob.pid)
           if state.hp <= 0, do: {:halt, state}, else: {:cont, state}
         end)
@@ -490,14 +485,11 @@ defmodule Aesir.ZoneServer.Integration.CombatIntegrationTest do
           max_hp: 50
         )
 
-      # Wait for initialization
-      Process.sleep(50)
       flush_packets()
 
       send(player.pid, {:movement, :movement_completed})
 
-      # Give it time to process
-      Process.sleep(100)
+      _ = :sys.get_state(player.pid)
 
       # We can also verify some basic combat packet was sent
       packets = collect_packets_of_type(DamageDealt, 200)
@@ -556,9 +548,6 @@ defmodule Aesir.ZoneServer.Integration.CombatIntegrationTest do
       # Execute attack which should kill the mob
       result = Combat.execute_attack(stats, player_state, mob.unit_id)
       assert result == :ok
-
-      # Wait for death processing
-      Process.sleep(200)
 
       # Verify despawn packet was sent with the death reason
       despawn_packets = collect_packets_of_type(UnitDespawn, 300)

@@ -88,7 +88,14 @@ defmodule Aesir.ZoneServer.Integration.MagicReflectIntegrationTest do
         {caster, target} =
           scenario(
             caster: [equip: %{magic_damage_return: 100}],
-            target: [connection_pid: spawn_link(fn -> Process.sleep(:infinity) end)]
+            target: [
+              connection_pid:
+                spawn_link(fn ->
+                  receive do
+                    :stop -> :ok
+                  end
+                end)
+            ]
           )
 
         equip_player_with(target, %{magic_damage_return: 100})

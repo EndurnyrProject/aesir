@@ -15,7 +15,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcOwnerEventHandlerTest do
   setup :verify_on_exit!
 
   test "starts one owner event under the interaction lock" do
-    interaction_pid = spawn(fn -> Process.sleep(:infinity) end)
+    interaction_pid = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
 
     expect(Events, :trigger_attached, fn 77, "OnMyMobDead", ctx, session_pid ->
       assert ctx.char_id == 1000
@@ -36,7 +36,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcOwnerEventHandlerTest do
 
   test "an open dialog queues an owner event" do
     reject(&Events.trigger_attached/4)
-    script = spawn(fn -> Process.sleep(:infinity) end)
+    script = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
     initial = %{state() | interaction_lock: {script, Process.monitor(script), 500}}
 
     assert {:noreply, queued} =
@@ -51,7 +51,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcOwnerEventHandlerTest do
   end
 
   test "pending skill text does not block an owner event and remains active" do
-    interaction_pid = spawn(fn -> Process.sleep(:infinity) end)
+    interaction_pid = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
 
     expect(Events, :trigger_attached, fn 77, "OnMyMobDead", _ctx, _pid ->
       {:ok, interaction_pid}

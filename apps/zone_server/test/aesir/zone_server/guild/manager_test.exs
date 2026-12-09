@@ -44,7 +44,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     :ok
   end
 
-  defp guild_fixture(master_name) do
+  defp start_guild(master_name) do
     master = insert(:character, name: master_name)
     {:ok, state} = Manager.create("Guild-#{master_name}", master)
     {master, state}
@@ -88,7 +88,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "seeds default position flags (master invite+expel, newbie none)" do
-      {_master, state} = guild_fixture("Seeded")
+      {_master, state} = start_guild("Seeded")
 
       master_pos = Map.fetch!(state.positions, 0)
       assert master_pos.name == "GuildMaster"
@@ -147,8 +147,8 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "rebuilds a guild's relations from persisted rows" do
-      {_master, created} = guild_fixture("RebuildRelations")
-      {_ally_master, ally} = guild_fixture("RebuildRelationsAlly")
+      {_master, created} = start_guild("RebuildRelations")
+      {_ally_master, ally} = start_guild("RebuildRelationsAlly")
       ally_id = ally.guild_id
       assert :ok = Relations.ally(created.guild_id, ally_id)
 
@@ -164,12 +164,12 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "is a no-op when an entry is already running" do
-      {_master, created} = guild_fixture("AlreadyUp")
+      {_master, created} = start_guild("AlreadyUp")
       assert {:ok, ^created} = Manager.ensure_started(created.guild_id)
     end
 
     test "hydrates progression fields, integer-keying jsonb learned skills" do
-      {_master, created} = guild_fixture("ProgressionHydrate")
+      {_master, created} = start_guild("ProgressionHydrate")
 
       {1, nil} =
         from(g in GuildModel, where: g.id == ^created.guild_id)
@@ -189,7 +189,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
   describe "add_member/2" do
     test "joins at the Newbie position, persists, and broadcasts {:guild_updated, state}" do
-      {_master, created} = guild_fixture("Joiners")
+      {_master, created} = start_guild("Joiners")
       joiner = insert(:character, name: "Newcomer")
 
       Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{created.guild_id}")
@@ -207,7 +207,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "rejects a full guild (cap 16) without mutating state" do
-      {_master, created} = guild_fixture("Packed")
+      {_master, created} = start_guild("Packed")
       full = fill_to(created, @max_members, "Packed")
 
       overflow = insert(:character, name: "Overflow")
@@ -221,7 +221,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "two concurrent adds into the last slot yield one success and one guild_full" do
-      {_master, created} = guild_fixture("Race")
+      {_master, created} = start_guild("Race")
       filled = fill_to(created, @max_members - 1, "Race")
 
       a = insert(:character, name: "RaceA")
@@ -241,7 +241,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
   describe "member slots" do
     test "a rebuilt entry numbers members by position, a joiner takes the lowest free slot" do
-      {master, created} = guild_fixture("Slots")
+      {master, created} = start_guild("Slots")
       first = insert(:character, name: "SlotsFirst")
       second = insert(:character, name: "SlotsSecond")
       {:ok, _} = Manager.add_member(created.guild_id, first)
@@ -262,7 +262,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "a member's presence update keeps its slot" do
-      {master, created} = guild_fixture("SlotsSync")
+      {master, created} = start_guild("SlotsSync")
       pushed = Member.new(master.id, master.name, 99, true, 0)
 
       {:ok, state} = Manager.sync_member(created.guild_id, master.id, pushed)
@@ -275,7 +275,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
   describe "remove_member/2" do
     test "drops a non-master member and resets its row" do
-      {_master, created} = guild_fixture("Leavers")
+      {_master, created} = start_guild("Leavers")
       joiner = insert(:character, name: "Quitter")
       {:ok, joined} = Manager.add_member(created.guild_id, joiner)
 
@@ -290,7 +290,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "the master leaving disbands the guild" do
-      {master, created} = guild_fixture("MasterLeaves")
+      {master, created} = start_guild("MasterLeaves")
       joiner = insert(:character, name: "Follower")
       {:ok, _joined} = Manager.add_member(created.guild_id, joiner)
 
@@ -311,7 +311,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
   describe "disband/2" do
     test "resets every member, deletes positions/expulsions/guild, stops the entry, broadcasts" do
-      {master, created} = guild_fixture("Doomed")
+      {master, created} = start_guild("Doomed")
       joiner = insert(:character, name: "DoomedMember")
       {:ok, _joined} = Manager.add_member(created.guild_id, joiner)
       other = insert(:character, name: "Expelled")
@@ -341,7 +341,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "publishes {:disbanded, guild_id} on the guild lifecycle topic" do
-      {_master, created} = guild_fixture("LifecycleDoomed")
+      {_master, created} = start_guild("LifecycleDoomed")
       guild_id = created.guild_id
 
       assert :ok = Lifecycle.subscribe()
@@ -351,8 +351,8 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "disbanding an allied guild refreshes the peer's live entry and leaves no rows" do
-      {_master, disbanded} = guild_fixture("DisbandedAlly")
-      {_peer_master, peer} = guild_fixture("SurvivingAlly")
+      {_master, disbanded} = start_guild("DisbandedAlly")
+      {_peer_master, peer} = start_guild("SurvivingAlly")
       disbanded_id = disbanded.guild_id
       peer_id = peer.guild_id
       assert :ok = Relations.ally(disbanded_id, peer_id)
@@ -371,8 +371,8 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "disbanding a guild refreshes a peer that declared it an antagonist" do
-      {_master, disbanded} = guild_fixture("AntagonizedGuild")
-      {_peer_master, peer} = guild_fixture("AntagonizingPeer")
+      {_master, disbanded} = start_guild("AntagonizedGuild")
+      {_peer_master, peer} = start_guild("AntagonizingPeer")
       disbanded_id = disbanded.guild_id
       peer_id = peer.guild_id
 
@@ -387,7 +387,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "a failed disband leaves the storage claim and window usable" do
-      {master, created} = guild_fixture("FailedDisband")
+      {master, created} = start_guild("FailedDisband")
       guild_id = created.guild_id
       ctx = %{guild_id: guild_id, char_id: master.id, session_pid: self(), capacity: 600}
 
@@ -417,7 +417,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "an in-flight withdraw after the cascade rolls back as stale" do
-      {master, created} = guild_fixture("StaleDisband")
+      {master, created} = start_guild("StaleDisband")
       guild_id = created.guild_id
       ctx = %{guild_id: guild_id, char_id: master.id, session_pid: self(), capacity: 600}
 
@@ -456,7 +456,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "a post-cascade deposit is rejected without crashing the session" do
-      {master, created} = guild_fixture("CascadeDeposit")
+      {master, created} = start_guild("CascadeDeposit")
       guild_id = created.guild_id
       ctx = %{guild_id: guild_id, char_id: master.id, session_pid: self(), capacity: 600}
 
@@ -505,7 +505,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "a failed claim stop cannot suppress a committed disband" do
-      {master, created} = guild_fixture("StopFailure")
+      {master, created} = start_guild("StopFailure")
       guild_id = created.guild_id
       Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{guild_id}")
       assert :ok = Lock.claim(guild_id, master.id, self())
@@ -530,7 +530,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
   describe "expel/4" do
     test "master expels a member, resets the row, and writes exactly one expulsion" do
-      {master, created} = guild_fixture("Expellers")
+      {master, created} = start_guild("Expellers")
       target = insert(:character, name: "Troublemaker")
       {:ok, _joined} = Manager.add_member(created.guild_id, target)
 
@@ -558,7 +558,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "denies a requester without the EXPEL permission" do
-      {_master, created} = guild_fixture("Gated")
+      {_master, created} = start_guild("Gated")
       member = insert(:character, name: "Powerless")
       {:ok, _} = Manager.add_member(created.guild_id, member)
       target = insert(:character, name: "Victim")
@@ -571,14 +571,14 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "refuses to expel the master" do
-      {master, created} = guild_fixture("Untouchable")
+      {master, created} = start_guild("Untouchable")
 
       assert {:error, :cannot_target_master} =
                Manager.expel(created.guild_id, master.id, master.id, "self")
     end
 
     test "a member granted expel permission can expel" do
-      {master, created} = guild_fixture("Delegated")
+      {master, created} = start_guild("Delegated")
       officer = insert(:character, name: "Officer")
       {:ok, _} = Manager.add_member(created.guild_id, officer)
       target = insert(:character, name: "Doomed2")
@@ -601,7 +601,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
   describe "change_emblem/3" do
     test "master bumps emblem_id and stores the blob, broadcasting the change" do
-      {master, created} = guild_fixture("Emblazoned")
+      {master, created} = start_guild("Emblazoned")
       Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{created.guild_id}")
 
       blob = <<"BM", 0, 1, 2, 3>>
@@ -620,7 +620,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "denies a non-master" do
-      {_master, created} = guild_fixture("EmblemGate")
+      {_master, created} = start_guild("EmblemGate")
       member = insert(:character, name: "NotMaster")
       {:ok, _} = Manager.add_member(created.guild_id, member)
 
@@ -633,7 +633,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
   describe "set_notice/3" do
     test "master sets the notice and it persists" do
-      {master, created} = guild_fixture("Announcers")
+      {master, created} = start_guild("Announcers")
 
       assert {:ok, state} =
                Manager.set_notice(created.guild_id, master.id, %{
@@ -648,7 +648,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "denies a non-master" do
-      {_master, created} = guild_fixture("NoticeGate")
+      {_master, created} = start_guild("NoticeGate")
       member = insert(:character, name: "Grunt")
       {:ok, _} = Manager.add_member(created.guild_id, member)
 
@@ -659,7 +659,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
   describe "edit_position/3" do
     test "master edits a non-zero position and it persists" do
-      {master, created} = guild_fixture("Editors")
+      {master, created} = start_guild("Editors")
 
       assert {:ok, state} =
                Manager.edit_position(created.guild_id, master.id, %{
@@ -679,7 +679,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "persists can_storage and preserves it when an older client omits the field" do
-      {master, created} = guild_fixture("StorageEditors")
+      {master, created} = start_guild("StorageEditors")
 
       assert {:ok, _state} =
                Manager.edit_position(created.guild_id, master.id, %{
@@ -724,7 +724,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "refuses to edit the protected index 0" do
-      {master, created} = guild_fixture("Protected")
+      {master, created} = start_guild("Protected")
 
       assert {:error, :no_permission} =
                Manager.edit_position(created.guild_id, master.id, %{
@@ -738,7 +738,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "denies a non-positions member" do
-      {_master, created} = guild_fixture("PosGate")
+      {_master, created} = start_guild("PosGate")
       member = insert(:character, name: "Peon")
       {:ok, _} = Manager.add_member(created.guild_id, member)
 
@@ -754,7 +754,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
   describe "assign_member_position/4" do
     test "master assigns a member to a position and it persists" do
-      {master, created} = guild_fixture("Assigners")
+      {master, created} = start_guild("Assigners")
       member = insert(:character, name: "Climber")
       {:ok, _} = Manager.add_member(created.guild_id, member)
 
@@ -766,7 +766,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "denies a non-master" do
-      {_master, created} = guild_fixture("AssignGate")
+      {_master, created} = start_guild("AssignGate")
       member = insert(:character, name: "Nobody")
       {:ok, _} = Manager.add_member(created.guild_id, member)
       other = insert(:character, name: "Other")
@@ -777,7 +777,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "rejects an out-of-range index" do
-      {master, created} = guild_fixture("RangeCheck")
+      {master, created} = start_guild("RangeCheck")
       member = insert(:character, name: "Ranged")
       {:ok, _} = Manager.add_member(created.guild_id, member)
 
@@ -788,7 +788,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
   describe "sync_member/3" do
     test "broadcasts {:guild_member_updated, guild_id, member} on a change" do
-      {master, created} = guild_fixture("SyncChange")
+      {master, created} = start_guild("SyncChange")
       %Member{} = old = Map.fetch!(created.members, master.id)
       member = %Member{old | hp: 777, map_name: "morocc"}
 
@@ -802,7 +802,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "preserves the stored position_index against a presence projection" do
-      {master, created} = guild_fixture("SyncPosition")
+      {master, created} = start_guild("SyncPosition")
       %Member{} = old = Map.fetch!(created.members, master.id)
       assert old.position_index == 0
 
@@ -820,7 +820,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "identical snapshots are a no-op" do
-      {master, created} = guild_fixture("SyncNoop")
+      {master, created} = start_guild("SyncNoop")
       member = Map.fetch!(created.members, master.id)
 
       Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{created.guild_id}")
@@ -830,7 +830,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "rejects a snapshot whose identity differs from the member key" do
-      {master, created} = guild_fixture("SyncIdentity")
+      {master, created} = start_guild("SyncIdentity")
       %Member{} = old = Map.fetch!(created.members, master.id)
       member = %Member{old | char_id: master.id + 1}
 
@@ -843,7 +843,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "a presence projection keeps the member's stored contribution" do
-      {master, created} = guild_fixture("SyncExp")
+      {master, created} = start_guild("SyncExp")
       :ok = Manager.contribute_exp(created.guild_id, master.id, 300)
       pushed = Member.new(master.id, master.name, 99, true, 0, "morocc")
 
@@ -888,7 +888,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
   describe "member contribution reset" do
     test "leaving and being expelled both zero the character's guild_exp" do
-      {master, created} = guild_fixture("ExpReset")
+      {master, created} = start_guild("ExpReset")
       leaver = insert(:character, name: "ExpLeaver")
       expelled = insert(:character, name: "ExpExpelled")
       {:ok, _} = Manager.add_member(created.guild_id, leaver)
@@ -905,7 +905,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "disbanding zeroes every member's guild_exp" do
-      {master, created} = guild_fixture("ExpDisband")
+      {master, created} = start_guild("ExpDisband")
       :ok = Manager.contribute_exp(created.guild_id, master.id, 100)
 
       assert :ok = Manager.disband(created.guild_id, "gm_action")
@@ -916,7 +916,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
   describe "notice author" do
     test "an edit records the editor's name and the edit time, and both survive a rebuild" do
-      {master, created} = guild_fixture("NoticeAuthor")
+      {master, created} = start_guild("NoticeAuthor")
       assert created.notice_author == ""
       assert created.notice_posted_at == 0
 
@@ -935,7 +935,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "a member whose position grants can_notice edits the notice" do
-      {master, created} = guild_fixture("NoticeGranted")
+      {master, created} = start_guild("NoticeGranted")
       member = insert(:character, name: "NoticeScribe")
       {:ok, _} = Manager.add_member(created.guild_id, member)
 
@@ -957,7 +957,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
   describe "edit_position/3 notice and relations flags" do
     test "sets and persists both flags, and an edit that omits them leaves them unchanged" do
-      {master, created} = guild_fixture("FlagEditors")
+      {master, created} = start_guild("FlagEditors")
 
       assert {:ok, state} =
                Manager.edit_position(created.guild_id, master.id, %{
@@ -987,7 +987,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "new guilds seed every position without either flag" do
-      {_master, created} = guild_fixture("FlagDefaults")
+      {_master, created} = start_guild("FlagDefaults")
 
       refute Enum.any?(Map.values(created.positions), &(&1.can_notice or &1.can_relations))
     end
@@ -995,7 +995,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
   describe "activity log" do
     test "founding is the guild's first entry, with the founder as actor" do
-      {master, created} = guild_fixture("LogFounded")
+      {master, created} = start_guild("LogFounded")
       founder = master.name
 
       assert [%Activity{kind: :created, actor: ^founder, at: at}] = created.activity
@@ -1003,7 +1003,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "membership and position changes are logged newest first and survive a rebuild" do
-      {master, created} = guild_fixture("LogMembers")
+      {master, created} = start_guild("LogMembers")
       joiner = insert(:character, name: "LogJoiner")
       expelled = insert(:character, name: "LogExpelled")
       {:ok, _} = Manager.add_member(created.guild_id, joiner, master.id)
@@ -1045,7 +1045,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "re-assigning a member to the position it already holds logs nothing" do
-      {master, created} = guild_fixture("LogSamePosition")
+      {master, created} = start_guild("LogSamePosition")
       joiner = insert(:character, name: "LogStays")
       {:ok, joined} = Manager.add_member(created.guild_id, joiner)
 
@@ -1056,7 +1056,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "a raised guild skill is logged with the master, the skill and its new level" do
-      {master, created} = guild_fixture("LogSkill")
+      {master, created} = start_guild("LogSkill")
 
       {1, nil} =
         from(g in GuildModel, where: g.id == ^created.guild_id)
@@ -1074,7 +1074,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "the entry keeps only the newest 30 entries" do
-      {_master, created} = guild_fixture("LogCapped")
+      {_master, created} = start_guild("LogCapped")
 
       for n <- 1..31 do
         :ok = Manager.record_activity(created.guild_id, :castle_taken, %{subject: "Castle #{n}"})
@@ -1087,7 +1087,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "record_activity/3 broadcasts the updated state of a live entry" do
-      {_master, created} = guild_fixture("LogBroadcast")
+      {_master, created} = start_guild("LogBroadcast")
       Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{created.guild_id}")
 
       assert :ok =
@@ -1099,7 +1099,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "record_activity/3 still writes the row of a guild whose entry is not running" do
-      {_master, created} = guild_fixture("LogOffline")
+      {_master, created} = start_guild("LogOffline")
       ClusterTestHelper.clear_all()
 
       assert :ok =
@@ -1110,9 +1110,9 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     end
 
     test "disbanding deletes the guild's rows and logs the lost relation on its peers" do
-      {_master, disbanded} = guild_fixture("LogDisbanded")
-      {_ally_master, ally} = guild_fixture("LogDisbandAlly")
-      {_foe_master, foe} = guild_fixture("LogDisbandFoe")
+      {_master, disbanded} = start_guild("LogDisbanded")
+      {_ally_master, ally} = start_guild("LogDisbandAlly")
+      {_foe_master, foe} = start_guild("LogDisbandFoe")
       assert :ok = Relations.ally(disbanded.guild_id, ally.guild_id)
       assert :ok = Relations.declare_antagonist(foe.guild_id, disbanded.guild_id)
 

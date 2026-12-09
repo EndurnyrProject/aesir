@@ -240,7 +240,7 @@ defmodule Aesir.ZoneServer.Integration.PaladinSkillsTest do
     devotee_sp = devotee_stats.current_state.sp
     devotee_max_sp = devotee_stats.derived_stats.max_sp
 
-    Process.sleep(2_100)
+    wait_for_act_delay(paladin.pid)
     cast(paladin, @pressure, 1, devotee.character.id)
 
     assert eventually(
@@ -256,7 +256,7 @@ defmodule Aesir.ZoneServer.Integration.PaladinSkillsTest do
     assert get_player_state(crusader.pid).stats.current_state.hp == crusader_hp
 
     :ok = StatusStorage.apply_status(:player, crusader.character.id, :sc_hiding, val1: 1)
-    Process.sleep(2_100)
+    wait_for_act_delay(paladin.pid)
     flush_packets()
     paladin_sp = get_player_state(paladin.pid).stats.current_state.sp
     cast(paladin, @pressure, 1, crusader.character.id)
@@ -490,6 +490,12 @@ defmodule Aesir.ZoneServer.Integration.PaladinSkillsTest do
     session = start_player_session(character: character, map_name: @map, position: position)
     on_exit(fn -> if Process.alive?(session.pid), do: end_player_session(session) end)
     session
+  end
+
+  defp wait_for_act_delay(pid) do
+    assert_eventually(fn ->
+      PlayerState.act_ready?(get_player_state(pid), System.monotonic_time(:millisecond))
+    end)
   end
 
   defp cast(paladin, skill_id, level, target_id \\ nil) do

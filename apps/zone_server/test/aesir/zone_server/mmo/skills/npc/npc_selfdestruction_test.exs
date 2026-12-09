@@ -20,7 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestructionTest do
 
   setup do
     test_pid = self()
-    caster_pid = spawn(fn -> Process.sleep(:infinity) end)
+    caster_pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
 
     stub(SkillAttack, :execute_misc_splash, fn _caster, {50, 60}, 5, opts ->
       send(test_pid, {:splash, opts})

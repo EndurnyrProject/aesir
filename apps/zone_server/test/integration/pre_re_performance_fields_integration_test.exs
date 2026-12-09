@@ -215,7 +215,7 @@ defmodule Aesir.ZoneServer.Integration.PreRePerformanceFieldsIntegrationTest do
 
     # The shared cells strike as Dissonance every 3 s, but both songs' units
     # carry NoMob, which the dance switch keeps.
-    Process.sleep(3_200)
+    refute_eventually(fn -> get_mob_state(mob.pid).hp != before_mob_hp end, 3_200)
     assert get_mob_state(mob.pid).hp == before_mob_hp
 
     for status <- [:sc_whistle, :sc_poembragi] do

@@ -1,5 +1,5 @@
 defmodule Aesir.ZoneServer.ConfigTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
   alias Aesir.ZoneServer.Config
 

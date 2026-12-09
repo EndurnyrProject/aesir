@@ -3,8 +3,9 @@ defmodule Aesir.ZoneServer.Integration.PetRelationshipIntegrationTest do
 
   import Bitwise
 
+  import Aesir.Factory, only: [insert: 2]
+
   alias Aesir.Commons.GameMode
-  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Pet
   alias Aesir.Net.MapLoaded
@@ -48,7 +49,17 @@ defmodule Aesir.ZoneServer.Integration.PetRelationshipIntegrationTest do
 
   test "feeding raises intimacy, overfeeding makes the pet run away and a warp deletes it" do
     {:ok, poring} = Catalog.by_mob(@poring)
-    character = character_fixture("PetFeed")
+
+    character =
+      insert(:character,
+        base_level: 10,
+        job_level: 10,
+        learned_skills: %{"1" => 9},
+        last_map: @map,
+        last_x: 50,
+        last_y: 50
+      )
+
     seed_item(character.id, @incubator)
     seed_item(character.id, poring.food_item_id, 3)
     owner = start(character, @map, {50, 50})
@@ -89,7 +100,17 @@ defmodule Aesir.ZoneServer.Integration.PetRelationshipIntegrationTest do
 
   test "a bonded pet boosts the owner, takes one rename and wears its accessory" do
     {:ok, poring} = Catalog.by_mob(@poring)
-    character = character_fixture("PetCord")
+
+    character =
+      insert(:character,
+        base_level: 10,
+        job_level: 10,
+        learned_skills: %{"1" => 9},
+        last_map: @map,
+        last_x: 50,
+        last_y: 50
+      )
+
     seed_item(character.id, @incubator)
     seed_item(character.id, poring.equip_item_id)
     owner = start(character, @map, {50, 50})
@@ -138,7 +159,17 @@ defmodule Aesir.ZoneServer.Integration.PetRelationshipIntegrationTest do
 
     {:ok, metaller} = Catalog.by_mob(1_058)
     assert metaller.allow_auto_feed
-    character = character_fixture("PetAuto")
+
+    character =
+      insert(:character,
+        base_level: 10,
+        job_level: 10,
+        learned_skills: %{"1" => 9},
+        last_map: @map,
+        last_x: 50,
+        last_y: 50
+      )
+
     seed_item(character.id, @incubator)
     seed_item(character.id, metaller.food_item_id)
     owner = start(character, @map, {50, 50})
@@ -213,34 +244,6 @@ defmodule Aesir.ZoneServer.Integration.PetRelationshipIntegrationTest do
       end)
 
     index + 2
-  end
-
-  defp character_fixture(prefix) do
-    suffix = System.unique_integer([:positive])
-
-    account =
-      %Account{}
-      |> Account.changeset(%{
-        userid: "petrel#{suffix}",
-        user_pass: "password",
-        email: "petrel#{suffix}@example.com"
-      })
-      |> Repo.insert!()
-
-    %Character{}
-    |> Character.changeset(%{
-      account_id: account.id,
-      char_num: 0,
-      name: "#{prefix}#{suffix}",
-      class: 0,
-      base_level: 10,
-      job_level: 10,
-      learned_skills: %{"1" => 9},
-      last_map: @map,
-      last_x: 50,
-      last_y: 50
-    })
-    |> Repo.insert!()
   end
 
   defp seed_item(character_id, nameid, amount \\ 1) do

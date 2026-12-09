@@ -80,7 +80,7 @@ defmodule Aesir.ZoneServer.Integration.SkillTargetVisibilityParityTest do
     cast_ground(caster, @storm_gust, 1, {155, 150})
 
     assert eventually(fn -> hp(cloaked) < @full_hp end, 10_000)
-    Process.sleep(1_000)
+    refute_eventually(fn -> hp(hidden) != @full_hp or hp(frozen) != @full_hp end, 1_000)
     assert hp(hidden) == @full_hp
     assert hp(frozen) == @full_hp
   end

@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDelayTest do
   use ExUnit.Case, async: true
 
   import Aesir.TestEtsSetup
+  import Aesir.TestWait
   import Aesir.ZoneServer.SessionHelpers
 
   alias Aesir.Commons.GameMode
@@ -22,14 +23,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDelayTest do
     unit_id
   end
 
-  defp eventually(fun, attempts \\ 50) do
-    cond do
-      fun.() -> true
-      attempts == 0 -> false
-      true -> Process.sleep(10) && eventually(fun, attempts - 1)
-    end
-  end
-
   test "reports success at once and starts the status after the delay" do
     unit_id = mob()
 
@@ -41,7 +34,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDelayTest do
              )
 
     refute StatusStorage.has_status?(:mob, unit_id, :sc_stun)
-    assert eventually(fn -> StatusStorage.has_status?(:mob, unit_id, :sc_stun) end)
+    assert eventually(fn -> StatusStorage.has_status?(:mob, unit_id, :sc_stun) end, 500, 10)
 
     entry = StatusStorage.get_status(:mob, unit_id, :sc_stun)
     expected = if GameMode.mode() == :renewal, do: 4_400, else: 4_500
@@ -61,8 +54,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDelayTest do
     {:ok, {_module, state, _pid}} = UnitRegistry.get_unit(:mob, unit_id)
     UnitRegistry.update_unit_state(:mob, unit_id, %{state | is_dead: true, hp: 0})
 
-    Process.sleep(150)
-    refute StatusStorage.has_status?(:mob, unit_id, :sc_stun)
+    refute_eventually(fn -> StatusStorage.has_status?(:mob, unit_id, :sc_stun) end, 150, 10)
   end
 
   test "a target that left the world during the delay gets nothing" do
@@ -77,8 +69,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDelayTest do
 
     UnitRegistry.unregister_unit(:mob, unit_id)
 
-    Process.sleep(150)
-    refute StatusStorage.has_status?(:mob, unit_id, :sc_stun)
+    refute_eventually(fn -> StatusStorage.has_status?(:mob, unit_id, :sc_stun) end, 150, 10)
   end
 
   test "a defense that resists it starts nothing and says so at once" do

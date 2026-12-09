@@ -12,9 +12,10 @@ defmodule Aesir.ZoneServer.Integration.PriestSkillsTest do
 
   @moduletag :capture_log
 
+  import Aesir.Factory, only: [insert: 2]
+
   alias Aesir.Commons.ClusterTestHelper
   alias Aesir.Commons.GameMode
-  alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.LearnSkill
   alias Aesir.Net.SkillDamage
@@ -113,8 +114,45 @@ defmodule Aesir.ZoneServer.Integration.PriestSkillsTest do
 
   @tag integration_pre_re: false
   test "real party and target sessions receive direct, party, cure, barrier, and holy effects" do
-    caster_character = character_fixture("PriestMatrixCaster", @priest_class, {150, 150})
-    ally_character = character_fixture("PriestMatrixAlly", @acolyte_class, {151, 150})
+    caster_character =
+      insert(:character,
+        name: "PriestMatrixCaster",
+        class: @priest_class,
+        base_level: 99,
+        job_level: 50,
+        zeny: 500,
+        status_point: 48,
+        hair: 1,
+        hair_color: 1,
+        clothes_color: 1,
+        last_map: "prontera",
+        last_x: 150,
+        last_y: 150,
+        hp: 1_000,
+        max_hp: 1_000,
+        sp: 1_000,
+        max_sp: 1_000
+      )
+
+    ally_character =
+      insert(:character,
+        name: "PriestMatrixAlly",
+        class: @acolyte_class,
+        base_level: 99,
+        job_level: 50,
+        zeny: 500,
+        status_point: 48,
+        hair: 1,
+        hair_color: 1,
+        clothes_color: 1,
+        last_map: "prontera",
+        last_x: 151,
+        last_y: 150,
+        hp: 1_000,
+        max_hp: 1_000,
+        sp: 1_000,
+        max_sp: 1_000
+      )
 
     assert {:ok, party} = PartyManager.create("PriestMatrix", caster_character)
     assert {:ok, _party} = PartyManager.add_member(party.party_id, ally_character)
@@ -307,38 +345,5 @@ defmodule Aesir.ZoneServer.Integration.PriestSkillsTest do
   defp catalog_id(name) do
     {:ok, definition} = Catalog.by_name(name)
     definition.id
-  end
-
-  defp character_fixture(name, class, {x, y}) do
-    {:ok, account} =
-      %Account{}
-      |> Account.changeset(%{
-        userid: String.downcase(name),
-        user_pass: "password",
-        sex: "M",
-        email: "#{String.downcase(name)}@example.com"
-      })
-      |> Repo.insert()
-
-    {:ok, character} =
-      %{
-        account_id: account.id,
-        name: name,
-        char_num: 0,
-        class: class,
-        base_level: 99,
-        job_level: 50,
-        last_map: "prontera",
-        last_x: x,
-        last_y: y,
-        hp: 1_000,
-        max_hp: 1_000,
-        sp: 1_000,
-        max_sp: 1_000
-      }
-      |> Character.new()
-      |> Repo.insert()
-
-    character
   end
 end

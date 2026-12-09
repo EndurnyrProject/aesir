@@ -323,7 +323,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DamageStageOrderTest do
     stub(Resistance, :roll_success, fn _ -> true end)
     stub(Resistance, :roll_rate, fn _ -> true end)
 
-    pid = spawn(fn -> Process.sleep(:infinity) end)
+    pid = start_supervised!({Agent, fn -> nil end}, id: make_ref())
     stats = Map.merge(%{max_hp: 1_000, hp: 1_000, level: 50, base_level: 50}, Map.new(vitals))
 
     stub(UnitRegistry, :get_unit_info, fn _unit_type, _unit_id ->

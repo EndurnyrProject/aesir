@@ -65,7 +65,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.EmperiumSplashRefusalTest do
     :ok = SpatialIndex.add_unit(:mob, @emperium_unit_id, ex, ey, castle.map)
 
     defender = player(5_001, castle.map, ex + 1, ey, 0, 9)
-    defender_pid = start_supervised!({Task, fn -> Process.sleep(:infinity) end})
+    defender_pid = start_supervised!({Agent, fn -> nil end})
     UnitRegistry.register_unit(:player, 5_001, PlayerState, defender, defender_pid)
     :ok = SpatialIndex.add_unit(:player, 5_001, ex + 1, ey, castle.map)
 
