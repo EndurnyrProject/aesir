@@ -167,25 +167,71 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TrapTargetTest do
   describe "classic Fire Pillar" do
     @describetag game_mode: :pre_renewal
 
-    test "a waiting pillar is a trap target; a fired one is gone", %{
+    test "the fired pillar is a new trap target, and a used trap after its burst", %{
       manager: manager,
       owner: owner,
       caster: caster
     } do
-      pillar = place(manager, pillar_group(owner))
-      target = {:unit, pillar.cell_id}
+      waiting = place(manager, pillar_group(owner))
+      waiting_target = {:unit, waiting.cell_id}
 
-      assert :ok = CastConditions.check_castend_presence(caster, target)
-      assert :ok = CastConditions.check_castend_target(caster, target, definition(@investigate))
+      assert :ok = CastConditions.check_castend_presence(caster, waiting_target)
+
+      assert :ok =
+               CastConditions.check_castend_target(
+                 caster,
+                 waiting_target,
+                 definition(@investigate)
+               )
 
       assert {:error, :invalid_target} =
-               CastConditions.check_castend_target(caster, target, definition(@bash))
+               CastConditions.check_castend_target(caster, waiting_target, definition(@bash))
 
-      group = Storage.get(pillar.group_id)
-      :ok = Storage.update(%{group | state: %{group.state | phase: :active}})
+      fired = fire(manager, waiting)
+      target = {:unit, fired.cell_id}
 
-      assert {:error, :target_not_found} = CastConditions.check_castend_presence(caster, target)
+      assert {:error, :target_not_found} =
+               CastConditions.check_castend_presence(caster, waiting_target)
+
+      assert :ok = CastConditions.check_castend_target(caster, target, definition(@investigate))
+      assert {:casting, casting, _info} = Interpreter.begin_cast(caster, @cold_bolt, 1, target)
+      assert {:error, :invalid_target} = Interpreter.complete_cast(casting, @cold_bolt, 1, target)
+
+      group = Storage.get(fired.group_id)
+      :ok = Storage.update(%{group | state: %{group.state | phase: :used}})
+
+      assert :ok = CastConditions.check_castend_presence(caster, target)
+
+      assert {:error, :invalid_target} =
+               CastConditions.check_castend_target(caster, target, definition(@investigate))
     end
+  end
+
+  describe "renewal Fire Pillar" do
+    @describetag game_mode: :renewal
+
+    test "a cast at a waiting pillar that fires mid-cast loses its target", %{
+      manager: manager,
+      owner: owner,
+      caster: caster
+    } do
+      waiting = place(manager, pillar_group(owner))
+      target = {:unit, waiting.cell_id}
+
+      assert {:casting, casting, _info} = Interpreter.begin_cast(caster, @cold_bolt, 1, target)
+      fire(manager, waiting)
+
+      assert {:error, :target_not_found} =
+               Interpreter.complete_cast(casting, @cold_bolt, 1, target)
+    end
+  end
+
+  defp fire(manager, waiting) do
+    :ok = Manager.tick(manager, 1_000)
+    assert %Group{state: %{phase: :active}} = Storage.get(waiting.group_id)
+    assert [fired] = Storage.get_cells_by_group(waiting.group_id)
+    assert fired.cell_id != waiting.cell_id
+    fired
   end
 
   defp definition(skill_id) do
@@ -230,6 +276,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TrapTargetTest do
       skill_id: 80,
       skill_name: :wz_firepillar,
       center: @pillar_cell,
+      unit_range: 1,
       state: %{phase: :waiting, hit_budget: 3}
     )
   end

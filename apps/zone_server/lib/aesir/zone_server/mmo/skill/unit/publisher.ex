@@ -223,8 +223,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Publisher do
   may see it, and a despawn to earlier observers who no longer may.
   """
   @spec group_replacement(Group.t(), [Cell.t()]) :: :ok
-  def group_replacement(%Group{} = group, cells) do
-    cell_ids = cells |> Enum.map(& &1.cell_id) |> Enum.sort()
+  def group_replacement(%Group{} = group, cells), do: group_replacement(group, cells, cells)
+
+  @doc """
+  Replaces a group's view in place as `group_replacement/2` does, when its
+  `replaced` cells gave way to new `cells` under new ids.
+  """
+  @spec group_replacement(Group.t(), [Cell.t()], [Cell.t()]) :: :ok
+  def group_replacement(%Group{} = group, replaced, cells) do
+    cell_ids = replaced |> Enum.map(& &1.cell_id) |> Enum.sort()
 
     despawn = %SkillUnitDespawn{
       group_id: group.group_id,

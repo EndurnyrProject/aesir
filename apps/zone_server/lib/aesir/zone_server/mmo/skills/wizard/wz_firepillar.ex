@@ -1,11 +1,12 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFirepillar do
   @moduledoc """
   Fire Pillar (WZ_FIREPILLAR). A single-cell fire field that waits up to 30 s
-  for an enemy to come within one cell of it, then becomes an active pillar for
-  one second. The active pillar bursts once, on the first pass that finds an
-  enemy within one cell of it, over the splash area (one cell up to level 5,
-  two above); an active pillar that finds nobody fades unused. A waiting pillar
-  on Land Protector ends without becoming active.
+  for an enemy to come within one cell of it, then gives way to a new, active
+  pillar for one second. The active pillar bursts once, on the first pass that
+  finds an enemy within one cell of it, over the splash area (one cell up to
+  level 5, two above), and lingers used for 1.5 s after it; an active pillar
+  that finds nobody fades unused. A waiting pillar on Land Protector ends
+  without becoming active.
 
   The burst strikes level plus 2 times at 40% plus 20% per level MATK (a player's damage
   is split across the hits) for 75 SP, needing a Blue Gemstone from level 6
@@ -52,6 +53,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFirepillar do
 
   @blue_gemstone 717
   @active_duration 1_000
+  @used_duration 1_500
   @behaviour Ground
 
   @doc "Fire Pillar needs one Blue Gemstone from level 6."
@@ -130,7 +132,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFirepillar do
         |> impact_targets(caster)
         |> Enum.each(&hit_target(&1, group.state.hit_budget, caster, group, definition()))
 
-        {:ok, %{group | state: %{group.state | phase: :used}}}
+        {:ok, %{group | expires_at: now + @used_duration, state: %{group.state | phase: :used}}}
 
       {:error, _reason} ->
         {:ok, group}

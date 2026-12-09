@@ -22,7 +22,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
   interval. A group that replaces its unit in place (Fire Pillar's waiting unit
   by its active one) bumps `state.unit_generation`: the replaced unit strikes
   nobody else in that cell, and the replacement starts with fresh intervals, as
-  a new group would.
+  a new group would. The manager gives the replacement new cell ids when it
+  stores the pass.
 
   A `single_pass` group's cell acts on the first pass that reaches it and is
   then passed (`state.passed_cells`) whether it struck, found nobody or lay
@@ -288,7 +289,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
   defp continue_cell(group, cell, by_id, ticksets, deferred) do
     {struck, _module, _outcome} = Map.fetch!(by_id, group.group_id)
 
-    if generation(struck) == generation(group) and cell in struck.cells,
+    if Group.unit_generation(struck) == Group.unit_generation(group) and cell in struck.cells,
       do: {:cont, {by_id, ticksets, deferred}},
       else: {:halt, {by_id, ticksets, deferred}}
   end
@@ -348,7 +349,5 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
   defp key(%Group{no_overlap: true, skill_id: skill_id}, ref), do: {ref, {:skill, skill_id}}
 
   defp key(%Group{group_id: group_id} = group, ref),
-    do: {ref, {:group, group_id, generation(group)}}
-
-  defp generation(%Group{state: state}), do: Map.get(state, :unit_generation, 0)
+    do: {ref, {:group, group_id, Group.unit_generation(group)}}
 end

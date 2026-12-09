@@ -171,6 +171,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Group do
   def strikes_on_expiry?(%__MODULE__{}), do: false
 
   @doc """
+  How many times this group replaced its units with new ones in place (Fire
+  Pillar's waiting unit by its active one); a replaced unit is a new unit with
+  a new cell id.
+  """
+  @spec unit_generation(t()) :: non_neg_integer()
+  def unit_generation(%__MODULE__{state: state}), do: Map.get(state, :unit_generation, 0)
+
+  @doc """
   Whether this group's ground unit may damage its own caster (Grand Cross),
   overriding the default targeting exclusion of the caster from its own unit.
   """

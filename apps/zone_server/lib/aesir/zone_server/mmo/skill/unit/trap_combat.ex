@@ -7,8 +7,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombat do
   and other traps become untargetable used traps for 1.5 seconds. Talkie Box
   accepts attacks without losing durability until it goes off; a Talkie Box
   that has gone off is a used trap and no longer a target. Where Fire Pillar is
-  a trap skill (classic), a waiting pillar is a target that takes no damage; a
-  fired pillar is a new unit, so the waiting one is gone.
+  a trap skill (classic), a waiting pillar and the active pillar that replaces
+  it are targets that take no damage, until the active one bursts and is a
+  used trap.
   """
 
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -68,7 +69,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombat do
   @spec targetable?(Cell.t()) :: boolean()
   def targetable?(%Cell{state: %{trap_target: true}, group_id: group_id}) do
     case Storage.get(group_id) do
-      %Group{skill_name: :wz_firepillar, state: %{phase: phase}} -> phase == :waiting
+      %Group{skill_name: :wz_firepillar, state: %{phase: phase}} -> phase in [:waiting, :active]
       %Group{state: %{trap: %{phase: phase}}} -> phase in [:armed, :captured, :spent]
       _gone -> false
     end
@@ -77,19 +78,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombat do
   def targetable?(%Cell{hp: hp}), do: hp > 0
 
   @doc """
-  Whether a cell still stands on the map, a combat target or not. A used trap
-  does until its timer removes it; a Fire Pillar that is a trap does only
-  while it waits, since the fired pillar is another unit; every other cell
-  does while it is stored.
+  Whether a cell still stands on the map, a combat target or not: a used trap
+  does until its timer removes it, as every other cell does while it is stored.
   """
   @spec present?(Cell.t()) :: boolean()
-  def present?(%Cell{state: %{trap_target: true}, group_id: group_id}) do
-    case Storage.get(group_id) do
-      %Group{skill_name: :wz_firepillar, state: %{phase: phase}} -> phase == :waiting
-      %Group{} -> true
-      nil -> false
-    end
-  end
+  def present?(%Cell{state: %{trap_target: true}, group_id: group_id}),
+    do: Storage.get(group_id) != nil
 
   def present?(%Cell{}), do: true
 

@@ -345,14 +345,42 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.GroupLifecycle do
 
   @doc """
   Persists a group a callback updated: through the trap transition when both
-  are traps, as a plain update when neither is, refused when they disagree.
+  are traps, as a plain update when neither is, refused when they disagree. A
+  group that replaced its units (`Group.unit_generation/1`) gets new cells: new
+  ids, fresh durability, and newest in their map blocks.
   """
   @spec persist_callback_update(Group.t(), Group.t()) :: :ok | {:error, term()}
   def persist_callback_update(%Group{} = original, %Group{} = updated) do
     case {TrapTransition.from_group(original), TrapTransition.from_group(updated)} do
-      {{:ok, %TrapState{}}, {:ok, %TrapState{}}} -> TrapTransition.persist(original, updated)
-      {{:error, :unsupported_trap}, {:error, :unsupported_trap}} -> Storage.update(updated)
-      _invalid -> {:error, :invalid_trap_state}
+      {{:ok, %TrapState{}}, {:ok, %TrapState{}}} ->
+        TrapTransition.persist(original, updated)
+
+      {{:error, :unsupported_trap}, {:error, :unsupported_trap}} ->
+        persist_field(original, updated)
+
+      _invalid ->
+        {:error, :invalid_trap_state}
+    end
+  end
+
+  defp persist_field(original, updated) do
+    if Group.materialized?(updated) and
+         Group.unit_generation(updated) != Group.unit_generation(original),
+       do: replace_units(updated),
+       else: Storage.update(updated)
+  end
+
+  # The new cells are stored while the replaced ones still hold their ids, so
+  # no replaced id carries over to its replacement.
+  defp replace_units(%Group{} = updated) do
+    replaced = Storage.get_cells_by_group(updated.group_id)
+    entered = System.unique_integer([:monotonic, :positive])
+    updated = %{updated | cell_entries: Map.new(updated.cells, &{&1, entered})}
+
+    with {:ok, cells} <- Cells.materialize_visible(updated, []) do
+      Enum.each(replaced, &Cells.remove/1)
+      :ok = Storage.update(updated)
+      Publisher.group_replacement(updated, replaced, cells)
     end
   end
 

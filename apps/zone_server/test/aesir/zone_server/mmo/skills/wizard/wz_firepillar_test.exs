@@ -209,6 +209,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFirepillarTest do
     assert Enum.count(hits, &(&1 == {:player, 2_002})) == 1
   end
 
+  test "a burst pillar lingers used for 1.5 s from its burst" do
+    stub(Combat, :resolve_combatant, fn @caster_id -> {:ok, %{unit_id: @caster_id}} end)
+    stub(Combat, :splash_targets, fn @map_name, @center, 1, _caster -> [] end)
+
+    active = group(1, %{phase: :active, activated_at: 5_000, hit_budget: 3}, expires_at: 6_000)
+
+    assert {:ok, %Group{expires_at: 6_600, state: %{phase: :used}}} =
+             WzFirepillar.on_unit_hit(active, @center, {:mob, 2_001}, 5_100)
+  end
+
   test "a used pillar strikes nobody" do
     reject(&Combat.resolve_combatant/1)
     reject(&Combat.splash_targets/4)
