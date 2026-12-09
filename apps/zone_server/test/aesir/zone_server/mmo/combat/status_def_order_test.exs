@@ -27,27 +27,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.StatusDefOrderTest do
   end
 
   test "a homunculus gains its VIT hard DEF after the status DEF steps" do
-    homunculus =
-      :homunculus_state
-      |> build(world_gid: 1_001)
-      |> HomunculusStats.recompute(%{vit: 40, def: 40})
-      |> HomunculusState.to_combatant()
+    homunculus = homunculus_with_vit_status(1_001)
 
     :ok = StatusStorage.apply_status(:homunculus, homunculus.unit_id, :sc_poison, val1: 1)
-    # Base DEF 40 is poisoned to 30 before VIT's +8.
+    # Base DEF 40 is poisoned to 30 before the +40 VIT status adds its +8.
     assert {38, _soft} = DamageInputs.status_defense(homunculus)
   end
 
   test "a homunculus loses Divest Shield's share after Poison, before its VIT hard DEF" do
-    homunculus =
-      :homunculus_state
-      |> build(world_gid: 1_002)
-      |> HomunculusStats.recompute(%{vit: 40, def: 40})
-      |> HomunculusState.to_combatant()
+    homunculus = homunculus_with_vit_status(1_002)
 
     :ok = StatusStorage.apply_status(:homunculus, homunculus.unit_id, :sc_poison, val1: 1)
     :ok = StatusStorage.apply_status(:homunculus, homunculus.unit_id, :sc_stripshield, val1: 1)
-    # Base DEF 40 is poisoned to 30, Divest Shield takes 4, then VIT's +8.
+    # Base DEF 40 is poisoned to 30, Divest Shield takes 4, then the VIT status's +8.
     assert {34, _soft} = DamageInputs.status_defense(homunculus)
   end
 
@@ -222,5 +214,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.StatusDefOrderTest do
              )
 
     assert unprotected == expected - 25
+  end
+
+  # A homunculus with base DEF 40 holding a +40 VIT status, which its hard DEF
+  # gains as a fifth (+8).
+  defp homunculus_with_vit_status(gid) do
+    :ok = StatusStorage.apply_status(:homunculus, gid, :sc_incallstatus, val1: 40)
+
+    :homunculus_state
+    |> build(world_gid: gid)
+    |> HomunculusStats.recompute(
+      %{def: 40},
+      StatusStorage.get_unit_statuses(:homunculus, gid)
+    )
+    |> HomunculusState.to_combatant()
   end
 end
