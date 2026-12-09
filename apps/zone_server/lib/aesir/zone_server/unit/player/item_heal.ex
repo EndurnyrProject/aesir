@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Unit.Player.ItemHeal do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemGroups
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
@@ -41,7 +42,7 @@ defmodule Aesir.ZoneServer.Unit.Player.ItemHeal do
          PlayerStats.get_item_heal_rate(stats))
       |> compound(group_rate(stats, :add_item_group_heal, item_id))
       |> compound(PlayerStats.get_equipment_modifier(stats, {:add_item_heal, item_id}))
-      |> compound(inc_heal_rate(char_id))
+      |> compound(StatusInterpreter.received_heal_bonus(:player, char_id, :item))
 
     sp_bonus =
       (100 + 2 * PlayerStats.get_effective_stat(stats, :int) +
@@ -72,21 +73,10 @@ defmodule Aesir.ZoneServer.Unit.Player.ItemHeal do
     end)
   end
 
-  defp inc_heal_rate(char_id) do
-    case StatusStorage.get_status(:player, char_id, :sc_inchealrate) do
-      nil -> 0
-      entry -> entry.val1
-    end
-  end
-
   defp apply_statuses(hp, sp, char_id) do
     renewal? = GameMode.mode() == :renewal
     hp = if renewal?, do: hp + apple_idun(char_id), else: hp
-
-    penalty =
-      if StatusStorage.has_status?(:player, char_id, :sc_norecover_state),
-        do: 100,
-        else: wound_penalty(char_id)
+    penalty = StatusInterpreter.heal_penalty(:player, char_id)
 
     {hp, sp} =
       if penalty > 0,
@@ -96,13 +86,6 @@ defmodule Aesir.ZoneServer.Unit.Player.ItemHeal do
     if renewal? and StatusStorage.has_status?(:player, char_id, :sc_extremityfist),
       do: {hp, 0},
       else: {hp, sp}
-  end
-
-  defp wound_penalty(char_id) do
-    case StatusStorage.get_status(:player, char_id, :sc_criticalwound) do
-      %{val2: penalty} when is_integer(penalty) -> penalty
-      _absent -> 0
-    end
   end
 
   defp apple_idun(char_id) do

@@ -6,8 +6,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.CriticalWound do
   their supplied lifetime but use ranks 1 through 5's 20% to 100% penalty.
   The initialized penalty lives in `val2`; restored statuses retain it.
 
-  Both modes share the status. Healing consumers apply their own mode-specific
-  rounding; plain script heals, percentage heals and natural regeneration are
+  Both modes share the status. Its penalty reaches the healing consumers
+  through `heal_penalty/1`, and each applies its own mode-specific rounding;
+  plain script heals, percentage heals and natural regeneration are
   unaffected. Death and debuff clearing remove it, but Dispel does not.
   """
 
@@ -31,4 +32,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.CriticalWound do
     level = 1 + rem(instance.val1 - 1, 5)
     {:ok, %{instance | val1: level, val2: 20 * level}}
   end
+
+  @impl true
+  def heal_penalty(%StatusEntry{val2: penalty}) when is_integer(penalty), do: penalty
+  def heal_penalty(_instance), do: 0
 end

@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Interpreter do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Applier
   alias Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks
   alias Aesir.ZoneServer.Mmo.StatusEffect.ContextBuilder
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusEffect.Notifications
   alias Aesir.ZoneServer.Mmo.StatusEffect.Permissions
@@ -411,6 +412,35 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Interpreter do
         do: remove_status_if_current(unit_type, unit_id, entry.type, entry, target_hp: hp)
 
     :ok
+  end
+
+  @doc """
+  The percent a unit's held statuses add to a `kind` heal it receives, summed
+  over each status's `received_heal_bonus/2`.
+  """
+  @spec received_heal_bonus(unit_type(), integer(), Definition.heal_kind()) :: integer()
+  def received_heal_bonus(unit_type, unit_id, kind) do
+    for entry <- StatusStorage.get_unit_statuses(unit_type, unit_id),
+        %{module: module} <- [Registry.get_definition(entry.type)],
+        reduce: 0,
+        do: (bonus -> bonus + module.received_heal_bonus(kind, entry))
+  end
+
+  @doc """
+  The percent a unit's held statuses take off the heals it receives: the sum of
+  their `heal_penalty/1`, unless one replaces it with `{:set, percent}`.
+  """
+  @spec heal_penalty(unit_type(), integer()) :: non_neg_integer()
+  def heal_penalty(unit_type, unit_id) do
+    penalties =
+      for entry <- StatusStorage.get_unit_statuses(unit_type, unit_id),
+          %{module: module} <- [Registry.get_definition(entry.type)],
+          do: module.heal_penalty(entry)
+
+    Enum.find_value(penalties, fn
+      {:set, penalty} -> penalty
+      _added -> nil
+    end) || Enum.sum(penalties)
   end
 
   @doc """

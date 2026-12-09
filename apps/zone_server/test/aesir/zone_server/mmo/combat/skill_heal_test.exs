@@ -40,8 +40,46 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillHealTest do
     assert SkillHeal.amount(@caster, nil, 70, 7, false) == 388
   end
 
+  test "only a female Super Novice married to the target heals her spouse" do
+    caster = fn attrs, job_id ->
+      :player_state
+      |> Aesir.ZoneServer.Factory.build(
+        Map.merge(
+          %{
+            sex: "F",
+            partner_id: 2000,
+            stats: %{
+              progression: %{base_level: 60, job_id: job_id},
+              combat_stats: %{heal_matk_min: 0, heal_matk_max: 0}
+            }
+          },
+          attrs
+        )
+      )
+      |> SkillHeal.caster()
+    end
+
+    super_novice = 23
+    assert caster.(%{}, super_novice).spouse == 2000
+    assert caster.(%{sex: "M"}, super_novice).spouse == nil
+    assert caster.(%{partner_id: 0}, super_novice).spouse == nil
+    assert caster.(%{}, 4).spouse == nil
+  end
+
   describe "renewal" do
     @describetag game_mode: :renewal
+
+    test "a female Super Novice's Heal doubles its base on her spouse only" do
+      caster = Map.put(@caster, :spouse, 2000)
+
+      assert SkillHeal.amount(caster, @target, 28, 10, true) == 1350
+      assert SkillHeal.amount(caster, {:player, 2001}, 28, 10, true) == 750
+      assert SkillHeal.amount(caster, @target, 70, 7, true) == 777
+    end
+
+    test "a heal on a mercenary halves its base" do
+      assert SkillHeal.amount(@caster, {:mercenary, 5}, 28, 10, true) == 450
+    end
 
     test "adds MATK after the level-and-INT base, halving only the base on a strike" do
       assert SkillHeal.amount(@caster, nil, 28, 10, true) == 750
@@ -159,6 +197,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillHealTest do
 
   describe "pre-renewal" do
     @describetag game_mode: :pre_renewal
+
+    test "a female Super Novice's Heal doubles after Meditatio and before halving" do
+      caster = %{@caster | learned: %{363 => 10}} |> Map.put(:spouse, 2000)
+
+      assert SkillHeal.amount(caster, @target, 28, 10, true) == 2418
+      assert SkillHeal.amount(caster, @target, 28, 10, false) == 1209
+    end
+
+    test "a heal on a mercenary halves its base" do
+      assert SkillHeal.amount(@caster, {:mercenary, 5}, 28, 10, true) == 504
+    end
 
     test "uses the classic base, ignores MATK and H.Plus, and halves a strike" do
       caster = %{@caster | hplus: 10}

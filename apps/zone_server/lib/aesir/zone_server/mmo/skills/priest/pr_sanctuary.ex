@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSanctuary do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 70,
     name: :pr_sanctuary,
+    no_heal_matk: true,
     unit_range: 1,
     # Player-coupled at runtime (Blue Gemstone catalyst), but not on the pre-migration mob
     # previous refusal set. Kept mob-selectable with [] to preserve exact pre-migration behaviour; a
@@ -67,6 +68,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSanctuary do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @behaviour Ground
+  @behaviour SkillHeal
+
+  @doc "Heals 100 per level, 777 from level 7."
+  @impl SkillHeal
+  def heal_base(_caster, level), do: if(level > 6, do: 777, else: level * 100)
 
   @layout [
     {-1, -2},

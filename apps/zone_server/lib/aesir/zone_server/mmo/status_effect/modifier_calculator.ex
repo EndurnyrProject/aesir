@@ -49,8 +49,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator do
     sc_deluge: [:element_ratio],
     sc_violentgale: [:element_ratio],
     sc_fogwall: [:normal_ranged_hit_taken_flat],
-    sc_weaponperfection: [:ignore_size_penalty],
-    sc_inchealrate: [:received_heal_rate]
+    sc_weaponperfection: [:ignore_size_penalty]
   }
 
   @doc """

@@ -41,6 +41,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
   """
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -265,21 +266,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
   end
 
   defp healing_penalty({hp, sp}, {type, id}) do
-    penalty =
-      if StatusStorage.has_status?(type, id, :sc_norecover_state),
-        do: 100,
-        else: wound_penalty(type, id)
+    penalty = StatusInterpreter.heal_penalty(type, id)
 
     if penalty > 0,
       do: {hp - div(hp * penalty, 100), sp - div(sp * penalty, 100)},
       else: {hp, sp}
-  end
-
-  defp wound_penalty(type, id) do
-    case StatusStorage.get_status(type, id, :sc_criticalwound) do
-      %{val2: penalty} when is_integer(penalty) -> penalty
-      _absent -> 0
-    end
   end
 
   defp both({hp, sp}, rate), do: {percent(hp, rate), percent(sp, rate)}

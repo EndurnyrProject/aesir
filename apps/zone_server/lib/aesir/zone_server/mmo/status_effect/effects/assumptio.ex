@@ -2,10 +2,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Assumptio do
   @moduledoc """
   Assumptio (SC_ASSUMPTIO). `val1` is the skill level.
 
-  Renewal: the holder gains `50 * level` hard DEF, and Heal cast on the holder
-  gains `2 * level` percent in Heal's additive bonus pool (read by the Heal
-  formula, not here). Incoming damage is otherwise untouched, and Kyrie Eleison
-  coexists with it.
+  Renewal: the holder gains `50 * level` hard DEF, and a healing skill cast on
+  the holder gains `2 * level` percent in its additive bonus pool
+  (`received_heal_bonus/2`). Incoming damage is otherwise untouched, and Kyrie
+  Eleison coexists with it.
 
   Pre-renewal: in the common damage stage, after Lex Aeterna and before
   Defending Aura, every incoming attack (physical, magic, or misc) is halved,
@@ -38,6 +38,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Assumptio do
     do: value + 50 * entry.val1
 
   def defense_step(_channel, _entry, value, _context), do: value
+
+  @impl true
+  def received_heal_bonus(:skill, entry) do
+    if GameMode.mode() == :renewal, do: 2 * entry.val1, else: 0
+  end
+
+  def received_heal_bonus(:item, _entry), do: 0
 
   @impl true
   def modifiers(instance, _context) do

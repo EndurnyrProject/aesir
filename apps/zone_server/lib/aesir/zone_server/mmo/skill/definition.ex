@@ -167,6 +167,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   - `knockback_on_any_hit`: a connected hit pushes even below one damage per
     division.
   - `allow_perfect_dodge`: the target's perfect dodge applies to the hit.
+  - `ignore_heal_power`: the caster's heal power never raises the skill's
+    heal (`Combat.SkillHeal`). `ignore_target_heal_rate`: the target's
+    received-heal statuses do not either. `no_heal_matk`: the renewal heal adds
+    no MATK part. `unhalved_heal_strike`: a strike with the heal takes its whole
+    base.
 
   `vulture_range` and `snake_eye_range` mark skills whose cast range grows with
   the caster's Vulture's Eye and Snake Eye, respectively. Their learned levels
@@ -327,6 +332,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :self_hit_weapon, boolean(), default: false
     field :knockback_on_any_hit, boolean(), default: false
     field :allow_perfect_dodge, boolean(), default: false
+    field :ignore_heal_power, boolean(), default: false
+    field :ignore_target_heal_rate, boolean(), default: false
+    field :no_heal_matk, boolean(), default: false
+    field :unhalved_heal_strike, boolean(), default: false
     field :equip_lock_after_cast, :duration1 | nil, default: nil
     field :after_cast_delay, [non_neg_integer()], default: []
     field :cooldown, [non_neg_integer()], default: []
@@ -438,6 +447,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     self_hit_weapon: :boolean,
     knockback_on_any_hit: :boolean,
     allow_perfect_dodge: :boolean,
+    ignore_heal_power: :boolean,
+    ignore_target_heal_rate: :boolean,
+    no_heal_matk: :boolean,
+    unhalved_heal_strike: :boolean,
     equip_lock_after_cast: {:enum, [nil, :duration1]},
     after_cast_delay: {:list, :integer},
     cooldown: {:list, :integer},
@@ -533,7 +546,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     :no_target_break,
     :self_hit_weapon,
     :knockback_on_any_hit,
-    :allow_perfect_dodge
+    :allow_perfect_dodge,
+    :ignore_heal_power,
+    :ignore_target_heal_rate,
+    :no_heal_matk,
+    :unhalved_heal_strike
   ]
 
   @doc """

@@ -535,6 +535,21 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
   """
   @callback on_hp_loss(target(), StatusEntry.t(), integer(), integer()) :: :ok | :remove
 
+  @typedoc "The kind of heal a holder receives: a healing skill's or an item's."
+  @type heal_kind :: :skill | :item
+
+  @doc """
+  The percent this status adds to a `kind` heal its holder receives. Defaults
+  to 0.
+  """
+  @callback received_heal_bonus(heal_kind(), StatusEntry.t()) :: integer()
+
+  @doc """
+  The percent this status takes off the heals its holder receives, or
+  `{:set, percent}` to replace every status's penalty. Defaults to 0.
+  """
+  @callback heal_penalty(StatusEntry.t()) :: non_neg_integer() | {:set, non_neg_integer()}
+
   @doc "Changes the running physical defense, or sets it and stops later changes."
   @callback defense_step(:def | :def2, StatusEntry.t(), integer(), Defense.context()) ::
               integer() | {:set, integer()}
@@ -725,6 +740,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
       def on_hp_loss(_target, _instance, _before, _hp), do: :ok
 
       @impl true
+      def received_heal_bonus(_kind, _instance), do: 0
+
+      @impl true
+      def heal_penalty(_instance), do: 0
+
+      @impl true
       def overlap(_target, held, incoming),
         do: Definition.level_overlap(metadata(), held, incoming)
 
@@ -749,6 +770,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
                      after_cast_delay_reduction: 2,
                      cast_reaction: 3,
                      on_hp_loss: 4,
+                     received_heal_bonus: 2,
+                     heal_penalty: 1,
                      overlap: 3
     end
   end

@@ -6,28 +6,28 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillHeal do
   Everything the target's bonuses add is decided here; the target's session
   only takes the amount.
 
-  Base amounts. Heal and every healing skill without its own base (Healing
-  Touch, Benediction of Chaos, Benedictio Sanctissimi Sacramenti): at level 11
-  and above always 9999, with no other step. Otherwise pre-renewal `(base level
-  + INT) / 8 * (4 + 8 * level)`, renewal `(base level + INT) / 5 * 30 * level /
-  10`, raised 2% per Meditatio level of a player caster, or else 2% per Brain
-  Surgery level of a Homunculus caster. Sanctuary heals 100 per level (777 from
-  level 7) and Evil Land 100 per level (666 from level 7). Pre-renewal Apple of
-  Idun heals `30 + 5 * level + VIT / 2`, plus 5 per Music Lessons level of a
-  player performer. INT and VIT are the caster's effective stats.
+  Base amounts. A skill implementing `heal_base/2` (Sanctuary, pre-renewal Apple
+  of Idun) heals its own base, with no level cap, Meditatio or Brain Surgery.
+  Every other healing skill takes the Heal base: at level 11 and above always
+  9999, with no other step. Otherwise pre-renewal `(base level + INT) / 8 * (4 +
+  8 * level)`, renewal `(base level + INT) / 5 * 30 * level / 10`, raised 2% per
+  Meditatio level of a player caster, or else 2% per Brain Surgery level of a
+  Homunculus caster, and doubled when a female Super Novice heals her spouse.
+  INT is the caster's effective stat.
 
-  A strike (`heal?` false) halves the base, except Evil Land's.
+  A strike (`heal?` false), or anything on a mercenary, halves the base unless
+  the skill sets `unhalved_heal_strike`.
 
-  Bonuses. A player caster's heal power (`bHealPower`, never for Slim Pitcher
-  or Apple of Idun) and the skill's own heal bonus (`bSkillHeal`); a player
+  Bonuses. A player caster's heal power (`bHealPower`, never for a skill setting
+  `ignore_heal_power`) and the skill's own heal bonus (`bSkillHeal`); a player
   target's received heal power (`bHealPower2`) and the skill's received bonus
   (`bSkillHeal2`); the target's Increase Heal Rate and, in renewal, 2% per
-  Assumptio level, neither for Evil Land or Apple of Idun. Pre-renewal applies
-  the caster's bonus, then the target's received bonus, then Increase Heal Rate,
-  each as its own truncating percentage. Renewal sums them all (Meditatio and
-  Brain Surgery included) into one percentage of the base, then adds the MATK
-  part (none for Sanctuary, Apple of Idun or Evil Land): a roll over the caster's
-  base MATK bounds without item or skill MATK.
+  Assumptio level, neither for a skill setting `ignore_target_heal_rate`.
+  Pre-renewal applies the caster's bonus, then the target's received bonus, then
+  Increase Heal Rate, each as its own truncating percentage. Renewal sums them
+  all (Meditatio and Brain Surgery included) into one percentage of the base,
+  then adds the MATK part (none for a skill setting `no_heal_matk`): a roll over
+  the caster's base MATK bounds without item or skill MATK.
 
   Penalties, on a heal only: Critical Wound subtracts its percentage from the
   amount in pre-renewal, while renewal multiplies by a binary32-rounded remaining
@@ -38,51 +38,49 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillHeal do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.Homunculus.Stats, as: HomunculusStats
+  alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Learned
-  alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  @sanctuary 70
-  @apple_of_idun 322
-  @slim_pitcher 478
-  @evil_land 670
   @meditatio 363
-  @music_lessons 315
 
   @max_heal_level 11
   @max_heal 9_999
 
-  # Skills whose heal ignores the target's Increase Heal Rate and Assumptio.
-  @no_target_rate [@evil_land, @apple_of_idun]
-  # Skills without the renewal MATK part.
-  @no_matk [@apple_of_idun, @sanctuary, @evil_land]
-  # Skills the caster's heal power never reaches.
-  @no_heal_power [@slim_pitcher, @apple_of_idun]
-
   @typedoc """
   What the recipe reads from the caster, taken from its live state by `caster/1`.
   `learned` holds every skill at the player's current level, learned or granted.
+  `spouse` is the partner a female Super Novice's Heal doubles on.
   """
   @type caster :: %{
-          player?: boolean(),
-          base_level: non_neg_integer(),
-          int: non_neg_integer(),
-          vit: non_neg_integer(),
-          learned: map(),
-          brain_rate: non_neg_integer(),
-          equipment: map(),
-          heal_matk_min: non_neg_integer(),
-          heal_matk_max: non_neg_integer(),
-          hplus: integer()
+          required(:player?) => boolean(),
+          required(:base_level) => non_neg_integer(),
+          required(:int) => non_neg_integer(),
+          required(:vit) => non_neg_integer(),
+          required(:learned) => map(),
+          required(:brain_rate) => non_neg_integer(),
+          required(:equipment) => map(),
+          required(:heal_matk_min) => non_neg_integer(),
+          required(:heal_matk_max) => non_neg_integer(),
+          required(:hplus) => integer(),
+          optional(:spouse) => pos_integer() | nil
         }
+
+  @doc """
+  The base a healing skill heals at `level` instead of the Heal base, or `nil`
+  for the Heal base. Optional: a skill without it takes the Heal base.
+  """
+  @callback heal_base(caster(), pos_integer()) :: non_neg_integer() | nil
 
   @doc "Reads the recipe's caster inputs from a live caster state."
   @spec caster(struct()) :: caster()
-  def caster(%PlayerState{stats: stats}) do
+  def caster(%PlayerState{stats: stats} = player) do
     %{
       player?: true,
       base_level: stats.progression.base_level,
@@ -93,7 +91,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillHeal do
       equipment: stats.modifiers.equipment,
       heal_matk_min: stats.combat_stats.heal_matk_min,
       heal_matk_max: stats.combat_stats.heal_matk_max,
-      hplus: Map.get(stats.combat_stats, :hplus, 0)
+      hplus: Map.get(stats.combat_stats, :hplus, 0),
+      spouse: spouse(player)
     }
   end
 
@@ -137,35 +136,52 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillHeal do
   """
   @spec amount(caster(), Ref.t() | nil, pos_integer(), pos_integer(), boolean()) :: integer()
   def amount(caster, target, skill_id, level, heal?) do
-    case base(GameMode.mode(), caster, skill_id, level) do
-      {:max, amount} -> amount
-      {:base, hp, bonus} -> recipe(GameMode.mode(), caster, target, skill_id, hp, bonus, heal?)
+    mode = GameMode.mode()
+
+    case own_base(skill_id, caster, level) do
+      nil when level >= @max_heal_level ->
+        @max_heal
+
+      nil ->
+        {hp, rate} = heal_base(mode, caster, target, level)
+        recipe(mode, caster, target, skill_id, hp, rate, heal?)
+
+      hp ->
+        recipe(mode, caster, target, skill_id, hp, 0, heal?)
     end
   end
 
-  defp base(_mode, _caster, skill_id, level) when skill_id in [@sanctuary, @evil_land] do
-    cap = if skill_id == @sanctuary, do: 777, else: 666
-    {:base, if(level > 6, do: cap, else: level * 100), 0}
+  defp own_base(skill_id, caster, level) do
+    with {:ok, %{name: name}} <- Catalog.by_id(skill_id),
+         {:ok, module} <- Catalog.module_for(name),
+         true <- function_exported?(module, :heal_base, 2) do
+      module.heal_base(caster, level)
+    else
+      _no_own_base -> nil
+    end
   end
 
-  defp base(:pre_renewal, caster, @apple_of_idun, level) do
-    lessons =
-      if caster.player?, do: 5 * Learned.learned_level(caster.learned, @music_lessons), else: 0
-
-    {:base, 30 + 5 * level + div(caster.vit, 2) + lessons, 0}
+  # The Heal base and the caster's pooled renewal rate; classic applies
+  # Meditatio or Brain Surgery to the base at once.
+  defp heal_base(:pre_renewal, caster, target, level) do
+    hp = div(caster.base_level + caster.int, 8) * (4 + level * 8)
+    {hp |> percent(caster_skill_rate(caster)) |> spouse_bonus(caster, target), 0}
   end
 
-  defp base(_mode, _caster, _skill_id, level) when level >= @max_heal_level,
-    do: {:max, @max_heal}
-
-  defp base(:pre_renewal, caster, _skill_id, level) do
-    {:base, div(caster.base_level + caster.int, 8) * (4 + level * 8), caster_skill_rate(caster)}
-  end
-
-  defp base(:renewal, caster, _skill_id, level) do
+  defp heal_base(:renewal, caster, target, level) do
     hp = div(div(caster.base_level + caster.int, 5) * 30 * level, 10)
-    {:base, hp, caster_skill_rate(caster)}
+    {spouse_bonus(hp, caster, target), caster_skill_rate(caster)}
   end
+
+  defp spouse(%PlayerState{sex: "F", partner_id: partner_id, stats: stats})
+       when partner_id > 0 do
+    if JobLineage.super_novice_classed?(stats.progression.job_id), do: partner_id
+  end
+
+  defp spouse(_player), do: nil
+
+  defp spouse_bonus(hp, %{spouse: partner_id}, {:player, partner_id}), do: hp * 2
+  defp spouse_bonus(hp, _caster, _target), do: hp
 
   # Meditatio for a player caster, else Brain Surgery for a Homunculus caster.
   defp caster_skill_rate(%{player?: true, learned: learned}),
@@ -173,24 +189,23 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillHeal do
 
   defp caster_skill_rate(%{brain_rate: rate}), do: rate
 
-  defp recipe(:pre_renewal, caster, target, skill_id, hp, skill_rate, heal?) do
+  defp recipe(:pre_renewal, caster, target, skill_id, hp, _rate, heal?) do
     hp
-    |> percent(skill_rate)
-    |> halve(heal?, skill_id)
+    |> halve(heal?, target, skill_id)
     |> percent(caster_heal_power(caster, skill_id))
     |> percent(received_heal_power(target, skill_id))
-    |> percent(inc_heal_rate(target, skill_id))
+    |> percent(target_heal_rate(target, skill_id))
     |> healing_penalty(heal?, target, :pre_renewal)
   end
 
   defp recipe(:renewal, caster, target, skill_id, hp, skill_rate, heal?) do
     bonus =
       skill_rate + caster_heal_power(caster, skill_id) + received_heal_power(target, skill_id) +
-        inc_heal_rate(target, skill_id) + assumptio(target, skill_id)
+        target_heal_rate(target, skill_id)
 
     hp =
       hp
-      |> halve(heal?, skill_id)
+      |> halve(heal?, target, skill_id)
       |> percent(bonus)
       |> Kernel.+(matk_part(caster, skill_id))
       |> healing_penalty(heal?, target, :renewal)
@@ -202,11 +217,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillHeal do
   defp percent(hp, 0), do: hp
   defp percent(hp, rate), do: hp + div(hp * rate, 100)
 
-  defp halve(hp, false, skill_id) when skill_id != @evil_land, do: div(hp, 2)
-  defp halve(hp, _heal?, _skill_id), do: hp
+  defp halve(hp, heal?, target, skill_id) do
+    if (not heal? or match?({:mercenary, _id}, target)) and
+         not Catalog.flag?(skill_id, :unhalved_heal_strike),
+       do: div(hp, 2),
+       else: hp
+  end
 
   defp caster_heal_power(%{player?: true, equipment: equipment}, skill_id) do
-    power = if skill_id in @no_heal_power, do: 0, else: Map.get(equipment, :heal_power, 0)
+    power =
+      if Catalog.flag?(skill_id, :ignore_heal_power),
+        do: 0,
+        else: Map.get(equipment, :heal_power, 0)
+
     power + Map.get(equipment, {:skill_heal, skill_id}, 0)
   end
 
@@ -224,48 +247,26 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillHeal do
 
   defp received_heal_power(_target, _skill_id), do: 0
 
-  defp inc_heal_rate(_target, skill_id) when skill_id in @no_target_rate, do: 0
-  defp inc_heal_rate(nil, _skill_id), do: 0
+  # What the target's statuses add to a healing skill (Increase Heal Rate,
+  # renewal Assumptio), unless the skill ignores them.
+  defp target_heal_rate(nil, _skill_id), do: 0
 
-  defp inc_heal_rate({type, id}, _skill_id) do
-    case StatusStorage.get_status(type, id, :sc_inchealrate) do
-      %{val1: rate} when is_integer(rate) -> rate
-      _absent -> 0
-    end
+  defp target_heal_rate({type, id}, skill_id) do
+    if Catalog.flag?(skill_id, :ignore_target_heal_rate),
+      do: 0,
+      else: StatusInterpreter.received_heal_bonus(type, id, :skill)
   end
 
-  defp assumptio(_target, skill_id) when skill_id in @no_target_rate, do: 0
-  defp assumptio(nil, _skill_id), do: 0
-
-  defp assumptio({type, id}, _skill_id) do
-    case StatusStorage.get_status(type, id, :sc_assumptio) do
-      %{val1: level} when is_integer(level) -> 2 * level
-      _absent -> 0
-    end
+  defp matk_part(caster, skill_id) do
+    if Catalog.flag?(skill_id, :no_heal_matk),
+      do: 0,
+      else: DamageShared.roll(caster.heal_matk_min, caster.heal_matk_max)
   end
 
-  defp matk_part(_caster, skill_id) when skill_id in @no_matk, do: 0
-
-  defp matk_part(caster, _skill_id),
-    do: DamageShared.roll(caster.heal_matk_min, caster.heal_matk_max)
-
-  defp healing_penalty(hp, true, {type, id}, mode) do
-    penalty =
-      if StatusStorage.has_status?(type, id, :sc_norecover_state),
-        do: 100,
-        else: wound_penalty(type, id)
-
-    reduce_heal(hp, penalty, mode)
-  end
+  defp healing_penalty(hp, true, {type, id}, mode),
+    do: reduce_heal(hp, StatusInterpreter.heal_penalty(type, id), mode)
 
   defp healing_penalty(hp, _heal?, _target, _mode), do: hp
-
-  defp wound_penalty(type, id) do
-    case StatusStorage.get_status(type, id, :sc_criticalwound) do
-      %{val2: penalty} when is_integer(penalty) -> penalty
-      _absent -> 0
-    end
-  end
 
   defp reduce_heal(hp, penalty, _mode) when penalty <= 0, do: hp
 

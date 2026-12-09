@@ -136,7 +136,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierReadersTest do
                :exp_rate,
                :job_exp_rate,
                :drop_rate,
-               :received_heal_rate,
                :no_death_penalty,
                :sp_cost_rate,
                :varcast_rate,

@@ -43,7 +43,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SkillCombatFlagsTest do
     :no_target_break,
     :self_hit_weapon,
     :knockback_on_any_hit,
-    :allow_perfect_dodge
+    :allow_perfect_dodge,
+    :ignore_heal_power,
+    :ignore_target_heal_rate,
+    :no_heal_matk,
+    :unhalved_heal_strike
   ]
 
   test "catalog combat exceptions match the reference skill lists in both modes" do
@@ -94,7 +98,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SkillCombatFlagsTest do
       no_target_break: flags([337, 485]),
       self_hit_weapon: flags([254, 339]),
       knockback_on_any_hit: flags([370]),
-      allow_perfect_dodge: flags([368])
+      allow_perfect_dodge: flags([368]),
+      # Apple of Idun; Slim Pitcher's own recipe never reads heal power.
+      ignore_heal_power: flags([322]),
+      # Evil Land and Apple of Idun.
+      ignore_target_heal_rate: flags([670, 322]),
+      # Apple of Idun, Sanctuary and Evil Land.
+      no_heal_matk: flags([322, 70, 670]),
+      unhalved_heal_strike: flags([670])
     }
   end
 

@@ -1,27 +1,15 @@
 defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.IncHealRateTest do
   use ExUnit.Case, async: true
 
-  import Aesir.ZoneServer.Factory
-
   alias Aesir.ZoneServer.Mmo.Efst
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.IncHealRate
 
-  defp entry(val1), do: build(:status_entry, type: :sc_inchealrate, val1: val1)
-
-  describe "modifiers/2" do
-    test "emits +val1 as received_heal_rate" do
-      assert %{received_heal_rate: 50} == IncHealRate.modifiers(entry(50), %{})
-      assert %{received_heal_rate: 12} == IncHealRate.modifiers(entry(12), %{})
-    end
-  end
-
   describe "metadata" do
-    test "id/properties/calc_flags" do
+    test "id/properties" do
       meta = IncHealRate.metadata()
       assert meta.id == :sc_inchealrate
       assert :buff in meta.properties
-      assert :received_heal_rate in meta.calc_flags
     end
 
     test "icon healplus resolves via Mmo.Efst" do

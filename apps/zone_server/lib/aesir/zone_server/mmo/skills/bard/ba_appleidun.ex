@@ -16,6 +16,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaAppleidun do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 322,
     name: :ba_appleidun,
+    ignore_heal_power: true,
+    ignore_target_heal_rate: true,
+    no_heal_matk: true,
     cast_cancel: [renewal: false, pre_renewal: true],
     display_name: "The Apple of Idun",
     max_level: 10,
@@ -37,9 +40,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaAppleidun do
   @lesson_id 315
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.Combat.SkillHeal
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Learned
   alias Aesir.ZoneServer.Mmo.Skill.Performance
   alias Aesir.ZoneServer.Mmo.Skill.Performance.Caster
+
+  @behaviour SkillHeal
+
+  @doc """
+  The field heal's base: pre-renewal 30 plus 5 per level plus VIT/2, plus 5 per
+  Musical Lesson level of a player performer. Renewal heals the Heal base.
+  """
+  @impl SkillHeal
+  def heal_base(healer, level) do
+    if GameMode.mode() == :pre_renewal do
+      lessons =
+        if healer.player?, do: 5 * Learned.learned_level(healer.learned, @lesson_id), else: 0
+
+      30 + 5 * level + div(healer.vit, 2) + lessons
+    end
+  end
 
   @impl Active
   def cast(caster, :self, level, definition) do
