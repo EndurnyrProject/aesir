@@ -57,11 +57,11 @@ user, and never assume a path. Docs and skills write it as `<rathena>`.
   unless the user asks for it.
 - **Integrations are expensive** (about 10 minutes per mode): only the integration files that
   cover the changed path, one mode at a time, and never a re-run of passing files to check a fix.
-- **Run a test command once, read its log many times.** Write the output to a file
-  (`mix test.re <paths> > /tmp/aesir-test.log 2>&1`), then `rg` the file for `Result:`,
-  `==> ` and `^\s+\d+\) test` as often as needed. Never pipe a run through `tail` or a
-  filter and re-run it because the summary was cut off or the pattern missed: the umbrella
-  prints one summary per app, so the last lines are never the zone_server result.
+- **Run a test command once, then read its report.** Every run replaces
+  `tmp/test-report-<app>.txt` (umbrella root) with each failure in full and one summary line;
+  read `tmp/test-report-zone_server.txt` instead of the console output. Send the console to a
+  file (`> /tmp/aesir-test.log 2>&1`) for compile errors or a crash before the suite. Never
+  `tail` a run or re-run it because a summary was cut off or a pattern missed.
 - **Never loosen production types for tests.** A spec or function head that takes a struct names
   the struct; do not widen it to `map()`/`%{}` so a test can pass a partial value. Build the real
   struct (extend the factory).

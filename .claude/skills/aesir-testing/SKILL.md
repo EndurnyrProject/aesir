@@ -40,18 +40,21 @@ Every new test costs every future run, so keep each file as cheap and parallel a
   umbrella aliases migrate; app-level runs do not).
 - After changing an importer or codegen, `mix compile` first: mix tasks have run stale beams.
 
-**Reading results: run once, read the log.** A test run is minutes long; never repeat it to
-see output you already produced. Write it to a file once, then search the file as often as
-needed:
+**Reading results: run once, read the report.** A test run is minutes long; never repeat it to
+see output you already produced. Every run (umbrella alias or app-level) replaces
+`tmp/test-report-<app>.txt` at the umbrella root: nothing for passing tests, each failure with
+its location, assertion, only the differing parts of compared values, stacktrace and captured
+logs, then one line (`ALL PASSED | ...` or `FAILURES | ... | seed N`).
 
 ```sh
 mix test.re <paths> > /tmp/aesir-test.log 2>&1
-rg '^(==> |Result:|Failed:|\s+\d+\) test)' /tmp/aesir-test.log
+cat tmp/test-report-zone_server.txt
 ```
 
-The umbrella aliases run every app in sequence, so the last lines belong to the last app
-(`account_server`), not zone_server: never `tail` a run. If a pattern finds nothing, change the
-pattern or read the log, do not re-run the tests. Re-run only a failing file, to check a fix.
+A report is written only for the apps that ran, so an older file from another app may still be
+there. The console log is for what happens before the suite (compile errors, a boot crash). Never
+`tail` a run: the umbrella prints one summary per app and the last lines belong to
+`account_server`. Re-run only a failing file, to check a fix.
 
 ### Integration runs
 

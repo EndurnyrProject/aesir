@@ -55,6 +55,7 @@ defmodule Commons.MixProject do
       {:mimic, "~> 2.4", only: :test},
       {:nimble_options, "~> 1.1"},
       {:nimble_parsec, "~> 1.4"},
+      {:trogon_test, "~> 0.6.0", only: :test},
       {:phoenix_pubsub, "~> 2.1"},
       {:plug_crypto, "~> 2.1"},
       {:postgrex, ">= 0.0.0"},
