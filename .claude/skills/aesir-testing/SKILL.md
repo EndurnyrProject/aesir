@@ -19,13 +19,13 @@ Every new test costs every future run, so keep each file as cheap and parallel a
 ## Gates
 
 - While iterating: the touched files, by `file` or `file:line`.
-- Before finishing: the test directories for the touched subsystems in the mode you changed.
-- The full four-command matrix (`mix test.re`, `mix test.pre_re`, `mix test.integration.re`,
-  `mix test.integration.pre_re`) is required only for changes to the mode seam
-  (`Mmo.Mechanics`, `GameMode`, `Db.Layout`), shared formulas and combat orchestration, test
-  support, or data layout. For everything else, do not run it. "Test support" means a change to
-  shared helpers, factories' existing defaults, or `IntegrationCase` behaviour; adding a
-  `Mimic.copy` line, a stub in `test_helper.exs`, or a new factory does not count.
+- Before finishing: the tests that exercise the change, in each mode it affects: the touched
+  modules' tests, their callers' tests, and the tests of the mechanics they feed. Find them with
+  the graph (`trace_path` inbound) or `rg -l <Module> apps/*/test`.
+- Never run the whole suite (`mix test.re`, `mix test.pre_re`, `mix test.integration.re`,
+  `mix test.integration.pre_re` without paths) unless the user asks for it. A change to the mode
+  seam, shared formulas, combat orchestration, test support or data layout widens the directed
+  set (more callers, both modes), not into a full run.
 - Production code touched by a refactor (struct definitions, specs) also gets the targeted
   integrations that exercise it, in both modes.
 
@@ -40,28 +40,29 @@ Every new test costs every future run, so keep each file as cheap and parallel a
   umbrella aliases migrate; app-level runs do not).
 - After changing an importer or codegen, `mix compile` first: mix tasks have run stale beams.
 
-**Reading umbrella results.** The aliases run every app in sequence, so `tail` shows only the
-last app (`account_server`) and hides zone_server failures. Pipe through this filter once,
-never `tail` first:
+**Reading results: run once, read the log.** A test run is minutes long; never repeat it to
+see output you already produced. Write it to a file once, then search the file as often as
+needed:
 
 ```sh
-mix test.re 2>&1 | rg '^(==> |Result:|Failed:|\s+\d+\) test)'
+mix test.re <paths> > /tmp/aesir-test.log 2>&1
+rg '^(==> |Result:|Failed:|\s+\d+\) test)' /tmp/aesir-test.log
 ```
 
-Re-run only the failing file to see the full output.
+The umbrella aliases run every app in sequence, so the last lines belong to the last app
+(`account_server`), not zone_server: never `tail` a run. If a pattern finds nothing, change the
+pattern or read the log, do not re-run the tests. Re-run only a failing file, to check a fix.
 
 ### Integration runs
 
 - **Waves: integrations only at the end of the wave.** While implementing a wave's tasks run
   unit tests, format and credo only; once every task in the wave is done, run the integrations
-  once (targeted, then the full suite if required) and fix the fallout before closing the wave.
+  once (targeted only) and fix the fallout before closing the wave.
 - **Targeted first.** `rg -l` the touched module, message or skill under
   `apps/zone_server/test/integration` and run only those files, in both modes:
   `mix test.integration.re <files>`, then `mix test.integration.pre_re <files>`.
-- **Full suite at most once per wave or change**, only when a gate requires it or the user asks,
-  and last, after the targeted files are green.
-- **After a full run fails, never re-run the full suite to check a fix.** Re-run the failing
-  files in the failing mode; repeat the full suite only if the fix touched shared code again.
+- **Full suite only when the user asks**, last, after the targeted files are green.
+- **After a run fails, re-run only the failing files** in the failing mode to check a fix.
 - **One mode, then the other**, never both at once (shared `aesir_test` database). A full run
   exceeds the 600 s tool timeout: start it in the background writing to a log file with a
   completion marker, wait once, then filter the log with the `rg` filter above.

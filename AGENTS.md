@@ -49,12 +49,19 @@ user, and never assume a path. Docs and skills write it as `<rathena>`.
   Integration tests cover feature paths that cross a session boundary, not one per skill or status.
 - **Mechanics tests assert rAthena's numbers**, derived from the source in both modes, never from
   the implementation.
-- **Gates.** While iterating, the touched files. Before finishing, the touched subsystems' test
-  directories in the mode you changed, plus `mix format` and `mix credo --strict`. The full
-  four-command matrix only for changes to the mode seam (`Mmo.Mechanics`, `GameMode`,
-  `Db.Layout`), shared formulas and combat orchestration, test support, or data layout.
-- **Integrations are expensive** (about 10 minutes per mode): targeted files first, one mode at a
-  time, the full suite at most once per change, and never a full re-run to check a fix.
+- **Gates: directed tests, never the whole suite.** While iterating, the touched files. Before
+  finishing, the tests that exercise the change: the touched modules' tests, their callers' tests
+  and the tests of the mechanics they feed (find them with the graph or `rg -l <Module> test`),
+  in each mode the change affects, plus `mix format` and `mix credo --strict`. Do not run the
+  whole suite (`mix test.re`, `mix test.pre_re` or the integration aliases without paths)
+  unless the user asks for it.
+- **Integrations are expensive** (about 10 minutes per mode): only the integration files that
+  cover the changed path, one mode at a time, and never a re-run of passing files to check a fix.
+- **Run a test command once, read its log many times.** Write the output to a file
+  (`mix test.re <paths> > /tmp/aesir-test.log 2>&1`), then `rg` the file for `Result:`,
+  `==> ` and `^\s+\d+\) test` as often as needed. Never pipe a run through `tail` or a
+  filter and re-run it because the summary was cut off or the pattern missed: the umbrella
+  prints one summary per app, so the last lines are never the zone_server result.
 - **Never loosen production types for tests.** A spec or function head that takes a struct names
   the struct; do not widen it to `map()`/`%{}` so a test can pass a partial value. Build the real
   struct (extend the factory).
