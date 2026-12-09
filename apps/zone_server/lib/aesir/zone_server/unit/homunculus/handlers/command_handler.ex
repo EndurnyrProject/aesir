@@ -456,6 +456,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
     cond do
       target_id == session.game_state.character_id -> {:ok, {:player, target_id}}
       target_id == session.homunculus.world_gid -> {:ok, {:homunculus, target_id}}
+      CombatTarget.target?(target_id) -> {:ok, {:skill_unit, target_id}}
       true -> registered_target_ref(target_id)
     end
   end
@@ -476,12 +477,10 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
   defp cast_target(_session, {:self, _false}), do: {:error, :malformed}
 
   defp cast_target(session, {:target_id, target_id}) when target_id > 0 do
-    if CombatTarget.target?(target_id) do
-      {:ok, {:unit, target_id}}
-    else
-      with {:ok, target_ref} <- command_target_ref(session, target_id) do
-        {:ok, {:unit, target_ref}}
-      end
+    case command_target_ref(session, target_id) do
+      {:ok, {:skill_unit, cell_id}} -> {:ok, {:unit, cell_id}}
+      {:ok, target_ref} -> {:ok, {:unit, target_ref}}
+      {:error, _reason} = error -> error
     end
   end
 

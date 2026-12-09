@@ -260,6 +260,29 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SupportAtSkillUnitTest do
       assert damage > 0
     end
 
+    test "its owner's attack command strikes an Ice Wall", %{mob_wall: wall} do
+      test_pid = self()
+      stub(Config, :delay_battle_damage?, fn -> false end)
+
+      stub(Manager, :damage_targetable_cell, fn pid, id, damage, source ->
+        send(test_pid, {:wall_hit, id, damage, source})
+        call_original(Manager, :damage_targetable_cell, [pid, id, damage, source])
+      end)
+
+      session = %SessionState{
+        game_state: caster(@caprice),
+        connection_pid: self(),
+        homunculus: homunculus()
+      }
+
+      assert {:reply, :ok, _session} =
+               CommandHandler.call({:attack, wall.cell_id}, {self(), make_ref()}, session)
+
+      assert_received {:wall_hit, cell_id, damage, {:homunculus, 1_500_001}}
+      assert cell_id == wall.cell_id
+      assert damage > 0
+    end
+
     test "Caprice aimed by its owner at a Pneuma cell fails unpaid as the cast ends", %{
       pneuma: cell
     } do
@@ -294,7 +317,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SupportAtSkillUnitTest do
         build(:homunculus_state).combat_stats
         | matk: 100,
           matk_min: 100,
-          matk_max: 100
+          matk_max: 100,
+          atk: 100,
+          atk_min: 100,
+          atk_max: 100,
+          hit: 100
       },
       map_name: "prontera",
       x: 50,
