@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack do
   random draws, status lookups and hit delivery.
   """
 
+  alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Mechanics.Defense
   alias Aesir.ZoneServer.Mmo.Mechanics.MagicDamage
 
@@ -213,4 +214,88 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack do
 
   @doc "Returns inclusive bounds for one selected weapon, without rolling."
   @callback weapon_bounds(weapon_inputs()) :: {non_neg_integer(), non_neg_integer()}
+
+  @doc """
+  How a player's weapon hit is built: `:hand_stages` runs each hand to its
+  post-defense refine and masteries and one attribute step on the result;
+  `:components` steps each attack component before the ratio and defense.
+  """
+  @callback player_recipe() :: :hand_stages | :components
+
+  @doc """
+  Whether flat bonuses (Star Crumb, spirit spheres, Envenom, EDP, the Magnum
+  Break share, Weapon Research, Hilt Binding) follow the attribute step outside
+  the hit block, so a fled attack still takes them.
+  """
+  @callback post_element_bonuses?() :: boolean()
+
+  @doc """
+  Whether a hit that ignores DEF still prepares the target's defense (and its
+  VIT draw) for the stages after the attribute step.
+  """
+  @callback ignored_def_draws_vit?() :: boolean()
+
+  @doc "Whether a critical skips DEF on the scalar recipe."
+  @callback critical_ignores_def?() :: boolean()
+
+  @doc """
+  Whether the scalar recipe takes the equipment skill rates before DEF, rather
+  than after the post-defense stage.
+  """
+  @callback skill_rates_before_defense?() :: boolean()
+
+  @doc """
+  The target's equipment critical reduction on a critical normal attack's
+  base, before the ratio and every modifier.
+  """
+  @callback normal_attack_critical_defense(integer(), integer()) :: integer()
+
+  @doc """
+  The scalar recipe's critical tail after the attribute step, given the
+  critical damage rate and the target's equipment critical reduction.
+  """
+  @callback critical_tail(integer(), integer(), integer()) :: integer()
+
+  @doc """
+  Splits the status ratio adds and the ATK percent's points over 100 into the
+  adds the skill ratio takes and the points applied after it.
+  """
+  @callback split_atk_percent(integer(), integer()) :: {integer(), integer()}
+
+  @doc "Whether the skill skips the ATK percent."
+  @callback skips_atk_percent?(pos_integer() | nil) :: boolean()
+
+  @doc """
+  Adds the post-defense status ATK to a non-staged hit's defended damage and
+  keeps the minimum of 1.
+  """
+  @callback add_post_defense_atk(integer(), integer()) :: integer()
+
+  @doc "Skills whose hit takes a neutral attribute step after its own."
+  @callback forced_neutral_skills() :: [pos_integer()]
+
+  @doc "Kihop's percent on the attacker's ordinary weapon base for this skill."
+  @callback kihop_rate(Combatant.t(), pos_integer() | nil) :: non_neg_integer()
+
+  @doc """
+  The attacker card options that depend on the ruleset, given Advanced Katar
+  Mastery's rate: whether the range rate joins the card product, and the katar
+  rate it takes.
+  """
+  @callback attacker_card_rates(non_neg_integer()) :: %{
+              range_rates?: boolean(),
+              katar_rate: non_neg_integer()
+            }
+
+  @doc """
+  Whether an unsplit plant skill keeps its whole hit count against an
+  infinite-defense target with this DEF.
+  """
+  @callback unsplit_plant?(integer()) :: boolean()
+
+  @doc "Maximize Power's MATK for Stave Crasher, from the rolled value and the band's maximum."
+  @callback maximize_power_matk(non_neg_integer(), non_neg_integer()) :: non_neg_integer()
+
+  @doc "The options a non-player's Stave Crasher adds to its weapon hit, from its MATK roll."
+  @callback stave_crasher_opts(non_neg_integer()) :: keyword()
 end

@@ -28,11 +28,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   require Logger
 
-  alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat.AtkPercent
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
-  alias Aesir.ZoneServer.Mmo.Combat.Critical
   alias Aesir.ZoneServer.Mmo.Combat.DamageInputs
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses
@@ -45,7 +43,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   alias Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal, as: RenewalAttack
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscKatar
-  alias Aesir.ZoneServer.Mmo.Skills.Taekwon.TkPower
 
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -56,7 +53,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   @unsplit_plant_skills [263, 267]
   @cart_revolution 153
   @sacrifice 368
-  @spiral_pierce 397
   @meteor_assault 406
 
   @typedoc """
@@ -304,11 +300,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     end
   end
 
-  # Classic Maximize Power raises the MATK band's minimum to its maximum, as it
-  # does the weapon band; renewal's insertion rolls the band regardless.
-  defp maximized_matk(%{combat_stats: %{max_weapon_damage: true, matk_max: max}}, matk) do
-    if GameMode.mode() == :pre_renewal, do: max, else: matk
-  end
+  defp maximized_matk(%{combat_stats: %{max_weapon_damage: true, matk_max: max}}, matk),
+    do: Mechanics.physical_attack().maximize_power_matk(matk, max)
 
   defp maximized_matk(_attacker, matk), do: matk
 
@@ -331,7 +324,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   @spec calculate_fled_damage(combatant(), combatant(), keyword()) :: {:ok, damage_result()}
   def calculate_fled_damage(attacker, defender, opts) do
     fled =
-      if classic?(),
+      if Mechanics.physical_attack().post_element_bonuses?(),
         do: {:ok, classic_fled_damage(select_weapon_hand(attacker, :primary), defender, opts)},
         else: {:ok, %{damage: renewal_late_atk(attacker, opts), is_critical: false}}
 
@@ -436,15 +429,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     calculate_damage_with(attacker, defender, opts, :primary, :normal)
   end
 
-  defp stave_crasher_damage(attacker, defender, opts, matk) do
-    case GameMode.mode() do
-      :renewal ->
-        calculate_damage(attacker, defender, opts)
-
-      :pre_renewal ->
-        calculate_damage(attacker, defender, opts ++ [base_damage: matk, skip_status_atk: true])
-    end
-  end
+  defp stave_crasher_damage(attacker, defender, opts, matk),
+    do:
+      calculate_damage(
+        attacker,
+        defender,
+        opts ++ Mechanics.physical_attack().stave_crasher_opts(matk)
+      )
 
   defp calculate_damage_with(attacker, defender, opts, attack_path, defense_mode) do
     cond do
@@ -491,11 +482,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
        ) do
     critical? = critical_decision(opts)
     base_soft_def = base_soft_def(defender, defense_mode)
-    defense_mode = if critical? and classic?(), do: :ignore, else: defense_mode
+
+    defense_mode =
+      if critical? and Mechanics.physical_attack().critical_ignores_def?(),
+        do: :ignore,
+        else: defense_mode
+
     skill_ratio = Keyword.get(opts, :skill_ratio, 100)
     bonus_atk = Keyword.get(opts, :bonus_atk, 0)
     modifiers = attacker_status_modifiers(attacker)
-    classic_player? = classic?() and attacker.unit_type == :player
+    classic_player? = staged_player?(attacker)
+
     {ratio, atk_percent} = scalar_ratio(skill_ratio, attacker, opts, modifiers)
 
     with {:ok, base_atk} <- calculate_base_attack(attacker, opts),
@@ -548,10 +545,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     skill_id = Keyword.get(opts, :skill_id)
     adds = status_skill_ratio(modifiers, skill_id)
     delta = atk_percent_delta(attacker.unit_type, skill_id, modifiers)
-
-    if classic?(),
-      do: {resolve_ratio(skill_ratio, adds), 100 + delta},
-      else: {resolve_ratio(skill_ratio, adds + delta), 100}
+    {ratio_adds, after_ratio} = Mechanics.physical_attack().split_atk_percent(adds, delta)
+    {resolve_ratio(skill_ratio, ratio_adds), 100 + after_ratio}
   end
 
   # A running ratio transforms the whole value the status stages built from 100;
@@ -562,9 +557,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   # The player context's ratio fields: a running ratio is resolved into
   # `skill_ratio` with nothing left to add, keeping the classic ATK percent apart.
   defp context_ratio({:running, fun}, adds, delta) do
-    if classic?(),
-      do: %{skill_ratio: fun.(100 + adds), status_skill_ratio: 0, atk_rate: delta},
-      else: %{skill_ratio: fun.(100 + adds + delta), status_skill_ratio: 0, atk_rate: 0}
+    {ratio_adds, after_ratio} = Mechanics.physical_attack().split_atk_percent(adds, delta)
+    %{skill_ratio: fun.(100 + ratio_adds), status_skill_ratio: 0, atk_rate: after_ratio}
   end
 
   defp context_ratio(ratio, adds, delta),
@@ -611,10 +605,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   defp scalar_post_defense(damage, hit, false) do
     status_atk = post_defense_atk(hit.modifiers, Keyword.get(hit.opts, :skill_id))
-
-    if classic?(),
-      do: max(damage, 1) + status_atk,
-      else: max(damage + status_atk, 1)
+    Mechanics.physical_attack().add_post_defense_atk(damage, status_atk)
   end
 
   defp classic_player_cards(damage, hit, attack_path, true) do
@@ -624,31 +615,36 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   defp classic_player_cards(damage, _hit, _attack_path, false), do: damage
 
+  # A player whose replaced-base hit takes its refine and masteries after DEF and
+  # its attack cards after the attribute step.
+  defp staged_player?(attacker),
+    do:
+      attacker.unit_type == :player and
+        Mechanics.physical_attack().player_recipe() == :hand_stages
+
   defp post_defense_atk(modifiers, skill_id) do
     if skill_id in Map.get(modifiers, :post_defense_atk_excludes, []),
       do: 0,
       else: Map.get(modifiers, :post_defense_atk, 0)
   end
 
-  # Renewal multiplies a critical after the attribute step, then takes the
-  # target's equipment critical reduction; classic has no critical multiplier
-  # on this recipe.
   defp scalar_critical(damage, hit, true) do
-    if classic?(),
-      do: damage,
-      else:
-        damage
-        |> Critical.multiply(Map.get(hit.attacker.combat_stats, :crate, 0))
-        |> PhysicalAttack.add_rate(-crit_def_rate(hit.defender))
+    Mechanics.physical_attack().critical_tail(
+      damage,
+      Map.get(hit.attacker.combat_stats, :crate, 0),
+      crit_def_rate(hit.defender)
+    )
   end
 
   defp scalar_critical(damage, _hit, false), do: damage
 
-  # Classic takes the target's equipment critical reduction on a critical
-  # normal attack's base, before the ratio and every modifier.
   defp classic_scalar_critical_defense(base_atk, defender, opts, true) do
-    if classic?() and is_nil(Keyword.get(opts, :skill_id)),
-      do: PhysicalAttack.add_rate(base_atk, -crit_def_rate(defender)),
+    if is_nil(Keyword.get(opts, :skill_id)),
+      do:
+        Mechanics.physical_attack().normal_attack_critical_defense(
+          base_atk,
+          crit_def_rate(defender)
+        ),
       else: base_atk
   end
 
@@ -659,8 +655,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     do: EquipmentBonuses.crit_def_rate(defender)
 
   defp crit_def_rate(_defender), do: 0
-
-  defp classic?, do: GameMode.mode() == :pre_renewal
 
   # The attack decides its critical before the hit roll and passes it as
   # `:force_crit`.
@@ -677,7 +671,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       not player? and is_nil(Keyword.get(opts, :skill_id)) ->
         damage
 
-      player? and GameMode.mode() == :renewal ->
+      player? and Mechanics.physical_attack().player_recipe() == :components ->
         post_defense_element(damage, hit, element, sacrifice_group?(opts))
 
       player? ->
@@ -732,7 +726,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   defp scalar_defense(damage, defender, attacker, mode)
        when mode in [:ignore, :soft_only] do
     defense =
-      if classic?(), do: player_defense_context(defender, attacker, :normal), else: %{}
+      if Mechanics.physical_attack().ignored_def_draws_vit?(),
+        do: player_defense_context(defender, attacker, :normal),
+        else: %{}
 
     {:ok, damage, defense}
   end
@@ -758,13 +754,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       modifiers: attacker_status_modifiers(attacker)
     }
 
-    case GameMode.mode() do
-      :renewal ->
+    case Mechanics.physical_attack().player_recipe() do
+      :components ->
         hit
         |> Map.put(:elements, hand_elements(attacker, hit.modifiers, opts))
         |> renewal_player_damage()
 
-      :pre_renewal ->
+      :hand_stages ->
         classic_player_damage(hit)
     end
   end
@@ -782,7 +778,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       parts.source == :shield ->
         parts
 
-      classic?() ->
+      Mechanics.physical_attack().player_recipe() == :hand_stages ->
         classic_parts(parts, hit, attacker, attack_path)
 
       true ->
@@ -933,23 +929,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   # the element once more together with them, and the skill's own post-element
   # ATK. Renewal has none of these here.
   defp classic_after_element(damage, hit, element, hand) do
-    if classic?() do
-      skill_id = Keyword.get(hit.opts, :skill_id)
+    skill_id = Keyword.get(hit.opts, :skill_id)
 
-      damage
-      |> Kernel.+(
-        if AtkPercent.stacks_masteries?(skill_id, :star),
-          do: star_atk(hit.attacker, hand),
-          else: 0
-      )
-      |> Kernel.+(
-        if AtkPercent.stacks_masteries?(skill_id, :all), do: player_sphere_atk(hit), else: 0
-      )
-      |> classic_envenom(element, hit)
-      |> classic_post_element_atk(hit)
-    else
-      damage
-    end
+    damage
+    |> Kernel.+(
+      if AtkPercent.stacks_masteries?(skill_id, :star),
+        do: star_atk(hit.attacker, hand),
+        else: 0
+    )
+    |> Kernel.+(
+      if AtkPercent.stacks_masteries?(skill_id, :all), do: player_sphere_atk(hit), else: 0
+    )
+    |> classic_envenom(element, hit)
+    |> classic_post_element_atk(hit)
   end
 
   defp star_atk(%{unit_type: :player} = attacker, :left_hand),
@@ -1062,7 +1054,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   # ratio stage, the percent included; classic applies the percent after the
   # ratio regardless.
   defp atk_percent_delta(unit_type, skill_id, modifiers) do
-    if skill_id == @sacrifice and not classic?(),
+    if Mechanics.physical_attack().skips_atk_percent?(skill_id),
       do: 0,
       else: AtkPercent.delta(unit_type, skill_id, modifiers)
   end
@@ -1072,8 +1064,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   defp status_skill_ratio(modifiers, _skill_id), do: Map.get(modifiers, :skill_ratio, 0)
 
   defp classic_edp(damage, hit, left \\ fn -> 0 end) do
-    with :pre_renewal <- GameMode.mode(),
-         false <- Keyword.get(hit.opts, :ignore_element, false),
+    with false <- Keyword.get(hit.opts, :ignore_element, false),
          false <- ignore_atk_card?(Keyword.get(hit.opts, :skill_id)),
          %{val3: rate} <- held_edp(hit.attacker),
          true <- damage > 0 or left.() > 0 do
@@ -1112,7 +1103,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   end
 
   defp classic_watk_status(%{attacker: %{unit_type: :player}} = hit) do
-    if GameMode.mode() == :pre_renewal and not Keyword.get(hit.opts, :ignore_element, false) and
+    if not Keyword.get(hit.opts, :ignore_element, false) and
          not ignore_atk_card?(Keyword.get(hit.opts, :skill_id)) do
       Enum.find_value(hit.modifiers, fn
         {{:pseudo_element_atk, element}, percent} when is_integer(percent) -> {element, percent}
@@ -1324,14 +1315,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     )
   end
 
-  # battle_calc_element_damage: the post-defense attribute recipe, then the 0 cap
-  # (`attribute_recover: no`).
+  # battle_calc_element_damage: the post-defense attribute recipe, the classic
+  # post-element bonuses, then the 0 cap (`attribute_recover: no`).
   defp post_defense_element(damage, hit, element, primary?) do
-    damage
-    |> attribute_steps(hit, element, primary?)
-    |> classic_after_element(hit, element, :right_hand)
-    |> classic_edp(hit)
-    |> max(0)
+    damage = attribute_steps(damage, hit, element, primary?)
+
+    if Mechanics.physical_attack().post_element_bonuses?(),
+      do:
+        damage
+        |> classic_after_element(hit, element, :right_hand)
+        |> classic_edp(hit)
+        |> max(0),
+      else: max(damage, 0)
   end
 
   # The attribute steps of battle_calc_element_damage. `primary?` says whether the
@@ -1345,18 +1340,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       damage =
         if primary?, do: element_step(damage, element, hit, allow_negative: true), else: damage
 
-      if Keyword.get(hit.opts, :skill_id) in forced_neutral_skills(),
+      if Keyword.get(hit.opts, :skill_id) in Mechanics.physical_attack().forced_neutral_skills(),
         do: element_step(damage, :neutral, hit, allow_negative: true),
         else: damage
-    end
-  end
-
-  # Cart Revolution and Stave Crasher in both modes; Investigate, Asura Strike,
-  # Shield Boomerang and Shield Chain in renewal.
-  defp forced_neutral_skills do
-    case GameMode.mode() do
-      :renewal -> [153, 365, 266, 271, 251, 480]
-      :pre_renewal -> [153, 365]
     end
   end
 
@@ -1366,13 +1352,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   # Renewal Envenom's flat ATK is player mastery ATK (battle.cpp:3811-3812); classic
   # adds it after the attribute step and takes the element again (3719-3723).
-  defp renewal_envenom_atk(opts) do
-    if GameMode.mode() == :renewal, do: Keyword.get(opts, :envenom_atk, 0), else: 0
-  end
+  defp renewal_envenom_atk(opts), do: Keyword.get(opts, :envenom_atk, 0)
 
   defp classic_envenom(damage, element, hit) do
-    case {GameMode.mode(), Keyword.get(hit.opts, :envenom_atk, 0)} do
-      {:pre_renewal, atk} when atk > 0 ->
+    case Keyword.get(hit.opts, :envenom_atk, 0) do
+      atk when atk > 0 ->
         element_step(damage + atk, element, hit, allow_negative: true)
 
       _other ->
@@ -1488,7 +1472,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
           Map.get(attacker_modifiers, :crit_atk_rate, 0),
       non_crit_atk_rate: EquipmentBonuses.non_crit_atk_rate(attacker),
       ignore_noncrit_atk_bonus: ignore_noncrit_atk_bonus?(skill_id),
-      kihop_rate: kihop_rate(attacker, skill_id)
+      kihop_rate: Mechanics.physical_attack().kihop_rate(attacker, skill_id)
     })
     |> Map.merge(range_rates(attacker, opts))
   end
@@ -1504,14 +1488,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
         short_atk_rate: Map.get(attacker.equip_modifiers, :short_atk_rate, 0),
         long_atk_rate: 0
       }
-  end
-
-  # Renewal Spiral Pierce builds its own base, which Kihop does not raise.
-  defp kihop_rate(attacker, skill_id) do
-    case GameMode.mode() do
-      :renewal when skill_id == @spiral_pierce -> 0
-      mode -> TkPower.atk_rate(attacker, mode)
-    end
   end
 
   # A skill absent from the catalog cannot carry the flag, so its hit stays
@@ -1537,13 +1513,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     else
       hand = if attack_path == :secondary, do: :left_hand, else: :right_hand
 
-      EquipmentBonuses.physical_attack_cardfix(attacker, defender, hand, %{
-        arrow?: DamageInputs.arrow_attack?(attacker, skill_id),
-        ranged?: ranged_hit?(attacker, opts),
-        range_rates?: classic?(),
-        attacker_modifiers: modifiers,
-        katar_rate: if(classic?(), do: katar_atk_rate(attacker), else: 0)
-      })
+      EquipmentBonuses.physical_attack_cardfix(
+        attacker,
+        defender,
+        hand,
+        Map.merge(
+          %{
+            arrow?: DamageInputs.arrow_attack?(attacker, skill_id),
+            ranged?: ranged_hit?(attacker, opts),
+            attacker_modifiers: modifiers
+          },
+          Mechanics.physical_attack().attacker_card_rates(katar_atk_rate(attacker))
+        )
+      )
     end
   end
 
@@ -1701,7 +1683,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
         :emperium
 
       Keyword.get(opts, :skill_id) in @unsplit_plant_skills and
-          (not classic?() or defender.combat_stats.def == 100) ->
+          Mechanics.physical_attack().unsplit_plant?(defender.combat_stats.def) ->
         :unsplit
 
       true ->
@@ -1830,7 +1812,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       defense: nil
     }
 
-    classic_player? = classic?() and attacker.unit_type == :player
+    classic_player? = staged_player?(attacker)
 
     atk_percent =
       100 + atk_percent_delta(attacker.unit_type, Keyword.get(opts, :skill_id), modifiers)
@@ -1866,7 +1848,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       |> trunc()
 
     cond do
-      classic?() ->
+      Mechanics.physical_attack().skill_rates_before_defense?() ->
         damage
         |> skill_rates(attacker, defender, opts)
         |> atk_percent_stage(atk_percent, modifiers)
@@ -1901,10 +1883,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     |> trunc()
   end
 
-  # Renewal adds the equipment skill rates after the post-defense stage, before
-  # the attribute step; classic adds them before DEF.
+  # The equipment skill rates sit before DEF in classic and after the
+  # post-defense stage, before the attribute step, in renewal.
   defp renewal_skill_rates(damage, hit) do
-    if classic?(), do: damage, else: skill_rates(damage, hit.attacker, hit.defender, hit.opts)
+    if Mechanics.physical_attack().skill_rates_before_defense?(),
+      do: damage,
+      else: skill_rates(damage, hit.attacker, hit.defender, hit.opts)
   end
 
   defp skill_rates(damage, attacker, defender, opts) do

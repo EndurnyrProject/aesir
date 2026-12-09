@@ -19,10 +19,6 @@ defmodule Aesir.Credo.Check.NoGameModeInOrchestration do
           "apps/zone_server/lib/aesir/zone_server/unit/mob/stats.ex",
           "apps/zone_server/lib/aesir/zone_server/unit/player/stats.ex",
           "apps/zone_server/lib/aesir/zone_server/unit/stats.ex"
-        ],
-        # Existing violators. This list only shrinks.
-        excluded: [
-          "apps/zone_server/lib/aesir/zone_server/mmo/combat/damage_calculator.ex"
         ]
       }
     ],

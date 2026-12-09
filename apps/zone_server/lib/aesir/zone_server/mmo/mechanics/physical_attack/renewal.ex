@@ -21,8 +21,12 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.Mechanics.Defense.Renewal, as: Defense
   alias Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack
+  alias Aesir.ZoneServer.Mmo.Skills.Taekwon.TkPower
 
   @behaviour PhysicalAttack
+
+  @sacrifice 368
+  @spiral_pierce 397
 
   @typedoc "One hand's attack components between the renewal stages."
   @type components :: %{
@@ -191,11 +195,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
   defp critical_equipment_bonus(damage, context),
     do: damage + div(damage * Map.get(context, :non_crit_atk_rate, 0), 100)
 
-  defp critical_damage(damage, %{critical?: true} = context) do
-    damage
-    |> Critical.multiply(Map.get(context, :crate, 0))
-    |> PhysicalAttack.add_rate(-Map.get(context, :crit_def_rate, 0))
-  end
+  defp critical_damage(damage, %{critical?: true} = context),
+    do: critical_tail(damage, Map.get(context, :crate, 0), Map.get(context, :crit_def_rate, 0))
 
   defp critical_damage(damage, _context), do: damage
 
@@ -225,4 +226,69 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
       do: {maximum, maximum},
       else: {minimum, maximum}
   end
+
+  @impl true
+  def player_recipe, do: :components
+
+  @doc "Renewal keeps every flat bonus inside the hit block."
+  @impl true
+  def post_element_bonuses?, do: false
+
+  @impl true
+  def ignored_def_draws_vit?, do: false
+
+  @impl true
+  def critical_ignores_def?, do: false
+
+  @impl true
+  def skill_rates_before_defense?, do: false
+
+  @doc "Renewal takes the critical reduction in the critical tail instead."
+  @impl true
+  def normal_attack_critical_defense(base, _crit_def_rate), do: base
+
+  @doc "The critical multiplier, then the target's equipment critical reduction."
+  @impl true
+  def critical_tail(damage, crate, crit_def_rate) do
+    damage
+    |> Critical.multiply(crate)
+    |> PhysicalAttack.add_rate(-crit_def_rate)
+  end
+
+  @doc "Renewal starts the skill ratio from the ATK percent and applies nothing after it."
+  @impl true
+  def split_atk_percent(adds, delta), do: {adds + delta, 0}
+
+  @doc "Sacrifice skips every status ratio stage, the ATK percent included."
+  @impl true
+  def skips_atk_percent?(skill_id), do: skill_id == @sacrifice
+
+  @doc "The post-defense status ATK joins before the minimum of 1."
+  @impl true
+  def add_post_defense_atk(damage, status_atk), do: max(damage + status_atk, 1)
+
+  @doc "Cart Revolution, Stave Crasher, Investigate, Asura Strike, Shield Boomerang and Shield Chain."
+  @impl true
+  def forced_neutral_skills, do: [153, 365, 266, 271, 251, 480]
+
+  @doc "Kihop's flat rate; Spiral Pierce builds its own base, which Kihop does not raise."
+  @impl true
+  def kihop_rate(_attacker, @spiral_pierce), do: 0
+  def kihop_rate(attacker, _skill_id), do: TkPower.atk_rate(attacker, :renewal)
+
+  @doc "Neither the range rate nor Advanced Katar Mastery joins the attacker's card product."
+  @impl true
+  def attacker_card_rates(_katar_rate), do: %{range_rates?: false, katar_rate: 0}
+
+  @doc "Any infinite-defense target keeps the whole hit count."
+  @impl true
+  def unsplit_plant?(_defense), do: true
+
+  @doc "Stave Crasher rolls the MATK band regardless of Maximize Power."
+  @impl true
+  def maximize_power_matk(rolled, _maximum), do: rolled
+
+  @doc "A non-player's Stave Crasher is an ordinary weapon hit."
+  @impl true
+  def stave_crasher_opts(_matk), do: []
 end

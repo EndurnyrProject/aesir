@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
 
   alias Aesir.ZoneServer.Mmo.Mechanics.Defense.PreRenewal, as: Defense
   alias Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack
+  alias Aesir.ZoneServer.Mmo.Skills.Taekwon.TkPower
 
   @behaviour PhysicalAttack
 
@@ -207,4 +208,64 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
       do: {maximum, maximum},
       else: {minimum, max(minimum, maximum - 1)}
   end
+
+  @impl true
+  def player_recipe, do: :hand_stages
+
+  @impl true
+  def post_element_bonuses?, do: true
+
+  @doc "Classic prepares DEF even when the hit ignores it: the Magnum Break share reuses its VIT draw."
+  @impl true
+  def ignored_def_draws_vit?, do: true
+
+  @impl true
+  def critical_ignores_def?, do: true
+
+  @impl true
+  def skill_rates_before_defense?, do: true
+
+  @impl true
+  def normal_attack_critical_defense(base, crit_def_rate),
+    do: PhysicalAttack.add_rate(base, -crit_def_rate)
+
+  @doc "Classic has no critical multiplier on the scalar recipe."
+  @impl true
+  def critical_tail(damage, _crate, _crit_def_rate), do: damage
+
+  @doc "Classic applies the ATK percent after the skill ratio."
+  @impl true
+  def split_atk_percent(adds, delta), do: {adds, delta}
+
+  @doc "Classic applies the ATK percent to every skill, Sacrifice included."
+  @impl true
+  def skips_atk_percent?(_skill_id), do: false
+
+  @doc "The minimum of 1 comes before the post-defense status ATK."
+  @impl true
+  def add_post_defense_atk(damage, status_atk), do: max(damage, 1) + status_atk
+
+  @doc "Cart Revolution and Stave Crasher."
+  @impl true
+  def forced_neutral_skills, do: [153, 365]
+
+  @doc "Kihop's party-based rate for every skill that takes the weapon base."
+  @impl true
+  def kihop_rate(attacker, _skill_id), do: TkPower.atk_rate(attacker, :pre_renewal)
+
+  @doc "The range rate and Advanced Katar Mastery both join the attacker's card product."
+  @impl true
+  def attacker_card_rates(katar_rate), do: %{range_rates?: true, katar_rate: katar_rate}
+
+  @doc "Only a target with exactly 100 DEF keeps the whole hit count."
+  @impl true
+  def unsplit_plant?(defense), do: defense == 100
+
+  @doc "Maximize Power raises the MATK band to its maximum, as it does the weapon band."
+  @impl true
+  def maximize_power_matk(_rolled, maximum), do: maximum
+
+  @doc "The MATK roll replaces the weapon base, without status ATK."
+  @impl true
+  def stave_crasher_opts(matk), do: [base_damage: matk, skip_status_atk: true]
 end
