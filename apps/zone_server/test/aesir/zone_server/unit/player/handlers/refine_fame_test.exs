@@ -62,6 +62,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineFameTest do
     end
   end
 
+  @tag game_mode: :renewal
   test "script refinement excludes wrong makers kinds levels and destinations", %{player: player} do
     {:ok, definition} = ItemManagement.get_item_by_id(1101)
 
@@ -88,6 +89,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineFameTest do
     player = holding(player, 9, ItemCraft.forged(:neutral, 0, player.character_id))
     assert {made, {:ok, 10}} = RefineOps.success(player, 0, 1101)
     assert made.pending_fame_awards == []
+  end
+
+  @tag game_mode: :pre_renewal
+  test "classic script refinement clamped onto ten stages the award", %{player: player} do
+    {:ok, definition} = ItemManagement.get_item_by_id(1101)
+    stub(ItemManagement, :get_item_by_id, fn 1101 -> {:ok, %{definition | weapon_level: 1}} end)
+
+    player = holding(player, 9, ItemCraft.forged(:neutral, 0, player.character_id))
+    assert {made, {:ok, 10}} = RefineOps.success(player, 0, 1101, 2)
+    assert made.fame == 1
   end
 
   test "a failed script refine write stages no fame", %{player: player} do

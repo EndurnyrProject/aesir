@@ -12,11 +12,20 @@ defmodule Aesir.ZoneServer.Mmo.Refine.RefineTest do
     assert Refine.outcome(4, info, :normal, false, 5000, 0) == {:fail}
   end
 
+  @tag game_mode: :renewal
   test "a safe step succeeds on the highest roll but cannot exceed the cap" do
     info = build(:refine_level, chances: %{normal: build(:refine_chance, rate: 10_000)})
 
     assert Refine.outcome(4, info, :normal, false, 9999, 9999) == {:success, 5}
     assert Refine.outcome(20, info, :normal, false, 9999, 9999) == {:success, 20}
+  end
+
+  @tag game_mode: :pre_renewal
+  test "a classic safe step succeeds on the highest roll but cannot exceed the +10 cap" do
+    info = build(:refine_level, chances: %{normal: build(:refine_chance, rate: 10_000)})
+
+    assert Refine.outcome(4, info, :normal, false, 9999, 9999) == {:success, 5}
+    assert Refine.outcome(10, info, :normal, false, 9999, 9999) == {:success, 10}
   end
 
   test "a blessing prevents both break and downgrade; breaking uses a strict roll" do

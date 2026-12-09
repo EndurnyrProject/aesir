@@ -334,6 +334,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOpsTest do
       assert {^state, {:error, :max_refine}} = RefineOps.apply(state, index, @sword, :normal)
     end
 
+    @tag game_mode: :pre_renewal
+    test "a classic item at the +10 cap returns :max_refine", %{character: char, stats: stats} do
+      seed_inv(char.id, @sword, 1, %{refine: 10})
+      seed_inv(char.id, @phracon, 1)
+      inventory = inv_map(char.id)
+      index = index_of(inventory, @sword)
+      state = build_state(char, stats, inventory)
+
+      assert {^state, {:error, :max_refine}} = RefineOps.apply(state, index, @sword, :normal)
+    end
+
     test "insufficient ore returns :no_ore and writes nothing", %{character: char, stats: stats} do
       seed_inv(char.id, @sword, 1, %{refine: 0})
       inventory = inv_map(char.id)
@@ -496,6 +507,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOpsTest do
       assert Repo.get!(InventoryItem, new_state.inventory[index].id).refine == 4
     end
 
+    @tag game_mode: :renewal
     test "raises by an explicit up amount and clamps at the +20 refine cap",
          %{character: char, stats: stats} do
       seed_inv(char.id, @sword, 1, %{refine: 18, equip: @right_hand})
@@ -507,6 +519,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOpsTest do
       assert new_state.inventory[index].refine == 20
     end
 
+    @tag game_mode: :renewal
     test "leaves an item at the +20 refine cap unchanged and consumes nothing",
          %{character: char, stats: stats} do
       seed_inv(char.id, @sword, 1, %{refine: 20, equip: @right_hand})
@@ -515,6 +528,29 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOpsTest do
       state = build_state(char, stats, inventory)
 
       assert {^state, {:ok, 20}} = RefineOps.success(state, index, @sword)
+    end
+
+    @tag game_mode: :pre_renewal
+    test "raises by an explicit up amount and clamps at the classic +10 refine cap",
+         %{character: char, stats: stats} do
+      seed_inv(char.id, @sword, 1, %{refine: 8, equip: @right_hand})
+      inventory = inv_map(char.id)
+      index = index_of(inventory, @sword)
+      state = build_state(char, stats, inventory)
+
+      assert {new_state, {:ok, 10}} = RefineOps.success(state, index, @sword, 5)
+      assert new_state.inventory[index].refine == 10
+    end
+
+    @tag game_mode: :pre_renewal
+    test "leaves a classic item above the +10 cap unchanged and reports the cap",
+         %{character: char, stats: stats} do
+      seed_inv(char.id, @sword, 1, %{refine: 12, equip: @right_hand})
+      inventory = inv_map(char.id)
+      index = index_of(inventory, @sword)
+      state = build_state(char, stats, inventory)
+
+      assert {^state, {:ok, 10}} = RefineOps.success(state, index, @sword)
     end
 
     test "rejects with :no_item on a missing/unexpected nameid",

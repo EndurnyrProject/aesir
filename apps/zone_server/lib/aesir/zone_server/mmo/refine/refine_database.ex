@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Refine.RefineDatabase do
 
   require Logger
 
+  alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Db.Source
   alias Aesir.ZoneServer.Mmo.DataLoader
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
@@ -25,10 +26,6 @@ defmodule Aesir.ZoneServer.Mmo.Refine.RefineDatabase do
   alias Aesir.ZoneServer.Mmo.Refine.LevelInfo
 
   @pt_key __MODULE__
-
-  # Renewal refine cap (`+20`); the single source of truth every consumer
-  # (`RefineOps`, the DSL read ops, the stat layer) reads through `max_refine/0`.
-  @max_refine 20
 
   @typedoc "Refine table group, derived from item type + weapon/armor level."
   @type group :: :armor | :weapon | :shadow_armor | :shadow_weapon
@@ -58,9 +55,12 @@ defmodule Aesir.ZoneServer.Mmo.Refine.RefineDatabase do
     Map.get(index(), {group, item_level, yml_level})
   end
 
-  @doc "The renewal refine level cap (`+20`)."
-  @spec max_refine() :: 20
-  def max_refine, do: @max_refine
+  @doc """
+  The refine level cap of the running mode: `+20` in renewal, `+10` in
+  pre-renewal. Every refine write and refine eligibility check reads it.
+  """
+  @spec max_refine() :: 10 | 20
+  def max_refine, do: if(GameMode.mode() == :pre_renewal, do: 10, else: 20)
 
   @doc """
   Resolves an item definition's refine group and item level: a weapon reads

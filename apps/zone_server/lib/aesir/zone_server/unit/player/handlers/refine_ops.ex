@@ -57,7 +57,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
 
-  @max_refine RefineDatabase.max_refine()
   @ore_amount 1
   @blessing_aegis "Blacksmith_Blessing"
 
@@ -85,7 +84,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
   is rejected with `{:error, :no_item}` before anything else is validated.
 
   Pre-validates the whole attempt (item present and identity-matched,
-  refineable, below the refine cap of 20, the process `level_info` exists for
+  refineable, below the mode's refine cap, the process `level_info` exists for
   `cost_type`, enough ore, enough zeny, and - when `use_blessing?` - enough
   Blacksmith Blessings) before rolling or writing anything; any miss returns
   `{state, {:error, reason}}` with nothing consumed. On a resolvable attempt,
@@ -195,12 +194,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
 
   @doc """
   Script-driven forced refine success (rAthena `successrefitem`): raises the
-  equipped item at `index` by `up` levels (default `1`), clamped to the refine
-  cap of 20, consuming no ore/zeny. Re-reads `index` under the single-writer
+  equipped item at `index` by `up` levels (default `1`), clamped to the mode's
+  refine cap, consuming no ore/zeny. Re-reads `index` under the single-writer
   against the expected `nameid` (TOCTOU guard). Returns the new refine level; an
-  already-maxed item returns its level unchanged. When the item is equipped and
-  the level changed, combat stats are recalculated in place (like a normal
-  refine success); broadcasting the new item view is the caller's job.
+  item already at or above the cap is left unchanged and returns the cap. When
+  the item is equipped and the level changed, combat stats are recalculated in
+  place (like a normal refine success); broadcasting the new item view is the
+  caller's job.
   """
   @spec success(PlayerState.t(), non_neg_integer(), integer(), pos_integer()) ::
           {PlayerState.t(), {:ok, non_neg_integer()} | {:error, reason()}}
@@ -208,11 +208,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
       when is_integer(index) and index >= 0 and is_integer(nameid) and is_integer(up) and up > 0 do
     case Map.get(state.inventory, index) do
       %InventoryItem{nameid: ^nameid} = item ->
-        new_refine = min(item.refine + up, @max_refine)
+        max_refine = RefineDatabase.max_refine()
 
-        if new_refine == item.refine do
-          {state, {:ok, new_refine}}
+        if item.refine >= max_refine do
+          {state, {:ok, max_refine}}
         else
+          new_refine = min(item.refine + up, max_refine)
           apply_success(state, index, item, new_refine)
         end
 
@@ -347,8 +348,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
   defp ensure_refinable(%ItemDefinition{}), do: {:error, :not_refinable}
 
   @spec ensure_below_max(non_neg_integer()) :: :ok | {:error, :max_refine}
-  defp ensure_below_max(refine) when refine < @max_refine, do: :ok
-  defp ensure_below_max(_refine), do: {:error, :max_refine}
+  defp ensure_below_max(refine) do
+    if refine < RefineDatabase.max_refine(), do: :ok, else: {:error, :max_refine}
+  end
 
   @spec group_and_level(ItemDefinition.t()) ::
           {:ok, RefineDatabase.group(), integer()} | {:error, :not_refinable}

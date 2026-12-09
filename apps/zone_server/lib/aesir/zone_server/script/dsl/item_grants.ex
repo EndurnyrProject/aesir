@@ -19,7 +19,6 @@ defmodule Aesir.ZoneServer.Script.Dsl.ItemGrants do
 
   import Aesir.ZoneServer.Script.Dsl.Internal, only: [apply_op: 2]
 
-  alias Aesir.Commons.GameMode
   alias Aesir.Commons.Models.ItemOptions
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Map.MapCache
@@ -27,6 +26,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.ItemGrants do
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItem
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items
+  alias Aesir.ZoneServer.Mmo.Refine.RefineDatabase
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -379,15 +379,13 @@ defmodule Aesir.ZoneServer.Script.Dsl.ItemGrants do
   defp attributes(%ItemDefinition{type: type}, {iden, ref, attr, c1, c2, c3, c4}) do
     {iden, ref, attr} =
       cond do
-        type in @gear -> {iden, min(ref, max_refine()), attr}
+        type in @gear -> {iden, min(ref, RefineDatabase.max_refine()), attr}
         type == :pet_egg -> {1, 0, attr}
         true -> {1, 0, 0}
       end
 
     %{identify: iden, refine: ref, attribute: attr, card0: c1, card1: c2, card2: c3, card3: c4}
   end
-
-  defp max_refine, do: if(GameMode.mode() == :pre_renewal, do: 10, else: 20)
 
   # No explicit account: the attached player, whose absence ends the script.
   defp target(%Ctx{session_pid: nil}, nil), do: :no_player

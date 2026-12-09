@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.ItemGroups.Roller do
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemGroups.Group
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemGroups.ItemGroupPool
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemGroups.SubGroup
+  alias Aesir.ZoneServer.Mmo.Refine.RefineDatabase
 
   @type rng() :: module() | (pos_integer() -> pos_integer())
 
@@ -207,7 +208,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.ItemGroups.Roller do
     do: uniform_range(min, max, rng)
 
   defp roll_refine_range(min, _max, rng) when min > 0,
-    do: uniform_range(min, max_refine(), rng)
+    do: uniform_range(min, RefineDatabase.max_refine(), rng)
 
   defp roll_refine_range(_min, max, rng) when max > 0, do: uniform_range(1, max, rng)
   defp roll_refine_range(_min, _max, _rng), do: 0
@@ -220,13 +221,6 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.ItemGroups.Roller do
 
   defp roll_grade_range(_min, max, rng) when max > 0, do: uniform_range(0, max, rng)
   defp roll_grade_range(_min, _max, _rng), do: 0
-
-  defp max_refine do
-    case GameMode.mode() do
-      :pre_renewal -> 10
-      _renewal -> 20
-    end
-  end
 
   defp max_grade do
     case GameMode.mode() do
