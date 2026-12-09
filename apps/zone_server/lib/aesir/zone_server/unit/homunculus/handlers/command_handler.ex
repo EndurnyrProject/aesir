@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
   alias Aesir.ZoneServer.Mmo.Homunculus.ExpTable
   alias Aesir.ZoneServer.Mmo.Homunculus.LifecycleSkills
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter, as: SkillInterpreter
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit
@@ -475,8 +476,12 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
   defp cast_target(_session, {:self, _false}), do: {:error, :malformed}
 
   defp cast_target(session, {:target_id, target_id}) when target_id > 0 do
-    with {:ok, target_ref} <- command_target_ref(session, target_id) do
-      {:ok, {:unit, target_ref}}
+    if CombatTarget.target?(target_id) do
+      {:ok, {:unit, target_id}}
+    else
+      with {:ok, target_ref} <- command_target_ref(session, target_id) do
+        {:ok, {:unit, target_ref}}
+      end
     end
   end
 

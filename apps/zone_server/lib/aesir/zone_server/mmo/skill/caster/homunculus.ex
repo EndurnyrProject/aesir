@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Homunculus do
   alias Aesir.ZoneServer.Mmo.Skill.CastTime
   alias Aesir.ZoneServer.Mmo.Skill.Cooldown
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit
@@ -109,6 +110,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Homunculus do
       {:error, :not_found} -> {:error, :target_not_found}
       {:error, _reason} = error -> error
     end
+  end
+
+  # Any skill unit lets an attack skill start; whether it can be struck is a
+  # cast-end check (`CastConditions.check_castend_target/3`).
+  def validate_target(_caster, {:unit, target_id}, %{target_type: :target_enemy})
+      when is_integer(target_id) do
+    if CombatTarget.target?(target_id), do: :ok, else: {:error, :invalid_target}
   end
 
   def validate_target(_caster, {:ground, _x, _y}, %{target_type: :ground}), do: :ok

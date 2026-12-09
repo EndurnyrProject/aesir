@@ -3,8 +3,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SupportAtSkillUnitTest do
 
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
+  import Mimic
 
   alias Aesir.Commons.Models.InventoryItem
+  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
   alias Aesir.ZoneServer.Mmo.Skill.ItemCast
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
@@ -12,7 +14,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SupportAtSkillUnitTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapState
   alias Aesir.ZoneServer.Mmo.Skills.LordKnight.LkHeadcrush
+  alias Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -32,6 +36,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SupportAtSkillUnitTest do
   @flame_launcher 280
   @assumptio 361
   @pang_voice 1010
+  @caprice 8_013
 
   @red_potion 501
   @blue_gemstone 717
@@ -233,6 +238,70 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SupportAtSkillUnitTest do
              Interpreter.begin_cast(caster(@pang_voice), @pang_voice, 1, target, learned?: false)
 
     assert :ok = LkHeadcrush.validate(build(:mob_state, instance_id: 301), target, 1, nil)
+  end
+
+  describe "a homunculus caster" do
+    test "Caprice strikes an Ice Wall", %{mob_wall: wall} do
+      caster = homunculus()
+      test_pid = self()
+      stub(Config, :delay_battle_damage?, fn -> false end)
+
+      stub(Manager, :damage_targetable_cell, fn pid, id, damage, source ->
+        send(test_pid, {:wall_hit, id, damage, source})
+        call_original(Manager, :damage_targetable_cell, [pid, id, damage, source])
+      end)
+
+      assert {:instant, cast, _effects} =
+               Interpreter.begin_cast(caster, @caprice, 1, {:unit, wall.cell_id})
+
+      assert caster.sp - cast.sp == 22
+      assert_received {:wall_hit, cell_id, damage, {:homunculus, 1_500_001}}
+      assert cell_id == wall.cell_id
+      assert damage > 0
+    end
+
+    test "Caprice aimed by its owner at a Pneuma cell fails unpaid as the cast ends", %{
+      pneuma: cell
+    } do
+      session = %SessionState{
+        game_state: caster(@caprice),
+        connection_pid: self(),
+        homunculus: homunculus()
+      }
+
+      command = {:cast_skill, @caprice, 1, {:target_id, cell.cell_id}}
+
+      assert {:reply, {:error, :invalid_target}, ^session} =
+               CommandHandler.call(command, {self(), make_ref()}, session)
+    end
+  end
+
+  defp homunculus do
+    build(:homunculus_state,
+      class_id: 6_004,
+      lifecycle: :active,
+      learned_skills: %{@caprice => 1},
+      world_gid: 1_500_001,
+      owner_character_id: @caster_id,
+      level: 50,
+      hp: 1_000,
+      max_hp: 1_000,
+      sp: 100,
+      max_sp: 100,
+      int: 50,
+      dex: 50,
+      combat_stats: %{
+        build(:homunculus_state).combat_stats
+        | matk: 100,
+          matk_min: 100,
+          matk_max: 100
+      },
+      map_name: "prontera",
+      x: 50,
+      y: 50,
+      action_state: :idle,
+      movement_state: :standing
+    )
   end
 
   defp caster(skill_id, opts \\ []) do
