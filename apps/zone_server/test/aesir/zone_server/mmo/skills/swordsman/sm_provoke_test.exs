@@ -12,13 +12,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvokeTest do
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(EquipComa)
-    :ok
-  end
 
   test "cast/4 applies SC_PROVOKE to mob with val2=2+3*level, val3=5+5*level" do
     {:ok, definition} = Catalog.by_id(6)

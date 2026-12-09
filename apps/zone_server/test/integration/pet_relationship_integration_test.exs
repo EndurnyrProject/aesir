@@ -36,7 +36,7 @@ defmodule Aesir.ZoneServer.Integration.PetRelationshipIntegrationTest do
   @poring 1_002
   @incubator 643
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   setup do
     put_map(@map)

@@ -14,14 +14,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoisonStrecoveryTest do
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(Combat)
-    Mimic.copy(Helpers)
-    Mimic.copy(StatusInterpreter)
-    Mimic.copy(StatusStorage)
-  end
 
   test "Slow Poison applies its status to the caster for the selected duration" do
     {:ok, definition} = Catalog.by_id(71)

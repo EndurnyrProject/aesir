@@ -47,8 +47,6 @@ defmodule Aesir.ZoneServer.Integration.ItemStatBuffsTest do
 
   setup do
     if GameMode.mode() == :renewal do
-      Mimic.copy(Items)
-
       fixtures =
         Map.new(@items, fn {id, script, _, _} ->
           {:ok, item} = Items.by_id(id)
@@ -72,7 +70,7 @@ defmodule Aesir.ZoneServer.Integration.ItemStatBuffsTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "item stat buffs preserve complete scripts, coexist with spell AGI and retain their lifecycle" do
     character = character()

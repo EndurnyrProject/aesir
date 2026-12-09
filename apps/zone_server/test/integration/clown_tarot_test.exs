@@ -58,7 +58,6 @@ defmodule Aesir.ZoneServer.Integration.ClownTarotTest do
   end
 
   test "a mob Arrow Vulcan row strikes its player target shown as nine hits" do
-    Mimic.copy(HitCalculations)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
     {player, mob} = start_duel()
     player_id = player.character.id

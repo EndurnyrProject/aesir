@@ -9,7 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PortalAccessTest do
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.PlayerProgression
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   test "reads a real player's typed stats without requiring map-local data for a remote destination" do
     player = %PlayerState{stats: %Stats{progression: %PlayerProgression{job_id: 4}}}

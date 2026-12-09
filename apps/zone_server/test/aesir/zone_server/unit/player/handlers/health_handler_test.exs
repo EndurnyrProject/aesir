@@ -74,14 +74,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(CharacterPersistence)
-    Mimic.copy(MovementHandler)
-    Mimic.copy(StatusInterpreter)
-    Mimic.copy(ModifierCalculator)
-    Mimic.copy(StatusManager)
-    Mimic.copy(Config)
-    Mimic.copy(Leveling)
-
     stub(StatusInterpreter, :on_damage, fn _, _, _ -> :ok end)
     stub(UnitRegistry, :update_unit_state, fn _, _, _ -> :ok end)
 

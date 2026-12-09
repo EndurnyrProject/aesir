@@ -42,14 +42,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineTest do
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(Interpreter)
-    Mimic.copy(StatusStorage)
-    Mimic.copy(Combat)
-    Mimic.copy(SpatialIndex)
-    Mimic.copy(MapCache)
-    Mimic.copy(Cell)
-    Mimic.copy(UnitRegistry)
-
     stub(Interpreter, :can_move?, fn _type, _id -> true end)
     stub(Interpreter, :can_attack?, fn _type, _id -> true end)
     stub(Interpreter, :targetable?, fn _type, _id -> true end)

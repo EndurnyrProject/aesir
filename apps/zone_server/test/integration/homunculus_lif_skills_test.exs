@@ -30,12 +30,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifSkillsTest do
   @red_slim_potion 545
 
   setup :verify_on_exit!
-  setup {Aesir.MimicMode, :global}
-
-  setup do
-    Mimic.copy(Persistence)
-    :ok
-  end
+  setup :set_mimic_from_context
 
   test "Healing Touch formula preserves exact integer order at ranks one, three, and five" do
     # Renewal: (level + INT) / 5 * 30 * rank / 10, +2% per Brain Surgery level,

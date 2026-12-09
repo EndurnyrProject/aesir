@@ -146,8 +146,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.RootTest do
   end
 
   defp stub_entity_info do
-    Mimic.copy(UnitRegistry)
-
     stub(UnitRegistry, :get_unit_info, fn _type, id ->
       {:ok, %{unit_id: id, race: :human, element: :neutral, boss_flag: false, stats: %{}}}
     end)

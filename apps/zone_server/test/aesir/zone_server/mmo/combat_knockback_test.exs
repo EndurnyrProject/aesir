@@ -21,14 +21,9 @@ defmodule Aesir.ZoneServer.Mmo.CombatKnockbackTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
-
-  setup do
-    Mimic.copy(Cell)
-    Mimic.copy(MapCache)
-    :ok
-  end
 
   @map_name "prontera"
   @mob_id 2001

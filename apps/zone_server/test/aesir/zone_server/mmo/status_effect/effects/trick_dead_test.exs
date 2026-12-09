@@ -16,8 +16,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.TrickDeadTest do
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(UnitRegistry)
-
     stub(UnitRegistry, :get_unit_info, fn _unit_type, unit_id ->
       {:ok,
        %{

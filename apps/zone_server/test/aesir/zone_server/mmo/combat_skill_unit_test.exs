@@ -36,7 +36,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatSkillUnitTest do
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @caster_id 1000
@@ -44,12 +44,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatSkillUnitTest do
   @map_name "prontera"
 
   setup do
-    Mimic.copy(Cell)
-    Mimic.copy(Combat)
-    Mimic.copy(EquipComa)
-    Mimic.copy(MapCache)
-    Mimic.copy(ModifierCalculator)
-    Mimic.copy(StatusInterpreter)
     stub(ModifierCalculator, :get_battle_modifiers, fn _, _ -> %{} end)
     :ok
   end
@@ -915,7 +909,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatSkillUnitTest do
   end
 
   test "threads the skill id into the ground-unit magic calculation" do
-    Mimic.copy(MagicDamageCalculator)
     test_pid = self()
     mob_state = build_mob_state(10)
 

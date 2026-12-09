@@ -20,8 +20,6 @@ defmodule Aesir.ZoneServer.Integration.ItemSkillVisualTest do
 
   setup do
     if GameMode.mode() == :renewal do
-      Mimic.copy(Items)
-
       scripts = %{
         12216 =>
           ~s|if (Hp>15) { skilleffect "AL_INCAGI",0; sc_start SC_INCREASEAGI,240000,10; heal -15,0; }|,
@@ -55,7 +53,7 @@ defmodule Aesir.ZoneServer.Integration.ItemSkillVisualTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "scroll sitting refusal, HP cost and low-HP branch run through packet ingress" do
     character = character(16)

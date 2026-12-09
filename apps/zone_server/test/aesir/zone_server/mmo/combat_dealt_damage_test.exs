@@ -147,7 +147,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatDealtDamageTest do
         }
       })
 
-    Mimic.copy(MobState)
     stub(MobState, :to_combatant, fn ^target_state -> target end)
 
     stub(UnitRegistry, :get_unit, fn

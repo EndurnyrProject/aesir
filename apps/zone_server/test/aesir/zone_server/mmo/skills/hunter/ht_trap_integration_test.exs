@@ -77,12 +77,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtTrapIntegrationTest do
   alias Aesir.ZoneServer.Unit.Stats.DerivedStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup do
-    Mimic.copy(Resistance)
-    :ok
-  end
-
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
   setup :setup_runtime_tables
 
   setup do

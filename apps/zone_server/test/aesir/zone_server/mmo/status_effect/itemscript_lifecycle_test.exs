@@ -19,7 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ItemscriptLifecycleTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do
@@ -165,7 +165,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ItemscriptPersistenceTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   test "persisted card values restore only their remaining duration and ordinary death ends them" do

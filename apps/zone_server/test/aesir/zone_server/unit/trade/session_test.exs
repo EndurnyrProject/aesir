@@ -7,7 +7,7 @@ defmodule Aesir.ZoneServer.Unit.Trade.SessionTest do
   alias Aesir.ZoneServer.Unit.Trade.Exchange
   alias Aesir.ZoneServer.Unit.Trade.Session
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
@@ -117,7 +117,6 @@ defmodule Aesir.ZoneServer.Unit.Trade.SessionTest do
     end)
 
     trade = start_opened_trade(side_a, side_b)
-    allow(Exchange, self(), trade)
     lock_both(trade, side_a, side_b)
 
     monitor = Process.monitor(trade)
@@ -137,7 +136,6 @@ defmodule Aesir.ZoneServer.Unit.Trade.SessionTest do
     expect(Exchange, :run, fn _, _ -> {:error, :overweight} end)
 
     trade = start_opened_trade(side_a, side_b)
-    allow(Exchange, self(), trade)
     lock_both(trade, side_a, side_b)
 
     assert session_call(side_a, fn -> Session.confirm(trade, snapshot(:a)) end) == :ok
@@ -160,7 +158,6 @@ defmodule Aesir.ZoneServer.Unit.Trade.SessionTest do
     end)
 
     trade = start_opened_trade(side_a, side_b)
-    allow(Exchange, self(), trade)
     lock_both(trade, side_a, side_b)
 
     assert session_call(side_a, fn -> Session.confirm(trade, snapshot(:a)) end) == :ok

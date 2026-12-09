@@ -60,18 +60,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
 
   @other_hunt %QuestDefinition{id: 8000, title: "Twin Objective", targets: []}
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
-    Mimic.copy(Items)
-    Mimic.copy(InventoryOps)
-    Mimic.copy(CharacterPersistence)
-    Mimic.copy(Broadcast)
-    Mimic.copy(UnitRegistry)
-    Mimic.copy(StorageHandler)
-    Mimic.copy(QuestPersistence)
-
     stub(CharacterPersistence, :update_character, fn _, _, _ -> {:ok, %Character{}} end)
     stub(Broadcast, :to_player, fn _char_id, _packet -> :ok end)
     stub(Broadcast, :to_visible_players, fn _game_state, _packet, _opts -> :ok end)
@@ -106,7 +98,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
 
   describe "{:set_random_option, location, index, option}" do
     setup do
-      Mimic.copy(Persistence)
       stub(InventoryOps, :apply_change, fn 1000, _old, new, _change -> {:ok, new} end)
       stub(Persistence, :update_item, fn item, attrs -> {:ok, struct(item, attrs)} end)
       stub(Calculator, :calculate_stats, fn stats, 1000, _equipped -> stats end)
@@ -741,8 +732,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
       sword = %InventoryItem{id: 1, nameid: 1201, equip: 2, amount: 1}
       state = base_state(inventory: %{0 => sword})
 
-      Mimic.copy(EquipmentHandler)
-
       expect(EquipmentHandler, :handle_unequip, fn 0, st -> {:noreply, st} end)
 
       expect(InventoryOps, :remove, fn 1000, %{0 => ^sword}, 0, 1 ->
@@ -812,8 +801,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
           }
         )
 
-      Mimic.copy(EquipmentHandler)
-
       expect(EquipmentHandler, :handle_unequip, 2, fn index, st ->
         send(test_pid, {:unequipped, index})
         {:noreply, st}
@@ -830,7 +817,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
     test "is a no-op when nothing is equipped" do
       state = base_state(inventory: %{0 => %InventoryItem{nameid: 909, equip: 0}})
 
-      Mimic.copy(EquipmentHandler)
       reject(&EquipmentHandler.handle_unequip/2)
 
       {reply, new_state} = ScriptEffectHandler.apply_op({:nude}, state)
@@ -940,7 +926,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
 
   describe "{:guildopenstorage}" do
     test "delegates to GuildStorageHandler.open/1 and returns its game_state" do
-      Mimic.copy(GuildStorageHandler)
       state = base_state()
       opened_state = %{state | game_state: %{state.game_state | guild_storage: %{}}}
 
@@ -972,7 +957,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
       state = base_state()
       counted = put_in(state.game_state.vars, %{"PC_DIE_COUNTER" => 1})
 
-      Mimic.copy(DieCounter)
       expect(DieCounter, :put, fn ^state, 1 -> counted end)
 
       assert {{:ok, game_state}, ^counted} =
@@ -984,7 +968,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
     test "reads a string value by its leading digits" do
       state = base_state()
 
-      Mimic.copy(DieCounter)
       expect(DieCounter, :put, fn ^state, 2 -> state end)
       expect(DieCounter, :put, fn ^state, 0 -> state end)
 
@@ -997,7 +980,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
     test "type 0 delegates to CartHandler.unmount/1" do
       state = base_state()
 
-      Mimic.copy(CartHandler)
       expect(CartHandler, :unmount, fn ^state -> {:noreply, state} end)
 
       {reply, new_state} = ScriptEffectHandler.apply_op({:setcart, 0}, state)
@@ -1009,7 +991,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
     test "a non-zero type mounts a cart of that type when no cart is on" do
       state = base_state()
 
-      Mimic.copy(CartHandler)
       expect(CartHandler, :mount, fn ^state, 3 -> {:noreply, state} end)
 
       {reply, _new_state} = ScriptEffectHandler.apply_op({:setcart, 3}, state)
@@ -1020,7 +1001,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
     test "a type outside 0..13 does nothing" do
       state = base_state()
 
-      Mimic.copy(CartHandler)
       reject(&CartHandler.mount/2)
       reject(&CartHandler.unmount/1)
 
@@ -1034,7 +1014,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
       state = base_state()
       state = %{state | game_state: %{state.game_state | cart_type: 2}}
 
-      Mimic.copy(CartHandler)
       reject(&CartHandler.mount/2)
       expect(CartHandler, :change_type, fn ^state, 1 -> {:noreply, state} end)
 

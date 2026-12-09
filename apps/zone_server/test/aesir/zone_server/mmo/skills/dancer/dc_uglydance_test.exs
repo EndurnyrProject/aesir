@@ -72,7 +72,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcUglydanceTest do
   @tag game_mode: :renewal
   test "drains every enemy in radius and remembers the completed performance on versus maps" do
     :ok = MapFlags.set_runtime("prontera", :pvp, true)
-    Mimic.copy(Resource)
 
     assert :ok = DcUglydance.validate(player_state(), :self, 1, DcUglydance.definition())
 
@@ -140,8 +139,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcUglydanceTest do
 
   @tag game_mode: :pre_renewal
   test "mob casting keeps the immediate splash" do
-    Mimic.copy(Resource)
-
     mob =
       %MobState{
         instance_id: @caster_id,

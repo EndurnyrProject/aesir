@@ -11,7 +11,7 @@ defmodule Aesir.ZoneServer.Map.MapFlagsTest do
 
   @cache_path Path.join(:code.priv_dir(:zone_server), "maps.mcache")
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

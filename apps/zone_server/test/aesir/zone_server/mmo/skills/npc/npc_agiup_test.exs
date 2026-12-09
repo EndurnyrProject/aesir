@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcAgiupTest do
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @caster_id 9001

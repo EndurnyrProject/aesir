@@ -18,15 +18,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfistTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
-
-  setup do
-    Mimic.copy(Cell)
-    Mimic.copy(Combat)
-    Mimic.copy(StatusInterpreter)
-    :ok
-  end
 
   @caster_id 7_000
   @target_id 8_000

@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoFingeroffensiveTest do
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 
@@ -250,8 +251,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoFingeroffensiveTest do
   end
 
   defp stub_entity_info do
-    Mimic.copy(UnitRegistry)
-
     stub(UnitRegistry, :get_unit_info, fn _type, id ->
       {:ok, %{unit_id: id, race: :human, element: :neutral, boss_flag: false, stats: %{}}}
     end)

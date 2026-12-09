@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McLoudTest do
   alias Aesir.ZoneServer.Mmo.Skills.Merchant.McLoud
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   describe "metadata" do

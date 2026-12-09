@@ -27,11 +27,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.LootingTest do
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.Stats
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(Executor)
     :ets.insert(EtsTable.table_for(:map_cache), {"prontera", MapData.new("prontera", 200, 200)})
     :ok
   end
@@ -86,7 +85,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.LootingTest do
   end
 
   test "the reward owner places normal drops before retained loot in one map delivery" do
-    Mimic.copy(DropCalculator)
     stub(DropCalculator, :roll, fn _, _, _, _, _, _, _, _, _ -> [{502, 1, 100, 100, true}] end)
     parent = self()
 
@@ -221,7 +219,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.LootingTest do
 
     assert Looting.search(non_looter, true, now).loot_target_id == nil
     assert Looting.search(state, true, now).loot_target_id == item.id
-    Mimic.copy(LineOfSight)
     stub(LineOfSight, :passable?, fn _, _, _ -> false end)
     assert Looting.search(state, true, now).loot_target_id == item.id
     stub(LineOfSight, :clear?, fn _, _, _ -> false end)

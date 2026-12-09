@@ -46,7 +46,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Other.CashPartySkillsTest do
     end
   end
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do
@@ -73,7 +73,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Other.CashPartySkillsTest do
 
     :ok = UnitRegistry.register_player(player, self())
     stub(Resistance, :roll_success, fn _ -> true end)
-    Mimic.copy(Persistence)
     stub(Persistence, :transaction, fn fun -> fun.() end)
     stub(Persistence, :update_item, fn item, attrs -> {:ok, struct!(item, attrs)} end)
     stub(CharacterPersistence, :update_character, fn _id, _attrs, _opts -> :ok end)

@@ -38,8 +38,6 @@ defmodule Aesir.ZoneServer.Integration.ProfessorSkillsTest do
 
   describe "Mind Breaker" do
     setup do
-      Mimic.copy(PfMindbreaker)
-
       stub(PfMindbreaker, :cast, fn caster, target, level, definition ->
         Mimic.call_original(PfMindbreaker, :cast, [
           caster,
@@ -173,8 +171,6 @@ defmodule Aesir.ZoneServer.Integration.ProfessorSkillsTest do
   end
 
   test "Double Casting echoes a landed bolt once" do
-    Mimic.copy(BoltEcho)
-
     stub(BoltEcho, :maybe_schedule, fn caster, target, bolt_id, level ->
       Mimic.call_original(BoltEcho, :maybe_schedule, [
         caster,

@@ -23,10 +23,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptioTest do
 
   setup :verify_on_exit!
 
-  setup do
-    Mimic.copy(Rules)
-  end
-
   defp mode_value(renewal, pre_renewal) do
     %{renewal: renewal, pre_renewal: pre_renewal}[GameMode.mode()]
   end

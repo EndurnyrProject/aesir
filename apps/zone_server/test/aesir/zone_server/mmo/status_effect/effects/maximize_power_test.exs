@@ -19,9 +19,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.MaximizePowerTest do
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(Resistance)
-    Mimic.copy(UnitRegistry)
-
     stub(Resistance, :roll_success, fn _ -> true end)
     stub(Resistance, :roll_rate, fn _ -> true end)
 

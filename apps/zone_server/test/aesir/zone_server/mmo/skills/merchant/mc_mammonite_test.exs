@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McMammoniteTest do
   alias Aesir.ZoneServer.Unit.Stats.BaseStats
   alias Aesir.ZoneServer.Unit.Stats.DerivedStats
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @target_id 2000

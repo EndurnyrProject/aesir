@@ -18,7 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BdAdaptationTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :verify_on_exit!
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do

@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Gm.Commands.BroadcastTest do
   alias Aesir.ZoneServer.Gm.Commands.Broadcast
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   defp ctx do

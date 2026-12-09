@@ -10,8 +10,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcDontforgetmeTest do
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.PlayerProgression
 
-  Mimic.copy(Snapshot)
-
   setup :verify_on_exit!
   setup :set_mimic_from_context
 

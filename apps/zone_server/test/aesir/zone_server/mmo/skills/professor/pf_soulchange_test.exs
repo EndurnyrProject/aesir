@@ -14,7 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfSoulchangeTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   @caster_id 8_001

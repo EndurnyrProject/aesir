@@ -34,8 +34,6 @@ defmodule Aesir.ZoneServer.Integration.DancerActiveSkillsTest do
   @ammo 0x008000
 
   setup do
-    Mimic.copy(HitCalculations)
-    Mimic.copy(Resistance)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
     stub(Resistance, :roll_success, fn _effective_rate -> true end)
     stub(Resistance, :roll_rate, fn _effective_rate -> true end)
@@ -47,7 +45,7 @@ defmodule Aesir.ZoneServer.Integration.DancerActiveSkillsTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   @tag integration_pre_re: false
   test "Throw Arrow requires a whip and one arrow without partial consumption" do

@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionSleepTest do
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

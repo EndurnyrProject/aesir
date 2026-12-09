@@ -23,7 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ArmorElementTest do
   @id 32_100
   @moduletag :capture_log
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})

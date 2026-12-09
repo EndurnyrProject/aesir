@@ -8,7 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.StoneTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
   alias Aesir.ZoneServer.Mmo.StatusEntry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   describe "steps/1 and lifetime/1" do
     test "drain every 5 seconds while time remains; the last step ends it" do

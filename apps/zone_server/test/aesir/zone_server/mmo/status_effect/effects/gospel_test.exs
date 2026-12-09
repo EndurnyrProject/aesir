@@ -19,7 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.GospelTest do
   @caster_id 44_001
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

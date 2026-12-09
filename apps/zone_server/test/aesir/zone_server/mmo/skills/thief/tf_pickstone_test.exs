@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfPickstoneTest do
   alias Aesir.ZoneServer.Mmo.Skills.Thief.TfPickstone
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @caster %{

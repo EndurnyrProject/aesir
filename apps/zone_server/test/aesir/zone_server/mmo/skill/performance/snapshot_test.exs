@@ -20,8 +20,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.SnapshotTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  Mimic.copy(Combat)
-
   setup :verify_on_exit!
   setup :set_mimic_from_context
   setup :setup_ets_tables

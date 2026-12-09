@@ -13,7 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.WhitesmithBreakDecisionsTest do
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
   alias Aesir.ZoneServer.Unit.Player.Stats.Modifiers
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do

@@ -14,13 +14,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzStormgustTest do
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(Rules)
-    :ok
-  end
 
   @caster_id 1000
   @map_name "prontera"

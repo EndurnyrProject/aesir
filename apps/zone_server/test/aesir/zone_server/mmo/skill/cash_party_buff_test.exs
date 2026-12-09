@@ -20,7 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CashPartyBuffTest do
 
   alias Phoenix.PubSub
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do

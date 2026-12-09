@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfBackslidingTest do
   alias Aesir.ZoneServer.Mmo.Skills.Thief.TfBacksliding
   alias Aesir.ZoneServer.Mmo.StatusStorage
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   defp caster(dir), do: %{character_id: 1000, x: 150, y: 150, dir: dir}

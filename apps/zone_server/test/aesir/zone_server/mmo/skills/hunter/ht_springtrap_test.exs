@@ -8,12 +8,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtSpringtrapTest do
   alias Aesir.ZoneServer.Mmo.Skills.Hunter.HtSpringtrap
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(Manager)
-    :ok
-  end
 
   defp caster(option \\ 0) do
     %PlayerState{

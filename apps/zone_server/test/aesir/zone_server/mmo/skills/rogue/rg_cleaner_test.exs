@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgCleanerTest do
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 

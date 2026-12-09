@@ -12,11 +12,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfSoulburnFeedbackTest do
   alias Aesir.ZoneServer.Unit.Resource
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(Resource)
-    Mimic.copy(MagicAttack)
     owner = self()
 
     stub(Combat, :resolve_combatant, fn

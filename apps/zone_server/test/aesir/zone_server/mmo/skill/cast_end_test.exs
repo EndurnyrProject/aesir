@@ -10,7 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastEndTest do
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @steal 50

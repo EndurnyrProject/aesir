@@ -104,7 +104,6 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.CombatDeliveryTest do
     session: session,
     gid: gid
   } do
-    Mimic.copy(HitCalculations)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
     Mimic.allow(HitCalculations, self(), session.pid)
 
@@ -417,7 +416,6 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.CombatDeliveryTest do
   test "an owner-session Homunculus skill hit takes its Reflect Shield return", %{
     session: session
   } do
-    Mimic.copy(HitCalculations)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
     Mimic.allow(HitCalculations, self(), session.pid)
 
@@ -494,7 +492,6 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.CombatDeliveryTest do
     session: session,
     gid: gid
   } do
-    Mimic.copy(MagicDefense)
     stub(MagicDefense, :resolve, fn _defender, _hit_info -> :reflect end)
 
     homunculus = PlayerSession.get_state(session.pid).homunculus

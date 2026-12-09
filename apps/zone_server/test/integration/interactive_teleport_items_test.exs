@@ -21,8 +21,6 @@ defmodule Aesir.ZoneServer.Integration.InteractiveTeleportItemsTest do
 
   setup do
     if GameMode.mode() == :renewal do
-      Mimic.copy(Items)
-
       fixtures =
         Map.new(
           [
@@ -53,7 +51,7 @@ defmodule Aesir.ZoneServer.Integration.InteractiveTeleportItemsTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "consumption precedes a responsive menu and logical selection warps the owning session" do
     start_per_test_map("ein_dun01")

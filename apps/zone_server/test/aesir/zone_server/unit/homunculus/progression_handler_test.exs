@@ -19,11 +19,6 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.ProgressionHandlerTest do
   setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(Repo)
-    :ok
-  end
-
-  setup do
     suffix = System.unique_integer([:positive])
     username = "progression#{suffix}"
 

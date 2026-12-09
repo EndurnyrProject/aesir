@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterrorTest do
   use ExUnit.Case, async: true
   use Mimic
   import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+  setup :set_mimic_from_context
   setup :disable_delay
 
   import Aesir.TestEtsSetup
@@ -11,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterrorTest do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
-  alias Aesir.ZoneServer.Mmo.Combat.ElementModifiers
   alias Aesir.ZoneServer.Mmo.Combat.EquipBreak
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -200,7 +200,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterrorTest do
     hit_stub(self())
     victim = %Stats{}
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), %{stats: victim}, :player} end)
-    Mimic.copy(EquipBreak)
 
     StatusStorage.apply_status(:player, @target_id, :sc_cp_armor)
     reject(&PlayerSession.break_equip/2)
@@ -244,9 +243,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterrorTest do
   end
 
   test "restricted calculator ignores soft DEF and forced neutral overrides an endow" do
-    Mimic.copy(ElementModifiers)
-    Mimic.copy(ModifierCalculator)
-
     stub(ModifierCalculator, :get_all_modifiers, fn
       :player, attacker_id when attacker_id in [1000, 1001] -> %{attack_element: :water}
       _, _ -> %{}

@@ -18,7 +18,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerFreecastTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
-  alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Npc.Warps
   alias Aesir.ZoneServer.Pathfinding
   alias Aesir.ZoneServer.Unit.Broadcast
@@ -26,7 +25,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerFreecastTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
-  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @freecast_id 278
   @storm_gust_id 89
@@ -34,20 +32,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerFreecastTest do
   setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(MapCache)
-    Mimic.copy(Cell)
-    Mimic.copy(Pathfinding)
-    Mimic.copy(SpatialIndex)
-    Mimic.copy(Broadcast)
-    Mimic.copy(UnitRegistry)
-    Mimic.copy(Warps)
-    Mimic.copy(StatusDisplay)
-    Mimic.copy(Interpreter)
-    Mimic.copy(SkillUnit)
-    Mimic.copy(SkillUnitManager)
-    Mimic.copy(Storage)
-    Mimic.copy(Movement)
-
     stub(MapCache, :get, fn "prontera" -> {:ok, %{width: 200, height: 200}} end)
     stub(Cell, :traversable?, fn "prontera", _x, _y -> true end)
     stub(Pathfinding, :walk_path, fn _map, {50, 50}, {51, 50} -> {:ok, [{50, 50}, {51, 50}]} end)

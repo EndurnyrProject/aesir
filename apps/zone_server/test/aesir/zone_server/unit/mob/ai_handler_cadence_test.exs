@@ -31,6 +31,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AiHandlerCadenceTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   # A private seeded status table keeps another async test's status on the
@@ -40,7 +41,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.AiHandlerCadenceTest do
   @target {:player, 42}
 
   setup do
-    Mimic.copy(Cell)
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
     stub(StatusStorage, :has_status?, fn _unit_type, _unit_id, _status -> false end)
     stub(StatusInterpreter, :targetable?, fn :player, _id -> true end)

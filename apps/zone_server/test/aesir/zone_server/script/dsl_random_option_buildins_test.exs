@@ -11,7 +11,7 @@ defmodule Aesir.ZoneServer.Script.DslRandomOptionBuildinsTest do
   alias Aesir.ZoneServer.Script.Dsl
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   # EQI_HAND_R and the right-hand equip bit.
   @hand_r 9

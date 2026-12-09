@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFlasherTest do
   alias Aesir.ZoneServer.Mmo.Skills.Hunter.HtFlasher
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @cell {50, 50}

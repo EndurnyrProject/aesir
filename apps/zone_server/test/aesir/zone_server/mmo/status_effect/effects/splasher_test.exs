@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SplasherTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpecialEffect
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "is saved and counts its countdown down in val4 every half second" do

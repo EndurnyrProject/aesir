@@ -38,7 +38,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTest do
 
   @map "trap_combat"
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :disable_delay
 
   setup do
@@ -145,7 +145,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTest do
   test "a real trap stays targetable after lethal durability damage until the cell timer marks it used",
        %{manager: manager, now: now, player: player} do
     reject(&Coordinator.drop_items/4)
-    allow(Coordinator, self(), manager)
 
     assert {:ok, group} =
              Unit.place(player, :ht_landmine, 1, {10, 10},
@@ -508,7 +507,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTest do
     player: player
   } do
     reject(&Coordinator.drop_items/4)
-    allow(Coordinator, self(), manager)
 
     assert {:ok, group} =
              Unit.place(player, :ht_landmine, 1, {10, 10},

@@ -27,7 +27,7 @@ defmodule Aesir.ZoneServer.Script.DslCastleTest do
   alias Aesir.ZoneServer.Script.Dsl
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})

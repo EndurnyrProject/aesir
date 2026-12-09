@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.GrantTest do
   alias Aesir.ZoneServer.Mmo.SkillTree
   alias Aesir.ZoneServer.Unit.Player.Stats.PlayerProgression
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   defp quest_definition(overrides \\ []) do

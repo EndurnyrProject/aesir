@@ -72,7 +72,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Woe.DungeonLeverTest do
     "prtg_cas05" => {"gld_dun03", 199, 28}
   }
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})

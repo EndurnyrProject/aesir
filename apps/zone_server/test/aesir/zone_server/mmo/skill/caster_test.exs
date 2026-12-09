@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CasterTest do
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup {Mimic, :set_mimic_from_context}
   setup :setup_ets_tables
 
   describe "set_hp/2" do

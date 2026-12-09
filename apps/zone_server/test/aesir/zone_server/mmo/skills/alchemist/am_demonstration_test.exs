@@ -20,14 +20,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmDemonstrationTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(SkillAttack)
-    Mimic.copy(SplashTargets)
-    :ok
-  end
 
   @caster_id 1_000
   @map_name "prontera"
@@ -117,8 +112,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmDemonstrationTest do
            schedule_tick: fn _pid, _interval -> :ok end,
            unit_available?: fn _unit_type, _unit_id, _map_name -> true end}
         )
-
-      allow(Catalog, self(), manager)
 
       expired_group = %{
         group(3)

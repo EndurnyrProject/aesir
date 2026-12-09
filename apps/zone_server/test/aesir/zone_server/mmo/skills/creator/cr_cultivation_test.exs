@@ -11,7 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrCultivationTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do

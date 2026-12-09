@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionMobKillExpTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   defp character do

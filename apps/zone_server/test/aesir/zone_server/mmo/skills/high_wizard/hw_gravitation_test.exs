@@ -14,13 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwGravitationTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
-
-  setup do
-    Mimic.copy(SkillAttack)
-    Mimic.copy(Storage)
-    :ok
-  end
+  setup :set_mimic_from_context
 
   defp player do
     PlayerState.new(%Character{

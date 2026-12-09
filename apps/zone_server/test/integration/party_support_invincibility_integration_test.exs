@@ -14,7 +14,7 @@ defmodule Aesir.ZoneServer.Integration.PartySupportInvincibilityIntegrationTest 
   @map "prontera"
   @angelus 33
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   # Long enough that only a request of the member's own could end it.
   setup do

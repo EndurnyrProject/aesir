@@ -14,11 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtBlastmineTest do
 
   setup :verify_on_exit!
 
-  setup do
-    Mimic.copy(SkillAttack)
-    :ok
-  end
-
   @caster_id 1000
   @cell {50, 50}
   @now 10_000
@@ -134,7 +129,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtBlastmineTest do
 
   # The manager runs the expiry in its own process, so the stubs go global.
   describe "natural expiry" do
-    setup {Aesir.MimicMode, :global}
+    setup :set_mimic_from_context
 
     test "natural expiry turns the armed mine into a used trap without damage" do
       setup_ets_tables(%{})

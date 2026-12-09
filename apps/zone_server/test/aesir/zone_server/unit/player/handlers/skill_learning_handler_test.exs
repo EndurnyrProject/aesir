@@ -26,10 +26,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.StatusSync
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
-    Mimic.copy(SkillTree)
     StatusStorage.remove_status(:player, 1000, :sc_riding)
     on_exit(fn -> StatusStorage.remove_status(:player, 1000, :sc_riding) end)
     :ok

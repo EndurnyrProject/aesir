@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfDetoxifyTest do
   alias Aesir.ZoneServer.Mmo.Skills.Thief.TfDetoxify
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "cast/4 removes sc_poison and sc_dpoison from a targeted ally" do

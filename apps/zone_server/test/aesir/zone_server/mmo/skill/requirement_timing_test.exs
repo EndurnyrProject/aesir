@@ -19,7 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.RequirementTimingTest do
   alias Aesir.ZoneServer.Unit.Stats.CurrentState
   alias Aesir.ZoneServer.Unit.Stats.DerivedStats
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 

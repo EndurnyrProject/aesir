@@ -13,7 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SnakeEyeRangeTest do
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   test "snake_eye_cast_range: only players gain Snake Eye cells, without a weapon gate" do
     definition = %Definition{

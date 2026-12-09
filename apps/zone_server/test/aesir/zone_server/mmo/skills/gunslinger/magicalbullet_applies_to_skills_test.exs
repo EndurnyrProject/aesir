@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.MagicalbulletAppliesToSkillsTes
   alias Aesir.ZoneServer.CombatTestHelper
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.DamageInputs
-  alias Aesir.ZoneServer.Mmo.Combat.ElementModifiers
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
   alias Aesir.ZoneServer.Mmo.Combat.SizeModifiers
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
@@ -16,16 +15,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.MagicalbulletAppliesToSkillsTes
 
   @moduletag game_mode: :renewal
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(ElementModifiers)
-    Mimic.copy(SizeModifiers)
-    Mimic.copy(RaceModifiers)
-    Mimic.copy(DamageInputs)
-
     CombatTestHelper.stub_element_coefficient(fn _, _, _, _ -> 1.0 end)
     stub(SizeModifiers, :get_modifier, fn _, _, _ -> 100 end)
     stub(RaceModifiers, :player_race, fn -> :human end)

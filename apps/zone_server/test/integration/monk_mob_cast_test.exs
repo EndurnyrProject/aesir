@@ -34,9 +34,6 @@ defmodule Aesir.ZoneServer.Integration.MonkMobCastTest do
   # the splash-damage/stun assertions are deterministic; their probabilistic
   # paths are covered by unit tests.
   setup do
-    Mimic.copy(HitCalculations)
-    Mimic.copy(Resistance)
-    Mimic.copy(Formulas)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
     stub(Resistance, :roll_success, fn _rate -> true end)
     stub(Resistance, :roll_rate, fn _rate -> true end)

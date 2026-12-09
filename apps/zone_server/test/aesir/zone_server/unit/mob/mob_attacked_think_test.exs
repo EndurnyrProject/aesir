@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobAttackedThinkTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   # A private seeded status table keeps another async test's status on the

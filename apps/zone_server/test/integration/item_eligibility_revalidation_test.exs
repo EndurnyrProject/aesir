@@ -28,12 +28,6 @@ defmodule Aesir.ZoneServer.Integration.ItemEligibilityRevalidationTest do
   @left_hand 32
   @both_hand 34
 
-  setup do
-    Mimic.copy(Persistence)
-    Mimic.copy(PlayerEvents)
-    :ok
-  end
-
   test "revalidates equipped items inside the owning session without changing identity" do
     character = insert_character(:swordman, 99, "M")
     katana = seed_item(character.id, @katana, 2, @both_hand)

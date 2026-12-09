@@ -312,11 +312,6 @@ defmodule Aesir.ZoneServer.Unit.SessionHygieneTest do
   end
 
   defp start_hygiene_player_session do
-    Mimic.copy(Persistence)
-    Mimic.copy(StatusPersistence)
-    Mimic.copy(QuestPersistence)
-    Mimic.copy(CharacterPersistence)
-
     stub(Auth, :get_account!, fn _ -> %Account{group_id: 0} end)
     stub(Persistence, :load_inventory, fn _char_id -> [] end)
     stub(StatusPersistence, :restore_on_spawn, fn state -> state end)

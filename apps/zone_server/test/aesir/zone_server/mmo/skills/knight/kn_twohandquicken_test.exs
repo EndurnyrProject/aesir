@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnTwohandquickenTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @caster_id 3000

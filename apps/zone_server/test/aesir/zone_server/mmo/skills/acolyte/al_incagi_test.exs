@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlIncagiTest do
   alias Aesir.ZoneServer.Mmo.Skills.Acolyte.AlIncagi
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "cast/4 applies SC_INCREASEAGI with val1=level, val2=2+level" do

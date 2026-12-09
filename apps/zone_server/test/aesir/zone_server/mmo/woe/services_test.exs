@@ -18,7 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServicesTest do
   alias Aesir.ZoneServer.Npc.Session, as: NpcSession
   alias Aesir.ZoneServer.Unit.Broadcast
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
@@ -50,6 +50,25 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServicesTest do
   defp kafra_gid(castle) do
     [{_module, placement}] = NpcRegistry.by_name("Kafra Employee#" <> castle.map)
     NpcRegistry.entity_id(placement)
+  end
+
+  # Counts the flag broadcasts Services sends from the caller. The Kafra NPC session
+  # broadcasts its own hide packet when disabled, which these tests do not count.
+  defp count_caller_broadcasts do
+    test_pid = self()
+
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      if self() == test_pid, do: send(test_pid, :caller_broadcast)
+      :ok
+    end)
+  end
+
+  defp caller_broadcasts(count \\ 0) do
+    receive do
+      :caller_broadcast -> caller_broadcasts(count + 1)
+    after
+      0 -> count
+    end
   end
 
   describe "kafra_hire_cost/0" do
@@ -181,9 +200,10 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServicesTest do
       gid = kafra_gid(castle)
       on_exit(fn -> NpcSession.set_enabled(gid, true) end)
 
-      expect(Broadcast, :to_in_range, 11, fn _map, _x, _y, _range, _packet -> :ok end)
+      count_caller_broadcasts()
 
       assert Services.on_conquest(castle) == :ok
+      assert caller_broadcasts() == 11
 
       assert CastleStore.kafra?(castle.id) == false
       assert NpcSession.enabled?(gid) == false
@@ -200,9 +220,10 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServicesTest do
       gid = kafra_gid(castle)
       on_exit(fn -> NpcSession.set_enabled(gid, true) end)
 
-      reject(&Broadcast.to_in_range/5)
+      count_caller_broadcasts()
 
       assert Services.on_conquest(castle) == :ok
+      assert caller_broadcasts() == 0
     end
   end
 
@@ -219,9 +240,10 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServicesTest do
 
       reject(&CastleStore.put_kafra/2)
       reject(&Persistence.persist_kafra/2)
-      expect(Broadcast, :to_in_range, 11, fn _map, _x, _y, _range, _packet -> :ok end)
+      count_caller_broadcasts()
 
       assert Services.on_release(castle) == :ok
+      assert caller_broadcasts() == 11
 
       assert CastleStore.kafra?(castle.id) == true
       assert NpcSession.enabled?(gid) == false
@@ -237,9 +259,10 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServicesTest do
       gid = kafra_gid(castle)
       on_exit(fn -> NpcSession.set_enabled(gid, true) end)
 
-      reject(&Broadcast.to_in_range/5)
+      count_caller_broadcasts()
 
       assert Services.on_release(castle) == :ok
+      assert caller_broadcasts() == 0
     end
   end
 

@@ -22,7 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomdustTest do
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 
@@ -187,7 +187,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomdustTest do
 
     expect(Resistance, :roll_rate, fn _rate -> true end)
     manager = start_manager(fn _type, _id, _map -> true end)
-    allow(Resistance, self(), manager)
     interval_group = timed_group(9, next_tick_at: 1_000, expires_at: 5_000)
 
     assert :ok = Manager.register(manager, interval_group)

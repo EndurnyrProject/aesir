@@ -10,7 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.RelationshipTest do
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Unit.Ref
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   test "validates canonical typed unit references" do
     assert {:ok, {:homunculus, 42}} = Ref.new(:homunculus, 42)

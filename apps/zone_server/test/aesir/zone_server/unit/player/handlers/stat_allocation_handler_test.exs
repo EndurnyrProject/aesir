@@ -20,11 +20,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatAllocationHandlerTest do
   @trait_job 4252
   @classic_job 1
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
-    Mimic.copy(MessageRouter)
     test_pid = self()
 
     stub(Calculator, :calculate_stats, fn stats, _char_id -> stats end)

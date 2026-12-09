@@ -11,6 +11,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaFrostweaponTest do
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
+
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
     :ok

@@ -11,12 +11,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtRemovetrapTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(Manager)
-    :ok
-  end
 
   @trap_item %ItemDefinition{
     id: 1065,

@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzEstimationTest do
   @caster_id 100
   @target_id 200
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   defp mode_value(renewal, pre_renewal) do

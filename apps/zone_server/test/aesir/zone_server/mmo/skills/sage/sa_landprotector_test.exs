@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaLandprotectorTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 
@@ -176,8 +177,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaLandprotectorTest do
         {:ok, :applied}
       end)
 
-      allow(StatusInterpreter, self(), manager)
-
       assert :ok = Manager.trigger(manager, 1, {:player, 7}, :on_touch)
       refute_received :granted
       assert %Group{} = Storage.get(1)
@@ -220,8 +219,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaLandprotectorTest do
          ]}
       )
 
-    allow(Aesir.ZoneServer.Mmo.Skill.Catalog, self(), manager)
-    allow(Aesir.ZoneServer.Unit.Broadcast, self(), manager)
     manager
   end
 

@@ -16,7 +16,7 @@ defmodule Aesir.AccountServer.LoginTest do
   alias Aesir.Net.LoginRequest
   alias Aesir.Net.LoginResponse
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   describe "handshake" do

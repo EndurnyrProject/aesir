@@ -17,7 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSpreadattackTrapTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :disable_delay
 
   test "spread_trap_test: a targetable enemy trap takes splash damage" do
@@ -64,7 +64,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSpreadattackTrapTest do
 
     caster = %{player | character_id: 3}
     UnitRegistry.register_unit(:player, 3, PlayerState, caster, self())
-    Mimic.copy(HitCalculations)
     stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
 
     assert {:ok, ^caster} =

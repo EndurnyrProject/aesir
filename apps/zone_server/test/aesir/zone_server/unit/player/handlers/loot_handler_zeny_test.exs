@@ -18,9 +18,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.LootHandlerZenyTest do
   setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(CharacterPersistence)
-    Mimic.copy(UnitRegistry)
-
     stub(CharacterPersistence, :update_character, fn _, _, _ -> {:ok, %Character{}} end)
     stub(UnitRegistry, :update_unit_state, fn :player, _, _ -> :ok end)
 

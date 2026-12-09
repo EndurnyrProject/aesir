@@ -16,14 +16,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtHomunculusTrapsTest do
   alias Aesir.ZoneServer.Unit.Resource
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(SkillAttack)
-    Mimic.copy(Trap)
-    Mimic.copy(Resource)
-    :ok
-  end
 
   @gid 1_500_001
   @cell {50, 50}

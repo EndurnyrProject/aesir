@@ -213,6 +213,8 @@ defmodule Aesir.ZoneServer.Npc.RegistryTest do
     def on_event("OnInit", ctx), do: ctx
   end
 
+  setup :set_mimic_from_context
+
   setup do
     on_exit(fn -> :persistent_term.erase(Registry) end)
     Registry.reload([DiscoverableNpc, NotAnNpc])

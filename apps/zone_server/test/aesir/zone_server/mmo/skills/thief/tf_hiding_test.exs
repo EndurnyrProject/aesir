@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfHidingTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "cast/4 applies sc_hiding for 30000 * level ms on first cast" do

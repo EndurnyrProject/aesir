@@ -21,11 +21,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionDropTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(OreTable)
-  end
 
   defp character do
     %Character{

@@ -40,8 +40,6 @@ defmodule Aesir.ZoneServer.Integration.BardEncoreIntegrationTest do
   @cooldown_cloak 900_003
 
   setup do
-    Mimic.copy(ItemManagement)
-
     stub(ItemManagement, :get_item_by_id, fn
       @cost_cloak ->
         {:ok,
@@ -78,7 +76,7 @@ defmodule Aesir.ZoneServer.Integration.BardEncoreIntegrationTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   @tag integration_pre_re: false
   test "Encore replays one remembered level with its timing, transformed cost, and commitments" do

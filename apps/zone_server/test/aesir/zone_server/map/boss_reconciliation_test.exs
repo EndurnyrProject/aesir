@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Map.BossReconciliationTest do
 
   Future-deadline cases freeze UTC just before a second boundary. Persistence
   truncates deadlines to seconds, leaving a real 1 ms timer without allowing
+
   setup time to turn the arranged future deadline into an overdue one.
   """
 
@@ -61,7 +62,7 @@ defmodule Aesir.ZoneServer.Map.BossReconciliationTest do
     :ok
   end
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 

@@ -14,7 +14,7 @@ defmodule Aesir.AccountServer.DuplicateLoginTest do
   alias Aesir.Net.LoginRequest
   alias Aesir.Net.LoginResponse
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

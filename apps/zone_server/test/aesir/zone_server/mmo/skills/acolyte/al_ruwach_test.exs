@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlRuwachTest do
   alias Aesir.ZoneServer.Mmo.Skills.Acolyte.AlRuwach
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "cast/4 applies SC_RUWACH to the caster" do

@@ -186,6 +186,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HunterTrapMatrixTest do
     }
   ]
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

@@ -17,7 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSummonslaveTest do
   @caster_id 5001
   @map "prontera"
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     :ets.insert(EtsTable.table_for(:map_cache), {@map, MapData.new(@map, 200, 200)})

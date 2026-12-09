@@ -10,15 +10,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcEarthquakeTest do
   alias Aesir.ZoneServer.Mmo.Skills.Npc.NpcEarthquake
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(DamageInputs)
-    Mimic.copy(SplashTargets)
-    :ok
-  end
 
   @caster_id 5002
   @map_name "prontera"

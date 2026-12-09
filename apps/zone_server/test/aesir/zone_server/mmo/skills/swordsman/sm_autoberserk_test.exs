@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmAutoberserkTest do
   alias Aesir.ZoneServer.Mmo.Skills.Swordsman.SmAutoberserk
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "cast/4 applies SC_AUTOBERSERK on first cast" do

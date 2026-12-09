@@ -19,12 +19,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SpiderWebTest do
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(Manager)
-    Mimic.copy(UnitRegistry)
     # Ending the hold builds the holder's status context.
     stub(UnitRegistry, :get_unit_info, fn _, _ -> {:ok, %{stats: %{}}} end)
     register_holder(:alive)

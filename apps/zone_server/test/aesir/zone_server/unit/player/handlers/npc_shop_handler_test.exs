@@ -35,12 +35,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandlerTest do
 
   setup :set_mimic_from_context
 
-  setup do
-    Mimic.copy(Shops)
-    Mimic.copy(ShopCore)
-    :ok
-  end
-
   defp shop do
     %Shop{
       id: "prontera_tool_dealer",

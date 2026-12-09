@@ -7,7 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnWindwalkTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   test "buffs caster and nearby members, ignoring individual member failures" do
     caster = %PlayerState{character_id: 1, party_id: 10}

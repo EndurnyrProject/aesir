@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnFalconassaultTest do
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 

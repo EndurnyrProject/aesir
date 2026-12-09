@@ -32,7 +32,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomknifeTest do
   end
 
   setup do
-    Mimic.copy(SkillAttack)
     Catalog.reload()
     :ok
   end
@@ -116,7 +115,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomknifeTest do
     caster = player_state(1771)
     paid = put_in(caster.stats.current_state.sp, 65)
     stub_target()
-    Mimic.copy(Cell)
     stub(Cell, :blocks_projectiles?, fn _map, _x, _y -> false end)
 
     expect(SkillAttack, :execute_forced_no_card_attack, fn ^paid, 2_000, opts ->

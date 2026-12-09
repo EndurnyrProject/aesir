@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtPhantasmicTest do
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @target_id 2000

@@ -6,7 +6,7 @@ defmodule Aesir.ZoneServer.Integration.PlayerInvincibilityIntegrationTest do
   alias Aesir.Net.MoveRequest
   alias Aesir.ZoneServer.Unit.Player.Invincibility
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   # Long enough that only the walk or a deliberate deadline can end it.
   setup do

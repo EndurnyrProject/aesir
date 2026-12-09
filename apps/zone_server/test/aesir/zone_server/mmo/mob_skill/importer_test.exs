@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ImporterTest do
   alias Aesir.ZoneServer.Mmo.MobSkill.Importer
   alias Aesir.ZoneServer.Mmo.Skill.Castability
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @fixture """

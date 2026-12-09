@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Unit.Player.StatusPersistenceTest do
   alias Aesir.ZoneServer.Unit.SpecialEffect
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @moduletag :capture_log

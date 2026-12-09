@@ -31,6 +31,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "routes GuildSkillUpRequest to the guild handler" do

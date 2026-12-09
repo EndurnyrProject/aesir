@@ -10,12 +10,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtLandmineTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(SkillAttack)
-    :ok
-  end
 
   @caster_id 1000
   @cell {50, 50}

@@ -42,20 +42,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
   setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(MapCache)
-    Mimic.copy(Cell)
-    Mimic.copy(Pathfinding)
-    Mimic.copy(SpatialIndex)
-    Mimic.copy(Broadcast)
-    Mimic.copy(UnitRegistry)
-    Mimic.copy(Warps)
-    Mimic.copy(StatusDisplay)
-    Mimic.copy(Interpreter)
-    Mimic.copy(StatusManager)
-    Mimic.copy(SkillUnit)
-    Mimic.copy(SkillUnitManager)
-    Mimic.copy(Storage)
-
     stub(MapCache, :get, fn "prontera" -> {:ok, %{width: 200, height: 200}} end)
     stub(Cell, :traversable?, fn "prontera", _x, _y -> true end)
     stub(Cell, :step_traversable?, fn "prontera", _from, _to -> true end)
@@ -133,7 +119,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
 
       {:noreply, new_state} = MovementHandler.handle_request_move(idle_state(), 51, 50)
 
-      Mimic.copy(Movement)
       stub(Movement, :set_position, fn _type, _id, _state, _map -> :ok end)
       stub(SpatialIndex, :get_players_in_range, fn _, _, _, _ -> [] end)
       stub(SpatialIndex, :get_units_in_range, fn :mob, _, _, _, _ -> [] end)
@@ -290,11 +275,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
   end
 
   describe "handle_request_move/4 walk request rules" do
-    setup do
-      Mimic.copy(ConfusedWalk)
-      :ok
-    end
-
     test "a confused player walks to the random cell instead" do
       stub(ConfusedWalk, :destination, fn :player, 1, "prontera", {50, 50}, {51, 50} ->
         {53, 52}
@@ -369,7 +349,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
 
   describe "walk step chain" do
     setup do
-      Mimic.copy(Movement)
       stub(Movement, :set_position, fn _type, _id, _state, _map -> :ok end)
       stub(SpatialIndex, :get_players_in_range, fn _, _, _, _ -> [] end)
       stub(SpatialIndex, :get_units_in_range, fn :mob, _, _, _, _ -> [] end)
@@ -444,7 +423,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
 
   describe "handle_hit_stop/1" do
     setup do
-      Mimic.copy(Movement)
       stub(Movement, :set_position, fn _type, _id, _state, _map -> :ok end)
       stub(SpatialIndex, :get_players_in_range, fn _, _, _, _ -> [] end)
       stub(SpatialIndex, :get_units_in_range, fn :mob, _, _, _, _ -> [] end)
@@ -487,7 +465,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
 
   describe "handle_walk_delay/2" do
     setup do
-      Mimic.copy(Movement)
       stub(Movement, :set_position, fn _type, _id, _state, _map -> :ok end)
       stub(SpatialIndex, :get_players_in_range, fn _, _, _, _ -> [] end)
       stub(SpatialIndex, :get_units_in_range, fn :mob, _, _, _, _ -> [] end)
@@ -542,7 +519,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
     end
 
     test "an unafflicted moving player is not stopped by the gate" do
-      Mimic.copy(Movement)
       stub(Movement, :set_position, fn _type, _id, _state, _map -> :ok end)
 
       stub(SpatialIndex, :get_players_in_range, fn _, _, _, _ -> [] end)
@@ -554,7 +530,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
     end
 
     test "a dynamic movement blocker stops the player before it steps into the cell" do
-      Mimic.copy(Movement)
       stub(Cell, :traversable?, fn "prontera", x, y -> {x, y} != {51, 50} end)
       stub(Pathfinding, :rewalk_path, fn _map, _from, _destination -> {:error, :no_path} end)
       stub(Movement, :set_position, fn _type, _id, _state, _map -> :ok end)

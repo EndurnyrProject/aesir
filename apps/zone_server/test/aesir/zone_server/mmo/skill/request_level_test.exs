@@ -7,7 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.RequestLevelTest do
   alias Aesir.ZoneServer.Mmo.Skill.Caster.Player, as: PlayerCaster
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   @extension 10_004
   @charge_shout_beating 10_018

@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaCreateconTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   # Only the DB write-through is stubbed out; the pure inventory core still runs,

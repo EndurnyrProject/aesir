@@ -24,7 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmTwilightTest do
   @white_potion_materials [{7144, 1}, {509, 200}, {1093, 200}]
   @white_slim_materials [{7133, 1}, {504, 200}, {1092, 200}, {1061, 200}]
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     previous_rng = Application.get_env(:zone_server, :forge_rng)

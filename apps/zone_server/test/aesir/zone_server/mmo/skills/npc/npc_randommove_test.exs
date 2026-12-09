@@ -16,7 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcRandommoveTest do
 
   @map "npc_randommove_map"
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do

@@ -22,7 +22,7 @@ defmodule Aesir.ZoneServer.Unit.Player.FameCommitTest do
   alias Aesir.ZoneServer.Unit.Player.StatusPersistence
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 
@@ -110,7 +110,6 @@ defmodule Aesir.ZoneServer.Unit.Player.FameCommitTest do
   test "graceful termination attempts a final fame flush without a live connection", %{
     session: session
   } do
-    Mimic.copy(StatusPersistence)
     stub(StatusPersistence, :save_statuses, fn _ -> :ok end)
     player = Fame.award(session.game_state, 10)
     session = %{session | connection_pid: nil, game_state: %{player | action_state: :dead}}
@@ -120,7 +119,6 @@ defmodule Aesir.ZoneServer.Unit.Player.FameCommitTest do
   end
 
   test "final fame flush failure is logged without an early notification", %{session: session} do
-    Mimic.copy(StatusPersistence)
     stub(StatusPersistence, :save_statuses, fn _ -> :ok end)
     player = Fame.award(session.game_state, 10)
     expect(Store, :persist, fn _, 10 -> {:error, :final_failure} end)

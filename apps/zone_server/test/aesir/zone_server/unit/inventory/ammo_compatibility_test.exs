@@ -8,7 +8,7 @@ defmodule Aesir.ZoneServer.Unit.Inventory.AmmoCompatibilityTest do
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Unit.Inventory
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   test "equip_ammo_mismatch_test" do
     stub_definitions(:shotgun)

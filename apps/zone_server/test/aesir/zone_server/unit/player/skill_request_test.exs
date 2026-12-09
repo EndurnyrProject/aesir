@@ -33,7 +33,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequestTest do
   @iron 94
   @npc_lock {nil, nil, 0x5000_0001}
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 

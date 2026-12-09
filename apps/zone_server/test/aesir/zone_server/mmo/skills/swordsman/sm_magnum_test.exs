@@ -1,6 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnumTest do
   use ExUnit.Case, async: true
   import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+  setup :set_mimic_from_context
   setup :disable_delay
   import Mimic
   import Aesir.TestEtsSetup

@@ -29,7 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrSlimpitcherTest do
     ScriptCompiler.compile_all!()
   end
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do

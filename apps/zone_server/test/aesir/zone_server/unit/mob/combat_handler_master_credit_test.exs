@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.CombatHandlerMasterCreditTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 

@@ -36,7 +36,7 @@ defmodule Aesir.ZoneServer.MechanicsSupervisorTest do
   # Mimic mode, a global-mode stub leaking from the previously finished module
   # would still be live and would no-op that compile, so "item scripts are
   # compiled at zone boot" would fail on state this file never set.
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   test "item scripts are compiled at zone boot" do
     assert {:ok, _spec} = MechanicsSupervisor.init([])

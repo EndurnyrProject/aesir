@@ -25,11 +25,6 @@ defmodule Aesir.ZoneServer.Integration.HunterPhantasmicIntegrationTest do
   @bow 1701
   @both_hands 34
 
-  setup do
-    Mimic.copy(HitCalculations)
-    :ok
-  end
-
   @tag integration_pre_re: false
   test "a connected surviving hit deals 500% Wind damage and knocks the target back 3 cells" do
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)

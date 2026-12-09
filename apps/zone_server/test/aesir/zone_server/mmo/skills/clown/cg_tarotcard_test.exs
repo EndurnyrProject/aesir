@@ -10,7 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgTarotcardTest do
   alias Aesir.ZoneServer.PlayerStateFixture
   alias Aesir.ZoneServer.Unit.Mob.MobState
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

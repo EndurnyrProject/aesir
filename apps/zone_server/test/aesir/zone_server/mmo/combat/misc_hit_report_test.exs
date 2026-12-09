@@ -14,7 +14,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MiscHitReportTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
+  setup :verify_on_exit!
 
   setup do
     caster =

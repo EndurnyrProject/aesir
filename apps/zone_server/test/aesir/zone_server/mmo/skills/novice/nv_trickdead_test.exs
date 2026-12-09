@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Novice.NvTrickdeadTest do
   alias Aesir.ZoneServer.Mmo.Skills.Novice.NvTrickdead
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "cast/4 applies SC_TRICKDEAD on first cast" do

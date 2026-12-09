@@ -26,7 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.WarpPortalCastTest do
   alias Aesir.ZoneServer.Unit.Stats.DerivedStats
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   defp player do
     %PlayerState{

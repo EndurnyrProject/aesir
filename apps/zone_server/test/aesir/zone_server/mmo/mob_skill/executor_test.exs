@@ -849,7 +849,6 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
     test "a damage skill whose cast line is blocked aborts without casting" do
       stub_skill(9011, :fake_skill, CastOnly, %{target_type: :target_enemy, damage_type: nil})
       stub_living_player_target()
-      Mimic.copy(Cell)
 
       stub(SpatialIndex, :get_unit_position, fn :player, 42 -> {:ok, {110, 100, @map}} end)
       stub(Cell, :blocks_projectiles?, fn @map, x, y -> {x, y} == {105, 100} end)
@@ -863,7 +862,6 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
     test "a damage skill whose cast line is clear runs" do
       stub_skill(9012, :fake_skill, CastOnly, %{target_type: :target_enemy, damage_type: nil})
       stub_living_player_target()
-      Mimic.copy(Cell)
 
       stub(SpatialIndex, :get_unit_position, fn :player, 42 -> {:ok, {110, 100, @map}} end)
       stub(Cell, :blocks_projectiles?, fn _map, _x, _y -> false end)

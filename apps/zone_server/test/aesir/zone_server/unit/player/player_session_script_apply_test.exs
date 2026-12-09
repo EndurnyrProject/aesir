@@ -17,13 +17,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionScriptApplyTest do
 
   @zeny_param 20
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
-    Mimic.copy(CharacterPersistence)
-    Mimic.copy(UnitRegistry)
-
     stub(CharacterPersistence, :update_character, fn _, _, _ -> {:ok, %Character{}} end)
     :ok
   end

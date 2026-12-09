@@ -68,7 +68,6 @@ defmodule Aesir.ZoneServer.Integration.CrusaderSkillsTest do
   @cr_grandcross 254
 
   setup do
-    Mimic.copy(HitCalculations)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
 
     on_exit(&ClusterTestHelper.clear_all/0)

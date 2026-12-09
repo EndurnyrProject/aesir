@@ -4,7 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupportTest do
 
   import Aesir.TestEtsSetup
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition

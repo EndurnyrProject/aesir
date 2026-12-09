@@ -16,9 +16,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.MonkDefensiveStatusesTest do
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(Resistance)
-    Mimic.copy(UnitRegistry)
-
     stub(UnitRegistry, :get_unit_info, fn :player, player_id ->
       {:ok,
        %{

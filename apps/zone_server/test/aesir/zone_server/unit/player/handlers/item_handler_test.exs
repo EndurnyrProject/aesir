@@ -51,16 +51,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
   # Private mode (not global) keeps stubs process-local so background mob
   # sessions never hit them; async stays false because each test redefines the
   # shared `CompiledItemScripts` module via `ScriptCompiler.compile_all!/1`.
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
-    Mimic.copy(Items)
-    Mimic.copy(InventoryOps)
-    Mimic.copy(ItemEffectHandler)
-    Mimic.copy(Cell)
-    Mimic.copy(FalconHandler)
-
     stub(CharacterPersistence, :update_stats, fn _, _, _ -> {:ok, %Character{}} end)
     stub(UnitRegistry, :update_unit_state, fn :player, 1000, _ -> :ok end)
 
@@ -96,7 +90,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
     ScriptCompiler.compile_all!([item_def(14582, source)])
     definition = %{usable_definition(14582, source) | type: :usable}
     stub(Items, :by_id, fn 14582 -> {:ok, definition} end)
-    Mimic.copy(Interaction)
     reject(&Interaction.start/4)
     expect(InventoryOps, :remove, fn 1000, _inventory, 0, 1 -> {:error, :inventory_failure} end)
     state = state_with_potion(14582)
@@ -110,7 +103,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
     definition = %{usable_definition(14582, source) | type: :usable}
     stub(Items, :by_id, fn 14582 -> {:ok, definition} end)
     expect_potion_consumed()
-    Mimic.copy(Interaction)
     owner = self()
 
     expect(Interaction, :start, fn ^owner, _module, ctx, entry ->

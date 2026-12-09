@@ -35,10 +35,9 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifecycleIntegrationTest do
   @resurrection 247
 
   setup :verify_on_exit!
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(Persistence)
     put_map(@map)
 
     previous = Application.get_env(:zone_server, :homunculus_initial_selector)

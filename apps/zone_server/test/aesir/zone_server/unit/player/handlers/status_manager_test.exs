@@ -21,8 +21,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManagerTest do
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(UnitRegistry)
-    Mimic.copy(Resistance)
     stub(Resistance, :roll_success, fn _success_rate -> true end)
     stub(Resistance, :roll_rate, fn _success_rate -> true end)
 

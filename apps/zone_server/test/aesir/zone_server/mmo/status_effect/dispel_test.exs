@@ -36,8 +36,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DispelTest do
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(UnitRegistry)
-
     stub(UnitRegistry, :get_unit, fn
       :mob, _unit_id -> {:error, :not_found}
       unit_type, unit_id -> call_original(UnitRegistry, :get_unit, [unit_type, unit_id])
@@ -109,7 +107,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DispelTest do
       {:ok, {_module, player, _pid}} = UnitRegistry.get_unit(:player, unit_id)
       stats = %{player.stats | current_state: %{player.stats.current_state | hp: 500}}
       :ok = UnitRegistry.update_unit_state(:player, unit_id, %{player | stats: stats})
-      Mimic.copy(Helpers)
       reject(&Helpers.set_vitals/2)
 
       :ok =
@@ -158,7 +155,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DispelTest do
     test "runs each status's on_expire and icon removal", %{unit_id: unit_id} do
       test_pid = self()
       Registry.register_module(ExpireReportingStatus)
-      Mimic.copy(StatusDisplay)
 
       stub(StatusDisplay, :on_removed, fn unit_type, id, status_id, _instance ->
         send(test_pid, {:on_removed, unit_type, id, status_id})

@@ -17,7 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.EndOnEndTest do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do

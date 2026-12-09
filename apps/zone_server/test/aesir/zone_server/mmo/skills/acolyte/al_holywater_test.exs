@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolywaterTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @caster %{

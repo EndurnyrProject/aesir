@@ -10,11 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlTeleportTest do
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
 
-  setup do
-    Mimic.copy(Cell)
-    :ok
-  end
-
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @caster %{

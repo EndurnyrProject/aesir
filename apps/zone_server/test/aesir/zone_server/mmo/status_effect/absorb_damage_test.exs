@@ -409,9 +409,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.AbsorbDamageTest do
   end
 
   defp setup_player_mock(player_id, sp \\ 80) do
-    Mimic.copy(Aesir.ZoneServer.Mmo.StatusEffect.Resistance)
-    Mimic.copy(UnitRegistry)
-
     player_pid = spawn(fn -> Process.sleep(:infinity) end)
 
     stub(UnitRegistry, :get_unit_info, fn _unit_type, _unit_id ->

@@ -42,9 +42,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusInterpreterTest do
     Registry.register_module(BlockedAllowedSkill)
 
     # Copy modules for mocking
-    Mimic.copy(Aesir.ZoneServer.Mmo.StatusEffect.Resistance)
-    Mimic.copy(UnitRegistry)
-    Mimic.copy(Combat)
 
     # Use a test player ID
     player_id = :rand.uniform(100_000)

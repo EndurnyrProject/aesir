@@ -83,7 +83,7 @@ defmodule Aesir.ZoneServer.Integration.QuestSystemIntegrationTest do
     end
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   setup do
     gid = NpcRegistry.entity_id(hd(QuestFixtureNpc.spawn()))

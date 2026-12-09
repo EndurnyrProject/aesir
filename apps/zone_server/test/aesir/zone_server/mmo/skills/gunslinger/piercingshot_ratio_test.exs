@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.PiercingshotRatioTest do
   alias Aesir.ZoneServer.CombatTestHelper
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
-  alias Aesir.ZoneServer.Mmo.Combat.ElementModifiers
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
   alias Aesir.ZoneServer.Mmo.Combat.SizeModifiers
   alias Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsPiercingshot
@@ -17,7 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.PiercingshotRatioTest do
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "uses the player rifle bonus only in renewal and ignores defense" do
@@ -47,10 +46,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.PiercingshotRatioTest do
 
   describe "piercingshot_ratio_test: the ignoring-defense pipeline it selects" do
     setup do
-      Mimic.copy(ElementModifiers)
-      Mimic.copy(SizeModifiers)
-      Mimic.copy(RaceModifiers)
-
       CombatTestHelper.stub_element_coefficient(fn _, _, _, _ -> 1.0 end)
       stub(SizeModifiers, :get_modifier, fn _, _, _ -> 100 end)
       stub(RaceModifiers, :player_race, fn -> :human end)

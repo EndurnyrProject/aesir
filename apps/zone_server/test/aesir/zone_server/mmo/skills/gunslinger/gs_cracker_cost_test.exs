@@ -12,7 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsCrackerCostTest do
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   test "resisted stun still spends SP, one coin and one bullet" do
     {spheres, _} = SpiritSpheres.summon(SpiritSpheres.new(), 60_000, 5)

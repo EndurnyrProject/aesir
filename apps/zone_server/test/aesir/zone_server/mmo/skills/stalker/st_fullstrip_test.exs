@@ -12,16 +12,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StFullstripTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(TargetResolver)
-    Mimic.copy(PlayerSession)
-    Mimic.copy(PlayerState)
-    Mimic.copy(MobState)
-    Mimic.copy(StripCommon)
-    :ok
-  end
 
   @caster_id 1_000
   @target_id 2_000

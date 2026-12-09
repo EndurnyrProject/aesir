@@ -35,9 +35,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildStorageHandlerTest do
   setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(GuildStorageHandler)
-    Mimic.copy(GuildStorageOps)
-    Mimic.copy(Persistence)
     ClusterTestHelper.clear_all()
     on_exit(&ClusterTestHelper.clear_all/0)
     :ok

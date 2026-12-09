@@ -10,6 +10,8 @@ defmodule Mix.Tasks.Aesir.Import.ShopsTest do
   alias Aesir.ZoneServer.Npc.Warps
   alias Mix.Tasks.Aesir.Import.Shops, as: Task
 
+  setup :set_mimic_from_context
+
   describe "resolve_duplicates/3" do
     test "fills a duplicate's items and discount flag from its source shop" do
       shop =

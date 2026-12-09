@@ -9,7 +9,7 @@ defmodule Aesir.ZoneServer.Gm.DispatcherTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   setup :verify_on_exit!
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   defmodule StubCommand do
     @behaviour Aesir.ZoneServer.Gm.Command

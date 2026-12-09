@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcDoubleTest do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Archer.AcDouble
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @target_id 5000

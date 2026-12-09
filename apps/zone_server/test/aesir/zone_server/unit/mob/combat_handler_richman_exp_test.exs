@@ -22,7 +22,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.CombatHandlerRichmanExpTest do
   @mob_id 7_001
 
   setup :verify_on_exit!
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do

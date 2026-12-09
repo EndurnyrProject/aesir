@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzHeavendriveTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   defmodule FakeUnit do
@@ -273,8 +274,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzHeavendriveTest do
         3_003 => fake_unit(3_003, :player, 150, 151, guild_id: 9),
         1_000 => caster
       }
-
-      Mimic.copy(MobState)
 
       stub(MobState, :to_combatant, fn state ->
         combatant(state.instance_id, :mob, state.x, state.y)

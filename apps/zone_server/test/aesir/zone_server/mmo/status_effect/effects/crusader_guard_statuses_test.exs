@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.CrusaderGuardStatusesTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.SpecialEffect
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 
@@ -92,7 +93,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.CrusaderGuardStatusesTest do
 
       assert {:ok, _} = Endure.on_damage({:player, 1}, endure(1), mob_hit, %{})
 
-      Mimic.copy(MapFlags)
       stub(MapFlags, :get, fn "prontera", flag -> flag == :gvg_castle end)
       assert {:ok, _} = Endure.on_damage({:player, 1}, endure(), mob_hit, %{})
     end

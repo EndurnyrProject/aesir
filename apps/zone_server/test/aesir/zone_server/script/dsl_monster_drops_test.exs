@@ -16,7 +16,7 @@ defmodule Aesir.ZoneServer.Script.DslMonsterDropsTest do
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Mob.StealOps
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     on_exit(&Mobs.reload/0)

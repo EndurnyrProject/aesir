@@ -78,7 +78,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.HomunculusTargetingTest do
   test "an aggressive mob acquires and attacks a living Homunculus through its owner session", %{
     session: session
   } do
-    Mimic.copy(HitCalculations)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
 
     state = PlayerSession.get_state(session.pid)
@@ -166,7 +165,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.HomunculusTargetingTest do
   end
 
   test "a real mob skill cast damages the exact Homunculus target", %{session: session} do
-    Mimic.copy(HitCalculations)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
 
     state = PlayerSession.get_state(session.pid)

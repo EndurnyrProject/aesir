@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrMagnusTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skills.Priest.PrMagnus
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @caster_id 1_000

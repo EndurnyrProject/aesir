@@ -10,7 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.PoisonTest do
   alias Aesir.ZoneServer.Mmo.StatusStorage
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   @instance %StatusEntry{type: :sc_poison, state: %{}}
 

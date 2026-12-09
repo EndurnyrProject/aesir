@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillTextInputHandlerTest do
     def validate(_game_state, _target, _level, _definition), do: :ok
   end
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

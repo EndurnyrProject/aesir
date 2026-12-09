@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsMaximizeTest do
   alias Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsMaximize
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "cast/4 activates Maximize Power with its level-based tick interval" do

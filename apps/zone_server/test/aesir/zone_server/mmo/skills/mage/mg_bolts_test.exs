@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgBoltsTest do
   alias Aesir.ZoneServer.Mmo.Skills.Mage.MgLightningbolt
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @target_id 2000

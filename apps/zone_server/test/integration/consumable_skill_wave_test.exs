@@ -23,11 +23,10 @@ defmodule Aesir.ZoneServer.Integration.ConsumableSkillWaveTest do
   alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   setup do
     ScriptCompiler.compile_all!()
-    Mimic.copy(Invincibility)
     stub(Invincibility, :default_time, fn -> 60_000 end)
     :ok
   end

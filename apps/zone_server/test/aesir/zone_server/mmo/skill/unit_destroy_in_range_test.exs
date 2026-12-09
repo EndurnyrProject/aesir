@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.UnitDestroyInRangeTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Unit.Broadcast
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 
@@ -17,8 +18,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.UnitDestroyInRangeTest do
       start_supervised!({Manager, name: nil, schedule_tick: fn _pid, _interval -> :ok end})
 
     Process.put({Manager, :server}, manager)
-    Mimic.copy(Broadcast)
-    allow(Broadcast, self(), manager)
     stub(Broadcast, :to_in_range, fn _, _, _, _, _ -> :ok end)
     :ok
   end

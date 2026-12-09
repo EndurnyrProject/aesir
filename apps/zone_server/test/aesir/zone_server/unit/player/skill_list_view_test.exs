@@ -42,6 +42,8 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListViewTest do
                       __MODULE__
                     )
 
+  setup :set_mimic_from_context
+
   defp stub_quest_definition do
     stub(Catalog, :by_id, fn
       @quest_skill_id -> {:ok, @quest_definition}

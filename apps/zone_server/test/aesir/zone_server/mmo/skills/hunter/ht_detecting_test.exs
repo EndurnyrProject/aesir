@@ -12,15 +12,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtDetectingTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(Manager)
-    Mimic.copy(SpatialIndex)
-    Mimic.copy(UnitRegistry)
-    Mimic.copy(Helpers)
-    :ok
-  end
 
   test "requires an equipped Falcon during active skill validation" do
     definition = HtDetecting.definition()

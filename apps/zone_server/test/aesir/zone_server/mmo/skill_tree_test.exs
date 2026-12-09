@@ -54,6 +54,8 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeTest do
                               __MODULE__
                             )
 
+  setup :set_mimic_from_context
+
   defp stub_quest_definitions(definitions \\ [@quest_definition]) do
     definitions_by_id = Map.new(definitions, &{&1.id, &1})
 

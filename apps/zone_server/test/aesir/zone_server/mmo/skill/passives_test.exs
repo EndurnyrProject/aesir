@@ -27,6 +27,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PassivesTest do
   @both_hand 34
   @right_hand 2
 
+  setup :set_mimic_from_context
+
   defmodule FleePassive do
     @moduledoc false
     use Aesir.ZoneServer.Mmo.Skill,

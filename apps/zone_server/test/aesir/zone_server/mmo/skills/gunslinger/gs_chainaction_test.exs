@@ -23,7 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsChainactionTest do
     def attack_proc(_level, _ctx), do: %{multi_hit: 2, chance: 100}
   end
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   test "chainaction_chance_test: revolvers roll 5 percent per level for two divisions" do
     for {level, chance} <- [{1, 5}, {5, 25}, {10, 50}] do

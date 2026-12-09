@@ -23,14 +23,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CasterLifecycleTest do
   alias Aesir.ZoneServer.Unit.Player.Stats.PlayerProgression
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
-
-  setup do
-    Mimic.copy(UnitRegistry)
-    :ok
-  end
 
   defmodule DynamicCost do
     alias Aesir.ZoneServer.Mmo.Skill.Cost

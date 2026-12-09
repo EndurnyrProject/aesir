@@ -11,7 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DeadlyPoisonTest do
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   @instance %StatusEntry{type: :sc_dpoison, state: %{}}
 

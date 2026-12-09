@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.UnitTest do
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 
@@ -144,9 +145,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.UnitTest do
       start_supervised!({Manager, name: nil, schedule_tick: fn _pid, _interval -> :ok end})
 
     Process.put({Manager, :server}, manager)
-    allow(Catalog, self(), manager)
-    Mimic.copy(Broadcast)
-    allow(Broadcast, self(), manager)
     stub(Catalog, :ground_module_for, fn @skill_name -> {:ok, FakeUnit} end)
     :ok
   end

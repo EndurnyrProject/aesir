@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSupervisorHardAiTest do
 
   @map "hard_ai_test"
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 

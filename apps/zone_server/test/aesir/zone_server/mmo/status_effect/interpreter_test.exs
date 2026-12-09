@@ -808,8 +808,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
       setup_player_mock(target_id)
       Registry.register_module(BladeStopWaiting)
       Registry.register_module(AutoCounter)
-      Mimic.copy(BladeStopWaiting)
-      Mimic.copy(AutoCounter)
 
       # Apply Blade Stop first so raw storage-iteration order would let it win;
       # the explicit precedence must still pick Auto Counter, checked first.
@@ -1341,8 +1339,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
       register_player_with_magic_reduction(target_id, 50)
       {:ok, {PlayerState, player, _pid}} = UnitRegistry.get_unit(:player, target_id)
       entity_info = PlayerState.get_entity_info(player)
-
-      Mimic.copy(UnitRegistry)
 
       stub(UnitRegistry, :get_unit_info, fn :player, ^target_id ->
         {:ok, entity_info}
@@ -1998,8 +1994,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
   end
 
   defp observe_status_display(test_pid) do
-    Mimic.copy(StatusDisplay)
-
     stub(StatusDisplay, :on_applied, fn _unit_type, _unit_id, _status_id, instance ->
       send(test_pid, {:status_display, :applied, instance.state.generation})
       :ok
@@ -2074,8 +2068,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
   # Helper to set up player mock with stats
   defp setup_player_mock(player_id, overrides \\ []) do
     # Copy and stub necessary modules
-    Mimic.copy(Aesir.ZoneServer.Mmo.StatusEffect.Resistance)
-    Mimic.copy(UnitRegistry)
 
     # Mock UnitRegistry to return entity info
     stats =

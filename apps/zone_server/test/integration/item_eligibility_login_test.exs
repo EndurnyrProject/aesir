@@ -16,12 +16,6 @@ defmodule Aesir.ZoneServer.Integration.ItemEligibilityLoginTest do
   @nagan 1130
   @right_hand 2
 
-  setup do
-    Mimic.copy(Persistence)
-    Mimic.copy(StatusPersistence)
-    :ok
-  end
-
   test "cleans persisted prohibited equipment before publishing the player" do
     character = insert_character(:novice)
     permitted = seed_item(character.id, @knife, 2)

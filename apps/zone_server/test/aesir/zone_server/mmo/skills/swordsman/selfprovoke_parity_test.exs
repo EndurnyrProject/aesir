@@ -23,7 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SelfprovokeParityTest do
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 
@@ -138,7 +138,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SelfprovokeParityTest do
   end
 
   test "equipment coma settles in the owning handler without a self-message", %{player: player} do
-    Mimic.copy(EquipComa)
     stub(EquipComa, :bonus?, fn _combatant -> true end)
     stub(EquipComa, :trigger?, fn _attacker, _target -> true end)
     stub(CharacterPersistence, :update_character, fn _id, _attrs, _opts -> :ok end)

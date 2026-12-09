@@ -22,17 +22,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoAbsorbspiritsTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
-  alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Player.StatusSync
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(TargetResolver)
-    Mimic.copy(Targeting)
     Catalog.reload()
     :ok
   end
@@ -211,11 +209,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoAbsorbspiritsTest do
   end
 
   defp settlement_state do
-    Mimic.copy(Broadcast)
-    Mimic.copy(CharacterPersistence)
-    Mimic.copy(PlayerStats)
-    Mimic.copy(StatusSync)
-    Mimic.copy(UnitRegistry)
     stub_commit()
 
     game_state = player_state(1, 100, %{262 => 1}) |> with_spheres(2)

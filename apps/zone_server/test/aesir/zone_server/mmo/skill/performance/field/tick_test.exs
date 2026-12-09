@@ -24,12 +24,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field.TickTest do
   setup :setup_ets_tables
   setup :verify_on_exit!
 
-  setup do
-    Mimic.copy(Resource)
-    Mimic.copy(DamageApplication)
-    :ok
-  end
-
   describe "effects" do
     setup :set_mimic_private
 
@@ -164,7 +158,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field.TickTest do
   end
 
   describe "the unit pass" do
-    setup {Aesir.MimicMode, :global}
+    setup :set_mimic_from_context
 
     setup do
       manager = start_supervised!({Manager, name: nil, schedule_tick: fn _, _ -> :ok end})

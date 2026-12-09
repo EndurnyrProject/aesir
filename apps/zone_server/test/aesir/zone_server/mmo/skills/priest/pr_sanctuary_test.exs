@@ -35,19 +35,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSanctuaryTest do
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(Cell)
-    Mimic.copy(DamageApplication)
-    Mimic.copy(EquipVanish)
-    Mimic.copy(SplashTargets)
-    Mimic.copy(MapCache)
-    Mimic.copy(StatusInterpreter)
-    :ok
-  end
 
   @center {150, 150}
 
@@ -284,8 +274,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSanctuaryTest do
       end)
 
     Enum.each(tasks, fn task ->
-      allow(Unit, self(), task.pid)
-      allow(Broadcast, self(), task.pid)
       send(task.pid, :cast)
     end)
 

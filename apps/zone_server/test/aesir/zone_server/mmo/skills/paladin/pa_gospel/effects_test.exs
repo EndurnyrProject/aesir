@@ -23,9 +23,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.EffectsTest do
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
-    Mimic.copy(ClearBuffs)
-    Mimic.copy(DamageApplication)
-    Mimic.copy(SkillAttack)
     :ok
   end
 

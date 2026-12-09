@@ -30,9 +30,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.WeaponEndowTest do
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
 
-    Mimic.copy(ElementModifiers)
-    Mimic.copy(UnitRegistry)
-
     stub(ElementModifiers, :adjust_damage, fn damage, adjustment ->
       send(self(), {:attack_element, adjustment.attack_element})
       call_original(ElementModifiers, :adjust_damage, [damage, adjustment])

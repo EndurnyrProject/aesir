@@ -29,7 +29,6 @@ defmodule Aesir.ZoneServer.Integration.AssassinCrossSkillsIntegrationTest do
   @poison_materials [937, 952, 939, 7033, 972, 657, 713]
 
   setup do
-    Mimic.copy(HitCalculations)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
 
     on_exit(fn ->
@@ -83,7 +82,6 @@ defmodule Aesir.ZoneServer.Integration.AssassinCrossSkillsIntegrationTest do
   describe "Meteor Assault" do
     test "strikes every adjacent monster and rides each with the drawn status" do
       Application.put_env(:zone_server, :meteor_assault_rng, fn 3 -> 2 end)
-      Mimic.copy(Resistance)
       stub(Resistance, :roll_rate, fn _rate -> true end)
 
       assassin = start({140, 150}, %{@meteor_assault => 10})

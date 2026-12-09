@@ -18,7 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfStealTest do
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @target_id 2000

@@ -13,7 +13,7 @@ defmodule Aesir.ZoneServer.Script.DslExtendedItemGrantsTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   @sword 1101
   @potion 501

@@ -96,7 +96,7 @@ defmodule Aesir.ZoneServer.NpcTranspilerIntegrationTest do
     def handle_cast(_message, state), do: {:noreply, state}
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup_all do
@@ -127,13 +127,6 @@ defmodule Aesir.ZoneServer.NpcTranspilerIntegrationTest do
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(CharacterPersistence)
-    Mimic.copy(InventoryOps)
-    Mimic.copy(Items)
-    Mimic.copy(UnitRegistry)
-    Mimic.copy(SpatialIndex)
-    Mimic.copy(Broadcast)
-
     stub(CharacterPersistence, :update_character, fn _, _, _ -> {:ok, %Character{}} end)
 
     stub(UnitRegistry, :get_unit_info, fn _unit_type, unit_id ->

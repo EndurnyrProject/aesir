@@ -4,11 +4,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.TarotDeckTest do
 
   alias Aesir.ZoneServer.Mmo.Skills.Clown.TarotDeck
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   test "each weighted interval includes its upper boundary and the next roll starts the next card" do
-    Mimic.copy(TarotDeck)
-
     for {roll, card} <- [
           {1, :fool},
           {10, :fool},

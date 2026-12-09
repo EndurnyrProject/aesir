@@ -14,7 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnPierceTest do
   alias Aesir.ZoneServer.Unit.Stats.BaseStats
   alias Aesir.ZoneServer.Unit.Stats.DerivedStats
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @target_id 4000

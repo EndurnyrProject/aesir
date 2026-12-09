@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaMusicallessonTest do
   @right_hand 2
   @both_hands 34
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 

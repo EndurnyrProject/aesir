@@ -13,12 +13,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtShockwaveTest do
   @cell {50, 50}
   @now 10_000
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(Resource)
-    :ok
-  end
 
   defp group(level, attrs \\ []) do
     struct(

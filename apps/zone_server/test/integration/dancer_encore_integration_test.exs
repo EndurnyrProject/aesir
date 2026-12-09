@@ -26,8 +26,6 @@ defmodule Aesir.ZoneServer.Integration.DancerEncoreIntegrationTest do
   @cooldown_garment 900_019
 
   setup do
-    Mimic.copy(ItemManagement)
-
     stub(ItemManagement, :get_item_by_id, fn
       @cooldown_garment ->
         {:ok,
@@ -50,7 +48,7 @@ defmodule Aesir.ZoneServer.Integration.DancerEncoreIntegrationTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   @tag integration_pre_re: false
   test "Encore replays a Dancer dance after half-base, Gypsy's Kiss, and Adaptation costs" do

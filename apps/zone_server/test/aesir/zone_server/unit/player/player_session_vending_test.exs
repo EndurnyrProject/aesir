@@ -134,10 +134,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionVendingTest do
 
   describe "terminate/2" do
     setup do
-      Mimic.copy(CharacterPersistence)
-      Mimic.copy(WarpHandler)
-      Mimic.copy(StatusPersistence)
-
       stub(CharacterPersistence, :update_position, fn _id, _x, _y, _map -> {:ok, %Character{}} end)
 
       stub(WarpHandler, :leave_current_map, fn _gs, _reason -> :ok end)

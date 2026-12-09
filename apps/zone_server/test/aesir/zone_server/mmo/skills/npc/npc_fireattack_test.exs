@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcFireattackTest do
   alias Aesir.ZoneServer.Mmo.Skills.Npc.NpcFireattack
   alias Aesir.ZoneServer.Unit.Mob.MobState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @caster_id 5001

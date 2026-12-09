@@ -45,8 +45,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaElementTest do
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
 
-    Mimic.copy(ElementModifiers)
-
     CombatTestHelper.stub_element_coefficient(fn attack_element,
                                                  defense_element,
                                                  defense_level,

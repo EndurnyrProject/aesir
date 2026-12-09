@@ -40,7 +40,6 @@ defmodule Aesir.ZoneServer.Integration.ItemAssignmentsTest do
       """)
 
     fixtures = %{@item => %{item | on_use: source}, @box => %{box | on_use: box_source}}
-    Mimic.copy(Items)
 
     stub(Items, :by_id, fn id ->
       case Map.fetch(fixtures, id) do
@@ -54,7 +53,7 @@ defmodule Aesir.ZoneServer.Integration.ItemAssignmentsTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "item ingress commits ordered assignments and consumes an item even when its parameter write ends the script" do
     character = character()

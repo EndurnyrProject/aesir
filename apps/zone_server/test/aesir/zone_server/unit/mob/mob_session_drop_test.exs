@@ -31,12 +31,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionDropTest do
   alias Phoenix.PubSub
 
   setup :verify_on_exit!
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
   setup :setup_ets_tables
-
-  setup do
-    Mimic.copy(Aesir.ZoneServer.Unit.Mob.KillExp)
-  end
 
   test "killing a mob broadcasts the drop-rolling :mob_killed payload to the killer" do
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)

@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.ItemEnchantarmsTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEntry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   # The level selects the element, not the strength: element id = level - 1.

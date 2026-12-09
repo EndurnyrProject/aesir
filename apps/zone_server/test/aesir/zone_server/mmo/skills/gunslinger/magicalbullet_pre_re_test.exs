@@ -9,7 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.MagicalbulletPreReTest do
 
   @moduletag game_mode: :pre_renewal
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   defp cast_with_band(matk_min, matk_max) do

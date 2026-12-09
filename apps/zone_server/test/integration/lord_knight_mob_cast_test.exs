@@ -19,7 +19,6 @@ defmodule Aesir.ZoneServer.Integration.LordKnightMobCastTest do
   @map "prontera"
 
   test "a mob's Spiral Pierce damages and immobilises its player target" do
-    Mimic.copy(HitCalculations)
     Mimic.stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
 
     target =

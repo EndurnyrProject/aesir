@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerFreecastTest do
   @freecast_id 278
   @increase_agi_id 29
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.HitSkillEventsTest do
   alias Aesir.ZoneServer.Unit.Mob.HitSkillEvents
   alias Aesir.ZoneServer.Unit.Mob.MobState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @mob_id 7001

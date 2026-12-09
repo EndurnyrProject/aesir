@@ -17,11 +17,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersioKyrieTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
-    Mimic.copy(Combat)
-    Mimic.copy(TargetResolver)
     Aesir.TestEtsSetup.setup_ets_tables(%{})
     :ok
   end

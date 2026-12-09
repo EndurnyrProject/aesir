@@ -31,6 +31,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
     end
   end
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @char_id 1

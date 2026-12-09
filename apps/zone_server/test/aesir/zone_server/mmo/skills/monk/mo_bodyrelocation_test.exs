@@ -13,14 +13,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocationTest do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
-
-  setup do
-    Mimic.copy(Cell)
-    Mimic.copy(StatusStorage)
-    :ok
-  end
 
   test "stages a validated destination without moving before commitment" do
     stub(Cell, :traversable?, fn "prontera", _x, _y -> true end)

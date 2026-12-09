@@ -16,7 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfMindbreakerTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   @caster %PlayerState{character_id: 9_101, map_name: "prontera", x: 100, y: 100}

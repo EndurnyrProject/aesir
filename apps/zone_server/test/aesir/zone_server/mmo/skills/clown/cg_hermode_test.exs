@@ -19,11 +19,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgHermodeTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  Mimic.copy(Proximity)
-  Mimic.copy(Relations)
-
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     :ets.insert(EtsTable.table_for(:map_cache), {"prontera", MapData.new("prontera", 30, 30)})

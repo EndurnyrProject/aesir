@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaMagicrodTest do
   alias Aesir.ZoneServer.Mmo.Skills.Sage.SaMagicrod
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @caster %{character_id: 1000}

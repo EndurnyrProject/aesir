@@ -17,11 +17,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaPressureTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
-    Mimic.copy(Helpers)
     :ok
   end
 

@@ -11,13 +11,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtSkidtrapTest do
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(Knockback)
-    Mimic.copy(StatusInterpreter)
-    :ok
-  end
 
   @cell {50, 50}
   @now 10_000

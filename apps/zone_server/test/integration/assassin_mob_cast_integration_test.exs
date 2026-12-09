@@ -25,7 +25,6 @@ defmodule Aesir.ZoneServer.Integration.AssassinMobCastIntegrationTest do
   setup :verify_on_exit!
 
   setup do
-    Mimic.copy(HitCalculations)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
     :ok
   end

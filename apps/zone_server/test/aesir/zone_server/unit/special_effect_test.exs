@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Unit.SpecialEffectTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.SpecialEffect
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   describe "play/3 with :area target" do

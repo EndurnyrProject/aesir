@@ -17,13 +17,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzQuagmireTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(UnitRegistry)
-    :ok
-  end
 
   describe "on_place/1" do
     test "creates the canonical 3x3 field and reconciliation cadence" do
@@ -86,11 +82,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzQuagmireTest do
 
       manager =
         start_supervised!({Manager, name: nil, schedule_tick: fn _pid, _interval -> :ok end})
-
-      allow(Catalog, self(), manager)
-      allow(SpatialIndex, self(), manager)
-      allow(StatusInterpreter, self(), manager)
-      allow(UnitRegistry, self(), manager)
 
       :ok = Manager.register(manager, live_group(created_at: 0, expires_at: 10_000))
 
@@ -212,10 +203,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzQuagmireTest do
          unit_available?: fn _type, _id, _map -> true end}
       )
 
-    allow(Catalog, self(), manager)
-    allow(SpatialIndex, self(), manager)
-    allow(StatusInterpreter, self(), manager)
-    allow(UnitRegistry, self(), manager)
     manager
   end
 

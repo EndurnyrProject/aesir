@@ -20,7 +20,7 @@ defmodule Aesir.ZoneServer.Script.DslMiscReadsTest do
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.PlayerProgression
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   defp game_state(opts) do

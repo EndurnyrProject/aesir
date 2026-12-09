@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   # SA_AUTOSPELL, one of the two Sage menus this transport exists for. An
@@ -84,7 +85,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandlerTest do
 
   describe "handle_reply/2 on a production list" do
     test "re-checks a product outside the listed ids instead of dropping it" do
-      Mimic.copy(Produce)
       pending = %{skill_id: 0, kind: :ITEMS, entry_ids: [], level: 1}
       state = %{produce_state([{998, 2}]) | pending_skill_menu: pending}
       game_state = state.game_state

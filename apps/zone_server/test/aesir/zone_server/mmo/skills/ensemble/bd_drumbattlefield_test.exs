@@ -11,8 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdDrumbattlefieldTest do
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
 
-  Mimic.copy(Perform)
-
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

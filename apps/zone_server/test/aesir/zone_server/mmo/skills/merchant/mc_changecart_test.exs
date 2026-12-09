@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McChangecartTest do
   alias Aesir.ZoneServer.Mmo.Skills.Merchant.McChangecart
   alias Aesir.ZoneServer.Unit.Player.Handlers.CartHandler
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   defp caster(opts) do

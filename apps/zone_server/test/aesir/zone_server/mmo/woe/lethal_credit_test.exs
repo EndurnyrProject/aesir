@@ -18,7 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.LethalCreditTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :verify_on_exit!
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do

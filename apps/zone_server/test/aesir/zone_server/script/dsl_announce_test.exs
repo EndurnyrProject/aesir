@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Script.DslAnnounceTest do
   @map "prontera"
   @area_size 14
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

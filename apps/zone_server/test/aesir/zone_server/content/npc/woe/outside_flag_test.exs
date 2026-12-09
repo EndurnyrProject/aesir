@@ -71,7 +71,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Woe.OutsideFlagTest do
     "prtg_cas05" => {52, 41}
   }
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})

@@ -62,6 +62,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WizardIntegrationTest do
   @caster_id 1_000
   @target_id 2_000
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 
@@ -73,7 +74,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WizardIntegrationTest do
       start_supervised!({Manager, name: nil, schedule_tick: fn _pid, _interval -> :ok end})
 
     Process.put({Manager, :server}, manager)
-    allow(Catalog, self(), manager)
     :ok = StatusInterpreter.init()
 
     %{manager: manager}
@@ -156,7 +156,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WizardIntegrationTest do
   test "Water Ball turns real water into an invisible sequence rather than visible field protocol" do
     map = MapData.new(@map, 300, 300) |> MapData.set_cell(120, 120, GatType.water())
     :ets.insert(EtsTable.table_for(:map_cache), {@map, map})
-    Mimic.copy(Combat)
 
     caster = caster()
     register_player(@caster_id, caster, 120, 120)
@@ -186,8 +185,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WizardIntegrationTest do
       :ok
     end)
 
-    allow(Combat, self(), Process.get({Manager, :server}))
-
     assert :ok = Manager.tick(Process.get({Manager, :server}), sequence.next_tick_at)
     assert Storage.get_cell(sequence_cell.cell_id) == nil
 
@@ -201,7 +198,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WizardIntegrationTest do
   end
 
   test "a direct Wizard spell queues its impact through the active cast boundary" do
-    Mimic.copy(Combat)
     stub(Combat, :resolve_combatant, fn @target_id -> {:ok, %{unit_type: :mob}} end)
 
     caster = caster()
@@ -374,7 +370,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WizardIntegrationTest do
 
     register_unit(:player, @caster_id, caster)
     register_unit(:mob, @target_id, target)
-    Mimic.copy(Combat)
 
     expect(Combat, :execute_magic_attack, fn ^caster,
                                              @target_id,

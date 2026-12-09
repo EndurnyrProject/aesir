@@ -32,7 +32,7 @@ defmodule Aesir.ZoneServer.Unit.Pet.NameHandlerTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
   @map "pet_accessory_map"
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     :ets.insert(EtsTable.table_for(:map_cache), {@map, MapData.new(@map, 60, 60)})

@@ -310,7 +310,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.FieldTest do
   end
 
   test "renewal performs through the unchanged snapshot with only snapshot options" do
-    Mimic.copy(Snapshot)
     stub(GameMode, :mode, fn -> :renewal end)
     caster = player(17)
     {:ok, definition} = Catalog.by_name(:ba_whistle)
@@ -371,7 +370,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.FieldTest do
   end
 
   test "party-or-guild reach accepts the performer, a party member, guildmate and ally but not a stranger" do
-    Mimic.copy(Relations)
     stub(Relations, :allied?, fn a, b -> {a, b} == {10, 20} end)
     caster = %{player(17) | party_id: 2, guild_id: 10}
 
@@ -449,7 +447,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.FieldTest do
 
   @tag game_mode: :pre_renewal
   test "two overlapping dances strike enemies as Ugly Dance" do
-    Mimic.copy(Resource)
     test_pid = self()
 
     stub(Resource, :drain_sp, fn type, id, amount ->
@@ -485,7 +482,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.FieldTest do
   end
 
   describe "on the unit pass" do
-    setup {Aesir.MimicMode, :global}
+    setup :set_mimic_from_context
 
     @describetag game_mode: :pre_renewal
 

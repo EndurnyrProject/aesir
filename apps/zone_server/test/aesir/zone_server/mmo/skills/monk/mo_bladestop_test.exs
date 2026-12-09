@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBladestopTest do
   alias Aesir.ZoneServer.Mmo.Skills.Monk.MoBladestop
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @tag game_mode: :renewal

@@ -39,6 +39,7 @@ defmodule Aesir.ZoneServer.Unit.ShopTest do
     @priceless => %{type: :etc, buy: 1, sell: 2_000_000_000, weight: 1}
   }
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

@@ -24,16 +24,13 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ConquestEjectionTest do
   @approval_skill_id 10_000
   @new_owner_guild_id 7
 
+  setup :set_mimic_from_context
+
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
     :ok = CastleStore.init()
 
-    server = start_supervised!(Server)
-
-    Mimic.copy(Persistence)
-    Mimic.allow(Announcement, self(), server)
-    Mimic.allow(Persistence, self(), server)
-    Mimic.allow(Manager, self(), server)
+    start_supervised!(Server)
 
     stub(Announcement, :to_all, fn _opts -> :ok end)
     stub(GuildSync, :sync, fn _previous, _current -> :ok end)

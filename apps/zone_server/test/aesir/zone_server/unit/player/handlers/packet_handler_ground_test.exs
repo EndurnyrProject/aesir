@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerGroundTest do
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SessionState.PendingSkillTextInput
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "GroundSkillCast dispatches to SkillHandler with the same skill/level/cell" do

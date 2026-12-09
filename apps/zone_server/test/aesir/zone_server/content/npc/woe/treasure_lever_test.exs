@@ -46,7 +46,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Woe.TreasureLeverTest do
     "prtg_cas05" => {281, 176}
   }
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})

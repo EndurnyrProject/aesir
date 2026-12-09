@@ -55,7 +55,7 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
     def str_bonus(level, _ctx), do: level
   end
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 

@@ -48,15 +48,11 @@ defmodule Aesir.ZoneServer.Mmo.Woe.CastItemRestrictionsTest do
     def validate(_caster, :self, 1, _definition), do: :ok
   end
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets
 
   setup do
-    Mimic.copy(Catalog)
-    Mimic.copy(Items)
-    Mimic.copy(InventoryOps)
-
     stub(CharacterPersistence, :update_stats, fn _, _, _ -> {:ok, %Character{}} end)
     stub(UnitRegistry, :update_unit_state, fn :player, 1000, _ -> :ok end)
     stub(StatusManager, :recalculate_after_status_change, fn state -> state end)

@@ -10,7 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.MagicRodTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.MagicRod
   alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @target {:player, 1000}

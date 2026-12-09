@@ -26,13 +26,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.TarotTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
-    Mimic.copy(Resource)
-    Mimic.copy(Cell)
-    Mimic.copy(DamageApplication)
     caster = player(17)
     target = player(18)
     for p <- [caster, target], do: UnitRegistry.register_player(p, self())

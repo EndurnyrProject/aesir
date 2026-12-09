@@ -12,7 +12,7 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsAttackRangeTest do
   alias Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold
   alias Aesir.ZoneServer.Unit.Player.Stats.Modifiers
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   test "folds each weapon's item range, the longer hand and the unarmed floor" do
     definitions =

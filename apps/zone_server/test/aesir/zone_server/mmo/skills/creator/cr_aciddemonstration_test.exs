@@ -22,7 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstrationTest do
   @player_target 49_002
   @mob_target 49_003
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do

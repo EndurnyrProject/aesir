@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtBlitzbeatTest do
   alias Aesir.ZoneServer.Unit.Stats.BaseStats
   alias Aesir.ZoneServer.Unit.Stats.CurrentState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @vulture_id 44

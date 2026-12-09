@@ -247,7 +247,6 @@ defmodule Aesir.ZoneServer.Integration.MobCastIntegrationTest do
       mob = spawn_test_mob(@map, {150, 150}, mob_id: @frost_nova_mob_id)
       row = row!(@frost_nova_mob_id, "WZ_FROSTNOVA", target: :self)
 
-      Mimic.copy(Resistance)
       stub(Resistance, :roll_success, fn success_rate -> success_rate > 0 end)
       stub(Resistance, :roll_rate, fn success_rate -> success_rate > 0 end)
       Mimic.allow(Resistance, self(), mob.pid)
@@ -529,7 +528,6 @@ defmodule Aesir.ZoneServer.Integration.MobCastIntegrationTest do
     end
 
     test "a normal-flee target takes damage and sc_stun applies on connect" do
-      Mimic.copy(Resistance)
       stub(Resistance, :roll_success, fn success_rate -> success_rate > 0 end)
       stub(Resistance, :roll_rate, fn success_rate -> success_rate > 0 end)
 
@@ -742,7 +740,6 @@ defmodule Aesir.ZoneServer.Integration.MobCastIntegrationTest do
 
   describe "controlled Bard rows through shared execution" do
     test "BA_MUSICALSTRIKE resolves through Executor as one real damage event" do
-      Mimic.copy(HitCalculations)
       stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
 
       victim =
@@ -783,7 +780,6 @@ defmodule Aesir.ZoneServer.Integration.MobCastIntegrationTest do
       mob = spawn_test_mob(@map, {150, 150}, mob_id: @mob_id)
       row = bard_row(318)
 
-      Mimic.copy(Resistance)
       stub(Resistance, :roll_success, fn _success_rate -> true end)
       stub(Resistance, :roll_rate, fn _success_rate -> true end)
       Mimic.allow(Resistance, self(), mob.pid)
@@ -819,7 +815,6 @@ defmodule Aesir.ZoneServer.Integration.MobCastIntegrationTest do
       mob = spawn_test_mob(@map, {150, 150}, mob_id: @mob_id, hp: 1, max_hp: 1)
       row = bard_row(318)
 
-      Mimic.copy(Resistance)
       stub(Resistance, :roll_success, fn _success_rate -> true end)
       stub(Resistance, :roll_rate, fn _success_rate -> true end)
       Mimic.allow(Resistance, self(), mob.pid)

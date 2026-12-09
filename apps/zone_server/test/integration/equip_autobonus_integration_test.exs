@@ -30,9 +30,6 @@ defmodule Aesir.ZoneServer.Integration.EquipAutobonusIntegrationTest do
   @duration 60_000
 
   setup do
-    Mimic.copy(HitCalculations)
-    Mimic.copy(ItemManagement)
-    Mimic.copy(StatusInterpreter)
     items = item_definitions()
 
     stub(ItemManagement, :get_item_by_id, fn item_id ->
@@ -45,7 +42,7 @@ defmodule Aesir.ZoneServer.Integration.EquipAutobonusIntegrationTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "normal attack activates attacker and defender registrations in their owning sessions" do
     expect(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)

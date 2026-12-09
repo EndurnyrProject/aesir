@@ -8,10 +8,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GrounddriftVariantMapTest do
   alias Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsGrounddrift
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(SkillAttack)
     stub_units([player(1000), mob(2)])
     stub(SkillAttack, :execute_field_splash_attack, fn _c, _ctr, _r, _g, _o -> [{:mob, 2}] end)
     test_pid = self()

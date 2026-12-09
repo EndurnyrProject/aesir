@@ -27,7 +27,7 @@ defmodule Aesir.ZoneServer.Unit.Pet.WorldPresenceTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   describe "SpawnView.build/1" do

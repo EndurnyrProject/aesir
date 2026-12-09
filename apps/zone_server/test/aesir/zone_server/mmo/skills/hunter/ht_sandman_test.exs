@@ -12,13 +12,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtSandmanTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(SplashTargets)
-    Mimic.copy(StatusInterpreter)
-    :ok
-  end
 
   @caster_id 1000
   @cell {50, 50}

@@ -34,7 +34,7 @@ defmodule Aesir.ZoneServer.Unit.Player.TemporaryCardFoldTest do
   alias Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :disable_delay
   setup :setup_ets_tables
 
@@ -307,7 +307,6 @@ defmodule Aesir.ZoneServer.Unit.Player.TemporaryCardFoldTest do
       id -> call_original(Items, :by_id, [id])
     end)
 
-    Mimic.copy(NoEquip)
     stub(NoEquip, :restricted?, fn id, _map -> id == 999_993 end)
 
     worn = [

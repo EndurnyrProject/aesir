@@ -49,7 +49,7 @@ defmodule Aesir.ZoneServer.Integration.EquipmentQueryIntegrationTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "equip, weapon replacement and unequip refresh another item's slot queries" do
     character = insert_character()

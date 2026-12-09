@@ -30,8 +30,6 @@ defmodule Aesir.ZoneServer.Integration.HpSpPotionsTest do
 
   setup do
     if GameMode.mode() == :renewal do
-      Mimic.copy(Items)
-
       fixtures =
         Map.new(@potions, fn {id, status, size, hp, sp, _bonus} ->
           {:ok, item} = Items.by_id(id)
@@ -60,7 +58,7 @@ defmodule Aesir.ZoneServer.Integration.HpSpPotionsTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "six real potion scripts heal from the new maxima, replace sizes, persist and clamp on removal" do
     character = character()

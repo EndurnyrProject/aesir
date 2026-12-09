@@ -14,17 +14,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzEarthspikeTest do
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 
   # An open map, so a player's reach has a line of sight to check.
   setup do
     :ets.insert(EtsTable.table_for(:map_cache), {"prontera", MapData.new("prontera", 400, 400)})
-    :ok
-  end
-
-  setup do
-    Mimic.copy(MagicAttack)
     :ok
   end
 

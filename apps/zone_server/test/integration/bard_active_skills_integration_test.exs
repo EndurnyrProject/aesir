@@ -41,8 +41,6 @@ defmodule Aesir.ZoneServer.Integration.BardActiveSkillsIntegrationTest do
   @ammo 0x008000
 
   setup do
-    Mimic.copy(HitCalculations)
-    Mimic.copy(Resistance)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
     stub(Resistance, :roll_success, fn effective_rate -> effective_rate > 0 end)
     stub(Resistance, :roll_rate, fn effective_rate -> effective_rate > 0 end)
@@ -54,7 +52,7 @@ defmodule Aesir.ZoneServer.Integration.BardActiveSkillsIntegrationTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   @tag integration_pre_re: false
   test "Musical Strike spends and persists one arrow for one aggregate two-hit presentation" do

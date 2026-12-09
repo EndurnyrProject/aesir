@@ -41,11 +41,6 @@ defmodule Aesir.ZoneServer.Integration.HomunculusVanilmirthSkillsTest do
   alias Aesir.ZoneServer.Unit.Player.SessionState
 
   setup do
-    Mimic.copy(MagicAttack)
-    Mimic.copy(MobSession)
-    Mimic.copy(HomunculusPersistence)
-    Mimic.copy(StateCommit)
-
     :ets.insert(
       EtsTable.table_for(:map_cache),
       {"vanilmirth_skills_map", MapData.new("vanilmirth_skills_map", 100, 100)}

@@ -36,10 +36,7 @@ defmodule Aesir.ZoneServer.Integration.HunterBlitzbeatIntegrationTest do
   @ammo 0x008000
 
   setup do
-    Mimic.copy(HitCalculations)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
-
-    Mimic.copy(HtBlitzbeat)
 
     stub(HtBlitzbeat, :after_normal_hit, fn player_state, hit ->
       HtBlitzbeat.after_normal_hit(player_state, hit, rng: fn 1_000 -> 0 end)

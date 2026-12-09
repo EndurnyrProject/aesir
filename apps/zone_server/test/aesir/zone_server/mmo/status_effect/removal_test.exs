@@ -9,13 +9,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.RemovalTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
-
-  setup do
-    Mimic.copy(DevotionMirror)
-    :ok
-  end
 
   @mob_id 9_801
   @player_id 9_802

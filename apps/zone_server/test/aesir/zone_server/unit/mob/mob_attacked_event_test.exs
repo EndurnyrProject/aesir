@@ -16,7 +16,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobAttackedEventTest do
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

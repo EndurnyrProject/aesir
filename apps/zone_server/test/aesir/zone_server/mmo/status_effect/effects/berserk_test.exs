@@ -15,8 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BerserkTest do
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
-    Mimic.copy(Helpers)
-    Mimic.copy(Interpreter)
     :ok
   end
 

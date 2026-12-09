@@ -20,7 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.WhitesmithBreakDispatchTest do
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do

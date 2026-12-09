@@ -9,7 +9,7 @@ defmodule Aesir.ZoneServer.Gm.Commands.ShowDelayTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   setup :verify_on_exit!
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   test "toggles the caller's delay notices and names the new setting" do
     stub(Auth, :get_account!, fn 7 -> %Account{group_id: 1} end)

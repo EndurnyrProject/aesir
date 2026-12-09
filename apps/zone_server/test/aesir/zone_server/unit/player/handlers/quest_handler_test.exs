@@ -17,13 +17,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.QuestHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.QuestPersistence
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
-    Mimic.copy(QuestPersistence)
-    Mimic.copy(UnitRegistry)
-
     stub(UnitRegistry, :update_unit_state, fn :player, _char_id, _game_state -> :ok end)
     :ok
   end

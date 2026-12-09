@@ -9,6 +9,8 @@ defmodule Aesir.ZoneServer.Npc.WarpsTest do
   alias Aesir.ZoneServer.Npc.Warp
   alias Aesir.ZoneServer.Npc.Warps
 
+  setup :set_mimic_from_context
+
   setup do
     :persistent_term.erase(Warps)
     stub(MapCache, :get, fn _ -> {:ok, MapData.new("prontera", 1, 1)} end)

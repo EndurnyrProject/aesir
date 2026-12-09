@@ -27,7 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemAuthorizedLevelTest do
     def validate(_caster, _target, _level, _definition), do: :ok
   end
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 

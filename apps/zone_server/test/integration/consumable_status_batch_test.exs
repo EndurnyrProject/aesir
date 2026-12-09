@@ -41,8 +41,6 @@ defmodule Aesir.ZoneServer.Integration.ConsumableStatusBatchTest do
 
   setup do
     if GameMode.mode() == :renewal do
-      Mimic.copy(Items)
-
       fixtures =
         Map.new(@scripts, fn {id, script} ->
           script =
@@ -74,7 +72,7 @@ defmodule Aesir.ZoneServer.Integration.ConsumableStatusBatchTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "item ingress applies complete bonuses, armor removal clears resistance, and login restores values" do
     character = character()

@@ -7,7 +7,7 @@ defmodule Aesir.ZoneServer.Gm.Commands.AgitCommandsTest do
   alias Aesir.ZoneServer.Mmo.Woe.Server
 
   setup :verify_on_exit!
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   test "AgitStart is a level-99 command that starts WoE and replies" do
     assert AgitStart.name() == "agitstart"

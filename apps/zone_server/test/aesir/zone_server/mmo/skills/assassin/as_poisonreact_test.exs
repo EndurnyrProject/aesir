@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsPoisonreactTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "arms block mode with level-derived charges and a 50 percent chance" do

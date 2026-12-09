@@ -22,8 +22,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospelTest do
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
-    Mimic.copy(ClearBuffs)
-    Mimic.copy(Unit)
 
     caster =
       PlayerStateFixture.build(%{

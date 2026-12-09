@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaVolcanoTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 
@@ -330,9 +331,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaVolcanoTest do
          unit_available?: fn _type, _id, _map -> true end}
       )
 
-    allow(Catalog, self(), manager)
-    allow(SpatialIndex, self(), manager)
-    allow(StatusInterpreter, self(), manager)
     manager
   end
 

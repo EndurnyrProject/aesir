@@ -1,6 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.CombatHunterSkillAttackTest do
   use ExUnit.Case, async: true
   import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+  setup :set_mimic_from_context
   setup :disable_delay
   import Mimic
 
@@ -22,11 +23,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatHunterSkillAttackTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(DamageApplication)
-    :ok
-  end
 
   @caster_id 1000
   @target_id 2001

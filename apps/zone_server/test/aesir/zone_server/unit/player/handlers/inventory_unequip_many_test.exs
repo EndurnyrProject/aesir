@@ -11,12 +11,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryUnequipManyTest do
   @right_hand 2
   @left_hand 32
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
-    Mimic.set_mimic_private()
-    Mimic.copy(Persistence)
-
     {:ok, account} =
       %Account{}
       |> Account.changeset(%{

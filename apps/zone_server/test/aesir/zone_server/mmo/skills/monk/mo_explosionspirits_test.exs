@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExplosionspiritsTest do
   alias Aesir.ZoneServer.Mmo.Skills.Monk.MoExplosionspirits
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "applies Fury with its level and 180-second duration" do

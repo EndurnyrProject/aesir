@@ -9,13 +9,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.BoltEchoTest do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
-
-  setup do
-    Mimic.copy(MagicAttack)
-    :ok
-  end
 
   @id 7_101
   @target {:mob, 3001}

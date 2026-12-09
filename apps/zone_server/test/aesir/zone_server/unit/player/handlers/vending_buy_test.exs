@@ -37,7 +37,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingBuyTest do
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(InventoryPersistence)
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet, _opts -> :ok end)
     :ok
   end

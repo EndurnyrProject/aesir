@@ -29,7 +29,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerWarpOntouchTest d
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(Warps)
     stub(Warps, :for_map, fn _ -> :error end)
     :ok
   end

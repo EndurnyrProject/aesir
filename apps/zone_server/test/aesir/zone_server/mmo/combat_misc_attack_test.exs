@@ -35,12 +35,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatMiscAttackTest do
   setup :disable_delay
   setup :verify_on_exit!
 
-  setup do
-    Mimic.copy(EquipComa)
-    Mimic.copy(Knockback)
-    :ok
-  end
-
   @caster_id 1000
   @target_id 2001
   @map_name "prontera"

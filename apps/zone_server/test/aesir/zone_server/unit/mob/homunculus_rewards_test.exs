@@ -35,15 +35,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.HomunculusRewardsTest do
   setup :set_mimic_from_context
   setup :setup_ets_tables
 
-  setup do
-    Mimic.copy(ProgressionHandler)
-    Mimic.copy(Broadcast)
-    Mimic.copy(Config)
-    Mimic.copy(Coordinator)
-    Mimic.copy(PartyManager)
-    :ok
-  end
-
   test "typed split uses the full log denominator and eligible actual contributor count" do
     eligible = [
       entry({:player, 1}, 1, 50, 0),

@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerPickupTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.PickupHandler
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "PickupItemRequest dispatches to PickupHandler with the ground id" do

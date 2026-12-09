@@ -138,7 +138,7 @@ defmodule Aesir.ZoneServer.NpcEventsIntegrationTest do
     def on_event("OnInit", ctx), do: disablenpc(ctx)
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   setup do
     Aesir.TestProbe.register!(:npc_events_integration_probe)

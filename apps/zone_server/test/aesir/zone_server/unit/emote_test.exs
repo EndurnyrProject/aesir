@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Unit.EmoteTest do
   alias Aesir.ZoneServer.Unit.Emote
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   describe "show/2 with an atom emote" do

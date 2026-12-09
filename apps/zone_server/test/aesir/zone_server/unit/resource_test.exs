@@ -5,7 +5,6 @@ defmodule Aesir.ZoneServer.Unit.ResourceTest do
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn.SpawnArea
-  alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -17,14 +16,8 @@ defmodule Aesir.ZoneServer.Unit.ResourceTest do
 
   @unit_id 1_001
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(UnitRegistry)
-    Mimic.copy(PlayerSession)
-    Mimic.copy(MobSession)
-    :ok
-  end
 
   describe "drain_sp_percent/3" do
     test "drains a player's maximum SP with fractional amounts truncated" do

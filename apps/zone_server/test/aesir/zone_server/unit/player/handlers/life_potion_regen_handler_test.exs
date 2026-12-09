@@ -12,7 +12,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.LifePotionRegenHandlerTest do
   @small {:percent_hp_regen_bonus, {:sc_s_lifepotion, 5_000}}
   @medium {:percent_hp_regen_bonus, {:sc_l_lifepotion, 4_000}}
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})

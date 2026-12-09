@@ -17,11 +17,9 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.SessionLifecycleTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
 
   setup :verify_on_exit!
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(HomunculusPersistence)
-
     {:ok, account} =
       %Account{}
       |> Account.changeset(%{

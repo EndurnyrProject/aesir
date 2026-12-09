@@ -16,12 +16,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ZenyCostTest do
   alias Aesir.ZoneServer.Unit.Stats.CurrentState
   alias Aesir.ZoneServer.Unit.Stats.DerivedStats
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(McMammonite)
-    :ok
-  end
 
   defp game_state(sp, zeny, learned) do
     stats = %Stats{

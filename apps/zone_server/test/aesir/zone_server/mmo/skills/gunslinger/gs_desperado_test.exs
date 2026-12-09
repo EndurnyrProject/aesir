@@ -16,7 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDesperadoTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   describe "desperado_cell_chance_test" do
     test "the cross falls 36, 36, 24, 12 from the centre" do

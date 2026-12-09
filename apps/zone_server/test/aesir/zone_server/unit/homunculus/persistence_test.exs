@@ -15,11 +15,6 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.PersistenceTest do
   setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(Repo)
-    :ok
-  end
-
-  setup do
     suffix = System.unique_integer([:positive])
     username = "hpers#{suffix}"
 

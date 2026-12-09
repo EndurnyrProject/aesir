@@ -43,8 +43,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandlerTest do
   @char_id 7100
 
   setup do
-    Mimic.copy(SkillUnitManager)
-
     stub(SkillUnitManager, :snapshot_for, fn _observer_id, _map, _x, _y, _range ->
       MapSet.new()
     end)

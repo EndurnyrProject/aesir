@@ -27,10 +27,9 @@ defmodule Aesir.ZoneServer.Integration.HomunculusProgressionIntegrationTest do
   @red_slim_potion 545
 
   setup :verify_on_exit!
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(Persistence)
     :ets.insert(EtsTable.table_for(:map_cache), {@map, MapData.new(@map, 100, 100)})
     :ok
   end

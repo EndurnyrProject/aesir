@@ -20,12 +20,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgIntimidateTest do
   alias Aesir.ZoneServer.Unit.Stats.CurrentState
   alias Aesir.ZoneServer.Unit.Stats.DerivedStats
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(Cell)
-    :ok
-  end
 
   @caster_id 1_000
   @target_id 2_000
@@ -248,7 +244,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgIntimidateTest do
   end
 
   test "a player caster on a no-teleport map does not move" do
-    Mimic.copy(MapFlags)
     stub(MapFlags, :get, fn "prontera", :noteleport -> true end)
     stub(TargetResolver, :resolve, fn {:mob, @target_id} -> {:ok, self(), mob(), :mob} end)
     reject(&Cell.random_traversable/1)

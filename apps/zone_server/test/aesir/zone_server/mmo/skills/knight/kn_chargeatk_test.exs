@@ -17,15 +17,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnChargeatkTest do
 
   @target_id 6001
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(Cell)
-    Mimic.copy(Combat)
-    Mimic.copy(SpatialIndex)
-    Mimic.copy(UnitRegistry)
-    :ok
-  end
 
   defp caster(x, y, equipment \\ %{}) do
     %PlayerState{

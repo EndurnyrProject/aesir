@@ -37,6 +37,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomHandlerTest do
     end
   end
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

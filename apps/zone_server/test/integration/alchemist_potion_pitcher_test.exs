@@ -161,7 +161,6 @@ defmodule Aesir.ZoneServer.Integration.AlchemistPotionPitcherTest do
   test "inventory persistence failure preserves item and SP and delivers nothing" do
     caster = start_alchemist(potions: 1, homunculus: true, hom_hp: 100)
     gid = homunculus(caster.pid).world_gid
-    Mimic.copy(InventoryOps)
     stub(InventoryOps, :apply_change, fn _char_id, _old, _new, _change -> {:error, :db_down} end)
     Mimic.allow(InventoryOps, self(), caster.pid)
 
@@ -177,7 +176,6 @@ defmodule Aesir.ZoneServer.Integration.AlchemistPotionPitcherTest do
   test "target disappearing after settlement safely no-ops with normal costs settled" do
     caster = start_alchemist(potions: 1, homunculus: true, hom_hp: 100)
     gid = homunculus(caster.pid).world_gid
-    Mimic.copy(InventoryOps)
 
     stub(InventoryOps, :apply_change, fn _char_id, _old, new_inventory, _change ->
       UnitRegistry.unregister_unit(:homunculus, gid)

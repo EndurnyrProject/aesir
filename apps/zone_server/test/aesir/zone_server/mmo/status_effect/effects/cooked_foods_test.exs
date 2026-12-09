@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.CookedFoodsTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects
   alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   # {module, status id, modifier key, icon} — val1-driven single-key foods.

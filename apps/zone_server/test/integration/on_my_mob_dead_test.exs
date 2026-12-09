@@ -160,7 +160,7 @@ defmodule Aesir.ZoneServer.Integration.OnMyMobDeadTest do
   end
 
   describe "MobSession death path" do
-    setup {Aesir.MimicMode, :global}
+    setup :set_mimic_from_context
 
     test "passes the killing blow's attacker id through to Coordinator.mob_died" do
       start_player_session(id: 777)

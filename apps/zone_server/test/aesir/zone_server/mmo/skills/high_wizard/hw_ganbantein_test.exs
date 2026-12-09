@@ -6,12 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwGanbanteinTest do
   alias Aesir.ZoneServer.Mmo.Skills.HighWizard.HwGanbantein
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
-  setup :set_mimic_private
-
-  setup do
-    Mimic.copy(Manager)
-    :ok
-  end
+  setup :set_mimic_from_context
 
   @caster %PlayerState{character_id: 1, map_name: "prontera"}
 

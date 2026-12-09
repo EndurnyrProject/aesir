@@ -13,7 +13,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PortalMenuActionsTest do
   alias Aesir.ZoneServer.Unit.Player.SkillRequest
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   test "client skill requests still see the menu id, including item-granted target selection" do
     state = %SessionState{

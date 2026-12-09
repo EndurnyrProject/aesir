@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
   use ExUnit.Case, async: true
   use Mimic
   import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+  setup :set_mimic_from_context
   setup :disable_delay
   import ExUnit.CaptureLog
   import Aesir.ZoneServer.Factory
@@ -45,7 +46,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
   # every test to "nothing breaks" so the existing attack assertions are
   # unaffected; the break describe below overrides this with real decisions.
   setup do
-    Mimic.copy(EquipComa)
     stub(EquipBreak, :resolve, fn _attacker, _target -> [] end)
     stub(EquipComa, :trigger?, fn _attacker, _target -> false end)
     :ok
@@ -131,8 +131,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
   end
 
   defp living_mob_state(combatant, x, y) do
-    Mimic.copy(MobState)
-
     state =
       struct(MobState, %{
         instance_id: combatant.unit_id,
@@ -149,7 +147,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
 
   describe "execute_attack/4 committed action" do
     test "dispatches after validation and rebuilds the attacker after owner recalculation" do
-      Mimic.copy(HitCalculations)
       target = combatant(2001, :mob)
       target_state = living_mob_state(target, 150, 150)
       attacker = combatant(1001, :player, hit_rate_bonus_pct: 0)
@@ -188,7 +185,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
 
   describe "execute_attack/3 persistent hit-rate bonus" do
     test "normal attacks publish the attacker's multiplicative hit-rate bonus" do
-      Mimic.copy(HitCalculations)
       target = combatant(2001, :mob)
       target_state = living_mob_state(target, 150, 150)
       without_bonus = combatant(1001, :player)
@@ -209,7 +205,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
     end
 
     test "a missed boosted swing never applies its Poison rider" do
-      Mimic.copy(HitCalculations)
       target = combatant(2001, :mob)
       target_state = living_mob_state(target, 150, 150)
       attacker = combatant(1001, :player)
@@ -278,9 +273,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
         assert hit_info.attacker == {:player, 1001}
         0
       end)
-
-      Mimic.copy(OnHitEffects)
-      Mimic.copy(HpDrain)
 
       expect(MobSession, :apply_damage, fn _pid, 350, {:player, 1001}, _metadata -> :ok end)
       expect(Passives, :after_normal_hit, fn ^player_state, _hit -> :ok end)
@@ -587,7 +579,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
 
     for outcome <- [:miss, :perfect_dodge] do
       test "#{outcome} rolls equipment coma and delivers nothing on a failed roll" do
-        Mimic.copy(HitCalculations)
         attacker = combatant(1001, :player)
         player_state = %FakeUnit{combatant: attacker, x: 150, y: 150}
         target = combatant(2001, :mob)
@@ -1824,7 +1815,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
     end
 
     test "a skill accuracy bonus reaches the roll separately from the persistent bonus" do
-      Mimic.copy(HitCalculations)
       attacker = combatant(1001, :player, hit_rate_bonus_pct: 20)
       target = combatant(2001, :mob)
       player_state = %FakeUnit{combatant: attacker, x: 150, y: 150}
@@ -1900,7 +1890,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
     # The cast-end walk-path refusal is the interpreter's (it applies to every
     # damage cast), so the combat layer no longer re-checks the line.
     test "a ranged physical skill does not re-check the cast line here" do
-      Mimic.copy(Cell)
       stub(Cell, :blocks_projectiles?, fn "prontera", x, y -> {x, y} == {150, 151} end)
 
       attacker = combatant(1001, :player, attack_range: 5, position: {150, 150})
@@ -1927,7 +1916,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
     end
 
     test "a melee physical skill on an adjacent target ignores projectile blocking" do
-      Mimic.copy(Cell)
       stub(Cell, :blocks_projectiles?, fn _map, _x, _y -> true end)
 
       attacker = combatant(1001, :player, attack_range: 1, position: {150, 150})
@@ -1970,7 +1958,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
     end
 
     test "a ranged mob attack blocked by a projectile-blocking cell fails" do
-      Mimic.copy(Cell)
       stub(Cell, :blocks_projectiles?, fn "prontera", x, y -> {x, y} == {150, 151} end)
 
       mob = combatant(3001, :mob, attack_range: 5, position: {150, 150})
@@ -1982,7 +1969,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
     end
 
     test "a melee mob attack on an adjacent target ignores projectile blocking" do
-      Mimic.copy(Cell)
       stub(Cell, :blocks_projectiles?, fn _map, _x, _y -> true end)
 
       adjacent = combatant(2001, :player, position: {151, 150})

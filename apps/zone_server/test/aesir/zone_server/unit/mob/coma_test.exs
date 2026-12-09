@@ -14,7 +14,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.ComaTest do
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 

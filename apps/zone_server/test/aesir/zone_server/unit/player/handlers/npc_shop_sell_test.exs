@@ -35,13 +35,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcShopSellTest do
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(Shops)
-    Mimic.copy(ItemManagement)
-    Mimic.copy(InventoryPersistence)
-    :ok
-  end
-
-  setup do
     %{seller: insert_character("Seller", 1_000)}
   end
 

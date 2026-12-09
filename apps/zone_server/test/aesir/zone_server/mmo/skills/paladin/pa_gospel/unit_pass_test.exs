@@ -19,10 +19,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.UnitPassTest do
   @map "prontera"
 
   setup :setup_ets_tables
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(Effects)
     test_pid = self()
 
     manager =

@@ -52,13 +52,12 @@ defmodule Aesir.ZoneServer.Integration.HunterTrapLifecycleIntegrationTest do
   @claymoretrap 123
 
   setup do
-    Mimic.copy(Resistance)
     stub(Resistance, :roll_success, fn _effective_rate -> true end)
     stub(Resistance, :roll_rate, fn _effective_rate -> true end)
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   # The case's self-ticking manager would pass over the same tables; only this
   # manually ticked one may set the traps off.

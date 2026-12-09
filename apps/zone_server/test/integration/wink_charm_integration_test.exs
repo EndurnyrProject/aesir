@@ -23,7 +23,6 @@ defmodule Aesir.ZoneServer.Integration.WinkCharmIntegrationTest do
   @wink_charm 1011
 
   setup do
-    Mimic.copy(Resistance)
     stub(Resistance, :roll_success, fn _effective_rate -> true end)
     stub(Resistance, :roll_rate, fn _effective_rate -> true end)
 
@@ -33,7 +32,7 @@ defmodule Aesir.ZoneServer.Integration.WinkCharmIntegrationTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "a charmed mob switches to the Dancer after the charm's hit but never attacks her" do
     dancer = start_dancer("Charmer", {150, 150})

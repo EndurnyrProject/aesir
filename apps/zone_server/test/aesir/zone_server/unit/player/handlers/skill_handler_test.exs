@@ -74,6 +74,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
@@ -2368,7 +2369,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
         stats: %{current_state: %{hp: 0}}
       }
 
-      Mimic.copy(TargetResolver)
       stub(Interpreter, :begin_cast, fn _gs, 29, 1, {:unit, 2_000} -> {:error, :out_of_range} end)
       stub(TargetResolver, :resolve, fn 2_000 -> {:ok, self(), corpse, :player} end)
 
@@ -2566,7 +2566,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
     end
 
     test "an Arrow Vulcan cast holds equipment changes until the cast ends" do
-      Mimic.copy(SkillRequest)
       stub(Broadcast, :to_player, fn 1000, _packet -> :ok end)
       stub(Broadcast, :to_in_range, fn "prontera", 150, 150, _range, _packet, _opts -> :ok end)
 

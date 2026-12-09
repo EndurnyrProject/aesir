@@ -112,8 +112,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.RecallActivesTest do
     stub_guild(%{@master_id => 0, 2 => 1, 3 => 2})
     capture_warps()
 
-    Mimic.copy(MapFlags)
-
     stub(MapFlags, :get, fn
       "te_castle", :nowarp -> true
       "nowarp_field", :nowarp -> true

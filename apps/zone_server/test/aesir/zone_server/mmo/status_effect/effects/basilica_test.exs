@@ -30,7 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BasilicaTest do
   @group_id 9_101
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
@@ -201,7 +201,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BasilicaTest do
   end
 
   test "ending the caster status destroys its sanctuary group" do
-    Mimic.copy(Unit)
     expect(Unit, :destroy_async, fn @group_id -> :ok end)
 
     assert :ok =

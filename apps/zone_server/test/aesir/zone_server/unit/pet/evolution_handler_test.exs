@@ -42,7 +42,7 @@ defmodule Aesir.ZoneServer.Unit.Pet.EvolutionHandlerTest do
   @backpack 10_013
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     :ets.insert(EtsTable.table_for(:map_cache), {@map, MapData.new(@map, 60, 60)})

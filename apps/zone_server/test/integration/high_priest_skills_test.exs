@@ -424,7 +424,6 @@ defmodule Aesir.ZoneServer.Integration.HighPriestSkillsTest do
   end
 
   defp force_hits do
-    Mimic.copy(HitCalculations)
     Mimic.stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
   end
 

@@ -19,7 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSelfBuffsTest do
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 
@@ -143,7 +143,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSelfBuffsTest do
   end
 
   defp player do
-    Mimic.copy(Resistance)
     stub(Resistance, :roll_success, fn _ -> true end)
     stub(Resistance, :roll_rate, fn _ -> true end)
 

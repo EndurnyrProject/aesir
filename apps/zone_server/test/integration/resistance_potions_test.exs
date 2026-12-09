@@ -22,8 +22,6 @@ defmodule Aesir.ZoneServer.Integration.ResistancePotionsTest do
 
   setup do
     if GameMode.mode() == :renewal do
-      Mimic.copy(Items)
-
       fixtures =
         Map.new(
           [
@@ -53,7 +51,7 @@ defmodule Aesir.ZoneServer.Integration.ResistancePotionsTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "item ingress consumes potions, refreshes their icons and restores signed values on login" do
     character = character()

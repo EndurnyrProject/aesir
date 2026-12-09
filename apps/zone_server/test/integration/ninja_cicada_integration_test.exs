@@ -67,7 +67,7 @@ defmodule Aesir.ZoneServer.Integration.NinjaCicadaIntegrationTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "a blocked swing applies the attacker's bAddEff, recasts, pushes and then spends the refreshed charge" do
     attacker = start_session(%{}, [{@blinding_item, @armor}], {150, 150})

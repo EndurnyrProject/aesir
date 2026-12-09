@@ -25,12 +25,6 @@ defmodule Aesir.ZoneServer.Integration.ItemEligibilityProgressionTest do
   @right_hand 2
   @left_hand 32
 
-  setup do
-    Mimic.copy(Persistence)
-    Mimic.copy(PlayerEvents)
-    :ok
-  end
-
   test "job change persists cleanup for the target job before changing progression" do
     character = insert_character(:swordman, 99)
     weapon = seed_item(character.id, @nagan, @right_hand)

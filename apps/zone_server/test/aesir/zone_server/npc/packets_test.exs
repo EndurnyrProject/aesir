@@ -6,7 +6,7 @@ defmodule Aesir.ZoneServer.Npc.PacketsTest do
   alias Aesir.ZoneServer.Guild.State, as: GuildState
   alias Aesir.ZoneServer.Npc.Packets, as: NpcPackets
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   defmodule GuildlessNpc do

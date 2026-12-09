@@ -12,11 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsAdrenalineTest do
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
 
-  setup_all do
-    Mimic.copy(PartyBuff)
-    :ok
-  end
-
   setup :set_mimic_from_context
   setup :verify_on_exit!
 

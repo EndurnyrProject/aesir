@@ -665,7 +665,6 @@ defmodule Aesir.ZoneServer.Integration.AssassinWeaponCombatIntegrationTest do
   # sleep+HP-delta measurement would suffer. The proc chance / heal amount
   # formula itself is covered by HpDrain's own unit tests.
   defp drain_once(player, mob) do
-    Mimic.copy(HpDrain)
     test_pid = self()
 
     Mimic.stub(HpDrain, :roll, fn _attacker, damage ->

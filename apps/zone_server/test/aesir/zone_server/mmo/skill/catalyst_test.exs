@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CatalystTest do
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
   alias Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvoke
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @gem_id 716

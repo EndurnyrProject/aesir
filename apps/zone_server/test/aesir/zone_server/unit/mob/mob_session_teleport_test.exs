@@ -24,9 +24,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionTeleportTest do
   alias Aesir.ZoneServer.Unit.Mob.SpawnView
   alias Aesir.ZoneServer.Unit.Movement
 
+  setup :set_mimic_from_context
+
   setup do
-    Mimic.copy(Cell)
-    Mimic.copy(SpawnView)
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
     :ok
   end

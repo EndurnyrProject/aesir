@@ -27,11 +27,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionDeferredSkillTest do
   setup :set_mimic_from_context
   setup :setup_ets_tables
 
-  setup do
-    Mimic.copy(Cell)
-    :ok
-  end
-
   defmodule Deferrer do
     @moduledoc false
     def deferred(%{reply_to: reply_to} = payload, mob_state) do

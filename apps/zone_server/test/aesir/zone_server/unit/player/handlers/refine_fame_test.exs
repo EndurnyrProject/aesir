@@ -14,12 +14,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineFameTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(Persistence)
-
     account =
       Repo.insert!(%Account{userid: "refine-fame", user_pass: "unused", email: "fame@test.local"})
 

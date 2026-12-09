@@ -25,11 +25,6 @@ defmodule Aesir.ZoneServer.Integration.WhitesmithWeaponRefineIntegrationTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.RefineOps
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
-  setup do
-    Mimic.copy(Persistence)
-    :ok
-  end
-
   test "real_refine_menu_commits_once" do
     {session, weapon, ore} = start_smith()
     force_roll(session, 0)

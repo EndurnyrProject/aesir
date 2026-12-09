@@ -21,8 +21,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.WeaponPerfectionTest do
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(UnitRegistry)
-
     stub(UnitRegistry, :get_unit_info, fn :player, @player_id ->
       {:ok,
        %{

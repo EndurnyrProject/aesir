@@ -30,11 +30,9 @@ defmodule Aesir.ZoneServer.Integration.AlchemistHomunculusLifecycleSkillsTest do
   @seed 7140
 
   setup :verify_on_exit!
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(HomunculusPersistence)
-    Mimic.copy(StateCommit)
     previous = Application.get_env(:zone_server, :homunculus_initial_selector)
 
     on_exit(fn ->

@@ -25,7 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSpreadattackTest do
   @map "prontera"
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :disable_delay
 
   @grenade_launcher 13_160

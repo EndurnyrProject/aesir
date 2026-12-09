@@ -26,7 +26,7 @@ defmodule Aesir.CharServerTest do
   alias Aesir.Net.SessionAuth
   alias Aesir.Net.ZoneServerInfo
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   describe "handshake" do

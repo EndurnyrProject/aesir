@@ -46,6 +46,8 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.AiRuntimeTest do
 
   @map "hom_ai_runtime_map"
 
+  setup :set_mimic_from_context
+  setup :verify_on_exit!
   setup :setup_ets_tables
 
   setup do

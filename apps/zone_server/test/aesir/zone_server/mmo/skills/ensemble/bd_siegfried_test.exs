@@ -10,11 +10,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdSiegfriedTest do
   setup :set_mimic_from_context
   setup :verify_on_exit!
 
-  setup do
-    Mimic.copy(Perform)
-    :ok
-  end
-
   @tag game_mode: :renewal
   test "declares the pinned Siegfried skill data" do
     definition = BdSiegfried.definition()

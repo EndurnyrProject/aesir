@@ -7,7 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.RichmanKimTest do
   alias Aesir.ZoneServer.Mmo.StatusEntry
 
   setup :verify_on_exit!
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   test "renewal raises the holder's EXP rate by 10 + 10 * level percent" do
     stub(GameMode, :mode, fn -> :renewal end)

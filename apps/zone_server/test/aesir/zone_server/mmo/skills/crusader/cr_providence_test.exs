@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidenceTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   defp definition do

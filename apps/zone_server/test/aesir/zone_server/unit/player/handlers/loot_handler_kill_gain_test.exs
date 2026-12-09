@@ -20,13 +20,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.LootHandlerKillGainTest do
   alias Aesir.ZoneServer.Unit.Stats.CurrentState
   alias Aesir.ZoneServer.Unit.Stats.DerivedStats
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
-    Mimic.copy(StateCommit)
-    Mimic.copy(MessageRouter)
-    Mimic.copy(Aesir.ZoneServer.CharacterPersistence)
-
     # Keep the heal path isolated from registry/network side effects: threading
     # the new game_state back is all the assertions need.
     stub(StateCommit, :commit, fn state, game_state ->

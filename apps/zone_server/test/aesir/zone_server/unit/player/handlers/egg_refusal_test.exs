@@ -14,7 +14,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EggRefusalTest do
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Shop
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

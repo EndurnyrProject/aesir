@@ -11,14 +11,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.GravitationTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
-
-  setup do
-    Mimic.copy(Manager)
-    Mimic.copy(Storage)
-    :ok
-  end
 
   @target {:player, 9_001}
 

@@ -18,16 +18,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrectionTest do
   @caster_id 1_000
   @ally_id 2_000
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(PlayerSession)
-    Mimic.copy(PlayerState)
-    Mimic.copy(MobState)
-    Mimic.copy(Combat)
-    Mimic.copy(TargetResolver)
-    Mimic.copy(Rules)
-  end
 
   defp living_mob do
     %MobState{

@@ -34,7 +34,6 @@ defmodule Aesir.ZoneServer.Integration.ClownSkillsTest do
 
   setup do
     ClownSessions.blank_map(@map)
-    Mimic.copy(HitCalculations)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
     :ok
   end

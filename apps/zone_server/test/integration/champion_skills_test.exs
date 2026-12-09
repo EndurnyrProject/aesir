@@ -50,7 +50,6 @@ defmodule Aesir.ZoneServer.Integration.ChampionSkillsTest do
   }
 
   setup do
-    Mimic.copy(Formulas)
     stub(Formulas, :trifecta_activation_rate, fn _level -> 100 end)
     :ok
   end

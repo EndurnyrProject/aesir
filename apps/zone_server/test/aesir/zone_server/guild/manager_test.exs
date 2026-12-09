@@ -426,7 +426,6 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
       storage = PlayerState.from_list([GuildStoragePersistence.to_session_item(row)])
       assert :ok = Lock.claim(guild_id, master.id, self())
-      Mimic.copy(Lock)
 
       expect(Lock, :stop, fn ^guild_id ->
         assert [] = GuildStoragePersistence.load_storage(guild_id)
@@ -478,7 +477,6 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
       }
 
       assert :ok = Lock.claim(guild_id, master.id, self())
-      Mimic.copy(Lock)
 
       expect(Lock, :stop, fn ^guild_id ->
         assert [] = GuildStoragePersistence.load_storage(guild_id)
@@ -511,7 +509,6 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
       guild_id = created.guild_id
       Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{guild_id}")
       assert :ok = Lock.claim(guild_id, master.id, self())
-      Mimic.copy(Lock)
 
       expect(Lock, :stop, fn ^guild_id -> exit(:timeout) end)
 

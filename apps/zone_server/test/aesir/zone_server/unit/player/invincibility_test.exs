@@ -26,7 +26,7 @@ defmodule Aesir.ZoneServer.Unit.Player.InvincibilityTest do
   @teleport 26
   @vending 41
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 

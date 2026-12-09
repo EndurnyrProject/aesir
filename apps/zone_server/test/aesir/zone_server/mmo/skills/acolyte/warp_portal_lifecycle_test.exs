@@ -10,7 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.WarpPortalLifecycleTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   test "opening visits its occupants once, not on every subsequent manager pass" do
     now = System.monotonic_time(:millisecond)

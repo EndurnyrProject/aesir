@@ -30,11 +30,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildStorageOpsTest do
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(GuildStoragePersistence)
-    :ok
-  end
-
-  setup do
     {:ok, account} =
       %Account{}
       |> Account.changeset(%{

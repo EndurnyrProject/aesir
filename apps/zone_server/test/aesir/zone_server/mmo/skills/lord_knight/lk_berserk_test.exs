@@ -21,10 +21,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkBerserkTest do
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
-    Mimic.copy(Persistence)
-    Mimic.copy(CharacterPersistence)
-    Mimic.copy(StatusPersistence)
-    Mimic.copy(QuestPersistence)
     stub(Persistence, :load_inventory, fn _ -> [] end)
 
     stub(CharacterPersistence, :update_character, fn _id, _changes, _opts ->

@@ -3,11 +3,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SpDrainTest do
   use Mimic
 
   :code.unstick_mod(:rand)
-  Mimic.copy(:rand)
 
   import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.Mmo.Combat.SpDrain
+
+  setup :set_mimic_from_context
 
   defp attacker(modifiers) do
     %{build(:player_combatant) | equip_modifiers: modifiers}

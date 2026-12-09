@@ -33,10 +33,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandlerTest do
   setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(CharacterPersistence)
-    Mimic.copy(ModifierCalculator)
-    Mimic.copy(Passives)
-
     stub(UnitRegistry, :update_unit_state, fn _, _, _ -> :ok end)
     stub(CharacterPersistence, :update_stats, fn _, _, _ -> {:ok, %Character{}} end)
     stub(ModifierCalculator, :get_all_modifiers, fn _, _ -> %{} end)

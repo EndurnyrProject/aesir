@@ -22,13 +22,12 @@ defmodule Aesir.ZoneServer.Integration.HunterLandmineEndToEndTest do
   @trap {152, 150}
 
   setup do
-    Mimic.copy(Resistance)
     stub(Resistance, :roll_success, fn _effective_rate -> true end)
     stub(Resistance, :roll_rate, fn _effective_rate -> true end)
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "a player walking next to a mob's Land Mine sets it off on the manager's own pass" do
     player =

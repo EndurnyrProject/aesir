@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.AnnouncementTest do
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @opts %{text: "hello", color: 0x0099FF, style: :TOP, source_name: "GM"}

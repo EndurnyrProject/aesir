@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SpiritExchangeHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 
@@ -31,7 +32,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SpiritExchangeHandlerTest do
   end
 
   test "a valid receiver adds one sphere but a full receiver keeps its sphere" do
-    Mimic.copy(Broadcast)
     expect(Broadcast, :to_visible_players, 5, fn _state, _update, exclude_id: 2 -> :ok end)
 
     source = player_state(1, party_id: 10)
@@ -79,8 +79,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SpiritExchangeHandlerTest do
   end
 
   test "an accepted absorb request clears the target and replies once with the count" do
-    Mimic.copy(Broadcast)
-    Mimic.copy(Targeting)
     stub(Targeting, :validate_enemy_relation_allow_dead, fn _source, _target -> :ok end)
     expect(Broadcast, :to_visible_players, fn _state, _update, exclude_id: 2 -> :ok end)
 
@@ -113,7 +111,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SpiritExchangeHandlerTest do
   end
 
   test "a dead enemy target still absorbs: the relation alone decides" do
-    Mimic.copy(Targeting)
     reject(&Targeting.validate_enemy/2)
     stub(Targeting, :validate_enemy_relation_allow_dead, fn _source, _target -> :ok end)
 
@@ -130,7 +127,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SpiritExchangeHandlerTest do
   end
 
   test "player absorb rejects a current coin-user target before the PvP check" do
-    Mimic.copy(Targeting)
     reject(&Targeting.validate_enemy/2)
 
     source = player_state(1)

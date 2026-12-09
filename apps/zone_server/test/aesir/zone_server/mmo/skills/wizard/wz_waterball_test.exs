@@ -25,12 +25,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterballTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(MapCell)
-    Mimic.copy(LineOfSight)
-    Mimic.copy(Manager)
     verify_on_exit!()
   end
 
@@ -108,7 +106,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterballTest do
   end
 
   test "excludes water sources standing on a land protector" do
-    manager = start_manager()
+    start_manager()
 
     :ok =
       Storage.insert(%Group{
@@ -131,8 +129,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterballTest do
     stub(MapCell, :water_source, fn "prontera", _x, _y ->
       %MapCell.WaterSource{origin: :base, cell_id: nil}
     end)
-
-    allow(MapCell, self(), manager)
 
     assert {:ok, _caster} =
              WzWaterball.cast(
@@ -282,7 +278,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterballTest do
       put_dry_map()
       place_deluge(manager, 10)
       [deluge_cell] = deluge_cells_at(10, {20, 20})
-      capture_broadcasts(manager)
+      capture_broadcasts()
 
       cast_water_ball({20, 20}, 1)
 
@@ -360,9 +356,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterballTest do
     end
 
     test "a monster turns every dry reachable cell into a ball" do
-      manager = start_manager()
+      start_manager()
       put_dry_map()
-      allow(MapCell, self(), manager)
       stub(Combat, :resolve_combatant, fn 200 -> {:ok, %{unit_type: :mob}} end)
       mob = struct(MobState, %{instance_id: 300, map_name: "prontera", x: 20, y: 20})
 
@@ -423,15 +418,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterballTest do
       })
   end
 
-  defp capture_broadcasts(manager) do
+  defp capture_broadcasts do
     test = self()
 
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, packet ->
       send(test, {:packet, packet})
       :ok
     end)
-
-    allow(Broadcast, test, manager)
   end
 
   defp deluge_cells_at(group_id, {x, y}) do

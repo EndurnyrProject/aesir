@@ -177,9 +177,6 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
     assert MapSet.new(level_one_cells) == MapSet.new(level_ten_cells)
     assert MapSet.size(MapSet.new(level_one_cells)) == 5
 
-    Mimic.copy(Combat)
-    Mimic.copy(SkillAttack)
-
     # Pre-renewal Venom Splasher needs the target at or below three quarters HP.
     target =
       start_mob_session(

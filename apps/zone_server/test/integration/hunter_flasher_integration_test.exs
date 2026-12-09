@@ -23,13 +23,12 @@ defmodule Aesir.ZoneServer.Integration.HunterFlasherIntegrationTest do
   @trap_cell {152, 150}
 
   setup do
-    Mimic.copy(Resistance)
     stub(Resistance, :roll_success, fn _effective_rate -> true end)
     stub(Resistance, :roll_rate, fn _effective_rate -> true end)
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "mob Flasher placement blinds a player walking next to it and becomes inert" do
     player =

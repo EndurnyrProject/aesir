@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatAbsorbTest do
   use ExUnit.Case, async: true
   use Mimic
   import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+  setup :set_mimic_from_context
   setup :disable_delay
 
   import Aesir.TestEtsSetup
@@ -71,7 +72,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatAbsorbTest do
         map_name: @map_name
       })
 
-    Mimic.copy(MobState)
     stub(MobState, :to_combatant, fn ^target_state -> target end)
 
     stub(UnitRegistry, :get_unit, fn
@@ -94,7 +94,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatAbsorbTest do
       stats: %{current_state: %{hp: 100}}
     }
 
-    Mimic.copy(PlayerState)
     stub(PlayerState, :to_combatant, fn %PlayerState{} -> target end)
 
     stub(UnitRegistry, :get_unit, fn

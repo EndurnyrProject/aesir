@@ -28,12 +28,10 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.ItemEffectHandlerTest do
   @supplement_id 100_371
 
   setup :verify_on_exit!
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
-    Mimic.copy(Repo)
-    Mimic.copy(InventoryPersistence)
 
     suffix = System.unique_integer([:positive])
     username = "ihe#{suffix}"

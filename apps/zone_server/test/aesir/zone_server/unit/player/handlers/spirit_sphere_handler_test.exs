@@ -10,12 +10,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SpiritSphereHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 
   test "summoning schedules the nearest expiry and sends an absolute update" do
-    Mimic.copy(Broadcast)
-
     expect(Broadcast, :to_visible_players, fn game_state,
                                               %SpiritSphereUpdate{
                                                 unit_id: 1,
@@ -42,7 +41,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SpiritSphereHandlerTest do
   end
 
   test "receiving a sphere rejects a full target without replacing an existing sphere" do
-    Mimic.copy(Broadcast)
     reject(&Broadcast.to_visible_players/3)
 
     state = session_state()
@@ -55,7 +53,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SpiritSphereHandlerTest do
   end
 
   test "one matching timer expiry removes every due sphere in one revision" do
-    Mimic.copy(Broadcast)
     now = System.monotonic_time(:millisecond)
     {spheres, _} = SpiritSpheres.new() |> SpiritSpheres.summon(now - 1, 5)
     {spheres, _} = SpiritSpheres.summon(spheres, now - 1, 5)

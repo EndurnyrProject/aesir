@@ -22,7 +22,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CardHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "discovery returns sorted client indices without changing or consuming inventory" do

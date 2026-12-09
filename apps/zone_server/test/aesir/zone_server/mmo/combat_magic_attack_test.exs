@@ -1,6 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
   use ExUnit.Case, async: false
   import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+  setup :set_mimic_from_context
   setup :disable_delay
   import Mimic
   import Aesir.TestEtsSetup
@@ -56,14 +57,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
 
   setup :setup_ets_tables
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(EquipComa)
-    Mimic.copy(EquipVanish)
-    Mimic.copy(Knockback)
-    Mimic.copy(MagicAttack)
-    :ok
-  end
 
   @caster_id 1000
   @target_id 2001
@@ -649,8 +642,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
         {:ok, %{damage: 100, is_critical: false}}
       end)
 
-      Mimic.copy(DamageShared)
-
       stub(DamageShared, :apply_element_step, fn _damage, :water, _attacker, _defender, _opts ->
         0
       end)
@@ -1017,8 +1008,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
         })
 
       {manager, cell} = targetable_cell(%{caster_type: :mob, caster_id: 5_000})
-
-      Mimic.copy(Manager)
 
       stub(MagicDamageCalculator, :calculate_magic_damage, fn _attacker, _target, _opts ->
         {:ok, %{damage: 10, is_critical: false}}
@@ -2235,7 +2224,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
       visible_id = 2001
       blocked_id = 2002
 
-      Mimic.copy(Cell)
       stub(Cell, :blocks_projectiles?, fn @map_name, x, y -> {x, y} == {151, 150} end)
 
       stub(SpatialIndex, :get_all_units_in_range, fn @map_name, 150, 150, 3 ->

@@ -14,15 +14,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexTurnundeadTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(Combat)
-    Mimic.copy(TargetResolver)
-    Mimic.copy(PlayerState)
-    Mimic.copy(StatusInterpreter)
-    Mimic.copy(StatusStorage)
-  end
 
   defmodule TargetState do
     defstruct [:combatant, :stats]

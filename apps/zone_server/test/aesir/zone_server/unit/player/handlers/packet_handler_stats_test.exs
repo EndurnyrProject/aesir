@@ -14,13 +14,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerStatsTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatAllocationHandler
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(StatAllocationHandler)
-    Mimic.copy(HealthHandler)
-    :ok
-  end
 
   describe "handle_message/2 for StatUp" do
     test "routes to StatAllocationHandler.handle_status_up/3 with stat_id and amount" do

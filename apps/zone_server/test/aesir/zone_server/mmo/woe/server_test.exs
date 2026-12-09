@@ -30,21 +30,14 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
   @approval_skill_id 10_000
   @emperium_mob_id 1288
 
+  setup :set_mimic_from_context
+
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
     :ok = CastleStore.init()
     :ok = MapFlags.reload()
 
     server = start_supervised!(Server)
-
-    Mimic.allow(Coordinator, self(), server)
-    Mimic.allow(Announcement, self(), server)
-    Mimic.allow(MobSupervisor, self(), server)
-    Mimic.allow(Manager, self(), server)
-    Mimic.allow(Persistence, self(), server)
-    Mimic.allow(Guardians, self(), server)
-    Mimic.allow(Services, self(), server)
-    Mimic.allow(CastleMobs, self(), server)
 
     stub(CastleMobs, :wipe, fn _castle -> :ok end)
     stub(CastleMobs, :seed, fn _castle -> :ok end)
@@ -663,10 +656,9 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
   end
 
   describe "guardian death releases its slot" do
-    test "clears the guardian slot and never attempts an Emperium claim", %{server: server} do
+    test "clears the guardian slot and never attempts an Emperium claim" do
       test_pid = self()
 
-      Mimic.allow(CastleStore, self(), server)
       reject(&CastleStore.claim_break/3)
 
       castle = hd(CastleDb.all())

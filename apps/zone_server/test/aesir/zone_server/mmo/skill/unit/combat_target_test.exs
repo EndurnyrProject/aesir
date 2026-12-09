@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.CombatTargetTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 
@@ -57,9 +58,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.CombatTargetTest do
   end
 
   test "propagates a cell removed during damage calculation" do
-    Mimic.copy(DamageCalculator)
-    Mimic.copy(Passives)
-
     manager =
       start_supervised!(
         {Manager,

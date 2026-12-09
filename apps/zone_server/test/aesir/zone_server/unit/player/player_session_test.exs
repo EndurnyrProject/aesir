@@ -154,9 +154,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(Persistence)
-    Mimic.copy(QuestPersistence)
-
     stub(Auth, :get_account!, fn _ -> %Account{group_id: 0} end)
     stub(Persistence, :load_inventory, fn _char_id -> [] end)
     stub(StatusPersistence, :restore_on_spawn, fn state -> state end)
@@ -274,7 +271,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
     test "a disconnect tears down a session holding a pending skill menu", %{
       character: character
     } do
-      Mimic.copy(CharacterPersistence)
       stub(CharacterPersistence, :update_position, fn _, _, _, _ -> {:ok, %Character{}} end)
 
       {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
@@ -325,7 +321,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
     end
 
     test "disconnect cancels the owned sphere timer", %{character: character} do
-      Mimic.copy(CharacterPersistence)
       stub(CharacterPersistence, :update_position, fn _, _, _, _ -> {:ok, %Character{}} end)
 
       {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
@@ -345,7 +340,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
     end
 
     test "disconnect cancels pending skill-text input", %{character: character} do
-      Mimic.copy(CharacterPersistence)
       stub(CharacterPersistence, :update_position, fn _, _, _, _ -> {:ok, %Character{}} end)
 
       {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
@@ -1005,10 +999,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
 
   describe "cast lifecycle" do
     setup do
-      Mimic.copy(Aesir.ZoneServer.Mmo.StatusEffect.Interpreter)
-      Mimic.copy(Aesir.ZoneServer.Unit.Player.StatusSync)
-      Mimic.copy(CharacterPersistence)
-
       stub(Aesir.ZoneServer.Unit.Player.StatusSync, :send_stat_updates, fn _conn, _stats ->
         :ok
       end)
@@ -1133,7 +1123,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
     setup do
       # terminate/2 persists the final position synchronously. These tests run
       # without a DB sandbox, so stub the persistence layer to avoid hitting it.
-      Mimic.copy(CharacterPersistence)
 
       stub(CharacterPersistence, :update_position, fn _id, _x, _y, _map -> {:ok, %Character{}} end)
 
@@ -1623,7 +1612,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
     end
 
     test "set_vitals casts through the owning session", %{character: character} do
-      Mimic.copy(CharacterPersistence)
       stub(CharacterPersistence, :update_stats, fn _, _, _ -> {:ok, %Character{}} end)
 
       {:ok, pid} = PlayerSession.start_link(%{character: character, connection_pid: self()})
@@ -1634,7 +1622,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
     end
 
     test "resurrect revalidates and commits through the target session", %{character: character} do
-      Mimic.copy(CharacterPersistence)
       stub(CharacterPersistence, :update_stats, fn _, _, _ -> {:ok, %Character{}} end)
       stub(CharacterPersistence, :update_character, fn _, _, _ -> :ok end)
       stub(CharacterPersistence, :update_position, fn _, _, _, _ -> {:ok, %Character{}} end)
@@ -1674,7 +1661,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
     test "returns a typed source error when a source warp is queued before resurrection", %{
       character: character
     } do
-      Mimic.copy(CharacterPersistence)
       stub(CharacterPersistence, :update_stats, fn _, _, _ -> {:ok, %Character{}} end)
       stub(CharacterPersistence, :update_character, fn _, _, _ -> :ok end)
       stub(CharacterPersistence, :update_position, fn _, _, _, _ -> {:ok, %Character{}} end)
@@ -1698,7 +1684,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
     test "resurrection from a live source session does not create a cyclic call", %{
       character: character
     } do
-      Mimic.copy(CharacterPersistence)
       stub(CharacterPersistence, :update_stats, fn _, _, _ -> {:ok, %Character{}} end)
       stub(CharacterPersistence, :update_character, fn _, _, _ -> :ok end)
       stub(CharacterPersistence, :update_position, fn _, _, _, _ -> {:ok, %Character{}} end)
@@ -1721,8 +1706,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
     test "returns a typed stale error when a target warp is queued before resurrection", %{
       character: character
     } do
-      Mimic.copy(CharacterPersistence)
-      Mimic.copy(WarpHandler)
       stub(CharacterPersistence, :update_stats, fn _, _, _ -> {:ok, %Character{}} end)
       stub(CharacterPersistence, :update_character, fn _, _, _ -> :ok end)
       stub(CharacterPersistence, :update_position, fn _, _, _, _ -> {:ok, %Character{}} end)
@@ -1750,7 +1733,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
     end
 
     test "try_consume_sp charges synchronously without underflow", %{character: character} do
-      Mimic.copy(CharacterPersistence)
       stub(CharacterPersistence, :update_stats, fn _, _, _ -> {:ok, %Character{}} end)
 
       {:ok, pid} = PlayerSession.start_link(%{character: character, connection_pid: self()})

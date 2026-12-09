@@ -15,8 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaPoembragiTest do
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  Mimic.copy(Song)
-
   setup :verify_on_exit!
   setup :set_mimic_from_context
   setup :setup_ets_tables

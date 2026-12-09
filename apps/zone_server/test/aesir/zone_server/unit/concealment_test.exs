@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Unit.ConcealmentTest do
   alias Aesir.ZoneServer.Unit.Player.Stats.Modifiers
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   # hide(2) | cloak(4) | chasewalk(16_384)

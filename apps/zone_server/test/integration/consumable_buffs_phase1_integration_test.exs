@@ -45,8 +45,6 @@ defmodule Aesir.ZoneServer.Integration.ConsumableBuffsPhase1IntegrationTest do
   setup :verify_on_exit!
 
   setup do
-    Mimic.copy(InventoryOps)
-
     # A sibling async:false test may have swapped the boot-compiled catalog for a
     # single-item set; recompile the real catalog so the food's on_use is present.
     ScriptCompiler.compile_all!()

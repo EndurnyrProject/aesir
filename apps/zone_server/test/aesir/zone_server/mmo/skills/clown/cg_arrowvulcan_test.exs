@@ -11,7 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgArrowvulcanTest do
   alias Aesir.ZoneServer.PlayerStateFixture
   alias Aesir.ZoneServer.Unit.Mob.MobState
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "a player volley is one ranged strike displayed as nine hits" do

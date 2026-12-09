@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcOwnerEventHandlerTest do
     def npc_id, do: :event_npc
   end
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "starts one owner event under the interaction lock" do

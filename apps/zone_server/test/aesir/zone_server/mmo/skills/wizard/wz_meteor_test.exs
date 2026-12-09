@@ -19,11 +19,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteorTest do
   setup :setup_ets_tables
   setup :verify_on_exit!
 
-  setup do
-    Mimic.copy(SplashTargets)
-    :ok
-  end
-
   @caster_id 1000
   @map_name "prontera"
   @center {150, 150}
@@ -243,7 +238,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteorTest do
   end
 
   describe "on the real unit pass" do
-    setup {Aesir.MimicMode, :global}
+    setup :set_mimic_from_context
 
     setup do
       test_pid = self()

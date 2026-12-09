@@ -17,8 +17,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SacrificeTest do
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
-    Mimic.copy(Helpers)
-    Mimic.copy(UnitRegistry)
     stub(UnitRegistry, :get_unit_info, fn :player, @holder_id -> {:ok, %{stats: %{}}} end)
     :ok
   end

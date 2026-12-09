@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoChaincomboTest do
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
   alias Aesir.ZoneServer.Unit.Player.Stats
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 

@@ -12,7 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.PartySplashTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   test "returns living same-map members in range, excluding the caster" do

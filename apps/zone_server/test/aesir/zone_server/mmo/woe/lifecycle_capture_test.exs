@@ -18,26 +18,19 @@ defmodule Aesir.ZoneServer.Mmo.Woe.LifecycleCaptureTest do
   alias Aesir.ZoneServer.Mmo.Woe.Persistence
   alias Aesir.ZoneServer.Mmo.Woe.Server
   alias Aesir.ZoneServer.Unit.Lifecycle
-  alias Aesir.ZoneServer.Unit.Mob.MobSupervisor
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @approval_skill_id 10_000
   @emperium_mob_id 1288
+
+  setup :set_mimic_from_context
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
     :ok = CastleStore.init()
     :ok = MapFlags.reload()
 
-    server = start_supervised!(Server)
-
-    Mimic.copy(Persistence)
-    Mimic.allow(Coordinator, self(), server)
-    Mimic.allow(Announcement, self(), server)
-    Mimic.allow(MobSupervisor, self(), server)
-    Mimic.allow(Persistence, self(), server)
-    Mimic.allow(Manager, self(), server)
-    Mimic.allow(CastleMobs, self(), server)
+    start_supervised!(Server)
 
     stub(CastleMobs, :wipe, fn _castle -> :ok end)
     stub(CastleMobs, :seed, fn _castle -> :ok end)

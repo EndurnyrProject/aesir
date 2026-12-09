@@ -14,12 +14,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtClaymoretrapTest do
   alias Aesir.ZoneServer.Mmo.Skills.Hunter.Trap
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(SkillAttack)
-    :ok
-  end
 
   @caster_id 1000
   @cell {50, 50}
@@ -168,8 +164,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtClaymoretrapTest do
            schedule_tick: fn _pid, _interval -> :ok end,
            unit_available?: fn _unit_type, _unit_id, _map_name -> true end}
         )
-
-      allow(Coordinator, self(), manager)
 
       :ok =
         Manager.register(manager, %{

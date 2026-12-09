@@ -40,13 +40,11 @@ defmodule Aesir.ZoneServer.Mmo.Woe.EmperiumEligibilityTest do
     def get_stats(%__MODULE__{stats: stats, hp: hp}), do: Map.put(stats || %{}, :hp, hp)
   end
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(HitCalculations)
-    Mimic.copy(SkillAttack)
     :ok = CastleDb.reload()
     :ok = MapFlags.reload()
     :ok = CastleStore.init()

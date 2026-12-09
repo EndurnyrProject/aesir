@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgNapalmFireballTest do
   alias Aesir.ZoneServer.Mmo.Skills.Mage.MgNapalmbeat
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @target_id 2000

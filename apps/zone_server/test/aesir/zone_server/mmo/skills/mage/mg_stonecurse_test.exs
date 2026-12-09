@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurseTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @target_id 2000
@@ -98,8 +99,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurseTest do
     setup :setup_ets_tables
 
     setup do
-      Mimic.copy(Resistance)
-
       stub(UnitRegistry, :unit_exists?, fn
         :mob, @target_id -> true
         :player, _caster_id -> true

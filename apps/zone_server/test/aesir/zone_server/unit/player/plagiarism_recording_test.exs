@@ -19,9 +19,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlagiarismRecordingTest do
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(CharacterPersistence)
-    Mimic.copy(StatusStorage)
-
     stub(CharacterPersistence, :update_stats, fn _character_id, _attrs, _opts ->
       {:ok, %Character{}}
     end)

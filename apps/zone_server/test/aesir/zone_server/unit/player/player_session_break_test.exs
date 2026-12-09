@@ -20,13 +20,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionBreakTest do
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(Persistence)
-    Mimic.copy(Broadcast)
-
-    :ok
-  end
-
-  setup do
     {:ok, account} =
       %Account{}
       |> Account.changeset(%{

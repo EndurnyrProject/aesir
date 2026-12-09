@@ -20,11 +20,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionSpawnTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(KillExp)
-  end
 
   test "the mob spawn broadcast carries its sprite-state aggregate" do
     test_pid = self()

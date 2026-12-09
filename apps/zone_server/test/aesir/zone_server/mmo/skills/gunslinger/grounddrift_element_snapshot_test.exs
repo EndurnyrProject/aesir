@@ -9,10 +9,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GrounddriftElementSnapshotTest 
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(SkillAttack)
     stub_units([mob(7), player(1000)])
     :ok
   end

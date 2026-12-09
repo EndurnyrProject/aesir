@@ -19,7 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnSharpshootingTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   defp player do
     PlayerState.new(%Character{

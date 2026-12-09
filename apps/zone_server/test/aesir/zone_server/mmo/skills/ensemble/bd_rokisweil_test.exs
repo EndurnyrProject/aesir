@@ -21,8 +21,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdRokisweilTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  Mimic.copy(Broadcast)
-
   setup :verify_on_exit!
   setup :set_mimic_from_context
   setup :setup_ets_tables

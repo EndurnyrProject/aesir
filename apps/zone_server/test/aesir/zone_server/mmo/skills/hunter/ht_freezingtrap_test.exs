@@ -20,13 +20,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFreezingtrapTest do
   @cell {50, 50}
   @now 10_000
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(SkillAttack)
-    :ok
-  end
 
   test "Water damage overrides a Fire endow and cannot crit at maximum CRI" do
     attacker = build(:player_combatant, luk: 0, flat_atk: 100)

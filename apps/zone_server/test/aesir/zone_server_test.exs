@@ -25,7 +25,7 @@ defmodule Aesir.ZoneServerTest do
   alias Aesir.ZoneServer.CharacterLoader
   alias Aesir.ZoneServer.Unit.Player.PlayerSupervisor
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   describe "handshake" do
@@ -71,10 +71,6 @@ defmodule Aesir.ZoneServerTest do
 
   describe "session auth / zone entry" do
     test "valid SessionAuth starts the player and returns an EnterAck" do
-      Mimic.copy(SessionManager)
-      Mimic.copy(CharacterLoader)
-      Mimic.copy(PlayerSupervisor)
-
       character = %Character{
         id: 50,
         account_id: 100,
@@ -110,8 +106,6 @@ defmodule Aesir.ZoneServerTest do
     end
 
     test "invalid credentials return an error" do
-      Mimic.copy(SessionManager)
-
       stub(SessionManager, :validate_session, fn 100, 1234, 5678 ->
         {:error, :invalid_credentials}
       end)
@@ -124,8 +118,6 @@ defmodule Aesir.ZoneServerTest do
     end
 
     test "rejects SessionAuth with an invalid zone token when enforcement is on" do
-      Mimic.copy(SessionManager)
-
       stub(SessionManager, :validate_session, fn 100, 1234, 5678 ->
         {:ok, %{login_id1: 1234, login_id2: 5678}}
       end)

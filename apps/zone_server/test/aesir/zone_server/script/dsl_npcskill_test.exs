@@ -16,7 +16,7 @@ defmodule Aesir.ZoneServer.Script.DslNpcskillTest do
   @char_id 1_001
   @npc_gid 2_001
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 

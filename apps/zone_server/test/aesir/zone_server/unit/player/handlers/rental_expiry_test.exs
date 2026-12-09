@@ -13,15 +13,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RentalExpiryTest do
 
   @now ~N[2026-08-10 12:00:00]
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
-    Mimic.copy(EquipmentHandler)
-    Mimic.copy(InventoryOps)
-    Mimic.copy(MessageRouter)
-    Mimic.copy(UnitRegistry)
-
     test_pid = self()
 
     stub(MessageRouter, :send_to, fn _connection_pid, packet ->

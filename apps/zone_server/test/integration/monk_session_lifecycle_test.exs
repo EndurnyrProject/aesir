@@ -31,7 +31,6 @@ defmodule Aesir.ZoneServer.Integration.MonkSessionLifecycleTest do
 
   describe "death" do
     test "clears spheres, Fury, the recovery status, and the combo window" do
-      Mimic.copy(Formulas)
       stub(Formulas, :trifecta_activation_rate, fn _level -> 100 end)
 
       monk = start_monk_session(7_001, {150, 150})

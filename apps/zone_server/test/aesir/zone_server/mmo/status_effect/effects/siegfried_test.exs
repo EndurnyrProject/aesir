@@ -16,7 +16,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SiegfriedTest do
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
-    Mimic.copy(UnitRegistry)
     stub(UnitRegistry, :get_unit_info, fn _, _ -> {:ok, %{stats: %{}}} end)
     :ok
   end

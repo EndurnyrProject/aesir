@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcShowerTest do
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Modifiers
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   defp caster(equipment \\ %{}) do

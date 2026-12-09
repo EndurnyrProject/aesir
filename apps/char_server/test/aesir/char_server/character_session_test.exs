@@ -7,6 +7,7 @@ defmodule Aesir.CharServer.CharacterSessionTest do
   alias Aesir.CharServer.CharacterSession
   alias Aesir.Commons.SessionManager
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   describe "validate_character_session/4" do

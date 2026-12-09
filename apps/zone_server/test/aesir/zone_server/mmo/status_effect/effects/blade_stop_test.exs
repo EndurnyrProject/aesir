@@ -487,8 +487,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BladeStopTest do
   end
 
   defp stub_entity_info do
-    Mimic.copy(UnitRegistry)
-
     stub(UnitRegistry, :get_unit_info, fn _type, id ->
       {:ok,
        %{

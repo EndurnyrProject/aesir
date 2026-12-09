@@ -49,8 +49,6 @@ defmodule Aesir.ZoneServer.Integration.StalkerSkillsIntegrationTest do
     :ets.insert(EtsTable.table_for(:map_cache), {@map, MapData.new(@map, 40, 40)})
     # Players only fight each other on versus ground.
     :ok = MapFlags.set_runtime(@map, :pvp, true)
-    Mimic.copy(StripCommon)
-    Mimic.copy(HitCalculations)
     stub(StripCommon, :roll_success?, fn _rate -> true end)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
     :ok

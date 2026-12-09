@@ -8,7 +8,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.CodegenTest do
   alias Aesir.ZoneServer.Npc.Transpiler.FunctionIndex
   alias Aesir.ZoneServer.Script.Ctx
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   defmodule ScriptSession do

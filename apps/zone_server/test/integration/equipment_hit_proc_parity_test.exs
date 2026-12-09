@@ -31,8 +31,6 @@ defmodule Aesir.ZoneServer.Integration.EquipmentHitProcParityTest do
   @blitz_beat 129
 
   setup do
-    Mimic.copy(ItemManagement)
-
     items = %{
       @attacker_item => proc_item(@attacker_item, :attack),
       @defender_item => proc_item(@defender_item, :when_hit)
@@ -50,7 +48,7 @@ defmodule Aesir.ZoneServer.Integration.EquipmentHitProcParityTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "a magic hit runs the attacker's and the surviving recipient's procs in their own sessions" do
     {attacker, defender} = duel()

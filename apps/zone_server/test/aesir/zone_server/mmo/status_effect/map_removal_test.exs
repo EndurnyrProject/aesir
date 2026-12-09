@@ -16,7 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.MapRemovalTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusStorage
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   @mob_id 9_901

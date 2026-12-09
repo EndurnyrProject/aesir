@@ -38,7 +38,7 @@ defmodule Aesir.ZoneServer.Unit.Pet.CatchHandlerTest do
   @catch_message "You can't catch any pet on this map."
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     suffix = System.unique_integer([:positive])

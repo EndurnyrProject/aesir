@@ -24,7 +24,7 @@ defmodule Aesir.ZoneServer.Unit.ItemContainerTest do
   @cart_room %{capacity: 100, weight: :infinity}
   @storage_room %{capacity: @storage_capacity, weight: :infinity}
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   defp item(attrs \\ []) do
     base = %{

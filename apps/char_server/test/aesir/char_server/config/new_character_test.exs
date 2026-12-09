@@ -6,7 +6,7 @@ defmodule Aesir.CharServer.Config.NewCharacterTest do
   alias Aesir.CharServer.Config.NewCharacter
   alias Aesir.Commons.GameMode
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "uses the renewal start location when configuration is unset" do

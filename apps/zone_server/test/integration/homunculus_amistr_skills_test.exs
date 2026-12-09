@@ -118,7 +118,6 @@ defmodule Aesir.ZoneServer.Integration.HomunculusAmistrSkillsTest do
     initial = PlayerSession.get_state(session.pid)
     owner_position = {initial.game_state.x, initial.game_state.y}
     homunculus_position = {initial.homunculus.x, initial.homunculus.y}
-    Mimic.copy(Movement)
     Mimic.allow(Movement, self(), session.pid)
 
     stub(Movement, :swap_positions, fn _first, _second, _map_name -> {:error, :stale_endpoint} end)

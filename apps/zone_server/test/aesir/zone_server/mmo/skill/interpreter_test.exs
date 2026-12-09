@@ -55,6 +55,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
   alias Aesir.ZoneServer.Unit.Stats.DerivedStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 
@@ -895,7 +896,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
   test "ordinary ally and target-any skills pay for a corpse and end without their effect" do
     corpse = %PlayerState{action_state: :dead, stats: %{current_state: %{hp: 0}}}
 
-    Mimic.copy(TargetResolver)
     stub(TargetResolver, :resolve, fn 2_000 -> {:ok, self(), corpse, :player} end)
     stub(Combat, :resolve_target_position, fn 2_000 -> {:ok, :player, {14, 10, "prontera"}} end)
 
@@ -941,7 +941,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
     # A wall already in the way stops the cast before it starts; one that rises
     # during a timed cast fails its end after the requirement.
     test "a walk path blocked during the cast keeps the requirement and its items, without pacing" do
-      Mimic.copy(Cell)
       stub(Cell, :blocks_projectiles?, fn "prontera", _x, _y -> false end)
 
       stub(Catalog, :by_id, fn 6 ->
@@ -1053,7 +1052,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
   test "a corpse-target skill accepts a nearby corpse" do
     corpse = %PlayerState{action_state: :dead, stats: %{current_state: %{hp: 0}}}
 
-    Mimic.copy(TargetResolver)
     stub(TargetResolver, :resolve, fn 2_000 -> {:ok, self(), corpse, :player} end)
     stub(Combat, :resolve_target_position, fn 2_000 -> {:ok, :player, {14, 10, "prontera"}} end)
     stub(Catalog, :by_id, fn 6 -> {:ok, unit_definition(:target_corpse, 5)} end)
@@ -1065,7 +1063,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
   test "a resurrection-target skill accepts a nearby player corpse" do
     corpse = %PlayerState{action_state: :dead, stats: %{current_state: %{hp: 0}}}
 
-    Mimic.copy(TargetResolver)
     stub(TargetResolver, :resolve, fn 2_000 -> {:ok, self(), corpse, :player} end)
     stub(Combat, :resolve_target_position, fn 2_000 -> {:ok, :player, {14, 10, "prontera"}} end)
     stub(Catalog, :by_id, fn 6 -> {:ok, unit_definition(:target_resurrection, 5)} end)
@@ -1077,7 +1074,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
   test "a corpse-target skill rejects a living target" do
     living = %PlayerState{action_state: :idle, stats: %{current_state: %{hp: 100}}}
 
-    Mimic.copy(TargetResolver)
     stub(TargetResolver, :resolve, fn 2_000 -> {:ok, self(), living, :player} end)
     stub(Catalog, :by_id, fn 6 -> {:ok, unit_definition(:target_corpse, 5)} end)
     :ok = SpatialIndex.add_unit(:player, 2_000, 11, 10, "prontera")
@@ -1087,7 +1083,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
   end
 
   test "a corpse-target skill returns a typed error when the target session exits during resolution" do
-    Mimic.copy(TargetResolver)
     stub(TargetResolver, :resolve, fn 2_000 -> exit(:shutdown) end)
     stub(Catalog, :by_id, fn 6 -> {:ok, unit_definition(:target_corpse, 5)} end)
 
@@ -1098,7 +1093,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
   test "a corpse-target skill rejects an out-of-range corpse" do
     corpse = %PlayerState{action_state: :dead, stats: %{current_state: %{hp: 0}}}
 
-    Mimic.copy(TargetResolver)
     stub(TargetResolver, :resolve, fn 2_000 -> {:ok, self(), corpse, :player} end)
     stub(Combat, :resolve_target_position, fn 2_000 -> {:ok, :player, {20, 10, "prontera"}} end)
     stub(Catalog, :by_id, fn 6 -> {:ok, unit_definition(:target_corpse, 5)} end)
@@ -2905,12 +2899,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
   end
 
   describe "complete_cast/4" do
-    setup do
-      Mimic.copy(TargetResolver)
-      Mimic.copy(MobState)
-      :ok
-    end
-
     test "deducts SP, runs the behavior, and sets the cooldown" do
       stub(Catalog, :by_id, fn 6 -> {:ok, instant_definition()} end)
       stub(SmProvoke, :cast, fn caster, :self, 1, _definition -> {:ok, caster} end)

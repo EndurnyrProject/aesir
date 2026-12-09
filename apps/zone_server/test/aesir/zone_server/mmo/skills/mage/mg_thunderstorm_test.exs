@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgThunderstormTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skills.Mage.MgThunderstorm
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @caster_id 1000

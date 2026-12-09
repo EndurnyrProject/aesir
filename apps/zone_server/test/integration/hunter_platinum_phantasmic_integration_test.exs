@@ -31,11 +31,6 @@ defmodule Aesir.ZoneServer.Integration.HunterPlatinumPhantasmicIntegrationTest d
   @bow 1701
   @both_hands 34
 
-  setup do
-    Mimic.copy(HitCalculations)
-    :ok
-  end
-
   test "the generated function grants through a real session and the granted skill casts" do
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
 

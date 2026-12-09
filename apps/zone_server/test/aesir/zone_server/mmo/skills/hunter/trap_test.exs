@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.TrapTest do
 
   @stats %{dex: 10, int: 10, base_level: 10}
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

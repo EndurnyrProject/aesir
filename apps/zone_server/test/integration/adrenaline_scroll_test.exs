@@ -36,7 +36,6 @@ defmodule Aesir.ZoneServer.Integration.AdrenalineScrollTest do
       """)
 
     fixture = %{item | on_use: source}
-    Mimic.copy(Items)
 
     stub(Items, :by_id, fn
       @scroll -> {:ok, fixture}
@@ -48,7 +47,7 @@ defmodule Aesir.ZoneServer.Integration.AdrenalineScrollTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "scroll ingress preserves the weapon gate, visual, direct status strength and refusal behavior" do
     character = character()

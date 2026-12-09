@@ -35,8 +35,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BdEncoreTest do
   @encore_id 305
   @eligible_ids [317, 319, 320, 321, 322]
 
-  Mimic.copy(Song)
-
   setup :verify_on_exit!
   setup :set_mimic_from_context
   setup :setup_ets_tables

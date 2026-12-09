@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Script.WaitingRoomDslTest do
     def on_talk(ctx), do: ctx
   end
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

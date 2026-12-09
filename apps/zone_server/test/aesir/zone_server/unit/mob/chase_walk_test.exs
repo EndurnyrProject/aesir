@@ -20,7 +20,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.ChaseWalkTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do
@@ -57,7 +57,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.ChaseWalkTest do
     assert result.target_ref == {:player, 17}
 
     SpatialIndex.update_unit_position(:player, 18, 103, 100, "prontera")
-    Mimic.copy(LineOfSight)
     stub(LineOfSight, :clear?, fn _, _, _ -> false end)
     state = %{state | mob_data: %{state.mob_data | attack_range: 4}}
     blocked = AIStateMachine.attack_once(state, {:player, 17})

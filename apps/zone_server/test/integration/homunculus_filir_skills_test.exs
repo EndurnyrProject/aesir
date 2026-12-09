@@ -45,9 +45,6 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
   @attack_type_lucky_dodge 10
 
   setup do
-    Mimic.copy(Broadcast)
-    Mimic.copy(HitCalculations)
-    Mimic.copy(Persistence)
     Catalog.reload()
     on_exit(&Catalog.reload/0)
     :ok

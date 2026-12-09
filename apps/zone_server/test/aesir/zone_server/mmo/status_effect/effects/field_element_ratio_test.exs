@@ -31,9 +31,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.FieldElementRatioTest do
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
 
-    Mimic.copy(ElementModifiers)
-    Mimic.copy(UnitRegistry)
-
     # Reports each attribute step's field bonus and the table ratio it composes into.
     stub(ElementModifiers, :adjust_damage, fn damage, adjustment ->
       bonus = adjustment.modifiers |> Keyword.take([:field]) |> Keyword.values() |> Enum.sum()

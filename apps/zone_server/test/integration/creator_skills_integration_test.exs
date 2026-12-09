@@ -27,7 +27,6 @@ defmodule Aesir.ZoneServer.Integration.CreatorSkillsIntegrationTest do
   setup :verify_on_exit!
 
   setup do
-    Mimic.copy(HitCalculations)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
 
     for key <- [:forge_rng, :cultivation_rng] do

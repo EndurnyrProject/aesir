@@ -15,13 +15,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFirepillarTest do
   alias Aesir.ZoneServer.Mmo.Skills.Wizard.WzFirepillar
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(SplashTargets)
-    :ok
-  end
 
   @caster_id 1_000
   @map_name "prontera"
@@ -64,7 +60,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFirepillarTest do
          unit_available?: fn _unit_type, _unit_id, _map_name -> true end}
       )
 
-    allow(Catalog, self(), manager)
     manager
   end
 
@@ -238,8 +233,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFirepillarTest do
     end)
 
     manager = start_manager(2_000)
-    allow(Combat, self(), manager)
-    allow(SplashTargets, self(), manager)
 
     :ok = Manager.register(manager, group(1, nil, unit_range: 1, visibility: :public))
     :ok = SpatialIndex.add_unit(:mob, 2_001, 151, 150, @map_name)

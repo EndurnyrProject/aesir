@@ -117,7 +117,7 @@ defmodule Aesir.ZoneServer.Db.SourceModeRestrictionTest do
 
   @moduletag :tmp_dir
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "returns no sources for renewal-only domains in pre-renewal", %{tmp_dir: root} do

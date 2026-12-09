@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgEnergycoatTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   describe "metadata" do

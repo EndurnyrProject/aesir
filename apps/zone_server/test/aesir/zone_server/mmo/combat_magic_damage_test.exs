@@ -26,15 +26,9 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicDamageTest do
   alias Aesir.ZoneServer.Unit.Stats.BaseStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :disable_delay
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(EquipComa)
-    Mimic.copy(Knockback)
-    :ok
-  end
 
   @caster_id 1000
   @target_id 2001

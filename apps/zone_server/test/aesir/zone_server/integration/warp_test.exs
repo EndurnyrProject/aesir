@@ -31,6 +31,7 @@ defmodule Aesir.ZoneServer.Integration.WarpTest do
   alias Aesir.ZoneServer.Unit.Stats.CurrentState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   defp session_state do

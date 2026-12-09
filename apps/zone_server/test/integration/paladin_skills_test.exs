@@ -154,7 +154,6 @@ defmodule Aesir.ZoneServer.Integration.PaladinSkillsTest do
   end
 
   test "Martyr's Reckoning turns five live swings into max-HP strikes that cost 9% HP each" do
-    Mimic.copy(HitCalculations)
     Mimic.stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :miss end)
     paladin = paladin()
     mob = target_mob(vit: 500)
@@ -348,7 +347,6 @@ defmodule Aesir.ZoneServer.Integration.PaladinSkillsTest do
   end
 
   defp force_hits do
-    Mimic.copy(HitCalculations)
     Mimic.stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
   end
 

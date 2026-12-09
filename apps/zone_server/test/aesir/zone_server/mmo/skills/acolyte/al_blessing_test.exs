@@ -8,11 +8,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessingTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(TargetResolver)
-  end
 
   test "cast/4 applies sc_blessing with val1=level, val2=level at level 1" do
     {:ok, definition} = Catalog.by_id(34)

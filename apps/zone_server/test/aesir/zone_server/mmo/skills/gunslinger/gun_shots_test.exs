@@ -7,7 +7,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GunShotsTest do
   alias Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsTracking
   alias Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsTripleaction
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
+  setup :verify_on_exit!
 
   test "shots deliver the reference damage ratio and signed hit divisions" do
     caster = %{character_id: 1}

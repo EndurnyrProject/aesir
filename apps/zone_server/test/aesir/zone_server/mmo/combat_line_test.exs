@@ -1,6 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.CombatLineTest do
   use ExUnit.Case, async: true
   import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+  setup :set_mimic_from_context
   setup :disable_delay
   import Mimic
 
@@ -199,7 +200,6 @@ defmodule Aesir.ZoneServer.Mmo.CombatLineTest do
 
   test "lists a target whose damage Devotion forwarded, and none that took nothing" do
     caster = build_caster()
-    Mimic.copy(DamageApplication)
 
     stub(SpatialIndex, :units_in_area, fn @map_name, 150, 150, 153, 150 ->
       [{:mob, 3000}, {:mob, 2001}]

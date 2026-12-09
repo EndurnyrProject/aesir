@@ -28,6 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 
@@ -353,9 +354,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
          )}
       )
 
-    allow(Catalog, self(), manager)
-    allow(Broadcast, self(), manager)
-    allow(Coordinator, self(), manager)
     manager
   end
 
@@ -2384,8 +2382,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
           {Manager, name: nil, clock: fn -> now end, schedule_tick: fn _pid, _interval -> :ok end}
         )
 
-      allow(Catalog, self(), manager)
-
       :ok =
         Manager.register(
           manager,
@@ -2564,7 +2560,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
       )
 
     manager = start_manager(10_000)
-    allow(Interpreter, self(), manager)
 
     assert :ok =
              Manager.register(
@@ -2922,7 +2917,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
     end)
 
     manager = start_manager(10_000)
-    allow(Interpreter, self(), manager)
     assert :ok = Manager.register(manager, group(1, handler: LingerField, expires_at: 11_000))
     assert StatusStorage.has_status?(:player, 21, :sc_quagmire)
     assert StatusStorage.has_status?(:mob, 22, :sc_quagmire)
@@ -2947,7 +2941,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
     end)
 
     manager = start_manager(10_000)
-    allow(Interpreter, self(), manager)
     assert :ok = Manager.register(manager, group(1, handler: LingerField))
     assert StatusStorage.has_status?(:player, 21, :sc_quagmire)
 
@@ -2975,7 +2968,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
     end)
 
     manager = start_manager(10_000)
-    allow(Interpreter, self(), manager)
 
     assert :ok = Manager.register(manager, group(1, handler: FieldUnit, skill_id: 285))
     assert StatusStorage.has_status?(:player, 21, :sc_quagmire)
@@ -3010,7 +3002,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
     end)
 
     manager = start_manager(10_000)
-    allow(Interpreter, self(), manager)
     original = group(1, handler: FieldUnit, visibility: :none, cells: [{100, 100}])
     replacement = group(1, handler: FieldUnit, visibility: :none, cells: [{101, 100}])
 
@@ -3117,8 +3108,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
       end)
 
       manager = start_manager(10_000)
-      allow(SpatialIndex, test_pid, manager)
-      allow(Broadcast, test_pid, manager)
 
       :ok =
         Manager.register(
@@ -3197,7 +3186,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
       end)
 
       manager = start_manager(10_000)
-      allow(Interpreter, self(), manager)
 
       :ok = SpatialIndex.add_unit(:player, 42, 100, 100, "prontera")
       :ok = SpatialIndex.add_unit(:player, 43, 101, 100, "prontera")
@@ -3354,8 +3342,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
       stub(Broadcast, :to_player, fn player_id, packet -> send(test_pid, {player_id, packet}) end)
 
       manager = start_manager(10_000)
-      allow(Interpreter, test_pid, manager)
-      allow(SpatialIndex, test_pid, manager)
 
       for {id, x} <- [{42, 100}, {43, 102}] do
         :ok = SpatialIndex.add_unit(:player, id, x, 100, "prontera")
@@ -3685,7 +3671,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
         unit_available?: fn _unit_type, _unit_id, _map_name -> true end
       )
 
-    allow(Catalog, self(), manager)
     on_exit(fn -> if Process.alive?(manager), do: GenServer.stop(manager) end)
     manager
   end

@@ -6,6 +6,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DefinitionTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusEntry
 
+  setup {Mimic, :set_mimic_from_context}
+
   defmodule MinimalStatus do
     use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
       id: :sc_test_minimal,
@@ -82,7 +84,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DefinitionTest do
     end
 
     test "mode-keyed metadata resolves at runtime in either mode" do
-      Mimic.set_mimic_private()
       Mimic.stub(GameMode, :mode, fn -> :pre_renewal end)
       assert ModeStatus.metadata().end_on_start == []
       assert ModeStatus.metadata().no_save == true
@@ -101,7 +102,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DefinitionTest do
           flags: [renewal: [], pre_renewal: [:stop_attacking]]
       end
 
-      Mimic.set_mimic_private()
       Mimic.stub(GameMode, :mode, fn -> :pre_renewal end)
       assert ModeFlagged.metadata().flags == [:stop_attacking]
 

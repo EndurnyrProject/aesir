@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManagerTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
   alias Phoenix.PubSub
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 

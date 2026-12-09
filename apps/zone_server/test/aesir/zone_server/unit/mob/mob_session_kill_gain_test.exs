@@ -21,12 +21,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionKillGainTest do
   alias Phoenix.PubSub
 
   setup :verify_on_exit!
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do
-    Mimic.copy(Aesir.ZoneServer.Unit.Mob.KillExp)
-
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
     stub(Coordinator, :mob_died, fn _map, _id, _killer -> :ok end)
 

@@ -13,7 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsBullseyeTest do
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Unit.SpecialEffect
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "bullseye_ratio_test" do

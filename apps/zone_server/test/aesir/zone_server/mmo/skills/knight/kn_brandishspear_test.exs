@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBrandishspearTest do
   alias Aesir.ZoneServer.Unit.Player.Stats.PlayerProgression
   alias Aesir.ZoneServer.Unit.Stats.BaseStats
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   @target_id 5_000

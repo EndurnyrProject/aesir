@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionHpTest do
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "a heal broadcasts a UnitHp with the mob's current and max HP" do

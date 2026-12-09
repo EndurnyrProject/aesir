@@ -19,14 +19,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfSpiderwebTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
-
-  setup do
-    Mimic.copy(Manager)
-    Mimic.copy(SplashTargets)
-    :ok
-  end
 
   @victim {:mob, 9_701}
   @other {:mob, 9_702}

@@ -39,8 +39,6 @@ defmodule Aesir.ZoneServer.Integration.EquipStatusLifecycleIntegrationTest do
   @swordman_id swordman_id
 
   setup do
-    Mimic.copy(Items)
-
     items = %{
       @armor_provider => status_item(@armor_provider, [:armor]),
       @head_provider => status_item(@head_provider, [:head_top]),
@@ -64,7 +62,7 @@ defmodule Aesir.ZoneServer.Integration.EquipStatusLifecycleIntegrationTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "login reconstructs a worn direct status after player registration" do
     character = insert_character("StatusLogin")

@@ -12,8 +12,6 @@ defmodule Aesir.ZoneServer.Integration.HwProfessorMobCastTest do
   alias Aesir.ZoneServer.Mmo.StatusStorage
 
   test "a mob Ganbantein row clears a trap around its target" do
-    Mimic.copy(HwGanbantein)
-
     stub(HwGanbantein, :cast, fn caster, target, level, definition ->
       Mimic.call_original(HwGanbantein, :cast, [
         caster,

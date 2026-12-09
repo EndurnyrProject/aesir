@@ -46,8 +46,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispellTest do
 
   describe "validate/4" do
     test "a player in an allied guild passes the relation check" do
-      Mimic.copy(Relations)
-
       caster = %PlayerState{character_id: 1000, party_id: 0, guild_id: 5}
       target = %PlayerState{character_id: @target_id, party_id: 0, guild_id: 7}
 
@@ -58,8 +56,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispellTest do
     end
 
     test "a player who is neither a comrade nor an enemy fails" do
-      Mimic.copy(Relations)
-
       caster = %PlayerState{character_id: 1000, party_id: 0, guild_id: 5}
       target = %PlayerState{character_id: @target_id, party_id: 0, guild_id: 7}
 
@@ -77,8 +73,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispellTest do
 
   describe "cast/5" do
     setup do
-      Mimic.copy(Dispel)
-      Mimic.copy(UnitRegistry)
       stub(UnitRegistry, :unit_exists?, fn :mob, _id -> false end)
       :ok
     end

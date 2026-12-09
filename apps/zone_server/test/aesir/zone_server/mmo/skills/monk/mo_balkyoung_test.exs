@@ -18,12 +18,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBalkyoungTest do
   alias Aesir.ZoneServer.Unit.Player.Stats.PlayerProgression
   alias Aesir.ZoneServer.Unit.Stats.BaseStats
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
-
-  setup do
-    Mimic.copy(TargetResolver)
-    :ok
-  end
 
   @primary_target_id 42
   @splash_target_id 43

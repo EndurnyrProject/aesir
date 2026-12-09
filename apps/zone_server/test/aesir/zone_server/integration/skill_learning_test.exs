@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Integration.SkillLearningTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.StatusSync
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   {:ok, swordman_id} = AvailableJobs.job_name_to_id(:swordman)

@@ -20,7 +20,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandlerGuildStorageTest do
   @char_id 77
 
   setup :verify_on_exit!
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     ClusterTestHelper.clear_all()

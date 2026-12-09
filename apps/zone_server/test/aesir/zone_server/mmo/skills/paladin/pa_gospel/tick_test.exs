@@ -24,11 +24,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.TickTest do
   @map "prontera"
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
-    Mimic.copy(Effects)
     test_pid = self()
 
     stub(Combat, :resolve_combatant, fn :player, @caster_id ->

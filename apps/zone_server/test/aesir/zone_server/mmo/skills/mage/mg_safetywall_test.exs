@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSafetywallTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 
@@ -231,9 +232,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSafetywallTest do
         end)
 
       Enum.each(tasks, fn task ->
-        allow(Unit, self(), task.pid)
-        allow(UnitRegistry, self(), task.pid)
-        allow(Broadcast, self(), task.pid)
         send(task.pid, :cast)
       end)
 

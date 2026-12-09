@@ -21,7 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.WinkCharmTest do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   test "charmed_against?/3 reads the mob's status, not the candidate's" do
     StatusStorage.apply_status(:mob, 100, :sc_winkcharm, caster_id: 200)

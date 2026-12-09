@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlCureTest do
   alias Aesir.ZoneServer.Mmo.Skills.Acolyte.AlCure
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "cast/4 removes rAthena's four curable statuses from a targeted ally" do

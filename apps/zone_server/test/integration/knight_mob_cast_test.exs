@@ -40,7 +40,6 @@ defmodule Aesir.ZoneServer.Integration.KnightMobCastTest do
   @map "prontera"
 
   setup do
-    Mimic.copy(HitCalculations)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
     :ok
   end

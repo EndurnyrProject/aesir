@@ -31,12 +31,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
   setup :set_mimic_from_context
   setup :setup_ets_tables
 
-  setup do
-    Mimic.copy(Persistence)
-
-    :ok
-  end
-
   # Seeds an inventory row directly through Persistence (the pure domain core no
   # longer touches the DB). Returns the inserted item.
   # Seeded rows default to identified, matching every production acquisition
@@ -451,7 +445,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
     test "equip request equips the item and acks success with a pure ack", %{
       equip_char: character
     } do
-      Mimic.copy(Broadcast)
       stub(Broadcast, :to_visible_players, fn _gs, _packet, _opts -> :ok end)
       # 1101 = Sword (right_hand, atk 25, no explicit view -> class view 2).
       seed_item(character.id, 1101, 1)
@@ -487,7 +480,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
     test "equipping a two-hander emits a takeoff ack for the worn shield", %{
       equip_char: character
     } do
-      Mimic.copy(Broadcast)
       stub(Broadcast, :to_visible_players, fn _gs, _packet, _opts -> :ok end)
 
       # Guard (2101) worn in left hand; Katana (1116) two-handed weapon.
@@ -518,7 +510,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
     end
 
     test "unequip request clears the item and acks success", %{equip_char: character} do
-      Mimic.copy(Broadcast)
       stub(Broadcast, :to_visible_players, fn _gs, _packet, _opts -> :ok end)
 
       _sword = seed_equipped(character.id, 1101, 2)
@@ -584,7 +575,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
     test "equipping a headgear emits a matching SpriteChange to self and nearby", %{
       equip_char: character
     } do
-      Mimic.copy(Broadcast)
       # 2208 = Ribbon (head_top, view 17). LookType.head_top() == 4.
       seed_item(character.id, 2208, 1)
       {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
@@ -618,7 +608,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
     test "equipping a shield emits exactly one weapon-typed SpriteChange", %{
       equip_char: character
     } do
-      Mimic.copy(Broadcast)
       # 2101 = Guard (left_hand shield, view 1). Weapon+shield collapse into the
       # single weapon look (type 2): val = weapon_view (0), val2 = shield_view (1).
       seed_item(character.id, 2101, 1)
@@ -645,7 +634,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
     end
 
     test "equipping ammo acks success with no SpriteChange", %{equip_char: character} do
-      Mimic.copy(Broadcast)
       stub(Broadcast, :to_visible_players, fn _gs, _packet, _opts -> :ok end)
       # Arrow 1750 is available in both modes and requires an Archer-family job.
       character = %{character | class: 3}

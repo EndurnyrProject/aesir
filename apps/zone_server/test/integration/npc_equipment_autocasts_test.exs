@@ -27,9 +27,6 @@ defmodule Aesir.ZoneServer.Integration.NpcEquipmentAutocastsTest do
   @skill_item 991_203
 
   setup do
-    Mimic.copy(ItemManagement)
-    Mimic.copy(HitCalculations)
-    Mimic.copy(Resistance)
     stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
     stub(Resistance, :roll_rate, fn _ -> true end)
 
@@ -67,7 +64,7 @@ defmodule Aesir.ZoneServer.Integration.NpcEquipmentAutocastsTest do
     :ok
   end
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
 
   test "a normal attack triggers Critical Wounds in the wearer's real session" do
     attacker = player("WoundAtk", @attack_item, {150, 150})

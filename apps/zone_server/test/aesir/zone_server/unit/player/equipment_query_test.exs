@@ -17,7 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Player.EquipmentQueryTest do
   @garment 9_910_003
   @card 9_910_004
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

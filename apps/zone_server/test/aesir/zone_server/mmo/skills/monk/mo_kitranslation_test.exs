@@ -16,12 +16,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoKitranslationTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
-  alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Player.StatusSync
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 
@@ -63,12 +63,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoKitranslationTest do
   end
 
   test "the session commits Ki costs before sending its single delivery" do
-    Mimic.copy(Broadcast)
-    Mimic.copy(CharacterPersistence)
-    Mimic.copy(Manager)
-    Mimic.copy(PlayerStats)
-    Mimic.copy(StatusSync)
-    Mimic.copy(UnitRegistry)
     stub_commit()
 
     source = player_state(1, party_id: 10) |> with_sphere()

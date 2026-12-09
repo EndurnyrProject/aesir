@@ -22,7 +22,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomVisibilityTest do
     def on_talk(ctx), do: ctx
   end
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

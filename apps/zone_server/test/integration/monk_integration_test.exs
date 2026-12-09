@@ -77,8 +77,6 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
   # pin both rolls to success to keep the damage assertions deterministic. Miss,
   # perfect-dodge, and resistance are covered by their own unit tests.
   setup do
-    Mimic.copy(HitCalculations)
-    Mimic.copy(Resistance)
     stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
     stub(Resistance, :roll_success, fn _rate -> true end)
     stub(Resistance, :roll_rate, fn _rate -> true end)
@@ -202,7 +200,6 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
 
   describe "Trifecta combo chain" do
     test "Trifecta replaces the swing, opens Quadruple, and flows into Thrust on the retained target" do
-      Mimic.copy(Formulas)
       stub(Formulas, :trifecta_activation_rate, fn _level -> 100 end)
 
       monk = monk_fixture(2_001, spheres: 5, sp: 300)
@@ -444,7 +441,6 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
     end
 
     test "an unwalkable relocation still lands the strike but stages no move" do
-      Mimic.copy(Cell)
       stub(Cell, :traversable?, fn @map, _x, _y -> false end)
 
       monk = monk_fixture(6_005, spheres: 5, sp: 250, fury: true, position: {150, 150})
@@ -461,7 +457,6 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
 
   describe "Ki Explosion" do
     test "spends HP and SP, strikes the target, and pushes and stuns the enemy beside it" do
-      Mimic.copy(Formulas)
       stub(Formulas, :ki_explosion_stun_rate, fn -> 100 end)
 
       monk = monk_fixture(6_006, sp: 200, hp: 9_000, position: {150, 150})

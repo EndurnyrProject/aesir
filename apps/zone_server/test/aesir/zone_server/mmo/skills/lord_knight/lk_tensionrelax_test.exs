@@ -20,10 +20,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkTensionrelaxTest do
 
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
-    Mimic.copy(Persistence)
-    Mimic.copy(CharacterPersistence)
-    Mimic.copy(StatusPersistence)
-    Mimic.copy(QuestPersistence)
     stub(Persistence, :load_inventory, fn _ -> [] end)
     stub(CharacterPersistence, :update_stats, fn _id, _changes, _opts -> {:ok, %Character{}} end)
 

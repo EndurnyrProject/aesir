@@ -99,8 +99,6 @@ defmodule Aesir.ZoneServer.Integration.HighWizardSkillsTest do
   end
 
   test "Ganbantein clears a trap under its area" do
-    Mimic.copy(HwGanbantein)
-
     stub(HwGanbantein, :cast, fn caster, target, level, definition ->
       Mimic.call_original(HwGanbantein, :cast, [
         caster,

@@ -21,12 +21,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcDancinglessonTest do
   @musical_id 93_231
   @right_hand 2
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
   setup :verify_on_exit!
 
   setup do
-    Mimic.copy(JobManagement)
-
     whip = weapon(@whip_id, :whip)
     musical = weapon(@musical_id, :musical)
 

@@ -1,6 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnovaTest do
   use ExUnit.Case, async: true
   import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+  setup :set_mimic_from_context
   setup :disable_delay
   import Mimic
 
@@ -288,7 +289,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnovaTest do
 
       on_exit(fn -> Enum.each(pids, fn {_id, pid} -> Process.exit(pid, :kill) end) end)
 
-      Mimic.copy(Cell)
       stub(Cell, :blocks_projectiles?, fn "prontera", x, y -> {x, y} == {151, 150} end)
 
       stub(SpatialIndex, :get_all_units_in_range, fn "prontera", 150, 150, 3 ->

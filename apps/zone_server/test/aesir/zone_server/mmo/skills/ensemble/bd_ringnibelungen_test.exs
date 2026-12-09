@@ -19,8 +19,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdRingnibelungenTest do
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  Mimic.copy(PartyManager)
-
   @player_id 81_310
   @ensemble_statuses [
     :sc_richmankim,

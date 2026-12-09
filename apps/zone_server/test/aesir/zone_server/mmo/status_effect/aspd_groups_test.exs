@@ -28,7 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.AspdGroupsTest do
   alias Aesir.ZoneServer.Unit.Stats.BaseStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     stub(JobManagement, :get_base_aspd, fn :swordman, :fist -> {:ok, 100} end)

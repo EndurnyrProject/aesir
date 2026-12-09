@@ -13,13 +13,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilionTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
-
-  setup do
-    Mimic.copy(SplashTargets)
-    :ok
-  end
 
   @caster_id 1000
   @map_name "prontera"
@@ -59,10 +55,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilionTest do
          )}
       )
 
-    allow(Catalog, self(), manager)
-    allow(Combat, self(), manager)
-    allow(SplashTargets, self(), manager)
-    allow(StatusInterpreter, self(), manager)
     manager
   end
 

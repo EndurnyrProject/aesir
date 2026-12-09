@@ -36,10 +36,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandlerTest do
   setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(Interpreter)
-    Mimic.copy(Ammo)
-    Mimic.copy(SkillUnitManager)
-    Mimic.copy(UnitRegistry)
     stub(Interpreter, :can_attack?, fn _type, _id -> true end)
     :ok
   end
@@ -1086,7 +1082,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandlerTest do
       end)
 
       reject(&Combat.execute_attack/4)
-      Mimic.copy(Aesir.ZoneServer.Map.Cell)
       stub(Aesir.ZoneServer.Map.Cell, :traversable?, fn "prontera", _x, _y -> true end)
       stub(MapCache, :get, fn "prontera" -> {:ok, :map_data} end)
       stub(Pathfinding, :rewalk_path, fn _map, _from, _to -> {:ok, [{29, 29}]} end)
@@ -1210,7 +1205,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandlerTest do
     end
 
     defp stub_open_terrain do
-      Mimic.copy(Cell)
       stub(MapCache, :get, fn "prontera" -> {:ok, :map_data} end)
       stub(Cell, :traversable?, fn "prontera", _x, _y -> true end)
       stub(Pathfinding, :rewalk_path, fn _map, _from, to -> {:ok, [to]} end)

@@ -11,6 +11,8 @@ defmodule Aesir.ZoneServer.Script.RathenaTest do
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Script.Rathena
 
+  setup :set_mimic_from_context
+
   describe "date_constant/1" do
     test "resolves date selectors, months, and weekdays" do
       assert Enum.map(1..9, &{:ok, &1}) ==

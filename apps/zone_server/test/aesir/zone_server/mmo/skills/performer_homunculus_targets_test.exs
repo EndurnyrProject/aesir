@@ -14,12 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.PerformerHomunculusTargetsTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
   setup :setup_ets_tables
-  setup :set_mimic_private
-
-  setup do
-    Mimic.copy(OnHitEffects)
-    :ok
-  end
+  setup :set_mimic_from_context
 
   for {skill, status} <- [{BaFrostjoker, :sc_freeze}, {DcScream, :sc_stun}] do
     test "#{skill} includes enemy homunculi in its delayed area" do

@@ -25,7 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AcidTerrorAdditionalEffectGateTe
     MobState.new(2301, TestMob.definition(), spawn, "prontera", 0, 0)
   end
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     {:ok, definition} = Catalog.by_id(230)

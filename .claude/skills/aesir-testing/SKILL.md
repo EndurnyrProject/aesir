@@ -118,8 +118,6 @@ safely; an async module never may.
 
 ### Mimic
 
-- Many legacy files still `Mimic.copy` at runtime; move the line to `test_helper.exs` when you
-  touch one.
 - Keep `defdelegate` seams when splitting modules so existing stubs keep working.
 
 ## Integration tests

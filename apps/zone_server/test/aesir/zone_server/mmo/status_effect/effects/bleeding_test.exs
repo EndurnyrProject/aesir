@@ -6,7 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BleedingTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
   alias Aesir.ZoneServer.Mmo.StatusEntry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   @instance %StatusEntry{type: :sc_bleeding, val1: 10, state: %{}}
 

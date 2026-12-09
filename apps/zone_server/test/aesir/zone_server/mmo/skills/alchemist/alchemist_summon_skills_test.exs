@@ -22,6 +22,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AlchemistSummonSkillsTest do
   @plant_bottle 7_137
   @sphere_bottle 7_138
 
+  setup :set_mimic_from_context
+
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
     :ets.insert(EtsTable.table_for(:map_cache), {"prontera", MapData.new("prontera", 30, 30)})

@@ -10,7 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.NoCastTest do
   @warp 27
   @fire_bolt 19
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do

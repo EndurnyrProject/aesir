@@ -34,7 +34,7 @@ defmodule Aesir.ZoneServer.Unit.Pet.HatchHandlerTest do
   @potion 501
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     :ets.insert(EtsTable.table_for(:map_cache), {@map, MapData.new(@map, 60, 60)})
@@ -203,8 +203,6 @@ defmodule Aesir.ZoneServer.Unit.Pet.HatchHandlerTest do
 
   describe "the parked egg list" do
     test "a skill request closes it", ctx do
-      Mimic.copy(SkillRequest)
-
       stub(SkillRequest, :targeted, fn _state, _skill_id, _level, _target, _now ->
         {:use,
          %{

@@ -192,7 +192,7 @@ defmodule Aesir.ZoneServer.Integration.LordKnightSkillsTest do
   describe "Joint Beat" do
     # The break's own chance is a real roll (at most 55%), so it is pinned at the
     # RNG boundary inside the owning sessions.
-    setup {Aesir.MimicMode, :global}
+    setup :set_mimic_from_context
 
     test "Joint Beat amplifies the next live spear strike after a forced neck break" do
       force_hits()
@@ -338,7 +338,6 @@ defmodule Aesir.ZoneServer.Integration.LordKnightSkillsTest do
   end
 
   defp force_hits do
-    Mimic.copy(HitCalculations)
     Mimic.stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
   end
 

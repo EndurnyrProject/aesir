@@ -12,10 +12,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GrounddriftPreReFlatTest do
 
   @moduletag game_mode: :pre_renewal
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
-    Mimic.copy(SkillAttack)
     stub(ModifierCalculator, :get_all_modifiers, fn _, _ -> %{} end)
     stub(ModifierCalculator, :get_battle_modifiers, fn _, _ -> %{} end)
     :ok

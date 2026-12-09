@@ -34,7 +34,7 @@ defmodule Aesir.ZoneServer.Unit.Pet.LifecycleHandlerTest do
   @other_map "pet_life_dest"
 
   setup :setup_ets_tables
-  setup :set_mimic_private
+  setup :set_mimic_from_context
 
   setup do
     for map <- [@map, @other_map] do

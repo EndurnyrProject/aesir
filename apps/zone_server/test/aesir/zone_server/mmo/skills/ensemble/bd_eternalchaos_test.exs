@@ -23,8 +23,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdEternalchaosTest do
   @player_id 7_001
   @mob_id 7_002
 
-  Mimic.copy(Perform)
-
   setup :set_mimic_from_context
   setup :verify_on_exit!
 

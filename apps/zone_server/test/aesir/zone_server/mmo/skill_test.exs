@@ -8,6 +8,8 @@ defmodule Aesir.ZoneServer.Mmo.SkillTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
+
   defmodule ActiveSkill do
     use Aesir.ZoneServer.Mmo.Skill,
       id: 90_010,

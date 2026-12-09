@@ -24,14 +24,13 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionLingerTest do
   @account_id 100
   @char_id 1
 
-  setup {Aesir.MimicMode, :global}
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do
     ClusterTestHelper.clear_all()
     test = self()
 
-    Enum.each([Persistence, StatusPersistence, QuestPersistence], &Mimic.copy/1)
     stub(Auth, :get_account!, fn _ -> %Account{group_id: 0} end)
     stub(Persistence, :load_inventory, fn _char_id -> [] end)
     stub(StatusPersistence, :restore_on_spawn, fn state -> state end)
