@@ -1,7 +1,6 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.Tick do
   @moduledoc """
-  One Battle Chant strike on one unit standing on the field (rAthena
-  `skill_unit_onplace_timer`'s UNT_GOSPEL case).
+  One periodic Battle Chant strike on one unit standing on an `UNT_GOSPEL` field.
 
   The unit rolls `50 + 5 * level` percent; on success a member of the caster's
   party (the caster's own homunculus included, a party member's homunculus
@@ -49,9 +48,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.Tick do
     end
   end
 
-  # rAthena `battle_check_target(caster, target, BCT_PARTY)`: a target whose
-  # master is the caster is always party; otherwise the target's (or its
-  # owner's) party must be the caster's, unless the map is PvP without parties.
+  # For party targeting, a target whose master is the caster always counts;
+  # otherwise the target's (or its owner's) party must be the caster's, unless
+  # the map is PvP without parties.
   defp party_member?(%{character_id: caster_id} = caster_state, target, state) do
     cond do
       owner(target, state) == caster_id -> true

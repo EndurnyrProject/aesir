@@ -167,8 +167,8 @@ defmodule Aesir.ZoneServer.Unit.SpatialIndex do
   lists them: every unit other than a monster first, then the monsters, each
   group with the unit that entered the cell's 8x8 block most recently first.
 
-  Pets are excluded: rAthena's cell iterations for combat, skills and
-  statuses filter by `BL_CHAR`, which has no `BL_PET`. Reach pets through the
+  Pets are excluded: the reference's cell scans for combat, skills and statuses
+  target character units, a group that does not include pets. Reach pets through the
   typed queries (`get_pets_in_range/4`, `get_units_in_area(:pet, ...)`).
   """
   @spec units_in_cell(String.t(), integer(), integer()) :: [{atom(), integer()}]
@@ -186,8 +186,8 @@ defmodule Aesir.ZoneServer.Unit.SpatialIndex do
   blocks row by row (y, then x) and lists each block's units with the one that
   entered it most recently first.
 
-  Pets are excluded: rAthena's area iterations for combat, skills and
-  statuses filter by `BL_CHAR`, which has no `BL_PET`. Reach pets through the
+  Pets are excluded: the reference's area scans for combat, skills and statuses
+  target character units, a group that does not include pets. Reach pets through the
   typed queries (`get_pets_in_range/4`, `get_units_in_area(:pet, ...)`).
   """
   @spec units_in_area(String.t(), integer(), integer(), integer(), integer()) ::

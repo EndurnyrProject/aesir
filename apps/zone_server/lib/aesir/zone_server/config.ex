@@ -79,7 +79,7 @@ defmodule Aesir.ZoneServer.Config do
   @default_woe_schedule [{2, {21, 0}, {23, 0}}, {4, {21, 0}, {23, 0}}, {6, {16, 0}, {18, 0}}]
 
   @doc """
-  Player view range (rAthena `AREA_SIZE`): the cell radius a client is told about.
+  Player view range: the cell radius a client is told about.
 
   Used for entity visibility, combat/skill/effect broadcasts, and the radius
   within which a client may acquire an attack or skill target.

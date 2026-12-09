@@ -100,8 +100,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   `{:pet_autobonus, spec, rate, duration}` (source `pet_autobonus(ctx, spec,
   rate, duration)`, rAthena `petautobonus`/`petautobonus2`/`petautobonus3`)
   registers a pet autobonus into `Result.pet_autobonuses`, never into
-  `autobonuses`. Evaluation follows `buildin_petautobonus` and
-  `pet_addautobonus`: no `:pet` input registers nothing; the rate is read as an
+  `autobonuses`. Without a `:pet` input, nothing is registered. The rate is read as an
   `int16` and the duration as a `uint32`; a zero rate or duration registers
   nothing; the rate is then capped to -10000..10000.
 

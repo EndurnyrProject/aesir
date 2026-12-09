@@ -110,7 +110,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
 
   - `petautobonus`/`petautobonus2`/`petautobonus3` — `{:pet_autobonus, spec,
     rate, duration}` with the argument shapes of `autobonus*`. The battle flag
-    gets `pet_addautobonus`'s normalisation (`BattleFlags.fill_battle/1`); an
+    is normalised for pet auto-bonuses with `BattleFlags.fill_battle/1`; an
     omitted or empty secondary script is `other: nil`; an empty bonus script
     registers nothing. Rate and duration stay expressions, so the zero
     rejection and the rate cap happen at evaluation.
@@ -492,7 +492,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
     end
   end
 
-  # `buildin_petautobonus` refuses an empty bonus script, so it registers nothing.
+  # The `petautobonus` command refuses an empty bonus script, so it registers nothing.
   defp compile_pet_autobonus(_name, [{:str, ""} | _rest], _env), do: {:ok, []}
 
   defp compile_pet_autobonus(name, [bonus, rate, duration | rest], env)

@@ -53,8 +53,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.HomunculusLifecycleSkillsTest do
     assert resurrection.cooldown == []
   end
 
-  # skill.cpp:8701-8705: a homunculus out and not vaporized fails Call at cast
-  # begin with the bare clif_skill_fail.
+  # A homunculus that is out and not vaporized fails Call at cast begin with
+  # a generic skill failure reply.
   describe "Call Homunculus cast begin" do
     test "refuses an active or dead homunculus and passes a resting or absent one" do
       assert {:error, :invalid_lifecycle} = begin_call(summary(:active, 100, 100))
@@ -64,7 +64,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.HomunculusLifecycleSkillsTest do
     end
   end
 
-  # skill.cpp:9883-9906 (skill_get_requirement), checked at the cast end.
+  # Required items are checked at cast end.
   describe "Call Homunculus cast-end items" do
     @tag game_mode: :renewal
     test "renewal needs an Embryo for a first call and a Seed of Life for a recall" do
@@ -82,8 +82,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.HomunculusLifecycleSkillsTest do
     end
   end
 
-  # skill.cpp:8707-8711: no active homunculus or HP below 80 percent fails Rest
-  # at cast begin with the bare clif_skill_fail.
+  # No active homunculus or HP below 80 percent fails Rest at cast begin with
+  # a generic skill failure reply.
   describe "Rest cast begin" do
     test "needs an active homunculus at 80 percent of its HP" do
       assert {:error, :no_companion} = begin_rest(nil)

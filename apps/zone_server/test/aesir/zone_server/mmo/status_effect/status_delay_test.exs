@@ -1,6 +1,6 @@
 defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDelayTest do
   @moduledoc """
-  A delayed status start (`start_delay`, status_change_start's delay): the
+  A delayed status start (`start_delay`): the
   defense runs at once, the status starts at the end of the delay if its target
   still lives, and renewal shortens the duration by the delay.
   """

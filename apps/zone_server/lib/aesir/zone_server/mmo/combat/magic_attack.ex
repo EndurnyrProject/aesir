@@ -46,7 +46,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  # A missed or reflected spell's report: the reference skill_attack returns 0.
+  # The reference's spell attack returns 0 for a miss or reflection.
   @no_hit %{hit?: false, damage: 0}
 
   @bolts %{
@@ -845,8 +845,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     end
   end
 
-  # The reference's `skill_combo` runs only when the caster is the damage's own
-  # source, so a field unit's hits never end the caster's combo window.
+  # In the reference, combo handling runs only when the caster is the source
+  # of the damage, so a field unit's hits never end the caster's combo window.
   # The display of `skill_id`'s hit on `target` (see `SkillHitDisplay`), from
   # the `:delivery` and the fixed display in `opts`.
   defp hit_display(skill_id, target, divisions, opts) do

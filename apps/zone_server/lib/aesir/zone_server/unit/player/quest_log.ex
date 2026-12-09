@@ -45,7 +45,7 @@ defmodule Aesir.ZoneServer.Unit.Player.QuestLog do
 
   No processes, no side effects: every function takes a log and returns a new
   one (plus, where relevant, the affected entry or the objectives that changed).
-  This is where quest fidelity lives; it mirrors `src/map/quest.cpp`.
+  This is where quest fidelity lives.
 
   ## State
 
@@ -53,7 +53,7 @@ defmodule Aesir.ZoneServer.Unit.Player.QuestLog do
   `counts` (positionally aligned with the definition's `targets`), a `deadline`
   in Unix seconds (`0` for an unlimited quest) and the `giver`.
 
-  ## `check/4` return matrix (verified against `quest_check`, quest.cpp:899)
+  ## `check/4` return matrix
 
   A deadline is expired when it is below `now`; deadline `0` therefore always
   reads as expired, an rAthena quirk kept for parity.
@@ -67,13 +67,12 @@ defmodule Aesir.ZoneServer.Unit.Player.QuestLog do
 
   Notes:
 
-  - `:havequest` on an `:inactive` quest returns `1`, not `0`: `quest_check`
-    reports inactive quests as active (`quest.cpp:908`). This contradicts
-    `doc/script_commands.txt` (which documents `0` for inactive) - the C source
-    is authoritative, so we follow it.
+  - `:havequest` on an `:inactive` quest returns `1`, not `0`: the reference's
+    check reports inactive quests as active. This contradicts `doc/script_commands.txt`
+    (which documents `0` for inactive); the C source is authoritative, so we follow it.
   - `:hunting` is "all objectives met" (code `2`) versus not (code `0`). A quest
     with no targets is vacuously met and returns `2`, matching rAthena's empty
-    `objectives` scan (`quest.cpp:918`).
+    `objectives` scan.
   - `is_begin/2` collapses the same states to `0` (never) / `1` (has, either
     inactive or active) / `2` (complete).
 
@@ -155,10 +154,10 @@ defmodule Aesir.ZoneServer.Unit.Player.QuestLog do
   }
 
   @doc """
-  Adds a quest as `:active` with zeroed counters (`quest_add`, quest.cpp:590).
+  Adds a quest as `:active` with zeroed counters.
 
-  Rejects an unknown quest id and a quest already in the log, matching the
-  `quest_search`-then-`HAVEQUEST` guards; the definition is resolved first.
+  As in the reference, first resolve the quest definition and reject an unknown
+  quest id, then check the log and reject a quest it already holds.
   """
   @spec add(t(), quest_id(), non_neg_integer(), Giver.t() | nil) ::
           {:ok, t(), Entry.t()} | {:error, :already_started | :unknown_quest}
@@ -186,7 +185,7 @@ defmodule Aesir.ZoneServer.Unit.Player.QuestLog do
 
   @doc """
   Removes a quest from the log regardless of state, including `:complete`
-  entries (`quest_delete`, quest.cpp:685). The remaining quests keep their
+  entries. The remaining quests keep their
   order.
   """
   @spec delete(t(), quest_id()) :: {:ok, t()} | {:error, :not_started}
@@ -199,8 +198,7 @@ defmodule Aesir.ZoneServer.Unit.Player.QuestLog do
   end
 
   @doc """
-  Atomically replaces an active/inactive quest with a fresh one
-  (`quest_change`, quest.cpp:636).
+  Atomically replaces an active/inactive quest with a fresh one.
 
   The log is left untouched on any error. Guard order follows rAthena: the new
   definition must exist, the new quest must not already be held, the old quest
@@ -241,8 +239,7 @@ defmodule Aesir.ZoneServer.Unit.Player.QuestLog do
   end
 
   @doc """
-  Forces a quest to `:complete`, preserving its counters
-  (`quest_update_status` to `Q_COMPLETE`, quest.cpp:849).
+  Forces a quest to `:complete`, preserving its counters.
 
   Only active/inactive quests can be updated; an absent quest and an
   already-complete quest both return `{:error, :not_started}` (rAthena scans
@@ -264,9 +261,8 @@ defmodule Aesir.ZoneServer.Unit.Player.QuestLog do
   end
 
   @doc """
-  Flips an active/inactive quest to the given state (`quest_update_status` to
-  `Q_ACTIVE`/`Q_INACTIVE`, quest.cpp:822). Setting the state it already has
-  succeeds. Complete and absent quests return `{:error, :not_found}`.
+  Flips an active/inactive quest to the given state. Setting the state it
+  already has succeeds. Complete and absent quests return `{:error, :not_found}`.
   """
   @spec set_active(t(), quest_id(), boolean()) :: {:ok, t(), Entry.t()} | {:error, :not_found}
   def set_active(log, quest_id, active?) do
@@ -306,7 +302,7 @@ defmodule Aesir.ZoneServer.Unit.Player.QuestLog do
   end
 
   @doc """
-  Queries quest state (`quest_check`, quest.cpp:899) at `now_unix`. See the
+  Queries quest state at `now_unix`. See the
   module return matrix.
   """
   @spec check(t(), quest_id(), :havequest | :playtime | :hunting, integer()) :: -1 | 0 | 1 | 2
@@ -332,8 +328,8 @@ defmodule Aesir.ZoneServer.Unit.Player.QuestLog do
   end
 
   @doc """
-  Credits a monster kill against every not-complete quest, in walk order
-  (`quest_update_objective`, quest.cpp:757). See `tick_quest/3`.
+  Credits a monster kill against every not-complete quest, in walk order.
+  See `tick_quest/3`.
 
   Returns the new log and the objectives that moved, in walk order then
   objective order.

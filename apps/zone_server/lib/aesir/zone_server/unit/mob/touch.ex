@@ -1,7 +1,6 @@
 defmodule Aesir.ZoneServer.Unit.Mob.Touch do
   @moduledoc """
-  NPC trigger areas for a monster: `OnTouchNPC` (rAthena `npc_touch_areanpc2`,
-  run when a walk step lands).
+  Checks NPC trigger areas for `OnTouchNPC` when a monster's walk step lands.
 
   A cell outside every NPC trigger area and warp area of the map (the
   reference's `CELL_CHKNPC`, which ignores whether the NPC is enabled or

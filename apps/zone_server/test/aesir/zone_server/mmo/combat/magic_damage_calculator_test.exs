@@ -257,7 +257,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicDamageCalculatorTest do
 
       target = defender(0, 0) |> Map.put(:size, :large) |> Map.put(:race, :formless)
 
-      # APPLY_CARDFIX_RE removes trunc(101 * 5 / 100) = 5, yielding 96.
+      # The renewal card modifier removes trunc(101 * 5 / 100) = 5, yielding 96.
       # Multiplying by 95% and flooring would incorrectly yield 95.
       assert {:ok, %{damage: 96, is_critical: false}} =
                MagicDamageCalculator.calculate_magic_damage(attacker(101), target)

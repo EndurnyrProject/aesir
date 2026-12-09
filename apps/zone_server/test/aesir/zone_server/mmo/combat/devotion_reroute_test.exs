@@ -157,8 +157,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DevotionRerouteTest do
       refute_receive {:devotee, _, _}
     end
 
-    # battle_delay_damage (battle.cpp:445-450) turns the devotee's ATK_DEF into
-    # ATK_BLOCK, so skill_additional_effect returns (skill.cpp:1333) and the
+    # The delayed damage step turns the devotee's ATK_DEF into ATK_BLOCK, so the
+    # additional-effect stage returns early and the
     # normal attack's Enchant Poison never rolls on the devotee.
     test "a forwarded normal swing is a block, so its connected stage never runs on the devotee" do
       devotee = spawn_session(:devotee)

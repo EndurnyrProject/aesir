@@ -15,7 +15,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.QuestHandler do
   alias Aesir.ZoneServer.Unit.Player.StateCommit
 
   @doc """
-  Shelves or resumes a quest (`CZ_ACTIVE_QUEST`, `quest_update_status`).
+  Shelves or resumes a quest in response to the client's quest activation request.
 
   An active or inactive quest is set to the requested state, persisted and
   acked with a `QuestStateChanged`, even when the state is unchanged. A complete

@@ -3,7 +3,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Overlap do
   Whether a performance cell is dissonant: another live song (or dance) field
   covers the same cell as this song (or dance). Ensembles and unrelated ground
   units never create dissonance. Checked live, so the overlap holds exactly as
-  long as both fields cover the cell (rAthena `skill_dance_overlap`).
+  long as both fields cover the cell.
   """
 
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group

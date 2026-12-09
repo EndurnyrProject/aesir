@@ -920,7 +920,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PassivesTest do
 
     test "the context carries the effective map, so a passive term reads a granted skill" do
       # RG_SNATCHER at level 1, with TF_STEAL only granted at level 7: its
-      # chance is 15 + 55 + 70, the reference's pc_checkskill reading.
+      # chance is 15 + 55 + 70, the reference reads the granted level.
       player = build_player(%{210 => 1}, :one_handed_sword, %{50 => 7})
 
       assert Passives.steal_proc(player) == 140

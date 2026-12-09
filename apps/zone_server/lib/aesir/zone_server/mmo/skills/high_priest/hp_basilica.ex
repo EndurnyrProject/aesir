@@ -269,9 +269,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpBasilica do
   end
 
   defp raise_sanctuary(%PlayerState{x: x, y: y} = caster, level, definition) do
-    # The reference refuses a Land Protector centre inside the implementation
-    # and sets `SKILL_NOCONSUME_REQ`: the failure is reported and the items are
-    # spared.
+    # The reference refuses a Land Protector centre inside the implementation:
+    # it reports the failure and skips consuming the required items.
     if Storage.land_protected?(caster.map_name, x, y) do
       {:failed, caster, :land_protector, :spare_items}
     else

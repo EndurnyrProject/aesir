@@ -57,9 +57,9 @@ defmodule Aesir.ZoneServer.Geometry do
   def facing_delta(dir), do: Map.fetch!(@facing_delta, dir)
 
   @doc """
-  The 8-way unit step toward `{dx, dy}` by rAthena's `map_calc_dir_xy` sectors:
+  The 8-way unit step toward `{dx, dy}` uses rAthena's directional sectors:
   a cardinal direction covers every offset within a 1:3 slope of its axis, a
-  diagonal the rest. A zero offset is east (`knockback_left`'s default).
+  diagonal the rest. A zero offset is east, the default for leftward knockback.
 
   `y` grows northward.
   """

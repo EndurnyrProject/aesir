@@ -97,7 +97,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
   end
 
   # A delayed-consume (or no-consume) item cannot be used while sitting, nor
-  # while a skill casts (`pc.cpp:6493-6503`). The reference also refuses one
+  # while a skill casts. The reference also refuses one
   # while `SC_ALL_RIDING` holds the player, which Aesir does not model: its
   # `:riding` option is the Peco mount, which the reference allows.
   defp delayed_item_use_allowed?(definition, game_state) do

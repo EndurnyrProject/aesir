@@ -307,7 +307,7 @@ defmodule Aesir.ZoneServer.Npc.OnTouchTest do
   end
 
   describe "hidden and cloaked NPCs" do
-    test "a hidden NPC's area still fires, as npc_touch_areanpc ignores the hide" do
+    test "a hidden NPC's area still fires because the trigger ignores hiding" do
       gid = gid_for(TouchNpc)
       NpcSession.set_hidden(gid, true)
 

@@ -23,9 +23,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
 
   A script attaching to the player over an open dialog (an attached `OnTimer`
   label) takes the lock and keeps the open dialog beneath it
-  (`SessionState.take_over_npc_dialog/2`, rAthena `script_attach_state`). The
-  dialog beneath comes back when the taker ends or detaches the player, and
-  is lost when the taker pauses for the player (`script_paused/2`).
+  (`SessionState.take_over_npc_dialog/2`). The dialog beneath comes back when the
+  taker ends or detaches the player, and is lost when the taker pauses for the
+  player (`script_paused/2`).
   """
 
   alias Aesir.Commons.GameMode
@@ -140,8 +140,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
   Ends the running dialog when its script process exits (close, idle timeout,
   crash): the progress bar it started is released, then the dialog it held
   beneath it takes the player back, or, with none, the player is free and the
-  first NPC event queued meanwhile is released (rAthena `script_detach_state`,
-  which dequeues only when it restores no previous script).
+  first NPC event queued meanwhile is released. As in rAthena, the queue only
+  advances if no previous script is restored.
   """
   @spec script_ended(SessionState.t()) :: SessionState.t()
   def script_ended(%{interaction_lock: {_pid, _ref, gid}} = state) do
@@ -186,8 +186,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
   def script_paused(_pid, state), do: state
 
   @doc """
-  Attaches a script to the player (rAthena `script_attach_state`), taking
-  over the dialog holding them, if any (`SessionState.take_over_npc_dialog/2`).
+  Attaches a script to the player and takes over the dialog holding them, if
+  any (`SessionState.take_over_npc_dialog/2`).
   The reference only ever attaches over a script that waits, so while the
   holding script runs between two waits the request waits its turn, in
   order, until that script waits, detaches the player or ends. A request is
@@ -202,10 +202,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
 
   @doc """
   Handles a script asking to attach to this player (`attachrid`, or a
-  `sleep2` waking up). Without `force` a player held by a script refuses it
-  (`buildin_attachrid`'s `!sd->npc_id || force`); the script already holding
-  the player is attached already. Otherwise it attaches (`attach/2`) and is
-  answered `{:ok, %{game_state, connection_pid}}` once it has.
+  `sleep2` waking up). A player held by a script refuses the request unless
+  `force` is set; the script already holding the player is attached already.
+  Otherwise it attaches (`attach/2`) and then receives `{:ok, %{game_state, connection_pid}}`.
   """
   @spec handle_attach_script(
           SessionState.t(),

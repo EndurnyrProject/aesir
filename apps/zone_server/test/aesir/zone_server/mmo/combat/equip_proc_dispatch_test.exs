@@ -156,8 +156,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatchTest do
     defp proc_spec(target_hp),
       do: %{target: %{unit_type: :mob}, target_hp: target_hp, attack_flag: melee()}
 
-    # battle_damage runs skill_additional_effect only when the target is still
-    # alive after status_fix_damage (battle.cpp:337): a killing blow skips it.
+    # The reference runs the additional-effect stage only if the target is still
+    # alive after damage is applied: a killing blow skips that stage.
     test "a killing blow skips the additional-effect stage; a surviving or coma'd target keeps it" do
       assert %{hit_class: :hit, attack_effects?: false} =
                EquipProcDispatch.hit_event(%{proc: proc_spec(40)}, 40)
@@ -407,9 +407,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatchTest do
     end
   end
 
-  # The reference rolls polymorph at the tail of skill_additional_effect: a
-  # weapon hit that left a living, non-status-immune monster can change its form
-  # to a random entry of the shared pool (skill.cpp:1578-1584, mob.cpp:3803).
+  # The reference rolls polymorph at the end of the additional-effect stage:
+  # a weapon hit that left a living, non-status-immune monster can change its
+  # form to a random entry of the shared pool.
   describe "polymorph" do
     @polymorph_target 3001
 

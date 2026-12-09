@@ -381,7 +381,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Parser do
   end
 
   # rAthena's `if`/`while`/`switch` require a leading `(` and then parse a full
-  # expression starting at that `(` (see `parse_expr` in script.cpp). The paren
+  # expression starting at that `(`. The paren
   # is an ordinary grouping primary, not a condition delimiter, so a condition
   # like `(a) && (b)` is legal and must be parsed whole rather than truncated at
   # the first matching `)`.
@@ -464,9 +464,9 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Parser do
     do: {:ok, Enum.reverse(prelude), Enum.reverse(acc), rest}
 
   # rAthena runs statements before the first `case` after the switch value is
-  # evaluated and before any case is tested (`parse_curly_close` emits
-  # `set $@__SW_VAL, …` up front and the case tests follow the body prefix), and a
-  # switch with no cases at all is nothing but that prefix.
+  # evaluated and before any case is tested (the parser emits `set $@__SW_VAL, …`
+  # up front and the case tests follow the body prefix). A switch with no cases
+  # at all is nothing but that prefix.
   defp switch_clauses([_ | _] = tokens, prelude, [] = acc) do
     if switch_kw?(tokens) do
       switch_clause(tokens, prelude, acc)
@@ -522,8 +522,8 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Parser do
   defp menu_pairs([text, {:name, label} | rest], acc),
     do: menu_pairs(rest, [{text, label} | acc])
 
-  # A `-` target is rAthena's `LABEL_NEXTLINE` (`parse_subexpr`): the option
-  # resumes at the line after the menu, so it continues past it.
+  # In rAthena, a `-` target resumes at the line after the menu, so the option
+  # continues past it.
   defp menu_pairs([text, {:next_line} | rest], acc),
     do: menu_pairs(rest, [{text, :next_line} | acc])
 
@@ -583,8 +583,8 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Parser do
 
   defp binary_tail(left, tokens, _level), do: {:ok, left, tokens}
 
-  # rAthena's `parse_subexpr` reads a `-` followed by `;` or `,` as the
-  # unnamed `LABEL_NEXTLINE` label instead of a negation.
+  # rAthena parses a `-` followed by `;` or `,` as the unnamed next-line label
+  # instead of a negation.
   defp unary([{:op, :-}, {:punct, punct} | rest]) when punct in [:semicolon, :comma],
     do: {:ok, {:next_line}, [{:punct, punct} | rest]}
 

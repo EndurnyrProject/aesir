@@ -5,8 +5,8 @@ defmodule Aesir.ZoneServer.Mmo.JobManagement.ImporterTest do
   alias Aesir.ZoneServer.Mmo.JobManagement.Importer
 
   # Novice is fully table-driven; Dragon_Knight and Night_Watch ship no HP/SP
-  # table (only BaseAp), so they exercise the formula fallback. HpIncrease/
-  # SpIncrease of 100 with no factor make calc_basehp/sp = 35+level / 10+level.
+  # table (only BaseAp), so they exercise the formula fallback. With HpIncrease
+  # and SpIncrease both 100 and no factor, base HP is 35 + level and base SP is 10 + level.
   defp bodies do
     %{
       stats: [
@@ -88,7 +88,7 @@ defmodule Aesir.ZoneServer.Mmo.JobManagement.ImporterTest do
     test "fills HP/SP from the formula for a tableless job and prunes all-zero AP" do
       dk = by_id()[4252]
 
-      # calc_basehp = 35 + level, calc_basesp = 10 + level (HpIncrease/SpIncrease 100, no factor)
+      # Base HP is 35 + level and base SP is 10 + level (HpIncrease/SpIncrease 100, no factor).
       assert %{"base_hp" => [36, 37, 38], "base_sp" => [11, 12, 13], "max_base_level" => 3} = dk
       # BaseAp only defines level 200 (> max_base_level 3) so AP is all-zero and dropped.
       refute Map.has_key?(dk, "base_ap")

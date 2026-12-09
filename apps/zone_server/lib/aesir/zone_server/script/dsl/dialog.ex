@@ -234,8 +234,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.Dialog do
   # interaction holds in `ctx.session_ref` — and the idle deadline for an
   # abandoned window. (Sphinx Mask's "No deal" is an explicit menu option, a
   # `:choice`, not an ESC, so uniform exit-on-cancel does not lose any flow.)
-  # Cancel and idle timeout clear any displayed cutin first (rAthena
-  # `pc_close_npc`), since the script's own `cutin "", 255` never runs.
+  # Cancel and idle timeout clear any displayed cutin first, as in the reference,
+  # since the script's own `cutin "", 255` never runs.
   @spec await(Ctx.t(), :continue | :choice | :prompt | :number | :input | :progress | :close) ::
           boolean() | integer() | String.t() | :cancel
   defp await(%Ctx{npc_gid: gid, session_ref: session_ref} = ctx, expected) do
@@ -275,8 +275,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.Dialog do
 
   @doc """
   Detaches the player, then pauses the running script for `ms` milliseconds
-  and resumes it without a player (rAthena `sleep`, which calls
-  `script_detach_rid` before it sleeps).
+  and resumes it without a player. The reference's `sleep` also detaches the
+  player before pausing.
 
   An NPC interaction frees its player session from the dialog lock first, so
   the player can act while the script sleeps; from then on the script runs

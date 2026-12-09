@@ -44,11 +44,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
   every unit it reaches this pass.
 
   A group whose module exports `cell_profile/2` may make one cell act as
-  another skill for its pass (rAthena `skill_dance_switch`: a song cell
-  overlapping another song strikes as Dissonance): the cell's strike skill,
-  interval and NoOverlap key its strike intervals and are what the group's
-  callbacks see for that cell; `:none` makes the cell do nothing this pass. The
-  group keeps its own skill, interval and NoOverlap afterwards.
+  another skill for its pass (a song cell overlapping another song strikes as
+  Dissonance): the cell's strike skill, interval and NoOverlap key its strike
+  intervals and are what the group's callbacks see for that cell; `:none`
+  makes the cell do nothing this pass. The group keeps its own skill, interval
+  and NoOverlap afterwards.
   """
 
   alias Aesir.ZoneServer.Map.LineOfSight

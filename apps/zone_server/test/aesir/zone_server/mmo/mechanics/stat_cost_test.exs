@@ -11,7 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.StatCostTest do
   end
 
   test "pre-renewal uses the classic cost curve at decade boundaries" do
-    # rAthena src/map/pc.cpp:8798-8804 (#else of RENEWAL_STAT).
+    # The reference's pre-renewal stat cost curve.
     for {value, expected} <- [
           {0, 1},
           {1, 2},

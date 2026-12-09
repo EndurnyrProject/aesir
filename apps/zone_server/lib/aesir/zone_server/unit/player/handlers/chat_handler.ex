@@ -40,8 +40,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ChatHandler do
   @doc """
   Processes one `ChatSend`. Rejected lines are dropped; the state never changes.
 
-  A muted sender is dropped without a reply on every channel, as rAthena's
-  `clif_process_message` does for global, whisper, party and guild messages.
+  A muted sender's message is dropped without a reply on every channel, as in
+  rAthena for global, whisper, party and guild messages.
   """
   @spec handle_chat(ChatSend.t(), map()) :: {:noreply, map()}
   def handle_chat(%ChatSend{text: text} = msg, %{game_state: game_state} = state) do

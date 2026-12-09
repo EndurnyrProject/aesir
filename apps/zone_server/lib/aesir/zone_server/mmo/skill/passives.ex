@@ -3,12 +3,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Passives do
   Aggregation surface for passive skills.
 
   Walks a player's skills at their effective level (learned or equipment-granted,
-  whichever is higher, as the reference's `pc_checkskill` reads them), keeps the
-  ones that resolve to a passive-capable module via `Skill.Catalog`, builds the
-  shared `Passive.ctx`, and folds each effect channel (ATK, regen, skill
-  riders). `use Skill` injects no-op defaults for the channels a passive does
-  not implement, so the callbacks can be invoked directly here; an unimplemented
-  channel contributes its neutral element (0 / `%{}` / `:none`).
+  whichever is higher, as in the reference), keeps the ones that resolve to a
+  passive-capable module via `Skill.Catalog`, builds the shared `Passive.ctx`,
+  and folds each effect channel (ATK, regen, skill riders). `use Skill` injects
+  no-op defaults for the channels a passive does not implement, so the
+  callbacks can be invoked directly here; an unimplemented channel
+  contributes its neutral element (0 / `%{}` / `:none`).
 
   Consumers (the stat pipeline, the natural-heal tick, SmBash) call this module
   instead of iterating `learned_skills` directly.

@@ -81,8 +81,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoKitranslation do
   end
 
   # The reference refuses an ineligible destination from inside the
-  # implementation with `SKILL_NOCONSUME_REQ`: its SP stays spent, the failure
-  # is reported, and its items and its sphere are spared.
+  # implementation: its SP stays spent, the failure is reported, and its items
+  # and its sphere are spared.
   defp transfer(caster, target_id, target, pid) do
     if eligible?(caster, target, pid),
       do: {:deferred, spend_sphere(caster), {:transfer_sphere, target_id}},

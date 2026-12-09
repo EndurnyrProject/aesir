@@ -814,12 +814,11 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
   defp main_fall_through(_kind, terminal, segments, env),
     do: fall_through(terminal, segments, env)
 
-  # A label is only a position in the compiled script (`set_label` stores a code
-  # address and emits nothing), so a body that runs off its end continues into
-  # the label that follows it, event labels included. Both an empty and a filled
-  # body therefore chain into the next segment; the last one (or a fall into a
-  # subroutine) ends the script. A click starts at position 0, so an `On*` label
-  # leading the body is a no-op that the same rule falls into.
+  # A label only records a code address in the compiled script and emits nothing,
+  # so a body that runs off its end continues into the next label, event labels
+  # included. Both an empty and a filled body therefore chain into the next segment;
+  # the last one (or a fall into a subroutine) ends the script. A click starts at
+  # position 0, so an `On*` label leading the body is a no-op that the same rule falls into.
   defp fall_through(terminal, _next, _env) when terminal != :cont, do: []
   defp fall_through(:cont, [], _env), do: ["ctx"]
 
@@ -988,8 +987,8 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
     fall_through? = next_line?(pairs)
     bind = if fall_through?, do: "ctx = ", else: ""
 
-    # The menu's cancel code ends the script (rAthena's `buildin_menu`), which only
-    # needs saying when a `-` target lets the flow continue past the menu.
+    # The menu's cancel code ends the script, which only needs saying when a
+    # `-` target lets the flow continue past the menu.
     cancel = if fall_through?, do: "_ -> #{@script_end}", else: "_ -> ctx"
 
     lines =
@@ -1565,8 +1564,8 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
 
   # `specialeffect <effect>{,<send target>{,"<NPC name>"}}`: the target narrows the
   # audience (`SELF` is the invoking player only) and the named NPC re-anchors the
-  # effect on that NPC (rAthena `npc_name2id`, matched on the unique name). A target
-  # form the DSL cannot express (e.g. `ALL_SAMEMAP`) stays a stub.
+  # effect on that NPC, matched by its unique name. A target form the DSL cannot
+  # express (e.g. `ALL_SAMEMAP`) stays a stub.
   defp emit_mapped(name, %{shape: :specialeffect, dsl: dsl}, args, env) do
     {pre, args} = hoist_all(args, env)
 
@@ -2690,8 +2689,8 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
     {pre ++ lines, :cont}
   end
 
-  # rAthena stores an assignment into a variable whose name has no `$` as a number
-  # (`set_reg_num`, script.cpp): `set .@x, charat(...)` leaves the digit as an integer, so a later
+  # rAthena stores an assignment into a variable whose name has no `$` as a number:
+  # `set .@x, charat(...)` leaves the digit as an integer, so a later
   # `switch (.@x) { case 1: }` matches. Values that cannot be a string are left untouched.
   defp stored_value(target, expr, env) do
     value = render(expr, env)

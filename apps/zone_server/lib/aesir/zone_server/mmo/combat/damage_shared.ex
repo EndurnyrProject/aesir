@@ -146,7 +146,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageShared do
   def normalize_damage_divisions(_damage, 0), do: {0, 0}
 
   @doc """
-  Runs one attribute step on an integer `damage`, the reference `battle_attr_fix`.
+  Runs one attribute step on an integer `damage`.
 
   Reads the defender's `{element, level}` (default `{:neutral, 1}`); a defender
   without an element tuple passes `damage` through. The step captures, in order,
@@ -267,7 +267,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageShared do
   @doc """
   Rolls the per-hit weapon overrefine damage extra.
 
-  Mirrors rAthena's `damage += rnd()%overrefine + 1` (`battle.cpp:2419`): a
+  Mirrors rAthena's `damage += rnd()%overrefine + 1`: a
   uniform integer in `1..band`. A `band` of `0` is a no-op.
   """
   @spec overrefine_roll(non_neg_integer()) :: non_neg_integer()
@@ -286,6 +286,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageShared do
 
   # ponytail: no ignore_res/ignore_mres pierce term yet -- every source is an
   # unmodeled 4th-job skill/status. Add the capped (50%) pierce when one
-  # lands. rAthena battle.cpp:5603 / 6063.
+  # lands.
   def res_reduction(damage, _res), do: damage
 end

@@ -95,7 +95,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
 
   # Multi-hit attack (e.g. Double Attack): `damage_result.damage` is the per-hit
   # value; the packet carries the combined total and `div = hits`, so the client
-  # divides it back into the individual hit numbers (rAthena DAMAGE_DIV_FIX).
+  # divides it back into the individual hit numbers.
   def build_attack_packet(attacker, defender, damage_result, hits) when hits > 1 do
     attacker_id = attacker.unit_id
     defender_id = defender.unit_id

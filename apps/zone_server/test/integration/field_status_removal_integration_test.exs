@@ -2,8 +2,8 @@ defmodule Aesir.ZoneServer.Integration.FieldStatusRemovalIntegrationTest do
   @moduledoc """
   Real-session coverage for a field's leave events when a unit is removed from
   play without stepping off: a player warping off a Volcano loses its status
-  and a mob despawning inside one loses it too (the source's `unit_remove_map`
-  running `skill_unit_move` flag 4).
+  and a mob despawning inside one loses it too. The reference forces field
+  leave events with movement flag 4 when removing a unit from the map.
   """
   use Aesir.ZoneServer.IntegrationCase
 

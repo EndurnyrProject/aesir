@@ -1,8 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.QuestManagement.TimeLimit do
   @moduledoc """
-  Parses a quest `TimeLimit` and turns it into an expiry timestamp, ported from
-  rAthena (`quest.cpp` `split_exact_quest_time` and `quest_time`, `timer.cpp`
-  `solve_time`). Pure: the caller supplies the clock.
+  Parses a quest `TimeLimit` and turns it into an expiry timestamp. Pure: the
+  caller supplies the clock.
 
     * `:none` - the quest never expires on its own.
     * `{:relative, seconds}` - a string with a `+` (`+3h`, `+1h30mn`, `+1d`),

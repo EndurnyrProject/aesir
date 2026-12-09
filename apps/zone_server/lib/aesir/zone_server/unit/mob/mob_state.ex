@@ -486,10 +486,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
 
   defp proc_owner_id(%__MODULE__{}), do: nil
 
-  # Renewal Heal adds the database MATK on top of the base bounds again
-  # (`skill_calc_heal`'s weapon MATK, with no variance for a monster). The
-  # bounds come from the calculated INT and the runtime level, never from the
-  # amplified cached MATK band.
+  # Renewal Heal adds the database MATK on top of the base bounds again, as
+  # weapon MATK with no variance for a monster. The bounds come from the
+  # calculated INT and the runtime level, never from the amplified cached MATK band.
   defp heal_matk(mob_state, calculated) do
     data = %{mob_state.mob_data | level: get_level(mob_state)}
     {minimum, maximum} = Mechanics.mob_formulas().magic_attack_bounds(data, calculated.int)
@@ -516,8 +515,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
   end
 
   @doc """
-  Sets the display name a script spawn gave the monster (rAthena `monster`'s
-  name argument, resolved by `mob_parse_dataset`).
+  Sets the monster's display name from the script spawn's name argument
+  (`monster`), resolving special names as in the reference.
 
   `"--en--"` shows the form's database Name and `"--ja--"` its JapaneseName
   (the Name when it has none). Any other name is capped at 23 bytes, the
@@ -842,7 +841,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
   Adopts `definition` as the monster's current form: the form identity and data
   change, while the runtime level is kept when it is a level the monster may
   hold and the replacement's level is adopted otherwise. A spawn name is
-  dropped for the new form's own (rAthena `mob_class_change` rewrites `md->name`).
+  replaced with the new form's own name.
   """
   @spec change_form(t(), MobDefinition.t()) :: t()
   def change_form(%__MODULE__{} = state, %MobDefinition{} = definition) do

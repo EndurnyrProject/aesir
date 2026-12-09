@@ -68,9 +68,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSafetywall do
         CellStatus.grant_occupants(group, definition(), :sc_safetywall, grant_params(group))
         {:ok, caster}
 
-      # The reference places over a Land Protector and sets
-      # `SKILL_NOCONSUME_REQ`: the cast ends silently and the Blue Gemstone is
-      # spared.
+      # The reference attempts placement over a Land Protector, then ends the cast
+      # silently and skips cast-end requirement consumption, sparing the Blue Gemstone.
       {:error, :land_protector} ->
         {:ok, caster, :no_consume}
 

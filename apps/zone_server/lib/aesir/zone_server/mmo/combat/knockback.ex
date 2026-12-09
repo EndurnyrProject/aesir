@@ -378,7 +378,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   defp displacement_kind(opts),
     do: if(Keyword.get(opts, :unchecked_movepos, false), do: :movepos, else: :displace)
 
-  # A player's `unit_movepos` runs its pet check even for a zero-distance move.
+  # An unchecked player move runs the pet check even when the move covers zero distance.
   defp request_displacement(unit_type, _unit_id, _pid, {x, y, _map_name}, {x, y}, kind)
        when unit_type != :player or kind != :movepos,
        do: {:ok, {x, y}}

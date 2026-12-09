@@ -632,7 +632,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.OnHitEffectsTest do
     end
   end
 
-  describe "pc_bonus_addeff reading" do
+  describe "reading equipment bonuses that apply statuses on hit" do
     @magic_long BattleFlags.build(:magic, :long, true)
     @weapon_long BattleFlags.build(:weapon, :long, true)
 

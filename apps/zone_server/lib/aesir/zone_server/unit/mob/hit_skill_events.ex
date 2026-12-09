@@ -2,8 +2,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.HitSkillEvents do
   @moduledoc """
   The monster skill events a landed battle hit fires.
 
-  The port of the reference's `battle_damage` tail, run inside the monster's
-  own process, in this order:
+  These events run at the end of battle damage handling, as in the
+  reference, inside the monster's own process and in this order:
 
     * an attack-type event carrying the hit's damage, when the hit took HP:
       the close-attack event for a short-range hit, the long-range event for a
@@ -14,7 +14,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.HitSkillEvents do
 
   Only a landed hit counts, the source must not be the monster itself, and a
   passive HP loss or a status tick is not a battle hit at all - the reference
-  never routes those through `battle_damage`.
+  never routes those through battle damage handling.
   """
 
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared

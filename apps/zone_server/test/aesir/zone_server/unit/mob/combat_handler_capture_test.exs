@@ -1,9 +1,9 @@
 defmodule Aesir.ZoneServer.Unit.Mob.CombatHandlerCaptureTest do
   @moduledoc """
-  A capture is the reference's `unit_remove_map(md, CLR_OUTSIGHT)` then
-  `status_kill` (`mob_dead(md, nullptr, 3)`): no EXP and no drop roll, but the
-  NPC death event, slave removal and respawn scheduling still follow, and the
-  mob leaves its observers' sight instead of dying on screen.
+  Capture removes the mob from the map, so it leaves its observers' sight
+  instead of dying on screen, then kills it without crediting a killer. There
+  is no EXP and no drop roll, but the NPC death event, slave removal and
+  respawn scheduling still follow.
   """
 
   use ExUnit.Case, async: false

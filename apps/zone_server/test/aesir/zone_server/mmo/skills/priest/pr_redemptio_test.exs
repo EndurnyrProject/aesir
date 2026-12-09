@@ -235,7 +235,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptioTest do
     assert updated.stats.progression.job_exp == 65_432
   end
 
-  # skill.cpp:8582-8591 (#ifndef RENEWAL): get_percentage_exp(base_exp, next) < exp_cost_redemptio (1).
+  # In pre-renewal, Redemptio rejects the cast if current base EXP is below
+  # its cost of 1% of the next level's base EXP requirement.
   @tag game_mode: :pre_renewal
   test "classic refuses the cast begin below 1% of the next level's experience" do
     caster = caster(7)

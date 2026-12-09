@@ -24,9 +24,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Dispel do
   HP-penalty guard (the status is not implemented; Berserk's expiry penalty is
   disarmed before removal) and `bonus_script` clearing (`BSF_REM_ON_DISPELL`).
 
-  Mob targets additionally drop their aggro target and fall back to idle,
-  rAthena's `mob_unlocktarget`. Assumptio is spared on mobs (players lose it as
-  usual).
+  Mob targets additionally drop their aggro target and fall back to idle, as in
+  the reference. Assumptio is spared on mobs (players lose it as usual).
   """
   alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.StatusEffect.Definition

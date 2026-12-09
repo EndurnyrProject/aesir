@@ -85,7 +85,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
   is rejected with `{:error, :no_item}` before anything else is validated.
 
   Pre-validates the whole attempt (item present and identity-matched,
-  refineable, below `MAX_REFINE`, the process `level_info` exists for
+  refineable, below the refine cap of 20, the process `level_info` exists for
   `cost_type`, enough ore, enough zeny, and - when `use_blessing?` - enough
   Blacksmith Blessings) before rolling or writing anything; any miss returns
   `{state, {:error, reason}}` with nothing consumed. On a resolvable attempt,
@@ -195,8 +195,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
 
   @doc """
   Script-driven forced refine success (rAthena `successrefitem`): raises the
-  equipped item at `index` by `up` levels (default `1`), clamped to
-  `MAX_REFINE`, consuming no ore/zeny. Re-reads `index` under the single-writer
+  equipped item at `index` by `up` levels (default `1`), clamped to the refine
+  cap of 20, consuming no ore/zeny. Re-reads `index` under the single-writer
   against the expected `nameid` (TOCTOU guard). Returns the new refine level; an
   already-maxed item returns its level unchanged. When the item is equipped and
   the level changed, combat stats are recalculated in place (like a normal
@@ -248,8 +248,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
 
   @doc """
   Script-driven forced refine failure (rAthena `failedrefitem`): destroys the
-  equipped item at `index` outright (rAthena's `pc_delitem` after zeroing its
-  refine). Re-reads `index` under the single-writer against the expected
+  equipped item at `index` outright (rAthena zeros its refine before deleting
+  it). Re-reads `index` under the single-writer against the expected
   `nameid` (TOCTOU guard). Removing an equipped item recalculates combat stats
   in place; broadcasting the removal is the caller's job.
   """

@@ -261,8 +261,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.NpcControl do
   The event is handed to the player's session (`PlayerSession.queue_npc_event/3`),
   where `NpcEventQueue.dispatch/3` queues it behind the calling script, since
   that script holds the player, and starts it as its own `Script.Interaction`
-  once the script ends, exactly as the reference's `npc_event_sub` enqueues
-  an event fired while `sd->npc_id` is set.
+  once the script ends. The reference likewise queues an event fired while
+  the player is already attached to an NPC.
 
   Halts `{:error, :no_player}` on a detached ctx: there is no live player
   session for the new interaction to attach to. When `ctx.session_pid` is `nil`
@@ -379,7 +379,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.NpcControl do
 
   @doc """
   Resumes the calling NPC's stopped timer from its frozen elapsed time; a
-  running timer is left alone (rAthena `startnpctimer`, `npc_timerevent_start`).
+  running timer is left alone (rAthena `startnpctimer`).
   Targets `ctx.npc_gid`; valid on both an attached and a detached ctx. A ctx
   with no `npc_gid` logs a warning and no-ops. While the NPC has an attached
   player, the timer resumes in that player's slot instead.
@@ -423,10 +423,10 @@ defmodule Aesir.ZoneServer.Script.Dsl.NpcControl do
   end
 
   @doc """
-  Sets the calling NPC's timer to `tick` elapsed milliseconds (rAthena
-  `setnpctimer`, `npc_settimerevent_tick`): a stopped timer stays stopped at
-  `tick`, a running one restarts from it, so only the labels due after `tick`
-  fire. Targets `ctx.npc_gid`; valid on both an attached and a detached ctx.
+  Sets the calling NPC's timer to `tick` elapsed milliseconds (rAthena `setnpctimer`).
+  A stopped timer stays stopped at `tick`; a running one restarts from it, so only
+  the labels due after `tick` fire. Targets `ctx.npc_gid`; valid on both an attached
+  and a detached ctx.
   A ctx with no `npc_gid` fails the command (the reference's "Invalid NPC").
   """
   @spec setnpctimer(Ctx.t(), integer()) :: Ctx.t()
@@ -586,7 +586,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.NpcControl do
   end
 
   # A floating NPC is on no map, so rAthena's AREA and ALL_SAMEMAP sends reach
-  # nobody (`map_foreachinallarea` returns for `m < 0`).
+  # nobody: the recipient scan returns immediately for a negative map index.
   defp deliver_npctalk(_ctx, _packet, %Placement{map: nil}, target) when target in [:area, :map],
     do: :ok
 
@@ -1308,7 +1308,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.NpcControl do
   end
 
   # A random group draws its monster per instance; an empty draw spawns nothing.
-  # Its monster starts aggressive under `dead_branch_active` (`mob_once_spawn`).
+  # Its monster starts aggressive under `dead_branch_active`.
   defp spawn_instance({:random, type}, spawn, opts) do
     case SummonGroups.pick(type) do
       0 -> {:error, :mob_not_found}
@@ -1318,10 +1318,9 @@ defmodule Aesir.ZoneServer.Script.Dsl.NpcControl do
 
   defp spawn_instance(mob_id, spawn, opts), do: spawn.(mob_id, summon_opts(opts, false))
 
-  # The coordinator reads a non-positive coordinate as "random walkable cell"
-  # (rAthena mob_once_spawn semantics), so :random encodes as {0, 0}. A :near
-  # cell is searched around the attached player (`map_search_freecell`, range
-  # 1), which falls back to the player's own cell.
+  # The coordinator reads a non-positive coordinate as "random walkable cell",
+  # as in rAthena, so :random encodes as {0, 0}. For :near, it searches within
+  # range 1 of the attached player and falls back to the player's own cell.
   defp summon_coords(:random, _ctx), do: {0, 0}
   defp summon_coords(:near, %Ctx{game_state: nil}), do: {0, 0}
 

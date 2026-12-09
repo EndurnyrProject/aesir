@@ -1,6 +1,6 @@
 defmodule Aesir.ZoneServer.Mmo.Refine.Refine do
   @moduledoc """
-  Pure renewal refine outcome engine (rAthena `clif.cpp:22753-22791`).
+  Pure renewal refine outcome engine.
 
   `outcome/6` decides success/break/downgrade/fail from an already-resolved
   `RefineDatabase.level_info/3` node, a cost type, a blessing flag, and two

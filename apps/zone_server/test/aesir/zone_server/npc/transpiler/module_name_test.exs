@@ -57,7 +57,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.ModuleNameTest do
     assert ModuleName.display_name("#Gate_manager_main") == ""
   end
 
-  test "display names drop the :: exname like rAthena's npc_parsename" do
+  test "display names drop the unique name after ::" do
     assert ModuleName.display_name("Cool Event Corp. Staff::CoolEventCorpStaffVeins") ==
              "Cool Event Corp. Staff"
 

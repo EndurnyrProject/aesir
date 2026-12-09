@@ -1,12 +1,12 @@
 defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipLocation do
   @moduledoc """
-  Canonical mapping between equip-location atoms and the rAthena `EQP_*`
+  Canonical mapping between equip-location atoms and the rAthena equipment slot
   bitmask stored on item rows and sent in inventory/equip packets.
 
-  Bit values are taken verbatim from rAthena's `enum equip_pos` (src/common/mmo.hpp).
+  Bit values match rAthena's equipment slot values exactly.
   The atoms match what the item loader produces from `priv/db/re/items/equip.yml`
-  (rAthena `item_db` Location flag names), including the composite aggregates
-  `:both_hand` (`EQP_ARMS`) and `:both_accessory` (`EQP_ACC_RL`).
+  (rAthena `item_db` Location flag names), including `:both_hand` and `:both_accessory`,
+  each combining the corresponding left and right slots.
   """
 
   import Bitwise

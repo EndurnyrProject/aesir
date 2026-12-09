@@ -1,7 +1,7 @@
 defmodule Aesir.ZoneServer.Integration.NpcSleepIntegrationTest do
   @moduledoc """
   End-to-end coverage of rAthena's `sleep` in a player dialog: the script
-  detaches the player (`script_detach_rid`), so the session's interaction lock
+  detaches the player, so the session's interaction lock
   clears while the script sleeps, and the script resumes without a player.
 
   `sleep2` keeps the player attached but lets them go for the pause, as the

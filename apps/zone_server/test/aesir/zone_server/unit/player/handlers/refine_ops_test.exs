@@ -325,7 +325,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOpsTest do
                RefineOps.apply(state, index, @potion, :normal)
     end
 
-    test "an item already at MAX_REFINE returns :max_refine", %{character: char, stats: stats} do
+    test "an item at the +20 cap returns :max_refine", %{character: char, stats: stats} do
       seed_inv(char.id, @sword, 1, %{refine: 20})
       inventory = inv_map(char.id)
       index = index_of(inventory, @sword)
@@ -496,7 +496,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOpsTest do
       assert Repo.get!(InventoryItem, new_state.inventory[index].id).refine == 4
     end
 
-    test "raises by an explicit up amount and clamps at MAX_REFINE",
+    test "raises by an explicit up amount and clamps at the +20 refine cap",
          %{character: char, stats: stats} do
       seed_inv(char.id, @sword, 1, %{refine: 18, equip: @right_hand})
       inventory = inv_map(char.id)
@@ -507,7 +507,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOpsTest do
       assert new_state.inventory[index].refine == 20
     end
 
-    test "is a no-op (unchanged level) for an item already at MAX_REFINE, consuming nothing",
+    test "leaves an item at the +20 refine cap unchanged and consumes nothing",
          %{character: char, stats: stats} do
       seed_inv(char.id, @sword, 1, %{refine: 20, equip: @right_hand})
       inventory = inv_map(char.id)

@@ -62,7 +62,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   warp rewrites to that cell on hit. Real warp data and save-point respawn
   occasionally target a slightly-off cell. When the spiral search finds no
   traversable cell either, the warp still proceeds to the requested cell
-  (mirrors rAthena's `pc_setpos`, which always delivers the player).
+  (as in rAthena, which always delivers the player in this case).
 
   Returns `{:ok, new_state}` with the player relocated and a `MapMove` sent, or
   `{:error, :map_not_found}` when the destination map itself does not exist,

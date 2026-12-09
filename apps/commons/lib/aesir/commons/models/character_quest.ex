@@ -4,7 +4,7 @@ defmodule Aesir.Commons.Models.CharacterQuest do
   rAthena's `quest` table.
 
   One row per `(char_id, quest_id)`. `count1..count3` mirror rAthena's fixed
-  3-objective record (`MAX_QUEST_OBJECTIVES`); the in-memory quest log's
+  3-objective record; the in-memory quest log's
   `counts` list maps positionally onto them. `deadline` is `nil` for an
   unlimited quest. The `giver_*` columns are all `nil` when no giver is known.
   """

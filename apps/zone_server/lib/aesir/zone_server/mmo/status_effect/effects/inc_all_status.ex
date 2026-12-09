@@ -3,8 +3,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.IncAllStatus do
   All-stats buff (SC_INCALLSTATUS).
 
   Raises every base stat by `val1` for the duration. Both magnitude and
-  duration come from the consumed item's `sc_start` (rAthena `status.cpp`
-  SC_INCALLSTATUS applies `val1` to STR/AGI/VIT/INT/DEX/LUK). rAthena defines
+  duration come from the consumed item's `sc_start` (SC_INCALLSTATUS applies
+  `val1` to STR/AGI/VIT/INT/DEX/LUK). rAthena defines
   no icon for it (`db/re/status.yml`), so none is set.
   """
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,

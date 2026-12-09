@@ -89,9 +89,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler do
 
   @doc """
   Evaluates every touchable trigger area (`Npc.Session.touchable?/1`: enabled
-  and not cloaked; a hidden NPC still triggers, as in rAthena's
-  `npc_touch_areanpc`) containing the player's cell that it has not entered
-  yet. The caller has already ruled out a warp underfoot.
+  and not cloaked; hidden NPCs can still trigger) containing the player's cell
+  that the player has not entered yet. The caller has already ruled out a warp
+  underfoot.
   """
   @spec scan(SessionState.t()) :: SessionState.t()
   def scan(%{game_state: %{action_state: :dead}} = state), do: state

@@ -177,8 +177,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandler do
 
   defp pet_egg?({%ItemDefinition{type: type}, _amount}), do: type == :pet_egg
 
-  # A bought pet egg is one `pet_create_egg` call with its result ignored and
-  # no plain-item fallback, after the zeny is paid (npc.cpp:2914-2915).
+  # After the zeny is paid, a bought pet egg gets one pet egg grant attempt.
+  # The result is ignored and there is no plain-item fallback.
   defp grant_egg({%ItemDefinition{id: item_id}, _amount}, state) do
     case InventoryManager.grant_egg(item_id, state) do
       {:ok, next} -> next

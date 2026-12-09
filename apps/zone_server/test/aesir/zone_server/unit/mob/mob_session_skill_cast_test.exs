@@ -447,7 +447,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionSkillCastTest do
   describe "interrupt_cast/1" do
     test "force-cancels an in-flight cast and reports the interrupted skill" do
       # The base row is `cancelable: false`: the interrupt is unconditional, per
-      # rAthena's forced unit_skillcastcancel(target, 0) (spellbreaker.cpp:47).
+      # rAthena's forced cast cancel.
       state =
         build_mob_state()
         |> MobState.set_casting(%{row: row(), complete_at: 0})

@@ -271,9 +271,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   end
 
   @doc """
-  A capture (`pet_catch_process_end`): the mob leaves its observers' sight and
-  dies with no source and no rewards (`mob_dead` type 3). No EXP, MVP EXP, MVP
-  drop, drop roll, kill credit or kill-local reward follows, but an MVP-tier mob
+  On capture, the mob leaves its observers' sight and dies with no source and
+  no rewards (death type 3 in the reference). No EXP, MVP EXP, MVP drop, drop
+  roll, kill credit or kill-local reward follows, but an MVP-tier mob
   still plays its MVP effect for its MVP, carried loot returns to the floor,
   slaves die, a spawned mob respawns on its normal delay and an NPC death event
   runs attached to the loot-priority player. A dead mob refuses.

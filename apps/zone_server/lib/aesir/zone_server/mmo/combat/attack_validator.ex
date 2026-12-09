@@ -29,10 +29,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AttackValidator do
   Validates a mob's attack on its target.
 
   Ranged mob attacks (attack_range > 1) respect terrain the same way player
-  ranged autos do: a wall between attacker and target blocks the shot (rAthena
-  `battle_check_range` path-searches once the target is not adjacent). Melee
-  mobs (attack_range == 1) can only reach adjacent cells, so the seam is a no-op
-  for them.
+  ranged autos do: a wall between attacker and target blocks the shot. The range check
+  searches for a path when the target is not adjacent. Melee mobs (attack_range == 1)
+  can only reach adjacent cells, so this terrain check is a no-op for them.
   """
   @spec validate_mob_attack(Combatant.t(), Combatant.t()) :: :ok | {:error, atom()}
   def validate_mob_attack(attacker, target) do

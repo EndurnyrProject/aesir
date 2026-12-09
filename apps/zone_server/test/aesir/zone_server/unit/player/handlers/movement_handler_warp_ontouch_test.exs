@@ -2,8 +2,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerWarpOntouchTest d
   @moduledoc """
   On-touch warp trigger hook in `MovementHandler.step_player/4`.
 
-  rAthena fires `npc_touch_area_allnpc` on cell-enter (the cell the player just
-  stepped onto), so the hook runs after `Movement.set_position/4` moves the
+  rAthena checks all NPC touch areas for the cell the player just stepped onto,
+  so the hook runs after `Movement.set_position/4` moves the
   player to `(next_x, next_y)` and after `handle_visibility_update/1`.
   """
 

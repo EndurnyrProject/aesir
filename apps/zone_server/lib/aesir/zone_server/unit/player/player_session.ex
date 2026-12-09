@@ -89,7 +89,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Unit.UnitRegistry
   alias Phoenix.PubSub
 
-  # rAthena NATURAL_HEAL_INTERVAL
+  # The reference's natural regeneration tick interval (ms).
   @natural_heal_interval 500
   @rental_expiry_interval 10_000
   @linger_ms 10_000
@@ -253,8 +253,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   @doc """
   Takes `amount` HP from this player without any source, damage reaction or
-  kill (the reference's `status_zap`): a no-op unless `amount` is below current
-  HP. Fire-and-forget.
+  kill: a no-op unless `amount` is below current HP. Fire-and-forget.
   """
   @spec zap_hp(pid(), pos_integer()) :: :ok
   def zap_hp(pid, amount), do: GenServer.cast(pid, {:unit, {:zap_hp, amount}})
@@ -306,8 +305,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @doc """
-  Arms this player's NPC timer slot for `gid` from the NPC's stored timer
-  value `from_ms` (rAthena `npc_timerevent_start` for an attached timer).
+  Arms this player's attached NPC timer slot for `gid` from the NPC's stored
+  timer value `from_ms`.
   Called by the NPC's own `Npc.Session`, whose pid the slot keeps.
   """
   @spec npc_timer_start(pid(), non_neg_integer(), integer()) :: :ok
@@ -315,7 +314,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     GenServer.cast(pid, {:npc, {:timer_start, gid, from_ms, self()}})
   end
 
-  @doc "Cancels this player's NPC timer slot (rAthena `npc_timerevent_stop`)."
+  @doc "Cancels this player's NPC timer slot."
   @spec npc_timer_stop(pid()) :: :ok
   def npc_timer_stop(pid), do: GenServer.cast(pid, {:npc, :timer_stop})
 
@@ -2109,10 +2108,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     :ok
   end
 
-  # rAthena's `map_quit` runs `npc_timerevent_quit` first, so an `OnTimerQuit`
-  # label sees the player still in the world and its effects are saved with
-  # it. The label runs in its own interaction, so this session serves its
-  # player commands here until it ends or the wait gives up.
+  # In the reference, logout runs the attached timer's quit handler first,
+  # so an `OnTimerQuit` label sees the player still in the world and its
+  # effects are saved with the player. The label runs in its own interaction,
+  # so this session serves its player commands here until it ends or the wait gives up.
   defp run_timer_quit(state) do
     case NpcTimerHandler.quit(state) do
       {state, nil} -> state

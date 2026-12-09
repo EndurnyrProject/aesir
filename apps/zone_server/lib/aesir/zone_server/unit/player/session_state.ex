@@ -259,10 +259,10 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
 
   @doc """
   Holds the player in the script dialog `lock` even when another script holds
-  it already, as rAthena's `script_attach_state` does for a script attaching
-  over an open dialog: the open one is kept beneath (`dialog_backups`, top
-  first) with its script's item-use flag, and the new script starts with the
-  default flag. A free player is simply held (`hold_npc_dialog/2`).
+  it already. As in the reference, a script can attach over an open dialog:
+  the open one is kept beneath (`dialog_backups`, top first) with its script's
+  item-use flag, and the new script starts with the default flag. A free player
+  is simply held (`hold_npc_dialog/2`).
   """
   @spec take_over_npc_dialog(map(), interaction_lock()) :: map()
   def take_over_npc_dialog(state, lock) do
@@ -277,13 +277,12 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
   end
 
   @doc """
-  Ends the running dialog's hold on the player (its script ended or detached,
-  rAthena's `script_detach_state`). The dialog beneath it, if any, holds the
-  player again (`:restored`), waiting for the player as it was; its script's
-  item-use flag only comes back when
-  that dialog resumes on the player's next answer (`resume_npc_dialog/1`), the
-  flag the ended script left applying until then. With nothing beneath, the
-  player is free (`:released`).
+  Ends the running dialog's hold on the player when its script ends or
+  detaches. The dialog beneath it, if any, holds the player again (`:restored`),
+  waiting for the player as it was. Its script's item-use flag only comes back
+  when that dialog resumes on the player's next answer (`resume_npc_dialog/1`);
+  the flag the ended script left applies until then. With nothing beneath,
+  the player is free (`:released`).
   """
   @spec end_npc_dialog(map()) :: {:restored | :released, map()}
   def end_npc_dialog(state) do

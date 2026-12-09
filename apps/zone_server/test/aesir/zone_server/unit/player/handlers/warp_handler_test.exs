@@ -185,8 +185,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandlerTest do
       assert new_state.pending_skill_menu == nil
     end
 
-    # rAthena clears menuskill_id in pc_setpos regardless of the destination map,
-    # so a same-map teleport invalidates the menu too.
+    # The reference clears the pending skill menu when warping a player,
+    # regardless of destination map, so a same-map teleport invalidates it too.
     test "a same-map warp clears the pending skill menu" do
       assert {:ok, new_state} = WarpHandler.warp(menu_state(), "prontera", 100, 120)
       assert new_state.pending_skill_menu == nil

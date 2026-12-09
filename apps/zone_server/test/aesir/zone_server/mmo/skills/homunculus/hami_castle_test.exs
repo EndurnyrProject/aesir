@@ -47,8 +47,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiCastleTest do
              HamiCastle.cast(caster, :self, 5, HamiCastle.definition())
   end
 
-  # homunculus_castling.cpp:35-36: a missed roll tells the master with the bare
-  # clif_skill_fail.
+  # On a missed roll, the reference sends the owner a generic skill failure.
   test "a missed roll tells the owner the skill failed" do
     register_owner(%PlayerState{
       character_id: @owner_id,

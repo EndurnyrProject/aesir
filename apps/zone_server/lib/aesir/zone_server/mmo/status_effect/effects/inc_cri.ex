@@ -7,8 +7,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.IncCri do
 
   ## Unit scaling (architecture 11)
 
-  rAthena stores `cri` in 0.1-point units and `bonus bCritical,n` adds `n*10`
-  (pc.cpp:3838), with the crit roll `rnd()%1000 < cri` (battle.cpp:3152).
+  rAthena stores `cri` in 0.1-point units and `bonus bCritical,n` adds `n*10`,
+  with the crit roll `rnd()%1000 < cri`.
   Aesir does **not** mirror that unit: `combat_stats.critical` is a whole-percent
   display value (`trunc(LUK/3)`, `stats.ex:551-556`) that the `:critical`
   status modifier adds to raw (`stats.ex:525`) and that is pushed to the client

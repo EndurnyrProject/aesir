@@ -214,8 +214,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager do
     {:noreply, state}
   end
 
-  # `atcommand_item` tries `pet_create_egg` per unit and adds the plain item
-  # only when it refuses (atcommand.cpp:1529).
+  # The reference's item grant command tries to grant a pet egg for each unit
+  # and adds the plain item only when the egg grant refuses.
   defp give_unit(item_def, state, opts) do
     case grant_egg(item_def.id, state) do
       {:error, reason, state} when reason in [:not_egg, :no_slot] ->
@@ -235,8 +235,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager do
 
   `:not_egg` and `:no_slot` are the reference's pre-checks and send nothing, so
   the caller decides whether to add the plain item. A later refusal
-  (`:overweight`) sends the add failure, as `pet_get_egg` does. The untouched
-  state comes back on every error.
+  (`:overweight`) sends the add failure, as the reference's egg delivery does.
+  The untouched state comes back on every error.
   """
   @spec grant_egg(pos_integer(), SessionState.t()) ::
           {:ok, SessionState.t()} | {:error, term(), SessionState.t()}

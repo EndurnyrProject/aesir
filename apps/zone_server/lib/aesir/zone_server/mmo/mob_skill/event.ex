@@ -2,9 +2,8 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Event do
   @moduledoc """
   Delivers a monster skill event to the monster that owns it.
 
-  The port of the reference's `mobskill_event`: the monster reacts inside its
-  own process with its own skill rows, and the caller never waits. Producers
-  are a completed cast (`Skill.CastEnd`), a landed battle hit
+  The monster reacts inside its own process with its own skill rows, and the
+  caller never waits. Producers are a completed cast (`Skill.CastEnd`), a landed battle hit
   (`Unit.Mob.HitSkillEvents`), a cast started at the monster
   (`Unit.Player.Handlers.SkillHandler`) and a ground unit whose strike
   interval runs out on it (`Skill.Unit.UnitTimer`).

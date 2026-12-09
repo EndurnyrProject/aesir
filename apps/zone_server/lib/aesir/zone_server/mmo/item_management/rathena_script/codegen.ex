@@ -90,8 +90,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Codegen do
   `monster "map",x,y,"name",mob,amount{,"event"}` emits `summon_mob/2`. `"this"`
   is the player's map (no `:map`), the display name is dropped, `-1-MOBG_*`
   folds to the group's negative monster id, a negative literal coordinate is
-  `at: :near` (next to the player) and a zero one `at: :random`, as in
-  `mob_once_spawn_sub`. The size/ai tail is unsupported.
+  `at: :near` (next to the player) and a zero one `at: :random`, matching the
+  reference's spawn placement. The size/ai tail is unsupported.
 
   ## Announce flags
 
@@ -311,7 +311,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Codegen do
   defp monster_map(other), do: unsupported({:expected_string, other})
 
   # The reference places a negative coordinate next to the attached player, then
-  # any coordinate still off the map on a random cell (`mob_once_spawn_sub`).
+  # any coordinate still off the map on a random cell.
   defp monster_at(x, y) do
     with {:ok, x} <- literal_int(x), {:ok, y} <- literal_int(y) do
       cond do

@@ -88,7 +88,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MvpReward do
 
   @doc """
   Plays only the MVP effect for a reward-less death of `mob_data` on `map_name`
-  (`mob_dead` type 3, a capture): the MVP is chosen exactly as in `grant/6`,
+  (a capture, which is death type 3 in the reference): the MVP is chosen exactly as in `grant/6`,
   but no MVP experience or MVP drop follows. No-ops for non-MVP-tier mobs and
   when no eligible MVP exists. Returns `:ok`.
   """

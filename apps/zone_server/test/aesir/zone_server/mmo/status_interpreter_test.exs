@@ -145,7 +145,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusInterpreterTest do
       assert modifiers[:luk] == 0
       # ATK reduced by 25% (combined atk_rate)
       assert modifiers[:atk_rate] == -25
-      # rAthena status_calc_speed applies a flat max(val, 300) slow for curse.
+      # rAthena's movement speed recalculation applies a flat max(val, 300) slow for curse.
       assert modifiers[:movement_speed] == 300
     end
 

@@ -267,12 +267,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
 
   # ActionRequest - Player action request (protobuf analogue of CZ_REQUEST_ACT 0x0437)
   #
-  # NV_BASIC gates (rAthena clif.cpp, gated by basic_skill_check, bypassed by
-  # SU_BASIC_SKILL >= 1 which is not yet implemented):
-  #   - sit/stand    >= 3  (clif.cpp:11739) -- implemented below
-  #   - emotion      >= 2  (clif.cpp:11636) -- NOTE: no emotion handler yet
-  #   - chat room    >= 4  (clif.cpp:12378) -- enforced in WaitingRoomHandler.create/5
-  #   - party create >= 7  (clif.cpp:13806) -- NOTE: no party handler yet
+  # NV_BASIC gates (bypassed by SU_BASIC_SKILL >= 1, which is not yet
+  # implemented):
+  #   - sit/stand    >= 3  -- implemented below
+  #   - emotion      >= 2  -- NOTE: no emotion handler yet
+  #   - chat room    >= 4  -- enforced in WaitingRoomHandler.create/5
+  #   - party create >= 7  -- NOTE: no party handler yet
   def handle_message(%ActionRequest{target_id: target_id, action: action}, state)
       when action in [0, 7] do
     state
@@ -280,7 +280,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
     |> CombatActionHandler.handle_attack_request(target_id, action)
   end
 
-  # NV_BASIC >= 3 gate (rAthena clif.cpp:11739, gated by basic_skill_check).
+  # NV_BASIC >= 3 gate.
   # NOTE: also bypass when SU_BASIC_SKILL >= 1 is implemented.
   # A sit or stand request stops a walk in progress first, whatever follows.
   def handle_message(%ActionRequest{action: 2}, state) do

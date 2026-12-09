@@ -91,11 +91,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.StatsHandler do
   @doc """
   Applies the source's post-spawn slave mode selection.
 
-  A slave's first calculation keeps its raw form mode; this writes the held
-  `SC_MODECHANGE` entry the source's `status_calc_slave_mode` starts, and the
-  owner's own `:sc_modechange` event recalculates the derived mode. A mask
-  equal to the raw base mode needs no entry, since the source's start rejects
-  an unchanged mode.
+  A slave's first calculation keeps its raw form mode; the post-spawn
+  selection writes the held `SC_MODECHANGE` entry, and the owner's own
+  `:sc_modechange` event recalculates the derived mode. A mask equal to the raw
+  base mode needs no entry, since the reference rejects an unchanged mode.
   """
   @spec initialize_slave_mode(MobState.t()) :: :ok
   def initialize_slave_mode(
@@ -114,9 +113,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.StatsHandler do
   def initialize_slave_mode(%MobState{}), do: :ok
 
   @doc """
-  Applies the aggressive mode a random-group summon starts with (the source's
-  `mob_once_spawn` under `dead_branch_active`): a held `SC_MODECHANGE` adding
-  the aggressive, can-attack, can-move and angry modes. A monster that already
+  Applies the post-spawn mode for a random-group summon under
+  `dead_branch_active`, as in the reference: a held `SC_MODECHANGE` adding the
+  aggressive, can-attack, can-move and angry modes. A monster that already
   has every one of them needs no entry, since the source's start rejects an
   unchanged mode.
   """

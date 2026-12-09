@@ -69,8 +69,8 @@ defmodule Aesir.ZoneServer.Announcement.Flags do
   Maps a bare `bc_*` scope value to its scope atom, falling back to `default`.
 
   Unlike `decode/2` this does not mask off color/source bits: `npctalk` takes a
-  plain scope argument and rAthena compares it whole (`BUILDIN_FUNC(npctalk)`'s
-  switch), so a combined flag is not a scope and falls back — there to `:area`.
+  plain scope argument and compares the whole value, so a combined flag is not
+  a scope and falls back (to `:area` for `npctalk`).
   """
   @spec scope(non_neg_integer(), scope()) :: scope()
   def scope(flag, default) when is_integer(flag), do: Map.get(@scopes, flag, default)

@@ -31,8 +31,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
   @doc """
   Whether a placement refusal is one the reference pays for and ends silently.
 
-  The reference drops every blocked cell and deletes a group that keeps none
-  (`skill_unitsetting`), then still runs its cast-end tail: a footprint with no
+  During placement the reference drops every blocked cell and deletes a group
+  that keeps none, then still runs its cast-end tail: a footprint with no
   surviving cell, or one Land Protector swept away, is not a cast failure. A
   reiteration-cap refusal and an internal registry error keep their unpaid
   contract.

@@ -70,8 +70,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Active do
 
   A bare `{:ok, state}` consumes the skill's declared catalysts; `{:ok, state,
   :no_consume}` completes the cast (SP, cooldown, act delay) but spares the
-  catalysts (rAthena `SKILL_NOCONSUME_REQ`, e.g. Stone Curse lv 6-10 on a failed
-  petrify). `{:deferred, state, descriptor}` leaves all commitments to the
+  catalysts (as in rAthena when Stone Curse at levels 6-10 fails to petrify).
+  `{:deferred, state, descriptor}` leaves all commitments to the
   caller that settles the descriptor. `{:failed, state, reason}` is an effect
   that failed after the requirement was spent: the cast settles as a success
   (resources, catalysts, cooldown, act delay) but reports `reason` to the
@@ -80,9 +80,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Active do
   tail (a dead target, an implementation's early return): the requirement and
   its pacing stay, the catalysts and the cast-end hooks do not, and the caster
   sees no failure. `{:failed, state, reason, :spare_items}` is the same reported
-  failure with the catalysts spared, for an implementation the reference marks
-  `SKILL_NOCONSUME_REQ` (classic Basilica on Land Protector). `{:failed,
-  state, reason, :after_effect}` settles as `{:failed, state, reason}` does but
+  failure with the catalysts spared, for an implementation that suppresses item
+  consumption in the reference (classic Basilica on Land Protector).
+  `{:failed, state, reason, :after_effect}` settles as `{:failed, state, reason}` does but
   first shows the skill as a success would (its cell for a ground skill, its
   effect otherwise), for an implementation that displays itself before it fails
   (Plant Cultivation's failed roll, Twilight Alchemy's failed batch).

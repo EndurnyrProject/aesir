@@ -468,7 +468,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   # The scalar recipe of non-player hits and of player hits with a replaced base:
   # modifiers and DEF, the post-defense minimum, the attribute step, the critical
-  # tail and then the target's cards (battle.cpp:5625-5758). The critical is
+  # tail and then the target's cards. The critical is
   # decided first: it sets a non-player's base to its maximum and, in classic,
   # skips DEF. A classic player's hit takes its refine and masteries after DEF
   # and its attack cards only after the attribute step, Weapon Research and Hilt
@@ -1153,8 +1153,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       else: Map.get(physical_snapshot(attacker), :hilt_binding_atk, 0)
   end
 
-  # battle_addmastery: the hand's weapon masteries (the left hand's for its own
-  # weapon type) plus the banes.
+  # Add the hand's weapon masteries (the left hand's for its own weapon type) plus the banes.
   defp hand_mastery_atk(attacker, defender, attack_path \\ :primary) do
     key = if attack_path == :secondary, do: :left_weapon_mastery_atk, else: :weapon_mastery_atk
 
@@ -1252,8 +1251,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     |> RenewalAttack.finish_attack(context)
   end
 
-  # battle_calc_damage_parts: status ATK of every hand, the pseudo-element weapon
-  # share, weapon ATK, then equipment ATK, each step over all hands in turn.
+  # Apply elements to status ATK, the pseudo-element weapon share, weapon ATK,
+  # then equipment ATK, each step over all hands in turn.
   # Right-hand weapon status ATK doubles after its step.
   defp component_elements(hands, elements, hit) do
     step = &element_step(&1, &2, hit)
@@ -1315,8 +1314,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     )
   end
 
-  # battle_calc_element_damage: the post-defense attribute recipe, the classic
-  # post-element bonuses, then the 0 cap (`attribute_recover: no`).
+  # After defense, apply the attribute steps, then the classic post-element bonuses,
+  # then clamp damage to at least 0 (`attribute_recover: no`).
   defp post_defense_element(damage, hit, element, primary?) do
     damage = attribute_steps(damage, hit, element, primary?)
 
@@ -1329,10 +1328,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       else: max(damage, 0)
   end
 
-  # The attribute steps of battle_calc_element_damage. `primary?` says whether the
-  # hit's own element applies here (classic and non-player hits, and the
-  # Sacrifice group); the forced-neutral skills then take a neutral step. A hit
-  # that ignores elements or has no damage left takes none.
+  # `primary?` says whether the hit's own element applies in the post-defense
+  # attribute steps (classic and non-player hits, and the Sacrifice group).
+  # The forced-neutral skills then take a neutral step. A hit that ignores
+  # elements or has no damage left takes none.
   defp attribute_steps(damage, hit, element, primary?) do
     if Keyword.get(hit.opts, :ignore_element, false) or damage <= 0 do
       damage
@@ -1350,8 +1349,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   # their element even for renewal players.
   defp sacrifice_group?(opts), do: Keyword.get(opts, :skill_id) in [368, 2008, 5004, 2267, 8012]
 
-  # Renewal Envenom's flat ATK is player mastery ATK (battle.cpp:3811-3812); classic
-  # adds it after the attribute step and takes the element again (3719-3723).
+  # Renewal Envenom's flat ATK is player mastery ATK; classic adds it
+  # after the attribute step and takes the element again.
   defp renewal_envenom_atk(opts), do: Keyword.get(opts, :envenom_atk, 0)
 
   defp classic_envenom(damage, element, hit) do
@@ -1374,7 +1373,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
     end
   end
 
-  # battle_get_weapon_element: a skill element applies to both hands; otherwise
+  # A skill element applies to both hands; otherwise
   # each hand takes its weapon element and an endow overrides both.
   defp hand_elements(attacker, modifiers, opts) do
     case Keyword.get(opts, :element) do
@@ -1712,14 +1711,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   defp keep_plant({result, divisions}, plant), do: {Map.put(result, :plant, plant), divisions}
 
   # P.Atk (renewal 4th-job attacker stat): a percentage multiplier on base ATK
-  # applied before the skill ratio. rAthena battle.cpp:5532.
+  # applied before the skill ratio.
   defp apply_patk_multiplier(base_atk, attacker) do
     patk = Map.get(attacker.combat_stats, :patk, 0)
     div(base_atk * (100 + patk), 100)
   end
 
   # Res (renewal 4th-job defender stat): a soft-capped reduction applied to
-  # total ATK before the DEF formula. rAthena battle.cpp:5608.
+  # total ATK before the DEF formula.
   defp apply_res_reduction(total_atk, defender) do
     res = Map.get(defender.combat_stats, :res, 0)
     DamageShared.res_reduction(total_atk, res)
@@ -1981,8 +1980,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   @doc """
   The attacker's weapon element with its endow applied, ignoring ammunition:
-  the element a ground skill snapshots at placement (`skill_unitsetting`'s
-  `rhw.ele` overridden by an enchant).
+  the element a ground skill snapshots at placement (the right-hand weapon element,
+  overridden by an enchant).
   """
   @spec attack_element(Combatant.t(), map()) :: atom()
   def attack_element(attacker, attacker_modifiers) do

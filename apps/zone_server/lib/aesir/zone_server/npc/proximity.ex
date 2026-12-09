@@ -20,9 +20,8 @@ defmodule Aesir.ZoneServer.Npc.Proximity do
   square: a script NPC that is not hidden, a warp portal or a shop. No vending
   stall or chat room may be opened there.
 
-  Only `hidden` excludes a script NPC or a warp, as in rAthena's
-  `npc_isnear_sub` (`OPTION_HIDE`, which `disablenpc` also sets): a cloaked
-  one still counts.
+  As in the reference, only `hidden` excludes a script NPC or a warp.
+  `disablenpc` also sets this flag; a cloaked NPC still counts.
   """
   @spec npc_near?(String.t(), integer(), integer()) :: boolean()
   def npc_near?(map, x, y) do

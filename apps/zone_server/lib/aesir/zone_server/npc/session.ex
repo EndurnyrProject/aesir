@@ -18,16 +18,12 @@ defmodule Aesir.ZoneServer.Npc.Session do
   the one pending fire (`nd->u.scr.timerid`). Each command is a direct
   transcription of its reference function:
 
-  - starting (`npc_timerevent_start`) does nothing when already armed or
-    ticking; otherwise it arms a single `Process.send_after/3` for the first
-    label due strictly after `timer` (never a polling tick) and starts
-    ticking. With no label left it only ticks (idle).
-  - stopping (`npc_timerevent_stop`) disarms, and when ticking folds the
-    ticked time into `timer` and stops ticking.
-  - setting (`npc_settimerevent_tick`) stops a started timer, sets `timer`,
-    and starts it again if it was started.
-  - reading (`npc_gettimerevent_tick`) is `timer` plus the time ticked since
-    `timertick`.
+  - starting does nothing when already armed or ticking; otherwise it arms a
+    single `Process.send_after/3` for the first label due strictly after `timer`
+    (never a polling tick) and starts ticking. With no label left it only ticks (idle).
+  - stopping disarms and, when ticking, folds the ticked time into `timer` and stops ticking.
+  - setting stops a started timer, sets `timer`, and starts it again if it was started.
+  - reading returns `timer` plus the time ticked since `timertick`.
 
   `init_timer/2` (`initnpctimer`) clears `timertick`, sets the timer to 0 and
   starts it; `start_timer/2` (`startnpctimer`), `stop_timer/2`
@@ -57,17 +53,17 @@ defmodule Aesir.ZoneServer.Npc.Session do
   `begin_run/2` and closes it with `end_run/1`; its own timer commands see
   the run's view meanwhile, and every other process sees the real state:
 
-  - a run of this NPC's own timer sees no attached player, as
-    `npc_timerevent` clears `rid` for it.
-  - a run of a player's slot (or of `OnTimerQuit` on logout) sees that
-    player attached, `timer` at the label's time and `timertick` at the
-    run's start, as `npc_timerevent` and `npc_timerevent_quit` swap them in.
+  - a run of this NPC's own timer clears `rid` in its view and sees no attached
+    player.
+  - a run of a player's slot (or of `OnTimerQuit` on logout) swaps in that
+    player as the attachment, `timer` at the label's time and `timertick`
+    at the run's start.
 
   What the run writes to its view is dropped when it closes, as the
   reference restores the swapped fields after `run_script`; what it does to
   the armed fire and to player slots stays. A quit run of the attached
-  player itself also detaches it (`npc_timerevent_quit`). The session
-  monitors the run's process, so a run that dies closes too.
+  player itself also detaches that player. The session monitors the run's
+  process, so a run that dies closes too.
 
   ## Dispatch decoupling
 
@@ -80,20 +76,17 @@ defmodule Aesir.ZoneServer.Npc.Session do
 
   ## Flags
 
-  The three flags are rAthena's independent NPC view states
-  (`npc_enable_target` in `src/map/npc.cpp`): `enabled` is the inverse of
-  `is_invisible` (`enablenpc`/`disablenpc`), `hidden` is `OPTION_HIDE`
+  The three flags are rAthena's independent NPC view states: `enabled` is
+  the inverse of `is_invisible` (`enablenpc`/`disablenpc`), `hidden` is `OPTION_HIDE`
   (`hideonnpc`/`hideoffnpc`) and `cloaked` is `OPTION_CLOAK`
   (`cloakonnpc`/`cloakoffnpc`). As in the reference, disabling also sets
   `hidden` and enabling also clears it; `cloaked` is only changed by the cloak
   commands.
 
-  Each consumer reads the states its reference function reads: `visible?/1`
-  (shown to clients) needs all three clear, `touchable?/1` (the OnTouch area
-  scans, `npc_touch_areanpc`/`npc_touch_areanpc2`) ignores `hidden`,
-  `hidden?/1` alone gates a click (`npc_click`) and the nearby-NPC check
-  (`npc_isnear_sub`), and `enabled?/1` alone gates an attached event
-  (`npc_event_sub`).
+  As in the reference, `visible?/1` (shown to clients) requires the NPC to be
+  enabled, not hidden, and not cloaked. `touchable?/1` (the OnTouch area scans)
+  ignores `hidden`. `hidden?/1` alone gates a click and the nearby-NPC check,
+  and `enabled?/1` alone gates an attached event.
 
   `set_enabled/2`, `set_hidden/2` and `set_cloaked/2` write this process's
   state and mirror it to the public `:npc_session_flags` ETS table as
@@ -420,9 +413,9 @@ defmodule Aesir.ZoneServer.Npc.Session do
 
   @doc """
   Whether the NPC's OnTouch area can fire, read directly from ETS: enabled and
-  not cloaked. `hidden` does not block a touch, as in rAthena's
-  `npc_touch_areanpc` (`is_invisible`, `npc_is_cloaked`) and
-  `npc_touch_areanpc2` (`is_invisible || option&OPTION_CLOAK`).
+  not cloaked. `hidden` does not block a touch. The reference skips disabled
+  NPCs in both scans, checks cloaking for the touching player in the player
+  scan, and checks the NPC's own cloak flag in the monster scan.
   """
   @spec touchable?(view_target()) :: boolean()
   def touchable?(target) do
@@ -644,9 +637,8 @@ defmodule Aesir.ZoneServer.Npc.Session do
   defp attach_rid(state, nil), do: state
   defp attach_rid(state, char_id), do: %{state | rid: char_id}
 
-  # `npc_timerevent_start`: an attached player's slot starts from `timer`;
-  # this NPC's own timer arms the first label due after `timer` and ticks,
-  # unless already armed or ticking.
+  # An attached player's slot starts from `timer`. The NPC's own timer arms
+  # the first label due after `timer` and ticks, unless already armed or ticking.
   @spec timer_start(t()) :: t()
   defp timer_start(%{rid: nil, armed: nil, timertick: nil} = state) do
     now = now_ms()
@@ -667,8 +659,8 @@ defmodule Aesir.ZoneServer.Npc.Session do
     state
   end
 
-  # `npc_timerevent_stop`: an attached player's slot is cancelled; this
-  # NPC's own timer disarms, and folds its ticked time into `timer`.
+  # Stopping cancels an attached player's slot. The NPC's own timer disarms
+  # and folds its ticked time into `timer`.
   @spec timer_stop(t()) :: t()
   defp timer_stop(%{rid: nil} = state) do
     state = %{state | armed: nil, pending: []}
@@ -684,8 +676,8 @@ defmodule Aesir.ZoneServer.Npc.Session do
     state
   end
 
-  # `npc_settimerevent_tick`: always this NPC's own timer, whatever player is
-  # attached.
+  # Setting the tick always affects this NPC's own timer, regardless of
+  # which player is attached.
   @spec set_tick(t(), integer()) :: t()
   defp set_tick(state, ms) do
     started? = state.armed != nil or state.timertick != nil
@@ -696,7 +688,6 @@ defmodule Aesir.ZoneServer.Npc.Session do
     %{own | rid: state.rid}
   end
 
-  # `npc_gettimerevent_tick`.
   @spec elapsed(t()) :: integer()
   defp elapsed(%{timer: timer, timertick: nil}), do: timer
   defp elapsed(%{timer: timer, timertick: tick}), do: timer + now_ms() - tick
@@ -881,10 +872,9 @@ defmodule Aesir.ZoneServer.Npc.Session do
   defp effectively_visible?(%{enabled?: enabled?, hidden?: hidden?, cloaked?: cloaked?}),
     do: enabled? and not hidden? and not cloaked?
 
-  # Enabling, unhiding or uncloaking an NPC (rAthena's `NPCVIEW_VISIBLE`)
-  # re-runs the touch check of every player standing in its trigger area,
-  # whether or not the flip made it visible: the player's own check reads the
-  # flags again (`npc_enable_sub`).
+  # Enabling, unhiding or uncloaking an NPC re-runs the touch check for every
+  # player standing in its trigger area, whether or not the change made it
+  # visible: the player's own check reads the flags again.
   @spec recheck_touch_area(non_neg_integer()) :: :ok
   defp recheck_touch_area(gid) do
     case resolve(gid) do

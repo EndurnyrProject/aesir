@@ -83,8 +83,7 @@ defmodule Aesir.ZoneServer.Integration.AlchemistHomunculusLifecycleSkillsTest do
     end
   end
 
-  # skill.cpp skill_check_condition_castend: a missing Embryo fails the cast
-  # end with the item reply and spends nothing.
+  # A missing Embryo fails at cast end with the missing-item reply and spends nothing.
   test "missing item and failed transaction leave first Call entirely unchanged" do
     missing = start_alchemist(nil)
     missing_before = PlayerSession.get_state(missing.pid)

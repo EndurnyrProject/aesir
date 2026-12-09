@@ -1,11 +1,9 @@
 defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandlerTest do
   @moduledoc """
-  Covers the player's NPC timer slot (rAthena `sd->npc_timer_id`): arming from
-  the NPC's stored timer value and the one-slot rule (`npc_timerevent_start`),
-  firing in schedule order with the next label armed first (`npc_timerevent`),
-  running a label at once, taking over an open dialog, dropping a
-  slot whose NPC was reloaded, and the logout `OnTimerQuit` run
-  (`npc_timerevent_quit`).
+  Covers the player's NPC timer: arming from the NPC's stored timer value,
+  allowing just one slot per player, firing in schedule order with the next
+  label armed first, running a label at once, taking over an open dialog,
+  dropping a slot whose NPC was reloaded, and running `OnTimerQuit` on logout.
   """
 
   # Sync: `Npc.Registry.reload/1` writes the global `:persistent_term` registry.

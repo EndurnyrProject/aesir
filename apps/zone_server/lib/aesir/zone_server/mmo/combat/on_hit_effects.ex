@@ -5,21 +5,22 @@ defmodule Aesir.ZoneServer.Mmo.Combat.OnHitEffects do
 
   Two stages, as rAthena runs them for every hit that reaches the damage step:
 
-    * the additional-effect stage (`attack_stage/4`, `skill_additional_effect`)
+    * the additional-effect stage (`attack_stage/4`)
       rolls the attacker's bAddEff/bAddEff2 entries and its bAddEffOnSkill
       entries for the skill that hit, for a connected or blocked hit on a target
       that lives and can hold statuses, then, for a connected normal weapon
       attack on a player, the race procs (bDefSetRace and its siblings);
-    * the counter stage (`counter_stage/4`, `skill_counter_additional_effect`)
+    * the counter stage (`counter_stage/4`)
       rolls the bAddEffWhenHit entries of a player that was hit.
 
   The entries are read in registration order from `EquipAddEff`'s lists, which
-  complete each flag and duration as `pc_bonus_addeff` does. A bonus from the
-  equipped ammunition counts only for a ranged attack. A type or range the
-  entry narrows must match the attack. The status starts at level 7, 100 ms
-  after the hit, with the attacker as its source, whose status defense makes
-  the one roll at the entry's per-10000 rate; the roll is injectable through
-  `:roll` (the interpreter's `resistance_roll`) so tests are deterministic.
+  complete each flag and duration as the reference does when registering an
+  additional-effect bonus. A bonus from the equipped ammunition counts only
+  for a ranged attack. A type or range the entry narrows must match the attack.
+  The status starts at level 7, 100 ms after the hit, with the attacker as
+  its source, whose status defense makes the one roll at the entry's
+  per-10000 rate; the roll is injectable through `:roll` (the interpreter's
+  `resistance_roll`) so tests are deterministic.
   """
 
   import Bitwise

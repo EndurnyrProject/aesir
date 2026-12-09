@@ -114,8 +114,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
   end
 
   @doc """
-  Takes `amount` HP from the mob without any source, aggro, damage log or kill
-  (the reference's `status_zap`): a no-op unless `amount` is below current HP.
+  Takes `amount` HP from the mob without any source, aggro, damage log or kill.
+  Does nothing unless `amount` is below current HP.
   """
   @spec zap_hp(pid(), pos_integer()) :: :ok
   def zap_hp(pid, amount), do: GenServer.cast(pid, {:unit, {:zap_hp, amount}})
@@ -252,9 +252,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
   @doc """
   Force-cancels this mob's in-flight cast and reports what was cancelled.
 
-  Unconditional: it ignores the row's `cancelable` flag, mirroring rAthena's
-  forced `unit_skillcastcancel(target, 0)` (`spellbreaker.cpp:47`), so no
-  interruptibility model is needed. Returns the interrupted skill's identity so
+  Forced cancellation ignores the row's `cancelable` flag, so no interruptibility
+  model is needed. Returns the interrupted skill's identity so
   the caller can bill the cast synchronously (SA_SPELLBREAKER's SP math).
 
   Running in the mob's own process serializes it against that mob's pending

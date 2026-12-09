@@ -91,7 +91,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.StoneTest do
 
   defp entry(overrides), do: build(:status_entry, Keyword.put(overrides, :type, :sc_stone))
 
-  describe "speed handling (rAthena: SC_STONE is absent from status_calc_speed)" do
+  describe "movement speed recalculation does not account for SC_STONE" do
     test "does not declare a :speed calc flag" do
       refute :speed in Stone.metadata().calc_flags
     end

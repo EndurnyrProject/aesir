@@ -101,7 +101,7 @@ defmodule Aesir.ZoneServer.Mmo.MobManagement.Importer do
   Converts one rAthena `mob_db` row read in `mode`.
 
   `Attack2` is the maximum ATK in pre-renewal (`atk2`) and the MATK in renewal
-  (`matk`), as `mob.cpp` loads it.
+  (`matk`).
   """
   @spec to_definition(%{String.t() => term()}, :renewal | :pre_renewal) ::
           {:ok, MobDefinition.t()}

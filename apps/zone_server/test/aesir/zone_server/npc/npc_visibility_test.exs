@@ -702,7 +702,7 @@ defmodule Aesir.ZoneServer.Npc.NpcVisibilityTest do
       refute_receive :talked, 100
     end
 
-    test "clicking a cloaked NPC starts an Interaction, as npc_click only checks the hide" do
+    test "clicking a cloaked NPC starts an Interaction; the click gate only checks hiding" do
       gid = gid_for(ToggleNpc)
       NpcSession.set_cloaked(gid, true)
 

@@ -689,8 +689,8 @@ defmodule Aesir.ZoneServer.Npc.Transpiler do
     |> maybe_put(:hidden_name, hidden_name(entry.name))
   end
 
-  # rAthena registers every floating script itself (`map_addiddb` in
-  # `npc_parse_script`), not only its duplicates.
+  # When parsing NPC scripts, rAthena registers each floating script by ID,
+  # not just its duplicates.
   defp floating_source_spawns(%{kind: :floating, entry: entry}),
     do: put_state([floating_spawn(entry)], entry)
 

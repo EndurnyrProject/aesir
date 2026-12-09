@@ -6,7 +6,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   These mirror rAthena's `@baselvlup`/`@joblvlup`/`@job` commands. Level gains
   clamp to the job's caps, grant the matching status/skill points, and (for base
   levels) full-heal the character, matching `pc_baselevelup`. A job change follows
-  rAthena's `pc_jobchange` cleanup (drop out-of-tree skills without refunding,
+  the reference's cleanup (drop out-of-tree skills without refunding,
   reset job level, close vending, unequip what the new job cannot wear, end
   statuses tied to dropped skills) and updates the class sprite for the player and
   nearby observers. Its points settle in the reference's order: a base level
@@ -170,7 +170,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   end
 
   @doc """
-  Authoritative core for a job change (rAthena `pc_jobchange`): validates
+  Authoritative core for a job change: validates
   `job_id`, persists required equipment cleanup against the proposed job,
   force-closes vending, drops learned skills outside the new job's tree
   (no skill-point refund, unspent points kept), resets job level/exp to `1`/`0`,
@@ -730,9 +730,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
     DyeHandler.reconcile(state)
   end
 
-  # rAthena `skill_get_sc`: a skill's granted SC is a field on its skill_db
-  # record. For each dropped skill, look up its `Definition.status` in the catalog
-  # and end that status on the player if the skill grants one.
+  # A skill's granted SC is a field on its `skill_db` record. For each dropped skill,
+  # look up its `Definition.status` in the catalog and end that status on the player
+  # if the skill grants one.
   defp end_dropped_statuses(char_id, dropped_ids) do
     for skill_id <- dropped_ids,
         {:ok, %{status: status}} when not is_nil(status) <- [Catalog.by_id(skill_id)] do

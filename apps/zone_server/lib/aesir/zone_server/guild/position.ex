@@ -44,9 +44,8 @@ defmodule Aesir.ZoneServer.Guild.Position do
   end
 
   @doc """
-  The 20 default positions seeded on guild creation (rAthena
-  `int_guild.cpp`): index 0 `"GuildMaster"` with invite+expel, index 19
-  `"Newbie"` with no flags, indexes 1-18 blank with no flags.
+  The 20 default positions seeded on guild creation: index 0 `"GuildMaster"` with
+  invite+expel, index 19 `"Newbie"` with no flags, indexes 1-18 blank with no flags.
   """
   @spec defaults() :: [t()]
   def defaults do

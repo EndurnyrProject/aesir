@@ -178,8 +178,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
     end
   end
 
-  # An attack skill aimed at its caster fails like any non-enemy target
-  # (`battle_check_target` with `BCT_ENEMY` refuses `src == target`).
+  # An attack skill aimed at its caster fails like any non-enemy target:
+  # the enemy-target check rejects a target that is also the source.
   defp check_default_target(_game_state, :self, %{target_type: :target_enemy}),
     do: {:error, :invalid_target}
 
@@ -815,7 +815,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
     end
   end
 
-  # The reference's own cast-time override list (`unit.cpp`): these skills set
+  # The reference's own cast-time override list: these skills set
   # its `combo` flag after it was cleared, so pre-renewal treats them as an
   # immediate cast even without a cast time. Asura Strike and Spell Breaker
   # always; Resurrection only against an undead target (its level 4 has no

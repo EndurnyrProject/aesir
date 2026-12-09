@@ -234,7 +234,7 @@ defmodule Aesir.ZoneServer.Unit.Shop do
 
   defp resolve_buy_line(_shop, _request, _player_state), do: {:error, :item_not_in_shop}
 
-  # A non-stackable line buys one unit whatever the request says (npc.cpp:2853-2857).
+  # A non-stackable line buys one unit whatever the request says.
   defp buy_amount(item_def, amount),
     do: if(ItemDefinition.stackable?(item_def), do: amount, else: 1)
 

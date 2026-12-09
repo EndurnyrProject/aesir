@@ -669,7 +669,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
     # the client's interpolation (and skipping over warp/trap cells). A walk
     # already under way is redirected when its pending step lands instead of
     # starting a second step chain.
-    # A walk start (not a redirect) checks the pet recall (`unit_walktoxy`).
+    # A walk start (not a redirect) checks whether to recall the pet.
     if walking? do
       {:noreply, StateCommit.commit(state, %{game_state | walk_target: {dest_x, dest_y}})}
     else
@@ -1338,9 +1338,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
     do: displace(state, {expected_x, expected_y, map_name}, {x, y}, false)
 
   @doc """
-  An unchecked `unit_movepos` of the player (Ankle Snare's pull,
-  `skill.cpp:7017`): `handle_displacement/6`, then, unless a warp fired, the
-  pet check with `checkpath` false (`unit.cpp:1220-1232`).
+  Repositions the player without a path check (Ankle Snare's pull):
+  `handle_displacement/6`, then, unless a warp fired, the pet check with
+  `checkpath` false.
   """
   @spec handle_movepos(
           SessionState.t(),

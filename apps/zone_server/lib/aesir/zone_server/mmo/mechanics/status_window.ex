@@ -3,10 +3,10 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.StatusWindow do
   Contract for the two-part combat values of the player status window.
 
   The client shows ATK, MATK, DEF and MDEF as a left and a right value, and each
-  mode splits a player's battle status differently (rAthena `pc_leftside_*` and
-  `pc_rightside_*` in `pc.hpp`, sent by `clif_updatestatus`). Implementations map
-  battle components that shared orchestration has already computed onto the status
-  parameters the window reads; they perform no lookups.
+  mode splits a player's battle status differently. rAthena sends both values in
+  status updates. Implementations map battle components that shared orchestration
+  has already computed onto the status parameters the window reads; they perform
+  no lookups.
   """
 
   @typedoc """

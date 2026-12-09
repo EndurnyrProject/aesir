@@ -59,7 +59,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Movement do
   The map name is often a runtime value in transpiled scripts (`.@map$`,
   `strnpcinfo(4)`, a concat), so the rAthena special targets are resolved here
   too: `"Random"` warps to a random walkable cell and `"SavePoint"`/`"Save"`
-  to the save point, both ignoring the coordinates (matching `buildin_warp`).
+  to the save point, both ignoring the coordinates.
   """
   @spec warp(Ctx.t(), String.t(), non_neg_integer(), non_neg_integer()) :: Ctx.t()
   def warp(%Ctx{status: {:error, _}} = ctx, _map, _x, _y), do: ctx
@@ -218,7 +218,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Movement do
 
   @doc """
   Warps a unit to `(x, y)` on `map` (rAthena `unitwarp`) and returns the
-  reference's raw `unit_warp` result, where `0` is success.
+  reference's raw warp result code, where `0` is success.
 
   `unit_id` `0` is the script's own unit: the monster an `OnTouchNPC` run is
   attached to (`Ctx.attached_unit`), else the attached player. Any other id
@@ -232,8 +232,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.Movement do
   negative coordinate picks a random cell of the map
   (`Cell.random_traversable_inland/1`), an unwalkable one a cell within 4 of
   it (`Cell.random_traversable_near/3`). An attached player whose warp is
-  refused returns `1` (`pc_setpos`); another player's warp is cast to their
-  session and returns `0`.
+  refused returns `1`; another player's warp is cast to their session and
+  returns `0`.
   """
   @spec unitwarp(Ctx.t(), integer(), String.t(), integer(), integer()) :: {Ctx.t(), integer()}
   def unitwarp(%Ctx{status: {:error, _}} = ctx, _unit_id, _map, _x, _y), do: {ctx, 0}

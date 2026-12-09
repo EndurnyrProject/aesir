@@ -1,7 +1,6 @@
 defmodule Aesir.ZoneServer.Unit.Player.QuestInfoView do
   @moduledoc """
-  Per-player evaluation and display of NPC quest-icon bubbles (rAthena
-  `pc_show_questinfo`).
+  Per-player evaluation and display of NPC quest-icon bubbles.
 
   NPCs declare quest icons in their `OnInit` handlers via the `questinfo`
   DSL op, which registers them into `Aesir.ZoneServer.Npc.QuestInfo`. This

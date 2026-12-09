@@ -3,8 +3,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DecreaseAgi do
   Decrease AGI (SC_DECREASEAGI).
 
   Lowers AGI by 2 + skill level (val1) and reduces movement speed, stripping
-  active speed buffs when applied. rAthena's `status_calc_speed` applies a flat
-  `max(val, 25)` slow regardless of skill level, modelled here as
+  active speed buffs when applied. The reference's movement speed recalculation
+  applies a flat `max(val, 25)` slow regardless of skill level, modelled here as
   `movement_speed: 25` (positive = slower).
   """
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,

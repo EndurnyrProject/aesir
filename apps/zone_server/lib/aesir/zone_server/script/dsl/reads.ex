@@ -787,9 +787,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.Reads do
   end
 
   @doc """
-  The position of the NPC named `ref` (a unique name, rAthena `npc_name2id`)
-  or carrying gid `ref` as `{map_name, x, y}` (rAthena
-  `getmapxy(<map$>,<x>,<y>,BL_NPC,<npc>)`). An NPC that does not resolve
+  Returns `{map_name, x, y}` for the NPC with the unique name or gid `ref`
+  (rAthena `getmapxy(<map$>,<x>,<y>,BL_NPC,<npc>)`). An NPC that does not resolve
   returns `:error`: the reference pushes -1, leaves the output variables
   untouched and keeps the script running.
   """

@@ -1,12 +1,11 @@
 defmodule Aesir.ZoneServer.Unit.Mob.QuestHuntCredit do
   @moduledoc """
   Fans a mob kill out to the sessions that may credit it against a hunting
-  quest, mirroring rAthena's `mob.cpp:3576` dispatch into
-  `quest_update_objective_sub` (`quest.cpp:729`).
+  quest.
 
   Recipients are the solo killer, or -- when the killer is in a party --
-  every party member currently online on the mob's map within `AREA_SIZE`
-  (14) cells (Chebyshev) of the kill cell. rAthena filters party hunt credit
+  every party member currently online on the mob's map within view range
+  (14 cells by Chebyshev distance) of the kill cell. rAthena filters party hunt credit
   on party id, map, and range only: there is deliberately **no alive/HP
   filter** (a dead-but-in-range member still gets the tick), and the killer is
   naturally included exactly once via the same range scan, never double-counted.

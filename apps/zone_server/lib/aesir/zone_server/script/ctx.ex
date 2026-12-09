@@ -42,9 +42,9 @@ defmodule Aesir.ZoneServer.Script.Ctx do
   `attached_unit`: the unit the reference's `st->rid` names, which unit
   commands with id 0 (`unitwarp`) target. Player commands still end the script.
 
-  A boot `OnInit` run waits for each handler to end or first suspend, as
-  rAthena's `npc_event_doall` returns once a script sleeps: `awaiter` is that
-  waiting process, which `sleep` releases before it pauses.
+  A boot `OnInit` run waits for each handler to end or first suspend, just as
+  the reference's event dispatcher returns once a script sleeps. `awaiter`
+  is the waiting process, which `sleep` releases before it pauses.
   """
 
   use TypedStruct
@@ -180,9 +180,9 @@ defmodule Aesir.ZoneServer.Script.Ctx do
   end
 
   @doc """
-  Reports that script command `buildin` failed without changing its status, so
-  the script keeps running, as `run_func` does when a buildin returns failure
-  without ending the script.
+  Reports that script command `buildin` failed without changing its status.
+  As in the reference, the script keeps running when a command returns
+  failure without ending the script.
 
   Only a command that ends the script halts (`halt/2`); every other failure
   logs a warning here and carries on. The failure is also recorded in
@@ -231,7 +231,7 @@ defmodule Aesir.ZoneServer.Script.Ctx do
   def attached?(%__MODULE__{}), do: true
 
   @doc """
-  Drops the player or unit the script runs for (rAthena `script_detach_rid`).
+  Drops the player or unit the script runs for.
 
   The ctx keeps its NPC, source and script-local `vars` but takes the
   `detached/2` shape, so from here on player commands end the script and

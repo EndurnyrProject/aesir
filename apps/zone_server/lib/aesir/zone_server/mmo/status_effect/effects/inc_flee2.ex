@@ -12,7 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.IncFlee2 do
   (`combat_calculations.ex`) and is consumed as `rnd(1000) < perfect_dodge`
   (`hit_calculations.ex:138-146`), the same 0-1000 scale as rAthena's
   `rnd()%1000 < flee2`. rAthena's `SC_INCFLEE2` adds `val1*10` to `flee2`
-  (`bonus bFlee2` -> `flee2 += val*10`, pc.cpp:3832). To grant `val1` percentage
+  (`bonus bFlee2` -> `flee2 += val*10`). To grant `val1` percentage
   points of perfect dodge, `val1` is therefore scaled by **10** into Aesir's
   tenths unit. (`SC_INCCRI` stays raw because its stat is whole-percent; the two
   differ because Aesir's crit and perfect-dodge stats use different units.)

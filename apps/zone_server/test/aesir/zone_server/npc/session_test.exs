@@ -535,8 +535,8 @@ defmodule Aesir.ZoneServer.Npc.SessionTest do
     end
   end
 
-  # rAthena `initnpctimer`/`startnpctimer`/`stopnpctimer` with an attached
-  # `nd->u.scr.rid` (script.cpp) and `npc_timerevent_start`/`_stop` (npc.cpp).
+  # With a player attached to the NPC, `initnpctimer`/`startnpctimer`/`stopnpctimer`
+  # start or stop the player's timer slot.
   # The player's session is this test process, so its slot commands arrive as
   # casts.
   describe "player-attached timers" do

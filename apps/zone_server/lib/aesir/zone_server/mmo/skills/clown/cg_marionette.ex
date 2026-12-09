@@ -89,10 +89,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgMarionette do
     end
   end
 
-  # The reference refuses these inside its implementation, after the requirement
-  # is paid, and clears SKILL_NOCONSUME_REQ's items on the way out. The
-  # performer rule needs a player target; the Curse and Quagmire rule reads the
-  # target's own status container, whichever unit it is.
+  # The reference refuses these during the cast, after the upfront requirement
+  # is paid, and skips item consumption on failure. The performer rule needs a
+  # player target; the Curse and Quagmire rule reads the target's own status
+  # container, whichever unit it is.
   @spec cast_gate(PlayerState.t(), target()) :: :ok | {:error, atom()}
   defp cast_gate(caster, {:player, target}) do
     cond do

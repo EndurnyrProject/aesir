@@ -529,9 +529,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
   @doc """
   Credits the base EXP member `char_id` was taxed: the full amount to the
   member's own contribution, and that amount scaled by
-  `Config.guild_exp_rate/0` to the guild (rAthena `guild_payexp` and the
-  `GMI_EXP` branch of `mapif_parse_GuildMemberInfoChange`). Both are capped at
-  `MAX_GUILD_EXP`.
+  `Config.guild_exp_rate/0` to the guild. Both are capped at 2,147,483,647 EXP.
 
   Runs the level-up loop inside the entry (one skill point per level, exp reset
   to progress-toward-next on each level, frozen at the level cap), persists the

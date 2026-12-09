@@ -34,7 +34,7 @@ defmodule Aesir.CharServer do
 
   # Character slots exposed to the client. Aesir has no VIP/billing tiers, so
   # normal/producible/valid all equal this. The client renders max(@max_chars/3, 1)
-  # pages of 3 slots; matches rAthena MAX_CHARS for the latest packetver.
+  # pages of 3 slots; the cap matches rAthena's for the latest packet version.
   @max_chars 15
   @protocol_version 1
 

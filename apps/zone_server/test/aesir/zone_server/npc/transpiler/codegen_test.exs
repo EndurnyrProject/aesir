@@ -298,8 +298,8 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.CodegenTest do
     assert src =~ "{ctx, _} = scoped_call(ctx, [get_local(ctx, :\"sub$\", \"\"), 0], &fn_cell/2)"
   end
 
-  # rAthena stores into a variable without a `$` as a number (`set_reg_num`), and keeps a switch
-  # subject in the int variable `$@__SW…_VAL`, whose case labels may only be integers.
+  # rAthena stores values as numbers in variables without a `$` suffix. It keeps a switch
+  # subject in the integer variable `$@__SW…_VAL`, and case labels may only be integers.
   test "a string value stored in an int variable is converted to a number" do
     src =
       gen!("""

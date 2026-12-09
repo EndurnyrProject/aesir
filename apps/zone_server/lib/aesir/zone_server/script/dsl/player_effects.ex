@@ -489,13 +489,11 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   Attaches the script to the online player with `account_id` (rAthena
   `attachrid`), so subsequent commands, reads and dialog target that player.
 
-  The player the script is attached to is let go, as `script_detach_rid`
-  does (the dialog the script took over there holds them again, or they are
-  free), then the target's session attaches the script the way the
-  reference's `script_attach_state` does, taking over the dialog holding
-  them, if any (`PlayerSession.attach_script/4`). Without `force` (default
-  on) a player held by a script refuses at once, and the script stays with
-  its player. A forced attach waits while the target's script runs between
+  The script lets go of its current player (the dialog it took over there holds
+  them again, or they are free). Then the target's session attaches the script,
+  taking over the dialog holding the target, if any (`PlayerSession.attach_script/4`).
+  Without `force` (default on) a player held by a script refuses at once, and the script stays
+  with its player. A forced attach waits while the target's script runs between
   two waits, so letting the old player go first keeps two scripts forcing
   their way onto each other's players from waiting on each other.
   Re-attaching to that same player changes nothing.

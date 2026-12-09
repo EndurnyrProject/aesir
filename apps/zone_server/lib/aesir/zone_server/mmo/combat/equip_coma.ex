@@ -1,6 +1,6 @@
 defmodule Aesir.ZoneServer.Mmo.Combat.EquipComa do
   @moduledoc """
-  Pure equipment coma eligibility and chance policy (`battle_check_coma`).
+  Pure equipment coma eligibility and chance policy.
 
   The class bonuses count against every eligible target; the race bonuses only
   against one that is not status-immune. A monster in the GvG group is never

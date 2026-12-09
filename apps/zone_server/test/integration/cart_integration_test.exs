@@ -65,7 +65,7 @@ defmodule Aesir.ZoneServer.Integration.CartIntegrationTest do
   @potion 501
   @status_id :sc_push_cart
   @base_walk_speed 150
-  # rAthena status_calc_speed: the cart slows movement by (50 - 5*MC_PUSHCART)%.
+  # rAthena's movement speed recalculation: the cart slows movement by (50 - 5*MC_PUSHCART)%.
   @pushcart_speed_penalty 50
 
   describe "mount" do

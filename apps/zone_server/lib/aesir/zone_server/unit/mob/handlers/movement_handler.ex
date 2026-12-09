@@ -107,8 +107,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
     end
   end
 
-  # A chase walk (`unit_walktobl`) is refused only by the 14-step rule; any
-  # other request is a new walk with the 17-step refusal too.
+  # A chase walk is refused only by the 14-step rule; any other request is a
+  # new walk with the 17-step refusal too.
   defp request_path(map_data, from, to, true), do: Pathfinding.rewalk_path(map_data, from, to)
   defp request_path(map_data, from, to, false), do: Pathfinding.walk_path(map_data, from, to)
 

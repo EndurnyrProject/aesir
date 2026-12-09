@@ -6,23 +6,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandler do
 
   A player holds at most one slot across every NPC. `start/4` arms it at the
   first `OnTimer<ms>` label of the NPC due after the NPC's stored timer value,
-  and is a no-op while a slot is armed (`npc_timerevent_start`). `stop/1`
-  cancels whatever slot is armed (`npc_timerevent_stop`). When a label fires
-  (`fire/2`, `npc_timerevent`) the next label is armed first, then the label
-  runs attached to this player at once, never queued behind an open dialog:
-  it takes the dialog lock, and an open dialog is kept beneath it until it
-  ends, detaches the player or pauses for them
-  (`NpcInteractionHandler.attach/2`, rAthena `script_attach_state`); while
-  the open dialog's script runs between two waits, the label starts once it
-  waits. The
-  slot watches the NPC session it was started from: when that session stops
-  (a script reload) the slot is dropped at once (`npc_down/2`), as the
-  reference's NPC unload deletes every player's slot of the NPC. Labels are
-  armed from the scheduled time of the one before, as the reference's timer
-  loop passes the scheduled tick to the fire.
+  and is a no-op while a slot is armed. `stop/1` cancels whatever slot is
+  armed. When a label fires (`fire/2`), the next label is armed first, then the
+  label runs attached to this player at once, never queued behind an open
+  dialog: it takes the dialog lock, and an open dialog is kept beneath it until
+  the label ends, detaches the player or pauses for them (`NpcInteractionHandler.attach/2`).
+  If the open dialog's script is running between two waits, the label starts
+  only once the script waits. The slot watches the NPC session it was started
+  from: when that session stops (a script reload), the slot is dropped at once
+  (`npc_down/2`), as the reference's NPC unload deletes every player's slot of
+  the NPC. Labels are armed from the scheduled time of the one before, as the
+  reference's timer loop passes the scheduled tick to the fire.
 
-  On logout `quit/1` (`npc_timerevent_quit`) drops the slot and runs the NPC's
-  `OnTimerQuit` label attached to this player, if it declares one.
+  On logout `quit/1` drops the slot and runs the NPC's `OnTimerQuit` label,
+  if it declares one, attached to this player.
   """
 
   alias Aesir.ZoneServer.Npc.Events, as: NpcEvents
@@ -81,7 +78,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandler do
 
   @doc """
   Drops the slot when `monitor` is its watch on the NPC session, which has
-  stopped (`npc_unload`). `:error` when it is not.
+  stopped. Returns `:error` when `monitor` is not that watch.
   """
   @spec npc_down(SessionState.t(), reference()) :: {:ok, SessionState.t()} | :error
   def npc_down(%{npc_timer: %{monitor: monitor, timer: timer}} = state, monitor)

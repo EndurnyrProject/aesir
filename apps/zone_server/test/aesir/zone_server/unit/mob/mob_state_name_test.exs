@@ -9,7 +9,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobStateNameTest do
     build(:mob_state, mob_data: build(:mob_definition, Map.new(attrs)))
   end
 
-  describe "set_name/2 (rAthena mob_parse_dataset)" do
+  describe "set_name/2 for monster spawns" do
     test "an unnamed spawn shows the database Name" do
       assert MobState.display_name(mob(name: "Poring")) == "Poring"
     end
@@ -54,7 +54,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobStateNameTest do
     end
   end
 
-  test "a class change drops the spawn name for the new form's Name (mob_class_change)" do
+  test "a class change drops the spawn name for the new form's Name" do
     state =
       mob(name: "Elder")
       |> MobState.set_name("Guard")

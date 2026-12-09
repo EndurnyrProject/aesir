@@ -3,7 +3,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SpcostRate do
   Skill SP-cost reduction buff (SC_SPCOST_RATE).
 
   rAthena stores `val1` as a positive reduction percentage and subtracts it from
-  `dsprate` (`status.cpp:3787`: `sd->dsprate -= sc->getSCE(SC_SPCOST_RATE)->val1`);
+  `dsprate`;
   items pass +10/+15. Aesir models SP cost as an additive `sp_cost_rate` delta
   where negative = cheaper, so this module NEGATES `val1`
   (`%{sp_cost_rate: -val1}`). Consumed in `skill/interpreter.ex`. val1-driven.

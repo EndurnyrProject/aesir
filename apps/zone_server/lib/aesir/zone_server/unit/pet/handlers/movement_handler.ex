@@ -405,7 +405,8 @@ defmodule Aesir.ZoneServer.Unit.Pet.Handlers.MovementHandler do
          do: random_behind(pet, tx, ty, tries - 1)
   end
 
-  # `unit_can_reach_pos(bl, x, y, 0)`: the same cell, or a path over CELL_CHKNOREACH.
+  # The same cell is reachable. Otherwise, search for a path around obstacles,
+  # ignoring cell occupancy and treating the map's last row and column as open.
   defp reachable?(%PetState{x: x, y: y}, {x, y}), do: true
 
   defp reachable?(pet, cell) do

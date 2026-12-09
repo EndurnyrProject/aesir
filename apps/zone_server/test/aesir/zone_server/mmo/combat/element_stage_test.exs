@@ -1,7 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.Combat.ElementStageTest do
   @moduledoc """
-  Where each physical hit takes its attribute steps (battle.cpp battle_calc_damage_parts,
-  battle_calc_element_damage), observed through the steps the calculator runs.
+  Where physical hits take their attribute steps: on damage components or
+  after defense, depending on the hit, as observed in the calculator's steps.
   """
 
   use ExUnit.Case, async: true

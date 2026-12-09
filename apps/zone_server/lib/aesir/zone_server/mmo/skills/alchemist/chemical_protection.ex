@@ -2,10 +2,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.ChemicalProtection do
   @moduledoc """
   Shared cast for the four Chemical Protection skills.
 
-  The reference refuses a target that is not a player, or a player missing the
-  protected piece, from inside the implementation and sets
-  `SKILL_NOCONSUME_REQ`: the failure is reported and the Coating Bottle is
-  spared. A refused status start is not a cast failure.
+  The reference skill implementation refuses a target that is not a player or
+  is missing the protected piece. The failure is reported, and skipping cast-end
+  requirement consumption spares the Coating Bottle. A refused status start is
+  not a cast failure.
 
   The weapon piece is whatever the right hand holds. The shield piece is
   whatever the left hand holds: a shield, a left-hand weapon, or a two-handed

@@ -383,7 +383,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Items do
 
   @doc """
   Raises the equipment worn in equip `slot` by `up` refine levels (default `1`,
-  rAthena `successrefitem`), clamped to `MAX_REFINE`, through the session seam
+  rAthena `successrefitem`), clamped to the refine cap (20), through the session seam
   with no ore/zeny cost. The item's refine is persisted and combat stats
   recalculated when it was equipped. An empty/unknown slot is a no-op (the
   value rAthena returns is not exposed, matching the other statement effects).
@@ -530,7 +530,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Items do
 
   @doc """
   Whether the inventory item at `index` is currently refinable (a refineable
-  item type, below `MAX_REFINE`). Pure read; `false` for a missing index.
+  item type, below the refine cap of 20). Pure read; `false` for a missing index.
   """
   @spec refinable?(Ctx.t(), non_neg_integer()) :: boolean()
   def refinable?(%Ctx{game_state: nil} = ctx, _index), do: no_player!(ctx, "refinable?/2")

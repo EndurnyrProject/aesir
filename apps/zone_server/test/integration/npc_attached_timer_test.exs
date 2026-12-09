@@ -9,8 +9,8 @@ defmodule Aesir.ZoneServer.NpcAttachedTimerIntegrationTest do
   2. A player logging out with an armed slot runs the NPC's `OnTimerQuit`
      label attached to them, and its player commands still reach the session.
   3. A label firing while the player is in another NPC's dialog takes the
-     player over (rAthena `script_attach_state`): the open dialog comes back
-     when the label ends, and is lost when the label waits for the player.
+     player over: the open dialog comes back when the label ends, and is
+     lost when the label waits for the player.
      While the open dialog's script runs between two waits, the label starts
      only once it waits.
   4. The label's view of the NPC timer lasts until its first wait: before it,

@@ -107,7 +107,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.TargetResolver do
 
   @doc """
   Gates out dead units and destroyed skill-unit cells. A pet is never a
-  target (`battle_check_target` default case, `battle.cpp:8000`).
+  target.
   """
   @spec ensure_targetable(struct() | map(), target_type() | :pet) ::
           :ok | {:error, :target_dead | :invalid_target}

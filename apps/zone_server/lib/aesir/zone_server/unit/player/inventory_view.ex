@@ -55,7 +55,8 @@ defmodule Aesir.ZoneServer.Unit.Player.InventoryView do
 
   `reason` is an `ItemContainer.add_error/0` from the inventory recipe; a
   reason no inventory add can produce returns `nil` so a caller never sends a
-  meaningless code. Mirrors the reference's `clif_additem(sd, 0, 0, flag)`.
+  meaningless code. This mirrors the reference's inventory-add reply to the
+  player with a failure code and both the inventory slot and amount passed as 0.
   """
   @spec item_add_failed(atom()) :: ItemAddFailed.t() | nil
   def item_add_failed(:invalid), do: %ItemAddFailed{result: :ITEM_ADD_RESULT_INVALID}

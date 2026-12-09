@@ -1,10 +1,10 @@
 defmodule Aesir.ZoneServer.Unit.Mob.QuestHuntCreditTest do
   @moduledoc """
-  Exercises hunt-credit fan-out on a mob kill (`quest_update_objective_sub`,
-  quest.cpp:729): the solo killer alone with no party, the killer plus every
-  party co-member online, on the mob's map, and within `AREA_SIZE` cells of
-  the kill -- with no alive filter, so a dead-but-in-range member is still
-  credited -- and the exclusion of out-of-range and off-map members.
+  Exercises hunt-credit sharing on a mob kill: only the killer gets credit
+  without a party. With a party, credit goes to the killer plus every party
+  co-member who is online, on the mob's map, and within the view range in
+  cells of the kill. There is no alive check, so a dead member in range still
+  gets credit. Out-of-range and off-map members get none.
   """
 
   use ExUnit.Case, async: false

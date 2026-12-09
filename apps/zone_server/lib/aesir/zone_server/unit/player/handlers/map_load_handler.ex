@@ -213,8 +213,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   # icons to *other* observers, and the on-apply broadcasts during `init` fire
   # before the player is in the spatial index — so nothing tells the owner
   # about state restored at login (the cart re-mounted by `load_on_spawn`,
-  # persisted statuses). Mirrors rAthena's login self-sync in `pc_authok`
-  # (own options + EFST icons).
+  # persisted statuses). As at login in the reference, send the player their own
+  # options and EFST icons.
   defp send_own_status_sync(connection_pid, char_id) do
     MessageRouter.send_to(connection_pid, StatusDisplay.state_packet(:player, char_id))
 

@@ -17,9 +17,8 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.ModuleName do
   @root "Aesir.ZoneServer.Content.Npc"
 
   @doc """
-  The player-visible display name: rAthena's `npc_parsename` display part
-  (everything before `::`), cut at the `#` suffix. `::Name` has an empty
-  display name.
+  The player-visible display name is everything before `::`, cut at the `#`
+  suffix. `::Name` has an empty display name.
   """
   @spec display_name(String.t()) :: String.t()
   def display_name(name) do

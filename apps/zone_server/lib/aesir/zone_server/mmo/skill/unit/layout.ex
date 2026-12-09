@@ -43,7 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Layout do
   leaves corner gaps a unit can slip through, so the wall doubles up on the two
   cells beside the center. Which way that staircase steps depends on which
   diagonal the caster faces, so the two cases are mirror images. These are
-  rAthena's eight Fire Wall layouts (`skill_init_unit_layout`).
+  rAthena's eight Fire Wall layouts.
 
   `y` grows northward, matching the rest of the direction code.
   """

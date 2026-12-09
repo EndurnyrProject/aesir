@@ -11,9 +11,9 @@ defmodule Aesir.ZoneServer.Mmo.JobManagement.Importer do
     * `job_exp.yml`         - `BaseExp` groups (carry `MaxBaseLevel`) and
                               `JobExp` groups (carry `MaxJobLevel`)
 
-  rAthena builds with `HP_SP_TABLES` enabled, so the explicit base-point tables
+  rAthena builds with base-point table support enabled, so the explicit tables
   win where present; any level the table leaves at `0` is filled with the
-  `calc_basehp/sp/ap` formula (`pc.cpp`), driven by `HpFactor`/`HpIncrease` and
+  base HP/SP/AP formula, driven by `HpFactor`/`HpIncrease` and
   friends. The 4th jobs ship no HP/SP table at all, so they are entirely
   formula-driven. We pre-resolve this here, baking complete dense tables (from
   level 1 to `MaxBaseLevel`) so the runtime stays a plain level lookup.
@@ -220,7 +220,7 @@ defmodule Aesir.ZoneServer.Mmo.JobManagement.Importer do
     end)
   end
 
-  # rAthena calc_basehp (renewal): the pre-re Ninja/Gunslinger HP block is skipped.
+  # Renewal base HP calculation skips the pre-renewal Ninja/Gunslinger HP adjustment.
   @spec calc_hp(pos_integer(), map(), atom()) :: non_neg_integer()
   defp calc_hp(level, f, family) do
     base = 35.0 + Float.floor(level * (f.hp_increase / 100)) + factor_sum(level, f.hp_factor)

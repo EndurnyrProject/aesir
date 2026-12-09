@@ -2,8 +2,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AspdPotion1 do
   @moduledoc """
   Attack-speed potion, tier 1 (SC_ASPDPOTION1).
 
-  Grants flat ASPD points by `val1` for the duration (renewal
-  `status.cpp:8285-8286`; items pass 6).
+  Grants flat ASPD points by `val1` for the duration (renewal; items pass 6).
 
   Deviation from rAthena: rAthena keeps all four ASPD potions active and honours
   only the highest tier's value. Aesir's modifier merge sums shared keys, so the

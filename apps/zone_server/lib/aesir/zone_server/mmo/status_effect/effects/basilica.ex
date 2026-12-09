@@ -95,7 +95,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Basilica do
   end
 
   @doc """
-  rAthena `pc_cell_basilica`, run on a player's walk step and warp arrival in
+  Checks sanctuary cells on a player's walk step and warp arrival in
   pre-renewal: on a sanctuary cell a player without `sc_basilica` receives it
   indefinitely; anywhere else a player holding it loses it, and a sanctuary's
   caster moved off its cells ends the sanctuary.

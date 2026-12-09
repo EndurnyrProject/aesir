@@ -8,9 +8,9 @@ defmodule Aesir.ZoneServer.Script.Dsl do
   groups:
 
   - **Effects** (`(ctx, args) -> ctx`) perform their subsystem side effect. A
-    refusal is a failed command and the script goes on (`Ctx.fail/3`), as the
-    reference's `run_func` does; only a command whose reference ends the script
-    ends it (`Ctx.halt/2`, which throws `{:script_end, ctx}`).
+    refusal is a failed command and the script goes on (`Ctx.fail/3`), as in
+    the reference; only a command that ends the script there ends it here
+    (`Ctx.halt/2`, which throws `{:script_end, ctx}`).
   - **Reads** (`(ctx) -> value`) pull a value out of `ctx.game_state`; with no
     player attached they end the script.
 

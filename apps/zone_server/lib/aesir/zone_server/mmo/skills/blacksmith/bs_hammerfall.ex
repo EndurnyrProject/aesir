@@ -123,8 +123,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsHammerfall do
   defp perform_castend_tail(_no_player_caster, _target_ref), do: :ok
 
   # Every enemy the area held is stunned, whatever its type: the reference's
-  # re-entry runs over BL_CHAR and its timer applies the status to the recorded
-  # target, so an enemy player on a PvP map is stunned too.
+  # re-entry checks players, monsters, homunculi, mercenaries and elementals.
+  # Its timer applies the status to the recorded target, so an enemy player on
+  # a PvP map is stunned too.
   defp stun({unit_type, target_id}, level, caster_id) do
     StatusInterpreter.apply_status(unit_type, target_id, :sc_stun,
       caster_id: caster_id,

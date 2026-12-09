@@ -300,8 +300,8 @@ defmodule Aesir.ZoneServer.Unit.Movement do
 
   defp end_moved_statuses(_kind, _mover, _previous, _map_name, _state), do: :ok
 
-  # Ground units and movement contact act only on BL_CHAR units, which
-  # exclude pets (rAthena `map_moveblock`, `skill_unitsetting` bl_flag).
+  # Ground units and movement contact act only on players, monsters, homunculi,
+  # mercenaries and elementals, not pets.
   defp ground_events(_kind, {:pet, _gid}, _previous, _map_name, _state), do: :ok
 
   defp ground_events(kind, mover, previous, map_name, %{x: x, y: y}) do

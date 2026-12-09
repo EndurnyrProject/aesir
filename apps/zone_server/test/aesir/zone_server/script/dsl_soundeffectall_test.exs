@@ -1,8 +1,8 @@
 defmodule Aesir.ZoneServer.Script.DslSoundEffectAllTest do
   @moduledoc """
   Covers the recipients of `soundeffectall`'s map-wide and map-rectangle forms
-  (rAthena `buildin_soundeffectall`: `map_foreachinmap` and
-  `map_foreachinallarea`), and their no-origin and errored-ctx no-ops.
+  (every unit on the map, or every unit in the rectangle), and their no-origin
+  and errored-ctx no-ops.
   """
 
   use ExUnit.Case, async: true

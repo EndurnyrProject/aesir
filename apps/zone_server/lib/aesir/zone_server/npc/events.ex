@@ -15,8 +15,8 @@ defmodule Aesir.ZoneServer.Npc.Events do
   synchronous, so callers can await every `OnInit` handler before proceeding,
   but still isolates each NPC's handler in its own detached task so one
   crashing or hanging NPC cannot block or fail the others. A handler that
-  sleeps counts as done, as in rAthena, where `npc_event_doall` moves on once
-  a script suspends.
+  sleeps counts as done: as in rAthena, the event dispatcher moves on once
+  the script suspends.
   """
 
   require Logger
@@ -196,9 +196,9 @@ defmodule Aesir.ZoneServer.Npc.Events do
   end
 
   @doc """
-  Runs a player-attached timer label (`npc_timerevent`, or `npc_timerevent_quit`
-  for `OnTimerQuit`) as an attached `Script.Interaction`, the way
-  `trigger_attached/4` does, but inside a label run (`Npc.Session.begin_run/2`):
+  Runs a player-attached timer label (including `OnTimerQuit` on logout) as
+  an attached `Script.Interaction`, like `trigger_attached/4` but inside a
+  label run (`Npc.Session.begin_run/2`):
   until the label first waits or ends, the NPC's attached player is the
   script's player and its timer reads `time_ms`; then the NPC's own values
   are back. A quit run of the attached player itself detaches it.

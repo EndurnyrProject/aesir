@@ -1,10 +1,10 @@
 defmodule Aesir.ZoneServer.Mmo.Combat.EquipAddEff do
   @moduledoc """
   The worn on-hit status bonuses (`bAddEff`, `bAddEff2`, `bAddEffWhenHit`,
-  `bAddEffOnSkill`) as `pc_bonus_addeff` and `pc_bonus_addeff_onskill` keep
-  them: three ordered lists, the attack list (bAddEff, bAddEff2 and the
-  ammunition's chances), the when-hit list and the on-skill list, whose
-  entries also name their skill and always target the enemy.
+  `bAddEffOnSkill`) are stored as three ordered lists, as in the reference:
+  the attack list (bAddEff, bAddEff2 and the ammunition's chances), the when-hit
+  list and the on-skill list, whose entries also name their skill and always
+  target the enemy.
 
   A bonus registers in the order the worn scripts run. Its flag is completed
   first (both ranges, the enemy as victim and weapon attacks unless named;
@@ -36,8 +36,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipAddEff do
 
   @duration_families %{add_eff_duration: :attack, add_eff_when_hit_duration: :when_hit}
 
-  # skill_get_time2(status_db.getSkill(sc), 7): the Duration2 of each status's
-  # DurationLookup skill, for the statuses an `Eff_*` constant names.
+  # The level 7 Duration2 of each status's DurationLookup skill, for the statuses
+  # an `Eff_*` constant names.
   @default_durations %{
     renewal: %{
       sc_stun: 4_500,

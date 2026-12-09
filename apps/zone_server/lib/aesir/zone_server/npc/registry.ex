@@ -31,8 +31,7 @@ defmodule Aesir.ZoneServer.Npc.Registry do
 
   Floating placements (`map: nil`, rAthena `-` scripts) have no cell, so they
   are left out of the cell index and touch rects, but they get a gid, a name
-  entry and label entries like any other placement (rAthena `map_addiddb` and
-  `npcname_db` in `npc_parse_script`).
+  entry and label entries like any other placement.
   """
 
   require Logger

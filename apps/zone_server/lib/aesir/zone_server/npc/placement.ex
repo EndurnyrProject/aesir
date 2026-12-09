@@ -20,7 +20,7 @@ defmodule Aesir.ZoneServer.Npc.Placement do
   starts in, `nil` for a normal visible NPC (see `t:state/0`).
 
   A placement with `map: nil` is a floating NPC, rAthena's `-` script or
-  duplicate (`npc_parse_script`, `npc_parse_duplicate` in `npc.cpp`): it sits on
+  duplicate: it sits on
   no map (`m = -1`, `x = y = 0`, `class_ = JT_FAKENPC`), yet it is registered
   by id and name and receives its events, timers and `OnInit`.
   """

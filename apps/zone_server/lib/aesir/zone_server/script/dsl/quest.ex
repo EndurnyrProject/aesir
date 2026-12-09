@@ -18,7 +18,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Quest do
   @quest_check_types [:havequest, :playtime, :hunting]
 
   @doc """
-  Accepts quest `quest_id` through the session seam (`setquest`, `quest_add`),
+  Accepts quest `quest_id` through the session seam (`setquest`),
   recording the calling NPC as its giver. Halts `:already_started`/`:unknown_quest`
   when the quest is already held or absent from `quest_db`, leaving the log
   untouched.
@@ -28,17 +28,16 @@ defmodule Aesir.ZoneServer.Script.Dsl.Quest do
   def setquest(%Ctx{} = ctx, quest_id), do: apply_op(ctx, {:setquest, quest_id, giver(ctx)})
 
   @doc """
-  Removes quest `quest_id` from the log through the session seam (`erasequest`,
-  `quest_delete`). Halts `:not_started` when the quest isn't held.
+  Removes quest `quest_id` from the log through the session seam (`erasequest`).
+  Halts `:not_started` when the quest isn't held.
   """
   @spec erasequest(Ctx.t(), QuestLog.quest_id()) :: Ctx.t()
   def erasequest(%Ctx{status: {:error, _}} = ctx, _quest_id), do: ctx
   def erasequest(%Ctx{} = ctx, quest_id), do: apply_op(ctx, {:erasequest, quest_id})
 
   @doc """
-  Forces quest `quest_id` to `:complete` through the session seam
-  (`completequest`, `quest_update_status`), preserving its counters. Halts
-  `:not_started` when the quest isn't active/inactive.
+  Forces quest `quest_id` to `:complete` through the session seam (`completequest`),
+  preserving its counters. Halts `:not_started` when the quest isn't active/inactive.
   """
   @spec completequest(Ctx.t(), QuestLog.quest_id()) :: Ctx.t()
   def completequest(%Ctx{status: {:error, _}} = ctx, _quest_id), do: ctx
@@ -46,7 +45,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Quest do
 
   @doc """
   Atomically swaps active/inactive quest `old_id` for fresh quest `new_id`
-  through the session seam (`changequest`, `quest_change`); the new quest's
+  through the session seam (`changequest`); the new quest's
   giver is the calling NPC. Halts on any of `QuestLog.change/5`'s error
   reasons, leaving the log untouched.
   """

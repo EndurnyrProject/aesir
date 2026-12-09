@@ -848,9 +848,8 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
     end
   end
 
-  # `:aggressive` (a random-group summon under `dead_branch_active`) starts the
-  # held mode change after the slave mode, as `mob_once_spawn` does after the
-  # spawn.
+  # After spawn, `:aggressive` (a random-group summon under `dead_branch_active`)
+  # starts the held mode change after the slave mode, as in the reference.
   defp place_mob(mob_data, {x, y}, opts, state) do
     opts = Keyword.put(opts, :form_modes, mob_data.modes)
     opts = put_master_speed(opts, mob_data)
@@ -911,10 +910,10 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
     end
   end
 
-  # Dispatches a dying mob's OnMyMobDead owner event (rAthena `mobkillevent`).
+  # Dispatches a dying mob's OnMyMobDead owner event.
   # The mob death path already chose the player it attaches to; with no such
-  # player, or one no longer online, it runs detached (`npc_event_do`). The DSL
-  # validated the ref's "Name::OnLabel" shape at spawn time, so a split failure
+  # player, or one no longer online, it runs detached. The DSL validated the
+  # ref's "Name::OnLabel" shape at spawn time, so a split failure
   # here only means the field was set some other way and is logged, not raised.
   @spec dispatch_owner_event(String.t() | nil, integer() | nil) :: :ok
   defp dispatch_owner_event(nil, _killer_char_id), do: :ok
@@ -1087,7 +1086,7 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
     end
   end
 
-  # Range: 2 to 1,999,999 (following rAthena's MIN_FLOORITEM to MAX_FLOORITEM).
+  # Range: 2 to 1,999,999, matching rAthena's floor item ID range.
   defp generate_mob_instance_id do
     case WorldId.allocate(2..1_999_999, :mob) do
       {:ok, instance_id} -> instance_id

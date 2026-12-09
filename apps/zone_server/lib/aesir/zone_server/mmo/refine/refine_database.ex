@@ -26,7 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Refine.RefineDatabase do
 
   @pt_key __MODULE__
 
-  # Renewal MAX_REFINE (`+20`); the single source of truth every consumer
+  # Renewal refine cap (`+20`); the single source of truth every consumer
   # (`RefineOps`, the DSL read ops, the stat layer) reads through `max_refine/0`.
   @max_refine 20
 
@@ -58,7 +58,7 @@ defmodule Aesir.ZoneServer.Mmo.Refine.RefineDatabase do
     Map.get(index(), {group, item_level, yml_level})
   end
 
-  @doc "Renewal `MAX_REFINE` (`+20`), the refine level cap."
+  @doc "The renewal refine level cap (`+20`)."
   @spec max_refine() :: 20
   def max_refine, do: @max_refine
 

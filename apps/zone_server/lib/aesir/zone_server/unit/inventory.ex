@@ -36,7 +36,7 @@ defmodule Aesir.ZoneServer.Unit.Inventory do
 
   @max_inventory 100
 
-  # The reference's itemdb_isequip2: only these types roll refine/grade.
+  # As in the reference, only these item types roll refine and grade.
   @refinable_types [:weapon, :armor, :ammo, :shadow_gear]
 
   @equippable_types [

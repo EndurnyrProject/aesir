@@ -182,8 +182,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreaker do
     end
   end
 
-  # 20% of the caster's *max* SP (`status_percent_damage`'s negative rate reads
-  # max), never more than they have and never zero.
+  # 20% of the caster's *max* SP (a negative percentage drain rate uses the
+  # maximum), never more than they have and never zero.
   @spec feed_magic_rod(PlayerState.t(), :mob | :player, non_neg_integer()) :: PlayerState.t()
   defp feed_magic_rod(%{stats: stats} = caster, unit_type, target_id) do
     amount = min(max(div(stats.derived_stats.max_sp * 20, 100), 1), stats.current_state.sp)

@@ -17,8 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Ruwach do
   kept across a logout; the restore does not pulse and resumes at the next tick.
 
   rAthena (`skill_db` id 24): `SplashArea: 2`, `Element: Holy`, `Duration1: 10000`,
-  status option `Ruwach`; the holy hit's skill ratio is `base (100) + 45`
-  (`src/map/skills/acolyte/ruwach.cpp`).
+  status option `Ruwach`; the holy hit's skill ratio is `base (100) + 45`.
   """
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
     id: :sc_ruwach,

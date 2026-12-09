@@ -278,8 +278,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
     end
   end
 
-  # `MvpReward`: one unit added as given, never through a pet egg grant
-  # (mob.cpp:3520 adds MVP prizes with plain `pc_additem`).
+  # `MvpReward`: one unit added as given, never through a pet egg grant.
   def apply_op({:give_plain_item, item_id, attrs}, state) do
     case fetch_definition(item_id) do
       {:ok, definition} -> give_amount(state, definition, 1, {:opts, attrs})
@@ -287,8 +286,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
     end
   end
 
-  # A regular monster drop of an egg goes to the loot owner through
-  # `pet_create_egg` with its result ignored (mob.cpp:3338-3341).
+  # A regular monster drop of an egg goes to the loot owner through a pet egg
+  # grant whose result is ignored.
   def apply_op({:give_egg, item_id}, state) do
     case InventoryManager.grant_egg(item_id, state) do
       {:ok, next} -> commit(next, next.game_state)
@@ -797,8 +796,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
     )
   end
 
-  # `getrandgroupitem` tries `pet_create_egg` per unit of a pet egg entry and
-  # adds the plain unit only when it refuses (script.cpp:23205-23214).
+  # `getrandgroupitem` tries a pet egg grant for each unit in a pet egg entry
+  # and adds the plain unit only when the grant is refused.
   defp give_rand_group_items(state, [%{item_id: item_id, amount: amount} = grant]) do
     if match?({:ok, _}, PetCatalog.by_egg(item_id)) do
       Enum.reduce_while(1..max(amount, 1), {{:ok, state.game_state}, state}, fn _unit,
@@ -888,7 +887,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
     |> Map.put(:expire_time, Rental.expire_at(seconds, NaiveDateTime.utc_now()))
   end
 
-  # `rentitem2` never creates a pet; `getitem2`/`getitembound2` do (script.cpp:7903).
+  # `rentitem2` never creates a pet; `getitem2`/`getitembound2` do.
   defp item2_mode(%{expire_seconds: _} = attrs), do: {:opts, expiry(attrs)}
   defp item2_mode(attrs), do: {:egg, {:opts, attrs}}
 

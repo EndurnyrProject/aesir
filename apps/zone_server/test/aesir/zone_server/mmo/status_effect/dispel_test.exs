@@ -179,7 +179,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DispelTest do
   end
 
   describe "dispel/1 on a mob" do
-    # rAthena's mob_unlocktarget: a dispelled mob forgets its aggro and idles.
+    # A dispelled mob forgets its aggro and idles.
     test "drops the mob's aggro target", %{unit_id: unit_id} do
       test_pid = self()
       stub(UnitRegistry, :get_unit, fn :mob, _id -> {:ok, {MobStub, %{}, test_pid}} end)

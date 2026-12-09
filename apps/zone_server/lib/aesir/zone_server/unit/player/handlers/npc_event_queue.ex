@@ -11,8 +11,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
   where it is re-queued at the back if the player is busy again, dropped
   when its NPC is disabled or, for a touch label, when the NPC is cloaked or
   the player has left its area (which pops the next one), and otherwise
-  started. These are rAthena's `npc_event_sub` checks: `is_invisible` for
-  every event, plus the area and `npc_is_cloaked` for `OnTouch`/`OnTouch_`;
+  started. The reference checks whether the NPC is disabled for every event,
+  plus the area and whether it is cloaked for that player for `OnTouch`/`OnTouch_`;
   `hidden` blocks neither.
   """
 

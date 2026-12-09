@@ -174,8 +174,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemDrop.GroundItem do
 
   defp non_default(extras), do: Map.reject(extras, fn {key, value} -> @defaults[key] == value end)
 
-  # Mirrors rAthena's map_addflooritem, which scatters stacked drops across a
-  # 4x4 sub-grid within the cell: each axis is one of {3, 6, 9, 12}.
+  # As in rAthena, stacked drops scatter across a 4x4 sub-grid within the cell:
+  # each axis is one of {3, 6, 9, 12}.
   @spec random_sub_cell() :: non_neg_integer()
   defp random_sub_cell, do: (:rand.uniform(4) - 1) * 3 + 3
 end

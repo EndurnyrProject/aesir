@@ -129,9 +129,9 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   `effect` is an `:ef_*` atom or a raw numeric effect id. `target` narrows the
   audience: `:area` (default) is every player in view range, `:self` is only the
   invoking player. `npc_name` re-anchors the effect on the NPC with that unique
-  name (rAthena's fourth argument, resolved through `npc_name2id`, so a display
-  name that is not also the unique name matches nothing); an unknown name fails
-  the command, as the reference does, and the script goes on.
+  name (rAthena's fourth argument; a display name that is not also the unique
+  name matches nothing). An unknown name fails the command, as in the reference,
+  and the script goes on.
 
   Purely cosmetic, so the context is returned unchanged and a detached ctx (no
   `npc_gid` to originate the effect from) is a silent no-op rather than a halt —
@@ -342,7 +342,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
 
   @doc """
   Plays a one-shot sound effect for every player on `map` (rAthena
-  `soundeffectall "<file>",<type>,"<map>"`, `map_foreachinmap`).
+  `soundeffectall "<file>",<type>,"<map>"`).
 
   As in the reference, the script still needs an origin unit (a player or the
   NPC) even though the recipients do not depend on it; without one it is a
@@ -364,8 +364,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   @doc """
   Plays a one-shot sound effect for every player on `map` standing inside the
   inclusive rectangle `{x0, y0, x1, y1}` (rAthena
-  `soundeffectall "<file>",<type>,"<map>",<x0>,<y0>,<x1>,<y1>`,
-  `map_foreachinallarea`). Needs an origin unit like `soundeffectall/4`.
+  `soundeffectall "<file>",<type>,"<map>",<x0>,<y0>,<x1>,<y1>`).
+  Needs an origin unit like `soundeffectall/4`.
   """
   @spec soundeffectall(
           Ctx.t(),

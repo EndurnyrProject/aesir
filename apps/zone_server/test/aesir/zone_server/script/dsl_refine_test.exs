@@ -74,7 +74,7 @@ defmodule Aesir.ZoneServer.Script.DslRefineTest do
   end
 
   describe "refinable?/2" do
-    test "true for a refinable item below MAX_REFINE" do
+    test "true for a refinable item below the refine cap of 20" do
       ctx = build_ctx(inventory: %{0 => %InventoryItem{nameid: @sword, refine: 0}})
 
       assert Dsl.refinable?(ctx, 0)

@@ -73,9 +73,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.LootHandler do
     {:noreply, maybe_credit_zeny(payload, state, rng)}
   end
 
-  # A rolled pet egg goes to `pet_create_egg` of `first_sd`: the top loot
-  # owner, else the killing blow when it is a player (mob.cpp:2953-2956, :3058).
-  # With neither, it drops to the floor like any item (mob.cpp:3338-3341).
+  # A rolled pet egg is granted to the top loot owner, or, if there is none,
+  # to the killer if that was a player.
+  # With neither, it drops to the floor like any item.
   # Another owner's session receives it off this process, so no session ever
   # calls into another.
   defp egg_recipient(%{ownership: %LootOwnership{first: first}}) when is_integer(first),

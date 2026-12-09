@@ -3659,7 +3659,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
       assert updated.skill_cooldowns == %{}
     end
 
-    # rAthena's `status_charge` simply fails and the whole proc is skipped: no
+    # In the reference, the SP charge fails and the whole proc is skipped: no
     # message, no delay, no cast.
     test "fizzles silently when SP is short, spending nothing and casting nothing" do
       reject(&Combat.execute_magic_attack/3)
@@ -3936,8 +3936,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
     end
   end
 
-  # rAthena switches on `skill_get_casttype` and sends a ground bolt to the
-  # victim's cell via `skill_castend_pos2` (battle.cpp:7508-7510).
+  # The reference branches on cast type: a ground bolt completes its cast at
+  # the victim's cell.
   describe "auto_cast/4 with a ground bolt" do
     test "casts WZ_HEAVENDRIVE at the victim's cell" do
       stub(Combat, :resolve_target_position, fn 2001 -> {:ok, :mob, {14, 12, "prontera"}} end)

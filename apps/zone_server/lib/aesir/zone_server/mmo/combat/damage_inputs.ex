@@ -232,9 +232,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
   defp weapon_atk?(_hand), do: false
 
   @doc """
-  Rolls a non-player's base attack (`battle_calc_base_damage` for a monster
-  or homunculus): its weapon roll `atk_min..atk_max - 1` plus its status ATK
-  (`atk`).
+  Rolls a non-player's base attack (for a monster or homunculus): its weapon
+  roll `atk_min..atk_max - 1` plus its status ATK (`atk`).
 
   `:critical` takes the maximum instead of a roll; in renewal the critical base
   is then multiplied by 14/10. Under Mental Charge a classic non-player's base
@@ -476,7 +475,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
   defp zero(rates), do: Map.new(rates, fn {channel, _rate} -> {channel, 0} end)
 
   @doc """
-  Renewal SC_MAGICALBULLET's weapon ATK term (`battle.cpp` `battle_attack_sc_bonus`).
+  Renewal SC_MAGICALBULLET's weapon ATK term.
 
   With `tmdef` the target's hard plus soft MDEF: when `matk_min > tmdef` and the
   band is not degenerate, the half-open MATK roll minus `tmdef`; otherwise

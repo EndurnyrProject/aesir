@@ -199,8 +199,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack do
   end
 
   @doc """
-  Adds a percentage of the damage, truncating the added amount toward zero
-  (the reference `ATK_ADDRATE`).
+  Adds a percentage of the damage, truncating the added amount toward zero.
   """
   @spec add_rate(number(), integer()) :: integer()
   def add_rate(damage, rate), do: trunc(damage) + div(trunc(damage) * rate, 100)

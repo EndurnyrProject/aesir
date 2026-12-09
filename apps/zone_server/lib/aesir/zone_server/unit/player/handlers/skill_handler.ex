@@ -358,8 +358,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
 
   @doc """
   Consumes `qty` units of the equipped ammunition a deleted ground group
-  deferred. As the reference's `pc_delitem`, a missing or short stack is left
-  untouched.
+  deferred. As in the reference, a missing stack or one with fewer than `qty`
+  units is left untouched.
   """
   @spec handle_settle_deferred_ammo(pos_integer(), SessionState.t()) ::
           {:noreply, SessionState.t()}

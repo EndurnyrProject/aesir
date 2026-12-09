@@ -8,7 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   uniformly (targeting, costs, timing) plus the combat columns mirroring
   rAthena's `skill_db` (`element`, `knockback`, `hit_count`, `splash_radius`,
   `hit_interval`, `unit_duration`) and the optional `status` SC the skill grants
-  its caster (mirroring rAthena's skill_db `Status:` / `skill_get_sc`), read by the
+  its caster (mirroring rAthena's `skill_db` field `Status:`), read by the
   job-change/reset cleanup to end a dropped skill's lingering self-buff. A skill's
   behaviour callbacks read these from `definition/0` instead of hardcoding module
   constants.

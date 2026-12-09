@@ -2,8 +2,8 @@ defmodule Aesir.ZoneServer.Integration.NpcAttachIntegrationTest do
   @moduledoc """
   End-to-end coverage of rAthena's `attachrid` between two real player
   sessions: without `force` a player held by a script refuses; with it the
-  script takes over the dialog holding the player (`script_attach_state`), and
-  the player it was attached to before is let go (`script_detach_rid`).
+  script takes over the dialog holding the player, and the player it was
+  attached to before is let go.
   """
 
   use Aesir.ZoneServer.IntegrationCase

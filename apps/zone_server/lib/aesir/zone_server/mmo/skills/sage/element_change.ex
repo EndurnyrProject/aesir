@@ -18,10 +18,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.ElementChange do
   @doc """
   Overrides the target monster's defense element with the skill's own element.
 
-  `val1` is the element level and `val2` the source element id, mirroring
-  `sc_start2(src, target, type, 100, skill_lv, skill_get_ele(...))`. The
-  reference's `src` is not carried because `sc_elementalchange` reads no
-  caster context.
+  As in the reference, the status is applied to the target at a 100% rate.
+  `val1` is the element level, taken from the skill level, and `val2` is the
+  source element id, taken from the skill's element. The caster is not carried
+  because `sc_elementalchange` reads no caster context.
   """
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()}

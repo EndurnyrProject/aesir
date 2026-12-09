@@ -68,7 +68,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MiscDamageCalculatorTest do
 
   describe "calculate_misc_damage/3" do
     test "applies NO defense reduction: base damage passes through neutral-on-neutral" do
-      # rAthena battle_calc_misc_attack never reduces by DEF; hard def 10 is ignored.
+      # rAthena's misc attack never reduces by DEF; hard def 10 is ignored.
       assert {:ok, %{damage: 100, is_critical: false}} =
                MiscDamageCalculator.calculate_misc_damage(
                  attacker(),

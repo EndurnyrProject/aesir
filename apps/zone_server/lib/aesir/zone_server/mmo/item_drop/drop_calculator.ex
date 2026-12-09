@@ -84,9 +84,9 @@ defmodule Aesir.ZoneServer.Mmo.ItemDrop.DropCalculator do
   end
 
   @doc """
-  Takes the pet eggs out of rolled drops: they go to the first loot owner's
-  `pet_create_egg` and never reach the floor (mob.cpp:3338-3341), so the other
-  drops take the scatter cells in order as if the eggs never dropped.
+  Takes the pet eggs out of rolled drops: they are granted to the first loot
+  owner and never reach the floor, so the other drops take the scatter cells
+  in order as if the eggs never dropped.
   """
   @spec take_eggs([drop()], String.t(), integer(), integer()) :: {[pos_integer()], [drop()]}
   def take_eggs(drops, map_name, x, y) do

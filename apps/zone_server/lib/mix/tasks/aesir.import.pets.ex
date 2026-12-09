@@ -5,7 +5,7 @@ defmodule Mix.Tasks.Aesir.Import.Pets do
 
       mix aesir.import.pets [<rathena_root>] [--mode re|pre-re]
 
-  Rows are parsed as `PetDatabase::parseBodyNode` (`pet.cpp`) does: absent
+  Rows are parsed as the reference pet database loader does: absent
   fields take its defaults, `Fullness` is capped at 100 and `IntimacyStart`,
   `CaptureRate` and the three AI rates at 10000, and `HungryDelay` seconds are
   stored as milliseconds. Mob and item aegis names resolve case-insensitively

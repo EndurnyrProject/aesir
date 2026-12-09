@@ -3,7 +3,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Coma do
   The SC_COMA start: a flat per-10000 roll that zaps a living target to 1 HP
   and 1 SP without a source and without a status entry.
 
-  Mirrors the reference's `status_change_start` gates, checked before the
+  Mirrors the reference's status application checks, performed before the
   roll: a dead target, a target under Gravity Control, a status-immune
   monster (BossResist) and an MVP monster (MvpResist) all resist.
   """

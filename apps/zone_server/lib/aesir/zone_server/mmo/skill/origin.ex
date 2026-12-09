@@ -15,8 +15,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Origin do
   inherits the exemption.
 
   `collect_skill_attacks/1` observes whether the invocation it wraps executed a
-  skill attack (`mark_skill_attack/0`), which is how the reference's own
-  `skill_attack` reaches its post-hit rules. A mark is only recorded inside a
+  skill attack (`mark_skill_attack/0`), mirroring how the reference reaches its
+  post-hit rules when it executes a skill attack. A mark is only recorded inside a
   collection, so an attack executed outside a skill invocation - an ordinary
   swing, a field unit's later tick - never reaches one.
   """

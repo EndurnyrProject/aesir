@@ -1,6 +1,6 @@
 defmodule Aesir.ZoneServer.Map.LineOfSight do
   @moduledoc """
-  Integer straight-line traversal matching rAthena's `path_search_long`.
+  Integer straight-line traversal for line-of-sight checks.
 
   The source and destination cells are not obstruction-tested; only the cells
   crossed between them can block the line. Each visited cell is checked against

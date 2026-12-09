@@ -2,8 +2,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.JexpBoost do
   @moduledoc """
   Job experience boost (SC_JEXPBOOST, Job Battle Manual).
 
-  Adds `val1` percent to job experience gained only (`db/re/status.yml`;
-  `pc.cpp:8393-8417`). Modelled as an additive `job_exp_rate` percent delta
+  Adds `val1` percent to job experience gained only (`db/re/status.yml`).
+  Modelled as an additive `job_exp_rate` percent delta
   consumed in `unit/player/handlers/experience_handler.ex`, where it stacks onto
   any active `exp_rate`. val1-driven.
   """

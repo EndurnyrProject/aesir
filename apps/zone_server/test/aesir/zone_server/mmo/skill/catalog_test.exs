@@ -210,7 +210,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CatalogTest do
     assert defn.max_level == 1
   end
 
-  describe "granted status (skill_get_sc)" do
+  describe "granted status" do
     test "a self-buff skill exposes the SC it grants" do
       assert {:ok, %Definition{status: :sc_endure}} = Catalog.by_id(8)
       assert {:ok, %Definition{status: :sc_autoberserk}} = Catalog.by_name(:sm_autoberserk)

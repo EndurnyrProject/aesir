@@ -5,7 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsMagicalbullet do
   Pre-renewal it is a Ghost weapon attack at 9 cells with a 100% ratio that
   adds the caster's rolled MATK (`matk_min + rnd() % (matk_max - matk_min)`,
   or `matk_min` for a degenerate band) after the skill ratio and before
-  defence (`battle.cpp` `battle_calc_skill_constant_addition`).
+  defence.
 
   Renewal it starts SC_MAGICALBULLET on the caster for 30 s; the status adds
   MATK to the weapon ATK of every physical hit (see `MagicalBullet`).

@@ -541,8 +541,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas do
   end
 
   defp recalculate_misc(state, base, formulas) do
-    # `status_calc_misc` derives the monster's roll bounds from the raw database
-    # attack, not from an already variance-scaled bound.
+    # Recalculating the monster's derived stats uses the raw database attack for
+    # its roll bounds, not an already variance-scaled bound.
     data = %{
       state.mob_data
       | level: runtime_level(state),
