@@ -1,5 +1,6 @@
 defmodule Aesir.ZoneServer.Mmo.StatusEffect.CloseConfineLinkTest do
   use ExUnit.Case, async: true
+  use Mimic
 
   import Aesir.TestEtsSetup
 
@@ -48,9 +49,40 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CloseConfineLinkTest do
 
     assert {updated.val2, updated.val3, updated.started_at} == {2, 50, prior.started_at}
     assert updated.expires_at == prior.expires_at + 1_000
-    assert updated.generation > prior.generation
+    assert updated.generation == prior.generation
     refute_receive {:"$gen_cast", {:casting, {:status_changed, :sc_closeconfine, _}}}, 20
     assert updated == StatusStorage.get_status(:mob, id, :sc_closeconfine)
+  end
+
+  test "a move ends a level-two hold whose recipient ended between the move's read and its claim",
+       %{id: id} do
+    assert :ok =
+             Interpreter.apply_status(:mob, id, :sc_closeconfine,
+               val1: 2,
+               val2: 2,
+               val3: 50,
+               duration: 11_000,
+               bypass_resistance: true
+             )
+
+    stub(StatusStorage, :get_status, fn
+      :mob, ^id, :sc_closeconfine ->
+        read = call_original(StatusStorage, :get_status, [:mob, id, :sc_closeconfine])
+
+        if match?(%{val1: 2}, read),
+          do:
+            Interpreter.update_link_status(:mob, id, :sc_closeconfine, fn entry ->
+              %{entry | val1: entry.val1 - 1}
+            end)
+
+        read
+
+      type, unit_id, status_id ->
+        call_original(StatusStorage, :get_status, [type, unit_id, status_id])
+    end)
+
+    assert :ok = Interpreter.remove_on_move(:mob, id)
+    refute StatusStorage.has_status?(:mob, id, :sc_closeconfine)
   end
 
   test "additional recipients refresh silently and one expiry releases the ordinary hold's nearby links",

@@ -295,7 +295,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Interpreter do
   The pure callback may change only `val1`, `val2` and the expiry, or return
   `:keep`. Missing entries remain missing. A winning update preserves the held
   FLEE value and original start time and re-arms the exact deadline, without
-  refreshing the icon or notifying a calculated-stat owner.
+  refreshing the icon or notifying a calculated-stat owner. The update keeps the
+  entry's generation, so an end that read the entry before it retries on it.
   """
   @spec update_link_status(
           unit_type(),
@@ -327,13 +328,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Interpreter do
 
       updated ->
         {:store,
-         fn incoming ->
+         fn _incoming ->
            %{
              current
              | val1: updated.val1,
                val2: updated.val2,
-               expires_at: updated.expires_at,
-               generation: incoming.generation
+               expires_at: updated.expires_at
            }
          end}
     end
