@@ -37,14 +37,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaPangvoice do
 
   @doc """
   A player's use on a boss-class target is refused before anything else is
-  checked, with the target failure.
+  checked, with the target failure. Only a monster is one: a skill unit, or a
+  target that does not resolve, is not.
   """
   @impl Active
   @spec skilluse_check(Active.caster(), Active.target(), pos_integer(), term()) ::
           :ok | {:error, atom()}
   def skilluse_check(%PlayerState{}, {:unit, target_id}, _level, _definition) do
-    with {:ok, _pid, target, _unit_type} <- TargetResolver.resolve(target_id) do
-      if target.__struct__.is_boss?(target), do: {:error, :to_target}, else: :ok
+    with {:ok, _pid, %MobState{} = mob, :mob} <- TargetResolver.resolve(target_id),
+         true <- MobState.is_boss?(mob) do
+      {:error, :to_target}
+    else
+      _no_boss -> :ok
     end
   end
 

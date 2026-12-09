@@ -41,6 +41,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -62,9 +63,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
 
   def validate(_caster, _target, _level, _definition), do: :ok
 
-  defp check_position(%{x: x, y: y}, %{x: x, y: y}), do: {:error, :target_restricted}
+  @doc """
+  The position check alone: the caster may not stand on the target's cell nor,
+  in pre-renewal, anywhere but behind the target. A skill unit faces north.
+  """
+  @spec check_position(map(), map()) :: :ok | {:error, :target_restricted}
+  def check_position(%{x: x, y: y}, %{x: x, y: y}), do: {:error, :target_restricted}
 
-  defp check_position(caster, target) do
+  def check_position(caster, %Cell{x: x, y: y}),
+    do: check_position(caster, %{x: x, y: y, dir: 0})
+
+  def check_position(caster, target) do
     if GameMode.mode() == :pre_renewal and not Geometry.behind?(caster, target),
       do: {:error, :target_restricted},
       else: :ok

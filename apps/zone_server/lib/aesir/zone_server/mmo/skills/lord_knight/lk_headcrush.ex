@@ -48,9 +48,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkHeadcrush do
 
   def cast(caster, target, level, definition), do: strike(caster, target, level, definition)
 
+  # A skill unit is no boss.
   defp check_boss(target_id) do
-    with {:ok, _pid, target, _type} <- TargetResolver.resolve(target_id) do
-      if target.__struct__.is_boss?(target), do: {:error, :boss_immune}, else: :ok
+    case TargetResolver.resolve(target_id) do
+      {:ok, _pid, _cell, :skill_unit} ->
+        :ok
+
+      {:ok, _pid, target, _type} ->
+        if target.__struct__.is_boss?(target), do: {:error, :boss_immune}, else: :ok
+
+      {:error, _reason} = error ->
+        error
     end
   end
 

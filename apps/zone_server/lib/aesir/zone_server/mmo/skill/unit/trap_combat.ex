@@ -77,8 +77,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombat do
   def targetable?(%Cell{hp: hp}), do: hp > 0
 
   @doc """
-  Whether a trap cell still stands on the map, targetable or not: a used trap
-  does until its timer removes it, a fired Fire Pillar does not.
+  Whether a cell still stands on the map, a combat target or not. A used trap
+  does until its timer removes it; a Fire Pillar that is a trap does only
+  while it waits, since the fired pillar is another unit; every other cell
+  does while it is stored.
   """
   @spec present?(Cell.t()) :: boolean()
   def present?(%Cell{state: %{trap_target: true}, group_id: group_id}) do
@@ -88,6 +90,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombat do
       nil -> false
     end
   end
+
+  def present?(%Cell{}), do: true
 
   @doc "How a cell accepts damage: ordinary cell removal, trap durability, or no damage."
   @spec damage_mode(Cell.t()) :: :ordinary | :durability | :ignore

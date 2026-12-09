@@ -22,7 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTarget do
   @doc "Whether this reference is a cell of a trap skill still on the map, used or not."
   @spec trap?(Ref.t()) :: boolean()
   def trap?({:skill_unit, _cell_id} = target_ref) do
-    with {:ok, _pid, %Cell{group_id: group_id}, :skill_unit} <- CombatTarget.present(target_ref),
+    with {:ok, %Cell{group_id: group_id}} <- CombatTarget.present(target_ref),
          %Group{skill_id: skill_id} <- Storage.get(group_id),
          {:ok, definition} <- Catalog.by_id(skill_id) do
       definition.is_trap

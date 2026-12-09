@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTarget
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Root
+  alias Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -456,20 +457,48 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   defp mob_target(_target), do: :error
 
   @doc """
-  Whether an attack-type skill completing on a trap fails: a used trap fails
-  every skill, a live one every skill that is not `target_trap`. Ice Wall and
-  other skill units are not traps.
+  Why an attack-type skill completing on a skill unit fails before it pays, or
+  `nil` when it may strike. Only two kinds of skill unit are targets: a wall
+  cell (Ice Wall), and a live trap for a `target_trap` skill. Every other unit
+  standing on the map (a used trap, a Pneuma or Safety Wall cell, a fire wall)
+  is an invalid target.
+
+  Three skills answer with their own check first, as they would on any unit
+  that is no monster, is not undead and faces north: Steal Coin fails, Turn
+  Undead fails silently, and Backstab fails silently from the wrong side.
   """
-  @spec trap_refused?(term(), Definition.t()) :: boolean()
-  def trap_refused?(target, %Definition{} = definition) do
+  @spec skill_unit_refusal(map(), term(), Definition.t()) ::
+          nil | :invalid_target | :skill_failed | :target_restricted | {:not_ok, :silent}
+  def skill_unit_refusal(caster, target, %Definition{} = definition) do
     with true <- attack_type?(definition),
-         {:ok, ref} <- skill_unit_ref(target) do
-      TrapCombatTarget.trap?(ref) and
-        not (definition.target_trap and TrapCombatTarget.targetable?(ref))
+         {:ok, {:skill_unit, id} = ref} <- skill_unit_ref(target),
+         true <- CombatTarget.target?(id),
+         false <- attackable_unit?(ref, definition) do
+      own_refusal(definition, caster, ref) || :invalid_target
     else
-      _not_trap_attack -> false
+      _not_refused -> nil
     end
   end
+
+  defp attackable_unit?({:skill_unit, id} = ref, definition) do
+    if TrapCombatTarget.trap?(ref),
+      do: definition.target_trap and TrapCombatTarget.targetable?(ref),
+      else: match?({:ok, _pid, _cell, :skill_unit}, TargetResolver.resolve(id))
+  end
+
+  defp own_refusal(%Definition{name: :rg_stealcoin}, _caster, _ref), do: :skill_failed
+  defp own_refusal(%Definition{name: :pr_turnundead}, _caster, _ref), do: {:not_ok, :silent}
+
+  defp own_refusal(%Definition{name: :rg_backstap}, caster, ref) do
+    with {:ok, cell} <- CombatTarget.present(ref),
+         {:error, reason} <- RgBackstap.check_position(caster, cell) do
+      reason
+    else
+      _in_position -> nil
+    end
+  end
+
+  defp own_refusal(%Definition{}, _caster, _ref), do: nil
 
   @doc "Whether a `no_trap_primary` skill is aimed at a trap, used or not."
   @spec trap_primary_refused?(term(), Definition.t()) :: boolean()
@@ -488,7 +517,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   only when the unit that placed it stands on the caster's side for the skill's
   reach (`Relationship.on_side?/4` under the map's versus rules): the caster
   itself or its party, and for a skill that also reaches the guild, its guild
-  or an allied one. A trap, armed or used, always fails.
+  or an allied one. Every other skill unit, a trap armed or used included,
+  always fails.
   """
   @spec skill_unit_relation_refused?(map(), term(), Definition.t()) :: boolean()
   def skill_unit_relation_refused?(caster, target, %Definition{name: name})

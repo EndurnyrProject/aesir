@@ -11,21 +11,30 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SupportAtSkillUnitTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapState
+  alias Aesir.ZoneServer.Mmo.Skills.LordKnight.LkHeadcrush
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  @fire_bolt 19
   @heal 28
   @blessing 34
+  @resurrection 54
   @kyrie 73
+  @turn_undead 77
+  @estimation 93
+  @steal_coin 211
+  @backstab 212
   @potion_pitcher 231
   @cp_weapon 234
   @devotion 255
   @flame_launcher 280
   @assumptio 361
+  @pang_voice 1010
 
   @red_potion 501
+  @blue_gemstone 717
   @red_blood 990
   @scarlet_point 6360
   @coating_bottle 7139
@@ -65,7 +74,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SupportAtSkillUnitTest do
       party_wall: place(manager, wall(2, {:player, @party_member_id}, {49, 51})),
       guild_wall: place(manager, wall(3, {:player, @guild_member_id}, {51, 51})),
       mob_wall: place(manager, wall(4, {:mob, 300}, {49, 49})),
-      trap: place(manager, trap(5, {51, 50}))
+      trap: place(manager, trap(5, {51, 50})),
+      pneuma: place(manager, pneuma(6, {50, 49}))
     }
   end
 
@@ -153,6 +163,78 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SupportAtSkillUnitTest do
     end
   end
 
+  describe "a skill unit that is no combat target (a Pneuma cell)" do
+    test "a support skill pays and changes nothing", %{pneuma: cell} do
+      for {skill_id, sp} <- [{@heal, 13}, {@blessing, 28}, {@kyrie, 20}, {@assumptio, 20}] do
+        caster = caster(skill_id)
+
+        assert {:ok, cast} = Interpreter.cast(caster, skill_id, 1, {:unit, cell.cell_id})
+        assert sp_spent(caster, cast) == sp, "skill #{skill_id}"
+      end
+    end
+
+    test "a party-only support skill is refused unpaid", %{pneuma: cell} do
+      assert {:error, :invalid_target} =
+               Interpreter.cast(caster(@devotion), @devotion, 1, {:unit, cell.cell_id})
+    end
+
+    test "an attack skill starts its cast and fails unpaid as the cast ends", %{pneuma: cell} do
+      target = {:unit, cell.cell_id}
+
+      assert {:casting, casting, _info} =
+               Interpreter.begin_cast(caster(@fire_bolt), @fire_bolt, 1, target)
+
+      assert {:error, :invalid_target} = Interpreter.complete_cast(casting, @fire_bolt, 1, target)
+    end
+
+    test "an instant attack skill fails unpaid", %{pneuma: cell} do
+      assert {:error, :invalid_target} =
+               Interpreter.cast(caster(@estimation), @estimation, 1, {:unit, cell.cell_id})
+    end
+
+    test "Steal Coin fails as on any target that is no monster", %{pneuma: cell} do
+      assert {:error, :skill_failed} =
+               Interpreter.cast(caster(@steal_coin), @steal_coin, 1, {:unit, cell.cell_id})
+    end
+
+    test "Turn Undead fails silently as on any target that is not undead", %{pneuma: cell} do
+      assert {:error, {:not_ok, :silent}} =
+               Interpreter.cast(caster(@turn_undead), @turn_undead, 1, {:unit, cell.cell_id})
+    end
+
+    @tag game_mode: :pre_renewal
+    test "classic Backstab from the front of the north-facing unit fails silently", %{
+      pneuma: cell
+    } do
+      assert {:error, :target_restricted} =
+               Interpreter.cast(caster(@backstab), @backstab, 1, {:unit, cell.cell_id})
+    end
+
+    @tag game_mode: :renewal
+    test "renewal Backstab, which checks no facing, fails as any attack skill", %{pneuma: cell} do
+      assert {:error, :invalid_target} =
+               Interpreter.cast(caster(@backstab), @backstab, 1, {:unit, cell.cell_id})
+    end
+  end
+
+  test "Resurrection does not begin at a skill unit, which is neither dead nor undead", ctx do
+    for cell <- [ctx.own_wall, ctx.trap, ctx.pneuma] do
+      caster = caster(@resurrection, items: [@blue_gemstone])
+
+      assert {:error, :target_restricted} =
+               Interpreter.begin_cast(caster, @resurrection, 1, {:unit, cell.cell_id})
+    end
+  end
+
+  test "the boss checks of Pang Voice and Head Crush pass an Ice Wall", %{mob_wall: wall} do
+    target = {:unit, wall.cell_id}
+
+    assert {:casting, _casting, _info} =
+             Interpreter.begin_cast(caster(@pang_voice), @pang_voice, 1, target, learned?: false)
+
+    assert :ok = LkHeadcrush.validate(build(:mob_state, instance_id: 301), target, 1, nil)
+  end
+
   defp caster(skill_id, opts \\ []) do
     inventory =
       opts
@@ -217,6 +299,16 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SupportAtSkillUnitTest do
           center => %{hp: 200, max_hp: 200, flags: [:targetable, :blocks_movement, :icewall]}
         }
       }
+    )
+  end
+
+  defp pneuma(group_id, center) do
+    group({:mob, 300},
+      group_id: group_id,
+      skill_id: 25,
+      skill_name: :al_pneuma,
+      center: center,
+      state: %{}
     )
   end
 

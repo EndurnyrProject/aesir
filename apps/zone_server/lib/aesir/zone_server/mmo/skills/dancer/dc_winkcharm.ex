@@ -53,13 +53,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcWinkcharm do
 
   @doc """
   A player's use on a boss is refused before the cast begins, replying that
-  the target cannot be affected.
+  the target cannot be affected. A skill unit, or a target that does not
+  resolve, is no boss.
   """
   @impl Active
   def skilluse_check(%PlayerState{}, {:unit, target_id}, _level, _definition) do
     case TargetResolver.resolve(target_id) do
+      {:ok, _pid, _cell, :skill_unit} -> :ok
       {:ok, _pid, target, _unit_type} -> reject_boss(target)
-      {:error, _reason} -> {:error, :target_not_found}
+      {:error, _reason} -> :ok
     end
   end
 

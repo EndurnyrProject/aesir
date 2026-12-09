@@ -28,6 +28,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Mmo.Homunculus.Stats, as: HomunculusStats
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.CastConditions
   alias Aesir.ZoneServer.Mmo.Skill.CastEnd
   alias Aesir.ZoneServer.Mmo.Skill.Caster.Player, as: PlayerCaster
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -2772,10 +2773,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     end
   end
 
-  # The effect reaches the area around its target.
+  # The effect reaches the area around its target, a skill unit included.
   defp effect_origin(game_state, {:unit, ref}) do
-    case TargetResolver.resolve_target_position(ref) do
-      {:ok, _type, {x, y, map_name}} -> {map_name, x, y}
+    case CastConditions.resolve_unit_position(ref) do
+      {:ok, {x, y, map_name}} -> {map_name, x, y}
       {:error, _reason} -> {game_state.map_name, game_state.x, game_state.y}
     end
   end

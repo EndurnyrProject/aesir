@@ -40,6 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection.Damage
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Unit
@@ -52,20 +53,26 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
   # resurrection-config concepts; add their rAthena gates/options here then.
   @doc """
   Once the target is in range, a player's cast on a target that is neither
-  undead nor dead is refused silently.
+  undead nor dead is refused silently. A skill unit is neither.
   """
   @impl Active
   @spec after_range_check(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           :ok | {:error, atom()}
   def after_range_check(_caster, {:unit, target_id}, _level, _definition) do
+    if CombatTarget.target?(target_id),
+      do: {:error, :target_restricted},
+      else: check_dead_or_undead(target_id)
+  end
+
+  def after_range_check(_caster, _target, _level, _definition), do: :ok
+
+  defp check_dead_or_undead(target_id) do
     with {:ok, _target_pid, target_state, _unit_type} <- TargetResolver.resolve(target_id) do
       if Unit.living?(target_state) and not undead?(target_state),
         do: {:error, :target_restricted},
         else: :ok
     end
   end
-
-  def after_range_check(_caster, _target, _level, _definition), do: :ok
 
   @doc """
   A player's cast checks its target once, in range (`after_range_check/4`); a

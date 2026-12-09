@@ -347,22 +347,24 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   defp target_unit_id(unit_id), do: unit_id
 
   @doc """
-  Runs the skill's own pre-payment gates (`validate/4`), except for a support
-  skill aimed at a skill unit (`support_at_skill_unit?/2`): those gates judge a
-  unit's type and relation, and at a skill unit the only check before the use
-  pays is the party and guild relation in `check_castend_target/3`.
+  Runs the skill's own pre-payment gates (`validate/4`), except at a skill unit
+  they cannot judge: those gates look at a unit's type, state and relation.
+  For a support skill the only check before the use pays is then the party and
+  guild relation in `check_castend_target/3`; an attack-type skill that cannot
+  strike the unit is refused there (`Targeting.skill_unit_refusal/3`).
   """
   @spec validate_skill(module(), Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
           :ok | {:error, term()}
   def validate_skill(module, caster, target, level, definition) do
-    if support_at_skill_unit?(definition, target),
-      do: :ok,
-      else: module.validate(caster, target, level, definition)
+    if support_at_skill_unit?(definition, target) or
+         Targeting.skill_unit_refusal(caster, target, definition) != nil,
+       do: :ok,
+       else: module.validate(caster, target, level, definition)
   end
 
   @doc """
-  Whether a support skill is aimed at a skill unit (an Ice Wall cell or a trap),
-  which carries no status or HP for it to act on.
+  Whether a support skill is aimed at a skill unit (an Ice Wall cell, a trap, a
+  Pneuma cell), which carries no status or HP for it to act on.
   """
   @spec support_at_skill_unit?(Definition.t(), Active.target()) :: boolean()
   def support_at_skill_unit?(definition, {:unit, target_id}) when is_integer(target_id),
@@ -373,8 +375,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   @doc """
   The cast-end refusals of the target, all before any requirement is spent: a
   non-damaging cast at the Emperium and a `no_trap_primary` skill at a trap
-  fail silently; an attack-type skill at a used trap fails, and at a live one
-  unless it is `target_trap`; a party-only or guild-only support skill at a
+  fail silently; an attack-type skill at a skill unit fails unless the unit is
+  a wall cell or, for a `target_trap` skill, a live trap
+  (`Targeting.skill_unit_refusal/3`); a party-only or guild-only support skill at a
   skill unit fails unless it is an Ice Wall on the caster's side
   (`Targeting.skill_unit_relation_refused?/3`); a skill its caster's combat ban or the target's
   attack immunity forbids fails; a skill completing on an invincible player it
@@ -388,8 +391,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
              | :invalid_target
              | :target_invincible
              | :fogged_out
+             | :skill_failed
              | {:not_ok, :silent}}
   def check_castend_target(caster, target, definition) do
+    unit_refusal = Targeting.skill_unit_refusal(caster, target, definition)
+
     cond do
       Targeting.castend_immune?(caster_ref(caster), target, definition) ->
         {:error, {:not_ok, :silent}}
@@ -397,8 +403,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
       Targeting.trap_primary_refused?(target, definition) ->
         {:error, :target_restricted}
 
-      Targeting.trap_refused?(target, definition) ->
-        {:error, :invalid_target}
+      unit_refusal != nil ->
+        {:error, unit_refusal}
 
       Targeting.skill_unit_relation_refused?(caster, target, definition) ->
         {:error, :invalid_target}
@@ -656,8 +662,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
 
   @doc """
   Resolves player and mob target ids through `Combat.resolve_target_position/1`,
-  shared with basic-attack targeting. A skill unit (Ice Wall, a trap) resolves
-  while it stands on the map, targetable or not: a used trap is still present.
+  shared with basic-attack targeting. A skill unit resolves while it stands on
+  the map, a combat target (Ice Wall, a live trap) or not (a used trap, a
+  Pneuma cell): any skill may be aimed at it.
   """
   @spec resolve_unit_position(term()) ::
           {:ok, {integer(), integer(), String.t()}} | {:error, atom()}
