@@ -191,6 +191,20 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatchTest do
       refute_received {:"$gen_cast", {:skill, {:equip_proc, _}}}
     end
 
+    test "a skill unit takes no attack autocast but still triggers attack autobonuses" do
+      attacker =
+        player(1001, [autocast(:attack, BattleFlags.fill_autospell(0))], %{
+          {10, 0} => autobonus(:attack, melee())
+        })
+
+      trap = build(:mob_combatant, unit_id: 3001, unit_type: :skill_unit)
+
+      EquipProcDispatch.dispatch(attacker, trap, hit())
+
+      refute_received {:"$gen_cast", {:skill, {:equip_proc, _}}}
+      assert_received {:"$gen_cast", {:equipment, {:autobonus_activate, {10, 0}, {:host, 1}}}}
+    end
+
     test "default weapon autocasts do not fire from magic or misc hits" do
       attacker = player(1001, [autocast(:attack, BattleFlags.fill_autospell(0))])
 

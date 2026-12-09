@@ -174,7 +174,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
   @doc """
   The event of a prepared hit carrying a `:proc` spec, settled at `damage`;
   nil without a spec. A target known to outlive the hit, left alive by coma,
-  or a skill unit keeps the additional-effect stage.
+  or a skill unit keeps the additional-effect stage (its stance rolls; a skill
+  unit's status-dependent effects are skipped by each consumer).
   """
   @spec hit_event(map(), integer()) :: event() | nil
   def hit_event(%{proc: proc} = hit_info, damage) do
@@ -337,7 +338,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
   Dispatches the attacker's side of one hit: attack-side autocasts, polymorph,
   attack autobonuses and, for a damaging skill hit, on-skill procs. A monster
   that wears nothing dispatches nothing, except that a player's summon answers
-  the additional-effect stage with its master's procs.
+  the additional-effect stage with its master's procs. A skill unit target takes
+  no additional-effect stage; the counter stage and on-skill procs still run.
   """
   @spec dispatch(Combatant.t(), Combatant.t(), event()) :: :ok
   def dispatch(%Combatant{} = attacker, %Combatant{} = target, event) do
@@ -348,7 +350,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
   def dispatch(_attacker, _target, _event), do: :ok
 
   # The additional-effect stage: attack autocasts and polymorph. A summon's
-  # master answers for this stage, per the reference's summon inheritance.
+  # master answers for this stage, per the reference's summon inheritance. A
+  # skill unit holds no status container, so the stage does nothing on it.
+  defp dispatch_attack_effects(_attacker, %Combatant{unit_type: :skill_unit}, _event), do: :ok
+
   defp dispatch_attack_effects(attacker, target, event) do
     case wearer(attacker) do
       nil ->
