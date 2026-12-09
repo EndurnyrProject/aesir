@@ -71,11 +71,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ForcedMovement do
   walk and its attack, as the move does before checking the path; a restricted
   move is refused before that and leaves the caster as it is.
   """
-  @spec refused(PlayerState.t(), :restricted | :unreachable) :: PlayerState.t()
+  @spec refused(caster, :restricted | :unreachable) :: caster
+        when caster: PlayerState.t() | MobState.t()
   def refused(%PlayerState{} = caster, :unreachable),
     do: caster |> PlayerState.stop_walking() |> PlayerState.stop_attack()
 
-  def refused(%PlayerState{} = caster, :restricted), do: caster
+  def refused(%MobState{} = caster, :unreachable),
+    do: caster |> MobState.stop_movement() |> MobState.stop_attack()
+
+  def refused(caster, :restricted), do: caster
 
   defp gate(_caster, :none), do: :ok
 

@@ -287,6 +287,30 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
   end
 
   @tag game_mode: :renewal
+  test "a monster's unreachable slip cell also stops its walk and its attack" do
+    caster = %{
+      mob(@caster_id, 7, 10, 0)
+      | movement_state: :moving,
+        walk_path: [{8, 10}],
+        attack_target: {:mob, @target_id},
+        attack_timer_at: 1_000
+    }
+
+    target = mob(@target_id, 10, 10, 0)
+    stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
+    stub(Cell, :traversable?, fn "backstab", x, y -> {x, y} != {8, 10} end)
+    reject(&Knockback.relocate/4)
+    reject(&Combat.execute_skill_attack/3)
+
+    assert {:failed, stopped, :invalid_destination} =
+             RgBackstap.cast(caster, {:unit, @target_id}, 1, definition())
+
+    assert {stopped.x, stopped.y} == {7, 10}
+    assert {stopped.movement_state, stopped.walk_path} == {:standing, []}
+    assert {stopped.attack_target, stopped.attack_timer_at} == {nil, nil}
+  end
+
+  @tag game_mode: :renewal
   test "a slip that cannot land fails the skill without attacking" do
     caster = player(@katar_id, 10, 9)
     target = mob(@target_id, 10, 10, 0)

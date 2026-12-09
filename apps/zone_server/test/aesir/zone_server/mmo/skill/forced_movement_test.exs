@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ForcedMovementTest do
   use ExUnit.Case, async: true
 
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.Cell
@@ -113,6 +114,23 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ForcedMovementTest do
       stopped = ForcedMovement.refused(caster, :unreachable)
       assert {stopped.movement_state, stopped.walk_path} == {:standing, []}
       assert stopped.combat_target_id == nil
+    end
+
+    test "a monster on an unreachable destination also stops its walk and its attack" do
+      caster =
+        build(:mob_state,
+          map_name: @map,
+          movement_state: :moving,
+          walk_path: [{101, 100}],
+          attack_target: {:player, 5},
+          attack_timer_at: 1_000
+        )
+
+      assert caster == ForcedMovement.refused(caster, :restricted)
+
+      stopped = ForcedMovement.refused(caster, :unreachable)
+      assert {stopped.movement_state, stopped.walk_path} == {:standing, []}
+      assert {stopped.attack_target, stopped.attack_timer_at} == {nil, nil}
     end
   end
 end

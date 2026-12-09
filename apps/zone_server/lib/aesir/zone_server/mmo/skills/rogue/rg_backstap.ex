@@ -100,8 +100,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
     {:ok, caster}
   end
 
-  # An unreachable slip cell still stops a player's walk and attack.
-  defp refused(%PlayerState{} = caster, :invalid_destination),
+  # An unreachable slip cell still stops the caster's walk and attack.
+  defp refused(caster, :invalid_destination),
     do: ForcedMovement.refused(caster, :unreachable)
 
   defp refused(caster, _reason), do: caster

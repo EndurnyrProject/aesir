@@ -109,6 +109,20 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
     def cast(_caster, _target, _level, _definition), do: {:error, :cast_should_not_run}
   end
 
+  defmodule FailsAfterStopping do
+    @moduledoc false
+    @behaviour Active
+
+    alias Aesir.ZoneServer.Unit.Mob.MobState
+
+    @impl Active
+    def validate(_caster, _target, _level, _definition), do: :ok
+
+    @impl Active
+    def cast(caster, _target, _level, _definition),
+      do: {:failed, MobState.stop_attack(caster), :invalid_destination}
+  end
+
   defp mob(overrides \\ %{}) do
     {max_hp, overrides} = overrides |> Map.new() |> Map.pop(:max_hp, 500)
 
@@ -1071,6 +1085,14 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
 
       assert Executor.execute(mob(), row(%{skill_id: 9005, target: :self})) ==
                {:error, :not_allowed}
+    end
+
+    test "a failed cast keeps the state it left its caster in" do
+      stub_skill(9013, :fake_skill, FailsAfterStopping)
+      caster = mob(%{attack_target: {:player, 42}, attack_timer_at: 1_000})
+
+      assert {:ok, %MobState{attack_target: nil, attack_timer_at: nil}} =
+               Executor.execute(caster, row(%{skill_id: 9013, target: :self}))
     end
 
     test "is a no-op when the skill id is not in the catalog" do

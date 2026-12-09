@@ -80,17 +80,21 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocation do
   `{:movement, {:knocked_back, x, y}}` single-writer reposition knockback uses,
   dispatched to the owning `MobSession` so it (not this call) writes the new
   cell and re-syncs the spatial index. The destination follows the player rules -
-  a passable cell on a clear straight line - and a refused destination is a
-  clean no-op.
+  a passable cell on a clear straight line - and a refused destination leaves
+  the mob in place but still stops its walk and its attack.
   """
   @impl Active
-  @spec mob_cast(MobState.t(), tuple(), pos_integer(), Definition.t(), map()) :: :ok
+  @spec mob_cast(MobState.t(), tuple(), pos_integer(), Definition.t(), map()) ::
+          :ok | {:ok, MobState.t()}
   def mob_cast(%MobState{} = caster, {:ground, tx, ty, _area}, _level, _definition, _row) do
-    with {:ok, _directive} <- ForcedMovement.plan(caster, tx, ty, path: :line) do
-      Knockback.relocate(:mob, caster.instance_id, tx, ty)
-    end
+    case ForcedMovement.plan(caster, tx, ty, path: :line) do
+      {:ok, _directive} ->
+        _ = Knockback.relocate(:mob, caster.instance_id, tx, ty)
+        :ok
 
-    :ok
+      {:error, reason} ->
+        {:ok, ForcedMovement.refused(caster, reason)}
+    end
   end
 
   def mob_cast(%MobState{}, _target, _level, _definition, _row), do: :ok

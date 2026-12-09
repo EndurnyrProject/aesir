@@ -117,7 +117,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkJumpkick do
          {:ok, {x, y}} <- position_on_map(caster, ref) do
       case ForcedMovement.plan(caster, x, y, path: :line) do
         {:ok, plan} -> land(caster, plan, {:strike, ref, level, running?})
-        {:error, reason} -> {:ok, refused(caster, reason)}
+        {:error, reason} -> {:ok, ForcedMovement.refused(caster, reason)}
       end
     else
       _not_enemy -> {:failed, caster, :skill_failed}
@@ -151,13 +151,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkJumpkick do
 
   defp land(%MobState{} = caster, %ForcedMovement{x: x, y: y}, payload),
     do: {:ok, strike(payload, MobMovement.relocate(caster, x, y))}
-
-  defp refused(%PlayerState{} = caster, reason), do: ForcedMovement.refused(caster, reason)
-
-  defp refused(%MobState{} = caster, :unreachable),
-    do: caster |> MobState.stop_movement() |> MobState.stop_attack()
-
-  defp refused(caster, :restricted), do: caster
 
   @doc """
   Kicks from the cell the caster landed on, when the target still stands on

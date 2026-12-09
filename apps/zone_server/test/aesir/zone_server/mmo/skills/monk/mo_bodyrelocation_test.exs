@@ -3,14 +3,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocationTest do
 
   import Mimic
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.Map.Cell
+  alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Cost
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
   alias Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocation
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   setup :set_mimic_from_context
@@ -106,6 +109,30 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocationTest do
     assert {stopped.movement_state, stopped.walk_path} == {:standing, []}
     assert stopped.combat_target_id == nil
     assert stopped.pending_forced_movement == nil
+  end
+
+  test "a monster's unreachable Snap stays in place but stops its walk and its attack" do
+    stub(Cell, :traversable?, fn "prontera", 14, 17 -> false end)
+    reject(&Knockback.relocate/4)
+
+    caster =
+      build(:mob_state,
+        x: 10,
+        y: 13,
+        movement_state: :moving,
+        walk_path: [{11, 13}],
+        attack_target: {:player, 5},
+        attack_timer_at: 1_000
+      )
+
+    {:ok, definition} = Catalog.by_id(264)
+
+    assert {:ok, %MobState{} = stopped} =
+             MoBodyrelocation.mob_cast(caster, {:ground, 14, 17, 0}, 1, definition, %{})
+
+    assert {stopped.x, stopped.y} == {10, 13}
+    assert {stopped.movement_state, stopped.walk_path} == {:standing, []}
+    assert {stopped.attack_target, stopped.attack_timer_at} == {nil, nil}
   end
 
   defp assert_refused_in_place(refused) do

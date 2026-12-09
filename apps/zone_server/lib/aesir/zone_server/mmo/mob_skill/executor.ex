@@ -540,8 +540,11 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   defp collapse({:ok, %MobState{}} = changed, _state), do: changed
   defp collapse({:ok, state, :no_consume}, previous), do: collapse({:ok, state}, previous)
   defp collapse(:ok, _state), do: :ok
-  defp collapse({:failed, _caster, _reason}, _state), do: :ok
-  defp collapse({:failed, _caster, _reason, _variant}, _state), do: :ok
+  defp collapse({:failed, caster, _reason}, previous), do: collapse({:ok, caster}, previous)
+
+  defp collapse({:failed, caster, _reason, _variant}, previous),
+    do: collapse({:ok, caster}, previous)
+
   defp collapse({:skipped, _caster, _reason}, _state), do: :ok
   defp collapse({:error, _reason} = error, _state), do: error
 

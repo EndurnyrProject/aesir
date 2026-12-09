@@ -117,7 +117,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjIssen do
   defp slide(caster, {x, y}, steps) do
     case ForcedMovement.plan(caster, x, y, path: :easy, gate: :siege) do
       {:ok, plan} -> land(caster, plan, steps)
-      {:error, reason} -> after_slide(refused(caster, reason), steps)
+      {:error, reason} -> after_slide(ForcedMovement.refused(caster, reason), steps)
     end
   end
 
@@ -143,13 +143,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjIssen do
 
     after_slide(moved, steps)
   end
-
-  defp refused(%PlayerState{} = caster, reason), do: ForcedMovement.refused(caster, reason)
-
-  defp refused(%MobState{} = caster, :unreachable),
-    do: caster |> MobState.stop_movement() |> MobState.stop_attack()
-
-  defp refused(caster, :restricted), do: caster
 
   defp after_slide(caster, []), do: {:ok, caster}
 
