@@ -127,7 +127,6 @@ defmodule Aesir.ZoneServer.Integration.HunterTalkieboxIntegrationTest do
     end
 
     test "an untouched armed trap returns one floor trap on natural expiry" do
-      {:ok, _coordinator} = start_per_test_map(@map)
       caster = start_caster(id: 98_520, position: {155, 150})
       place_trap(caster, {156, 150}, "never heard")
 

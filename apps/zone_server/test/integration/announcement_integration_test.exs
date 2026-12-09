@@ -99,7 +99,6 @@ defmodule Aesir.ZoneServer.Integration.AnnouncementIntegrationTest do
     end
 
     test "to_all reaches players on different maps via the coordinator fan-out" do
-      start_per_test_map(@map_a)
       start_per_test_map(@map_b)
 
       _on_a = spawn_player(6301, @map_a, {150, 150})

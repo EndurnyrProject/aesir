@@ -150,6 +150,8 @@ defmodule Aesir.ZoneServer.Integration.OnMyMobDeadTest do
             {:mob_died, mob_state.instance_id, player.character.id},
             coordinator_state
           )
+
+          _ = :sys.get_state(player.pid)
         end)
 
       assert log =~ "no_handler"

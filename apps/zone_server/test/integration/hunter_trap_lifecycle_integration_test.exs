@@ -195,8 +195,6 @@ defmodule Aesir.ZoneServer.Integration.HunterTrapLifecycleIntegrationTest do
              state: %{trap: %TrapState{return_item_on_expiry?: true}}
            } = find_group(:ht_skidtrap)
 
-    {:ok, _coordinator} = start_per_test_map(@map)
-
     assert :ok = Manager.tick(manager, expires_at)
 
     assert nil == Storage.get(group_id)
@@ -216,7 +214,6 @@ defmodule Aesir.ZoneServer.Integration.HunterTrapLifecycleIntegrationTest do
     blast = paid_trap_group(20_005, :ht_blastmine, @blastmine, caster, {161, 160})
     claymore = paid_trap_group(20_006, :ht_claymoretrap, @claymoretrap, caster, {163, 160})
 
-    {:ok, _coordinator} = start_per_test_map(@map)
     assert :ok = Manager.register(blast)
     assert :ok = Manager.register(claymore)
     assert :ok = Manager.tick(manager, blast.expires_at)

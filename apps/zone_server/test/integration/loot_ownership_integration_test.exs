@@ -32,7 +32,6 @@ defmodule Aesir.ZoneServer.Integration.LootOwnershipIntegrationTest do
   @boss_windows {170, 90, 50}
 
   setup do
-    {:ok, _coordinator} = start_per_test_map(@map)
     previous = override_loot_config()
 
     on_exit(fn ->

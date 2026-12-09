@@ -127,8 +127,7 @@ defmodule Aesir.ZoneServer.Integration.HunterDetectingIntegrationTest do
   # An armed after-cast delay rejects the next cast outright.
   defp wait_for_act_delay(pid) do
     assert eventually(fn ->
-             %PlayerState{act_delay_until: until} = get_player_state(pid)
-             until == nil or until <= System.monotonic_time(:millisecond)
+             PlayerState.act_ready?(get_player_state(pid), System.monotonic_time(:millisecond))
            end)
   end
 

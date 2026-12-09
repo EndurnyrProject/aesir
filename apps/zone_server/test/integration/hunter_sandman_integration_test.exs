@@ -151,9 +151,11 @@ defmodule Aesir.ZoneServer.Integration.HunterSandmanIntegrationTest do
     }
   end
 
+  # The sleep is rolled and lands 1 s after the trap fires, so each attempt waits
+  # past that delay before clearing the trigger's own sleep and re-arming.
   defp eventually_sleeping?(target_id, player, caster, row) do
     Enum.reduce_while(1..8, false, fn _, _acc ->
-      if StatusStorage.has_status?(:player, target_id, :sc_sleep) do
+      if asleep_after_delay?(target_id) do
         {:halt, true}
       else
         StatusInterpreter.remove_status(:player, player.character.id, :sc_sleep)
@@ -165,6 +167,9 @@ defmodule Aesir.ZoneServer.Integration.HunterSandmanIntegrationTest do
       end
     end)
   end
+
+  defp asleep_after_delay?(target_id),
+    do: eventually(fn -> StatusStorage.has_status?(:player, target_id, :sc_sleep) end, 1_500)
 
   defp move_to(player, {x, y} = position) do
     simulate_incoming_message(player.pid, %MoveRequest{dest_x: x, dest_y: y})
