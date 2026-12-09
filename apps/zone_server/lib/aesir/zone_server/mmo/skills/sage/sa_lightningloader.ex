@@ -49,4 +49,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaLightningloader do
           {:ok, PlayerState.t()} | {:failed, PlayerState.t(), atom()} | {:error, atom()}
   def cast(caster, target, level, definition),
     do: Endow.cast(caster, target, level, definition, :sc_windweapon)
+
+  @impl Active
+  def cast_at_skill_unit(caster, _level, _definition), do: Endow.cast_at_skill_unit(caster)
 end

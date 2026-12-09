@@ -135,8 +135,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   checks after the weight limit and its whole requirement are skipped.
   `no_target_self` mirrors the NoTargetSelf flag: a player cannot aim the skill
   at themselves. Both are mode-keyable. `support` marks a `:target_any` skill
-  whose DB TargetType is Support (every `:target_ally` skill is); see
-  `support?/1`.
+  whose DB TargetType is Support (every `:target_ally` and
+  `:target_resurrection` skill is); see `support?/1`.
 
   The combat exceptions below are engine-only and mode-keyable; each marks a
   skill the damage, proc or range rules treat differently from every other.
@@ -611,7 +611,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
 
   @doc "Whether the skill's DB TargetType is Support."
   @spec support?(t()) :: boolean()
-  def support?(%__MODULE__{target_type: :target_ally}), do: true
+  def support?(%__MODULE__{target_type: type}) when type in [:target_ally, :target_resurrection],
+    do: true
+
   def support?(%__MODULE__{support: support}), do: support
 
   @doc """

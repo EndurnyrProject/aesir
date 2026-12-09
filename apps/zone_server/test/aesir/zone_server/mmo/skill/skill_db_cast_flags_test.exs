@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SkillDbCastFlagsTest do
   use ExUnit.Case, async: true
 
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.TestSupport.EnsembleSkill
 
   @extract Path.expand("../../../../support/fixtures/skill_db_cast_flags.tsv", __DIR__)
@@ -113,6 +114,25 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SkillDbCastFlagsTest do
     assert_matches(definitions, [:target_type | Keyword.keys(@target_flags)], @target_allowlist)
   end
 
+  # NPC All Heal is a monster's Self skill that Aesir aims at a friend.
+  @support_allowlist MapSet.new([{687, :renewal}, {687, :pre_renewal}])
+
+  test "catalog support skills are the skill DB's Support target type", %{
+    definitions: definitions
+  } do
+    mismatches =
+      for {module, rows} <- definitions,
+          mode <- [:renewal, :pre_renewal],
+          definition = module.definition(mode),
+          expected = Map.fetch!(rows, mode).support,
+          Definition.support?(definition) != expected,
+          not MapSet.member?(@support_allowlist, {definition.id, mode}) do
+        "#{definition.name} (#{definition.id}, #{mode}): support expected #{expected}"
+      end
+
+    assert mismatches == [], Enum.join(mismatches, "\n")
+  end
+
   defp assert_matches(definitions, fields, allowlist) do
     mismatches =
       for {module, rows} <- definitions,
@@ -163,7 +183,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SkillDbCastFlagsTest do
       flag_values(@cast_time_flags, cast) ++
         flag_values(@cast_delay_flags, delay) ++ flag_values(@target_flags, targeting)
 
-    Map.put(Map.new(flags), :target_type, target_type(id, target, flags))
+    flags
+    |> Map.new()
+    |> Map.put(:target_type, target_type(id, target, flags))
+    |> Map.put(:support, target == "Support")
   end
 
   defp flag_values(fields, flags) do

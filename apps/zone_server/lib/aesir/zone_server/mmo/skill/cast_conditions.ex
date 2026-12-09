@@ -347,10 +347,36 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   defp target_unit_id(unit_id), do: unit_id
 
   @doc """
+  Runs the skill's own pre-payment gates (`validate/4`), except for a support
+  skill aimed at a skill unit (`support_at_skill_unit?/2`): those gates judge a
+  unit's type and relation, and at a skill unit the only check before the use
+  pays is the party and guild relation in `check_castend_target/3`.
+  """
+  @spec validate_skill(module(), Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
+          :ok | {:error, term()}
+  def validate_skill(module, caster, target, level, definition) do
+    if support_at_skill_unit?(definition, target),
+      do: :ok,
+      else: module.validate(caster, target, level, definition)
+  end
+
+  @doc """
+  Whether a support skill is aimed at a skill unit (an Ice Wall cell or a trap),
+  which carries no status or HP for it to act on.
+  """
+  @spec support_at_skill_unit?(Definition.t(), Active.target()) :: boolean()
+  def support_at_skill_unit?(definition, {:unit, target_id}) when is_integer(target_id),
+    do: Definition.support?(definition) and CombatTarget.target?(target_id)
+
+  def support_at_skill_unit?(_definition, _target), do: false
+
+  @doc """
   The cast-end refusals of the target, all before any requirement is spent: a
   non-damaging cast at the Emperium and a `no_trap_primary` skill at a trap
   fail silently; an attack-type skill at a used trap fails, and at a live one
-  unless it is `target_trap`; a skill its caster's combat ban or the target's
+  unless it is `target_trap`; a party-only or guild-only support skill at a
+  skill unit fails unless it is an Ice Wall on the caster's side
+  (`Targeting.skill_unit_relation_refused?/3`); a skill its caster's combat ban or the target's
   attack immunity forbids fails; a skill completing on an invincible player it
   may not reach fails; then Blinding Mist fails attack-type skills aimed at a
   fog holder three times in four.
@@ -372,6 +398,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
         {:error, :target_restricted}
 
       Targeting.trap_refused?(target, definition) ->
+        {:error, :invalid_target}
+
+      Targeting.skill_unit_relation_refused?(caster, target, definition) ->
         {:error, :invalid_target}
 
       Targeting.castend_refused?(caster_ref(caster), target, definition) ->

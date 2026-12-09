@@ -916,7 +916,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Interpreter do
          :ok <- CastConditions.check_support_target(definition),
          :ok <- CastConditions.check_npc_facilities(definition),
          {:ok, module} <- CastConditions.fetch_active_module(definition),
-         :ok <- module.validate(caster, {:unit, target_id}, level, definition),
+         :ok <-
+           CastConditions.validate_skill(module, caster, {:unit, target_id}, level, definition),
          nil <- Targeting.castend_refusal({:npc, caster.npc_gid}, {:unit, target_id}, definition) do
       invoke_npc_cast(module, caster, {:unit, target_id}, level, definition)
     else

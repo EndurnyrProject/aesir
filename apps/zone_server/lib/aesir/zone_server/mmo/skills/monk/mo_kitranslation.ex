@@ -80,6 +80,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoKitranslation do
     end
   end
 
+  @doc """
+  A skill unit takes no sphere: the failure is reported, and the items and the
+  sphere are spared.
+  """
+  @impl Active
+  def cast_at_skill_unit(caster, _level, _definition),
+    do: {:failed, caster, :invalid_target, :spare_items}
+
   # The reference refuses an ineligible destination from inside the
   # implementation: its SP stays spent, the failure is reported, and its items
   # and its sphere are spared.

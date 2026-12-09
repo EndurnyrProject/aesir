@@ -118,16 +118,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
          {:ok, potion, thrower, damages} <- run_script(caster, item_id),
          {:ok, inventory, change} <- ItemContainer.remove(caster.inventory, index, 1) do
       {hp, sp} = PotionRecovery.player_throw(PotionRecovery.thrower(caster), recipient, potion)
-
-      # The script's own `heal` heals the thrower, so the throw commits the
-      # state it left (and settles any HP damage it dealt after the commit).
-      updated = %{
-        thrower
-        | inventory: inventory,
-          pending_inventory_persist:
-            caster.pending_inventory_persist ++ [{caster.inventory, inventory, change}]
-      }
-
+      updated = take_potion(caster, thrower, inventory, change)
       {:deferred, updated, delivery(recipient.ref, {:potion, hp, sp}, damages)}
     else
       :recipient_dead -> {:skipped, caster, :target_dead}
@@ -151,6 +142,37 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
       :error ->
         {:error, :invalid_target}
     end
+  end
+
+  @doc """
+  A throw at a skill unit heals nothing there, but a player still reads the
+  potion's script and spends the potion; a missing potion is refused before
+  anything is paid. A monster's throw has nothing to spend.
+  """
+  @impl Active
+  def cast_at_skill_unit(%PlayerState{} = caster, level, _definition) do
+    item_id = potion_for_level(level)
+
+    with index when not is_nil(index) <- ItemContainer.stackable_index(caster.inventory, item_id),
+         {:ok, _potion, thrower, _damages} <- run_script(caster, item_id),
+         {:ok, inventory, change} <- ItemContainer.remove(caster.inventory, index, 1) do
+      {:ok, take_potion(caster, thrower, inventory, change)}
+    else
+      _missing -> {:error, :missing_potion}
+    end
+  end
+
+  def cast_at_skill_unit(caster, _level, _definition), do: {:ok, caster}
+
+  # The script's own `heal` heals the thrower, so the throw commits the state
+  # it left (and settles any HP damage it dealt after the commit).
+  defp take_potion(caster, thrower, inventory, change) do
+    %{
+      thrower
+      | inventory: inventory,
+        pending_inventory_persist:
+          caster.pending_inventory_persist ++ [{caster.inventory, inventory, change}]
+    }
   end
 
   @doc "The potion a player throws at `level`."

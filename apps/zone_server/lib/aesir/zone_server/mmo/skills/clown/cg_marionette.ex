@@ -89,6 +89,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgMarionette do
     end
   end
 
+  @doc """
+  A skill unit has no status container to link: the use settles without an
+  effect and without a failure shown.
+  """
+  @impl Active
+  def cast_at_skill_unit(caster, _level, _definition),
+    do: {:failed, caster, :target_restricted}
+
   # The reference refuses these during the cast, after the upfront requirement
   # is paid, and skips item consumption on failure. The performer rule needs a
   # player target; the Curse and Quagmire rule reads the target's own status

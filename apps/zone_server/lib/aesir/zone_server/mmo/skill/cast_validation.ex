@@ -386,7 +386,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastValidation do
              :ok <- CastConditions.check_range(game_state, target, definition, level),
              {:ok, module} <- CastConditions.fetch_active_module(definition),
              :ok <- CastConditions.check_cooldown(game_state, skill_id, now),
-             :ok <- module.validate(game_state, target, level, definition) do
+             :ok <- CastConditions.validate_skill(module, game_state, target, level, definition) do
           {:ok, %{definition: definition, module: module, skill_id: skill_id, level: level}}
         end
     end
@@ -418,7 +418,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastValidation do
   # settles the cast (`CastConditions.dead_target_skip?/2`) rather than
   # skipping the gates.
   defp validate_module(%CastContext{} = context) do
-    context.module.validate(context.caster, context.target, context.level, context.definition)
+    CastConditions.validate_skill(
+      context.module,
+      context.caster,
+      context.target,
+      context.level,
+      context.definition
+    )
   end
 
   defp begin_context(context, false), do: {:ok, context}

@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Origin
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTarget
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Root
@@ -343,18 +344,19 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
 
   # Support skills with the source's PartyOnly or GuildOnly flag (the same in
   # both modes): at cast end they check the target's relation, which refuses an
-  # invincible player other than the caster.
-  @party_or_guild_only_support [
-    :as_enchantpoison,
+  # invincible player other than the caster. The first reach only the caster's
+  # party; the second its party and its guild.
+  @party_only_support [:as_enchantpoison, :cr_devotion, :cg_marionette, :mo_kitranslation]
+
+  @party_and_guild_support [
     :am_potionpitcher,
-    :cr_devotion,
     :sa_flamelauncher,
     :sa_frostweapon,
     :sa_lightningloader,
-    :sa_seismicweapon,
-    :cg_marionette,
-    :mo_kitranslation
+    :sa_seismicweapon
   ]
+
+  @party_or_guild_only_support @party_only_support ++ @party_and_guild_support
 
   defguardp castend_checked(type, name)
             when type == :target_enemy or name in @attack_type_any or
@@ -479,6 +481,44 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   end
 
   def trap_primary_refused?(_target, %Definition{}), do: false
+
+  @doc """
+  Whether a party-only or guild-only support skill completing on a skill unit
+  fails before it pays. Only an Ice Wall cell can pass that relation check, and
+  only when the unit that placed it stands on the caster's side for the skill's
+  reach (`Relationship.on_side?/4` under the map's versus rules): the caster
+  itself or its party, and for a skill that also reaches the guild, its guild
+  or an allied one. A trap, armed or used, always fails.
+  """
+  @spec skill_unit_relation_refused?(map(), term(), Definition.t()) :: boolean()
+  def skill_unit_relation_refused?(caster, target, %Definition{name: name})
+      when name in @party_or_guild_only_support do
+    with {:ok, {:skill_unit, id} = ref} <- skill_unit_ref(target),
+         true <- CombatTarget.target?(id) do
+      not (CombatTarget.ice_wall?(ref) and placer_on_side?(caster, ref, support_reach(name)))
+    else
+      _not_skill_unit -> false
+    end
+  end
+
+  def skill_unit_relation_refused?(_caster, _target, %Definition{}), do: false
+
+  defp support_reach(name) when name in @party_only_support, do: [:party]
+  defp support_reach(_name), do: [:party, :guild]
+
+  defp placer_on_side?(caster, cell_ref, reach) do
+    with {type, id} <- CombatTarget.placer(cell_ref),
+         {:ok, {_module, placer, _pid}} <- UnitRegistry.get_unit(type, id) do
+      Relationship.on_side?(
+        relationship_combatant(caster),
+        owner_side(type, placer),
+        versus_context(Map.get(caster, :map_name)),
+        reach
+      )
+    else
+      _placer_gone -> false
+    end
+  end
 
   defp attack_type?(%Definition{target_type: type, name: name}),
     do: type == :target_enemy or name in @attack_type_any

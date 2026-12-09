@@ -280,6 +280,21 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Active do
   """
   @callback rearm_cooldowns(caster(), pos_integer(), Definition.t(), integer()) :: caster()
 
+  @doc """
+  Optional outcome of a support skill aimed at a skill unit (an Ice Wall cell or
+  a trap). The cast has paid its requirement, but a skill unit carries no status
+  or HP for the skill to act on, so neither `validate/4` nor `cast/4` sees such a
+  target (the party and guild relation is checked by the engine); this returns what the
+  use settles as instead, with the meanings `cast/4` documents; an error refuses
+  it before anything is paid. A skill without it succeeds with nothing changed:
+  its effect is shown and its catalysts are spent.
+  """
+  @callback cast_at_skill_unit(caster(), pos_integer(), Definition.t()) ::
+              {:ok, caster()}
+              | {:failed, caster(), atom()}
+              | {:failed, caster(), atom(), :spare_items}
+              | {:error, atom()}
+
   @optional_callbacks cast_with_origin: 5,
                       scale_cast_time: 4,
                       rearm_cooldowns: 4,
@@ -297,7 +312,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Active do
                       effective_range: 4,
                       dynamic_cast_time: 4,
                       dynamic_after_cast_delay: 4,
-                      dynamic_item_cost: 4
+                      dynamic_item_cost: 4,
+                      cast_at_skill_unit: 3
 
   @doc "Returns a caster's unit id. Accepts bare `%{character_id: _}` maps from test fixtures."
   @spec caster_unit_id(

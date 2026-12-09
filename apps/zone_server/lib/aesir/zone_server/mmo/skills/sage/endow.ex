@@ -76,6 +76,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.Endow do
       else: endow_failure(caster, target_id, reason)
   end
 
+  @doc """
+  An endow aimed at a skill unit, whose status never starts: renewal only shows
+  the animation, while pre-renewal reports the failed endow.
+  """
+  @spec cast_at_skill_unit(PlayerState.t()) ::
+          {:ok, PlayerState.t()} | {:failed, PlayerState.t(), :endow_failed}
+  def cast_at_skill_unit(caster) do
+    if GameMode.mode() == :renewal,
+      do: {:ok, caster},
+      else: {:failed, caster, :endow_failed}
+  end
+
   defp endow_failure(caster, target_id, reason) do
     unequip_target_weapon(target_id)
     {:failed, caster, reason}

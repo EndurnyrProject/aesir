@@ -105,11 +105,22 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Relationship do
   `target`'s master; attack immunity does not apply.
   """
   @spec ally?(Combatant.t(), Combatant.t(), versus()) :: boolean()
-  def ally?(%Combatant{} = attacker, %Combatant{} = target, versus) do
+  def ally?(%Combatant{} = attacker, %Combatant{} = target, versus),
+    do: on_side?(attacker, target, versus, [:party, :guild])
+
+  @doc """
+  Returns whether `target` is on `attacker`'s side as `ally?/3` reads it, with
+  only the protections in `sides` counted: `[:party]` for a skill limited to
+  the party, `[:party, :guild]` for one that also reaches the guild. The same
+  social root always counts.
+  """
+  @spec on_side?(Combatant.t(), Combatant.t(), versus(), [:party | :guild]) :: boolean()
+  def on_side?(%Combatant{} = attacker, %Combatant{} = target, versus, sides) do
     (Ref.equal?(social_root(attacker), social_root(target)) or
-       (same_party?(attacker, target) and
+       (:party in sides and same_party?(attacker, target) and
           not (match?({:pvp, true, _noguild}, versus) or match?({:gvg, true}, versus))) or
-       (friendly_guild?(attacker, target) and not match?({:pvp, _noparty, true}, versus))) and
+       (:guild in sides and friendly_guild?(attacker, target) and
+          not match?({:pvp, _noparty, true}, versus))) and
       not CombatPermissions.blocked?(attacker, target)
   end
 

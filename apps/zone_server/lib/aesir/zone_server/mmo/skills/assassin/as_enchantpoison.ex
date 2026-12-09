@@ -69,6 +69,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsEnchantpoison do
 
   def cast(_caster, _target, _level, _definition), do: {:error, :invalid_target}
 
+  @doc "A skill unit carries no endow: the paid effect fails with the skill failure."
+  @impl Active
+  def cast_at_skill_unit(caster, _level, _definition), do: {:failed, caster, :skill_failed}
+
   # A dead party member passes these pre-payment gates: the reference's
   # implementation returns before its effect and the interpreter settles such a
   # cast as a paid skip, so liveness is not a gate here.

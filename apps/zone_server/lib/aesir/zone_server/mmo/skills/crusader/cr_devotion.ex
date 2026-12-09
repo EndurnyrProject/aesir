@@ -140,6 +140,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrDevotion do
     end
   end
 
+  @doc "Only players are devoted: a skill unit fails the paid effect, as a homunculus does."
+  @impl Active
+  def cast_at_skill_unit(caster, _level, _definition), do: {:failed, caster, :invalid_target}
+
   @spec reject_self(non_neg_integer(), non_neg_integer()) :: :ok | {:error, :cannot_devote_self}
   defp reject_self(crusader_id, crusader_id), do: {:error, :cannot_devote_self}
   defp reject_self(_crusader_id, _devotee_id), do: :ok

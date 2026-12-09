@@ -59,6 +59,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweapon do
     end
   end
 
+  @doc """
+  A skill unit has no repair list to open: the use settles without an effect
+  and without a failure shown.
+  """
+  @impl Active
+  def cast_at_skill_unit(caster, _level, _definition),
+    do: {:failed, caster, :target_restricted}
+
   @impl Menu
   @spec on_menu_reply(
           PlayerState.t(),

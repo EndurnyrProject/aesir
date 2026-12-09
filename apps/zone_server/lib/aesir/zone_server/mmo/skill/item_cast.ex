@@ -341,7 +341,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemCast do
 
   defp validate_item_range(caster, module, target, level, definition) do
     with :ok <- CastConditions.check_range(caster, target, definition, level) do
-      module.validate(caster, target, level, definition)
+      CastConditions.validate_skill(module, caster, target, level, definition)
     end
   end
 

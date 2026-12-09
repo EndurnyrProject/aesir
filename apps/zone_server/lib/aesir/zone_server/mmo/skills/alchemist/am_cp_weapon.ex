@@ -34,4 +34,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmCpWeapon do
           | {:failed, PlayerState.t(), atom(), :spare_items}
   def cast(caster, target, level, definition),
     do: ChemicalProtection.cast(caster, target, level, definition, :sc_cp_weapon, :weapon)
+
+  @impl Active
+  def cast_at_skill_unit(caster, _level, _definition),
+    do: ChemicalProtection.cast_at_skill_unit(caster)
 end

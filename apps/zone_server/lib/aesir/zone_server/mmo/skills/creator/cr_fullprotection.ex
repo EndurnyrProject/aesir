@@ -63,4 +63,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrFullprotection do
         {:ok, caster}
     end
   end
+
+  @doc "A skill unit wears nothing to coat: the refusal is reported and the bottles spared."
+  @impl Active
+  def cast_at_skill_unit(caster, _level, _definition),
+    do: ChemicalProtection.cast_at_skill_unit(caster)
 end

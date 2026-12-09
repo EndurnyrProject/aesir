@@ -118,7 +118,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastExecution do
   defp without_catalyst_flag(result), do: result
 
   defp invoke(module, caster, target, level, definition, origin, {:with_input, value}) do
-    if function_exported?(module, :cast_with_input, 5) do
+    if function_exported?(module, :cast_with_input, 5) and
+         not CastConditions.support_at_skill_unit?(definition, target) do
       invoke_cast_with_input(module, caster, target, level, definition, value, origin)
     else
       invoke_cast(module, caster, target, level, definition, unflagged_scope(origin))
@@ -217,15 +218,28 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastExecution do
   end
 
   # The skill sees the scope's invocation as its origin; only
-  # `run_unconditional/7` builds a flagged scope.
+  # `run_unconditional/7` builds a flagged scope. A support skill aimed at a
+  # skill unit has paid, but finds nothing there to act on: the skill's
+  # `cast_at_skill_unit/3` says how the use settles.
   defp invoke_cast(module, game_state, target, level, definition, %{invocation: origin} = scope) do
     Origin.with_skill(definition.name, CastConditions.caster_ref(game_state), scope, fn ->
-      if function_exported?(module, :cast_with_origin, 5) do
-        module.cast_with_origin(game_state, target, level, definition, origin)
-      else
-        module.cast(game_state, target, level, definition)
+      cond do
+        CastConditions.support_at_skill_unit?(definition, target) ->
+          cast_at_skill_unit(module, game_state, level, definition)
+
+        function_exported?(module, :cast_with_origin, 5) ->
+          module.cast_with_origin(game_state, target, level, definition, origin)
+
+        true ->
+          module.cast(game_state, target, level, definition)
       end
     end)
+  end
+
+  defp cast_at_skill_unit(module, caster, level, definition) do
+    if function_exported?(module, :cast_at_skill_unit, 3),
+      do: module.cast_at_skill_unit(caster, level, definition),
+      else: {:ok, caster}
   end
 
   defp unflagged_scope(origin), do: %{invocation: origin, autocast_flag?: false}

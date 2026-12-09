@@ -298,6 +298,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.RelationshipTest do
     end
   end
 
+  describe "on_side?/4" do
+    test "a party-only reach takes self and the party but not the guild" do
+      stub(Relations, :friendly?, fn 1, 1 -> true end)
+      caster = player(10, party_id: 7, guild_id: 1)
+
+      assert Relationship.on_side?(caster, caster, :off, [:party])
+      assert Relationship.on_side?(caster, player(20, party_id: 7), :off, [:party])
+      refute Relationship.on_side?(caster, player(30, guild_id: 1), :off, [:party])
+      assert Relationship.on_side?(caster, player(30, guild_id: 1), :off, [:party, :guild])
+    end
+  end
+
   test "GvG noparty removes only party protection, not ownership or guild protection" do
     caster = player(10, party_id: 7, guild_id: 1)
     party_member = player(20, party_id: 7)

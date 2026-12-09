@@ -48,6 +48,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.ChemicalProtection do
   end
 
   @doc """
+  A coating aimed at a skill unit, which is not a player: the refusal is
+  reported and the bottle is spared.
+  """
+  @spec cast_at_skill_unit(PlayerState.t()) ::
+          {:failed, PlayerState.t(), :invalid_target, :spare_items}
+  def cast_at_skill_unit(caster), do: {:failed, caster, :invalid_target, :spare_items}
+
+  @doc """
   The pieces a player target wears that a coating can protect, in the order
   weapon, shield, armor, head top; `[]` for a non-player or a missing unit.
   """

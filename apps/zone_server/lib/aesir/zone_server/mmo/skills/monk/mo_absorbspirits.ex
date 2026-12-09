@@ -99,6 +99,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoAbsorbspirits do
     end
   end
 
+  @doc "A skill unit holds no spheres to absorb: the paid effect fails."
+  @impl Active
+  def cast_at_skill_unit(caster, _level, _definition), do: {:failed, caster, :invalid_target}
+
   # Coin classes and players that are neither the caster nor an enemy fail the
   # paid effect with the skill failure. A dead target is judged by its relation
   # only, so an enemy's spheres are still absorbed.
