@@ -8,7 +8,11 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
   alias Aesir.Commons.GameMode
   alias Aesir.Net.SkillCasting
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.Cell
+  alias Aesir.ZoneServer.Map.GatType
+  alias Aesir.ZoneServer.Map.LineOfSight
+  alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.ElementModifiers
   alias Aesir.ZoneServer.Mmo.MobSkill.Executor
@@ -32,6 +36,12 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
   setup :verify_on_exit!
 
   @map "prontera"
+
+  # Every unit a test resolves stands next to the caster unless the test places it.
+  setup do
+    stub(SpatialIndex, :get_unit_position, fn _type, _id -> {:ok, {101, 100, @map}} end)
+    :ok
+  end
 
   defmodule CastOnly do
     @moduledoc false
@@ -185,6 +195,20 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
     end)
   end
 
+  defp stub_living_master(id) do
+    stub(UnitRegistry, :get_unit, fn
+      :player, 42 -> {:ok, {PlayerState, player_state(42), self()}}
+      :mob, ^id -> {:ok, {MobState, friend_state(id, 1002, 100), self()}}
+    end)
+  end
+
+  # A ground skill row whose `aroundN` free-cell pick keeps the anchor's cell.
+  defp anchored_ground_row(overrides) do
+    stub_skill(9020, :fake_ground_skill, CastOnly, %{target_type: :ground})
+    stub(Cell, :random_traversable_near, fn _map, center, _range, _accept -> center end)
+    row(Map.merge(%{skill_id: 9020}, overrides))
+  end
+
   defp stub_skill(skill_id, name, module, definition_overrides \\ %{}) do
     defn =
       build(
@@ -215,6 +239,29 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
       assert Executor.resolve_target(mob(), row(%{target: :target})) == {:error, :no_target}
     end
 
+    test "a unit target on another map, or detached from every map by a warp, is refused" do
+      stub_living_master(7_001)
+      pinned = mob(%{casting: %{row: row(%{target: :target}), unit_target: {:unit, :player, 42}}})
+
+      for placement <- [{:ok, {101, 100, "geffen"}}, {:error, :not_found}] do
+        stub(SpatialIndex, :get_unit_position, fn _type, _id -> placement end)
+
+        assert Executor.resolve_target(mob(), row(%{target: :target})) == {:error, :no_target}
+        assert Executor.resolve_target(pinned, row(%{target: :target})) == {:error, :no_target}
+
+        assert Executor.resolve_target(mob(%{master_id: 7_001}), row(%{target: :master})) ==
+                 {:error, :no_target}
+      end
+    end
+
+    test ":around5 refuses a target standing on another map" do
+      row = anchored_ground_row(%{target: :around5})
+      stub(SpatialIndex, :get_unit_position, fn :player, 42 -> {:ok, {110, 111, "geffen"}} end)
+      stub_living_player_target()
+
+      assert Executor.resolve_target(mob(), row) == {:error, :no_target}
+    end
+
     test ":self resolves to the caster" do
       assert Executor.resolve_target(mob(), row(%{target: :self})) == {:ok, {:unit, :mob, 5001}}
     end
@@ -228,17 +275,17 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
                {:ok, {:unit, :mob, 7001}}
     end
 
-    test ":master with no master errors" do
-      assert Executor.resolve_target(mob(), row(%{target: :master})) == {:error, :no_master}
+    test "a master row without a master anchors on the caster" do
+      assert Executor.resolve_target(mob(), row(%{target: :master})) == {:ok, {:unit, :mob, 5001}}
     end
 
-    test ":master rejects a dead master mob" do
+    test "a master row whose master is gone falls back to the caster" do
       stub(UnitRegistry, :get_unit, fn :mob, 7_001 ->
         {:ok, {MobState, friend_state(7_001, 1002, 0, true), self()}}
       end)
 
       assert Executor.resolve_target(mob(%{master_id: 7_001}), row(%{target: :master})) ==
-               {:error, :no_master}
+               {:ok, {:unit, :mob, 5001}}
     end
 
     test ":friend outside a friend-HP condition resolves to the caster" do
@@ -459,12 +506,12 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
     end
 
     test ":around resolves to a ground cell at the caster" do
-      assert Executor.resolve_target(mob(), row(%{target: :around})) ==
+      assert Executor.resolve_target(mob(), anchored_ground_row(%{target: :around})) ==
                {:ok, {:ground, 100, 100, :around}}
     end
 
     test ":around2 resolves to a ground cell at the caster" do
-      assert Executor.resolve_target(mob(), row(%{target: :around2})) ==
+      assert Executor.resolve_target(mob(), anchored_ground_row(%{target: :around2})) ==
                {:ok, {:ground, 100, 100, :around2}}
     end
 
@@ -475,19 +522,152 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
         {:ok, {PlayerState, player_state(42), self()}}
       end)
 
-      assert Executor.resolve_target(mob(), row(%{target: :around5})) ==
+      assert Executor.resolve_target(mob(), anchored_ground_row(%{target: :around5})) ==
                {:ok, {:ground, 110, 111, :around5}}
     end
 
     test ":around5 errors when the target position is gone" do
       stub(SpatialIndex, :get_unit_position, fn :player, 42 -> {:error, :not_found} end)
 
-      assert Executor.resolve_target(mob(), row(%{target: :around5})) == {:error, :no_target}
+      assert Executor.resolve_target(mob(), anchored_ground_row(%{target: :around5})) ==
+               {:error, :no_target}
     end
 
     test ":around5 with no target errors" do
-      assert Executor.resolve_target(mob(%{target_ref: nil}), row(%{target: :around5})) ==
+      assert Executor.resolve_target(
+               mob(%{target_ref: nil}),
+               anchored_ground_row(%{target: :around5})
+             ) ==
                {:error, :no_target}
+    end
+  end
+
+  describe "cast_target/2" do
+    setup do
+      stub_living_player_target()
+      stub(LineOfSight, :clear?, fn @map, {100, 100}, _cell -> true end)
+      :ok
+    end
+
+    defp place_target(x, y),
+      do: stub(SpatialIndex, :get_unit_position, fn :player, 42 -> {:ok, {x, y, @map}} end)
+
+    test "a target beyond the skill's range refuses the cast start; one at its edge starts it" do
+      stub_skill(9030, :fake_bolt, CastOnly, %{range: 9})
+      row = row(%{skill_id: 9030, target: :target})
+
+      place_target(110, 100)
+      assert Executor.cast_target(mob(), row) == {:error, :out_of_range}
+
+      place_target(109, 91)
+      assert Executor.cast_target(mob(), row) == {:ok, {:unit, :player, 42}}
+    end
+
+    test "a monster's skill without a range reaches 9 cells" do
+      stub_skill(9031, :fake_self_skill, CastOnly, %{range: 0})
+      row = row(%{skill_id: 9031, target: :target})
+
+      place_target(109, 100)
+      assert Executor.cast_target(mob(), row) == {:ok, {:unit, :player, 42}}
+
+      place_target(110, 100)
+      assert Executor.cast_target(mob(), row) == {:error, :out_of_range}
+    end
+
+    test "a target behind a wall refuses the cast start unless it stands within one cell" do
+      stub_skill(9032, :fake_bolt, CastOnly, %{range: 9})
+      stub(LineOfSight, :clear?, fn @map, {100, 100}, _cell -> false end)
+      row = row(%{skill_id: 9032, target: :target})
+
+      place_target(102, 100)
+      assert Executor.cast_target(mob(), row) == {:error, :out_of_range}
+
+      place_target(101, 101)
+      assert Executor.cast_target(mob(), row) == {:ok, {:unit, :player, 42}}
+    end
+
+    test "a skill that cannot target its caster refuses a self row" do
+      stub_skill(9033, :fake_buff, CastOnly, %{no_target_self: true})
+
+      assert Executor.cast_target(mob(), row(%{skill_id: 9033, target: :self})) ==
+               {:error, :no_target_self}
+    end
+
+    test "an around row of a targeted skill aims at the caster" do
+      stub_skill(9034, :fake_bolt, CastOnly, %{range: 9})
+
+      for area <- [:around, :around2, :around5, :around8] do
+        assert Executor.cast_target(mob(), row(%{skill_id: 9034, target: area})) ==
+                 {:ok, {:unit, :mob, 5001}}
+      end
+    end
+
+    test "a monster that cannot attack aims a target row at its last attacker" do
+      stub_skill(9035, :fake_bolt, CastOnly, %{range: 9})
+      row = row(%{skill_id: 9035, target: :target})
+
+      monster = fn modes ->
+        mob(%{
+          target_ref: nil,
+          attacked_ref: {:player, 42},
+          mob_data: build(:mob_definition, hp: 500, modes: modes)
+        })
+      end
+
+      assert Executor.cast_target(monster.([]), row) == {:ok, {:unit, :player, 42}}
+      assert Executor.cast_target(monster.([:can_attack]), row) == {:error, :no_target}
+    end
+
+    test "a ground row pins its anchor's cell; an around row picks a free cell around it" do
+      stub_skill(9036, :fake_ground_skill, CastOnly, %{target_type: :ground, range: 9})
+      place_target(104, 100)
+
+      assert Executor.cast_target(mob(), row(%{skill_id: 9036, target: :target})) ==
+               {:ok, {:ground, 104, 100, :target}}
+
+      test_pid = self()
+
+      stub(Cell, :random_traversable_near, fn @map, {104, 100}, 3, accept? ->
+        send(test_pid, {:caster_cell_reachable, accept?.({100, 100})})
+        {106, 102}
+      end)
+
+      assert Executor.cast_target(mob(), row(%{skill_id: 9036, target: :around7})) ==
+               {:ok, {:ground, 106, 102, :around7}}
+
+      assert_received {:caster_cell_reachable, true}
+    end
+
+    test "a ground row whose chosen cell lies out of range refuses the cast start" do
+      stub_skill(9037, :fake_ground_skill, CastOnly, %{target_type: :ground, range: 3})
+      stub(Cell, :random_traversable_near, fn @map, {100, 100}, 4, _accept? -> {104, 100} end)
+
+      assert Executor.cast_target(mob(), row(%{skill_id: 9037, target: :around})) ==
+               {:error, :out_of_range}
+    end
+  end
+
+  describe "aroundN free-cell reach" do
+    setup :setup_ets_tables
+
+    test "the free cell must be reachable from the caster by a straight walk" do
+      map =
+        Enum.reduce(5..15, MapData.new("around_reach", 30, 30), fn y, map ->
+          MapData.set_cell(map, 12, y, GatType.wall())
+        end)
+
+      :ets.insert(EtsTable.table_for(:map_cache), {"around_reach", map})
+      stub_skill(9038, :fake_ground_skill, CastOnly, %{target_type: :ground, range: 9})
+      test_pid = self()
+
+      stub(Cell, :random_traversable_near, fn "around_reach", {10, 10}, 4, accept? ->
+        send(test_pid, {:reach, accept?.({11, 10}), accept?.({14, 10})})
+        {11, 10}
+      end)
+
+      caster = mob(%{map_name: "around_reach", x: 10, y: 10})
+      assert {:ok, _cell} = Executor.cast_target(caster, row(%{skill_id: 9038, target: :around}))
+      assert_received {:reach, true, false}
     end
   end
 
@@ -632,6 +812,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
   describe "ground unit placement" do
     test "a monster's ground cast on a cell its skill already holds is refused without casting" do
       stub_skill(117, :ht_anklesnare, CastOnly, %{target_type: :ground, no_reiteration: true})
+      stub(Cell, :random_traversable_near, fn _map, center, _range, _accept -> center end)
 
       stub(Storage, :get_visible_groups_in_range, fn @map, 100, 100, 0 ->
         [%Group{group_id: 1, skill_id: 117, skill_name: :ht_anklesnare}]
@@ -805,10 +986,10 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
     end
 
     test "adapts a ground target from {:ground, x, y, area} to {:ground, x, y} for cast/4" do
-      stub_skill(9002, :fake_skill, CastOnly)
+      row = anchored_ground_row(%{target: :around})
 
-      assert Executor.execute(mob(), row(%{skill_id: 9002, target: :around})) == :ok
-      assert_received {:cast, 5001, {:ground, 100, 100}, 3, 9002}
+      assert Executor.execute(mob(), row) == :ok
+      assert_received {:cast, 5001, {:ground, 100, 100}, 3, 9020}
     end
 
     test "adapts a self target from {:unit, :mob, id} to {:unit, id}, never a bare :self" do

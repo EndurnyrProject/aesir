@@ -153,6 +153,21 @@ defmodule Aesir.ZoneServer.Map.CellTest do
     assert Cell.random_traversable_near("near", {2, 2}, 1) == {2, 2}
   end
 
+  test "a random cell near a center skips the cells a predicate refuses" do
+    :ets.insert(
+      EtsTable.table_for(:map_cache),
+      {"near_accept", MapData.new("near_accept", 20, 20)}
+    )
+
+    for _ <- 1..30 do
+      assert Cell.random_traversable_near("near_accept", {10, 10}, 1, &(&1 == {11, 11})) ==
+               {11, 11}
+    end
+
+    assert Cell.random_traversable_near("near_accept", {10, 10}, 1, fn _cell -> false end) ==
+             {10, 10}
+  end
+
   test "requires a valid base coordinate for dynamic water and validates its cell ID" do
     :ok = Cell.put("missing", 0, 0, :deluge, 1, consumable_water: 1)
     :ok = Cell.put("cell_test", 99, 99, :deluge, 2, consumable_water: 2)

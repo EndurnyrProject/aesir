@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Integration.MobCastIntegrationTest do
   alias Aesir.Commons.StatusParams
   alias Aesir.Net.ParamChange
   alias Aesir.Net.SkillDamage
+  alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Mmo.Combat.MagicDamageCalculator
   alias Aesir.ZoneServer.Mmo.MobSkill.Db
@@ -375,6 +376,7 @@ defmodule Aesir.ZoneServer.Integration.MobCastIntegrationTest do
       sp_param = StatusParams.sp()
 
       flush_packets()
+      stub(Cell, :random_traversable_near, fn _map, center, _range, _accept? -> center end)
 
       assert :ok =
                Executor.execute(
@@ -629,6 +631,7 @@ defmodule Aesir.ZoneServer.Integration.MobCastIntegrationTest do
       mob = spawn_test_mob(@map, {150, 150}, mob_id: 1_214)
       row = row!(1_214, "HT_SKIDTRAP", level: 5, target: :around2)
       mob_state = get_mob_state(mob.pid)
+      stub(Cell, :random_traversable_near, fn _map, center, _range, _accept? -> center end)
 
       assert :ok = Executor.execute(mob_state, row)
 
@@ -701,6 +704,8 @@ defmodule Aesir.ZoneServer.Integration.MobCastIntegrationTest do
 
       mob = spawn_test_mob(@map, {155, 150}, mob_id: @freezing_trap_mob_id, dex: 300)
       row = %{row!(@freezing_trap_mob_id, "HT_FREEZINGTRAP", level: 5) | target: :around5}
+      stub(Cell, :random_traversable_near, fn _map, center, _range, _accept? -> center end)
+      Mimic.allow(Cell, self(), mob.pid)
 
       :sys.replace_state(mob.pid, fn state ->
         state

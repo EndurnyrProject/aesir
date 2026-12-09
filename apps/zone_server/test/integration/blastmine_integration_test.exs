@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Integration.BlastmineIntegrationTest do
   @moduletag :capture_log
 
   alias Aesir.Net.MoveRequest
+  alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Mmo.MobSkill.Executor
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
@@ -28,6 +29,8 @@ defmodule Aesir.ZoneServer.Integration.BlastmineIntegrationTest do
 
   # Only this manually ticked manager may pass over the mine.
   setup do
+    # The mine's around1 row keeps its anchor cell instead of a random free cell.
+    stub(Cell, :random_traversable_near, fn _map, center, _range, _accept? -> center end)
     stop_supervised!({:integration_default, Manager})
 
     manager =

@@ -15,7 +15,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.MobSkill.Db, as: MobSkillDb
   alias Aesir.ZoneServer.Mmo.MobSkill.Executor, as: MobSkillExecutor
-  alias Aesir.ZoneServer.Mmo.Skill.Catalog, as: SkillCatalog
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -25,47 +24,33 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
   @doc """
   Starts a cast for `row`, either firing instantly (0 cast time) or locking
   the mob and scheduling `{:casting, :complete}`. A status that denies the
-  skill or a unit target concealed from the mob rejects the cast. The chosen
-  unit target is pinned for the bar, completion and followers; changing the
-  mob's AI intent never retargets a cast already begun.
+  skill, or a row whose target the cast start refuses
+  (`MobSkillExecutor.cast_target/2`: missing, on another map or detached by a
+  warp, out of range, behind a wall) rejects the cast before anything is
+  shown or spent, as does a unit target concealed from the mob. The chosen
+  unit target, or a ground skill's chosen cell, is pinned for the bar,
+  completion and followers; changing the mob's AI intent never retargets a
+  cast already begun.
   """
   @spec begin_cast(MobState.t(), MobSkillDb.row(), integer()) :: {:ok | :rejected, MobState.t()}
   def begin_cast(state, row, now) do
-    if can_use_skill?(state, row) do
-      case unit_cast_target(state, row) do
-        {:ok, target} ->
-          preparing = %{state | casting: %{row: row, unit_target: target}}
-          start_cast(preparing, row, now)
-
-        {:error, _reason} ->
-          {:rejected, state}
-      end
+    with true <- can_use_skill?(state, row),
+         {:ok, target} <- MobSkillExecutor.cast_target(state, row),
+         preparing = %{state | casting: pinned_casting(row, target)},
+         true <- target_reachable?(preparing, row) do
+      start_cast(preparing, row, now)
     else
-      {:rejected, state}
+      _refused -> {:rejected, state}
     end
   end
 
-  defp unit_cast_target(state, row) do
-    case SkillCatalog.by_id(row.skill_id) do
-      {:ok, %{target_type: :ground}} ->
-        {:ok, nil}
-
-      :error ->
-        {:ok, nil}
-
-      {:ok, _definition} ->
-        case MobSkillExecutor.resolve_target(state, row) do
-          {:ok, {:unit, _, _} = target} -> {:ok, target}
-          {:ok, _ground} -> {:ok, nil}
-          error -> error
-        end
-    end
-  end
+  defp pinned_casting(row, {:ground, _x, _y, _area} = cell), do: %{row: row, ground_target: cell}
+  defp pinned_casting(row, {:unit, _type, _id} = unit), do: %{row: row, unit_target: unit}
 
   defp start_cast(state, %{cast_time: 0} = row, now) do
     MobSkillExecutor.broadcast_casting(state, row)
 
-    if can_use_skill?(state, row) and target_reachable?(state, row) do
+    if can_use_skill?(state, row) do
       previous_hp = state.hp
       result = MobSkillExecutor.execute(state, row)
       state = result |> executed_state(state) |> finish_action_delay(result, now)
@@ -86,15 +71,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
   defp start_cast(state, row, now) do
     MobSkillExecutor.broadcast_casting(state, row)
 
-    if can_use_skill?(state, row) and target_reachable?(state, row) do
+    if can_use_skill?(state, row) do
       timer_ref = Process.send_after(self(), {:casting, :complete}, row.cast_time)
 
-      casting = %{
-        row: row,
-        unit_target: state.casting.unit_target,
-        complete_at: now + row.cast_time,
-        timer_ref: timer_ref
-      }
+      casting =
+        Map.merge(state.casting, %{complete_at: now + row.cast_time, timer_ref: timer_ref})
 
       {:ok,
        state

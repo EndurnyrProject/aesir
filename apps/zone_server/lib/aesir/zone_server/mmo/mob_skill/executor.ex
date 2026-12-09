@@ -19,14 +19,11 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   always sees the *raw*, unadapted one plus the full row — a skill exporting
   both must not expect the two calls to agree on shape.
 
-  Adaptation depends on the resolved skill's `target_type`: a `:ground` skill
-  centers its cell on a unit-shaped raw target (`mob_skills.yml` routinely
-  gives ground skills a `target`/`self`/`friend`/`randomtarget` row - "center
-  the ground effect on my target" - e.g. `SA_LANDPROTECTOR`, `PR_SANCTUARY`,
-  `WZ_METEOR`) - the caster's own cell for a self-target, `SpatialIndex` for
-  anyone else, `{:error, :no_target}` if that unit's cell cannot be resolved.
-  Other unit skills retain a typed Homunculus ref while legacy player and mob
-  targets remain bare IDs; ground targets become `{:ground, x, y}`.
+  A `:ground` skill always resolves to a cell (`mob_skills.yml` routinely gives
+  ground skills a `target`/`self`/`friend`/`randomtarget` row - "center the
+  ground effect on my target" - e.g. `SA_LANDPROTECTOR`, `PR_SANCTUARY`,
+  `WZ_METEOR`), adapted to `{:ground, x, y}`. Unit skills retain a typed
+  Homunculus ref while legacy player and mob targets remain bare IDs.
 
   Packet ownership: the combat primitives a skill's `cast/4`/`mob_cast/5` calls
   (e.g. `Combat.execute_magic_attack/3`) broadcast their own `SkillDamage`
@@ -40,7 +37,10 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   alias Aesir.Net.CastCancel
   alias Aesir.Net.SkillCasting
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.Geometry
+  alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.LineOfSight
+  alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Mmo.Combat.ElementModifiers
   alias Aesir.ZoneServer.Mmo.Combat.Relationship
   alias Aesir.ZoneServer.Mmo.MobSkill.Db
@@ -53,6 +53,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.PlacementCheck
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Pathfinding
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Emote
@@ -64,6 +65,17 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
 
   @around_self [:around, :around1, :around2, :around3, :around4]
   @around_target [:around5, :around6, :around7, :around8]
+  @around_radius %{
+    around1: 1,
+    around2: 2,
+    around3: 3,
+    around4: 4,
+    around: 4,
+    around5: 1,
+    around6: 2,
+    around7: 3,
+    around8: 4
+  }
   @mob_scope %{invocation: :mob, autocast_flag?: false}
   @friend_range 8
   @max_random_targets 30
@@ -79,80 +91,218 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   @doc """
   Resolves the row's `target` code against the live world.
 
-  `around`/`around1..4` anchor the ground cell on the caster, `around5..8` on
-  the current target's cell (rAthena semantics); the `area` atom is passed
-  through for the ground-target skill to size the AoE. `friend` is the friend
-  the row's `friendhpltmaxrate`/`friendhpinrate` (`hp_rate_friend/3`) or
-  `friendstatuson`/`friendstatusoff` (`status_friend/3`) condition finds,
-  otherwise the caster itself. `randomtarget` rolls one
-  of the first 30 living, visible enemies within the skill's own cast range
-  (`skill_cast_range/1`), in the map's block order.
+  A cast already begun keeps the target its start pinned (`cast_target/2`): a
+  unit while it stays living and placed on the caster's map (a unit on another
+  map, or detached from every map by a warp, ends the cast), a ground cell as
+  pinned. Otherwise the row's anchor is chosen as the monster skill AI chooses
+  it:
+
+    * `randomtarget` rolls one of the first 30 living, visible enemies within
+      the skill's cast range (`skill_cast_range/1`), in the map's block order.
+    * `target` is the current target; a targeted skill of a monster that
+      cannot attack falls back to its last attacker.
+    * `master` is the living master; a monster without one anchors on itself,
+      one whose master is gone falls back as `friend` does.
+    * `friend` is the friend the row's `friendhpltmaxrate`/`friendhpinrate`
+      (`hp_rate_friend/3`) or `friendstatuson`/`friendstatusoff`
+      (`status_friend/3`) condition finds, otherwise the caster itself.
+    * `self` and `around`/`around1..4` anchor on the caster; `around5..8`
+      anchor on the current target for a ground skill and on the caster for
+      a targeted one.
+
+  A targeted skill takes the anchor itself, which must stand on the caster's
+  map. A ground skill takes the anchor's cell on the caster's map; an `aroundN`
+  row (`around` is `around4`) moves it to a random free cell within N cells
+  the caster can walk straight to (the anchor's cell when none is found).
   """
   @spec resolve_target(MobState.t(), Db.row()) ::
           {:ok, target()}
-          | {:error, :no_target | :no_master | :unknown_skill | {:unsupported_target, atom()}}
+          | {:error, :no_target | :unknown_skill | {:unsupported_target, atom()}}
   def resolve_target(
         %MobState{casting: %{row: row, unit_target: {:unit, type, id} = target}} = state,
         row
       ) do
-    if {type, id} == {:mob, state.instance_id} or living_unit?(type, id),
+    if {type, id} == self_ref(state) or present_unit?(state, type, id),
       do: {:ok, target},
       else: {:error, :no_target}
   end
 
-  def resolve_target(%MobState{target_ref: nil}, %{target: :target}), do: {:error, :no_target}
+  def resolve_target(%MobState{casting: %{row: row, ground_target: cell}}, row), do: {:ok, cell}
 
-  def resolve_target(%MobState{target_ref: {type, id}}, %{target: :target}) do
-    if living_unit?(type, id), do: {:ok, {:unit, type, id}}, else: {:error, :no_target}
+  def resolve_target(%MobState{} = state, row) do
+    with {:ok, _anchor_cell, target} <- select_target(state, row), do: {:ok, target}
   end
 
-  def resolve_target(%MobState{instance_id: id}, %{target: :self}), do: {:ok, {:unit, :mob, id}}
-
-  def resolve_target(%MobState{master_id: nil}, %{target: :master}), do: {:error, :no_master}
-
-  def resolve_target(%MobState{master_id: master_id}, %{target: :master}) do
-    if living_unit?(:mob, master_id),
-      do: {:ok, {:unit, :mob, master_id}},
-      else: {:error, :no_master}
-  end
-
-  def resolve_target(%MobState{} = state, %{target: :friend} = row) do
-    case condition_friend(state, Map.get(row, :condition)) do
-      nil -> {:ok, {:unit, :mob, state.instance_id}}
-      {unit_type, unit_id} -> {:ok, {:unit, unit_type, unit_id}}
+  @doc """
+  Chooses the target a cast starts against (`resolve_target/2`) and gates it
+  as the cast start does: the anchor, and a ground skill's chosen cell, must
+  lie within the skill's cast range (`skill_cast_range/1`, Chebyshev) with a
+  clear projectile line beyond one cell and within 14 cells, and a skill that
+  cannot target its caster refuses the caster. A refused row starts nothing.
+  """
+  @spec cast_target(MobState.t(), Db.row()) ::
+          {:ok, target()}
+          | {:error,
+             :no_target
+             | :unknown_skill
+             | :out_of_range
+             | :no_target_self
+             | {:unsupported_target, atom()}}
+  def cast_target(%MobState{} = state, row) do
+    with {:ok, definition} <- definition(row),
+         {:ok, anchor_cell, target} <- select_target(state, row),
+         :ok <- check_cast_range(state, row, anchor_cell, target) do
+      check_self_target(state, definition, target)
     end
   end
 
-  def resolve_target(%MobState{} = state, %{target: :randomtarget} = row) do
+  defp definition(row) do
+    case SkillCatalog.by_id(row.skill_id) do
+      {:ok, definition} -> {:ok, definition}
+      :error -> {:error, :unknown_skill}
+    end
+  end
+
+  defp select_target(state, row) do
+    ground? = match?({:ok, %{target_type: :ground}}, SkillCatalog.by_id(row.skill_id))
+
+    with {:ok, anchor} <- anchor(state, row, ground?),
+         {:ok, anchor_cell} <- anchor_cell(state, anchor) do
+      {:ok, anchor_cell, pin(state, row, ground?, anchor, anchor_cell)}
+    end
+  end
+
+  defp anchor(state, %{target: :randomtarget} = row, _ground?) do
     with {:ok, range} <- skill_cast_range(row),
          [_ | _] = targets <- random_targets(state, range) do
-      {unit_type, unit_id} = Enum.at(targets, :rand.uniform(length(targets)) - 1)
-      {:ok, {:unit, unit_type, unit_id}}
+      {:ok, Enum.at(targets, :rand.uniform(length(targets)) - 1)}
     else
       [] -> {:error, :no_target}
       :error -> {:error, :unknown_skill}
     end
   end
 
-  def resolve_target(%MobState{x: x, y: y}, %{target: area}) when area in @around_self,
-    do: {:ok, {:ground, x, y, area}}
+  defp anchor(state, %{target: :target}, ground?), do: target_anchor(state, ground?)
 
-  def resolve_target(%MobState{target_ref: nil}, %{target: area}) when area in @around_target,
-    do: {:error, :no_target}
+  defp anchor(state, %{target: area}, true) when area in @around_target,
+    do: target_anchor(state, true)
 
-  def resolve_target(%MobState{target_ref: {type, id}}, %{target: area})
-      when area in @around_target do
-    if living_unit?(type, id) do
-      case SpatialIndex.get_unit_position(type, id) do
-        {:ok, {x, y, _map}} -> {:ok, {:ground, x, y, area}}
-        {:error, :not_found} -> {:error, :no_target}
-      end
-    else
-      {:error, :no_target}
+  defp anchor(%MobState{master_id: nil} = state, %{target: :master}, _ground?),
+    do: {:ok, self_ref(state)}
+
+  defp anchor(%MobState{master_id: master_id} = state, %{target: :master} = row, _ground?) do
+    if living_unit?(:mob, master_id),
+      do: {:ok, {:mob, master_id}},
+      else: {:ok, friend_or_self(state, row)}
+  end
+
+  defp anchor(state, %{target: :friend} = row, _ground?), do: {:ok, friend_or_self(state, row)}
+
+  defp anchor(state, %{target: target}, _ground?)
+       when target == :self or target in @around_self or target in @around_target,
+       do: {:ok, self_ref(state)}
+
+  defp anchor(_state, %{target: other}, _ground?), do: {:error, {:unsupported_target, other}}
+
+  defp target_anchor(
+         %MobState{target_ref: target_ref, attacked_ref: attacked_ref} = state,
+         ground?
+       ) do
+    cond do
+      living_ref?(target_ref) ->
+        {:ok, target_ref}
+
+      not ground? and not MobState.mode?(state, :can_attack) and living_ref?(attacked_ref) ->
+        {:ok, attacked_ref}
+
+      true ->
+        {:error, :no_target}
     end
   end
 
-  def resolve_target(%MobState{}, %{target: other}), do: {:error, {:unsupported_target, other}}
+  defp living_ref?({unit_type, unit_id}), do: living_unit?(unit_type, unit_id)
+  defp living_ref?(nil), do: false
+
+  defp friend_or_self(state, row) do
+    condition_friend(state, Map.get(row, :condition)) || self_ref(state)
+  end
+
+  defp self_ref(%MobState{instance_id: id}), do: {:mob, id}
+
+  # The anchor's cell, which must lie on the caster's map: a unit on another
+  # map, or detached from every map by a warp, is no anchor.
+  defp anchor_cell(%MobState{instance_id: id, x: x, y: y}, {:mob, id}), do: {:ok, {x, y}}
+
+  defp anchor_cell(%MobState{map_name: map}, {unit_type, unit_id}) do
+    case SpatialIndex.get_unit_position(unit_type, unit_id) do
+      {:ok, {x, y, ^map}} -> {:ok, {x, y}}
+      _elsewhere -> {:error, :no_target}
+    end
+  end
+
+  defp pin(_state, _row, false, {unit_type, unit_id}, _anchor_cell),
+    do: {:unit, unit_type, unit_id}
+
+  defp pin(state, %{target: area}, true, _anchor, anchor_cell) do
+    {x, y} =
+      case Map.fetch(@around_radius, area) do
+        {:ok, radius} ->
+          Cell.random_traversable_near(
+            state.map_name,
+            anchor_cell,
+            radius,
+            &walkable_to?(state, &1)
+          )
+
+        :error ->
+          anchor_cell
+      end
+
+    {:ground, x, y, area}
+  end
+
+  # The caster can walk the straight path onto the cell.
+  defp walkable_to?(%MobState{x: x, y: y}, {x, y}), do: true
+
+  defp walkable_to?(%MobState{map_name: map_name, x: x, y: y}, cell) do
+    with {:ok, map_data} <- MapCache.get(map_name),
+         {:ok, _path} <-
+           Pathfinding.find_path(map_data, {x, y}, cell, easy: true, cells: :noreach) do
+      true
+    else
+      _unreachable -> false
+    end
+  end
+
+  defp check_cast_range(state, row, anchor_cell, target) do
+    {:ok, range} = skill_cast_range(row)
+
+    cells =
+      case target do
+        {:ground, x, y, _area} -> [anchor_cell, {x, y}]
+        {:unit, _type, _id} -> [anchor_cell]
+      end
+
+    if Enum.all?(cells, &in_cast_range?(state, &1, range)),
+      do: :ok,
+      else: {:error, :out_of_range}
+  end
+
+  # Within range on the caster's map; beyond one cell the projectile line must
+  # be clear, and nothing past the 14-cell sight is reachable.
+  defp in_cast_range?(%MobState{map_name: map_name, x: x, y: y}, {tx, ty}, range) do
+    distance = Geometry.chebyshev_distance(x, y, tx, ty)
+
+    distance <= range and
+      (distance < 2 or
+         (distance <= @area_size and LineOfSight.clear?(map_name, {x, y}, {tx, ty})))
+  end
+
+  defp check_self_target(state, %Definition{no_target_self: true}, {:unit, :mob, id} = target) do
+    if {:mob, id} == self_ref(state), do: {:error, :no_target_self}, else: {:ok, target}
+  end
+
+  defp check_self_target(_state, _definition, target), do: {:ok, target}
 
   @doc """
   Shows the row's emotion, then resolves its target and dispatches to its skill
@@ -380,23 +530,11 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   defp mob_cast_result({:ok, %MobState{}} = changed), do: changed
   defp mob_cast_result({:error, _reason} = error), do: error
 
-  defp adapt_target({:unit, unit_type, id}, %{target_type: :ground}, state),
-    do: ground_center(unit_type, id, state)
-
   defp adapt_target({:unit, :homunculus, id}, _definition, _state),
     do: {:ok, {:unit, {:homunculus, id}}}
 
   defp adapt_target({:unit, _unit_type, id}, _definition, _state), do: {:ok, {:unit, id}}
   defp adapt_target({:ground, x, y, _area}, _definition, _state), do: {:ok, {:ground, x, y}}
-
-  defp ground_center(:mob, id, %MobState{instance_id: id, x: x, y: y}), do: {:ok, {:ground, x, y}}
-
-  defp ground_center(unit_type, id, _state) do
-    case SpatialIndex.get_unit_position(unit_type, id) do
-      {:ok, {x, y, _map}} -> {:ok, {:ground, x, y}}
-      {:error, :not_found} -> {:error, :no_target}
-    end
-  end
 
   defp collapse({:ok, state}, state), do: :ok
   defp collapse({:ok, %MobState{}} = changed, _state), do: changed
@@ -602,5 +740,12 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
       {:ok, {_module, state, _pid}} -> Unit.living?(state)
       _ -> false
     end
+  end
+
+  # A row's unit target must be living and placed on the caster's map: a unit
+  # on another map, or detached from every map by a warp, refuses the cast.
+  defp present_unit?(%MobState{map_name: map}, unit_type, unit_id) do
+    living_unit?(unit_type, unit_id) and
+      match?({:ok, {_x, _y, ^map}}, SpatialIndex.get_unit_position(unit_type, unit_id))
   end
 end

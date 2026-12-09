@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionSkillCastTest do
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn.SpawnArea
   alias Aesir.ZoneServer.Mmo.MobSkill.Db, as: MobSkillDb
+  alias Aesir.ZoneServer.Mmo.MobSkill.Executor, as: MobSkillExecutor
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -64,6 +65,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionSkillCastTest do
       :player, @target_id -> {:ok, {PlayerState, living_player_state(), nil}}
       type, id -> call_original(UnitRegistry, :get_unit, [type, id])
     end)
+
+    stub(SpatialIndex, :get_unit_position, fn _type, _id -> {:ok, {100, 100, "prontera"}} end)
 
     :ok
   end
@@ -163,6 +166,31 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionSkillCastTest do
         assert updated.casting == nil
         assert updated.skill_cooldowns == %{}
       end
+    end
+
+    test "a target on another map refuses the cast start before the bar or the cooldown" do
+      stub(SpatialIndex, :get_unit_position, fn :player, @target_id ->
+        {:ok, {100, 100, "geffen"}}
+      end)
+
+      reject(&Broadcast.to_in_range/5)
+      state = build_mob_state()
+
+      assert {:rejected, ^state} = CastingHandler.begin_cast(state, row(), 0)
+    end
+
+    test "a ground cast pins the cell its target stood on when it started" do
+      row = row(%{skill: "WZ_METEOR", skill_id: 83})
+
+      assert {:ok, casting} = CastingHandler.begin_cast(build_mob_state(), row, 0)
+
+      assert %{ground_target: {:ground, 100, 100, :target}, timer_ref: timer_ref} =
+               casting.casting
+
+      assert Process.cancel_timer(timer_ref)
+
+      stub(SpatialIndex, :get_unit_position, fn :player, @target_id -> {:error, :not_found} end)
+      assert MobSkillExecutor.resolve_target(casting, row) == {:ok, {:ground, 100, 100, :target}}
     end
 
     test "a narrow status deny blocks only its listed skill" do

@@ -297,6 +297,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsGrimtoothTest do
   test "MobSkill Executor casts Grimtooth without player equipment or Hiding" do
     target = player_state(2, 1201)
     :ok = UnitRegistry.register_player(target, self())
+    :ok = SpatialIndex.add_player(target.character_id, 52, 50, target.map_name)
 
     caster = %{mob_state(300, []) | target_ref: {:player, target.character_id}}
 

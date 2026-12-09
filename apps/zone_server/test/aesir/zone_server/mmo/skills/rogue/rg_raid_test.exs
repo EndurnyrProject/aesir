@@ -304,7 +304,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaidTest do
       result = Executor.execute(caster, %{skill_id: 214, level: 1, target: :target})
 
       refute_received {:struck, _}
-      assert result == {:error, :different_map}
+      assert result == {:error, :no_target}
     end
 
     test "a self-target row ignores a player sharing the caster's ID", %{

@@ -32,7 +32,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocation do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
-  alias Aesir.ZoneServer.Unit.SpatialIndex
 
   @behaviour Active
 
@@ -73,23 +72,21 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocation do
 
   @doc """
   Mob caster path for Snap: every imported `MO_BODYRELOCATION` row carries
-  `target: target`, so the ground cell is the target's own cell and the mob
-  relocates onto it (units never block the move).
+  `target: target`, so the cast start pins the target's cell then, and the mob
+  relocates onto that cell when the cast ends (units never block the move).
 
   There is no mob session to drain a staged directive, so the move commits
   through the mob's own authoritative relocation envelope: the same
   `{:movement, {:knocked_back, x, y}}` single-writer reposition knockback uses,
   dispatched to the owning `MobSession` so it (not this call) writes the new
   cell and re-syncs the spatial index. The destination follows the player rules -
-  same map, a passable cell on a clear straight line - and an unresolved target or
-  refused destination is a clean no-op.
+  a passable cell on a clear straight line - and a refused destination is a
+  clean no-op.
   """
   @impl Active
   @spec mob_cast(MobState.t(), tuple(), pos_integer(), Definition.t(), map()) :: :ok
-  def mob_cast(%MobState{} = caster, {:unit, unit_type, target_id}, _level, _definition, _row) do
-    with {:ok, {tx, ty, map_name}} <- SpatialIndex.get_unit_position(unit_type, target_id),
-         true <- map_name == caster.map_name,
-         {:ok, _directive} <- ForcedMovement.plan(caster, tx, ty, path: :line) do
+  def mob_cast(%MobState{} = caster, {:ground, tx, ty, _area}, _level, _definition, _row) do
+    with {:ok, _directive} <- ForcedMovement.plan(caster, tx, ty, path: :line) do
       Knockback.relocate(:mob, caster.instance_id, tx, ty)
     end
 

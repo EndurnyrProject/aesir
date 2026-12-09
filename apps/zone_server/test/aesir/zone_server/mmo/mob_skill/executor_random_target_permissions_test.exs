@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorRandomTargetPermissionsTest do
       )
 
     :ok = UnitRegistry.register_player(player, self())
+    :ok = SpatialIndex.add_player(id, player.x, player.y, @map)
     on_exit(fn -> UnitRegistry.unregister_player(id, self()) end)
     id
   end
