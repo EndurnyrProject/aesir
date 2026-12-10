@@ -1686,8 +1686,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       token = game_state.casting.token
       descriptor = deferred_descriptor()
 
-      expect(Interpreter, :complete_cast, fn ^game_state, 29, 1, :self ->
-        {:deferred, game_state, descriptor}
+      expect(Interpreter, :complete_cast, fn %{casting: nil, action_state: :idle} = ended,
+                                             29,
+                                             1,
+                                             :self ->
+        {:deferred, ended, descriptor}
       end)
 
       reject(&CharacterPersistence.update_character/3)
@@ -2697,6 +2700,35 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       assert gs.action_state == :idle
       assert gs.state_context == %{}
       assert gs.stats.current_state.sp == 45 - 18
+    end
+
+    test "the ended cast is published before its effect runs" do
+      test_pid = self()
+      stub(Broadcast, :to_player, fn 1000, _packet -> :ok end)
+      stub(Broadcast, :to_in_range, fn "prontera", 150, 150, _range, _packet, _opts -> :ok end)
+      stub(Calculator, :calculate_stats, fn stats, 1000, _equipped -> stats end)
+      stub(UnitRegistry, :update_unit_state, fn :player, 1000, _ -> :ok end)
+      stub(StatusSync, :send_stat_updates, fn _conn, _stats -> :ok end)
+      stub(CharacterPersistence, :update_character, fn 1000, _attrs, _opts -> {:ok, %{}} end)
+
+      assert {:noreply, casting} = SkillHandler.handle_use_skill(casting_state(45), 29, 1, 1000)
+      token = casting.game_state.state_context.token
+
+      stub(UnitRegistry, :update_unit_state, fn :player, 1000, published ->
+        send(test_pid, {:published, published.casting})
+        :ok
+      end)
+
+      expect(Interpreter, :complete_cast, fn game_state, 29, 1, :self ->
+        send(test_pid, {:effect, game_state.casting})
+        {:ok, game_state}
+      end)
+
+      assert {:noreply, _completed} = SkillHandler.handle_cast_complete(casting, token)
+
+      {:messages, messages} = Process.info(self(), :messages)
+      order = Enum.filter(messages, &match?({tag, _} when tag in [:published, :effect], &1))
+      assert [{:published, nil}, {:effect, nil} | _] = order
     end
 
     test "a script-origin cast completes through the script entry" do

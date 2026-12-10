@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.MobMode
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.HitStop
   alias Aesir.ZoneServer.Unit.Mob.Calculated
@@ -472,9 +473,18 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
         Enum.filter(MobMode.from_mask(calculated.mode), &(&1 in Combatant.ignore_modes())),
       monster_id: mob_state.mob_id,
       proc_owner_id: proc_owner_id(mob_state),
-      equip_modifiers: %{}
+      equip_modifiers: %{},
+      cast_defense_reduction: Catalog.cast_defense_reduction(timed_cast_skill(mob_state))
     })
   end
+
+  # Only a cast whose bar runs counts: a cast pinned at its start before its
+  # timer is armed, or one with no cast time, has none.
+  defp timed_cast_skill(%__MODULE__{casting: %{row: %{skill_id: id}, timer_ref: ref}})
+       when is_reference(ref),
+       do: id
+
+  defp timed_cast_skill(%__MODULE__{}), do: nil
 
   # A player-owned summon attacks with its master's equipment procs. Monster
   # classes the reference excludes lend nothing, and `summon_kind` is nil for

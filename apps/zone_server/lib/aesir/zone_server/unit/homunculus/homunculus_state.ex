@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.HomunculusState do
 
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Homunculus.Ai.Config
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.Stats.BaseStats
@@ -231,9 +232,13 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.HomunculusState do
       position: {state.x, state.y},
       map_name: state.map_name,
       class: :normal,
-      equip_modifiers: %{}
+      equip_modifiers: %{},
+      cast_defense_reduction: Catalog.cast_defense_reduction(cast_skill(state))
     })
   end
+
+  defp cast_skill(%__MODULE__{casting: %{skill_id: id}}), do: id
+  defp cast_skill(%__MODULE__{}), do: nil
 
   defp base_stats(%__MODULE__{} = state) do
     Map.take(Map.from_struct(state), [:str, :agi, :vit, :int, :dex, :luk])

@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.Option
   alias Aesir.ZoneServer.Mmo.Race
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
   alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
@@ -1168,9 +1169,13 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
       equip_modifiers: state.stats.modifiers.equipment,
       magic_reduction: PlayerStats.magic_reduction_percent(state.stats),
       equip_autobonuses: state.stats.equip_autobonuses,
-      spirit_spheres: held_spirit_spheres(state)
+      spirit_spheres: held_spirit_spheres(state),
+      cast_defense_reduction: Catalog.cast_defense_reduction(cast_skill(state))
     })
   end
+
+  defp cast_skill(%{casting: %{skill_id: id}}), do: id
+  defp cast_skill(_state), do: nil
 
   defp held_spirit_spheres(%{spirit_spheres: %SpiritSpheres{} = spheres}),
     do: SpiritSpheres.count(spheres)

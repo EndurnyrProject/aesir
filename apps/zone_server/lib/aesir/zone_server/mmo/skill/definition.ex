@@ -94,6 +94,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   `cast_cancel` mirrors the source's CastCancel flag (default true): damage to
   the caster cancels the skill's cast. It is mode-keyable.
 
+  `cast_defense_reduction` mirrors the source's CastDefenseReduction (default
+  0): the percent of hard DEF a unit loses while its cast bar for the skill runs.
+
   `ignore_atk_card` mirrors the source's IgnoreAtkCard damage flag. Among other
   things it keeps classic Magnum Break's fire aura out of the skill's hits. It
   is mode-keyable.
@@ -299,6 +302,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :ignore_flee, boolean(), default: false
     field :critical, boolean(), default: false
     field :cast_cancel, boolean(), default: true
+    field :cast_defense_reduction, non_neg_integer(), default: 0
     field :target_hidden, boolean(), default: false
     field :is_npc, boolean(), default: false
     field :ignore_hovering, boolean(), default: false
@@ -413,6 +417,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     ignore_flee: :boolean,
     critical: :boolean,
     cast_cancel: :boolean,
+    cast_defense_reduction: {:integer, {:gte, 0}},
     target_hidden: :boolean,
     is_npc: :boolean,
     ignore_hovering: :boolean,

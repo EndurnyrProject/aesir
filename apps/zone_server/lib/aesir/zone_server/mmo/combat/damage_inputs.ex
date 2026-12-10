@@ -311,18 +311,25 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
     end
   end
 
-  @doc "Returns status-adjusted physical DEF before attack-specific ignore, variance or passives."
+  @doc """
+  Returns status-adjusted physical DEF before attack-specific ignore, variance or
+  passives. A unit whose cast bar runs loses its skill's cast DEF share of the
+  hard value.
+  """
   @spec status_defense(Combatant.t()) :: {integer(), integer()}
   def status_defense(%{unit_type: type} = defender) when type in [:mob, :skill_unit],
-    do: {defender.combat_stats.def, defender.combat_stats.soft_def}
+    do: {cast_reduced(defender.combat_stats.def, defender), defender.combat_stats.soft_def}
 
   def status_defense(defender) do
     entries =
       defender.unit_type |> StatusStorage.get_unit_statuses(defender.unit_id) |> Defense.index()
 
     vit = if Map.has_key?(entries, :sc_angelus), do: effective_stat(defender, :vit), else: 0
-    folded_defense(defender, entries, vit)
+    {hard, soft} = folded_defense(defender, entries, vit)
+    {cast_reduced(hard, defender), soft}
   end
+
+  defp cast_reduced(hard, %{cast_defense_reduction: rate}), do: hard - div(hard * rate, 100)
 
   defp folded_defense(defender, entries, vit) do
     context = %{unit_type: defender.unit_type, mode: GameMode.mode(), vit: vit}

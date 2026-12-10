@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
   costing 20% of current HP plus 37 to 100 SP (a share of current HP always
   leaves the caster alive). A player's own cast holds them in place (no walking
   or Teleport) and bars equipping a shield for 950 ms, keeping the shield worn.
+  While the cast bar runs, the caster's hard DEF is 33% lower.
 
   Each cell is its own unit with three charges. On every 100 ms unit pass a cell
   hits each enemy standing on it whose 300 ms strike interval ran out, spending
@@ -26,6 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
     self_hit_weapon: true,
     dummy_unit: true,
     cast_cancel: false,
+    cast_defense_reduction: 33,
     requires: [],
     display_name: "Grand Cross",
     max_level: 10,

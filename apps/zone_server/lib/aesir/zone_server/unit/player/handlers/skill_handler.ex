@@ -337,6 +337,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   @doc """
   Resolves a fired cast timer. Runs the behavior to completion only when the
   player is still casting under the same token; stale tokens are dropped.
+
+  The cast ends, and the ended cast is published, before the effect runs: from
+  then on the caster is no longer casting for anyone, its own effect included.
   """
   @spec handle_cast_complete(SessionState.t(), reference()) :: {:noreply, SessionState.t()}
   def handle_cast_complete(
@@ -347,11 +350,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
 
     case cast_gate(state, ctx.skill_id, :completion) do
       {:ok, ready_state} ->
-        complete_cast(ready_state, ready_state.game_state, ctx)
+        ended = StateCommit.commit(ready_state, end_cast(ready_state.game_state))
+        complete_cast(ended, ended.game_state, ctx)
 
       {:error, _reason} ->
         broadcast_cast_cancel(game_state)
-        {:noreply, %{state | game_state: end_cast(game_state)}}
+        {:noreply, StateCommit.commit(state, end_cast(game_state))}
     end
   end
 
@@ -420,8 +424,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
       {:ok, new_game_state} ->
         new_state = commit_cast(state, new_game_state, ctx.skill_id, ctx.skill_level)
         broadcast_skill_use(new_state.game_state, ctx.skill_id, ctx.skill_level, ctx.target)
-        resolved_state = %{new_state | game_state: end_cast(new_state.game_state)}
-        {:noreply, resolved_state}
+        {:noreply, new_state}
 
       {:local_effects, new_game_state, effects} ->
         new_state =
@@ -430,11 +433,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
           |> settle_local_effects(effects)
 
         broadcast_skill_use(new_state.game_state, ctx.skill_id, ctx.skill_level, ctx.target)
-        resolved_state = %{new_state | game_state: end_cast(new_state.game_state)}
-        {:noreply, resolved_state}
+        {:noreply, new_state}
 
       {:deferred, new_game_state, descriptor} ->
-        {:noreply, resolve_deferred(state, end_cast(new_game_state), descriptor, expected_id)}
+        {:noreply, resolve_deferred(state, new_game_state, descriptor, expected_id)}
 
       {:failed, new_game_state, reason} ->
         new_state =
@@ -447,8 +449,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
             reason
           )
 
-        resolved_state = %{new_state | game_state: end_cast(new_state.game_state)}
-        {:noreply, resolved_state}
+        {:noreply, new_state}
 
       {:failed, new_game_state, reason, variant} ->
         new_state =
@@ -460,22 +461,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
             reason
           )
 
-        resolved_state = %{new_state | game_state: end_cast(new_state.game_state)}
-        {:noreply, resolved_state}
+        {:noreply, new_state}
 
       {:skipped, new_game_state, _reason} ->
-        new_state = commit_skipped_use(state, new_game_state, ctx.skill_id, ctx.skill_level)
-        resolved_state = %{new_state | game_state: end_cast(new_state.game_state)}
-        {:noreply, resolved_state}
+        {:noreply, commit_skipped_use(state, new_game_state, ctx.skill_id, ctx.skill_level)}
 
       {:castend_failed, new_game_state, reason} ->
-        new_state =
-          commit_castend_failure(state, new_game_state, ctx.skill_id, ctx.skill_level, reason)
-
-        {:noreply, %{new_state | game_state: end_cast(new_state.game_state)}}
+        {:noreply,
+         commit_castend_failure(state, new_game_state, ctx.skill_id, ctx.skill_level, reason)}
 
       {:error, reason} ->
-        reject_completed_cast(state, game_state, ctx.skill_id, reason)
+        report_cast_failure(ctx.skill_id, game_state.character_id, reason)
+        {:noreply, state}
     end
   end
 
@@ -544,11 +541,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     new_state = commit_cast(state, new_game_state, skill_id, level, false)
     report_cast_failure(skill_id, new_state.game_state.character_id, reason)
     new_state
-  end
-
-  defp reject_completed_cast(state, game_state, skill_id, reason) do
-    report_cast_failure(skill_id, game_state.character_id, reason)
-    {:noreply, %{state | game_state: end_cast(game_state)}}
   end
 
   @doc """

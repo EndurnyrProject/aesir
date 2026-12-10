@@ -143,6 +143,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Combatant do
 
     # Spirit spheres a player held when the combatant was built (0 for others).
     field :spirit_spheres, non_neg_integer(), default: 0
+
+    # The percent of hard DEF lost to the cast bar running when the combatant
+    # was built (`Skill.Catalog.cast_defense_reduction/1`); 0 when not casting.
+    field :cast_defense_reduction, non_neg_integer(), default: 0
   end
 
   @typedoc "A monster mode that turns every matching hit into a 1-damage contact."

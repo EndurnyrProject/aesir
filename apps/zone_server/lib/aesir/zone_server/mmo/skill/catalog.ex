@@ -72,6 +72,20 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Catalog do
     end
   end
 
+  @doc """
+  The percent of hard DEF a unit loses while casting skill `id`; 0 when it is
+  not casting (`nil`) or the skill is absent from the catalog.
+  """
+  @spec cast_defense_reduction(integer() | nil) :: non_neg_integer()
+  def cast_defense_reduction(nil), do: 0
+
+  def cast_defense_reduction(id) do
+    case by_id(id) do
+      {:ok, definition} -> definition.cast_defense_reduction
+      :error -> 0
+    end
+  end
+
   @doc "The skill module for `name`, regardless of its capabilities (active, passive, ...)."
   @spec module_for(atom()) :: {:ok, module()} | :error
   def module_for(name), do: Map.fetch(index().modules, name)
