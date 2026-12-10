@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
   alias Aesir.ZoneServer.Map.GatType
   alias Aesir.ZoneServer.Map.LineOfSight
   alias Aesir.ZoneServer.Map.MapData
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.ElementModifiers
   alias Aesir.ZoneServer.Mmo.MobSkill.Executor
@@ -553,6 +554,37 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
                anchored_ground_row(%{target: :around5})
              ) ==
                {:error, :no_target}
+    end
+  end
+
+  describe "summon friend search" do
+    setup :setup_ets_tables
+
+    test "on PvP ground a summon's friend search skips a player who is its owner's enemy and finds its owner" do
+      :ok = MapFlags.set_runtime(@map, :pvp, true)
+      owner = build(:player_state, x: 101, y: 100, stats: %{current_state: %{hp: 40}})
+      enemy = build(:player_state, x: 102, y: 100, stats: %{current_state: %{hp: 30}})
+
+      for player <- [owner, enemy] do
+        :ok = UnitRegistry.register_player(player, self())
+        :ok = SpatialIndex.add_player(player.character_id, player.x, player.y, @map)
+      end
+
+      summon = mob(%{owner_player_id: owner.character_id, summon_kind: :flora})
+
+      assert Executor.hp_rate_friend(summon, 0, 50) == {:player, owner.character_id}
+    end
+
+    test "off versus ground a summon's friend search finds a hurt stranger" do
+      owner = build(:player_state)
+      stranger = build(:player_state, x: 101, y: 100, stats: %{current_state: %{hp: 30}})
+      :ok = UnitRegistry.register_player(owner, self())
+      :ok = UnitRegistry.register_player(stranger, self())
+      :ok = SpatialIndex.add_player(stranger.character_id, stranger.x, stranger.y, @map)
+
+      summon = mob(%{owner_player_id: owner.character_id, summon_kind: :flora})
+
+      assert Executor.hp_rate_friend(summon, 0, 50) == {:player, stranger.character_id}
     end
   end
 

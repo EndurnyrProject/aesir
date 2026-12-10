@@ -42,7 +42,6 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   alias Aesir.ZoneServer.Map.LineOfSight
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Mmo.Combat.ElementModifiers
-  alias Aesir.ZoneServer.Mmo.Combat.Relationship
   alias Aesir.ZoneServer.Mmo.MobSkill.Db
   alias Aesir.ZoneServer.Mmo.MobSkill.Selector
   alias Aesir.ZoneServer.Mmo.Skill.CastEnd
@@ -572,16 +571,13 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   of the caster in the map's block order, the first unit other than the caster
   that is not its enemy and whose HP rate (`100 * (hp / max_hp)` as a
   double, truncated) lies in `min_rate..max_rate`. A player-owned summon looks
-  among players, siding with its owner (players are never its enemies), any
-  other monster among monsters. A dead player still counts
-  (at 0%); a dead monster has left the map. `nil` when none qualifies.
+  among players and respects its owner's allegiance on versus maps; other
+  monsters look among monsters. A dead player still counts (at 0%); a dead
+  monster has left the map. `nil` when none qualifies.
   """
   @spec hp_rate_friend(MobState.t(), integer(), integer()) :: {:player | :mob, integer()} | nil
   def hp_rate_friend(%MobState{} = state, min_rate, max_rate) do
-    {unit_type, caster} =
-      if state.owner_player_id,
-        do: {:player, :summon},
-        else: {:mob, MobState.to_combatant(state)}
+    unit_type = if state.owner_player_id, do: :player, else: :mob
 
     state.map_name
     |> SpatialIndex.units_in_area(
@@ -592,23 +588,20 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
     )
     |> Enum.find(fn {type, _id} = ref ->
       type == unit_type and ref != {:mob, state.instance_id} and
-        friend_in_rate?(caster, ref, min_rate, max_rate)
+        friend_in_rate?(state, ref, min_rate, max_rate)
     end)
   end
 
   defp friend_in_rate?(caster, {unit_type, unit_id}, min_rate, max_rate) do
     case UnitRegistry.get_unit(unit_type, unit_id) do
-      {:ok, {module, unit, _pid}} ->
-        on_map?(unit) and not enemy?(caster, module, unit) and
+      {:ok, {_module, unit, _pid}} ->
+        on_map?(unit) and not Targeting.enemy?(caster, unit) and
           rate_within?(hp_rate(unit), min_rate, max_rate)
 
       {:error, :not_found} ->
         false
     end
   end
-
-  defp enemy?(:summon, PlayerState, _player), do: false
-  defp enemy?(caster, module, unit), do: Relationship.enemy?(caster, module.to_combatant(unit))
 
   defp on_map?(%MobState{} = mob), do: Unit.living?(mob)
   defp on_map?(%PlayerState{}), do: true
@@ -643,7 +636,6 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   # immune), in the map's block order,
   # at most the first 30.
   defp random_targets(%MobState{} = state, range) do
-    caster = MobState.to_combatant(state)
     viewer = concealment_caster(state)
 
     state.map_name
@@ -654,15 +646,15 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
       state.y + range
     )
     |> Enum.reject(&(&1 == {:mob, state.instance_id}))
-    |> Enum.filter(&random_target?(caster, viewer, &1))
+    |> Enum.filter(&random_target?(state, viewer, &1))
     |> Enum.take(@max_random_targets)
   end
 
   defp random_target?(caster, viewer, {unit_type, unit_id} = ref) do
     case UnitRegistry.get_unit(unit_type, unit_id) do
-      {:ok, {module, unit, _pid}} ->
+      {:ok, {_module, unit, _pid}} ->
         Unit.living?(unit) and visible?(viewer, ref) and not Invincibility.active?(unit) and
-          Relationship.enemy?(caster, module.to_combatant(unit))
+          Targeting.enemy?(caster, unit)
 
       {:error, :not_found} ->
         false
@@ -682,8 +674,6 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   """
   @spec status_friend(MobState.t(), boolean(), atom() | integer()) :: {:mob, integer()} | nil
   def status_friend(%MobState{} = state, on?, status) do
-    caster = MobState.to_combatant(state)
-
     state.map_name
     |> SpatialIndex.units_in_area(
       state.x - @friend_range,
@@ -693,15 +683,15 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
     )
     |> Enum.filter(fn {type, id} = ref ->
       type == :mob and ref != {:mob, state.instance_id} and
-        friend_with_status?(caster, id, on?, status)
+        friend_with_status?(state, id, on?, status)
     end)
     |> List.last()
   end
 
   defp friend_with_status?(caster, id, on?, status) do
     case UnitRegistry.get_unit(:mob, id) do
-      {:ok, {module, unit, _pid}} ->
-        Unit.living?(unit) and not Relationship.enemy?(caster, module.to_combatant(unit)) and
+      {:ok, {_module, unit, _pid}} ->
+        Unit.living?(unit) and not Targeting.enemy?(caster, unit) and
           :mob
           |> StatusStorage.get_unit_statuses(id)
           |> Enum.map(& &1.type)
