@@ -47,8 +47,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CooldownTest do
       assert Cooldown.duration(definition([]), 1) == 0
     end
 
-    test "returns 0 when the level is past the end of the list" do
-      assert Cooldown.duration(definition([1_000, 2_000]), 5) == 0
+    test "fills a level past the end of the list from the list's trend" do
+      assert Cooldown.duration(definition([1_000, 2_000]), 5) == 5_000
     end
   end
 end

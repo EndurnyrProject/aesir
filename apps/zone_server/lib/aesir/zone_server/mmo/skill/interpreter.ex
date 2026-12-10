@@ -207,7 +207,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Interpreter do
     time =
       if timing_definition.cast_time == context.definition.cast_time,
         do: early.time,
-        else: Enum.at(timing_definition.cast_time, level - 1, 0)
+        else: Definition.table_at_level(timing_definition.cast_time, level)
 
     time = CastPacing.scale_cast_time(context.module, caster, target, level, time)
 
@@ -353,8 +353,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Interpreter do
 
       {:ok,
        %{
-         cast_time: Enum.at(definition.cast_time, level - 1, 0),
-         fixed_cast_time: Enum.at(definition.fixed_cast_time, level - 1, 0)
+         cast_time: Definition.table_at_level(definition.cast_time, level),
+         fixed_cast_time: Definition.table_at_level(definition.fixed_cast_time, level)
        }}
     end
   end
@@ -459,7 +459,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Interpreter do
           prepared_cost: cost,
           skill_id: skill_id,
           level: level,
-          apply_act_delay: Enum.at(definition.after_cast_delay, level - 1, 0) > 0,
+          apply_act_delay: Definition.table_at_level(definition.after_cast_delay, level) > 0,
           after_cast_delay: CastPacing.resolved_after_cast_delay(game_state, definition, level),
           now: now,
           input: :without_input
@@ -470,7 +470,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Interpreter do
 
   defp encore_prepared_cost(caster, prepared, target, phase) do
     %{definition: definition, module: module, level: level} = prepared
-    raw_half = definition.sp_cost |> Enum.at(level - 1, 0) |> div(2)
+    raw_half = definition.sp_cost |> Definition.requirement_at_level(level) |> div(2)
     sp = Cost.resolve_sp(caster, definition, level, raw_half)
     cost = Cost.from_definition(caster, definition, level, sp: sp)
 
@@ -603,7 +603,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Interpreter do
     definition =
       CastPacing.delay_definition(game_state, context.module, target, level, context.definition)
 
-    apply_act_delay = Enum.at(definition.after_cast_delay, level - 1) not in [nil, 0]
+    apply_act_delay = Definition.table_at_level(definition.after_cast_delay, level) != 0
     after_cast_delay = CastPacing.resolved_after_cast_delay(game_state, definition, level)
     definition = CastPacing.put_resolved_combo_delay(definition, level, after_cast_delay)
 
@@ -730,7 +730,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Interpreter do
   # division.
   @spec auto_cast_sp_cost(Definition.t(), pos_integer()) :: non_neg_integer()
   defp auto_cast_sp_cost(definition, level) do
-    div(Enum.at(definition.sp_cost, level - 1) * 2, 3)
+    div(Definition.table_at_level(definition.sp_cost, level) * 2, 3)
   end
 
   defp resolve_auto_cast_target(%{target_type: :ground}, {:unit, target_id}) do

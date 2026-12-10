@@ -74,7 +74,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgTarotcard do
   end
 
   defp charge(%PlayerState{stats: %{current_state: %{sp: sp}}} = caster, definition, level),
-    do: PlayerCaster.deduct_sp(caster, min(Enum.at(definition.sp_cost, level - 1), sp))
+    do:
+      PlayerCaster.deduct_sp(
+        caster,
+        min(Definition.table_at_level(definition.sp_cost, level), sp)
+      )
 
   defp charge(caster, _definition, _level), do: caster
 

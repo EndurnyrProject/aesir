@@ -26,6 +26,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastTimeTest do
       assert total == 3_000
     end
 
+    test "a level past a short table reads the table filled from its trend" do
+      assert %{total: 4_000} =
+               CastTime.compute(definition([1_000, 2_000]), 4, %{dex: 0, int: 0})
+    end
+
     @tag game_mode: :pre_renewal
     test "classic ignores fixed-cast item bonuses on an instant skill" do
       assert CastTime.compute(definition([0]), 1, %{dex: 0, int: 0, item_global_fixed_flat: 500}) ==
@@ -53,6 +58,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastTimeTest do
     test "explicit fixed_cast_time is additional to the base variable cast" do
       assert %{fixed: 350, variable: 1_000, total: 1_350} =
                CastTime.compute(definition([1_000], [350]), 1, %{dex: 0, int: 0})
+    end
+
+    test "a level past one-entry tables repeats both the variable and the fixed cast" do
+      assert CastTime.compute(definition([800], [200]), 10, %{dex: 0, int: 0}) ==
+               %{fixed: 200, variable: 800, total: 1_000}
     end
 
     test "variable is 0 once 2*DEX + INT reaches 530" do

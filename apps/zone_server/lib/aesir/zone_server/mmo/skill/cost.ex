@@ -250,7 +250,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Cost do
   end
 
   defp hp_rate_cost(game_state, definition, level) do
-    case Enum.at(definition.hp_cost_rate, level - 1, 0) do
+    case Definition.requirement_at_level(definition.hp_cost_rate, level) do
       0 -> 0
       rate when rate < 0 -> div(game_state.stats.derived_stats.max_hp * -rate, 100)
       rate -> div(game_state.stats.current_state.hp * rate, 100)
@@ -258,7 +258,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Cost do
   end
 
   defp level_cost(costs, level, all) do
-    case Enum.at(costs, level - 1, 0) do
+    case Definition.requirement_at_level(costs, level) do
       :all -> all
       cost -> cost
     end

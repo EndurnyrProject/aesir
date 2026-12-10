@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemCast do
   alias Aesir.ZoneServer.Mmo.Skill.CastSettlement
   alias Aesir.ZoneServer.Mmo.Skill.CastTime
   alias Aesir.ZoneServer.Mmo.Skill.CastValidation
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @typedoc "A cast-begin outcome; see `Skill.Interpreter.cast_info/0` for the casting info."
@@ -96,7 +97,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemCast do
         ) :: begin_outcome()
   def begin_item_cast(%PlayerState{} = caster, skill_id, level, target, on_ready, keep?)
       when is_integer(level) and level > 0 and is_function(on_ready, 1) and is_boolean(keep?) do
-    with {:ok, definition} <- fetch_item_definition(skill_id, level) do
+    with {:ok, definition} <- CastConditions.fetch_definition(skill_id) do
       early = CastTime.early(definition, level, Caster.Player.cast_stats(caster, skill_id))
       caster = Caster.apply_cast_reactions(caster, early.reactions)
       begin_item_stages(caster, definition, level, target, early, on_ready, keep?)
@@ -185,21 +186,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemCast do
     end
   end
 
-  defp fetch_item_definition(skill_id, level) do
-    with {:ok, definition} <- CastConditions.fetch_definition(skill_id) do
-      cooldown = definition.cooldown
-      extra_levels = max(level - length(cooldown), 0)
-
-      padded =
-        case List.last(cooldown) do
-          nil -> cooldown
-          duration -> cooldown ++ List.duplicate(duration, extra_levels)
-        end
-
-      {:ok, %{definition | cooldown: padded}}
-    end
-  end
-
   defp item_skill(skill_id, level, keep?),
     do: %{skill_id: skill_id, level: level, keep_requirement?: keep?}
 
@@ -236,7 +222,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemCast do
   def complete_item_cast(%PlayerState{} = caster, skill_id, level, target, true) do
     now = System.monotonic_time(:millisecond)
 
-    with {:ok, definition} <- fetch_item_definition(skill_id, level),
+    with {:ok, definition} <- CastConditions.fetch_definition(skill_id),
          :ok <- CastConditions.check_placement(caster, definition, target),
          {:ok, module} <- validate_item_cast(caster, target, level, definition),
          {:ok, cost} <- Caster.Player.castend_cost(caster, module, target, definition, level) do
@@ -245,7 +231,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemCast do
         prepared_cost: cost,
         skill_id: skill_id,
         level: level,
-        apply_act_delay: Enum.at(definition.after_cast_delay, level - 1, 0) > 0,
+        apply_act_delay: Definition.table_at_level(definition.after_cast_delay, level) > 0,
         after_cast_delay: CastPacing.resolved_after_cast_delay(caster, definition, level),
         now: now,
         input: :without_input,
@@ -258,7 +244,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemCast do
   def complete_item_cast(%PlayerState{} = caster, skill_id, level, target, false) do
     now = System.monotonic_time(:millisecond)
 
-    with {:ok, definition} <- fetch_item_definition(skill_id, level),
+    with {:ok, definition} <- CastConditions.fetch_definition(skill_id),
          :ok <- CastConditions.check_placement(caster, definition, target),
          {:ok, module} <- validate_item_cast(caster, target, level, definition) do
       if CastConditions.dead_target_skip?(definition, target) do

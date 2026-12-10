@@ -13,7 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.CastTime.Renewal do
   @impl true
   @spec early(Definition.t(), pos_integer(), CastTime.inputs()) :: CastTime.stage_result()
   def early(definition, level, _inputs) do
-    %{time: Enum.at(definition.cast_time, level - 1, 0), reactions: []}
+    %{time: Definition.table_at_level(definition.cast_time, level), reactions: []}
   end
 
   @impl true
@@ -78,7 +78,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.CastTime.Renewal do
   defp zero, do: %{fixed: 0, variable: 0, total: 0}
 
   defp fixed_time(definition, level, inputs, time) do
-    case Enum.at(definition.fixed_cast_time, level - 1, 0) do
+    case Definition.table_at_level(definition.fixed_cast_time, level) do
       fixed when fixed < 0 ->
         percent = Map.get(inputs, :default_fixed_castrate, 20)
 

@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Homunculus do
   alias Aesir.ZoneServer.Mmo.Homunculus.SkillTree, as: HomunculusSkillTree
   alias Aesir.ZoneServer.Mmo.Skill.CastTime
   alias Aesir.ZoneServer.Mmo.Skill.Cooldown
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -220,7 +221,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Homunculus do
   end
 
   defp homunculus_sp_cost(caster, definition, level) do
-    case Enum.at(definition.sp_cost, level - 1, 0) do
+    case Definition.requirement_at_level(definition.sp_cost, level) do
       :all -> {:ok, caster.sp}
       cost when is_integer(cost) and cost >= 0 -> {:ok, cost}
       _invalid -> {:error, :invalid_cost}

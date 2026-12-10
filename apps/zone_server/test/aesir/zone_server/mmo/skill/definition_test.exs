@@ -18,6 +18,36 @@ defmodule Aesir.ZoneServer.Mmo.Skill.DefinitionTest do
     max_level: 5
   ]
 
+  describe "table_at_level/2" do
+    test "reads an empty table as 0 and a declared level as written" do
+      assert Definition.table_at_level([], 3) == 0
+      assert Definition.table_at_level([15, 20, 20, 25, 25], 3) == 20
+    end
+
+    test "fills a level past the list from its trend or its last value" do
+      assert Definition.table_at_level([1_000, 2_000], 5) == 5_000
+      assert Definition.table_at_level([800], 10) == 800
+      assert Definition.table_at_level([15, 20, 20, 25, 25], 13) == 45
+    end
+
+    test "holds a falling trend at 1 once it would drop below 1" do
+      assert Definition.table_at_level([3, 2], 5) == 1
+      assert Definition.table_at_level([3, 2], 20) == 1
+    end
+
+    test "projects above level 13 from the filled levels 11 to 13" do
+      assert Definition.table_at_level([12, 14, 16, 18, 20, 22, 24, 26, 28, 30], 48) == 107
+      assert Definition.table_at_level([15, 20, 20, 25, 25], 15) == 52
+    end
+  end
+
+  describe "requirement_at_level/2" do
+    test "reads the filled level-13 value above level 13, never a projection" do
+      assert Definition.requirement_at_level([12, 14, 16, 18, 20, 22, 24, 26, 28, 30], 48) == 36
+      assert Definition.requirement_at_level([10], 5) == 10
+    end
+  end
+
   describe "resolve_mode/2" do
     test "resolves only the mode-keyed fields in a mixed option list" do
       opts = [

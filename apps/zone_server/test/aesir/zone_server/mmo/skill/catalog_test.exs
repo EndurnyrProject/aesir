@@ -287,9 +287,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CatalogTest do
       assert Catalog.sp_cost_at(frostdiver, 13) == 13
     end
 
-    test "clamps to the last value when the list is too short to project a trend" do
+    test "fills a list too short to project from its trend or its last value" do
       assert Catalog.sp_cost_at([10], 5) == 10
-      assert Catalog.sp_cost_at([10, 12], 5) == 12
+      assert Catalog.sp_cost_at([10, 12], 5) == 18
     end
 
     test "an :all-priced level resolves to 0 rather than crashing" do

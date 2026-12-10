@@ -30,10 +30,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Cooldown do
   def put(cooldowns, skill_id, expires_at), do: Map.put(cooldowns, skill_id, expires_at)
 
   @doc """
-  Cooldown duration in ms for the given skill level. Returns `0` when the
-  definition's `cooldown` list has no entry for the level (empty or too short),
-  meaning the skill has no cooldown.
+  Cooldown duration in ms for the given skill level, read from the
+  definition's `cooldown` table with `Definition.table_at_level/2`. Returns
+  `0` for an empty table, meaning the skill has no cooldown.
   """
   @spec duration(Definition.t(), pos_integer()) :: non_neg_integer()
-  def duration(%Definition{cooldown: cooldown}, level), do: Enum.at(cooldown, level - 1) || 0
+  def duration(%Definition{cooldown: cooldown}, level),
+    do: Definition.table_at_level(cooldown, level)
 end

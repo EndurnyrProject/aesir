@@ -12,7 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.CastTime.PreRenewal do
   @impl true
   @spec early(Definition.t(), pos_integer(), CastTime.inputs()) :: CastTime.stage_result()
   def early(definition, level, inputs) do
-    time = Enum.at(definition.cast_time, level - 1, 0) * 1.0
+    time = Definition.table_at_level(definition.cast_time, level) * 1.0
 
     if time > 0 and not definition.ignore_dex and inputs.dex >= @dex_scale,
       do: %{time: 0, reactions: []},

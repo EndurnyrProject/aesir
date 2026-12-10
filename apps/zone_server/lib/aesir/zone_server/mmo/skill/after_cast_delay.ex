@@ -29,7 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AfterCastDelay do
   @doc "The after-cast delay of `definition` at `level` for the player `caster`."
   @spec resolve(map(), Definition.t(), pos_integer()) :: non_neg_integer()
   def resolve(caster, %Definition{} = definition, level) do
-    base = Enum.at(definition.after_cast_delay, level - 1) || 0
+    base = Definition.table_at_level(definition.after_cast_delay, level)
     stats = Map.get(caster, :stats)
 
     base

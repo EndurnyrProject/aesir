@@ -178,12 +178,11 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListView do
     %SkillRequirement{skill_id: skill_id, level: level}
   end
 
-  # An unlearned skill (level 0) has no cast cost; only learned levels index the
-  # sp_cost list. Avoids the `Enum.at(list, -1)` wrap that returns the last
-  # element for level 0.
+  # An unlearned skill (level 0) has no cast cost; a learned level reads the
+  # sp_cost table the way the skill DB serves it.
   @spec sp_for([non_neg_integer()], non_neg_integer()) :: non_neg_integer()
   defp sp_for(_sp_cost, 0), do: 0
-  defp sp_for(sp_cost, level), do: Enum.at(sp_cost, level - 1, 0)
+  defp sp_for(sp_cost, level), do: Definition.table_at_level(sp_cost, level)
 
   @spec inf_for(Definition.target_type()) :: non_neg_integer()
   defp inf_for(:passive), do: 0

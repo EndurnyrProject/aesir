@@ -731,18 +731,24 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   end
 
   @doc """
-  Reads a per-level requirement table (SP, zeny) at `level` the way a cast's
-  requirement does: 0 for an empty table, a declared level as written, and a
-  level past the list from the filled table (`level_value/2`) held at its
-  level-13 value, with no projection above it.
+  Reads a per-level table (cast times, delays, cooldowns, an SP cost an effect
+  or a display reads) at `level` the way the skill DB serves it: 0 for an
+  empty table, a declared level as written, and any other level through
+  `level_value/2`, which fills the list to level 13 and projects above it.
+  """
+  @spec table_at_level([integer() | :all], pos_integer()) :: integer() | :all
+  def table_at_level([], _level), do: 0
+  def table_at_level(values, level) when level <= length(values), do: Enum.at(values, level - 1)
+  def table_at_level(values, level), do: level_value(values, level)
+
+  @doc """
+  Reads a per-level requirement table (SP, HP, spheres, zeny) at `level`
+  the way a cast's requirement does: `table_at_level/2` with the level held at
+  13, so a level above it reads the filled level-13 value, never a projection.
   """
   @spec requirement_at_level([integer() | :all], pos_integer()) :: integer() | :all
-  def requirement_at_level([], _level), do: 0
-
-  def requirement_at_level(values, level) do
-    level = min(level, @max_skill_level)
-    if level <= length(values), do: Enum.at(values, level - 1), else: level_value(values, level)
-  end
+  def requirement_at_level(values, level),
+    do: table_at_level(values, min(level, @max_skill_level))
 
   @doc "Fills a nonempty per-level list up to the requested level, continuing its trend or repeating its last value."
   @spec fill_levels(nonempty_list(integer()), pos_integer()) :: [integer()]

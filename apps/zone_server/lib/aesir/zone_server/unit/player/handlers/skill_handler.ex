@@ -210,7 +210,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   # broken invariant and crashes rather than silently cancelling for free.
   defp cast_cancel_penalty(%{skill_id: skill_id, skill_level: skill_level}, level) do
     {:ok, definition} = Catalog.by_id(skill_id)
-    cost = Enum.at(definition.sp_cost, skill_level - 1)
+    cost = Definition.table_at_level(definition.sp_cost, skill_level)
     max(div(cost * (90 - 20 * (level - 1)), 100), 0)
   end
 

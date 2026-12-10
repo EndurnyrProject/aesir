@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.AiHandler do
   alias Aesir.ZoneServer.Mmo.Homunculus.Ai.OwnerSnapshot
   alias Aesir.ZoneServer.Mmo.Homunculus.Ai.SkillSnapshot
   alias Aesir.ZoneServer.Mmo.Skill.Catalog, as: SkillCatalog
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Homunculus.Clock
@@ -296,7 +297,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.AiHandler do
 
   defp build_skill_snapshot(id, level, target, definition, homunculus) do
     cost =
-      case Enum.at(definition.sp_cost, level - 1, 0) do
+      case Definition.requirement_at_level(definition.sp_cost, level) do
         :all -> homunculus.sp
         value -> value
       end

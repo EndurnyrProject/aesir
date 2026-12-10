@@ -25,8 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastPacing do
   @spec resolved_after_cast_delay(PlayerState.t() | map(), Definition.t(), pos_integer()) ::
           non_neg_integer()
   def resolved_after_cast_delay(game_state, definition, level) do
-    case Enum.at(definition.after_cast_delay, level - 1) do
-      nil -> 0
+    case Definition.table_at_level(definition.after_cast_delay, level) do
       0 -> 0
       _base -> AfterCastDelay.resolve(game_state, definition, level)
     end
@@ -127,10 +126,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastPacing do
   def put_act_delay(game_state, definition, level, now, slack \\ @act_delay_slack)
 
   def put_act_delay(%PlayerState{} = game_state, definition, level, now, slack) do
-    case Enum.at(definition.after_cast_delay, level - 1) do
-      nil ->
-        game_state
-
+    case Definition.table_at_level(definition.after_cast_delay, level) do
       0 ->
         game_state
 
@@ -158,7 +154,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastPacing do
       when skill_id in @combo_delay_skill_ids do
     %{
       definition
-      | after_cast_delay: List.replace_at(definition.after_cast_delay, level - 1, delay)
+      | after_cast_delay: put_at_level(definition.after_cast_delay, level, delay)
     }
   end
 
@@ -179,15 +175,19 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastPacing do
   def delay_definition(game_state, module, target, level, definition) do
     if function_exported?(module, :dynamic_after_cast_delay, 4) do
       base = module.dynamic_after_cast_delay(game_state, target, level, definition)
-      table = pad_levels(definition.after_cast_delay, level)
-      %{definition | after_cast_delay: List.replace_at(table, level - 1, base)}
+      %{definition | after_cast_delay: put_at_level(definition.after_cast_delay, level, base)}
     else
       definition
     end
   end
 
-  defp pad_levels(table, level) when length(table) >= level, do: table
-  defp pad_levels(table, level), do: table ++ List.duplicate(0, level - length(table))
+  # Replaces one level of a per-level table, first filling the table to that
+  # level the way it is read, so every other level keeps the value it had.
+  defp put_at_level(table, level, value) do
+    1..max(length(table), level)
+    |> Enum.map(&Definition.table_at_level(table, &1))
+    |> List.replace_at(level - 1, value)
+  end
 
   @doc """
   Lets a skill override its per-level cast-time table for this cast (Asura is
@@ -208,8 +208,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastPacing do
 
       %{
         definition
-        | cast_time: List.replace_at(definition.cast_time, level - 1, cast_time),
-          fixed_cast_time: List.replace_at(definition.fixed_cast_time, level - 1, fixed_cast_time)
+        | cast_time: put_at_level(definition.cast_time, level, cast_time),
+          fixed_cast_time: put_at_level(definition.fixed_cast_time, level, fixed_cast_time)
       }
     else
       definition

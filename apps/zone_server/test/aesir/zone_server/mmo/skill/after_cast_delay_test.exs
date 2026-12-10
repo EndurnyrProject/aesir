@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AfterCastDelayTest do
   import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.Mmo.Skill.AfterCastDelay
+  alias Aesir.ZoneServer.Mmo.Skill.CastPacing
   alias Aesir.ZoneServer.Mmo.StatusStorage
 
   setup :setup_ets_tables
@@ -47,6 +48,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AfterCastDelayTest do
   test "a reduction of 100% or more, or a negative delay, gives 0" do
     assert AfterCastDelay.resolve(caster(%{delay_rate: -150}), definition(6, [500]), 1) == 0
     assert AfterCastDelay.resolve(caster(%{agi: 500}), definition(272, [1_000]), 1) == 0
+  end
+
+  test "a level past a one-entry table arms that entry's delay" do
+    caster = caster(%{})
+    definition = definition(6, [1_000])
+
+    assert AfterCastDelay.resolve(caster, definition, 10) == 1_000
+    assert CastPacing.resolved_after_cast_delay(caster, definition, 10) == 1_000
   end
 
   defp caster(equipment) do

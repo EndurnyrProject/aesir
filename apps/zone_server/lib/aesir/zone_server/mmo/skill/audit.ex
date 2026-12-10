@@ -24,16 +24,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
 
   A field compares as a per-level sequence over the source row's `MaxLevel`:
   the source side is the expansion above, the Aesir side is the definition's
-  own value repeated (scalar) or extended past its own length the same way
-  (last value, or `Skill.Catalog.sp_cost_at/2`-style extrapolation for
-  `sp_cost`; an empty Aesir list, meaning the field was never declared,
-  extends as `0`). One finding is produced per field whose sequences
+  own value repeated (scalar) or extended past its own length the way the
+  engine reads it: the timing and cost tables (cast times, after-cast delay,
+  cooldown, SP, HP, zeny and sphere costs) through
+  `Definition.table_at_level/2`, the others by their last value; an empty
+  Aesir list, meaning the field was never declared, extends as `0`. One
+  finding is produced per field whose sequences
   differ, never per level. HP cost rates are compared as signed values: a
   negative rate uses max HP, and a positive rate uses current HP.
   """
 
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items
-  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
 
   @typedoc "One field mismatch: the current Aesir value and the source-derived correct value."
@@ -44,16 +45,16 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
     {["HitCount"], "Count", :hit_count, false},
     {["SplashArea"], "Area", :splash_radius, false},
     {["Knockback"], "Amount", :knockback, false},
-    {["CastTime"], "Time", :cast_time, false},
-    {["FixedCastTime"], "Time", :fixed_cast_time, false},
-    {["AfterCastActDelay"], "Time", :after_cast_delay, false},
-    {["Cooldown"], "Time", :cooldown, false},
+    {["CastTime"], "Time", :cast_time, true},
+    {["FixedCastTime"], "Time", :fixed_cast_time, true},
+    {["AfterCastActDelay"], "Time", :after_cast_delay, true},
+    {["Cooldown"], "Time", :cooldown, true},
     {["Duration2"], "Time", :duration2, false},
     {["Requires", "SpCost"], "Amount", :sp_cost, true},
-    {["Requires", "HpCost"], "Amount", :hp_cost, false},
-    {["Requires", "HpRateCost"], "Amount", :hp_cost_rate, false},
-    {["Requires", "ZenyCost"], "Amount", :zeny_cost, false},
-    {["Requires", "SpiritSphereCost"], "Amount", :sphere_cost, false}
+    {["Requires", "HpCost"], "Amount", :hp_cost, true},
+    {["Requires", "HpRateCost"], "Amount", :hp_cost_rate, true},
+    {["Requires", "ZenyCost"], "Amount", :zeny_cost, true},
+    {["Requires", "SpiritSphereCost"], "Amount", :sphere_cost, true}
   ]
 
   @element_overrides %{"Dark" => :shadow}
@@ -222,7 +223,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
         ) ::
           [finding()]
   defp compare_numeric_field(
-         {_path, _subkey, :range, _sp_cost?},
+         {_path, _subkey, :range, _filled?},
          %Definition{target_type: target_type},
          _source_row,
          _max_level
@@ -231,7 +232,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
     []
   end
 
-  defp compare_numeric_field({path, subkey, :duration2, _sp_cost?}, definition, source_row, _max) do
+  defp compare_numeric_field({path, subkey, :duration2, _filled?}, definition, source_row, _max) do
     source_sequence = source_row |> fetch_path(path, 0) |> expand_levels(subkey, 13)
     aesir_sequence = Enum.map(1..13, &Definition.duration2_at_level(definition, &1))
 
@@ -240,7 +241,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
       else: [%{field: :duration2, aesir: definition.duration2, source: source_sequence}]
   end
 
-  defp compare_numeric_field({path, subkey, field, sp_cost?}, definition, source_row, max_level) do
+  defp compare_numeric_field({path, subkey, field, filled?}, definition, source_row, max_level) do
     source_value = fetch_path(source_row, path, 0)
 
     source_sequence =
@@ -249,7 +250,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
       |> Enum.map(&normalize_source_value(field, &1))
 
     aesir_value = Map.fetch!(definition, field)
-    aesir_sequence = aesir_numeric_sequence(aesir_value, max_level, sp_cost?)
+    aesir_sequence = aesir_numeric_sequence(aesir_value, max_level, filled?)
 
     if source_sequence == aesir_sequence do
       []
@@ -271,21 +272,21 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
   @spec aesir_numeric_sequence(integer() | [integer() | :all], pos_integer(), boolean()) :: [
           integer()
         ]
-  defp aesir_numeric_sequence(value, max_level, _sp_cost?) when is_integer(value) do
+  defp aesir_numeric_sequence(value, max_level, _filled?) when is_integer(value) do
     List.duplicate(value, max_level)
   end
 
-  defp aesir_numeric_sequence(value, max_level, sp_cost?) when is_list(value) do
+  defp aesir_numeric_sequence(value, max_level, filled?) when is_list(value) do
     Enum.map(1..max_level, fn level ->
       case Enum.fetch(value, level - 1) do
         {:ok, entry} -> entry
-        :error -> beyond_list_value(value, level, sp_cost?)
+        :error -> beyond_list_value(value, level, filled?)
       end
     end)
   end
 
   @spec beyond_list_value([integer() | :all], pos_integer(), boolean()) :: integer()
-  defp beyond_list_value(value, level, true), do: Catalog.sp_cost_at(value, level)
+  defp beyond_list_value(value, level, true), do: Definition.table_at_level(value, level)
   defp beyond_list_value(value, _level, false), do: List.last(value, 0)
 
   @spec compare_element(Definition.t(), map(), pos_integer()) :: [finding()]
