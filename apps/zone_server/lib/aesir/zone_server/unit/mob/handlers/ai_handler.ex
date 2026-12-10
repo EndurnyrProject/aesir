@@ -12,9 +12,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler do
   a cast resolves.
   """
 
-  alias Aesir.ZoneServer.Mmo.Combat.Relationship
   alias Aesir.ZoneServer.Mmo.MobSkill.Db, as: MobSkillDb
   alias Aesir.ZoneServer.Mmo.MobSkill.Selector, as: MobSkillSelector
+  alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Mob.AIStateMachine
   alias Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler
@@ -241,8 +241,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler do
 
   defp enemy_source?(state, {type, id}) do
     case UnitRegistry.get_unit(type, id) do
-      {:ok, {module, unit, _pid}} ->
-        Relationship.enemy?(MobState.to_combatant(state), module.to_combatant(unit))
+      {:ok, {_module, unit, _pid}} ->
+        Targeting.enemy?(state, unit)
 
       {:error, :not_found} ->
         false

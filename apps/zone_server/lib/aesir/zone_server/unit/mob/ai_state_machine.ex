@@ -227,14 +227,12 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
 
   defp can_keep?(%MobState{} = state, target_ref), do: keep_allowed?(state, target_ref)
 
-  # A target the mob may select is one it may keep that is also its enemy: a
-  # group ban or the owner's attack immunity spares a Homunculus.
-  defp can_target?(state, {:homunculus, _id} = target_ref),
-    do: can_keep?(state, target_ref) and relation_enemy?(state, target_ref)
+  # A target the mob may select is one it may keep that is also its enemy.
+  defp can_target?(state, target_ref),
+    do: can_keep?(state, target_ref) and related_enemy?(state, target_ref)
 
-  defp can_target?(state, target_ref), do: can_keep?(state, target_ref)
-
-  defp keep_allowed?(%MobState{} = state, {:player, _target_id} = target_ref) do
+  defp keep_allowed?(%MobState{} = state, {type, _target_id} = target_ref)
+       when type in [:player, :mob] do
     kept_enemy?(state, target_ref) and not gangster_protected?(state, target_ref) and
       attack_visible?(state, target_ref)
   end
@@ -270,19 +268,40 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     end
   end
 
+  # A player's summon keeps a monster whose session still runs, alive on its map.
+  defp kept_enemy?(%MobState{owner_player_id: owner} = state, {:mob, id})
+       when is_integer(owner) do
+    with {:ok, {_module, target, pid}} when is_pid(pid) <- UnitRegistry.get_unit(:mob, id),
+         true <- Process.alive?(pid) and Unit.living?(target),
+         {:ok, {_x, _y, map_name}} <- SpatialIndex.get_unit_position(:mob, id) do
+      map_name == state.map_name
+    else
+      _gone -> false
+    end
+  end
+
   defp kept_enemy?(_state, _target_ref), do: false
 
-  # Whether the mob may fight `target_ref` at all: a target it may keep that,
-  # for a Homunculus, the relation also makes its enemy.
-  defp enemy?(state, {:homunculus, _id} = target_ref),
-    do: kept_enemy?(state, target_ref) and relation_enemy?(state, target_ref)
+  # Whether the mob may fight `target_ref` at all: a target it may keep that
+  # the relation also makes its enemy.
+  defp enemy?(state, target_ref),
+    do: kept_enemy?(state, target_ref) and related_enemy?(state, target_ref)
 
-  defp enemy?(state, target_ref), do: kept_enemy?(state, target_ref)
+  # The relation decides a summon's every enemy and any monster's Homunculus
+  # enemy; group bans and the owner's attack immunity spare them.
+  defp related_enemy?(%MobState{owner_player_id: owner} = state, target_ref)
+       when is_integer(owner),
+       do: relation_enemy?(state, target_ref)
+
+  defp related_enemy?(state, {:homunculus, _id} = target_ref),
+    do: relation_enemy?(state, target_ref)
+
+  defp related_enemy?(_state, _target_ref), do: true
 
   defp relation_enemy?(state, {type, id}) do
     case UnitRegistry.get_unit(type, id) do
-      {:ok, {module, target, _pid}} ->
-        Relationship.enemy?(MobState.to_combatant(state), module.to_combatant(target))
+      {:ok, {_module, target, _pid}} ->
+        Targeting.enemy?(state, target)
 
       {:error, :not_found} ->
         false
@@ -301,9 +320,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   # Whether the mob can act on an enemy it may fight: the enemy is targetable
   # and visible to it. A charm does not hide its charmer: the charmed mob may
   # target and chase it, only its attack order is refused.
-  defp attack_visible?(%MobState{} = state, {:player, target_id}) do
-    Interpreter.targetable?(:player, target_id) and
-      Targeting.attack_visible?(attack_viewer(state), %{unit_type: :player, unit_id: target_id})
+  defp attack_visible?(%MobState{} = state, {type, target_id}) when type in [:player, :mob] do
+    Interpreter.targetable?(type, target_id) and
+      Targeting.attack_visible?(attack_viewer(state), %{unit_type: type, unit_id: target_id})
   end
 
   defp attack_visible?(_state, _target_ref), do: true
@@ -410,7 +429,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     cond do
       valid_target?(state, target) ->
         if MobState.chasing?(state) and not walking?(state) and
-             not target_in_attack_range?(state, target) and not visible?(state, target),
+             not target_in_attack_range?(state, target) and not chase_visible?(state, target),
            do: {:halt, unlock_target(state, now)},
            else: {:cont, state}
 
@@ -419,6 +438,14 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
 
       true ->
         {:cont, unlock_target(state, now)}
+    end
+  end
+
+  # A monster's registry entry outlives its stopped session.
+  defp in_world?({:mob, id}) do
+    case UnitRegistry.get_unit(:mob, id) do
+      {:ok, {_module, _unit, pid}} when is_pid(pid) -> Process.alive?(pid)
+      _gone -> false
     end
   end
 
@@ -435,8 +462,24 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     end
   end
 
+  # A chased monster also leaves sight beyond the chase range, or one cell when blind.
+  defp chase_visible?(state, {:mob, _id} = target) do
+    case target_position(target) do
+      {:ok, position} -> walk_visible?(state, target, position)
+      _gone -> false
+    end
+  end
+
+  defp chase_visible?(state, target), do: visible?(state, target)
+
   defp visible?(state, {:player, target_id}),
     do: Targeting.attack_visible?(attack_viewer(state), %{unit_type: :player, unit_id: target_id})
+
+  # A boss sees through a concealed monster.
+  defp visible?(state, {:mob, target_id}),
+    do:
+      MobState.monster_class(state) == :boss or
+        Targeting.attack_visible?(attack_viewer(state), %{unit_type: :mob, unit_id: target_id})
 
   defp visible?(_state, _target), do: true
 
@@ -571,8 +614,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   end
 
   # The players and homunculi in the square of `range` cells around the mob,
-  # in the map's block order.
+  # in the map's block order; a player's summon also sees the other monsters.
   defp units_in_range(state, range) do
+    types = search_types(state)
+    self_ref = {:mob, state.instance_id}
+
     state.map_name
     |> SpatialIndex.units_in_area(
       state.x - range,
@@ -580,8 +626,13 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
       state.x + range,
       state.y + range
     )
-    |> Enum.filter(&(elem(&1, 0) in [:player, :homunculus]))
+    |> Enum.filter(&(elem(&1, 0) in types and &1 != self_ref))
   end
+
+  defp search_types(%MobState{owner_player_id: owner}) when is_integer(owner),
+    do: [:player, :homunculus, :mob]
+
+  defp search_types(_state), do: [:player, :homunculus]
 
   defp target_distance(state, {type, id}) do
     case SpatialIndex.get_unit_position(type, id) do

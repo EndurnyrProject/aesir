@@ -39,7 +39,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkJumpkick do
     sp_cost: [70, 60, 50, 40, 30, 20, 10]
 
   alias Aesir.ZoneServer.Mmo.Combat
-  alias Aesir.ZoneServer.Mmo.Combat.Relationship
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
   alias Aesir.ZoneServer.Mmo.Skill.Active
@@ -48,6 +47,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkJumpkick do
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning
+  alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit
@@ -129,7 +129,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkJumpkick do
 
   defp enemy?(%MobState{} = caster, _aimed, ref, _definition) do
     case TargetResolver.resolve_combatant(ref) do
-      {:ok, target} -> Relationship.enemy?(MobState.to_combatant(caster), target)
+      {:ok, target} -> Targeting.enemy?(caster, target)
       {:error, _reason} -> false
     end
   end
