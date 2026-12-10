@@ -724,10 +724,6 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
     |> length()
   end
 
-  @doc "Whether the unit `ref` is in the world and living."
-  @spec living_unit?({atom(), integer()}) :: boolean()
-  def living_unit?({unit_type, unit_id}), do: living_unit?(unit_type, unit_id)
-
   defp living_unit?(unit_type, unit_id) do
     case UnitRegistry.get_unit(unit_type, unit_id) do
       {:ok, {_module, state, _pid}} -> Unit.living?(state)

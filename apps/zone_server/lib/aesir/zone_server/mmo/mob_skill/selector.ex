@@ -60,8 +60,10 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Selector do
     * `:targeted_count` - a 1-arg fun `(ref -> count)` of the units with an
       attack order on `ref`, for `attackpcgt`/`attackpcge`/`masterattacked`
       (default `MobSkill.Executor.count_targeting/1`).
-    * `:living_unit` - a 1-arg fun `(ref -> boolean)` for the master checks
-      (default reads the unit registry).
+    * `:unit_present` - a 1-arg fun `(ref -> boolean)` for `masterattacked`.
+      A player or monster master must be registered, not necessarily alive
+      (default `UnitRegistry.unit_exists?/2`). `:living_unit` is a legacy
+      alias for this option.
     * `:nearby_mobs` - a 1-arg fun `(mob -> count)` of the monsters within the
       visual area, the mob included, for `mobnearbygt` (default
       `MobSkill.Executor.count_nearby_mobs/1`).
@@ -84,6 +86,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Selector do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Ref
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @typedoc "A landed hit's event: its range kind and the HP damage it took."
   @type attack_event :: {:attacked, :closed | :long | :other, non_neg_integer()}
@@ -105,7 +108,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Selector do
            status_friend: (MobState.t(), boolean(), atom() | integer() -> Ref.t() | nil),
            mob_statuses: (MobState.t() -> [atom()]),
            targeted_count: (Ref.t() -> non_neg_integer()),
-           living_unit: (Ref.t() -> boolean()),
+           unit_present: (Ref.t() -> boolean()),
            nearby_mobs: (MobState.t() -> non_neg_integer())
          }
 
@@ -122,7 +125,8 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Selector do
       status_friend: Keyword.get(opts, :status_friend, &Executor.status_friend/3),
       mob_statuses: Keyword.get(opts, :mob_statuses, &mob_statuses/1),
       targeted_count: Keyword.get(opts, :targeted_count, &Executor.count_targeting/1),
-      living_unit: Keyword.get(opts, :living_unit, &Executor.living_unit?/1),
+      unit_present:
+        Keyword.get(opts, :unit_present, Keyword.get(opts, :living_unit, &unit_present?/1)),
       nearby_mobs: Keyword.get(opts, :nearby_mobs, &Executor.count_nearby_mobs/1)
     }
 
@@ -132,22 +136,17 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Selector do
   end
 
   defp pick(row, mob_state, env, now, rng) do
-    if row_state_eligible?(row, mob_state) and MobState.skill_ready?(mob_state, row.skill_id, now) and
+    if state_matches?(row.state, mob_state) and
+         MobState.skill_ready?(mob_state, row.skill_id, now) and
          castable?(row) and rng.(10_000) <= row.rate and condition_holds?(row, mob_state, env),
        do: {:cast, row}
   end
 
   defp zero_based_roll(bound), do: :rand.uniform(bound) - 1
 
-  # Player-owned summons have no combat rotation of their own: their imported
-  # rows are their entire behavior, so idle rows stay eligible in every state
-  # (a damaged Marine Sphere must still wander and self-destruct while engaged).
-  @spec row_state_eligible?(Db.row(), MobState.t()) :: boolean()
-  defp row_state_eligible?(%{state: :idle}, %MobState{owner_player_id: owner})
-       when not is_nil(owner),
-       do: true
+  defp unit_present?({type, id}), do: UnitRegistry.unit_exists?(type, id)
 
-  defp row_state_eligible?(row, mob_state), do: state_matches?(row.state, mob_state)
+  defp master_attacked?(ref, env), do: env.unit_present.(ref) and env.targeted_count.(ref) > 0
 
   # Row states are named as imported: `attack` is the berserk state and
   # `chase` the rush state.
@@ -318,10 +317,13 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Selector do
        when is_integer(value),
        do: env.targeted_count.({:mob, id}) >= value
 
+  defp evaluate(:masterattacked, _condition, %MobState{owner_player_id: owner}, env)
+       when is_integer(owner),
+       do: master_attacked?({:player, owner}, env)
+
   defp evaluate(:masterattacked, _condition, %MobState{master_id: master_id}, env)
-       when is_integer(master_id) do
-    env.living_unit.({:mob, master_id}) and env.targeted_count.({:mob, master_id}) > 0
-  end
+       when is_integer(master_id),
+       do: master_attacked?({:mob, master_id}, env)
 
   defp evaluate(:afterskill, %{value: skill_id}, %MobState{last_skill_id: last}, _env)
        when is_integer(skill_id),

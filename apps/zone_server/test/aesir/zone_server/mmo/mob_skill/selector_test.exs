@@ -6,7 +6,9 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.SelectorTest do
 
   alias Aesir.ZoneServer.Mmo.MobSkill.Selector
   alias Aesir.ZoneServer.Mmo.Skill.Castability
+  alias Aesir.ZoneServer.Unit.Mob.AIStateMachine
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_from_context
 
@@ -84,6 +86,42 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.SelectorTest do
                opts()
              ) ==
                nil
+    end
+
+    test "a plant's idle row does not fire while it attacks" do
+      r = build(:mob_skill_row, %{state: :idle})
+      plant = mob(%{owner_player_id: 42, summon_kind: :flora, skill_state: :berserk})
+
+      assert Selector.select(MobState.set_state(plant, :idle), [r], opts()) == {:cast, r}
+      assert Selector.select(plant, [r], opts()) == nil
+    end
+
+    test "a Marine Sphere's idle rows still fire after it is hit" do
+      sphere =
+        mob(%{
+          owner_player_id: 42,
+          summon_kind: :sphere,
+          skill_state: :idle,
+          target_ref: nil,
+          hp: 99,
+          mob_data: build(:mob_definition, modes: [], hp: 100)
+        })
+
+      {hit_sphere, false} =
+        sphere
+        |> MobState.set_attacked({:mob, 100}, true)
+        |> AIStateMachine.process_attacked()
+
+      for skill_id <- [331, 173] do
+        r =
+          build(:mob_skill_row, %{
+            state: :idle,
+            skill_id: skill_id,
+            condition: %{type: :alchemist}
+          })
+
+        assert Selector.select(hit_sphere, [r], opts()) == {:cast, r}
+      end
     end
 
     test "an :any-state row fires in every state but dead" do
@@ -237,6 +275,36 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.SelectorTest do
 
       gone = opts(targeted_count: fn _ -> 1 end, living_unit: fn {:mob, 7} -> false end)
       assert Selector.select(mob(%{master_id: 7}), [r], gone) == nil
+    end
+
+    test "masterattacked holds for a dead monster master that is still present" do
+      r = build(:mob_skill_row, %{condition: %{type: :masterattacked}})
+      master_id = System.unique_integer([:positive])
+      master = mob(%{instance_id: master_id, hp: 0, is_dead: true, skill_state: :dead})
+      :ok = UnitRegistry.register_unit(:mob, master_id, MobState, master)
+      on_exit(fn -> UnitRegistry.unregister_unit(:mob, master_id) end)
+
+      targeted = opts(targeted_count: fn {:mob, ^master_id} -> 1 end)
+
+      assert Selector.select(mob(%{master_id: master_id}), [r], targeted) == {:cast, r}
+    end
+
+    test "masterattacked holds for a summon whose owner is targeted, and not when nobody targets the owner" do
+      r = build(:mob_skill_row, %{condition: %{type: :masterattacked}})
+      summon = mob(%{owner_player_id: 42, summon_kind: :flora})
+
+      targeted_by = fn count ->
+        opts(
+          targeted_count: fn {:player, 42} -> count end,
+          unit_present: fn {:player, 42} -> true end
+        )
+      end
+
+      assert Selector.select(summon, [r], targeted_by.(1)) == {:cast, r}
+      assert Selector.select(summon, [r], targeted_by.(0)) == nil
+
+      absent = Keyword.put(targeted_by.(1), :unit_present, fn {:player, 42} -> false end)
+      assert Selector.select(summon, [r], absent) == nil
     end
 
     test "mobnearbygt counts the monsters within the visual area, the mob included" do
