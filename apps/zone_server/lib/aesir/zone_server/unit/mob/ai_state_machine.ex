@@ -248,8 +248,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   # its guild's friends, and a player that is not invincible.
   defp kept_enemy?(%MobState{} = state, {:player, target_id}) do
     case UnitRegistry.get_unit(:player, target_id) do
-      {:ok, {_module, target, _pid}} ->
-        Unit.living?(target) and
+      {:ok, {_module, target, pid}} ->
+        session_alive?(pid) and Unit.living?(target) and
           not Relations.friendly?(state.guild_id, target.guild_id) and
           not Invincibility.active?(target)
 
@@ -260,8 +260,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
 
   defp kept_enemy?(state, {:homunculus, id}) do
     case UnitRegistry.get_unit(:homunculus, id) do
-      {:ok, {module, target, _pid}} ->
-        Unit.living?(target) and not guild_friendly?(state, module.to_combatant(target))
+      {:ok, {module, target, pid}} ->
+        session_alive?(pid) and Unit.living?(target) and
+          not guild_friendly?(state, module.to_combatant(target))
 
       {:error, :not_found} ->
         false
@@ -441,15 +442,16 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     end
   end
 
-  # A monster's registry entry outlives its stopped session.
-  defp in_world?({:mob, id}) do
-    case UnitRegistry.get_unit(:mob, id) do
-      {:ok, {_module, _unit, pid}} when is_pid(pid) -> Process.alive?(pid)
+  defp in_world?({type, id}) do
+    case UnitRegistry.get_unit(type, id) do
+      {:ok, {_module, _unit, nil}} -> type != :mob
+      {:ok, {_module, _unit, pid}} -> session_alive?(pid)
       _gone -> false
     end
   end
 
-  defp in_world?({type, id}), do: match?({:ok, _unit}, UnitRegistry.get_unit(type, id))
+  defp session_alive?(nil), do: true
+  defp session_alive?(pid), do: Process.alive?(pid)
 
   defp valid_target?(state, {type, id} = target) do
     case SpatialIndex.get_unit_position(type, id) do
@@ -462,15 +464,12 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     end
   end
 
-  # A chased monster also leaves sight beyond the chase range, or one cell when blind.
-  defp chase_visible?(state, {:mob, _id} = target) do
+  defp chase_visible?(state, target) do
     case target_position(target) do
       {:ok, position} -> walk_visible?(state, target, position)
       _gone -> false
     end
   end
-
-  defp chase_visible?(state, target), do: visible?(state, target)
 
   defp visible?(state, {:player, target_id}),
     do: Targeting.attack_visible?(attack_viewer(state), %{unit_type: :player, unit_id: target_id})

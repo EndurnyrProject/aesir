@@ -1320,6 +1320,69 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineTest do
     end
   end
 
+  test "a stopped, blinded mob drops a player two cells away and keeps one adjacent" do
+    stub(SpatialIndex, :get_unit_position, fn :player, 2 -> {:ok, {102, 100, "prontera"}} end)
+
+    state = chase_mob_state(modes: [:can_attack])
+    state = put_in(state.mob_data.attack_range, 1)
+    assert think(state).target_ref == {:player, 2}
+
+    stub(StatusStorage, :has_status?, fn type, id, status ->
+      {type, id, status} == {:mob, state.instance_id, :sc_blind}
+    end)
+
+    assert think(%{state | x: 101}).target_ref == {:player, 2}
+    assert think(state).target_ref == nil
+  end
+
+  test "a stopped, blinded mob drops a homunculus two cells away and keeps one adjacent" do
+    stub(SpatialIndex, :get_unit_position, fn :homunculus, 501 ->
+      {:ok, {102, 100, "prontera"}}
+    end)
+
+    stub(UnitRegistry, :get_unit, fn :homunculus, 501 ->
+      {:ok, {HomunculusState, homunculus_state(42), self()}}
+    end)
+
+    state = %{chase_mob_state(modes: [:can_attack]) | target_ref: {:homunculus, 501}}
+    state = put_in(state.mob_data.attack_range, 1)
+    assert think(state).target_ref == {:homunculus, 501}
+
+    stub(StatusStorage, :has_status?, fn type, id, status ->
+      {type, id, status} == {:mob, state.instance_id, :sc_blind}
+    end)
+
+    assert think(%{state | x: 101}).target_ref == {:homunculus, 501}
+    assert think(state).target_ref == nil
+  end
+
+  test "a stopped mob keeps a target at chase range and drops one a cell farther" do
+    stub(SpatialIndex, :get_unit_position, fn :player, 2 -> {:ok, {112, 100, "prontera"}} end)
+    state = chase_mob_state(modes: [:can_attack])
+
+    assert think(state).target_ref == {:player, 2}
+    assert think(%{state | x: 99}).target_ref == nil
+  end
+
+  test "a moving chaser drops a player or homunculus whose session is gone" do
+    {pid, monitor} = spawn_monitor(fn -> :ok end)
+    assert_receive {:DOWN, ^monitor, :process, ^pid, _reason}
+
+    stub(UnitRegistry, :get_unit, fn
+      :player, 2 -> {:ok, {PlayerState, living_player_state(), pid}}
+      :homunculus, 501 -> {:ok, {HomunculusState, homunculus_state(2), pid}}
+    end)
+
+    walking = %{chase_mob_state() | movement_state: :moving, walk_path: [{101, 100}]}
+
+    for position <- [{:error, :not_found}, {:ok, {105, 100, "prontera"}}] do
+      stub(SpatialIndex, :get_unit_position, fn _type, _id -> position end)
+
+      assert think(walking).target_ref == nil
+      assert think(%{walking | target_ref: {:homunculus, 501}}).target_ref == nil
+    end
+  end
+
   describe "a chasing mob sheds an untargetable target" do
     test "a mob in chase drops a target that became untargetable" do
       stub(Interpreter, :targetable?, fn :player, 2 -> false end)
