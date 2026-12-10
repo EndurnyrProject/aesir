@@ -28,8 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
   A `single_pass` group's cell acts on the first pass that reaches it and is
   then passed (`state.passed_cells`) whether it struck, found nobody or lay
   under Land Protector; a passed cell does nothing on later passes while the
-  group lives on until it expires. Another group's command that changes it
-  keeps the cells it already passed this pass.
+  group lives on until it expires.
 
   An `on_unit_hit/4` returning `{:expire, group}` still strikes the rest of
   that cell's units; the group's later cells do nothing and the manager ends
@@ -39,8 +38,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
   commands}`) that change other groups (a Claymore Trap spending the traps in
   its blast) or remove the striking group's own cells (a Fire Wall cell whose
   budget ran out). They run at once, so a group they change acts on the rest
-  of the pass in its changed state, and a removed cell strikes nobody more. The
-  striking group keeps its in-pass state and takes only its remaining cells.
+  of the pass in its changed state, and a removed cell strikes nobody more. A
+  command builds on each group as the pass holds it, so a group it changes
+  keeps what it did earlier in the pass (cells already passed, state from its
+  strikes).
   A command wrapped as `{:after_cell, command}` waits until the cell has struck
   every unit it reaches this pass.
 
@@ -79,11 +80,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
   @typedoc "How a group left the pass."
   @type outcome :: :ok | :expire | {:failed, atom(), term()}
 
+  @typedoc "Returns a stored group as the pass holds it now."
+  @type in_pass :: (Group.t() -> Group.t())
+
   @typedoc """
-  Runs a manager command for the striking group now and returns the groups it
-  changed, as stored.
+  Runs a manager command for the striking group now, building on the groups as
+  the pass holds them, and returns the groups it changed, as stored.
   """
-  @type run_command :: (Ground.command(), Group.t() -> [Group.t()])
+  @type run_command :: (Ground.command(), Group.t(), in_pass() -> [Group.t()])
 
   @typedoc "Prepares a cell's current group before it acts, or removes it."
   @type prepare_cell :: (Cell.t(), Group.t(), integer() -> Group.t() | nil)
@@ -118,7 +122,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
         ticksets,
         now,
         invoke,
-        run_command \\ fn _command, _source -> [] end,
+        run_command \\ fn _command, _source, _in_pass -> [] end,
         prepare_cell \\ fn _cell, group, _now -> group end
       ) do
     ticksets = Map.reject(ticksets, fn {_key, next} -> next <= now end)
@@ -164,11 +168,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
   end
 
   defp passed_cells(%Group{state: state}), do: Map.get(state, :passed_cells, MapSet.new())
-
-  defp keep_passed(%Group{single_pass: true, state: state} = changed, %Group{} = in_pass),
-    do: %{changed | state: Map.put(state, :passed_cells, passed_cells(in_pass))}
-
-  defp keep_passed(%Group{} = changed, _in_pass), do: changed
 
   defp prepare_cell(cell, group, module, {by_id, ticksets}, env) do
     case env.prepare_cell.(cell, group, env.now) do
@@ -312,22 +311,27 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimer do
   end
 
   defp run_commands(commands, by_id, striking_id, env) do
-    {source, _module, _outcome} = Map.fetch!(by_id, striking_id)
+    Enum.reduce(commands, by_id, fn command, by_id ->
+      {source, _module, _outcome} = Map.fetch!(by_id, striking_id)
 
-    commands
-    |> Enum.flat_map(&env.run_command.(&1, source))
-    |> Enum.reduce(by_id, fn %Group{group_id: id} = changed, by_id ->
-      case Map.fetch(by_id, id) do
-        {:ok, {group, module, outcome}} when id == striking_id ->
-          Map.put(by_id, id, {%{group | cells: changed.cells}, module, outcome})
-
-        {:ok, {group, module, outcome}} ->
-          Map.put(by_id, id, {keep_passed(changed, group), module, outcome})
-
-        :error ->
-          by_id
-      end
+      command
+      |> env.run_command.(source, &in_pass(by_id, &1))
+      |> Enum.reduce(by_id, &take_changed/2)
     end)
+  end
+
+  defp in_pass(by_id, %Group{group_id: id} = stored) do
+    case Map.fetch(by_id, id) do
+      {:ok, {group, _module, _outcome}} -> group
+      :error -> stored
+    end
+  end
+
+  defp take_changed(%Group{group_id: id} = changed, by_id) do
+    case Map.fetch(by_id, id) do
+      {:ok, {_group, module, outcome}} -> Map.put(by_id, id, {changed, module, outcome})
+      :error -> by_id
+    end
   end
 
   defp reached(%Group{map_name: map_name, unit_range: range} = group, {x, y} = cell) do

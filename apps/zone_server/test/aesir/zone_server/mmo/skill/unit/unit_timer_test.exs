@@ -38,6 +38,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimerTest.Phase do
   end
 end
 
+defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimerTest.Tally do
+  @moduledoc false
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
+
+  def on_interval(%Group{} = group, _now), do: {:ok, group}
+  def unit_targets(%Group{}, _cell, refs), do: refs
+
+  def on_unit_hit(%Group{state: state} = group, _cell, _ref, _now),
+    do: {:ok, %{group | state: Map.update!(state, :strikes, &(&1 + 1))}}
+end
+
 defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimerTest.Burnout do
   @moduledoc false
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
@@ -155,6 +166,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimerTest do
   alias __MODULE__.Phase
   alias __MODULE__.Profiled
   alias __MODULE__.Strike
+  alias __MODULE__.Tally
   alias __MODULE__.Touch
 
   setup :setup_ets_tables
@@ -474,6 +486,53 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.UnitTimerTest do
     assert_received {:struck, 1, {50, 50}, {:mob, 1}, 1_000}
     assert_received {:struck_in_phase, 2, {:mob, 1}, :used}
     assert %Group{state: %{trap: %TrapState{phase: :used}}} = Storage.get(2)
+  end
+
+  test "a command spending a trap builds on what the trap did earlier in the pass",
+       %{manager: manager} do
+    {:ok, armed} = TrapState.new(%{claymore_spendable?: true})
+    trap = field(1, [{49, 50}], handler: Tally, state: %{trap: armed, strikes: 0})
+
+    spender =
+      field(2, [{50, 50}],
+        state: %{test_pid: self(), commands: [{:spend_traps, @map, {50, 50}, 2}]}
+      )
+
+    :ok = Manager.register(manager, trap)
+    :ok = Manager.register(manager, spender)
+    mob_at(1, 50, 50)
+
+    assert [%Cell{group_id: 1}, %Cell{group_id: 2}] =
+             UnitTimer.order(Storage.get_cells_by_group(1) ++ Storage.get_cells_by_group(2))
+
+    :ok = Manager.tick(manager, 1_000)
+
+    assert_received {:struck, 2, {50, 50}, {:mob, 1}, 1_000}
+    assert %Group{state: %{trap: %TrapState{phase: :used}, strikes: 1}} = Storage.get(1)
+  end
+
+  test "a command removing another group's cell keeps that group's strikes earlier in the pass",
+       %{manager: manager} do
+    :ok =
+      Manager.register(
+        manager,
+        field(1, [{50, 50}, {60, 50}], handler: Tally, state: %{strikes: 0})
+      )
+
+    remover =
+      field(2, [{70, 50}], state: %{test_pid: self(), commands: [{:remove_cells, 1, [{60, 50}]}]})
+
+    :ok = Manager.register(manager, remover)
+    mob_at(1, 50, 50)
+    mob_at(2, 70, 50)
+
+    assert [%Cell{group_id: 1, x: 50}, %Cell{group_id: 1}, %Cell{group_id: 2}] =
+             UnitTimer.order(Storage.get_cells_by_group(1) ++ Storage.get_cells_by_group(2))
+
+    :ok = Manager.tick(manager, 1_000)
+
+    assert_received {:struck, 2, {70, 50}, {:mob, 2}, 1_000}
+    assert %Group{cells: [{50, 50}], state: %{strikes: 1}} = Storage.get(1)
   end
 
   test "a unit_generation bump stops the cell's remaining strikes and the new unit starts fresh",

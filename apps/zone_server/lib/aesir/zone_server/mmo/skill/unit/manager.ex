@@ -658,7 +658,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
             state.ticksets,
             now,
             &Handler.invoke/3,
-            &run_manager_command(&1, &2, now),
+            &run_manager_command(&1, &2, &3, now),
             &prepare_unit_cell/3
           )
 
@@ -1043,19 +1043,21 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
     end
   end
 
-  # Returns the groups the command changed, as stored; a group whose last cell
-  # it removed comes back without cells.
-  defp run_manager_command({:spend_traps, map_name, {x, y}, radius}, source, now),
-    do: Traps.spend_in_area(source, map_name, x, y, radius, now)
+  # Builds on each group as the pass holds it and returns the groups the
+  # command changed; a group whose last cell it removed comes back without
+  # cells.
+  defp run_manager_command({:spend_traps, map_name, {x, y}, radius}, source, in_pass, now),
+    do: Traps.spend_in_area(source, map_name, x, y, radius, now, in_pass)
 
-  defp run_manager_command({:remove_cells, group_id, cells}, _source, _now) do
+  defp run_manager_command({:remove_cells, group_id, cells}, _source, in_pass, _now) do
     case Storage.get(group_id) do
       nil ->
         []
 
       %Group{} = live ->
         :ok = GroupLifecycle.remove_cells(live, MapSet.new(cells))
-        [Storage.get(group_id) || %{live | cells: []}]
+        remaining = (Storage.get(group_id) || %{live | cells: []}).cells
+        [%{in_pass.(live) | cells: remaining}]
     end
   end
 

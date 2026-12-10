@@ -60,17 +60,25 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Traps do
   Spends every Claymore-spendable armed trap in the square area around a
   point that the `source` group may act on. If a trap's placer is no longer
   registered, the trap is its own master and neither bans nor immunity apply.
-  Returns the groups it changed, as stored.
+  Each trap is judged and spent as `in_pass` returns it (a unit pass holds
+  changes it has not stored yet). Returns the groups it changed, as stored.
   """
-  @spec spend_in_area(Group.t(), String.t(), integer(), integer(), non_neg_integer(), integer()) ::
-          [Group.t()]
-  def spend_in_area(%Group{} = source, map_name, x, y, radius, now) do
+  @spec spend_in_area(
+          Group.t(),
+          String.t(),
+          integer(),
+          integer(),
+          non_neg_integer(),
+          integer(),
+          (Group.t() -> Group.t())
+        ) :: [Group.t()]
+  def spend_in_area(%Group{} = source, map_name, x, y, radius, now, in_pass) do
     map_name
     |> groups_in_area(x, y, radius)
-    |> Enum.flat_map(&spend(&1, source, now))
+    |> Enum.flat_map(&spend(&1, in_pass.(&1), source, now))
   end
 
-  defp spend(%Group{caster_type: type, caster_id: id} = group, source, now) do
+  defp spend(stored, %Group{caster_type: type, caster_id: id} = group, source, now) do
     with {:ok, %TrapState{phase: :armed, claymore_spendable?: true}} <-
            TrapTransition.from_group(group),
          true <-
@@ -78,7 +86,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Traps do
              Targeting.unit_permitted?(source, {type, id}) do
       used = TrapTransition.transition(group, :used, sprung_expiry(group, now))
 
-      case TrapTransition.persist(group, used) do
+      case TrapTransition.persist(stored, used) do
         :ok ->
           [used]
 
