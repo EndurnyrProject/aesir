@@ -9,12 +9,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction do
   then loses all of its HP without a hit, so it dies with no killer and a
   monster still drops its items and grants its experience.
 
-  Who is struck depends on the caster. A monster's blast reaches every unit,
-  other monsters included, except a Marine Sphere's off versus ground. A
-  Marine Sphere (off versus ground) and a player (off versus ground) strike the
-  player's enemies plus the player's own Homunculus and summons; another
-  player's summons are no enemies there. On a versus map both strike every unit.
-  A summon's damage counts for its owner.
+  Off versus ground, a player strikes their enemies, Homunculus and summons.
+  A Marine Sphere strikes its enemies and includes its owner's Homunculus and
+  summons while its owner is present. It spares another player's Flora while
+  that Flora's owner is present. Other monsters, and any caster on versus
+  ground, strike every unit. A summon's damage counts for its owner.
 
   Whatever the rule, the caster's master never strikes a target its group bans
   it from fighting, nor a target whose master is attack-immune (unless that
@@ -42,7 +41,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction do
     damage_splash: true
 
   alias Aesir.ZoneServer.Map.MapFlags
-  alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Skill.Active
@@ -101,40 +99,30 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction do
 
   defp master(%MobState{instance_id: id}), do: {:mob, id}
 
-  # Everyone on versus ground; elsewhere a player or a Marine Sphere strikes the
-  # player's enemies and own summons, and any other monster strikes everyone.
-  defp target_rule(%PlayerState{character_id: owner_id, map_name: map_name}) do
-    if MapFlags.versus?(map_name),
-      do: &everyone/2,
-      else: fn attacker, target -> enemy_or_own_summon?(attacker, target, owner_id) end
-  end
+  defp target_rule(%PlayerState{character_id: owner_id, map_name: map_name}),
+    do: versus_rule(map_name, owner_id)
 
-  defp target_rule(%MobState{summon_kind: :sphere, owner_player_id: owner_id} = caster)
-       when is_integer(owner_id) do
-    if MapFlags.versus?(caster.map_name) do
-      &everyone/2
-    else
-      owner = owner_combatant(owner_id)
-      fn _attacker, target -> enemy_or_own_summon?(owner, target, owner_id) end
-    end
-  end
+  defp target_rule(%MobState{
+         summon_kind: :sphere,
+         owner_player_id: owner_id,
+         map_name: map_name
+       }),
+       do: versus_rule(map_name, owner_id)
 
   defp target_rule(%MobState{}), do: &everyone/2
 
   defp everyone(_attacker, target), do: not hiding?(target)
 
-  defp enemy_or_own_summon?(relation, target, owner_id) do
-    not hiding?(target) and
-      (target.unit_type == :skill_unit or own_summon?(target, owner_id) or
-         (Targeting.validate_enemy(relation, target) == :ok and
-            not foreign_summon?(target, owner_id)))
+  defp versus_rule(map_name, owner_id) do
+    if MapFlags.versus?(map_name),
+      do: &everyone/2,
+      else: fn attacker, target -> enemy_or_own_summon?(attacker, target, owner_id) end
   end
 
-  defp owner_combatant(owner_id) do
-    case Combat.resolve_combatant(:player, owner_id) do
-      {:ok, combatant} -> combatant
-      {:error, _reason} -> %{unit_type: :player, unit_id: owner_id}
-    end
+  defp enemy_or_own_summon?(attacker, target, owner_id) do
+    not hiding?(target) and
+      (target.unit_type == :skill_unit or own_summon?(attacker, target, owner_id) or
+         Targeting.enemy?(attacker, target))
   end
 
   defp hiding?(%{unit_type: :skill_unit}), do: false
@@ -142,30 +130,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction do
   defp hiding?(%{unit_type: unit_type, unit_id: unit_id}),
     do: StatusStorage.has_status?(unit_type, unit_id, :sc_hiding)
 
-  defp own_summon?(%{unit_type: :homunculus, social_root: {:player, owner_id}}, owner_id),
-    do: true
-
-  defp own_summon?(%{unit_type: :mob, unit_id: mob_id}, owner_id),
-    do: mob_owner(mob_id) == owner_id
-
-  defp own_summon?(_target, _owner_id), do: false
-
-  defp foreign_summon?(%{unit_type: :mob, unit_id: mob_id}, owner_id) do
-    case mob_owner(mob_id) do
-      nil -> false
-      ^owner_id -> false
-      _other -> true
-    end
+  defp own_summon?(attacker, %{unit_type: type, social_root: {:player, owner_id}}, owner_id)
+       when type in [:mob, :homunculus] do
+    match?(%{unit_type: :player, unit_id: ^owner_id}, attacker) or
+      UnitRegistry.unit_exists?(:player, owner_id)
   end
 
-  defp foreign_summon?(_target, _owner_id), do: false
-
-  defp mob_owner(mob_id) do
-    case UnitRegistry.get_unit(:mob, mob_id) do
-      {:ok, {_module, %MobState{owner_player_id: owner_id}, _pid}} -> owner_id
-      _missing -> nil
-    end
-  end
+  defp own_summon?(_attacker, _target, _owner_id), do: false
 
   # The caster is gone by the time its victims log the damage, so a monster
   # names itself (or, as a summon, its owner) explicitly. A trap only ever

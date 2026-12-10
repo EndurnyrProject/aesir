@@ -123,6 +123,57 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestructionTest do
       assert opts[:damage_source].(:player) == {:player, 20}
     end
 
+    test "off versus ground Marine Sphere's blast accounts for each Flora's owner and strikes ordinary monsters" do
+      :ok = Aesir.TestEtsSetup.setup_ets_tables(%{})
+      owner = build(:player_state, character_id: 20, map_name: "test_map")
+      other = build(:player_state, character_id: 21, map_name: "test_map")
+
+      sphere =
+        build(:mob_state,
+          instance_id: 10,
+          map_name: "test_map",
+          x: 50,
+          y: 60,
+          hp: 200,
+          owner_player_id: owner.character_id,
+          summon_kind: :sphere
+        )
+
+      flora =
+        build(:mob_state,
+          instance_id: 31,
+          map_name: "test_map",
+          owner_player_id: other.character_id,
+          summon_kind: :flora
+        )
+
+      own_flora = %{flora | instance_id: 32, owner_player_id: owner.character_id}
+      monster = build(:mob_state, instance_id: 30, map_name: "test_map")
+
+      :ok = UnitRegistry.register_unit(:player, owner.character_id, PlayerState, owner, self())
+      :ok = UnitRegistry.register_unit(:player, other.character_id, PlayerState, other, self())
+      :ok = UnitRegistry.register_unit(:mob, flora.instance_id, MobState, flora, self())
+      :ok = UnitRegistry.register_unit(:mob, own_flora.instance_id, MobState, own_flora, self())
+      :ok = UnitRegistry.register_unit(:mob, monster.instance_id, MobState, monster, self())
+
+      assert {:ok, ^sphere} = NpcSelfdestruction.cast(sphere, :self, 1, definition())
+      assert_received {:splash, opts}
+      authorize = opts[:authorize]
+      attacker = MobState.to_combatant(sphere)
+      flora = MobState.to_combatant(flora)
+      own_flora = MobState.to_combatant(own_flora)
+
+      refute authorize.(attacker, flora)
+      assert authorize.(attacker, own_flora)
+
+      :ok = UnitRegistry.unregister_unit(:player, other.character_id)
+      assert authorize.(attacker, flora)
+
+      :ok = UnitRegistry.unregister_unit(:player, owner.character_id)
+      refute authorize.(attacker, own_flora)
+      assert authorize.(attacker, MobState.to_combatant(monster))
+    end
+
     test "a Marine Sphere on versus ground strikes everyone", %{caster_pid: caster_pid} do
       caster = mob_caster(instance_id: 10, hp: 200, owner_player_id: 20, summon_kind: :sphere)
       stub(MapFlags, :versus?, fn "test_map" -> true end)
