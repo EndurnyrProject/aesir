@@ -1037,7 +1037,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       skill_level: nil,
       from_caster?: true,
       basic_attack?: true,
-      weapon_attack?: true,
+      norm_attacked?: delivery == :launch and swing_norm_attack?(target_state, attacker),
       div: swing.display_divisions,
       coma?: coma?,
       proc: EquipProcDispatch.spec(attacker, target, target_state, attack_flag),
@@ -1907,8 +1907,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
   # A delayed swing decides as it starts whether the struck monster takes it as
   # a norm hit; a swing that lands at once never is one.
-  defp swing_norm_attack?(%MobState{} = target, %Combatant{unit_id: id, position: position}),
-    do: AttackedEvent.norm_attack?(target, {:mob, id}, position)
+  defp swing_norm_attack?(%MobState{} = target, %Combatant{} = attacker),
+    do:
+      AttackedEvent.norm_attack?(
+        target,
+        {attacker.unit_type, attacker.unit_id},
+        attacker.position
+      )
 
   defp swing_norm_attack?(_target, _attacker), do: false
 
@@ -1962,6 +1967,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          target,
          {target_type, target_pid, target_state}
        ) do
+    delay = DelayedHit.delay(attacker, [])
+
     hit_info = %{
       dmg_type: :physical,
       is_short: not long_range_attack?(attacker),
@@ -1970,7 +1977,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       skill_level: nil,
       from_caster?: true,
       basic_attack?: true,
-      weapon_attack?: true,
+      norm_attacked?: delay > 0 and swing_norm_attack?(target_state, attacker),
       div: 1,
       proc: EquipProcDispatch.spec(attacker, target, target_state, normal_attack_flag(attacker))
     }
@@ -1995,7 +2002,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     destination = {target_type, target.unit_id, target_pid}
 
     delivery =
-      case DelayedHit.delay(attacker, []) do
+      case delay do
         0 ->
           land_homunculus_attack(attacker, target_state, destination, damage, hit_info)
 

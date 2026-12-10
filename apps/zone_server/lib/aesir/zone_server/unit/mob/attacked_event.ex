@@ -7,18 +7,16 @@ defmodule Aesir.ZoneServer.Unit.Mob.AttackedEvent do
   path; status ticks, passive HP loss and status-started damage carry none)
   schedules `{:ai, {:attacked, attacker_ref, norm?}}` in the mob's own session
   after the hit's walk delay. A coma hit is classified and delayed by the
-  hit's own damage (`:hit_damage`), not the HP the coma took. A unit's own
-  normal attack (`weapon_attack?: true`; never a splash or skill hit) on a mob
-  in its attack state whose target is not the attacker, from within its attack
-  range + 1, is a "norm" event. A hit that decided this as its swing started
-  carries the decision (`norm_attacked?`) instead.
+  hit's own damage (`:hit_damage`), not the HP the coma took. The event is a
+  "norm" one only when the hit carries that decision (`norm_attacked?: true`),
+  which a normal attack makes as its swing starts (`norm_attack?/3`); any other
+  hit's event is not.
   """
 
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Ref
-  alias Aesir.ZoneServer.Unit.SpatialIndex
 
   @multihit_delay 200
 
@@ -39,7 +37,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AttackedEvent do
 
     if landed?(metadata, damage) do
       delay = walk_delay(damage, divisions, state.mob_data.damage_motion)
-      norm? = norm_attacked?(state, attacker_ref, metadata)
+      norm? = Map.get(metadata, :norm_attacked?, false)
       Process.send_after(self(), {:ai, {:attacked, attacker_ref, norm?}}, delay)
     end
 
@@ -76,18 +74,4 @@ defmodule Aesir.ZoneServer.Unit.Mob.AttackedEvent do
   defp landed?(%{passive?: true}, _damage), do: false
   defp landed?(%{status_tick?: true}, _damage), do: false
   defp landed?(metadata, damage), do: DamageShared.hit_class(metadata, damage, true) == :hit
-
-  defp norm_attacked?(_state, _attacker_ref, %{norm_attacked?: norm?}), do: norm?
-
-  defp norm_attacked?(%MobState{} = state, {type, id} = attacker_ref, %{weapon_attack?: true}) do
-    case SpatialIndex.get_unit_position(type, id) do
-      {:ok, {x, y, map_name}} when map_name == state.map_name ->
-        norm_attack?(state, attacker_ref, {x, y})
-
-      _other ->
-        false
-    end
-  end
-
-  defp norm_attacked?(_state, _attacker_ref, _metadata), do: false
 end

@@ -7,14 +7,29 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobAttackedEventTest do
   use ExUnit.Case, async: true
   use Mimic
 
+  import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.Factory
+
+  alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.AutoAttack
+  alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
+  alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
+  alias Aesir.ZoneServer.Mmo.Combat.DelayedHit.Landing
+  alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn.SpawnArea
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.AttackedEvent
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
+  alias Aesir.ZoneServer.Unit.Stats.CombatStats
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
@@ -27,6 +42,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobAttackedEventTest do
 
   @attacker {:player, 42}
   @hit %{dmg_type: :physical, is_short: true, skill_id: nil, div: 1}
+  @homunculus_gid 4_100_013
 
   describe "walk_delay/3" do
     test "is the damage motion plus 200 ms per extra division, more than 10 counting as 2" do
@@ -105,6 +121,15 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobAttackedEventTest do
     assert_receive {:ai, {:attacked, @attacker, false}}, 400
   end
 
+  test "an equipment coma hit keeps the target switch its swing decided" do
+    coma = Map.merge(@hit, %{coma?: true, hit_damage: 50, norm_attacked?: true})
+
+    {:noreply, _state} =
+      MobSession.handle_cast({:combat, {:apply_coma, @attacker, coma}}, mob_state())
+
+    assert_receive {:ai, {:attacked, @attacker, true}}, 400
+  end
+
   test "a coma on a missed or blocked hit leaves 1 HP but schedules nothing" do
     for metadata <- [
           Map.merge(@hit, %{coma?: true, hit_damage: 0}),
@@ -137,6 +162,180 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobAttackedEventTest do
       MobSession.handle_cast({:combat, {:apply_coma, @attacker, %{}}}, mob_state())
 
     refute_receive {:ai, {:attacked, _, _}}, 400
+  end
+
+  describe "a normal attack on a monster attacking someone else" do
+    setup :setup_ets_tables
+
+    setup do
+      stub(
+        SpatialIndex,
+        :get_unit_position,
+        &call_original(SpatialIndex, :get_unit_position, [&1, &2])
+      )
+
+      stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :hit end)
+
+      stub(DamageCalculator, :calculate_damage, fn _, _ ->
+        {:ok, %{damage: 20, is_critical: false}}
+      end)
+
+      stub(DamageCalculator, :calculate_damage, fn _, _, _ ->
+        {:ok, %{damage: 20, is_critical: false}}
+      end)
+
+      target = %{MobState.set_state(mob_state(), :berserk) | target_ref: {:player, 7}}
+      :ok = UnitRegistry.register_unit(:mob, target.instance_id, MobState, target, self())
+      :ok = SpatialIndex.add_unit(:mob, target.instance_id, target.x, target.y, target.map_name)
+      %{target: target}
+    end
+
+    test "from a player keeps, when delayed, the target switch it decided as it started",
+         %{target: target} do
+      stub(Config, :delay_battle_damage?, fn -> true end)
+      player = swinging_player()
+
+      assert {%Landing{at: at} = landing, launched} =
+               Combat.execute_attack(
+                 player.stats,
+                 player,
+                 {:mob, target.instance_id},
+                 {:launch, &Function.identity/1}
+               )
+
+      moved = move_three_cells(target)
+      :ok = DelayedHit.track(landing)
+
+      {:noreply, _session} =
+        CombatActionHandler.land_hits(build(:session_state, game_state: launched), at)
+
+      assert_received {:"$gen_cast", {:combat, {:apply_damage, _, @attacker, _}} = hit}
+      {:noreply, _struck} = MobSession.handle_cast(hit, moved)
+      assert_receive {:ai, {:attacked, @attacker, true}}, 500
+    end
+
+    test "from a player that lands at once never switches the target", %{target: target} do
+      stub(Config, :delay_battle_damage?, fn -> false end)
+      player = swinging_player()
+
+      Combat.execute_attack(
+        player.stats,
+        player,
+        {:mob, target.instance_id},
+        {:launch, &Function.identity/1}
+      )
+
+      assert_received {:"$gen_cast", {:combat, {:apply_damage, _, @attacker, _}} = hit}
+      {:noreply, _struck} = MobSession.handle_cast(hit, target)
+      assert_receive {:ai, {:attacked, @attacker, false}}, 500
+    end
+
+    test "from a homunculus keeps, when delayed, the target switch it decided as it started",
+         %{target: target} do
+      stub(Config, :delay_battle_damage?, fn -> true end)
+      session = homunculus_session()
+      homunculus = {:homunculus, @homunculus_gid}
+
+      assert :ok =
+               AutoAttack.execute_homunculus_attack(
+                 session.homunculus,
+                 {:mob, target.instance_id}
+               )
+
+      assert_receive {:combat, {:land_hits, at}}, 1_000
+      moved = move_three_cells(target)
+      {:noreply, _session} = CombatActionHandler.land_hits(session, at)
+
+      assert_received {:"$gen_cast", {:combat, {:apply_damage, _, ^homunculus, _}} = hit}
+      {:noreply, _struck} = MobSession.handle_cast(hit, moved)
+      assert_receive {:ai, {:attacked, ^homunculus, true}}, 500
+    end
+
+    test "from a homunculus that lands at once never switches the target", %{target: target} do
+      stub(Config, :delay_battle_damage?, fn -> false end)
+      session = homunculus_session()
+      homunculus = {:homunculus, @homunculus_gid}
+
+      assert :ok =
+               AutoAttack.execute_homunculus_attack(
+                 session.homunculus,
+                 {:mob, target.instance_id}
+               )
+
+      assert_received {:"$gen_cast", {:combat, {:apply_damage, _, ^homunculus, _}} = hit}
+      {:noreply, _struck} = MobSession.handle_cast(hit, target)
+      assert_receive {:ai, {:attacked, ^homunculus, false}}, 500
+    end
+  end
+
+  defp swinging_player do
+    {:player, id} = @attacker
+
+    player =
+      build(:player_state,
+        character_id: id,
+        map_name: "prontera",
+        x: 99,
+        y: 100,
+        stats: %{
+          combat_stats: %CombatStats{atk: 50, hit: 200},
+          derived_stats: %{aspd: 170},
+          progression: %{base_level: 20, job_level: 20}
+        }
+      )
+
+    :ok = UnitRegistry.register_unit(:player, id, PlayerState, player, self())
+    :ok = SpatialIndex.add_unit(:player, id, 99, 100, "prontera")
+    player
+  end
+
+  defp homunculus_session do
+    owner =
+      build(:player_state,
+        x: 98,
+        y: 100,
+        map_name: "prontera",
+        stats: %{combat_stats: %CombatStats{}, derived_stats: %{aspd: 170}}
+      )
+
+    :ok = UnitRegistry.register_unit(:player, owner.character_id, PlayerState, owner, self())
+
+    homunculus = %{
+      build(:homunculus_state)
+      | world_gid: @homunculus_gid,
+        owner_character_id: owner.character_id,
+        owner_session_pid: self(),
+        lifecycle: :active,
+        hp: 1_000,
+        max_hp: 1_000,
+        map_name: "prontera",
+        x: 99,
+        y: 100,
+        attack_delay_ms: 100
+    }
+
+    :ok =
+      UnitRegistry.register_unit(
+        :homunculus,
+        @homunculus_gid,
+        HomunculusState,
+        homunculus,
+        self()
+      )
+
+    :ok = SpatialIndex.add_unit(:homunculus, @homunculus_gid, 99, 100, "prontera")
+    build(:session_state, game_state: owner, homunculus: homunculus)
+  end
+
+  # Out of the attacker's reach for a target switch, still within the hit's reach.
+  defp move_three_cells(%MobState{} = target) do
+    moved = %{target | x: target.x + 3}
+    :ok = UnitRegistry.update_unit_state(:mob, moved.instance_id, moved)
+
+    :ok =
+      SpatialIndex.update_unit_position(:mob, moved.instance_id, moved.x, moved.y, moved.map_name)
+
+    moved
   end
 
   defp hit(damage, metadata, state \\ mob_state()) do

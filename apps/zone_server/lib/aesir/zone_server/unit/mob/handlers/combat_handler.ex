@@ -197,7 +197,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
         :damage_broken,
         :walk_delay?,
         :div,
-        :weapon_attack?,
+        :norm_attacked?,
         :hit_damage,
         :passive?,
         :blocked?,
