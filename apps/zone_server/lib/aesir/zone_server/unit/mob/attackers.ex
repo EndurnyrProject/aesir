@@ -1,8 +1,8 @@
 defmodule Aesir.ZoneServer.Unit.Mob.Attackers do
   @moduledoc """
-  Rolls one of the units currently attacking or casting at a player.
+  Rolls one of the units currently attacking or casting at another unit.
 
-  The candidates are the first 30 characters within 14 cells of the player,
+  The candidates are the first 30 characters within 14 cells of that unit,
   taken in map block order. The roll is uniform and reads published registry
   snapshots without calling another session.
   """
@@ -24,15 +24,28 @@ defmodule Aesir.ZoneServer.Unit.Mob.Attackers do
           required(:y) => integer(),
           optional(atom()) => term()
         }) :: {:ok, Ref.t()} | :none
-  def random(%{character_id: owner_id, map_name: map_name, x: x, y: y} = owner)
+  def random(%{character_id: owner_id} = owner), do: random(owner, {:player, owner_id})
+
+  @doc "Rolls an attacker of the given unit, centered on its published map position."
+  @spec random(
+          %{
+            required(:map_name) => String.t(),
+            required(:x) => integer(),
+            required(:y) => integer(),
+            optional(atom()) => term()
+          },
+          Ref.t()
+        ) ::
+          {:ok, Ref.t()} | :none
+  def random(%{map_name: map_name, x: x, y: y} = unit, ref)
       when is_binary(map_name) and is_integer(x) and is_integer(y) do
-    case scan(owner, {:player, owner_id}) do
+    case scan(unit, ref) do
       [] -> :none
       attackers -> {:ok, Enum.at(attackers, :rand.uniform(length(attackers)) - 1)}
     end
   end
 
-  def random(%{character_id: _owner_id}), do: :none
+  def random(_unit_without_position, _ref), do: :none
 
   defp scan(owner, owner_ref) do
     owner.map_name

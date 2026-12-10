@@ -279,6 +279,7 @@
 330	DC_SERVICEFORYOU	Self	none	none	none	Self	none	none	none
 331	NPC_RANDOMMOVE	Self	none	none	none	Self	none	none	none
 332	NPC_SPEEDUP	Self	none	none	none	Self	none	none	none
+333	NPC_REVENGE	Self	none	none	none	Self	none	none	none
 340	NPC_DARKSTRIKE	Attack	none	none	none	Attack	none	none	none
 347	NPC_UNDEADATTACK	Attack	none	none	none	Attack	none	none	none
 350	NPC_AGIUP	Self	none	none	none	Self	none	none	none

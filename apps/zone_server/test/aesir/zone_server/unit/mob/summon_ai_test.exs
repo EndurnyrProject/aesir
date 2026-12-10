@@ -48,6 +48,13 @@ defmodule Aesir.ZoneServer.Unit.Mob.SummonAITest do
     assert think(monster_state(9_003, 100, 100)).target_ref == nil
   end
 
+  test "an ordinary monster hit by a Flora does not take it as its target" do
+    flora = register_mob(flora(player(150, 150), instance_id: 9_012, x: 101))
+    hit = %{monster_state(9_013, 100, 100) | attacked_ref: {:mob, flora.instance_id}}
+
+    assert think(hit).target_ref == nil
+  end
+
   test "off versus ground a Flora does not retaliate against a player who hit it" do
     owner = player(150, 150)
     stranger = player(101, 100)

@@ -92,10 +92,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
       not (is_nil(current) or can_change_target?(state, attacker)) ->
         {state, false}
 
+      attacker == {:mob, state.instance_id} ->
+        {state, false}
+
       not can_fight_back?(state, attacker) ->
-        if attacker == {:mob, state.instance_id},
-          do: {state, false},
-          else: count_rude_attack(state)
+        count_rude_attack(state)
 
       not attack_visible?(state, attacker) ->
         {state, false}
@@ -269,9 +270,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     end
   end
 
-  # A player's summon keeps a monster whose session still runs, alive on its map.
-  defp kept_enemy?(%MobState{owner_player_id: owner} = state, {:mob, id})
-       when is_integer(owner) do
+  # A monster target is kept while its session still runs, alive on the mob's map.
+  defp kept_enemy?(%MobState{} = state, {:mob, id}) do
     with {:ok, {_module, target, pid}} when is_pid(pid) <- UnitRegistry.get_unit(:mob, id),
          true <- Process.alive?(pid) and Unit.living?(target),
          {:ok, {_x, _y, map_name}} <- SpatialIndex.get_unit_position(:mob, id) do
@@ -289,12 +289,12 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     do: kept_enemy?(state, target_ref) and related_enemy?(state, target_ref)
 
   # The relation decides a summon's every enemy and any monster's Homunculus
-  # enemy; group bans and the owner's attack immunity spare them.
+  # or monster enemy; group bans and the owner's attack immunity spare them.
   defp related_enemy?(%MobState{owner_player_id: owner} = state, target_ref)
        when is_integer(owner),
        do: relation_enemy?(state, target_ref)
 
-  defp related_enemy?(state, {:homunculus, _id} = target_ref),
+  defp related_enemy?(state, {type, _id} = target_ref) when type in [:homunculus, :mob],
     do: relation_enemy?(state, target_ref)
 
   defp related_enemy?(_state, _target_ref), do: true
@@ -1023,6 +1023,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     state = if provoke?, do: %{state | provoke_flag: target_ref}, else: state
 
     if (is_nil(state.target_ref) or can_change_target?(state, target_ref)) and
+         MobState.mode?(state, :can_attack) and
+         Interpreter.can_attack?(:mob, state.instance_id) and
          can_keep?(state, target_ref),
        do: state |> MobState.set_target(target_ref) |> settle_provoke(target_ref),
        else: state
