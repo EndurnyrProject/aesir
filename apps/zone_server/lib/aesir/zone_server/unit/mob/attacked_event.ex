@@ -7,15 +7,17 @@ defmodule Aesir.ZoneServer.Unit.Mob.AttackedEvent do
   path; status ticks, passive HP loss and status-started damage carry none)
   schedules `{:ai, {:attacked, attacker_ref, norm?}}` in the mob's own session
   after the hit's walk delay. A coma hit is classified and delayed by the
-  hit's own damage (`:hit_damage`), not the HP the coma took. A unit's own normal attack (`weapon_attack?:
-  true`; never a splash or skill hit) on a mob
+  hit's own damage (`:hit_damage`), not the HP the coma took. A unit's own
+  normal attack (`weapon_attack?: true`; never a splash or skill hit) on a mob
   in its attack state whose target is not the attacker, from within its attack
-  range + 1, is a "norm" event.
+  range + 1, is a "norm" event. A hit that decided this as its swing started
+  carries the decision (`norm_attacked?`) instead.
   """
 
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
   @multihit_delay 200
@@ -60,24 +62,32 @@ defmodule Aesir.ZoneServer.Unit.Mob.AttackedEvent do
     max(damage_motion + @multihit_delay * (divisions - 1), 1)
   end
 
+  @doc """
+  Whether a normal attack from `attacker_ref` standing at `position` is a
+  "norm" hit on `state`: the mob is in its attack state, its target is not the
+  attacker, and the attacker stands within its attack range + 1.
+  """
+  @spec norm_attack?(MobState.t(), Ref.t(), {integer(), integer()}) :: boolean()
+  def norm_attack?(%MobState{} = state, attacker_ref, {x, y}) do
+    MobState.skill_state(state) == :berserk and state.target_ref != attacker_ref and
+      Geometry.chebyshev_distance(x, y, state.x, state.y) <= MobState.get_attack_range(state) + 1
+  end
+
   defp landed?(%{passive?: true}, _damage), do: false
   defp landed?(%{status_tick?: true}, _damage), do: false
   defp landed?(metadata, damage), do: DamageShared.hit_class(metadata, damage, true) == :hit
 
-  defp norm_attacked?(%MobState{} = state, attacker_ref, %{weapon_attack?: true}) do
-    MobState.skill_state(state) == :berserk and state.target_ref != attacker_ref and
-      within?(state, attacker_ref, MobState.get_attack_range(state) + 1)
-  end
+  defp norm_attacked?(_state, _attacker_ref, %{norm_attacked?: norm?}), do: norm?
 
-  defp norm_attacked?(_state, _attacker_ref, _metadata), do: false
-
-  defp within?(state, {type, id}, range) do
+  defp norm_attacked?(%MobState{} = state, {type, id} = attacker_ref, %{weapon_attack?: true}) do
     case SpatialIndex.get_unit_position(type, id) do
       {:ok, {x, y, map_name}} when map_name == state.map_name ->
-        Geometry.chebyshev_distance(x, y, state.x, state.y) <= range
+        norm_attack?(state, attacker_ref, {x, y})
 
       _other ->
         false
     end
   end
+
+  defp norm_attacked?(_state, _attacker_ref, _metadata), do: false
 end

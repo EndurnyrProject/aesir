@@ -26,7 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AttackValidator do
   end
 
   @doc """
-  Validates a mob's attack on its target.
+  Validates a mob's attack on its target. A target on another map is refused.
 
   Ranged mob attacks (attack_range > 1) respect terrain the same way player
   ranged autos do: a wall between attacker and target blocks the shot. The range check
@@ -35,7 +35,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AttackValidator do
   """
   @spec validate_mob_attack(Combatant.t(), Combatant.t()) :: :ok | {:error, atom()}
   def validate_mob_attack(attacker, target) do
-    with :ok <- validate_attack_range(attacker, target) do
+    with :ok <- validate_same_map(attacker, target),
+         :ok <- validate_attack_range(attacker, target) do
       validate_projectile_path(attacker, target, projectile?: true)
     end
   end

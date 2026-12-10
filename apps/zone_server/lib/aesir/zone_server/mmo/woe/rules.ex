@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
 
   @emperium_mob_id 1288
   @guild_approval_skill_id 10_000
+  @clone_ids 3_999..20_020
 
   @doc """
   Returns whether a map is War of Emperium ground or a battleground: any GvG
@@ -52,7 +53,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
   @doc """
   Validates a siege hit. On active siege ground, a standalone Emperium needs
   guild membership but not Guild Approval; elsewhere it is an enemy of every
-  attacker. A castle Emperium is hit only by an eligible guild with Approval,
+  attacker. A castle Emperium is hit only by an eligible guild with Approval
+  (a monster other than a player clone needs no Approval),
   and only on active siege ground: outside the siege no castle Emperium is a
   target, not even an unowned castle's (a project ruling: unowned castles are
   not conquerable between sieges).
@@ -68,7 +70,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
       )
       when is_map(attacker) and is_map(hit_info) do
     with {:ok, castle_state, guild_id} <- emperium_relation(attacker, target),
-         :ok <- ensure_castle_approval(castle_state, guild_id),
+         :ok <- ensure_castle_approval(castle_state, attacker, guild_id),
          :ok <- ensure_not_castle_owner(castle_state, guild_id) do
       ensure_attack_allowed(hit_info)
     end
@@ -195,9 +197,13 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
     with :ok <- ensure_guild(guild_id), do: {:ok, guild_id}
   end
 
-  defp ensure_castle_approval(nil, _guild_id), do: :ok
+  defp ensure_castle_approval(nil, _attacker, _guild_id), do: :ok
 
-  defp ensure_castle_approval(_castle_state, guild_id) do
+  defp ensure_castle_approval(_castle_state, %{unit_type: :mob, monster_id: id}, _guild_id)
+       when id not in @clone_ids,
+       do: :ok
+
+  defp ensure_castle_approval(_castle_state, _attacker, guild_id) do
     with {:ok, guild} <- fetch_guild(guild_id) do
       if GuildState.skill_level(guild, @guild_approval_skill_id) > 0,
         do: :ok,

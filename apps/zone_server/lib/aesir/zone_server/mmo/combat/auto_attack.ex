@@ -50,6 +50,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.WeaponTypes
   alias Aesir.ZoneServer.Mmo.Woe.Rules
+  alias Aesir.ZoneServer.Unit.Mob.AttackedEvent
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -479,9 +480,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     target = typed_mob_target(target)
 
     with {:ok, target_pid, target_state, target_type} <- TargetResolver.resolve(target),
-         true <- target_type in [:player, :homunculus],
+         true <- target_type in [:player, :homunculus, :mob],
          :ok <- ensure_mob_targetable(target_state, target_type),
          target_combatant <- target_state.__struct__.to_combatant(target_state),
+         true <- Targeting.enemy?(attacker_combatant, target_combatant),
+         :ok <- Rules.validate_target(attacker_combatant, target_combatant, %{skill_id: nil}),
          :ok <- AttackValidator.validate_mob_attack(attacker_combatant, target_combatant) do
       resolve_mob_attack_or_intercept(
         attacker_combatant,
@@ -1831,8 +1834,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     is_critical = damage_result.is_critical
 
     Logger.debug(
-      "Combat: Mob #{attacker_combatant.unit_id} attacking player #{target_id} for #{damage} damage#{if is_critical, do: " (CRITICAL)", else: ""}"
+      "Combat: Mob #{attacker_combatant.unit_id} attacking #{target_type} #{target_id} for #{damage} damage#{if is_critical, do: " (CRITICAL)", else: ""}"
     )
+
+    delay = DelayedHit.delay(attacker_combatant, [])
 
     hit_info = %{
       dmg_type: :physical,
@@ -1842,6 +1847,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       skill_level: nil,
       from_caster?: true,
       basic_attack?: true,
+      norm_attacked?: delay > 0 and swing_norm_attack?(target_state, attacker_combatant),
+      div: 1,
       proc:
         EquipProcDispatch.spec(
           attacker_combatant,
@@ -1872,7 +1879,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     DamageApplication.broadcast_nearby(target_combatant, attack_packet)
     destination = {target_type, target_id, target_pid}
 
-    case DelayedHit.delay(attacker_combatant, []) do
+    case delay do
       0 ->
         land_mob_attack(attacker_combatant, target_state, destination, damage, hit_info)
 
@@ -1897,6 +1904,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         })
     end
   end
+
+  # A delayed swing decides as it starts whether the struck monster takes it as
+  # a norm hit; a swing that lands at once never is one.
+  defp swing_norm_attack?(%MobState{} = target, %Combatant{unit_id: id, position: position}),
+    do: AttackedEvent.norm_attack?(target, {:mob, id}, position)
+
+  defp swing_norm_attack?(_target, _attacker), do: false
 
   # A monster's normal attack lands: the HP loss, then its additional effects
   # (equipment breaks, the attack stage) and the target's counter stage, each
@@ -2046,8 +2060,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   defp typed_mob_target(target_id) when is_integer(target_id), do: {:player, target_id}
   defp typed_mob_target(target_ref), do: target_ref
 
-  defp ensure_mob_targetable(target_state, :homunculus),
-    do: TargetResolver.ensure_targetable(target_state, :homunculus)
+  defp ensure_mob_targetable(target_state, type) when type in [:homunculus, :mob],
+    do: TargetResolver.ensure_targetable(target_state, type)
 
   defp ensure_mob_targetable(_target_state, :player), do: :ok
 
