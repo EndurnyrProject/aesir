@@ -713,14 +713,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   tables: up to level 13 the list continues its linear trend (the first step
   size whose difference repeats over the whole list, a fall below 1 held at 1)
   or repeats its last value, and above level 13 the last three entries project
-  the growth.
+  the growth. A table holding `:all` repeats its last entry at every level.
   """
-  @spec level_value(nonempty_list(integer()), pos_integer()) :: integer()
+  @spec level_value(nonempty_list(integer() | :all), pos_integer()) :: integer() | :all
   def level_value(values, level) do
     table = fill_levels(values, @max_skill_level)
     [a, b, c] = Enum.slice(table, (@max_skill_level - 3)..(@max_skill_level - 1))
 
-    if level > @max_skill_level and c > 1,
+    if level > @max_skill_level and is_integer(c) and c > 1,
       do:
         c + div((level - @max_skill_level + 1) * (b - a), 2) +
           div((level - @max_skill_level) * (c - b), 2),
@@ -747,25 +747,32 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   def requirement_at_level(values, level),
     do: table_at_level(values, min(level, @max_skill_level))
 
-  @doc "Fills a nonempty per-level list up to the requested level, continuing its trend or repeating its last value."
-  @spec fill_levels(nonempty_list(integer()), pos_integer()) :: [integer()]
+  @doc """
+  Fills a nonempty per-level list up to the requested level, continuing its
+  trend or repeating its last value. A list holding `:all` has no trend and
+  repeats its last value.
+  """
+  @spec fill_levels(nonempty_list(integer() | :all), pos_integer()) :: [integer() | :all]
   def fill_levels(values, max_level) when length(values) >= max_level,
     do: Enum.take(values, max_level)
 
   def fill_levels(values, max_level) do
     n = length(values)
 
-    case Enum.find(1..div(n, 2)//1, &trend?(values, n, &1)) do
-      nil ->
-        values ++ List.duplicate(List.last(values), max_level - n)
+    trend_step =
+      Enum.all?(values, &is_integer/1) && Enum.find(1..div(n, 2)//1, &trend?(values, n, &1))
 
-      step ->
+    case trend_step do
+      step when is_integer(step) ->
         trend_fill(
           values,
           max_level,
           step,
           Enum.at(values, n - 1) - Enum.at(values, n - step - 1)
         )
+
+      _no_trend ->
+        values ++ List.duplicate(List.last(values), max_level - n)
     end
   end
 

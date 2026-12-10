@@ -39,6 +39,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.DefinitionTest do
       assert Definition.table_at_level([12, 14, 16, 18, 20, 22, 24, 26, 28, 30], 48) == 107
       assert Definition.table_at_level([15, 20, 20, 25, 25], 15) == 52
     end
+
+    test "repeats the last entry of a table holding :all, never trending or projecting it" do
+      assert Definition.table_at_level([:all, :all], 3) == :all
+      assert Definition.table_at_level([1, :all], 5) == :all
+      assert Definition.table_at_level([:all], 48) == :all
+    end
   end
 
   describe "requirement_at_level/2" do
