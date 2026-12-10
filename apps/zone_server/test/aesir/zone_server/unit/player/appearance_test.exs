@@ -26,6 +26,10 @@ defmodule Aesir.ZoneServer.Unit.Player.AppearanceTest do
   @flu_mask 2218
   @muffler 2501
   @muramasa 1173
+  @goggle 2224
+  @mr_smile 2278
+  @munak_turban 2264
+  @sandals 2401
 
   # Known views: wedding_veil => 44, sunglasses => 12, flu_mask => 8,
   # guard => 1, Muramasa's two-handed-sword class => 3, sword => 0.
@@ -38,6 +42,10 @@ defmodule Aesir.ZoneServer.Unit.Player.AppearanceTest do
   @head_mid_pos 512
   @head_low_pos 1
   @garment_pos 4
+  @shoes_pos 64
+  @head_top_mid_pos 768
+  @head_mid_low_pos 513
+  @head_all_pos 769
 
   defp equipped(nameid, equip) do
     %InventoryItem{nameid: nameid, amount: 1, equip: equip, identify: 1}
@@ -56,6 +64,33 @@ defmodule Aesir.ZoneServer.Unit.Player.AppearanceTest do
       assert views.weapon == {2, 1}
       assert views.head_top == {0, 0}
       assert views.robe == {0, 0}
+    end
+
+    test "a headgear covering several slots shows only in its highest slot" do
+      turban = Stats.equipment_from_inventory([equipped(@munak_turban, @head_all_pos)])
+      smile = Stats.equipment_from_inventory([equipped(@mr_smile, @head_mid_low_pos)])
+
+      goggle_and_mask =
+        Stats.equipment_from_inventory([
+          equipped(@goggle, @head_top_mid_pos),
+          equipped(@flu_mask, @head_low_pos)
+        ])
+
+      assert %{head_top: {51, 0}, head_mid: {0, 0}, head_bottom: {0, 0}} =
+               Appearance.look_views(turban)
+
+      assert %{head_top: {0, 0}, head_mid: {65, 0}, head_bottom: {0, 0}} =
+               Appearance.look_views(smile)
+
+      assert %{head_top: {1, 0}, head_mid: {0, 0}, head_bottom: {8, 0}} =
+               Appearance.look_views(goggle_and_mask)
+    end
+
+    test "shoes slot carries the worn shoes' item id" do
+      equipment = Stats.equipment_from_inventory([equipped(@sandals, @shoes_pos)])
+
+      assert Appearance.look_views(equipment).shoes == {@sandals, 0}
+      assert Appearance.look_views(%Equipment{}).shoes == {0, 0}
     end
   end
 
@@ -101,6 +136,15 @@ defmodule Aesir.ZoneServer.Unit.Player.AppearanceTest do
       assert type == LookType.weapon()
     end
 
+    test "equipping shoes emits a shoes SpriteChange with the item id" do
+      new = Stats.equipment_from_inventory([equipped(@sandals, @shoes_pos)])
+
+      assert [%SpriteChange{gid: @gid, type: type, val: @sandals, val2: 0}] =
+               Appearance.diff(@gid, %Equipment{}, new)
+
+      assert type == LookType.shoes()
+    end
+
     test "a two-handed weapon emits one weapon SpriteChange with shield val 0" do
       old = %Equipment{}
       new = Stats.equipment_from_inventory([equipped(@muramasa, @both_hand)])
@@ -109,6 +153,39 @@ defmodule Aesir.ZoneServer.Unit.Player.AppearanceTest do
                Appearance.diff(@gid, old, new)
 
       assert type == LookType.weapon()
+    end
+  end
+
+  describe "equipment_looks/2" do
+    test "lists every equipment look, empty slots included, weapon first and head top before mid" do
+      {:ok, muffler} = ItemManagement.get_item_by_id(@muffler)
+
+      stub(ItemManagement, :get_item_by_id, fn
+        @muffler -> {:ok, %{muffler | view: 2}}
+        item_id -> Mimic.call_original(ItemManagement, :get_item_by_id, [item_id])
+      end)
+
+      equipment =
+        Stats.equipment_from_inventory([
+          equipped(@sword, @right_hand),
+          equipped(@guard, @left_hand),
+          equipped(@goggle, @head_top_mid_pos),
+          equipped(@flu_mask, @head_low_pos),
+          equipped(@muffler, @garment_pos)
+        ])
+
+      looks =
+        for %SpriteChange{gid: @gid} = change <- Appearance.equipment_looks(@gid, equipment),
+            do: {change.type, change.val, change.val2}
+
+      assert looks == [
+               {LookType.weapon(), 2, 1},
+               {LookType.shoes(), 0, 0},
+               {LookType.head_bottom(), 8, 0},
+               {LookType.head_top(), 1, 0},
+               {LookType.head_mid(), 0, 0},
+               {LookType.robe(), 2, 0}
+             ]
     end
   end
 

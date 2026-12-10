@@ -8,13 +8,16 @@ defmodule Aesir.ZoneServer.Unit.LookType do
 
   @look_types [
     base: 0,
+    hair: 1,
     weapon: 2,
     head_bottom: 3,
     head_top: 4,
     head_mid: 5,
     clothes_color: 7,
     shield: 8,
-    robe: 12
+    shoes: 9,
+    robe: 12,
+    body2: 13
   ]
 
   for {name, value} <- @look_types do

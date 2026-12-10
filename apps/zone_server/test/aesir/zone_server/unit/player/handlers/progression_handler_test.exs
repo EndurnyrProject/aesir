@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandlerTest do
   alias Aesir.ZoneServer.Party.Manager
   alias Aesir.ZoneServer.Party.Member
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.LookType
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.FalconHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.MountHandler
@@ -26,6 +27,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -135,6 +137,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandlerTest do
   defp primed(%{game_state: game_state} = state) do
     stats = Calculator.calculate_stats(game_state.stats, game_state.character_id)
     %{state | game_state: %{game_state | stats: stats}}
+  end
+
+  # The player's own sprite changes delivered so far, in order, as {type, val, val2}.
+  defp sprite_changes do
+    receive do
+      {:send, _channel, {:sprite_change, %SpriteChange{gid: 1000} = change}} ->
+        [{change.type, change.val, change.val2} | sprite_changes()]
+    after
+      0 -> []
+    end
   end
 
   defp catalog_id(name) do
@@ -259,6 +271,37 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandlerTest do
       ProgressionHandler.apply_job_change(@knight_id, state())
 
       assert_received {:send, :bulk, {:skill_list, %SkillList{}}}
+    end
+
+    test "redraws the whole look: base, hair, palette and body, then every equipment slot" do
+      stub(EquipmentHandler, :recheck_requirements, fn _context, state -> {:ok, state} end)
+
+      equipment =
+        Stats.equipment_from_inventory([
+          %InventoryItem{nameid: 1101, amount: 1, equip: 2, identify: 1},
+          %InventoryItem{nameid: 2101, amount: 1, equip: 32, identify: 1},
+          %InventoryItem{nameid: 2224, amount: 1, equip: 768, identify: 1},
+          %InventoryItem{nameid: 2218, amount: 1, equip: 1, identify: 1},
+          %InventoryItem{nameid: 2401, amount: 1, equip: 64, identify: 1}
+        ])
+
+      %{game_state: gs} = state = state_with_gs([job_id: @swordman_id], hair: 5, clothes_color: 3)
+      state = %{state | game_state: %{gs | stats: %{gs.stats | equipment: equipment}}}
+
+      {:ok, _new_state} = ProgressionHandler.apply_job_change(@knight_id, state)
+
+      assert sprite_changes() == [
+               {LookType.base(), @knight_id, 0},
+               {LookType.hair(), 5, 0},
+               {LookType.clothes_color(), 3, 0},
+               {LookType.body2(), @knight_id, 0},
+               {LookType.weapon(), 2, 1},
+               {LookType.shoes(), 2401, 0},
+               {LookType.head_bottom(), 8, 0},
+               {LookType.head_top(), 1, 0},
+               {LookType.head_mid(), 0, 0},
+               {LookType.robe(), 0, 0}
+             ]
     end
 
     test "publishes the numeric job and final healed vitals to the party" do

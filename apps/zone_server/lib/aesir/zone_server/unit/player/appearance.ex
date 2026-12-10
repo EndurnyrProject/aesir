@@ -8,7 +8,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Appearance do
   catalog and client look-type ids from `LookType`.
 
   Weapon and shield collapse into the single `weapon` look slot (`val` carries the
-  weapon view, `val2` the shield view), matching the client convention.
+  weapon view, `val2` the shield view), matching the client convention. A
+  headgear covering several head slots shows only in the highest one it covers.
   """
 
   alias Aesir.Net.SpriteChange
@@ -25,6 +26,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Appearance do
   # Fixed slot -> look-type order so `diff/3` output is deterministic.
   @slot_look_types [
     weapon: LookType.weapon(),
+    shoes: LookType.shoes(),
     head_bottom: LookType.head_bottom(),
     head_mid: LookType.head_mid(),
     head_top: LookType.head_top(),
@@ -34,13 +36,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Appearance do
   @doc """
   Returns the equipment-driven look values keyed by look slot.
 
-  The `weapon` slot carries `{weapon_view, shield_view}`; every head and robe slot
-  carries `{view, 0}`.
+  The `weapon` slot carries `{weapon_view, shield_view}`; every head, robe and
+  shoes slot carries `{view, 0}`.
   """
   @spec look_views(Equipment.t()) :: look_views()
   def look_views(%Equipment{} = equipment) do
     %{
       weapon: {weapon_view(equipment), shield_view(equipment)},
+      shoes: {shoes_view(equipment), 0},
       head_bottom: {head_bottom_view(equipment), 0},
       head_mid: {head_mid_view(equipment), 0},
       head_top: {head_top_view(equipment), 0},
@@ -60,6 +63,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Appearance do
     for {slot, type} <- @slot_look_types, old_views[slot] != new_views[slot] do
       {val, val2} = new_views[slot]
       %SpriteChange{gid: gid, type: type, val: val, val2: val2}
+    end
+  end
+
+  @doc """
+  Every equipment look as one `SpriteChange` each, empty slots included, tagged
+  with `gid`: weapon (with the shield in `val2`), shoes, head bottom, head top,
+  head mid and robe, in that order. Sent when the body sprite is rebuilt (a job
+  change), so the client redraws every layer on the new body.
+  """
+  @spec equipment_looks(non_neg_integer(), Equipment.t()) :: [SpriteChange.t()]
+  def equipment_looks(gid, %Equipment{} = equipment) do
+    views = look_views(equipment)
+
+    for slot <- [:weapon, :shoes, :head_bottom, :head_top, :head_mid, :robe] do
+      {val, val2} = views[slot]
+      %SpriteChange{gid: gid, type: Keyword.fetch!(@slot_look_types, slot), val: val, val2: val2}
     end
   end
 
@@ -119,17 +138,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Appearance do
   def head_top_view(%Equipment{head_top: nameid}), do: view_of(nameid)
 
   @doc """
-  Returns the client view (sprite) id of the equipped head-mid item, or `0` when none.
+  Returns the client view (sprite) id of the equipped head-mid item, or `0` when
+  none or when that item also covers the head top.
   """
   @spec head_mid_view(Equipment.t()) :: non_neg_integer()
   def head_mid_view(%Equipment{head_mid: nil}), do: 0
+  def head_mid_view(%Equipment{head_mid: nameid, head_top: nameid}), do: 0
   def head_mid_view(%Equipment{head_mid: nameid}), do: view_of(nameid)
 
   @doc """
-  Returns the client view (sprite) id of the equipped head-low (head-bottom) item, or `0` when none.
+  Returns the client view (sprite) id of the equipped head-low (head-bottom) item,
+  or `0` when none or when that item also covers the head mid or head top.
   """
   @spec head_bottom_view(Equipment.t()) :: non_neg_integer()
   def head_bottom_view(%Equipment{head_low: nil}), do: 0
+  def head_bottom_view(%Equipment{head_low: nameid, head_mid: nameid}), do: 0
+  def head_bottom_view(%Equipment{head_low: nameid, head_top: nameid}), do: 0
   def head_bottom_view(%Equipment{head_low: nameid}), do: view_of(nameid)
 
   @doc """
@@ -138,6 +162,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Appearance do
   @spec robe_view(Equipment.t()) :: non_neg_integer()
   def robe_view(%Equipment{garment: nil}), do: 0
   def robe_view(%Equipment{garment: nameid}), do: view_of(nameid)
+
+  @doc """
+  Returns the look of the equipped shoes, their item id (the client draws shoes
+  by item, not by a view id), or `0` when none.
+  """
+  @spec shoes_view(Equipment.t()) :: non_neg_integer()
+  def shoes_view(%Equipment{shoes: nil}), do: 0
+  def shoes_view(%Equipment{shoes: nameid}), do: nameid
 
   defp view_of(nil), do: 0
 
