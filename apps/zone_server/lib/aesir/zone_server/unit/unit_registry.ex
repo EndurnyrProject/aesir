@@ -131,20 +131,60 @@ defmodule Aesir.ZoneServer.Unit.UnitRegistry do
     attack_target(type, state) == target or skill_target(type, state) == target
   end
 
-  defp skill_target(:mob, %{casting: %{unit_target: {:unit, type, id}}}), do: {type, id}
+  @doc "The unit a published unit's in-flight cast targets, if any."
+  @spec skill_target(unit_type(), map()) :: unit_key() | nil
+  def skill_target(:mob, %{casting: %{unit_target: {:unit, type, id}}}), do: {type, id}
 
-  defp skill_target(type, %{casting: %{target: {:unit, {target_type, id}}}})
-       when type in [:player, :homunculus],
-       do: {target_type, id}
+  def skill_target(type, %{casting: %{target: {:unit, {target_type, id}}}})
+      when type in [:player, :homunculus],
+      do: {target_type, id}
 
-  defp skill_target(:player, %{casting: %{target: {:unit, id}}}) when is_integer(id) do
+  def skill_target(:player, %{casting: %{target: {:unit, id}}}) when is_integer(id),
+    do: typed_target(id)
+
+  def skill_target(_type, _state), do: nil
+
+  @doc """
+  The unit a published player walks toward to attack it continuously, if any.
+  """
+  @spec chase_target(unit_type(), map()) :: unit_key() | nil
+  def chase_target(:player, state), do: state |> chase_id() |> typed_target()
+  def chase_target(_type, _state), do: nil
+
+  @doc """
+  What a published player's summon takes from it, chosen by the player's intent
+  before any lookup: the target it attacks or walks to attack while the attack
+  continues (`nil` once that target has left), else its cast target, tagged
+  `:skill` for the summon's own enemy check.
+  """
+  @spec link_target(map()) :: {:attack, unit_key() | nil} | {:skill, unit_key()} | nil
+  def link_target(state) do
+    case attack_id(state) || chase_id(state) do
+      nil -> if target = skill_target(:player, state), do: {:skill, target}
+      id -> {:attack, typed_target(id)}
+    end
+  end
+
+  defp attack_id(%{combat_target_id: id, action_state: action, continuous_attack_timer: timer})
+       when is_integer(id) and action in [:attacking, :casting, :idle] and is_reference(timer),
+       do: id
+
+  defp attack_id(_state), do: nil
+
+  defp chase_id(%{action_state: :combat_moving, combat_target_id: id, combat_action_type: 7})
+       when is_integer(id),
+       do: id
+
+  defp chase_id(_state), do: nil
+
+  defp typed_target(nil), do: nil
+
+  defp typed_target(id) do
     case unit_type_for(id) do
       {:ok, type} -> {type, id}
       {:error, :not_found} -> nil
     end
   end
-
-  defp skill_target(_type, _state), do: nil
 
   defp initialize_target_count({type, id}) when type in @counted_types,
     do: :ets.insert_new(table_for(:unit_registry), {{:target_count, type, id}, 0})
@@ -158,21 +198,13 @@ defmodule Aesir.ZoneServer.Unit.UnitRegistry do
     end
   end
 
-  defp attack_target(:player, %{
-         combat_target_id: id,
-         action_state: action,
-         continuous_attack_timer: timer
-       })
-       when is_integer(id) and action in [:attacking, :casting, :idle] and is_reference(timer) do
-    case unit_type_for(id) do
-      {:ok, type} -> {type, id}
-      {:error, :not_found} -> nil
-    end
-  end
+  @doc "The unit a published unit attacks while its attack continues, if any."
+  @spec attack_target(unit_type(), map()) :: unit_key() | nil
+  def attack_target(:player, state), do: state |> attack_id() |> typed_target()
 
-  defp attack_target(:mob, %{attack_target: {type, id}}), do: {type, id}
-  defp attack_target(:homunculus, %{target: {type, id}, action_state: :attacking}), do: {type, id}
-  defp attack_target(_type, _state), do: nil
+  def attack_target(:mob, %{attack_target: {type, id}}), do: {type, id}
+  def attack_target(:homunculus, %{target: {type, id}, action_state: :attacking}), do: {type, id}
+  def attack_target(_type, _state), do: nil
 
   defp retarget(target, target), do: :ok
 

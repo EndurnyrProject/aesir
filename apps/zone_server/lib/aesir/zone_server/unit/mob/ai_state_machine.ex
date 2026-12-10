@@ -497,7 +497,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
 
     cond do
       (:aggressive in modes and
-         (no_target?(state) or not is_nil(state.master_id))) or
+         (no_target?(state) or not is_nil(state.master_id) or
+            not is_nil(state.owner_player_id))) or
           state.skill_state == :follow ->
         state |> active_search(view_range) |> rush_new_target_in_range(state.target_ref)
 

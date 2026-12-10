@@ -10,8 +10,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.Slaves do
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapFlags
-  alias Aesir.ZoneServer.Mmo.Combat.Relationship
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell, as: SkillUnitCell
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Pathfinding
   alias Aesir.ZoneServer.Unit
@@ -22,13 +22,25 @@ defmodule Aesir.ZoneServer.Unit.Mob.Slaves do
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Movement
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @follow_distance 2
 
-  @doc "Runs slave death, follow and target linking, halting a think when the step handles it."
+  @doc """
+  Runs slave death, follow and target linking, halting a think when the step
+  handles it. A player's summon runs the same step against its owner, without
+  the follow: no player summon can move.
+  """
   @spec process(MobState.t(), integer()) :: {:cont | :halt, MobState.t()}
+  def process(%MobState{owner_player_id: owner} = state, now) when is_integer(owner) do
+    case UnitRegistry.get_unit(:player, owner) do
+      {:ok, {_module, %PlayerState{} = player, _pid}} -> process_owner(state, player, now)
+      {:error, :not_found} -> kill(state)
+    end
+  end
+
   def process(%MobState{master_id: nil} = state, _now), do: {:cont, state}
 
   def process(state, now) do
@@ -49,8 +61,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Slaves do
       not match?({:ok, _}, SpatialIndex.get_unit_position(:mob, master.instance_id)) ->
         {:cont, state}
 
-      not MobState.mode?(state, :can_move) and master.map_name != state.map_name and
-          MapFlags.gvg2?(state.map_name) ->
+      stranded?(state, master.map_name) ->
         kill(state)
 
       true ->
@@ -60,6 +71,25 @@ defmodule Aesir.ZoneServer.Unit.Mob.Slaves do
         end
     end
   end
+
+  # The owner's map comes from its grid placement: during a warp its published
+  # state still names the map it left.
+  defp process_owner(state, owner, now) do
+    position = SpatialIndex.get_unit_position(:player, owner.character_id)
+
+    cond do
+      not Unit.living?(owner) -> kill(state)
+      position == {:error, :not_found} -> {:cont, state}
+      stranded?(state, elem(elem(position, 1), 2)) -> kill(state)
+      true -> inherit_target(state, owner, now)
+    end
+  end
+
+  # An immobile slave on GvG ground dies when its master is on another map.
+  defp stranded?(state, master_map),
+    do:
+      not MobState.mode?(state, :can_move) and master_map != state.map_name and
+        MapFlags.gvg2?(state.map_name)
 
   @doc "Recalls living slaves already on the master's map to cells within two cells of it."
   @spec recall(MobState.t()) :: :ok
@@ -112,8 +142,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.Slaves do
 
   defp linked_ref(_master_id, _ref), do: []
 
+  # The slave dies with no killer.
   defp kill(state) do
-    {:noreply, dead} = CombatHandler.handle_master_death(state.master_id, state)
+    {:noreply, dead} = CombatHandler.handle_apply_damage(state.hp, nil, %{passive?: true}, state)
     {:halt, dead}
   end
 
@@ -152,16 +183,32 @@ defmodule Aesir.ZoneServer.Unit.Mob.Slaves do
   defp master_target(%MobState{attack_target: target}, _slave) when not is_nil(target), do: target
   defp master_target(%MobState{chase_target: target}, _slave) when not is_nil(target), do: target
 
-  defp master_target(%MobState{casting: %{unit_target: {:unit, type, id}}}, slave) do
-    with {:ok, {module, unit, _}} <- UnitRegistry.get_unit(type, id),
-         true <- Relationship.enemy?(MobState.to_combatant(slave), module.to_combatant(unit)) do
-      {type, id}
-    else
-      _support_or_missing -> nil
+  defp master_target(%MobState{casting: %{unit_target: {:unit, type, id}}}, slave),
+    do: enemy_skill_target(slave, {type, id})
+
+  defp master_target(%PlayerState{} = owner, summon) do
+    case UnitRegistry.link_target(owner) do
+      {:attack, target} -> target
+      {:skill, target} -> enemy_skill_target(summon, target)
+      nil -> nil
     end
   end
 
   defp master_target(master, _slave), do: master.target_ref
+
+  # A skill target is taken only when it is the slave's enemy.
+  defp enemy_skill_target(slave, {type, id} = target) do
+    case UnitRegistry.get_unit(type, id) do
+      {:ok, {module, %SkillUnitCell{} = cell, _pid}} ->
+        if Targeting.enemy?(slave, module.to_combatant(cell)), do: target
+
+      {:ok, {_module, unit, _pid}} ->
+        if Targeting.enemy?(slave, unit), do: target
+
+      {:error, :not_found} ->
+        nil
+    end
+  end
 
   defp walk_to_master(state, {x, y} = destination) do
     with {:ok, map} <- MapCache.get(state.map_name),

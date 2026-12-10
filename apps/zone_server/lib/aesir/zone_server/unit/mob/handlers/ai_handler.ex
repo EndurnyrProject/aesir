@@ -128,9 +128,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler do
   defp spot(state, player_id), do: %{state | spotted_by: MapSet.put(state.spotted_by, player_id)}
 
   # The lazy think, once per second on the mob's own tick: nothing within
-  # 200 ms of a hard think or within the skill interval; a slave does nothing
-  # else; otherwise the target is dropped, then a mob a player has spotted
-  # takes a due random walk, or checks its skills while standing.
+  # 200 ms of a hard think or within the skill interval; a slave or a player's
+  # summon runs only its master step, and only while spotted; otherwise the
+  # target is dropped, then a mob a player has spotted takes a due random walk,
+  # or checks its skills while standing.
   defp lazy_think(state), do: lazy_attempt(state, now())
 
   defp lazy_attempt(state, now) do
@@ -143,7 +144,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler do
       state.last_skillcheck != nil and now - state.last_skillcheck < @skill_interval ->
         state
 
-      state.master_id != nil ->
+      state.master_id != nil or state.owner_player_id != nil ->
         if MapSet.size(state.spotted_by) > 0,
           do: state |> Slaves.process(now) |> elem(1),
           else: state
