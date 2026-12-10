@@ -162,22 +162,37 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
   defp emperium_relation(attacker, target) do
     case CastleDb.by_map(target.map_name) do
       :error ->
-        standalone_relation(active?(target.map_name), guild_id_of(attacker))
+        standalone_relation(active?(target.map_name), attacker)
 
       {:ok, castle} ->
         with :ok <- ensure_active(target.map_name), do: castle_relation(castle, attacker)
     end
   end
 
-  defp standalone_relation(true, guild_id) do
-    with :ok <- ensure_guild(guild_id), do: {:ok, nil, guild_id}
+  defp standalone_relation(true, attacker) do
+    with {:ok, guild_id} <- attacking_guild(attacker), do: {:ok, nil, guild_id}
   end
 
-  defp standalone_relation(false, guild_id), do: {:ok, nil, guild_id}
+  defp standalone_relation(false, attacker), do: {:ok, nil, guild_id_of(attacker)}
 
   defp castle_relation(castle, attacker) do
+    with {:ok, guild_id} <- attacking_guild(attacker),
+         do: {:ok, CastleStore.get(castle.id), guild_id}
+  end
+
+  # A player's monster whose owner is not on the server attacks as a monster of
+  # its own, guildless and without needing a guild.
+  defp attacking_guild(%Combatant{unit_type: :mob, social_root: {:player, owner_id}} = attacker) do
+    if UnitRegistry.unit_exists?(:player, owner_id),
+      do: member_guild(attacker),
+      else: {:ok, 0}
+  end
+
+  defp attacking_guild(attacker), do: member_guild(attacker)
+
+  defp member_guild(attacker) do
     guild_id = guild_id_of(attacker)
-    with :ok <- ensure_guild(guild_id), do: {:ok, CastleStore.get(castle.id), guild_id}
+    with :ok <- ensure_guild(guild_id), do: {:ok, guild_id}
   end
 
   defp ensure_castle_approval(nil, _guild_id), do: :ok
@@ -195,10 +210,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
   defp ensure_not_castle_owner(castle_state, guild_id),
     do: ensure_not_friendly(castle_state.owner_guild_id, guild_id)
 
-  defp guild_id_of(%Combatant{
-         unit_type: :homunculus,
-         social_root: {:player, owner_id}
-       }) do
+  defp guild_id_of(%Combatant{unit_type: type, social_root: {:player, owner_id}})
+       when type in [:homunculus, :mob] do
     case UnitRegistry.get_unit(:player, owner_id) do
       {:ok, {_module, owner_state, _pid}} -> Map.get(owner_state, :guild_id)
       {:error, :not_found} -> nil

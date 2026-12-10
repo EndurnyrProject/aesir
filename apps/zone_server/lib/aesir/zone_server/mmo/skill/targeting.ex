@@ -198,8 +198,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
       versus = versus_context(target_combatant.map_name)
 
       if Relationship.enemy?(
-           enrich_homunculus(attacker_combatant, versus),
-           enrich_homunculus(target_combatant, versus),
+           enrich_owned(attacker_combatant, versus),
+           enrich_owned(target_combatant, versus),
            versus
          ) do
         siege_rules(attacker_combatant, target_combatant, purpose)
@@ -273,9 +273,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
 
   defp validate_trap_status(_definition, _target), do: :ok
 
-  @doc "Returns whether two typed combatants are enemies on a PvE map."
-  @spec enemy?(Combatant.t(), Combatant.t()) :: boolean()
-  defdelegate enemy?(attacker, target), to: Relationship
+  @doc """
+  Whether `target` is `source`'s enemy on the target's map: versus rules, owners'
+  party and guild, bans and immunity, and the siege relation (guild castle
+  guardians and the Emperium); not the hit-only siege gates. Either side may be
+  a unit state or a `Combatant`.
+  """
+  @spec enemy?(map(), map()) :: boolean()
+  def enemy?(source, target), do: validate_counted_enemy(source, target) == :ok
 
   @doc "Returns whether a player may directly support the exact owned Homunculus."
   @spec direct_support?(Combatant.t() | map(), Combatant.t() | map()) :: boolean()
@@ -541,7 +546,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
          {:ok, {_module, placer, _pid}} <- UnitRegistry.get_unit(type, id) do
       Relationship.on_side?(
         relationship_combatant(caster),
-        owner_side(type, placer),
+        placer |> relationship_combatant() |> owner_affiliation(),
         versus_context(Map.get(caster, :map_name)),
         reach
       )
@@ -684,7 +689,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
     case UnitRegistry.get_unit(type, id) do
       {:ok, {_module, state, _pid}} ->
         alive?(state) and targetable?(state) and
-          Relationship.ally?(side, owner_side(type, state), versus)
+          Relationship.ally?(
+            side,
+            state |> relationship_combatant() |> owner_affiliation(),
+            versus
+          )
 
       {:error, :not_found} ->
         false
@@ -703,20 +712,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
 
       _not_player ->
         true
-    end
-  end
-
-  defp owner_side(:homunculus, %{owner_character_id: owner_id}), do: player_side(owner_id)
-
-  defp owner_side(:mob, %{owner_player_id: owner_id}) when is_integer(owner_id),
-    do: player_side(owner_id)
-
-  defp owner_side(_type, state), do: relationship_combatant(state)
-
-  defp player_side(owner_id) do
-    case UnitRegistry.get_unit(:player, owner_id) do
-      {:ok, {_module, owner, _pid}} -> relationship_combatant(owner)
-      {:error, :not_found} -> Combatant.new!(%{unit_type: :player, unit_id: owner_id})
     end
   end
 
@@ -1139,13 +1134,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
 
   defp master_root(_unit), do: nil
 
-  defp enrich_homunculus(combatant, versus)
+  defp enrich_owned(combatant, :off), do: combatant
+  defp enrich_owned(combatant, _versus), do: owner_affiliation(combatant)
 
-  defp enrich_homunculus(
-         %Combatant{unit_type: :homunculus, social_root: {:player, owner_id}} = combatant,
-         versus
+  # A homunculus or a player's monster stands in its owner's party and guild,
+  # and in none once the owner is gone.
+  defp owner_affiliation(
+         %Combatant{unit_type: type, social_root: {:player, owner_id}} = combatant
        )
-       when versus != :off do
+       when type in [:homunculus, :mob] do
     {party_id, guild_id} =
       case UnitRegistry.get_unit(:player, owner_id) do
         {:ok, {_module, owner_state, _pid}} ->
@@ -1158,7 +1155,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
     %{combatant | party_id: party_id, guild_id: guild_id}
   end
 
-  defp enrich_homunculus(combatant, _versus), do: combatant
+  defp owner_affiliation(combatant), do: combatant
 
   defp relationship_roots(%{owner_character_id: owner_id}, attrs) do
     Map.merge(attrs, %{social_root: {:player, owner_id}, reward_root: {:player, owner_id}})

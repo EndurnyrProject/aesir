@@ -883,6 +883,89 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TargetingTest do
     end
   end
 
+  describe "enemy?/2" do
+    defp flora(owner_id, map_name) do
+      build(:mob_state,
+        instance_id: 9_100 + owner_id,
+        owner_player_id: owner_id,
+        summon_kind: :flora,
+        map_name: map_name
+      )
+    end
+
+    test "an ordinary monster's enemies are unchanged" do
+      monster = build(:mob_state, instance_id: 9_001)
+      player = build(:player_state)
+
+      companion =
+        build(:homunculus_state,
+          world_gid: 500,
+          owner_character_id: player.character_id,
+          map_name: "prontera"
+        )
+
+      assert Targeting.enemy?(monster, player)
+      assert Targeting.enemy?(monster, companion)
+      refute Targeting.enemy?(monster, build(:mob_state, instance_id: 9_002))
+    end
+
+    @tag game_mode: :renewal
+    test "on PvP ground a Flora is an enemy of a stranger and not of its owner's party member" do
+      :ok = MapFlags.set_runtime("prontera", :pvp, true)
+      owner = build(:player_state, party_id: 7, guild_id: 9)
+      party_member = build(:player_state, party_id: 7)
+      stranger = build(:player_state)
+      :ok = UnitRegistry.register_player(owner, self())
+      flora = flora(owner.character_id, "prontera")
+
+      assert Targeting.enemy?(flora, stranger)
+      assert Targeting.enemy?(stranger, flora)
+      refute Targeting.enemy?(flora, party_member)
+      refute Targeting.enemy?(party_member, flora)
+    end
+
+    test "a Flora is not an enemy of its owner's guild's guardian, outside or during the siege" do
+      owner = build(:player_state, guild_id: 7)
+      guildless = build(:player_state)
+      :ok = UnitRegistry.register_player(owner, self())
+      :ok = UnitRegistry.register_player(guildless, self())
+      guardian = build(:mob_state, instance_id: 9_003, map_name: "aldeg_cas01", guild_id: 7)
+      flora = flora(owner.character_id, "aldeg_cas01")
+      stray = flora(guildless.character_id, "aldeg_cas01")
+
+      refute Targeting.enemy?(flora, guardian)
+      refute Targeting.enemy?(stray, guardian)
+
+      :ok = MapFlags.set_runtime("aldeg_cas01", :gvg, true)
+
+      refute Targeting.enemy?(flora, guardian)
+      assert Targeting.enemy?(stray, guardian)
+    end
+
+    test "a guildless owner's Flora cannot target the Emperium on active siege ground" do
+      :ok = MapFlags.set_runtime("prontera", :gvg, true)
+      guildless = build(:player_state)
+      guilded = build(:player_state, guild_id: 8)
+      :ok = UnitRegistry.register_player(guildless, self())
+      :ok = UnitRegistry.register_player(guilded, self())
+      emperium = build(:mob_state, instance_id: 9_004, mob_id: 1288)
+
+      refute Targeting.enemy?(flora(guildless.character_id, "prontera"), emperium)
+      assert Targeting.enemy?(flora(guilded.character_id, "prontera"), emperium)
+    end
+
+    test "a Flora whose owner is not on the server counts the Emperium on active siege ground as an enemy" do
+      :ok = MapFlags.set_runtime("prontera", :gvg, true)
+      guildless = build(:player_state)
+      absent = build(:player_state)
+      :ok = UnitRegistry.register_player(guildless, self())
+      emperium = build(:mob_state, instance_id: 9_005, mob_id: 1288)
+
+      refute Targeting.enemy?(flora(guildless.character_id, "prontera"), emperium)
+      assert Targeting.enemy?(flora(absent.character_id, "prontera"), emperium)
+    end
+  end
+
   describe "combat permissions in enemy validation" do
     test "a :pvp-banned player is refused another player's summon" do
       attacker = build(:player_state)
