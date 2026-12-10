@@ -411,13 +411,15 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
     mob_data = mob_state.mob_data
     calculated = mob_state.calculated
     {heal_matk_min, heal_matk_max} = heal_matk(mob_state, calculated)
+    owner_root = owner_root(mob_state)
 
     Combatant.new!(%{
       unit_id: mob_state.instance_id,
       unit_type: :mob,
-      social_root: {:mob, mob_state.instance_id},
-      master_root: owner_root(mob_state),
+      social_root: owner_root || {:mob, mob_state.instance_id},
+      master_root: owner_root,
       reward_root: nil,
+      summon_kind: mob_state.summon_kind,
       guild_id: mob_state.guild_id,
       base_stats: %BaseStats{
         str: calculated.str,

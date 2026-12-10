@@ -74,8 +74,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.CombatPermissions do
   defp source_master(%Combatant{master_root: root}), do: top_owner(root)
   defp source_master({_type, _id} = ref), do: ref
 
-  defp target_master(%Combatant{master_root: root} = combatant),
-    do: climb(Relationship.social_root(combatant), root)
+  defp target_master(%Combatant{master_root: nil} = combatant),
+    do: Relationship.social_root(combatant)
+
+  defp target_master(%Combatant{unit_type: type, unit_id: id, master_root: root}),
+    do: climb(Ref.new!(type, id), root)
 
   defp target_master({_type, _id} = ref), do: climb(ref, owner(ref))
 

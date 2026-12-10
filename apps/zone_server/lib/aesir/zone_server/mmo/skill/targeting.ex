@@ -1123,7 +1123,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
       guild_id: Map.get(unit, :guild_id, 0),
       map_name: Map.get(unit, :map_name),
       monster_id: Map.get(unit, :monster_id) || Map.get(unit, :mob_id),
-      master_root: master_root(unit)
+      master_root: master_root(unit),
+      summon_kind: Map.get(unit, :summon_kind)
     }
 
     unit
@@ -1162,6 +1163,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   defp relationship_roots(%{owner_character_id: owner_id}, attrs) do
     Map.merge(attrs, %{social_root: {:player, owner_id}, reward_root: {:player, owner_id}})
   end
+
+  defp relationship_roots(%MobState{owner_player_id: owner_id}, attrs) when is_integer(owner_id),
+    do: Map.merge(attrs, %{social_root: {:player, owner_id}, reward_root: nil})
 
   defp relationship_roots(unit, attrs) do
     case {Map.fetch(unit, :social_root), Map.fetch(unit, :reward_root)} do

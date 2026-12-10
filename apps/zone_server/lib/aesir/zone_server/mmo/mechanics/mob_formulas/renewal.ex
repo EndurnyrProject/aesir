@@ -58,4 +58,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas.Renewal do
       {int + level + div(matk * 70, 100), int + level + div(matk * 130, 100)}
     )
   end
+
+  @impl true
+  def player_side_hits_summon?(kind) when kind in [:flora, :sphere], do: false
 end

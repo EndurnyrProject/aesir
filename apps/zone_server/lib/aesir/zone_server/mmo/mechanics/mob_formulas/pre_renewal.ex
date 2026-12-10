@@ -54,4 +54,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas.PreRenewal do
   def magic_attack_bounds(%MobDefinition{}, int) do
     MobFormulas.floor_zero({int + div(int, 7) * div(int, 7), int + div(int, 5) * div(int, 5)})
   end
+
+  @impl true
+  def player_side_hits_summon?(kind) when kind in [:flora, :sphere], do: true
 end

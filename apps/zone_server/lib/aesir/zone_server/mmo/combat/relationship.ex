@@ -10,7 +10,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Relationship do
   alias Aesir.ZoneServer.Guild.Relations
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
+  alias Aesir.ZoneServer.Mmo.Mechanics
   alias Aesir.ZoneServer.Unit.Ref
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @typedoc "A field-owned predicate over a typed unit reference."
   @type ground_selector :: (Ref.t() -> boolean())
@@ -66,6 +68,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Relationship do
   override is set. Mob and homunculus-vs-mob branches are identical across all
   contexts.
 
+  A monster a player owns sides with its owner, and an ordinary monster never
+  counts one as an enemy. A player, or a non-monster unit a player owns,
+  counts a Flora or Marine Sphere as an enemy wherever the mode lets a
+  player's side hit summons, its own summoner included, before any other side
+  rule.
+
+  While its owner is not on the server, a player's monster is judged as a
+  monster of its own: an owned monster without a summon kind as an ordinary
+  one, and a Flora or Marine Sphere as a summon that ordinary monsters and
+  players count as an enemy. Such a summon counts ordinary monsters as
+  enemies anywhere, and players and other summons only under a versus
+  context, sparing those of the same owner while party protection holds.
+
   The check is directional: never an enemy when `attacker`'s master is banned
   from `target`'s master, or `target`'s master is immune to attacks
   (`CombatPermissions`).
@@ -78,21 +93,27 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Relationship do
   end
 
   defp side_enemy?(attacker, target, versus) do
-    attacker_root = social_root(attacker)
-    target_root = social_root(target)
+    attacker_root = present_root(attacker)
+    target_root = present_root(target)
 
     cond do
+      summon_hit?(attacker, attacker_root, target, target_root) ->
+        true
+
       Ref.equal?(attacker_root, target_root) ->
         false
 
-      player_side?(attacker_root) and player_side?(target_root) ->
-        versus_enemy?(attacker, target, versus)
+      player_side?(attacker_root) ->
+        not player_side?(target_root) or versus_enemy?(attacker, target, versus)
 
-      player_side?(attacker_root) or player_side?(target_root) ->
-        true
+      lone_summon?(attacker, attacker_root) ->
+        lone_summon_enemy?(attacker, target, target_root, versus)
+
+      ordinary_monster?(attacker, attacker_root) ->
+        ordinary_monster_enemy?(target, target_root)
 
       true ->
-        false
+        player_side?(target_root)
     end
   end
 
@@ -117,8 +138,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Relationship do
   @spec on_side?(Combatant.t(), Combatant.t(), versus(), [:party | :guild]) :: boolean()
   def on_side?(%Combatant{} = attacker, %Combatant{} = target, versus, sides) do
     (Ref.equal?(social_root(attacker), social_root(target)) or
-       (:party in sides and same_party?(attacker, target) and
-          not (match?({:pvp, true, _noguild}, versus) or match?({:gvg, true}, versus))) or
+       (:party in sides and same_party?(attacker, target) and not noparty?(versus)) or
        (:guild in sides and friendly_guild?(attacker, target) and
           not match?({:pvp, _noparty, true}, versus))) and
       not CombatPermissions.blocked?(attacker, target)
@@ -146,6 +166,63 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Relationship do
 
   defp player_side?({:player, _unit_id}), do: true
   defp player_side?(_root), do: false
+
+  # A player's monster whose owner is not registered stands for itself.
+  defp present_root(%Combatant{unit_type: :mob, unit_id: unit_id} = combatant) do
+    case social_root(combatant) do
+      {:player, owner_id} = root ->
+        if UnitRegistry.unit_exists?(:player, owner_id), do: root, else: {:mob, unit_id}
+
+      root ->
+        root
+    end
+  end
+
+  defp present_root(%Combatant{} = combatant), do: social_root(combatant)
+
+  defp summon_hit?(attacker, attacker_root, target, target_root) do
+    player_summon?(target, target_root) and target.summon_kind in [:flora, :sphere] and
+      attacker.unit_type != :mob and player_side?(attacker_root) and
+      Mechanics.mob_formulas().player_side_hits_summon?(target.summon_kind)
+  end
+
+  defp player_summon?(%Combatant{unit_type: :mob}, root), do: player_side?(root)
+  defp player_summon?(%Combatant{}, _root), do: false
+
+  defp ordinary_monster?(%Combatant{unit_type: :mob} = combatant, {:mob, _unit_id}),
+    do: combatant.summon_kind not in [:flora, :sphere]
+
+  defp ordinary_monster?(%Combatant{}, _root), do: false
+
+  defp lone_summon?(%Combatant{unit_type: :mob} = combatant, {:mob, _unit_id}),
+    do: combatant.summon_kind in [:flora, :sphere]
+
+  defp lone_summon?(%Combatant{}, _root), do: false
+
+  defp ordinary_monster_enemy?(target, target_root) do
+    lone_summon?(target, target_root) or
+      (player_side?(target_root) and not player_summon?(target, target_root))
+  end
+
+  # Summons of one absent owner share a party; nothing else shares one with them.
+  defp lone_summon_enemy?(attacker, target, target_root, versus) do
+    cond do
+      ordinary_monster?(target, target_root) ->
+        true
+
+      versus == :off ->
+        false
+
+      lone_summon?(target, target_root) ->
+        noparty?(versus) or not Ref.equal?(social_root(attacker), social_root(target))
+
+      true ->
+        player_side?(target_root)
+    end
+  end
+
+  defp noparty?(versus),
+    do: match?({:pvp, true, _noguild}, versus) or match?({:gvg, true}, versus)
 
   defp versus_enemy?(_attacker, _target, :off), do: false
 

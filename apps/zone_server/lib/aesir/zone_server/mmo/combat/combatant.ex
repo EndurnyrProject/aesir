@@ -53,6 +53,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Combatant do
     # unit's placer.
     field :master_root, Ref.t()
     field :reward_root, {:player, pos_integer()}
+    # The summon class of a player's summon (Flora or Marine Sphere); nil for
+    # every other unit, an owned monster without a summon class included.
+    field :summon_kind, :flora | :sphere | nil, default: nil
     field :party_id, non_neg_integer(), default: 0
     field :guild_id, non_neg_integer(), default: 0
 
@@ -251,6 +254,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Combatant do
          reward_root: nil
        })
        when is_integer(unit_id) and unit_id > 0,
+       do: true
+
+  defp valid_roots?(%__MODULE__{
+         unit_type: :mob,
+         unit_id: unit_id,
+         social_root: {:player, owner_id},
+         reward_root: nil,
+         summon_kind: kind
+       })
+       when is_integer(unit_id) and unit_id > 0 and is_integer(owner_id) and owner_id > 0 and
+              kind in [nil, :flora, :sphere],
        do: true
 
   defp valid_roots?(%__MODULE__{

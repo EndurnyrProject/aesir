@@ -411,6 +411,12 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas do
   """
   @callback magic_attack_bounds(mob_data(), int :: integer()) :: bounds()
 
+  @doc """
+  Whether a player, or a non-monster unit a player owns, may hit a player's
+  summon of this kind off versus ground, its own summoner included.
+  """
+  @callback player_side_hits_summon?(:flora | :sphere) :: boolean()
+
   @doc false
   @spec adjusted_base(MobState.t(), keyword(), module(), 8 | 16) :: Calculated.t()
   def adjusted_base(state, opts, formulas, def_bits) do
