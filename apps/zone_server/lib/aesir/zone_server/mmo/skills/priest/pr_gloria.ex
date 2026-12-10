@@ -37,7 +37,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrGloria do
     params = [
       val1: level,
       caster_id: caster_id,
-      duration: Enum.at(definition.duration, level - 1)
+      duration: Definition.table_at_level(definition.duration, level)
     ]
 
     PartyBuff.apply(caster, :sc_gloria, params, definition.splash_radius)

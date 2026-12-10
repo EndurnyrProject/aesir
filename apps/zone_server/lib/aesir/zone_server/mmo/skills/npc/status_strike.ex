@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.StatusStrike do
   """
 
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -62,7 +63,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.StatusStrike do
     StatusInterpreter.apply_status(unit_type, unit_id, status,
       val1: level,
       success_rate: 20 * level,
-      duration: Enum.at(definition.duration, min(level, length(definition.duration)) - 1),
+      duration: Definition.table_at_level(definition.duration, level),
       caster_id: caster_id,
       source_id: caster_id,
       source_type: source_type

@@ -35,6 +35,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandler do
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Passives
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
@@ -133,7 +134,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandler do
 
       level ->
         {:ok, happy_break} = Catalog.by_id(@happy_break)
-        duration = Enum.at(happy_break.duration, level - 1)
+        duration = Definition.table_at_level(happy_break.duration, level)
         params = [val1: level, caster_id: id, duration: duration]
         _started = StatusInterpreter.apply_status(:player, id, :sc_earthscroll, params)
         :ok

@@ -80,7 +80,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlIncagi do
   def cast(caster, target, level, definition) do
     caster_id = Active.caster_unit_id(caster)
     {unit_type, target_id} = target_ref(caster, target)
-    duration = Enum.at(definition.duration, level - 1)
+    duration = Definition.table_at_level(definition.duration, level)
 
     params = [val1: level, val2: 2 + level, caster_id: caster_id, duration: duration]
 

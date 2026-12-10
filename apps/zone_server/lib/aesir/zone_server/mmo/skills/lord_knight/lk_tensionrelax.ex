@@ -34,7 +34,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkTensionrelax do
 
     Interpreter.apply_status(type, id, :sc_tensionrelax,
       val1: level,
-      duration: Enum.at(definition.duration, level - 1),
+      duration: Definition.table_at_level(definition.duration, level),
       caster_id: id
     )
 

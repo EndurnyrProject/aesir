@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliSpeed do
     damage_kind: :misc
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -26,7 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliSpeed do
       val2: 10 + 10 * level,
       caster_id: caster.world_gid,
       source_type: :homunculus,
-      duration: Enum.at(definition.duration, level - 1)
+      duration: Definition.table_at_level(definition.duration, level)
     ]
 
     StatusInterpreter.apply_status(:homunculus, caster.world_gid, :sc_speed, params)

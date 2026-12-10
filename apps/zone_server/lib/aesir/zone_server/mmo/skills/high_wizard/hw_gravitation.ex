@@ -122,7 +122,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwGravitation do
     StatusInterpreter.apply_status(:player, id, :sc_gravitation,
       val1: level,
       caster_id: id,
-      duration: Enum.at(definition.unit_duration, level - 1),
+      duration: Definition.table_at_level(definition.unit_duration, level),
       state: %{self?: true, group_id: group_id}
     )
 
@@ -139,7 +139,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwGravitation do
        cells: Layout.square(center, definition.splash_radius),
        state: %{},
        interval: definition.hit_interval,
-       duration: Enum.at(definition.unit_duration, level - 1),
+       duration: Definition.table_at_level(definition.unit_duration, level),
        path_check: true,
        unit_range: 0,
        no_overlap: true,

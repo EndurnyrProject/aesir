@@ -40,6 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmEndure do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -54,7 +55,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmEndure do
   def cast(caster, :self, level, definition) do
     adapter = Caster.for(caster)
     caster_id = adapter.id(caster)
-    duration = Enum.at(definition.duration, level - 1)
+    duration = Definition.table_at_level(definition.duration, level)
     params = [val1: level, caster_id: caster_id, duration: duration]
 
     StatusInterpreter.apply_status(adapter.unit_type(caster), caster_id, :sc_endure, params)

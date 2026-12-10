@@ -35,7 +35,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StPreserve do
 
     StatusInterpreter.apply_status(unit_type, unit_id, :sc_preserve,
       val1: level,
-      duration: Enum.at(definition.duration, level - 1),
+      duration: Definition.table_at_level(definition.duration, level),
       caster_id: unit_id,
       source_type: unit_type
     )

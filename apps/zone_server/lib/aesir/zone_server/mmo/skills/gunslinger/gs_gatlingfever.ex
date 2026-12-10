@@ -61,7 +61,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsGatlingfever do
       val4: 5 * level,
       caster_id: id,
       source_type: type,
-      duration: Enum.fetch!(definition.duration, level - 1)
+      duration: Definition.table_at_level(definition.duration, level)
     )
   end
 end

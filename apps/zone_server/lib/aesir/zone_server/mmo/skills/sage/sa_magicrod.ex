@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaMagicrod do
     after_cast_delay: [renewal: List.duplicate(1_000, 5), pre_renewal: []]
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -32,7 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaMagicrod do
       val1: level,
       val2: 20 * level,
       caster_id: caster_id,
-      duration: Enum.at(definition.duration, level - 1)
+      duration: Definition.table_at_level(definition.duration, level)
     ]
 
     StatusInterpreter.apply_status(:player, caster_id, :sc_magicrod, params)

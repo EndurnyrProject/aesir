@@ -61,7 +61,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.Endow do
     case StatusInterpreter.apply_status(:player, target_id, status,
            val1: level,
            caster_id: caster_id,
-           duration: Enum.at(definition.duration, level - 1)
+           duration: Definition.table_at_level(definition.duration, level)
          ) do
       :ok -> {:ok, caster}
       {:error, reason} -> refused(caster, target_id, reason)

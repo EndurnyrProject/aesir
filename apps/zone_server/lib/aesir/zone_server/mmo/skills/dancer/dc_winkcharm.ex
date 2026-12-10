@@ -39,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcWinkcharm do
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -94,7 +95,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcWinkcharm do
   def cast(%PlayerState{character_id: caster_id} = caster, {:unit, target_id}, level, definition) do
     with {:ok, _pid, _target, target_type} <- TargetResolver.resolve(target_id),
          {:ok, target} <- Combat.resolve_combatant(target_id) do
-      duration = Enum.at(definition.duration, level - 1)
+      duration = Definition.table_at_level(definition.duration, level)
 
       charmed =
         apply_effect(

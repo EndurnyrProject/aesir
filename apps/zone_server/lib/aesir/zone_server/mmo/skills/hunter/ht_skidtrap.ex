@@ -33,6 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtSkidtrap do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat.Knockback
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skills.Hunter.Trap
@@ -58,7 +59,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtSkidtrap do
        cells: [center],
        state: Trap.place_state(level, stats, group),
        interval: definition.hit_interval,
-       duration: Enum.at(definition.unit_duration, level - 1),
+       duration: Definition.table_at_level(definition.unit_duration, level),
        unit_range: 1,
        visibility: Trap.visibility(:ht_skidtrap)
      }}

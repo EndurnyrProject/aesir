@@ -146,8 +146,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpBasilica do
       %{cast_time: -1, fixed_cast_time: 0}
     else
       %{
-        cast_time: Enum.at(definition.cast_time, level - 1, 0),
-        fixed_cast_time: Enum.at(definition.fixed_cast_time, level - 1, 0)
+        cast_time: Definition.table_at_level(definition.cast_time, level),
+        fixed_cast_time: Definition.table_at_level(definition.fixed_cast_time, level)
       }
     end
   end
@@ -157,7 +157,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpBasilica do
   @spec dynamic_after_cast_delay(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
           non_neg_integer()
   def dynamic_after_cast_delay(caster, _target, level, definition) do
-    table = Enum.at(definition.after_cast_delay, level - 1, 0)
+    table = Definition.table_at_level(definition.after_cast_delay, level)
 
     cond do
       GameMode.mode() == :renewal -> table
@@ -261,7 +261,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpBasilica do
     case StatusInterpreter.apply_status(:player, id, :sc_basilica_buff,
            val1: level,
            caster_id: id,
-           duration: Enum.at(definition.duration, level - 1)
+           duration: Definition.table_at_level(definition.duration, level)
          ) do
       :ok -> {:ok, caster}
       {:error, _reason} = error -> error
@@ -297,7 +297,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpBasilica do
     params = [
       val1: level,
       val2: group_id,
-      duration: Enum.at(definition.duration, level - 1),
+      duration: Definition.table_at_level(definition.duration, level),
       caster_id: id
     ]
 

@@ -46,7 +46,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrKyrie do
         val2: barrier_hp(target_state, level),
         val3: div(level, 2) + 5,
         caster_id: caster_id,
-        duration: Enum.at(definition.duration, level - 1)
+        duration: Definition.table_at_level(definition.duration, level)
       )
 
       {:ok, caster}

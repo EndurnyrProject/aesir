@@ -131,7 +131,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrBenedictio do
     params = [
       val1: level,
       caster_id: caster.character_id,
-      duration: Enum.at(definition.duration, level - 1)
+      duration: Definition.table_at_level(definition.duration, level)
     ]
 
     source = {:player, caster.character_id}

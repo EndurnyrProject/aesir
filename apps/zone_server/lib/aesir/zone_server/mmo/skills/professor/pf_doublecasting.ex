@@ -36,7 +36,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfDoublecasting do
     StatusInterpreter.apply_status(:player, id, :sc_doublecast,
       val1: level,
       caster_id: id,
-      duration: Enum.at(definition.duration, level - 1)
+      duration: Definition.table_at_level(definition.duration, level)
     )
 
     {:ok, caster}

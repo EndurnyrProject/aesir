@@ -89,7 +89,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfMindbreaker do
         with :ok <-
                StatusInterpreter.apply_status(type, id, :sc_mindbreaker,
                  val1: level,
-                 duration: Enum.at(definition.duration, level - 1),
+                 duration: Definition.table_at_level(definition.duration, level),
                  caster_id: elem(caster_ref, 1),
                  source_type: elem(caster_ref, 0)
                ) do

@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.ItemEnchantarms do
     damage_kind: :none
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -35,7 +36,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.ItemEnchantarms do
     params = [
       val1: level - 1,
       caster_id: caster_id,
-      duration: Enum.at(definition.duration, level - 1)
+      duration: Definition.table_at_level(definition.duration, level)
     ]
 
     StatusInterpreter.apply_status(:player, caster_id, :sc_enchantarms, params)

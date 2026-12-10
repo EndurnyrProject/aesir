@@ -39,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvoke do
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -50,7 +51,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvoke do
   def cast(caster, {:unit, target_ref}, level, definition) do
     adapter = Caster.for(caster)
     caster_id = adapter.id(caster)
-    duration = Enum.at(definition.duration, level - 1)
+    duration = Definition.table_at_level(definition.duration, level)
 
     params = [
       val1: level,

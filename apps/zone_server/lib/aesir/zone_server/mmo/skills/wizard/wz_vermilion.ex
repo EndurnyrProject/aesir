@@ -55,6 +55,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilion do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
@@ -67,7 +68,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilion do
   @spec on_place(Group.t()) :: {:ok, Ground.placement()}
   def on_place(%Group{center: center, level: level}) do
     definition = definition()
-    idx = min(level, definition.max_level) - 1
 
     {:ok,
      %{
@@ -75,7 +75,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilion do
        state: %{},
        interval: definition.hit_interval,
        initial_delay: 0,
-       duration: Enum.at(definition.unit_duration, idx),
+       duration: Definition.table_at_level(definition.unit_duration, level),
        lifecycle_policy: %LifecyclePolicy{on_caster_loss: :skip_action},
        unit_range: 1,
        no_overlap: true,
@@ -135,11 +135,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilion do
 
   # The Blind roll is the hit's additional effect.
   defp blind(group, definition, {unit_type, target_id}) do
-    idx = min(group.level, definition.max_level) - 1
-
     StatusInterpreter.apply_status(unit_type, target_id, definition.status,
       val1: group.level,
-      duration: Enum.at(definition.duration, idx),
+      duration: Definition.table_at_level(definition.duration, group.level),
       success_rate: blind_chance(group.level),
       caster_id: group.caster_id,
       source_type: group.caster_type

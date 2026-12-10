@@ -35,6 +35,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcEarthquake do
   alias Aesir.ZoneServer.Mmo.Combat.AtkPercent
   alias Aesir.ZoneServer.Mmo.Combat.DamageInputs
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
@@ -52,7 +53,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcEarthquake do
        cells: [center],
        state: %{ignore_land_protector: true},
        interval: definition.hit_interval,
-       duration: Enum.at(definition.unit_duration, level_index(level)),
+       duration: Definition.table_at_level(definition.unit_duration, level),
        unit_range: reach(level)
      }}
   end

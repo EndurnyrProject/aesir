@@ -67,13 +67,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlDecagiTest do
       assert {:ok, @caster} = AlDecagi.cast(@caster, {:unit, @target_id}, 10, definition)
     end
 
-    test "canonical extended level 48 retains val1 and clamps duration to level 10",
+    test "canonical extended level 48 retains val1 and projects the duration past level 13",
          %{definition: definition} do
       expect(StatusInterpreter, :apply_status, fn _unit_type,
                                                   @target_id,
                                                   :sc_decreaseagi,
                                                   params ->
-        assert params[:duration] == 130_000
+        # Filled to 140_000/150_000/160_000 at levels 11-13, then
+        # 160_000 + 36 * 10_000 / 2 + 35 * 10_000 / 2.
+        assert params[:duration] == 515_000
         assert params[:val1] == 48
         :ok
       end)

@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomdust do
 
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -45,7 +46,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomdust do
        cells: Enum.map(@offsets, fn {dx, dy} -> {x + dx, y + dy} end),
        state: %{},
        interval: definition.hit_interval,
-       duration: Enum.at(definition.unit_duration, level - 1),
+       duration: Definition.table_at_level(definition.unit_duration, level),
        unit_range: 1
      }}
   end

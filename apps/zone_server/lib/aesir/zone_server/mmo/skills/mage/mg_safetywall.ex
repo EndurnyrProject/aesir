@@ -53,6 +53,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSafetywall do
     item_cost: [%{id: 717, amount: 1}]
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
@@ -62,6 +63,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSafetywall do
 
   @behaviour Ground
 
+  @doc false
+  @spec cast(map(), {:ground, integer(), integer()}, pos_integer(), Definition.t()) ::
+          {:ok, map()} | {:ok, map(), :no_consume} | {:error, term()}
   def cast(caster, {:ground, x, y}, level, _definition) do
     case Unit.place(caster, :mg_safetywall, level, {x, y}) do
       {:ok, group} ->
@@ -93,7 +97,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSafetywall do
        cells: [center],
        state: %{hits_remaining: level + 1, shield_hp: shield_hp(GameMode.mode(), level, stats)},
        interval: definition.hit_interval,
-       duration: Enum.at(definition.unit_duration, level - 1)
+       duration: Definition.table_at_level(definition.unit_duration, level)
      }}
   end
 

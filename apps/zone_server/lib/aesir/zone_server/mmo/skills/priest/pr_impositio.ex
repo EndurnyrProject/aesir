@@ -65,7 +65,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrImpositio do
       val1: level,
       val2: 5 * level,
       caster_id: caster_id,
-      duration: Enum.at(definition.duration, level - 1)
+      duration: Definition.table_at_level(definition.duration, level)
     ]
   end
 

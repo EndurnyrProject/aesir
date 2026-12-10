@@ -42,6 +42,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlDecagi do
     ]
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -55,7 +56,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlDecagi do
     rate = 50 + 3 * level + div(base_level + caster_int, 5)
 
     {unit_type, unit_id} = target_ref(target)
-    duration = Enum.at(definition.duration, min(level, length(definition.duration)) - 1)
+    duration = Definition.table_at_level(definition.duration, level)
 
     StatusInterpreter.apply_status(unit_type, unit_id, :sc_decreaseagi,
       val1: level,

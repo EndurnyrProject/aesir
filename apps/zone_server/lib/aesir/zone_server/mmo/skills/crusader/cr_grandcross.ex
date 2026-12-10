@@ -59,6 +59,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.CastendStrip
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
@@ -135,7 +136,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
   defp placement(%Group{origin: origin, level: level}) do
     cells = Layout.grand_cross(origin)
     definition = definition()
-    duration = Enum.at(definition.unit_duration, level - 1)
+    duration = Definition.table_at_level(definition.unit_duration, level)
 
     {:ok,
      %{

@@ -55,6 +55,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFirewall do
   alias Aesir.ZoneServer.Mmo.Combat.Endure
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
@@ -83,7 +84,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFirewall do
        cells: cells,
        state: %{cell_budget: Map.new(cells, &{&1, 4 + level})},
        interval: definition.hit_interval,
-       duration: duration(group, Enum.at(definition.unit_duration, level - 1)),
+       duration: duration(group, Definition.table_at_level(definition.unit_duration, level)),
        unit_range: 0,
        path_check: true
      }}

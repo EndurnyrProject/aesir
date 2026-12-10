@@ -58,6 +58,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSanctuary do
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
   alias Aesir.ZoneServer.Mmo.Combat.SkillHeal
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Unit
@@ -107,7 +108,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSanctuary do
        cells: Enum.map(@layout, fn {dx, dy} -> {cx + dx, cy + dy} end),
        state: %{hits_remaining: level + 3},
        interval: definition.hit_interval,
-       duration: Enum.at(definition.unit_duration, level - 1),
+       duration: Definition.table_at_level(definition.unit_duration, level),
        unit_range: 1,
        no_overlap: true,
        path_check: true

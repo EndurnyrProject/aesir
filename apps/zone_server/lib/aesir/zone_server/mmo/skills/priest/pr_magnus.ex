@@ -39,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrMagnus do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
 
@@ -93,7 +94,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrMagnus do
        cells: Enum.map(@footprint, fn {dx, dy} -> {x + dx, y + dy} end),
        state: %{},
        interval: definition.hit_interval,
-       duration: Enum.at(definition.unit_duration, level - 1),
+       duration: Definition.table_at_level(definition.unit_duration, level),
        unit_range: 1,
        no_overlap: true,
        path_check: true

@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcAgiup do
     duration: Enum.map(1..10, &(&1 * 10_000))
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -37,7 +38,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcAgiup do
     case StatusInterpreter.apply_status(unit_type, caster_id, :sc_agiup,
            val1: @move_haste,
            val2: @flee_rate,
-           duration: Enum.at(definition.duration, level - 1),
+           duration: Definition.table_at_level(definition.duration, level),
            caster_id: caster_id,
            source_id: caster_id
          ) do

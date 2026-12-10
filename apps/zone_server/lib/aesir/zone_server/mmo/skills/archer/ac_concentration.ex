@@ -37,6 +37,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcConcentration do
     damage_splash: true
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -57,7 +58,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcConcentration do
       val3: Stats.get_equipment_modifier(caster.stats, :agi),
       val4: Stats.get_equipment_modifier(caster.stats, :dex),
       caster_id: caster_id,
-      duration: Enum.at(definition.duration, level - 1)
+      duration: Definition.table_at_level(definition.duration, level)
     ]
 
     StatusInterpreter.apply_status(:player, caster_id, :sc_concentrate, params)

@@ -39,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnova do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
@@ -103,7 +104,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnova do
   defp freeze(source, {unit_type, target_id}, level, definition, resistance_roll) do
     StatusInterpreter.apply_status(unit_type, target_id, :sc_freeze,
       val1: level,
-      duration: Enum.at(definition.duration, level - 1),
+      duration: Definition.table_at_level(definition.duration, level),
       success_rate: freeze_chance(source.unit_type, level),
       resistance_roll: resistance_roll,
       caster_id: source.unit_id,

@@ -84,7 +84,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersio do
     StatusInterpreter.apply_status(unit_type, target_id, :sc_aspersio,
       val1: level,
       caster_id: caster_id,
-      duration: Enum.at(definition.duration, level - 1)
+      duration: Definition.table_at_level(definition.duration, level)
     )
 
     {:ok, caster}

@@ -66,7 +66,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrCultivation do
       true ->
         _ =
           Coordinator.summon_mob(caster.map_name, plant(level), x, y,
-            lifetime_ms: Enum.at(definition.duration, level - 1)
+            lifetime_ms: Definition.table_at_level(definition.duration, level)
           )
 
         {:ok, caster}

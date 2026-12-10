@@ -43,7 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsPoisonreact do
   def cast(%PlayerState{character_id: caster_id} = caster, :self, level, definition) do
     StatusInterpreter.apply_status(:player, caster_id, :sc_poisonreact,
       val1: level,
-      duration: Enum.at(definition.duration, level - 1),
+      duration: Definition.table_at_level(definition.duration, level),
       caster_id: caster_id,
       source_type: :player
     )

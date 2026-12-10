@@ -62,7 +62,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcCriticalwound do
 
     StatusInterpreter.apply_status(type, id, definition.status,
       val1: level,
-      duration: Enum.at(definition.duration, level - 1, List.last(definition.duration)),
+      duration: Definition.table_at_level(definition.duration, level),
       success_rate: 100,
       caster_id: adapter.id(caster),
       source_type: adapter.unit_type(caster)

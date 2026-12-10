@@ -39,7 +39,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnWindwalk do
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
   def cast(%PlayerState{character_id: id} = caster, :self, level, definition) do
-    params = [val1: level, caster_id: id, duration: Enum.at(definition.duration, level - 1)]
+    params = [
+      val1: level,
+      caster_id: id,
+      duration: Definition.table_at_level(definition.duration, level)
+    ]
 
     if PartySplash.caster_included?(caster),
       do: StatusInterpreter.apply_status(:player, id, :sc_windwalk, params)

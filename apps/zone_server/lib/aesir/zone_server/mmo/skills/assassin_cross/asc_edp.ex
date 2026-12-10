@@ -86,7 +86,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscEdp do
     adapter = Caster.for(caster)
     type = adapter.unit_type(caster)
     id = adapter.id(caster)
-    duration = Enum.at(definition.duration, level - 1, List.last(definition.duration))
+    duration = Definition.table_at_level(definition.duration, level)
 
     {aura, marker} =
       if GameMode.mode() == :renewal,

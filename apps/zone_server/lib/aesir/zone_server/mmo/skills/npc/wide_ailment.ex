@@ -33,7 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.WideAilment do
          true <- map_name == caster.map_name do
       combatant = caster.__struct__.to_combatant(caster)
       radius = Definition.splash_radius_at_level(definition, level)
-      duration = Enum.at(definition.duration, level - 1, List.last(definition.duration))
+      duration = Definition.table_at_level(definition.duration, level)
 
       for {type, id} <- Combat.splash_targets(map_name, {cx, cy}, radius, combatant) do
         StatusInterpreter.apply_status(type, id, definition.status,

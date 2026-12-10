@@ -30,7 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.ElementChange do
       StatusInterpreter.apply_status(:mob, target_id, definition.status,
         val1: level,
         val2: ElementModifiers.id(definition.element),
-        duration: Enum.at(definition.duration, level - 1)
+        duration: Definition.table_at_level(definition.duration, level)
       )
     end
 

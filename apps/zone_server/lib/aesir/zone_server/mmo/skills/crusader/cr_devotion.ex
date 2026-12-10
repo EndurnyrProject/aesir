@@ -192,7 +192,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrDevotion do
   defp link_devotee(caster, crusader_id, devotee_id, level, definition, slot) do
     link_id = make_ref()
     range = Definition.range_at_level(definition, level)
-    duration = Enum.at(definition.duration, level - 1)
+    duration = Definition.table_at_level(definition.duration, level)
 
     params = [
       caster_id: crusader_id,

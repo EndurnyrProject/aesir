@@ -39,7 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexaeterna do
     with {:ok, %{unit_type: unit_type}} <- Combat.resolve_combatant(target_id) do
       StatusInterpreter.apply_status(unit_type, target_id, :sc_aeterna,
         caster_id: caster_id,
-        duration: Enum.at(definition.duration, level - 1)
+        duration: Definition.table_at_level(definition.duration, level)
       )
 
       {:ok, caster}

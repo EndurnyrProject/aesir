@@ -104,7 +104,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBrandishspear do
         caster,
         origin,
         :sc_stripweapon,
-        Enum.at(definition.duration, level - 1)
+        Definition.table_at_level(definition.duration, level)
       )
 
       str = caster_str(caster, caster.__struct__.to_combatant(caster))

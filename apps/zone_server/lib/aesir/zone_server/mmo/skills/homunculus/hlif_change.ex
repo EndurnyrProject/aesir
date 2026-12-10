@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifChange do
     damage_kind: :none
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
 
@@ -32,7 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifChange do
       val3: 20 * level,
       caster_id: caster.world_gid,
       source_type: :homunculus,
-      duration: Enum.fetch!(definition.duration, level - 1)
+      duration: Definition.table_at_level(definition.duration, level)
     ]
 
     StatusInterpreter.apply_status(:homunculus, caster.world_gid, :sc_change, params)

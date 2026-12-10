@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzQuagmire do
     status: :sc_quagmire,
     target_hidden: true
 
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
@@ -50,7 +51,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzQuagmire do
        state: %{},
        interval: @reconcile_interval,
        initial_delay: 0,
-       duration: Enum.at(definition.unit_duration, level - 1)
+       duration: Definition.table_at_level(definition.unit_duration, level)
      }}
   end
 

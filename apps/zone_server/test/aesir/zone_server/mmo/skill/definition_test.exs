@@ -442,7 +442,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.DefinitionTest do
       assert Definition.ammo_qty_at_level(defn, 5) == 10
     end
 
-    test "requires nothing past the declared amounts or below one unit" do
+    test "requires nothing at a nonpositive amount; past the list, reads the filled table" do
       defn =
         Definition.build!(
           @required_opts ++ [require_ammo: [:arrow], ammo_qty: [2, 0]],
@@ -451,7 +451,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.DefinitionTest do
 
       assert Definition.ammo_qty_at_level(defn, 1) == 2
       assert Definition.ammo_qty_at_level(defn, 2) == 0
-      assert Definition.ammo_qty_at_level(defn, 9) == 0
+      assert Definition.ammo_qty_at_level(defn, 9) == 1
     end
 
     test "requires nothing when a type is declared without an amount" do

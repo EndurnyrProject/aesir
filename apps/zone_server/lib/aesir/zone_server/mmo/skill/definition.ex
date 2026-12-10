@@ -637,53 +637,50 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
 
   A flat `range` (the common case, including the `-1` "use the weapon's
   range" sentinel) is returned unchanged regardless of level. A per-level
-  list is indexed at `level - 1`; an unlearned preview (`level` `0`) reads
-  the first level's entry rather than wrapping to the list's last element.
+  list is read with `table_at_level/2`; an unlearned preview (`level` `0`)
+  reads the first level's entry.
   """
   @spec range_at_level(t(), non_neg_integer()) :: integer()
   def range_at_level(%__MODULE__{range: range}, _level) when is_integer(range), do: range
 
-  def range_at_level(%__MODULE__{range: range}, level) when is_list(range) do
-    Enum.at(range, max(level - 1, 0), List.last(range))
-  end
+  def range_at_level(%__MODULE__{range: range}, level) when is_list(range),
+    do: table_at_level(range, max(level, 1))
 
   @doc """
-  Resolves a scalar or per-level unit range, using the last value above the
-  table. A unit whose range is 0 or less covers its own cell.
+  Resolves a scalar or per-level unit range, a list read with
+  `table_at_level/2`. A unit whose range is 0 or less covers its own cell.
   """
   @spec unit_range_at_level(t(), non_neg_integer()) :: non_neg_integer()
   def unit_range_at_level(%__MODULE__{unit_range: range}, _level) when is_integer(range),
     do: range
 
-  def unit_range_at_level(%__MODULE__{unit_range: ranges}, level) when is_list(ranges) do
-    Enum.at(ranges, max(level - 1, 0), List.last(ranges))
-  end
+  def unit_range_at_level(%__MODULE__{unit_range: ranges}, level) when is_list(ranges),
+    do: table_at_level(ranges, max(level, 1))
 
-  @doc "Resolves a scalar or per-level splash radius, using the last value above the table."
+  @doc "Resolves a scalar or per-level splash radius, a list read with `table_at_level/2`."
   @spec splash_radius_at_level(t(), non_neg_integer()) :: non_neg_integer()
   def splash_radius_at_level(%__MODULE__{splash_radius: radius}, _level)
       when is_integer(radius), do: radius
 
-  def splash_radius_at_level(%__MODULE__{splash_radius: radii}, level) when is_list(radii) do
-    Enum.at(radii, max(level - 1, 0), List.last(radii))
-  end
+  def splash_radius_at_level(%__MODULE__{splash_radius: radii}, level) when is_list(radii),
+    do: table_at_level(radii, max(level, 1))
 
   @doc """
   Resolves a skill's declared signed hit divisions for `level`.
 
-  A scalar count applies to every level; a per-level list is indexed at
-  `level - 1`, with level `0` reading the first entry.
+  A scalar count applies to every level; a per-level list is read with
+  `table_at_level/2`, with level `0` reading the first entry.
   """
   @spec hit_count_at_level(t(), non_neg_integer()) :: integer()
   def hit_count_at_level(%__MODULE__{hit_count: count}, _level) when is_integer(count),
     do: count
 
-  def hit_count_at_level(%__MODULE__{hit_count: counts}, level) when is_list(counts) do
-    Enum.at(counts, max(level - 1, 0), List.last(counts))
-  end
+  def hit_count_at_level(%__MODULE__{hit_count: counts}, level) when is_list(counts),
+    do: table_at_level(counts, max(level, 1))
 
   @doc """
-  Resolves the ammunition units a skill level requires in the ammo slot.
+  Resolves the ammunition units a skill level requires in the ammo slot, read
+  with `requirement_at_level/2`.
 
   Returns `0` when the skill declares no ammo type, or when the level's amount
   is not positive: the source only checks ammunition when the resolved
@@ -693,7 +690,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   def ammo_qty_at_level(%__MODULE__{require_ammo: []}, _level), do: 0
 
   def ammo_qty_at_level(%__MODULE__{ammo_qty: amounts}, level) do
-    case Enum.at(amounts, max(level - 1, 0), 0) do
+    case requirement_at_level(amounts, max(level, 1)) do
       qty when is_integer(qty) and qty > 0 -> qty
       _none -> 0
     end

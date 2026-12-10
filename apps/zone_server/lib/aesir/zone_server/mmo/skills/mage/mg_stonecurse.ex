@@ -42,6 +42,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
 
   alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -63,7 +64,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
         val1: level,
         val2: caster_id,
         caster_id: caster_id,
-        duration: Enum.at(definition.duration, level - 1),
+        duration: Definition.table_at_level(definition.duration, level),
         state: %{delay: @wait_ms},
         success_rate: 4 * level + 20
       )

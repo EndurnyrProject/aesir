@@ -57,7 +57,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WsCartboost do
       val1: level,
       caster_id: source_id,
       source_type: source_type,
-      duration: Enum.at(definition.duration, level - 1, 60_000)
+      duration: Definition.table_at_level(definition.duration, level)
     )
   end
 end

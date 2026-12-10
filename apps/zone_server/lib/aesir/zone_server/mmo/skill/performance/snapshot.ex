@@ -48,7 +48,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot do
       end)
 
     duration =
-      Keyword.get_lazy(opts, :duration, fn -> Enum.fetch!(definition.duration, level - 1) end)
+      Keyword.get_lazy(opts, :duration, fn ->
+        Definition.table_at_level(definition.duration, level)
+      end)
 
     eligible? = Keyword.get(opts, :eligible?, fn _recipient -> true end)
     direct? = Keyword.get(opts, :additional_effect, false)

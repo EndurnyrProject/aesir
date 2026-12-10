@@ -38,6 +38,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjTatamigaeshi do
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
@@ -137,7 +138,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjTatamigaeshi do
       val1: level,
       caster_id: caster_id,
       source_type: unit_type,
-      duration: Enum.at(definition.duration2, level - 1)
+      duration: Definition.table_at_level(definition.duration2, level)
     )
   end
 end

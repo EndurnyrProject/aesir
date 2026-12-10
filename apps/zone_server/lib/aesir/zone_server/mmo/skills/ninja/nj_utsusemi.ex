@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjUtsusemi do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -43,7 +44,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjUtsusemi do
       val1: level,
       caster_id: caster_id,
       source_type: unit_type,
-      duration: Enum.at(definition.duration, level - 1)
+      duration: Definition.table_at_level(definition.duration, level)
     ]
 
     StatusInterpreter.apply_status(unit_type, caster_id, :sc_utsusemi, params)

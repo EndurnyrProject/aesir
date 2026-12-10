@@ -56,7 +56,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrFullprotection do
           StatusInterpreter.apply_status(:player, target_id, Map.fetch!(@statuses, slot),
             val1: level,
             caster_id: caster.character_id,
-            duration: Enum.at(definition.duration, level - 1)
+            duration: Definition.table_at_level(definition.duration, level)
           )
         end)
 

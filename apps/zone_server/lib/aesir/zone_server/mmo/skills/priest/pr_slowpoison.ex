@@ -80,7 +80,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoison do
   end
 
   defp apply_slow_poison(unit_type, target_id, caster_id, level, definition, caster) do
-    duration = Enum.at(definition.duration, level - 1)
+    duration = Definition.table_at_level(definition.duration, level)
 
     StatusInterpreter.apply_status(unit_type, target_id, :sc_slowpoison,
       caster_id: caster_id,

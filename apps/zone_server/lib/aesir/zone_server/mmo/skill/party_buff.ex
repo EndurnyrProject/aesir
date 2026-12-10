@@ -85,7 +85,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuff do
 
     params = [
       val1: level,
-      duration: Enum.at(definition.duration, level - 1, List.last(definition.duration) || 0),
+      duration: Definition.table_at_level(definition.duration, level),
       caster_id: adapter.id(caster),
       source_type: adapter.unit_type(caster),
       skill_id: definition.id

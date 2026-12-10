@@ -119,7 +119,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow do
     _ =
       StatusInterpreter.apply_status(target_type, target_id, :sc_stun,
         val1: level,
-        duration: Enum.at(definition.duration, level - 1),
+        duration: Definition.table_at_level(definition.duration, level),
         success_rate: 10 + 2 * level,
         caster_id: caster_id,
         source_type: source_type

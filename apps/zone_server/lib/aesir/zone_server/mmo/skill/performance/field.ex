@@ -168,7 +168,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field do
       cells: Layout.square(center, perf.layout_radius),
       state: %{},
       interval: 1_000,
-      duration: Enum.fetch!(definition.duration, level - 1),
+      duration: Definition.table_at_level(definition.duration, level),
       lifecycle_policy: %LifecyclePolicy{exclusive_family: :performance}
     }
 

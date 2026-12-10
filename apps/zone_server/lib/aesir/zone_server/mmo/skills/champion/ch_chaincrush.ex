@@ -57,7 +57,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChChaincrush do
           {:ok, PlayerState.t()} | {:error, atom()}
   def cast(caster, {:unit, target_id}, level, definition) do
     now = now()
-    duration = Enum.at(definition.after_cast_delay, level - 1, 0)
+    duration = Definition.table_at_level(definition.after_cast_delay, level)
 
     with :ok <- Root.check_cast(:player, caster.character_id, definition.id),
          :ok <-

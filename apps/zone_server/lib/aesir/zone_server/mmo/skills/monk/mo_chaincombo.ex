@@ -89,7 +89,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoChaincombo do
 
     with :ok <- Root.check_cast(:player, caster.character_id, definition.id),
          :ok <- Combat.execute_skill_attack(caster, target_id, opts),
-         delay <- Enum.at(definition.after_cast_delay, level - 1, 0) do
+         delay <- Definition.table_at_level(definition.after_cast_delay, level) do
       Combo.open_follow_up(caster, :quadruple, now, delay)
     end
   end

@@ -89,7 +89,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoCombofinish do
              target_id,
              skill_options(caster, level, definition)
            ),
-         duration <- Enum.at(definition.after_cast_delay, level - 1, 0) do
+         duration <- Definition.table_at_level(definition.after_cast_delay, level) do
       Combo.open_follow_up(caster, :thrust, now, duration)
     else
       {:error, _reason} = error -> error

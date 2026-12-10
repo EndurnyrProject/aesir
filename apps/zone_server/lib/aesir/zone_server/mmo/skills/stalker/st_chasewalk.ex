@@ -42,8 +42,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StChasewalk do
       %{cast_time: -1, fixed_cast_time: 0}
     else
       %{
-        cast_time: Enum.at(definition.cast_time, level - 1, 0),
-        fixed_cast_time: Enum.at(definition.fixed_cast_time, level - 1, 0)
+        cast_time: Definition.table_at_level(definition.cast_time, level),
+        fixed_cast_time: Definition.table_at_level(definition.fixed_cast_time, level)
       }
     end
   end

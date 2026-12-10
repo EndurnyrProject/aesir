@@ -28,7 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.EquipmentAilmentsTest do
     %{caster: caster}
   end
 
-  test "per-level splash geometry uses the declared level and caps over-level selections" do
+  test "per-level splash geometry uses the declared level and fills over-level selections from the trend" do
     definition =
       Definition.build!(
         [
@@ -43,7 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.EquipmentAilmentsTest do
 
     assert Definition.splash_radius_at_level(definition, 0) == 2
     assert Definition.splash_radius_at_level(definition, 2) == 5
-    assert Definition.splash_radius_at_level(definition, 9) == 14
+    assert Definition.splash_radius_at_level(definition, 9) == 26
     assert Definition.splash_radius_at_level(%{definition | splash_radius: 3}, 5) == 3
   end
 

@@ -25,9 +25,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
   A field compares as a per-level sequence over the source row's `MaxLevel`:
   the source side is the expansion above, the Aesir side is the definition's
   own value repeated (scalar) or extended past its own length the way the
-  engine reads it: the timing and cost tables (cast times, after-cast delay,
-  cooldown, SP, HP, zeny and sphere costs) through
-  `Definition.table_at_level/2`, the others by their last value; an empty
+  engine reads it: every per-level table except knockback through
+  `Definition.table_at_level/2`, knockback by its last value; an empty
   Aesir list, meaning the field was never declared, extends as `0`. One
   finding is produced per field whose sequences
   differ, never per level. HP cost rates are compared as signed values: a
@@ -41,9 +40,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
   @type finding :: %{field: atom(), aesir: term(), source: term()}
 
   @numeric_fields [
-    {["Range"], "Size", :range, false},
-    {["HitCount"], "Count", :hit_count, false},
-    {["SplashArea"], "Area", :splash_radius, false},
+    {["Range"], "Size", :range, true},
+    {["HitCount"], "Count", :hit_count, true},
+    {["SplashArea"], "Area", :splash_radius, true},
     {["Knockback"], "Amount", :knockback, false},
     {["CastTime"], "Time", :cast_time, true},
     {["FixedCastTime"], "Time", :fixed_cast_time, true},

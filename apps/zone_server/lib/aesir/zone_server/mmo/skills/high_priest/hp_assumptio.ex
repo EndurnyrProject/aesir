@@ -115,7 +115,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpAssumptio do
     refresh = if unit_id == caster_id, do: [], else: [owner_refresh: :notify]
 
     params =
-      [val1: level, caster_id: caster_id, duration: Enum.at(definition.duration, level - 1)] ++
+      [
+        val1: level,
+        caster_id: caster_id,
+        duration: Definition.table_at_level(definition.duration, level)
+      ] ++
         refresh
 
     StatusInterpreter.apply_status(unit_type, unit_id, :sc_assumptio, params)

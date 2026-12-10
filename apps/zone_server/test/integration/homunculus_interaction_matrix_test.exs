@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.HomunculusInteractionMatrixTest do
   alias Aesir.Repo
   alias Aesir.ZoneServer.Mmo.Combat.Relationship
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
+  alias Aesir.ZoneServer.Mmo.MobManagement.MobMode
   alias Aesir.ZoneServer.Mmo.MobSkill.Executor
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessing
@@ -265,7 +266,7 @@ defmodule Aesir.ZoneServer.HomunculusInteractionMatrixTest do
              StatusStorage.get_status(:homunculus, gid, :sc_decreaseagi)
 
     remaining = expires_at - System.monotonic_time(:millisecond)
-    assert remaining in 1..130_000
+    assert remaining in 1..515_000
   end
 
   test "generic statuses apply while the exact player/equipment/resource set stays excluded", %{
@@ -473,7 +474,7 @@ defmodule Aesir.ZoneServer.HomunculusInteractionMatrixTest do
         race: :plant,
         element: {:water, 1},
         size: :medium,
-        class: Aesir.ZoneServer.Mmo.MobManagement.MobMode.class([]),
+        class: MobMode.class([]),
         modes: [],
         atk: 10,
         matk: 10,

@@ -98,7 +98,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsEnchantpoison do
            val1: level,
            caster_id: caster_id,
            source_type: :player,
-           duration: Enum.at(definition.duration, level - 1)
+           duration: Definition.table_at_level(definition.duration, level)
          ) do
       :ok -> {:ok, caster}
       # The reference reports the refusal from inside the implementation.

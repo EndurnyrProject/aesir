@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiBloodlust do
     damage_kind: :none
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
 
@@ -29,7 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiBloodlust do
       :homunculus,
       caster.world_gid,
       :sc_bloodlust,
-      duration: Enum.fetch!(definition.duration, level - 1),
+      duration: Definition.table_at_level(definition.duration, level),
       caster_id: caster.world_gid,
       source_type: :homunculus,
       val1: level,

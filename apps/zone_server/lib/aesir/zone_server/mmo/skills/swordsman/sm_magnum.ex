@@ -122,7 +122,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnum do
     radius = Definition.splash_radius_at_level(definition, level)
     _ = Combat.execute_splash_attack(caster, {x, y}, radius, opts)
 
-    duration = Enum.at(definition.duration, level - 1, List.last(definition.duration))
+    duration = Definition.table_at_level(definition.duration, level)
 
     params = [
       val1: @fire_element,
@@ -148,7 +148,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnum do
   defp ring_ratio(_distance, level), do: 100 + 10 * level
 
   defp check_health_reserve(%{stats: %{current_state: %{hp: hp}}}, level, definition) do
-    if hp > Enum.at(definition.hp_cost, level - 1),
+    if hp > Definition.requirement_at_level(definition.hp_cost, level),
       do: :ok,
       else: {:error, :hp_insufficient}
   end

@@ -61,7 +61,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsOverthrust do
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
   def cast(%{character_id: caster_id} = caster, :self, level, definition) do
-    duration = PartyBuff.duration_for_caster(caster, Enum.at(definition.duration, level - 1))
+    duration =
+      PartyBuff.duration_for_caster(caster, Definition.table_at_level(definition.duration, level))
 
     recipient_params = [
       val1: recipient_rate(level),

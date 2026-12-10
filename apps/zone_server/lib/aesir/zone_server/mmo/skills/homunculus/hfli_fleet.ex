@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliFleet do
     damage_kind: :none
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -27,7 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliFleet do
       val3: 5 + 5 * level,
       caster_id: caster.world_gid,
       source_type: :homunculus,
-      duration: Enum.at(definition.duration, level - 1)
+      duration: Definition.table_at_level(definition.duration, level)
     ]
 
     StatusInterpreter.apply_status(:homunculus, caster.world_gid, :sc_fleet, params)

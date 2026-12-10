@@ -57,7 +57,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnTwohandquicken do
   defp apply_buff(caster, level, definition) do
     unit_type = caster.__struct__.get_unit_type(caster)
     unit_id = caster.__struct__.get_unit_id(caster)
-    duration = Enum.at(definition.duration, level - 1)
+    duration = Definition.table_at_level(definition.duration, level)
     params = [val1: level, val2: @fixed_aspd, caster_id: unit_id, duration: duration]
 
     StatusInterpreter.apply_status(unit_type, unit_id, :sc_twohandquicken, params)

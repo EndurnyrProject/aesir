@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BdAdaptation do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Cost
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
 
@@ -66,7 +67,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BdAdaptation do
       :renewal ->
         StatusInterpreter.apply_status(:player, caster_id, :sc_adaptation,
           caster_id: caster_id,
-          duration: Enum.at(definition.duration, level - 1),
+          duration: Definition.table_at_level(definition.duration, level),
           owner_refresh: :defer
         )
 

@@ -54,7 +54,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmSelfprovoke do
         val1: level,
         caster_id: id,
         source_type: type,
-        duration: Enum.at(definition.duration, level - 1, List.last(definition.duration))
+        duration: Definition.table_at_level(definition.duration, level)
       )
 
     finish(caster, level, result)

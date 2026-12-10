@@ -84,7 +84,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessing do
   def cast(caster, target, level, definition) do
     caster_id = Active.caster_unit_id(caster)
     target_id = Active.resolve_target_id(caster, target)
-    duration = Enum.at(definition.duration, level - 1)
+    duration = Definition.table_at_level(definition.duration, level)
 
     with {:ok, unit_type, unit_id, val2} <- target_status_params(target, target_id, level) do
       params = [val1: level, val2: val2, caster_id: caster_id, duration: duration]

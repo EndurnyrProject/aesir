@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzIcewall do
     fixed_cast_time: List.duplicate(0, 10),
     sp_cost: List.duplicate(20, 10)
 
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
@@ -66,7 +67,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzIcewall do
        state: %{cell_decay: @cell_decay, exclusive_terrain: true},
        path_check: true,
        interval: definition.hit_interval,
-       duration: Enum.at(definition.unit_duration, level - 1)
+       duration: Definition.table_at_level(definition.unit_duration, level)
      }}
   end
 

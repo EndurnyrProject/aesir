@@ -68,7 +68,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidence do
           {:ok, PlayerState.t()} | {:error, atom()}
   def cast(%{character_id: caster_id} = caster, target, level, definition) do
     target_id = Active.resolve_target_id(caster, target)
-    duration = Enum.at(definition.duration, level - 1)
+    duration = Definition.table_at_level(definition.duration, level)
     {unit_type, target_id} = target_ref(target_id)
     params = [val1: level, caster_id: caster_id, duration: duration]
 

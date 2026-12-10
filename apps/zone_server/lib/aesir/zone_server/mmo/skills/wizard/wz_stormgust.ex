@@ -47,6 +47,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzStormgust do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
@@ -65,7 +66,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzStormgust do
        cells: Layout.square(center, 4),
        state: %{},
        interval: definition.hit_interval,
-       duration: Enum.at(definition.unit_duration, level - 1),
+       duration: Definition.table_at_level(definition.unit_duration, level),
        unit_range: 1,
        no_overlap: true,
        path_check: true
@@ -173,7 +174,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzStormgust do
     fn _source, {unit_type, unit_id} ->
       StatusInterpreter.apply_status(unit_type, unit_id, :sc_freeze,
         val1: group.level,
-        duration: Enum.at(definition.duration, group.level - 1),
+        duration: Definition.table_at_level(definition.duration, group.level),
         success_rate: chance,
         caster_id: group.caster_id,
         source_type: group.caster_type

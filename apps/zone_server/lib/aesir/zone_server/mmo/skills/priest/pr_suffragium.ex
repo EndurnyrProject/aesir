@@ -63,7 +63,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSuffragium do
   end
 
   defp params(caster_id, level, definition) do
-    [val1: level, caster_id: caster_id, duration: Enum.at(definition.duration, level - 1)]
+    [
+      val1: level,
+      caster_id: caster_id,
+      duration: Definition.table_at_level(definition.duration, level)
+    ]
   end
 
   defp splash_to_party(caster, splash_radius, params) do
