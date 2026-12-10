@@ -2082,7 +2082,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   defp validate_player_target(attacker, target, :player),
     do: Targeting.validate_enemy(attacker, target)
 
-  defp validate_player_target(attacker, target, _target_type),
+  defp validate_player_target(attacker, target, :mob) do
+    if Targeting.enemy?(attacker, target), do: :ok, else: {:error, :invalid_target}
+  end
+
+  defp validate_player_target(attacker, target, :skill_unit),
     do: validate_combat_permissions(attacker, target)
 
   defp validate_homunculus_target(attacker, target, :skill_unit),
