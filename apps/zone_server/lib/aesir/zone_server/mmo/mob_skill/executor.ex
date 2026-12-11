@@ -48,10 +48,12 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   alias Aesir.ZoneServer.Mmo.MobSkill.Selector
   alias Aesir.ZoneServer.Mmo.Skill.CastConditions
   alias Aesir.ZoneServer.Mmo.Skill.CastEnd
+  alias Aesir.ZoneServer.Mmo.Skill.CastExecution
   alias Aesir.ZoneServer.Mmo.Skill.Catalog, as: SkillCatalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.Skill.Unit.PlacementCheck
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -87,7 +89,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
 
   @typedoc "A resolved cast target: a concrete unit or a ground cell."
   @type target ::
-          {:unit, :player | :mob | :homunculus, integer()}
+          {:unit, :player | :mob | :homunculus | :skill_unit, integer()}
           | {:ground, integer(), integer(), atom()}
 
   @doc """
@@ -236,7 +238,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   defp anchor_cell(%MobState{instance_id: id, x: x, y: y}, {:mob, id}), do: {:ok, {x, y}}
 
   defp anchor_cell(%MobState{map_name: map}, {unit_type, unit_id}) do
-    case SpatialIndex.get_unit_position(unit_type, unit_id) do
+    case unit_position(unit_type, unit_id) do
       {:ok, {x, y, ^map}} -> {:ok, {x, y}}
       _elsewhere -> {:error, :no_target}
     end
@@ -445,9 +447,10 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
          :ok <- check_concealment(state, target, definition, phase),
          {:ok, adapted_target} <- adapt_target(target, definition, state),
          :ok <- check_placement(state, definition, adapted_target),
-         :ok <- check_walk_path(state, definition, target),
-         :ok <- module.validate(state, adapted_target, row.level, definition),
-         :ok <- check_castend_target(state, target, definition) do
+         :ok <-
+           CastConditions.validate_skill(module, state, adapted_target, row.level, definition),
+         :ok <- check_castend_target(state, target, definition),
+         :ok <- check_walk_path(state, definition, target) do
       if CastConditions.dead_target_skip?(definition, target),
         do: {:ran, {:error, :no_target}},
         else: {:ran, invoke(module, state, target, adapted_target, row, definition)}
@@ -501,7 +504,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   end
 
   defp walk_line_blocked?(state, {:unit, type, id}) when is_atom(type) do
-    case SpatialIndex.get_unit_position(type, id) do
+    case unit_position(type, id) do
       {:ok, {tx, ty, map_name}} -> blocked_line?(state, map_name, {tx, ty})
       {:error, _reason} -> false
     end
@@ -520,6 +523,10 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
     do: PlacementCheck.check(definition, {:mob, state.instance_id}, state.map_name, {x, y}, :mob)
 
   defp check_placement(_state, _definition, _target), do: :ok
+
+  # A skill-unit cell is judged as a player's cast at one is.
+  defp check_castend_target(state, {:unit, :skill_unit, id}, definition),
+    do: CastConditions.check_castend_target(state, {:unit, id}, definition)
 
   defp check_castend_target(
          %MobState{instance_id: caster_id} = state,
@@ -582,6 +589,11 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
 
   defp run_effect(module, state, raw_target, adapted_target, row, definition) do
     cond do
+      CastConditions.support_at_skill_unit?(definition, adapted_target) ->
+        module
+        |> CastExecution.cast_at_skill_unit(state, row.level, definition)
+        |> collapse(state)
+
       function_exported?(module, :mob_cast, 5) ->
         state |> module.mob_cast(raw_target, row.level, definition, row) |> mob_cast_result()
 
@@ -794,6 +806,8 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
     |> length()
   end
 
+  defp living_unit?(:skill_unit, cell_id), do: match?({:ok, _cell}, CombatTarget.present(cell_id))
+
   defp living_unit?(unit_type, unit_id) do
     case UnitRegistry.get_unit(unit_type, unit_id) do
       {:ok, {_module, state, _pid}} -> Unit.living?(state)
@@ -807,5 +821,13 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
     do: living_unit?(unit_type, unit_id) and on_caster_map?(state, unit_type, unit_id)
 
   defp on_caster_map?(%MobState{map_name: map}, unit_type, unit_id),
-    do: match?({:ok, {_x, _y, ^map}}, SpatialIndex.get_unit_position(unit_type, unit_id))
+    do: match?({:ok, {_x, _y, ^map}}, unit_position(unit_type, unit_id))
+
+  # A skill-unit cell stands where it is stored, indexed or not.
+  defp unit_position(:skill_unit, cell_id) do
+    with {:ok, :skill_unit, position} <- CombatTarget.present_position(cell_id),
+         do: {:ok, position}
+  end
+
+  defp unit_position(unit_type, unit_id), do: SpatialIndex.get_unit_position(unit_type, unit_id)
 end

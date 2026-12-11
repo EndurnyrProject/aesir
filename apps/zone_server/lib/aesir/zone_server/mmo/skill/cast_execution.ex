@@ -236,7 +236,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastExecution do
     end)
   end
 
-  defp cast_at_skill_unit(module, caster, level, definition) do
+  @doc "Settles a support cast at a skill unit, succeeding without changes if no callback exists."
+  @spec cast_at_skill_unit(module(), Active.caster(), pos_integer(), Definition.t()) ::
+          {:ok, Active.caster()}
+          | {:failed, Active.caster(), atom()}
+          | {:failed, Active.caster(), atom(), :spare_items}
+          | {:error, atom()}
+  def cast_at_skill_unit(module, caster, level, definition) do
     if function_exported?(module, :cast_at_skill_unit, 3),
       do: module.cast_at_skill_unit(caster, level, definition),
       else: {:ok, caster}
