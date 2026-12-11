@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   alias Aesir.ZoneServer.Mmo.Combat.Relationship
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.Woe.Rules
@@ -149,10 +150,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   # immobile mob held in place by a reach-blocking status, once its walk delay
   # has passed, cannot, nor can a mob
   # with no walk path to that cell, or with a long one around an obstacle.
-  defp reachable?(state, {type, id}, range) do
+  defp reachable?(state, target, range) do
     with true <- not reach_blocked?(state),
-         {:ok, {x, y, map_name}} when map_name == state.map_name <-
-           SpatialIndex.get_unit_position(type, id) do
+         {:ok, {x, y, map_name}} when map_name == state.map_name <- target_position(target) do
       reachable_cell?(state, {x, y}, range)
     else
       _ -> false
@@ -281,6 +281,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     end
   end
 
+  # A skill-unit cell is kept while it stands on the mob's map.
+  defp kept_enemy?(%MobState{map_name: map_name}, {:skill_unit, _id} = target_ref),
+    do: match?({:ok, {_x, _y, ^map_name}}, target_position(target_ref))
+
   defp kept_enemy?(_state, _target_ref), do: false
 
   # Whether the mob may fight `target_ref` at all: a target it may keep that
@@ -290,6 +294,15 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
 
   # The relation decides a summon's every enemy and any monster's Homunculus
   # or monster enemy; group bans and the owner's attack immunity spare them.
+  # A skill-unit cell is an enemy by its kind and the mob's current skill.
+  defp related_enemy?(state, {:skill_unit, _id} = target_ref),
+    do:
+      Targeting.skill_unit_enemy?(
+        MobState.to_combatant(state),
+        target_ref,
+        state.last_skill_id
+      )
+
   defp related_enemy?(%MobState{owner_player_id: owner} = state, target_ref)
        when is_integer(owner),
        do: relation_enemy?(state, target_ref)
@@ -312,6 +325,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   # Attack immunity refuses only the enemy checks (search, chase change,
   # retaliation, random pick, attack order), never the kept target's validity
   # or a taunt's lock: a chased immune player is dropped at the next attack.
+  # A skill-unit cell's enemy rule already weighs its placer's immunity.
+  defp immune?(_state, {:skill_unit, _id}), do: false
+
   defp immune?(%MobState{owner_player_id: owner}, target_ref) when is_integer(owner),
     do: CombatPermissions.immune?({:player, owner}, target_ref)
 
@@ -358,6 +374,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
       _ ->
         false
     end
+  end
+
+  defp target_position({:skill_unit, _id} = target) do
+    with {:ok, :skill_unit, position} <- CombatTarget.present_position(target),
+         do: {:ok, position}
   end
 
   defp target_position({type, id}), do: SpatialIndex.get_unit_position(type, id)
@@ -442,6 +463,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     end
   end
 
+  defp in_world?({:skill_unit, _id} = target), do: target_living?(target)
+
   defp in_world?({type, id}) do
     case UnitRegistry.get_unit(type, id) do
       {:ok, {_module, _unit, nil}} -> type != :mob
@@ -452,6 +475,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
 
   defp session_alive?(nil), do: true
   defp session_alive?(pid), do: Process.alive?(pid)
+
+  defp valid_target?(state, {:skill_unit, _id} = target), do: kept_enemy?(state, target)
 
   defp valid_target?(state, {type, id} = target) do
     case SpatialIndex.get_unit_position(type, id) do
@@ -634,8 +659,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
 
   defp search_types(_state), do: [:player, :homunculus]
 
-  defp target_distance(state, {type, id}) do
-    case SpatialIndex.get_unit_position(type, id) do
+  defp target_distance(state, target) do
+    case target_position(target) do
       {:ok, {x, y, map_name}} when map_name == state.map_name ->
         Geometry.chebyshev_distance(state.x, state.y, x, y)
 
@@ -809,6 +834,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     end
   end
 
+  defp target_living?({:skill_unit, _id} = target_ref),
+    do: match?({:ok, _cell}, CombatTarget.present(target_ref))
+
   defp target_living?({type, id}) do
     case UnitRegistry.get_unit(type, id) do
       {:ok, {_module, unit, _pid}} -> Unit.living?(unit)
@@ -832,8 +860,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   @spec attack_target_visible?(MobState.t()) :: boolean()
   def attack_target_visible?(%MobState{attack_target: nil}), do: false
 
-  def attack_target_visible?(%MobState{attack_target: {type, id} = target} = state) do
-    case SpatialIndex.get_unit_position(type, id) do
+  def attack_target_visible?(%MobState{attack_target: target} = state) do
+    case target_position(target) do
       {:ok, {_x, _y, map_name}} when map_name == state.map_name -> visible?(state, target)
       _other -> false
     end
