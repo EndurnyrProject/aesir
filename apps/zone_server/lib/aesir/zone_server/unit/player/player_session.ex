@@ -333,14 +333,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @doc """
-  Forces a player to stop moving (e.g., due to skill, stun, etc.)
-  Sends ZC_NOTIFY_MOVE_STOP to fix client position.
-  """
-  def force_stop_movement(pid) do
-    GenServer.cast(pid, {:movement, :force_stop_movement})
-  end
-
-  @doc """
   Halts the player where it stands, walking or not, and fixes its position for
   itself and nearby clients (a status's forced stop).
   """
@@ -1574,10 +1566,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
-  def handle_cast({:movement, :force_stop_movement}, state) do
-    MovementHandler.handle_force_stop_movement(state)
-  end
-
   def handle_cast({:movement, :force_stop}, state) do
     MovementHandler.handle_force_stop(state)
   end

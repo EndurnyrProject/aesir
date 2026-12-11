@@ -940,7 +940,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   @spec stop_for_action(SessionState.t()) :: SessionState.t()
   def stop_for_action(%{game_state: %{movement_state: :moving}} = state) do
     {:noreply, stopped} = handle_force_stop_movement(state)
-    StateCommit.commit(stopped, stopped.game_state)
+    stopped
   end
 
   def stop_for_action(state), do: state
@@ -1133,24 +1133,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   defp chase_target(_game_state), do: nil
 
   @doc """
-  Forces a player to stop moving immediately.
-
-  ## Parameters
-    - state: The player session state
-
-  ## Returns
-    - {:noreply, updated_state} - Updated state with stopped movement
+  Stops a walking player on its cell, ending the Running it drove. The standing
+  state is committed and queued for the observers' next snapshot before the
+  player and nearby clients get its position fixed. A standing player is left
+  alone.
   """
-  def handle_force_stop_movement(%{game_state: game_state} = state) do
-    if game_state.movement_state == :moving do
-      publish_force_stop_movement(state)
-      {game_state, events} = end_run(game_state)
-      stopped = %{state | game_state: PlayerState.stop_walking(game_state)}
-      {:noreply, StatusManager.refresh_events(stopped, events)}
-    else
-      {:noreply, state}
-    end
-  end
+  @spec handle_force_stop_movement(SessionState.t()) :: {:noreply, SessionState.t()}
+  def handle_force_stop_movement(%{game_state: %{movement_state: :moving}} = state),
+    do: {:noreply, halt(state)}
+
+  def handle_force_stop_movement(state), do: {:noreply, state}
 
   @doc "Publishes the authoritative stop packet without mutating player state."
   @spec publish_force_stop_movement(SessionState.t()) :: :ok
@@ -1173,15 +1165,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   """
   @spec handle_force_stop(SessionState.t()) :: {:noreply, SessionState.t()}
   def handle_force_stop(%SessionState{game_state: game_state} = state) do
-    if Unit.living?(game_state) do
-      {ended, events} = stop_running(game_state)
-      stopped = StateCommit.commit(state, PlayerState.stop_walking(ended))
-      Movement.mark_dirty(game_state.map_name, :player, game_state.character_id, 0)
-      send_move_stop(stopped.game_state, state.connection_pid)
-      {:noreply, StatusManager.refresh_events(stopped, events)}
-    else
-      {:noreply, state}
-    end
+    if Unit.living?(game_state),
+      do: {:noreply, halt(state)},
+      else: {:noreply, state}
+  end
+
+  defp halt(%{game_state: game_state} = state) do
+    {ended, events} = stop_running(game_state)
+    stopped = StateCommit.commit(state, PlayerState.stop_walking(ended))
+    Movement.mark_dirty(game_state.map_name, :player, game_state.character_id, 0)
+    send_move_stop(stopped.game_state, state.connection_pid)
+    StatusManager.refresh_events(stopped, events)
   end
 
   defp send_move_stop(game_state, connection_pid) do

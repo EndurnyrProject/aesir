@@ -514,28 +514,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       assert new_state.game_state.y == 50
       assert length(new_state.game_state.walk_path) == 2
     end
-
-    test "force_stop_movement stops walking and sends packet", %{character: character} do
-      game_state = %{
-        PlayerState.new(character)
-        | walk_path: [{51, 50}, {52, 50}],
-          movement_state: :moving
-      }
-
-      state = %{
-        character: character,
-        game_state: game_state,
-        connection_pid: self()
-      }
-
-      {:noreply, new_state} = PlayerSession.handle_cast({:movement, :force_stop_movement}, state)
-
-      assert new_state.game_state.movement_state == :standing
-      assert new_state.game_state.walk_path == []
-      assert new_state.game_state.movement_state == :standing
-
-      assert_receive {:send, :gameplay, {:move_stop, %Aesir.Net.MoveStop{}}}
-    end
   end
 
   describe "visibility system" do

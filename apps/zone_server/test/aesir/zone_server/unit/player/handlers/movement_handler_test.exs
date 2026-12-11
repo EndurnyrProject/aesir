@@ -999,6 +999,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
       do: Factory.build(:session_state, game_state: game_state)
   end
 
+  describe "handle_force_stop_movement/1" do
+    setup {Aesir.TestEtsSetup, :setup_ets_tables}
+
+    test "observers' next snapshot shows the stopped player standing" do
+      %{game_state: walking} = moving_state()
+      UnitRegistry.register_unit(:player, 1, PlayerState, walking, self())
+      Movement.mark_dirty("prontera", :player, 1, 1)
+
+      MovementHandler.handle_force_stop_movement(session(%{game_state: walking}))
+
+      assert Movement.drain_dirty("prontera") == [{:player, 1, 0}]
+      assert [%SnapshotEntity{move_state: 0}] = SnapshotBuilder.entities_for([{:player, 1}])
+      assert_received {:send, :gameplay, {:move_stop, %MoveStop{gid: 1, x: 50, y: 50}}}
+    end
+  end
+
   defp idle_state do
     %{game_state: PlayerState.new(character()), connection_pid: self()}
   end
