@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.SummonOwnerLinkTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Id, as: SkillUnitId
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.PlayerStateFixture
   alias Aesir.ZoneServer.Unit.Mob.AIStateMachine
   alias Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler
@@ -53,6 +54,18 @@ defmodule Aesir.ZoneServer.Unit.Mob.SummonOwnerLinkTest do
   test "the summon dies with no killer when its owner is dead" do
     expect(Coordinator, :mob_died, fn @map, 2, nil -> :ok end)
     register_player(10, 20, 20, %{action_state: :dead})
+
+    assert {:halt, dead} = Slaves.process(summon(2), 1_000)
+    assert dead.is_dead
+    assert MobState.typed_damage_log(dead) == []
+  end
+
+  test "the summon dies with no killer when its owner's row outlives the owner's session" do
+    expect(Coordinator, :mob_died, fn @map, 2, nil -> :ok end)
+    {pid, ref} = spawn_monitor(fn -> :ok end)
+    assert_receive {:DOWN, ^ref, :process, ^pid, _reason}
+    UnitRegistry.register_unit(:player, 10, PlayerState, player(10, 20, 20, %{}), pid)
+    SpatialIndex.add_unit(:player, 10, 20, 20, @map)
 
     assert {:halt, dead} = Slaves.process(summon(2), 1_000)
     assert dead.is_dead
@@ -104,6 +117,17 @@ defmodule Aesir.ZoneServer.Unit.Mob.SummonOwnerLinkTest do
     # a non-enemy skill target is not taken
     register_player(10, 20, 20, %{casting: %{target: {:unit, {:player, 11}}}})
     assert {:cont, %{target_ref: nil}} = Slaves.process(summon(2), 1_000)
+  end
+
+  test "a summon that cannot attack stamps its link time but does not take its owner's target" do
+    register_mob(3, 25, 20)
+    register_player(10, 20, 20, attacking(3))
+    sphere = %{summon(2, 1142) | summon_kind: :sphere}
+
+    assert {:cont, %{target_ref: nil, last_linktime: 1_000}} = Slaves.process(sphere, 1_000)
+
+    :ok = StatusStorage.apply_status(:mob, 2, :sc_stun)
+    assert {:cont, %{target_ref: nil, last_linktime: 1_000}} = Slaves.process(summon(2), 1_000)
   end
 
   test "an owner's attack target that has left links nothing, even while the owner casts at an enemy" do
@@ -202,9 +226,15 @@ defmodule Aesir.ZoneServer.Unit.Mob.SummonOwnerLinkTest do
     SpatialIndex.add_unit(:skill_unit, cell_id, x, y, @map)
   end
 
-  defp summon(id) do
-    {:ok, data} = Mobs.by_id(1118)
-    spawn = %MobSpawn{mob: 1118, amount: 1, respawn_time: 0, spawn_area: %SpawnArea{x: 22, y: 22}}
+  defp summon(id, mob_id \\ 1118) do
+    {:ok, data} = Mobs.by_id(mob_id)
+
+    spawn = %MobSpawn{
+      mob: mob_id,
+      amount: 1,
+      respawn_time: 0,
+      spawn_area: %SpawnArea{x: 22, y: 22}
+    }
 
     %{
       MobState.new(id, data, spawn, @map, 22, 22)

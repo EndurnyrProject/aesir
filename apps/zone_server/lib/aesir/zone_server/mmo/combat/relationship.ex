@@ -66,7 +66,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Relationship do
   `{:gvg, true}` removes party protection but keeps guild protection. Under
   `{:pvp, noparty, noguild}` party/guild protection applies unless the matching
   override is set. Mob and homunculus-vs-mob branches are identical across all
-  contexts.
+  contexts. Under a versus context a homunculus or a player's monster stands
+  in its owner's party and guild, and in none while its owner is gone.
 
   A monster a player owns sides with its owner, and an ordinary monster never
   counts one as an enemy. A player, or a non-monster unit a player owns,
@@ -87,14 +88,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Relationship do
   """
   @spec enemy?(Combatant.t(), Combatant.t(), versus()) :: boolean()
   def enemy?(%Combatant{} = attacker, %Combatant{} = target, versus) do
-    side_enemy?(attacker, target, versus) and
+    owners = registered_owners([attacker, target], versus)
+    attacker = affiliate(attacker, owners, versus)
+    target = affiliate(target, owners, versus)
+
+    side_enemy?(attacker, target, owners, versus) and
       not CombatPermissions.blocked?(attacker, target) and
       not CombatPermissions.immune?(attacker, target)
   end
 
-  defp side_enemy?(attacker, target, versus) do
-    attacker_root = present_root(attacker)
-    target_root = present_root(target)
+  defp side_enemy?(attacker, target, owners, versus) do
+    attacker_root = present_root(attacker, owners)
+    target_root = present_root(target, owners)
 
     cond do
       summon_hit?(attacker, attacker_root, target, target_root) ->
@@ -167,18 +172,68 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Relationship do
   defp player_side?({:player, _unit_id}), do: true
   defp player_side?(_root), do: false
 
+  # Each owner the check reads, from the registry once: its state, or nil when
+  # it is not on the server. A monster's owner decides its side; any owner's
+  # party and guild count only under a versus context.
+  defp registered_owners(combatants, versus) do
+    combatants
+    |> Enum.flat_map(fn
+      %Combatant{unit_type: :mob, social_root: {:player, owner_id}} ->
+        [owner_id]
+
+      %Combatant{unit_type: :homunculus, social_root: {:player, owner_id}}
+      when versus != :off ->
+        [owner_id]
+
+      _unread ->
+        []
+    end)
+    |> Enum.uniq()
+    |> Map.new(fn owner_id ->
+      case UnitRegistry.get_unit(:player, owner_id) do
+        {:ok, {_module, owner_state, _pid}} -> {owner_id, owner_state}
+        {:error, :not_found} -> {owner_id, nil}
+      end
+    end)
+  end
+
+  # Under a versus context a homunculus or a player's monster stands in its
+  # owner's party and guild, and in none once the owner is gone.
+  defp affiliate(combatant, _owners, :off), do: combatant
+
+  defp affiliate(
+         %Combatant{unit_type: type, social_root: {:player, owner_id}} = combatant,
+         owners,
+         _versus
+       )
+       when type in [:homunculus, :mob] do
+    case Map.fetch!(owners, owner_id) do
+      nil ->
+        %{combatant | party_id: 0, guild_id: 0}
+
+      owner_state ->
+        %{
+          combatant
+          | party_id: Map.get(owner_state, :party_id, 0),
+            guild_id: Map.get(owner_state, :guild_id, 0)
+        }
+    end
+  end
+
+  defp affiliate(combatant, _owners, _versus), do: combatant
+
   # A player's monster whose owner is not registered stands for itself.
-  defp present_root(%Combatant{unit_type: :mob, unit_id: unit_id} = combatant) do
+  defp present_root(%Combatant{unit_type: :mob, unit_id: unit_id} = combatant, owners) do
     case social_root(combatant) do
       {:player, owner_id} = root ->
-        if UnitRegistry.unit_exists?(:player, owner_id), do: root, else: {:mob, unit_id}
+        if Map.fetch!(owners, owner_id), do: root, else: {:mob, unit_id}
 
       root ->
         root
     end
   end
 
-  defp present_root(%Combatant{} = combatant), do: social_root(combatant)
+  defp present_root(%Combatant{} = combatant, _owners), do: social_root(combatant)
 
   defp summon_hit?(attacker, attacker_root, target, target_root) do
     player_summon?(target, target_root) and target.summon_kind in [:flora, :sphere] and

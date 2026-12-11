@@ -1023,11 +1023,19 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     state = if provoke?, do: %{state | provoke_flag: target_ref}, else: state
 
     if (is_nil(state.target_ref) or can_change_target?(state, target_ref)) and
-         MobState.mode?(state, :can_attack) and
-         Interpreter.can_attack?(:mob, state.instance_id) and
-         can_keep?(state, target_ref),
+         can_attack?(state) and can_keep?(state, target_ref),
        do: state |> MobState.set_target(target_ref) |> settle_provoke(target_ref),
        else: state
+  end
+
+  @doc """
+  Whether the mob may take a target for its normal attack: it is alive, has
+  the attack mode and holds no status that blocks attacking.
+  """
+  @spec can_attack?(MobState.t()) :: boolean()
+  def can_attack?(%MobState{} = state) do
+    not state.is_dead and MobState.mode?(state, :can_attack) and
+      Interpreter.can_attack?(:mob, state.instance_id)
   end
 
   defp settle_provoke(%MobState{provoke_flag: nil} = state, _target_ref), do: state

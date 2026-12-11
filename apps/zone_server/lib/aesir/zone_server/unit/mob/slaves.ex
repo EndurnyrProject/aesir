@@ -31,13 +31,19 @@ defmodule Aesir.ZoneServer.Unit.Mob.Slaves do
   @doc """
   Runs slave death, follow and target linking, halting a think when the step
   handles it. A player's summon runs the same step against its owner, without
-  the follow: no player summon can move.
+  the follow: no player summon can move. An owner whose session has ended
+  counts as gone even while its registration remains.
   """
   @spec process(MobState.t(), integer()) :: {:cont | :halt, MobState.t()}
   def process(%MobState{owner_player_id: owner} = state, now) when is_integer(owner) do
     case UnitRegistry.get_unit(:player, owner) do
-      {:ok, {_module, %PlayerState{} = player, _pid}} -> process_owner(state, player, now)
-      {:error, :not_found} -> kill(state)
+      {:ok, {_module, %PlayerState{} = player, pid}} ->
+        if is_nil(pid) or Process.alive?(pid),
+          do: process_owner(state, player, now),
+          else: kill(state)
+
+      {:error, :not_found} ->
+        kill(state)
     end
   end
 
@@ -169,7 +175,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.Slaves do
       state = %{state | last_linktime: now}
       viewer = %{class: MobState.monster_class(state), detector: MobState.detector?(state)}
 
-      if Unit.living?(unit) and Interpreter.targetable?(type, id) and
+      if AIStateMachine.can_attack?(state) and Unit.living?(unit) and
+           Interpreter.targetable?(type, id) and
            Targeting.attack_visible?(viewer, %{unit_type: type, unit_id: id}),
          do: {:halt, %{state | target_ref: target}},
          else: {:cont, state}

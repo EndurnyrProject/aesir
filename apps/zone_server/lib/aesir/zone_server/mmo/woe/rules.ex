@@ -184,16 +184,16 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Rules do
 
   # A player's monster whose owner is not on the server attacks as a monster of
   # its own, guildless and without needing a guild.
-  defp attacking_guild(%Combatant{unit_type: :mob, social_root: {:player, owner_id}} = attacker) do
-    if UnitRegistry.unit_exists?(:player, owner_id),
-      do: member_guild(attacker),
-      else: {:ok, 0}
+  defp attacking_guild(%Combatant{unit_type: :mob, social_root: {:player, owner_id}}) do
+    case UnitRegistry.get_unit(:player, owner_id) do
+      {:ok, {_module, owner_state, _pid}} -> member_guild(Map.get(owner_state, :guild_id))
+      {:error, :not_found} -> {:ok, 0}
+    end
   end
 
-  defp attacking_guild(attacker), do: member_guild(attacker)
+  defp attacking_guild(attacker), do: member_guild(guild_id_of(attacker))
 
-  defp member_guild(attacker) do
-    guild_id = guild_id_of(attacker)
+  defp member_guild(guild_id) do
     with :ok <- ensure_guild(guild_id), do: {:ok, guild_id}
   end
 

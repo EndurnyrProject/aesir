@@ -197,11 +197,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
       target_combatant = relationship_combatant(target)
       versus = versus_context(target_combatant.map_name)
 
-      if Relationship.enemy?(
-           enrich_owned(attacker_combatant, versus),
-           enrich_owned(target_combatant, versus),
-           versus
-         ) do
+      if Relationship.enemy?(attacker_combatant, target_combatant, versus) do
         siege_rules(attacker_combatant, target_combatant, purpose)
       else
         {:error, :invalid_target}
@@ -1133,9 +1129,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
     do: {:player, owner}
 
   defp master_root(_unit), do: nil
-
-  defp enrich_owned(combatant, :off), do: combatant
-  defp enrich_owned(combatant, _versus), do: owner_affiliation(combatant)
 
   # A homunculus or a player's monster stands in its owner's party and guild,
   # and in none once the owner is gone.

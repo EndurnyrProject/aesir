@@ -16,6 +16,8 @@ defmodule Aesir.ZoneServer.Integration.PlayerSummonAllegianceIntegrationTest do
   alias Aesir.Net.GroundSkillCast
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Unit.Inventory.Persistence
+  alias Aesir.ZoneServer.Unit.Lifecycle
+  alias Aesir.ZoneServer.Unit.Lifecycle.Event
   alias Aesir.ZoneServer.Unit.Mob.MobState
 
   # Training ground: no town restriction on summons and no monster spawns.
@@ -34,7 +36,9 @@ defmodule Aesir.ZoneServer.Integration.PlayerSummonAllegianceIntegrationTest do
 
   test "a Flora strikes a monster for its owner and dies once its owner logs out" do
     owner = start_alchemist({53, 111})
-    bystander = start_player_session(map_name: @map, position: {51, 111})
+    # Nearer to the monster than the owner: an ordinary search would pick it,
+    # so only retaliation explains the monster turning on the owner.
+    bystander = start_player_session(map_name: @map, position: {59, 111})
     on_exit(fn -> end_player_session(bystander) end)
 
     monster =
@@ -67,9 +71,22 @@ defmodule Aesir.ZoneServer.Integration.PlayerSummonAllegianceIntegrationTest do
 
     assert_eventually(fn -> get_mob_state(monster.pid).target_ref == {:player, owner_id} end)
 
+    :ok = Lifecycle.subscribe()
+    flora_down = Process.monitor(flora_pid)
     end_player_session(owner)
 
-    assert_eventually(fn -> flora_dead?(flora_id, flora_pid) end, 5_000)
+    assert_receive {:unit_lifecycle,
+                    %Event{
+                      unit_type: :mob,
+                      unit_id: ^flora_id,
+                      reason: :death,
+                      kill_credit: %{attacker: nil, character_id: nil}
+                    }},
+                   5_000
+
+    assert_receive {:DOWN, ^flora_down, :process, ^flora_pid, :normal}, 5_000
+    assert_eventually(fn -> UnitRegistry.get_unit(:mob, flora_id) == {:error, :not_found} end)
+    # The monster outlives the plant: the plant died of its owner's absence, not in the fight.
     assert get_mob_state(monster.pid).hp > 0
   end
 
@@ -103,12 +120,5 @@ defmodule Aesir.ZoneServer.Integration.PlayerSummonAllegianceIntegrationTest do
         _other -> nil
       end
     end)
-  end
-
-  defp flora_dead?(flora_id, flora_pid) do
-    case UnitRegistry.get_unit(:mob, flora_id) do
-      {:error, :not_found} -> true
-      {:ok, _unit} -> not Process.alive?(flora_pid) or get_mob_state(flora_pid).is_dead
-    end
   end
 end
