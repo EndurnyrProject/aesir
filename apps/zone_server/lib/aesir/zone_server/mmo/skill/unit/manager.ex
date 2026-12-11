@@ -69,11 +69,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
     with {:ok, _placed} <- GenServer.call(server, {:register, group, :prepared}), do: :ok
   end
 
-  @doc "Clears the caster's family, then stamps and registers its replacement before another unit pass."
-  @spec place_family(Group.t(), Ground.placement(), integer()) ::
+  @doc """
+  Clears the caster's family, then stamps and registers its replacement before
+  another unit pass, inheriting from the donor in `sample` (`Registration.family_donor/1`).
+  """
+  @spec place_family(Group.t(), Ground.placement(), Registration.family_sample()) ::
           {:ok, Group.t()} | {:error, term()}
-  def place_family(%Group{} = group, placement, sampled_at),
-    do: GenServer.call(default_server(), {:register, group, {placement, sampled_at}})
+  def place_family(%Group{} = group, placement, sample),
+    do: GenServer.call(default_server(), {:register, group, {placement, sample}})
 
   @doc "Reveals hidden supported Hunter traps in an inclusive square area."
   @spec reveal_traps(String.t(), integer(), integer(), non_neg_integer()) ::

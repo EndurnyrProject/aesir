@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Registration
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.Skill.Unit.View
   alias Aesir.ZoneServer.Unit.Broadcast
@@ -281,8 +282,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
     with :ok <- Manager.register(group), do: {:ok, group}
   end
 
-  defp register_placement(group, placement),
-    do: Manager.place_family(group, placement, Manager.default_clock())
+  # The donor is read before the time is sampled: a tick that reaps it after the
+  # read can only reap one with no time left at that sample.
+  defp register_placement(group, placement) do
+    donor = Registration.family_donor(group)
+    Manager.place_family(group, placement, {Manager.default_clock(), donor})
+  end
 
   @doc "Stamps a placement's timers and filters its candidate cells."
   @spec prepare_placement(Group.t(), Ground.placement(), integer(), non_neg_integer()) ::

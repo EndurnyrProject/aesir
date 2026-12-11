@@ -6,7 +6,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Registration do
   units and the handler's own scheduling, in that order, before the group is
   stored.
 
-  Every function runs inside `Skill.Unit.Manager`.
+  Every function runs inside `Skill.Unit.Manager`, except `family_donor/1`,
+  which the casting process calls when it samples its placement time.
   """
 
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -24,8 +25,19 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Registration do
 
   @type rng :: (pos_integer() -> non_neg_integer())
 
+  @typedoc """
+  A family placement's time and the caster's oldest member read just before it
+  (`family_donor/1`).
+  """
+  @type family_sample :: {integer(), Group.t() | nil}
+
   @doc "Applies every placement rule to a group and stores it."
-  @spec register(Group.t(), :prepared | {Ground.placement(), integer()}, (-> integer()), rng()) ::
+  @spec register(
+          Group.t(),
+          :prepared | {Ground.placement(), family_sample()},
+          (-> integer()),
+          rng()
+        ) ::
           {:ok, Group.t()} | {:error, term()}
   def register(%Group{} = group, placement, clock, rng) do
     with :ok <- ensure_not_reiterated(group),
@@ -58,27 +70,50 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Registration do
     end
   end
 
-  defp prepare(group, {placement, sampled_at}, clock) do
-    remaining = apply_exclusive_family(group, sampled_at)
+  defp prepare(group, {placement, {sampled_at, donor}}, clock) do
+    remaining = apply_exclusive_family(group, sampled_at, donor)
     Unit.prepare_placement(group, placement, clock.(), remaining || placement.duration)
   end
 
   # Direct registration supplies the finished footprint and timer base. Sample
   # the donor independently of that caller-supplied stamp here as well.
   defp prepare(group, :prepared, clock) do
-    case apply_exclusive_family(group, clock.()) do
+    donor = family_donor(group)
+
+    case apply_exclusive_family(group, clock.(), donor) do
       nil -> group
       remaining -> %{group | expires_at: group.created_at + remaining}
+    end
+  end
+
+  @doc """
+  The caster's oldest family member a `:when_held` placement of `group` may
+  inherit its time from, or `nil`.
+
+  The casting process reads it just before it samples its placement time, so
+  the placement keeps the member's time even when the member expires before the
+  registration runs.
+  """
+  @spec family_donor(Group.t()) :: Group.t() | nil
+  def family_donor(%Group{lifecycle_policy: policy} = group) do
+    case clear_family(policy) do
+      {family, :when_held} ->
+        group
+        |> caster_groups(&(&1.lifecycle_policy.exclusive_family == family))
+        |> List.first()
+
+      _no_donor ->
+        nil
     end
   end
 
   # Per-caster family exclusivity, before any cell refusal so an empty
   # footprint still clears. A :when_held member clears the caster's family
   # members and companions only when it holds a member, and may inherit the
-  # oldest member's remaining duration. An :always member and a companion
+  # sampled donor's remaining duration. An :always member and a companion
   # clear them unconditionally and keep their own duration. Other casters'
   # groups are untouched.
-  defp apply_exclusive_family(%Group{lifecycle_policy: policy} = group, sampled_at) do
+  defp apply_exclusive_family(%Group{lifecycle_policy: policy} = group, sampled_at, donor) do
     case clear_family(policy) do
       nil ->
         nil
@@ -86,10 +121,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Registration do
       {family, mode} ->
         members = caster_groups(group, &(&1.lifecycle_policy.exclusive_family == family))
 
-        if mode == :when_held and members == [] do
+        if mode == :when_held and members == [] and is_nil(donor) do
           nil
         else
-          remaining = family_duration(group, mode, members, sampled_at)
+          remaining = family_duration(group, mode, donor, sampled_at)
 
           cancel(
             members ++ caster_groups(group, &(&1.lifecycle_policy.family_companion == family))
@@ -123,7 +158,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Registration do
   defp family_duration(
          %Group{} = group,
          :when_held,
-         [%Group{lifecycle_policy: %{inherit_family_duration: true}} = donor | _],
+         %Group{lifecycle_policy: %{inherit_family_duration: true}} = donor,
          sampled_at
        ) do
     lifetime = donor.expires_at - donor.created_at
@@ -133,7 +168,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Registration do
       do: remaining
   end
 
-  defp family_duration(%Group{}, _mode, _members, _sampled_at), do: nil
+  defp family_duration(%Group{}, _mode, _donor, _sampled_at), do: nil
 
   defp disabled_at_cast_end?(%Group{lifecycle_policy: %{inherit_family_duration: false}}, _),
     do: false

@@ -178,6 +178,23 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.RegistrationTest do
       assert {:ok, volcano} = Unit.place_group(group(:volcano, {100, 120}), {100, 120})
       assert %Group{expires_at: 1_001} = Storage.get(volcano.group_id)
     end
+
+    test "a trio field keeps the time it sampled when a tick reaps the field before registration",
+         %{manager: manager, clock: clock} do
+      deluge = register!(manager, :deluge, {10, 20}, created_at: 500, expires_at: @now + 1)
+      Process.put({Manager, :server}, manager)
+      stub(Manager, :default_clock, fn -> :atomics.get(clock, 1) end)
+      stub(Cell, :traversable?, fn _map, _x, _y -> true end)
+
+      stub(Manager, :place_family, fn group, placement, sample ->
+        :ok = Manager.tick(manager, @now + 1)
+        refute Storage.get(deluge.group_id)
+        call_original(Manager, :place_family, [group, placement, sample])
+      end)
+
+      assert {:ok, volcano} = Unit.place_group(group(:volcano, {100, 120}), {100, 120})
+      assert %Group{expires_at: 1_001} = Storage.get(volcano.group_id)
+    end
   end
 
   describe "a member or companion that always clears" do
