@@ -25,6 +25,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombat
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTarget
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Root
   alias Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap
@@ -97,6 +99,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   @chase_walk 389
   @freeze_immune_skills [88, 89, 539]
   @frost_nova 88
+  @claymore_trap 123
   @free_body_states [0, 6, 7]
 
   @field_skills %{
@@ -109,7 +112,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
     120 => :ht_flasher,
     121 => :ht_freezingtrap,
     122 => :ht_blastmine,
-    123 => :ht_claymoretrap,
+    @claymore_trap => :ht_claymoretrap,
     229 => :am_demonstration,
     369 => :pa_gospel,
     527 => :nj_tatamigaeshi,
@@ -456,6 +459,40 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   end
 
   defp mob_target(_target), do: :error
+
+  @doc """
+  Whether the attacker may fight a skill-unit cell with its current skill.
+  Reads the stored cell and group without calling their manager.
+  """
+  @spec skill_unit_enemy?(
+          attacker :: Combatant.t(),
+          ref :: Ref.t(),
+          current_skill :: pos_integer() | nil
+        ) ::
+          boolean()
+  def skill_unit_enemy?(attacker, {:skill_unit, _id} = ref, current_skill) do
+    with {:ok, cell} <- CombatTarget.present(ref),
+         %Group{} = group <- Storage.get(cell.group_id),
+         true <- enemy_cell_kind?(group, cell, current_skill) do
+      target = CombatTarget.to_combatant(cell)
+
+      not CombatPermissions.blocked?(attacker, target) and
+        not CombatPermissions.immune?(attacker, target)
+    else
+      _not_enemy -> false
+    end
+  end
+
+  def skill_unit_enemy?(_attacker, _ref, _current_skill), do: false
+
+  defp enemy_cell_kind?(group, cell, current_skill) do
+    if Catalog.flag?(group.skill_id, :is_trap) do
+      TrapCombat.targetable?(cell) and
+        (is_nil(current_skill) or Catalog.flag?(current_skill, :target_trap))
+    else
+      group.skill_name == :wz_icewall and current_skill != @claymore_trap
+    end
+  end
 
   @doc """
   Why an attack-type skill completing on a skill unit fails before it pays, or
