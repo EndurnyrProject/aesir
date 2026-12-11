@@ -480,11 +480,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     target = typed_mob_target(target)
 
     with {:ok, target_pid, target_state, target_type} <- TargetResolver.resolve(target),
-         true <- target_type in [:player, :homunculus, :mob],
+         true <- target_type in [:player, :homunculus, :mob, :skill_unit],
          :ok <- ensure_mob_targetable(target_state, target_type),
          target_combatant <- target_state.__struct__.to_combatant(target_state),
-         true <- Targeting.enemy?(attacker_combatant, target_combatant),
-         :ok <- Rules.validate_target(attacker_combatant, target_combatant, %{skill_id: nil}),
+         :ok <- validate_mob_target(mob_state, attacker_combatant, target_combatant, target),
          :ok <- AttackValidator.validate_mob_attack(attacker_combatant, target_combatant) do
       resolve_mob_attack_or_intercept(
         attacker_combatant,
@@ -1917,6 +1916,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
   defp swing_norm_attack?(_target, _attacker), do: false
 
+  # A skill-unit cell holds no statuses and no equipment: it only takes the
+  # hit, which a monster's swing never lowers.
+  defp land_mob_attack(attacker, _cell, {:skill_unit, cell_id, manager_pid}, damage, info) do
+    DamageApplication.apply_unit_damage(
+      :skill_unit,
+      manager_pid,
+      cell_id,
+      damage,
+      info,
+      mob_damage_source(:skill_unit, attacker.unit_id)
+    )
+  end
+
   # A monster's normal attack lands: the HP loss, then its additional effects
   # (equipment breaks, the attack stage) and the target's counter stage, each
   # reading both sides as they are now.
@@ -2064,10 +2076,23 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     raise ArgumentError, "unsupported Homunculus dealt-damage follow-up: #{inspect(follow_up)}"
   end
 
+  # A cell is an enemy by its kind and the monster's current skill.
+  defp validate_mob_target(mob_state, attacker, _target, {:skill_unit, _id} = ref) do
+    if Targeting.skill_unit_enemy?(attacker, ref, mob_state.last_skill_id),
+      do: :ok,
+      else: {:error, :invalid_target}
+  end
+
+  defp validate_mob_target(_mob_state, attacker, target, _ref) do
+    if Targeting.enemy?(attacker, target),
+      do: Rules.validate_target(attacker, target, %{skill_id: nil}),
+      else: {:error, :invalid_target}
+  end
+
   defp typed_mob_target(target_id) when is_integer(target_id), do: {:player, target_id}
   defp typed_mob_target(target_ref), do: target_ref
 
-  defp ensure_mob_targetable(target_state, type) when type in [:homunculus, :mob],
+  defp ensure_mob_targetable(target_state, type) when type in [:homunculus, :mob, :skill_unit],
     do: TargetResolver.ensure_targetable(target_state, type)
 
   defp ensure_mob_targetable(_target_state, :player), do: :ok
