@@ -151,15 +151,24 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   was given) plus 14.
   """
   @spec capture(Combatant.t(), {integer(), integer()}, Combatant.t(), pid()) :: Impact.t()
-  def capture(%Combatant{position: {x, y}}, {tx, ty}, %Combatant{} = target, pid) do
+  def capture(%Combatant{} = attacker, cell, %Combatant{} = target, pid) do
     %Impact{
       token: make_ref(),
       target: {target.unit_type, target.unit_id},
       target_pid: pid,
       started_at: System.monotonic_time(:millisecond),
-      max_distance: Geometry.chebyshev_distance(x, y, tx, ty) + @travel_tolerance
+      max_distance: reach(attacker, cell)
     }
   end
+
+  @doc "Measures reach to the pushed cell without restarting the hit's travel time."
+  @spec update_reach(Impact.t(), Combatant.t(), {integer(), integer()}) :: Impact.t()
+  def update_reach(%Impact{} = impact, %Combatant{} = attacker, cell) do
+    %{impact | max_distance: reach(attacker, cell)}
+  end
+
+  defp reach(%Combatant{position: {x, y}}, {tx, ty}),
+    do: Geometry.chebyshev_distance(x, y, tx, ty) + @travel_tolerance
 
   @doc """
   Schedules a landing in its caster's session: recorded at once when this

@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.Combat.HandedAttack
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Mmo.Combat.HpDrain
+  alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
@@ -43,6 +44,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.Skill.Passives
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.Skills.Monk.MoTripleattack
   alias Aesir.ZoneServer.Mmo.Skills.Thief.TfSteal
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnchantPoison
@@ -859,6 +863,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       PacketFactory.build_attack_packet(attacker, target, %{damage_result | damage: damage})
     )
 
+    impact = push_delayed_blast_mine(impact, attacker, target, damage)
     run_launch_effects(attacker, destination, damage, attacker.weapon.element)
 
     landing(impact, amotion, attacker, fn player, live_target ->
@@ -1759,6 +1764,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          damage_result,
          proc
        ) do
+    DamageApplication.broadcast_nearby(
+      target,
+      swing_packet(display, attacker, target, damage_result)
+    )
+
+    push_blast_mine(attacker, target, damage)
+
     with :ok <-
            DamageApplication.damage_skill_unit(
              manager_pid,
@@ -1766,11 +1778,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
              damage,
              {:player, attacker.unit_id}
            ) do
-      DamageApplication.broadcast_nearby(
-        target,
-        swing_packet(display, attacker, target, damage_result)
-      )
-
       event =
         EquipProcDispatch.event(proc.attack_flag, damage, %{}, target_survives?: true)
 
@@ -1880,6 +1887,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
     case delay do
       0 ->
+        push_blast_mine(attacker_combatant, target_combatant, damage)
         land_mob_attack(attacker_combatant, target_state, destination, damage, hit_info)
 
       delay ->
@@ -1890,6 +1898,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
             target_combatant,
             target_pid
           )
+
+        impact = push_delayed_blast_mine(impact, attacker_combatant, target_combatant, damage)
 
         DelayedHit.schedule(%DelayedHit.Landing{
           at: impact.started_at + delay,
@@ -2016,10 +2026,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     delivery =
       case delay do
         0 ->
+          push_blast_mine(attacker, target, damage)
           land_homunculus_attack(attacker, target_state, destination, damage, hit_info)
 
         delay ->
           impact = DelayedHit.capture(attacker, target.position, target, target_pid)
+          impact = push_delayed_blast_mine(impact, attacker, target, damage)
 
           DelayedHit.schedule(%DelayedHit.Landing{
             at: impact.started_at + delay,
@@ -2075,6 +2087,34 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   defp homunculus_proc_effect(follow_up) do
     raise ArgumentError, "unsupported Homunculus dealt-damage follow-up: #{inspect(follow_up)}"
   end
+
+  defp push_delayed_blast_mine(impact, attacker, %Combatant{position: position} = target, damage) do
+    case push_blast_mine(attacker, target, damage) do
+      ^position -> impact
+      pushed -> DelayedHit.update_reach(impact, attacker, pushed)
+    end
+  end
+
+  # A swing that deals damage to a Blast Mine slides it 3 cells away from the
+  # attacker once the damage shows, before the hit lands; siege ground and
+  # knockback-immune cells refuse the push. Returns the cell the target stands
+  # on afterwards, which a delayed hit's reach is measured to.
+  defp push_blast_mine(
+         %Combatant{position: {ax, ay}},
+         %Combatant{unit_type: :skill_unit, unit_id: id, position: position},
+         damage
+       )
+       when damage > 0 do
+    with {:ok, cell} <- CombatTarget.present(id),
+         %Group{skill_name: :ht_blastmine} <- Storage.get(cell.group_id),
+         {:ok, {_x, _y} = pushed} <- Knockback.knockback(:skill_unit, id, ax, ay, 3) do
+      pushed
+    else
+      _not_pushed -> position
+    end
+  end
+
+  defp push_blast_mine(_attacker, %Combatant{position: position}, _damage), do: position
 
   # A cell is an enemy by its kind and the monster's current skill.
   defp validate_mob_target(mob_state, attacker, _target, {:skill_unit, _id} = ref) do
