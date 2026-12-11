@@ -320,38 +320,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          target_type,
          target_id,
          {modifier, delivery}
-       )
-       when target_type in [:homunculus, :skill_unit] do
-    with {:ok, combat_result} <- check_hit_and_calculate_damage(attacker, target) do
-      combat_result =
-        combat_result
-        |> apply_poison_rider_on_hit(
-          modifier,
-          attacker,
-          {target_type, target_id}
-        )
-        |> apply_damage_modifier(modifier)
-
-      resolve_player_attack(
-        combat_result,
-        player_state,
-        target_state,
-        attacker,
-        {target_type, target_id, target_pid, target},
-        delivery
-      )
-    end
-  end
-
-  defp calculate_player_normal_attack(
-         player_state,
-         target_state,
-         attacker,
-         target,
-         target_pid,
-         target_type,
-         target_id,
-         {modifier, delivery}
        ) do
     with {:ok, swing} <- HandedAttack.calculate(player_state, attacker, target) do
       swing =
@@ -834,104 +802,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     land_miss(delivery, attacker, destination)
   end
 
-  defp resolve_player_attack(
-         {:hit, damage_result},
-         _player_state,
-         target_state,
-         %{amotion: amotion} = attacker,
-         {type, id, pid, target} = destination,
-         :launch
-       ) do
-    flag = normal_attack_flag(attacker)
-    proc = EquipProcDispatch.spec(attacker, target, target_state, flag)
-    impact = DelayedHit.capture(attacker, target.position, target, pid)
-    source = player_damage_source(type, attacker.unit_id)
-
-    hit_info = %{
-      dmg_type: :physical,
-      is_short: not long_range_attack?(attacker),
-      element: attacker.weapon.element,
-      from_caster?: true,
-      basic_attack?: true,
-      proc: proc
-    }
-
-    {damage, info} = prepare_single_hit(type, id, damage_result.damage, hit_info, source)
-
-    DamageApplication.broadcast_nearby(
-      target,
-      PacketFactory.build_attack_packet(attacker, target, %{damage_result | damage: damage})
-    )
-
-    impact = push_delayed_blast_mine(impact, attacker, target, damage)
-    run_launch_effects(attacker, destination, damage, attacker.weapon.element)
-
-    landing(impact, amotion, attacker, fn player, live_target ->
-      target_at_impact = live_target.__struct__.to_combatant(live_target)
-      coma? = equipment_coma?(PlayerState.to_combatant(player), target_at_impact, type, damage)
-
-      info =
-        info
-        |> Map.put(:proc, EquipProcDispatch.spec(attacker, target, live_target, flag))
-        |> Map.put(:coma?, coma?)
-
-      delivery = DamageApplication.apply_unit_damage(type, pid, id, damage, info, source)
-
-      with {:ok, stages} <- delivered_swing(delivery, [{damage, info}]),
-           {:snatcher, updated} <-
-             finish_single_hit(
-               player,
-               attacker,
-               destination,
-               live_target,
-               {:impact, damage_result.damage},
-               stages
-             ) do
-        updated
-      else
-        _undelivered -> player
-      end
-    end)
-  end
-
-  defp resolve_player_attack(
-         {:hit, damage_result},
-         player_state,
-         target_state,
-         attacker,
-         {target_type, target_id, target_pid, target} = destination,
-         _delivery
-       ) do
-    attack_flag = normal_attack_flag(attacker)
-
-    if damage_result.damage > 1,
-      do: EquipVanish.after_hit(attacker, target, target_pid, attack_flag)
-
-    coma? = equipment_coma?(attacker, target, target_type, damage_result.damage)
-    proc = EquipProcDispatch.spec(attacker, target, target_state, attack_flag)
-
-    with {:ok, stages} <-
-           handle_player_attack_hit(
-             damage_result,
-             attacker,
-             target,
-             target_pid,
-             target_type,
-             target_id,
-             1,
-             %{coma?: coma?, proc: proc}
-           ) do
-      finish_single_hit(
-        player_state,
-        attacker,
-        destination,
-        target_state,
-        {:now, damage_result.damage},
-        stages
-      )
-    end
-  end
-
   defp land_miss(:launch, %{amotion: amotion} = attacker, {type, _id, pid, target}) do
     impact = DelayedHit.capture(attacker, target.position, target, pid)
 
@@ -953,40 +823,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       impact: impact,
       land: land
     }
-  end
-
-  defp prepare_single_hit(:skill_unit, _id, damage, info, _source),
-    do: {damage, Map.put(info, :pre_delivery_prepared?, true)}
-
-  defp prepare_single_hit(type, id, damage, info, source),
-    do: DamageApplication.prepare_unit_damage(type, id, damage, info, source)
-
-  defp finish_single_hit(
-         player_state,
-         attacker,
-         {target_type, target_id, target_pid, target} = destination,
-         target_state,
-         delivery,
-         stages
-       ) do
-    attack_flag = stages.attack_flag
-
-    if connected?(stages) do
-      dispatch_normal_hit_passives(player_state, target_type, target_id, target)
-      roll_enchant_poison(attacker, target_type, target_id)
-
-      EquipProcDispatch.dispatch_breaks(
-        attacker,
-        %{type: target_type, id: target_id, pid: target_pid, state: target_state},
-        stages,
-        attack_flag,
-        nil
-      )
-    end
-
-    OnHitEffects.after_hit(attacker, target, stages, attack_flag: attack_flag)
-    resolve_inline_launch(delivery, attacker, destination, attacker.weapon.element)
-    {:snatcher, open_stance_window(player_state, stages)}
   end
 
   defp resolve_player_weapon_swing(
@@ -1016,6 +852,50 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       destination,
       delivery
     )
+  end
+
+  # A cell has no defensive statuses to settle. Show both hands and move a
+  # struck mine before delivering their total to the cell's manager.
+  defp resolve_player_weapon_swing(
+         %HandedAttack{} = swing,
+         player,
+         cell,
+         attacker,
+         {:skill_unit, id, manager, target} = destination,
+         delivery
+       ) do
+    flag = normal_attack_flag(attacker)
+    damage = swing.raw_total
+    stages = EquipProcDispatch.event(flag, damage, %{}, divisions: swing.display_divisions)
+    settled = %{swing | stages: stages}
+
+    land = fn _cell ->
+      result =
+        DamageApplication.damage_skill_unit(manager, id, damage, {:player, attacker.unit_id})
+
+      if result == :ok, do: EquipProcDispatch.dispatch(attacker, target, stages)
+      {settled, result}
+    end
+
+    case delivery do
+      :launch ->
+        impact = DelayedHit.capture(attacker, target.position, target, manager)
+
+        finish_player_swing(
+          {settled, {:in_flight, impact, land}},
+          player,
+          attacker,
+          destination,
+          cell,
+          flag,
+          :none
+        )
+
+      :resolve_now ->
+        broadcast_weapon_swing(attacker, target, settled, :none)
+        push_blast_mine(attacker, target, damage)
+        finish_landed_swing(land.(cell), player, attacker, destination, cell, {flag, :now})
+    end
   end
 
   defp resolve_player_weapon_swing(
@@ -1178,6 +1058,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
        ) do
     broadcast_weapon_swing(attacker, target, settled, override)
     launch_damage = if settled.stages, do: settled.stages.damage, else: settled_damage(settled)
+    impact = push_delayed_blast_mine(impact, attacker, target, launch_damage)
     run_launch_effects(attacker, target_context, launch_damage, settled.primary_element)
 
     {:launched, player_state,

@@ -19,11 +19,15 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorSkillUnitTest do
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Mmo.MobSkill.Executor
+  alias Aesir.ZoneServer.Mmo.MobSkill.Selector
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapState
+  alias Aesir.ZoneServer.Mmo.Skills.Assassin.AsSplasher
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -70,6 +74,46 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorSkillUnitTest do
     assert_received {:packet, %SkillDamage{damage: damage}}
     assert damage == pinned_damage()
     refute_received {:skill, {:deferred, _module, _payload}}
+  end
+
+  test "an afterskill row fires after Venom Splasher at an Ice Wall, without arming it" do
+    cell = place(87, :wz_icewall, {151, 150}, @ice_wall_attrs)
+    row = build(:mob_skill_row, skill: "AS_SPLASHER", skill_id: 141, cast_time: 0)
+
+    follow_up =
+      build(:mob_skill_row,
+        skill: "AL_HEAL",
+        skill_id: 28,
+        state: :any,
+        target: :self,
+        condition: %{type: :afterskill, value: 141}
+      )
+
+    assert {:ok, casted} = CastingHandler.begin_cast(monster(cell), row, 0)
+    assert casted.last_skill_id == 141
+
+    assert Selector.select(casted, [follow_up], now: 1_000, rng: fn _ -> 0 end) ==
+             {:cast, follow_up}
+
+    refute StatusStorage.has_status?(:skill_unit, cell.cell_id, :sc_splasher)
+  end
+
+  test "a player's Venom Splasher reaches its effect at a wall regardless of its durability" do
+    cell = place(87, :wz_icewall, {151, 150}, %{@ice_wall_attrs | hp: 1})
+    caster = build(:player_state)
+    target = {:unit, cell.cell_id}
+    definition = AsSplasher.definition()
+
+    assert :ok = AsSplasher.validate(caster, target, 1, definition)
+    result = AsSplasher.cast(caster, target, 1, definition)
+
+    assert result ==
+             if(GameMode.mode() == :renewal,
+               do: {:ok, caster},
+               else: {:failed, caster, :invalid_target}
+             )
+
+    refute StatusStorage.has_status?(:skill_unit, cell.cell_id, :sc_splasher)
   end
 
   test "an attack skill that may not hit traps is refused at a live trap at cast end" do
@@ -122,6 +166,25 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorSkillUnitTest do
     assert %{hp: 400} = Storage.get_cell(cell.cell_id)
   end
 
+  test "a summon's Potion Pitcher reaches its owner's party member's wall but not a stranger's" do
+    owner = build(:player_state, map_name: @map_name, party_id: 17)
+    :ok = UnitRegistry.register_player(owner, self())
+    member = build(:player_state, map_name: @map_name, party_id: 17)
+    wall = place(87, :wz_icewall, {151, 150}, @ice_wall_attrs, member)
+    other = place(87, :wz_icewall, {150, 151}, @ice_wall_attrs)
+    summon = %{monster(wall) | owner_player_id: owner.character_id}
+    row = build(:mob_skill_row, skill: "AM_POTIONPITCHER", skill_id: 231)
+
+    assert {:refused, :invalid_target} =
+             Executor.run_cast(
+               %{summon | target_ref: {:skill_unit, other.cell_id}},
+               row,
+               :cast_begin
+             )
+
+    assert {:ran, :ok} = Executor.run_cast(summon, row, :cast_begin)
+  end
+
   test "a cast at a cell no longer present is refused" do
     cell = place(87, :wz_icewall, {151, 150}, @ice_wall_attrs)
     mob = monster(cell)
@@ -172,8 +235,13 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorSkillUnitTest do
     mob
   end
 
-  defp place(skill_id, skill_name, position, cell_attrs) do
-    placer = build(:player_state, map_name: @map_name)
+  defp place(
+         skill_id,
+         skill_name,
+         position,
+         cell_attrs,
+         placer \\ build(:player_state, map_name: @map_name)
+       ) do
     :ok = UnitRegistry.register_player(placer, self())
 
     manager =

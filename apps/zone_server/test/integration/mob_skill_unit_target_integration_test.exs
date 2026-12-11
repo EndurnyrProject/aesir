@@ -84,6 +84,7 @@ defmodule Aesir.ZoneServer.Integration.MobSkillUnitTargetIntegrationTest do
     PlayerSession.stop_attack(owner.pid)
     _stopped = PlayerSession.get_state(owner.pid)
     _delivered = PlayerSession.get_state(owner.pid)
+    _plant_delivered = get_mob_state(plant_pid)
 
     owner_damage =
       swings

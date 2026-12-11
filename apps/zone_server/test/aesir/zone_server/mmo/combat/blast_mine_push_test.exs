@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.BlastMinePushTest do
   import Aesir.ZoneServer.DelayedHitTestHelper
   import Aesir.ZoneServer.Factory
 
+  alias Aesir.Net.DamageDealt
   alias Aesir.Net.SkillUnitUpdate
   alias Aesir.TestMob
   alias Aesir.ZoneServer.Config
@@ -23,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.BlastMinePushTest do
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
+  alias Aesir.ZoneServer.Mmo.Skill.Passives
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
@@ -63,6 +65,49 @@ defmodule Aesir.ZoneServer.Mmo.Combat.BlastMinePushTest do
 
     assert :ok = Combat.execute_attack(attacker.stats, attacker, {:skill_unit, mine.cell_id})
     assert {:ok, %{x: 13, y: 10}} = Manager.targetable_cell(ctx.manager, mine.cell_id)
+  end
+
+  test "an off-hand hit pushes a Blast Mine once when the primary deals nothing", ctx do
+    mine = place(ctx.placer, :ht_blastmine, {10, 10})
+    attacker = player({9, 10})
+
+    stats = %{
+      attacker.stats
+      | right_hand: build(:weapon_hand),
+        left_hand: build(:weapon_hand, slot: :left_hand)
+    }
+
+    stub(DamageCalculator, :calculate_damage, fn _, _ ->
+      {:ok, %{damage: 0, is_critical: false}}
+    end)
+
+    stub(DamageCalculator, :calculate_damage, fn _, _, _ ->
+      {:ok, %{damage: 0, is_critical: false}}
+    end)
+
+    stub(DamageCalculator, :calculate_secondary_hand_damage, fn _, _, _ ->
+      {:ok, %{damage: 100, is_critical: false}}
+    end)
+
+    assert :ok = Combat.execute_attack(stats, attacker, {:skill_unit, mine.cell_id})
+    assert {:ok, %{x: 13, y: 10}} = Manager.targetable_cell(ctx.manager, mine.cell_id)
+  end
+
+  test "Double Attack shows two divisions and delivers their combined damage to the wall", ctx do
+    assert {:ok, group} = Unit.place(ctx.placer, :wz_icewall, 1, {10, 10})
+    wall = Enum.find(Storage.get_cells_by_group(group.group_id), &({&1.x, &1.y} == {10, 10}))
+    attacker = player({9, 10})
+    stub(Passives, :attack_procs, fn _ -> %{multi_hit: 2, chance: 100} end)
+
+    stub(DamageCalculator, :calculate_damage, fn _, _, _ ->
+      {:ok, %{damage: 37, is_critical: false}}
+    end)
+
+    stub(Broadcast, :to_in_range, fn _, _, _, _, packet -> send(self(), packet) end)
+
+    assert :ok = Combat.execute_attack(attacker.stats, attacker, {:skill_unit, wall.cell_id})
+    assert_received %DamageDealt{damage: 74, damage2: 0, div: 2}
+    assert Storage.get_cell(wall.cell_id).hp == wall.hp - 74
   end
 
   test "a player's delayed swing pushes the Blast Mine before its hit lands", ctx do

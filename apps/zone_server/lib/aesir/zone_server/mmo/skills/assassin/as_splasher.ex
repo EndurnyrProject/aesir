@@ -54,6 +54,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSplasher do
   # implementation, so they are paid failures rather than cast-begin refusals.
   def validate(caster, {:unit, target_id}, _level, _definition) do
     case TargetResolver.resolve(target_id) do
+      {:ok, _pid, _cell, :skill_unit} ->
+        :ok
+
       {:ok, _pid, _target, :player} when is_struct(caster, MobState) ->
         :ok
 
@@ -68,10 +71,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSplasher do
   def validate(_caster, _target, _level, _definition), do: {:error, :invalid_target}
 
   @impl Active
-  @spec cast(struct(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, struct()} | {:error, atom()}
   def cast(caster, {:unit, target_id}, level, _definition) do
     case TargetResolver.resolve(target_id) do
+      {:ok, _pid, _cell, :skill_unit} ->
+        # Cells cannot hold a countdown. Their status HP is always 1/1, not their durability.
+        if GameMode.mode() == :pre_renewal,
+          do: {:failed, caster, :invalid_target},
+          else: {:ok, caster}
+
       {:ok, _pid, target, target_type} ->
         if refused?(target_type, target_id, target) do
           # The reference reports this refusal from inside the implementation.

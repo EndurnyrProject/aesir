@@ -81,7 +81,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.CombatTargetTest do
     attacker = attacker()
     player = %FakePlayer{combatant: attacker, stats: attacker}
 
-    stub(DamageCalculator, :calculate_damage, fn _attacker, _target ->
+    stub(DamageCalculator, :calculate_damage, fn _attacker, _target, _opts ->
       :ok = Manager.destroy(manager, 1)
       {:ok, %{damage: 10, is_critical: false}}
     end)

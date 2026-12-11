@@ -588,7 +588,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
     with {type, id} <- CombatTarget.placer(cell_ref),
          {:ok, {_module, placer, _pid}} <- UnitRegistry.get_unit(type, id) do
       Relationship.on_side?(
-        relationship_combatant(caster),
+        caster |> relationship_combatant() |> owner_affiliation(),
         placer |> relationship_combatant() |> owner_affiliation(),
         versus_context(Map.get(caster, :map_name)),
         reach
