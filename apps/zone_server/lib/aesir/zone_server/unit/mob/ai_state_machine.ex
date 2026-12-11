@@ -759,10 +759,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   # otherwise the swing fires now when the attack delay has ended, else the
   # attack timer is armed for its end, and the state becomes the attack state
   # either way.
-  defp order_attack(state, target, now) do
+  defp order_attack(state, target, now, continuity \\ :continuous) do
     case attack_target(state, target) do
       nil -> {state, :continue}
-      chosen -> order_selected_attack(state, chosen, now)
+      chosen -> order_selected_attack(state, chosen, now, continuity)
     end
   end
 
@@ -802,7 +802,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
     end
   end
 
-  defp order_selected_attack(state, target, now) do
+  defp order_selected_attack(state, target, now, continuity) do
     cond do
       not target_living?(target) ->
         {unlock_target(state, now), :stop}
@@ -814,13 +814,18 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
         {unlock_target(state, now), :stop}
 
       MobState.attacking?(state) ->
-        {MobState.set_attack_target(state, target), :stop}
+        {record_attack(state, target, continuity), :stop}
 
       true ->
-        state = state |> MobState.set_attack_target(target) |> swing_if_able(target, now)
+        state = state |> record_attack(target, continuity) |> swing_if_able(target, now)
         {MobState.set_state(state, :berserk), :stop}
     end
   end
+
+  defp record_attack(state, target, :continuous), do: MobState.set_attack_target(state, target)
+
+  defp record_attack(state, target, :single),
+    do: %{MobState.set_attack_target(state, target) | single_attack: true}
 
   # A mob without the attack mode keeps its order and its attack state but never
   # swings.
@@ -893,8 +898,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   defp update_walk_chase(state, target, position, progressed?, fullcheck?, now) do
     cond do
       progressed? and walk_attack_in_range?(state, target, position) ->
-        {state, action} = order_attack(state, target, now)
-        {action, state}
+        walk_attack(state, target, now)
 
       fullcheck? and not walk_visible?(state, target, position) ->
         {:continue, unlock_target(state, now)}
@@ -905,6 +909,15 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
       true ->
         {:continue, state}
     end
+  end
+
+  # A walk reaching its target attacks it only while the mob's attack continues;
+  # after a single swing the walk stops and drops the chase instead.
+  defp walk_attack(%MobState{single_attack: true} = state, _target, _now), do: {:stop, state}
+
+  defp walk_attack(state, target, now) do
+    {state, action} = order_attack(state, target, now)
+    {action, state}
   end
 
   defp walk_attack_in_range?(_state, {:item, _id}, _position), do: false
@@ -1211,25 +1224,30 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   @doc """
   Attacks `target_ref` once if it is in attack range, without changing the
   mob's target (an attack order such as Poison React's counter); the mob
-  enters its attack state.
+  enters its attack state. An order that records a target marks it as a single
+  swing: the mob's slaves follow neither its attack nor its chase, a swing
+  re-arms no attack timer, and a chase walk reaching its target stops there.
   """
   @spec attack_once(MobState.t(), Ref.t()) :: MobState.t()
   def attack_once(%MobState{} = state, target_ref) do
     if target_in_attack_range?(state, target_ref),
-      do: state |> order_attack(target_ref, System.system_time(:millisecond)) |> elem(0),
+      do: state |> order_attack(target_ref, System.system_time(:millisecond), :single) |> elem(0),
       else: state
   end
 
   # Swings at the target: an intercepted swing (a target status caught it,
   # dealing no damage) still advances the attack cadence, rests the AI for the
-  # attack motion and re-arms the attack timer; a refused one drops the timer.
+  # attack motion and, for a continuing attack, re-arms the attack timer; a
+  # refused one drops the timer.
   defp execute_mob_attack(state, target_ref, now) do
     case Combat.execute_mob_attack(state, target_ref) do
       result when result in [:ok, :intercepted] ->
         state =
           %{state | last_skill_id: nil} |> MobState.start_attack_delay(now) |> MobState.rest(now)
 
-        MobState.arm_attack_timer(state, attack_ready_at(state))
+        if state.single_attack,
+          do: state,
+          else: MobState.arm_attack_timer(state, attack_ready_at(state))
 
       {:error, reason} ->
         Logger.debug("Mob #{state.instance_id} attack failed: #{inspect(reason)}")

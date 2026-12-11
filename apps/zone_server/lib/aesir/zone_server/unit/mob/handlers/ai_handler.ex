@@ -379,13 +379,14 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler do
 
   @doc """
   Attacks `target_ref` once for an `{:attack_intent, ref}` nudge (Poison
-  React's counter) without changing the mob's target; dead mobs ignore it.
+  React's counter) without changing the mob's target, arming the attack timer
+  when the swing waits for the attack delay; dead mobs ignore it.
   """
   @spec handle_attack_intent(MobState.t(), tuple()) :: {:noreply, MobState.t()}
   def handle_attack_intent(%MobState{is_dead: true} = state, _target_ref), do: {:noreply, state}
 
   def handle_attack_intent(%MobState{} = state, target_ref),
-    do: {:noreply, state |> AIStateMachine.attack_once(target_ref) |> StateCommit.commit()}
+    do: {:noreply, timed(state, &AIStateMachine.attack_once(&1, target_ref))}
 
   @doc """
   Schedules the next `{:ai, :tick}` after `interval` milliseconds (defaults to

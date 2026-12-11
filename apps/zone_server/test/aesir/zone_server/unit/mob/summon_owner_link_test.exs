@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.SummonOwnerLinkTest do
   alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.MobManagement.MobMode
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn.SpawnArea
@@ -17,6 +18,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.SummonOwnerLinkTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Id, as: SkillUnitId
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombat
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapState
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.PlayerStateFixture
   alias Aesir.ZoneServer.Unit.Mob.AIStateMachine
@@ -170,6 +173,185 @@ defmodule Aesir.ZoneServer.Unit.Mob.SummonOwnerLinkTest do
     assert spotted.target_ref == {:mob, 3}
   end
 
+  test "an owner attacking an Ice Wall makes the summon take it" do
+    cell_id = SkillUnitId.first()
+    place_ice_wall(cell_id, 24, 20)
+    register_player(10, 20, 20, attacking(cell_id))
+
+    assert {:halt, %{target_ref: {:skill_unit, ^cell_id}, last_linktime: 1_000}} =
+             Slaves.process(summon(2), 1_000)
+  end
+
+  test "an owner's cast at a trap is taken only while the summon has no current skill" do
+    cell_id = SkillUnitId.first()
+    place_land_mine(cell_id, 24, 20)
+    register_player(10, 20, 20, %{casting: %{target: {:unit, cell_id}}})
+    summon = %{summon(2) | last_linktime: 500}
+    after_bash = %{summon | last_skill_id: 5}
+
+    assert {:cont, %{target_ref: nil, last_linktime: 500}} = Slaves.process(after_bash, 1_500)
+
+    assert {:halt, %{target_ref: {:skill_unit, ^cell_id}, last_linktime: 1_500}} =
+             Slaves.process(summon, 1_500)
+  end
+
+  test "an owner's attack target that is a trap is taken even after the summon used a skill that may not hit traps" do
+    cell_id = SkillUnitId.first()
+    place_land_mine(cell_id, 24, 20)
+    register_player(10, 20, 20, attacking(cell_id))
+    after_bash = %{summon(2) | last_skill_id: 5}
+
+    assert {:halt, %{target_ref: {:skill_unit, ^cell_id}}} = Slaves.process(after_bash, 1_000)
+  end
+
+  test "an owner's cast at an Ice Wall makes the summon take it" do
+    cell_id = SkillUnitId.first()
+    place_ice_wall(cell_id, 24, 20)
+    register_player(10, 20, 20, %{casting: %{target: {:unit, cell_id}}})
+
+    assert {:halt, %{target_ref: {:skill_unit, ^cell_id}, last_linktime: 1_000}} =
+             Slaves.process(summon(2), 1_000)
+  end
+
+  test "a summon that cannot attack takes no cell" do
+    cell_id = SkillUnitId.first()
+    place_ice_wall(cell_id, 24, 20)
+    sphere = %{summon(2, 1142) | summon_kind: :sphere}
+
+    register_player(10, 20, 20, attacking(cell_id))
+    assert {:cont, %{target_ref: nil, last_linktime: 1_000}} = Slaves.process(sphere, 1_000)
+
+    register_player(10, 20, 20, %{casting: %{target: {:unit, cell_id}}})
+    assert {:cont, %{target_ref: nil, last_linktime: 1_000}} = Slaves.process(sphere, 1_000)
+  end
+
+  test "a slave takes its monster master's cell attack target" do
+    cell_id = SkillUnitId.first()
+    place_ice_wall(cell_id, 24, 20)
+    register_mob(3, 21, 22)
+    {:ok, {MobState, master, _pid}} = UnitRegistry.get_unit(:mob, 3)
+    slave = %{summon(2) | owner_player_id: nil, summon_kind: nil, master_id: 3}
+
+    for field <- [:attack_target, :chase_target, :target_ref] do
+      :ok = UnitRegistry.update_unit_state(:mob, 3, %{master | field => {:skill_unit, cell_id}})
+      assert {:halt, %{target_ref: {:skill_unit, ^cell_id}}} = Slaves.process(slave, 1_000)
+    end
+
+    :ok = Storage.delete_cell(cell_id)
+    assert {:cont, %{target_ref: nil, last_linktime: 0}} = Slaves.process(slave, 1_000)
+  end
+
+  test "a slave ignores its monster master's single counter swing and takes the master's own target" do
+    stub(Combat, :execute_mob_attack, fn _state, _target -> :ok end)
+    register_player(11, 26, 20)
+    register_player(12, 22, 20)
+    register_mob(3, 21, 20)
+    {:ok, {MobState, master, _pid}} = UnitRegistry.get_unit(:mob, 3)
+    countered = AIStateMachine.attack_once(%{master | target_ref: {:player, 11}}, {:player, 12})
+    :ok = UnitRegistry.update_unit_state(:mob, 3, countered)
+    slave = %{summon(2) | owner_player_id: nil, summon_kind: nil, master_id: 3}
+
+    assert countered.attack_target == {:player, 12}
+    assert {:halt, %{target_ref: {:player, 11}}} = Slaves.process(slave, 1_000)
+  end
+
+  test "a slave keeps its random-target master's attack when the master's counter finds no target" do
+    register_player(11, 26, 20)
+    register_player(12, 22, 20, %{action_state: :dead})
+    register_player(13, 30, 20)
+    register_mob(3, 21, 20)
+    {:ok, {MobState, master, _pid}} = UnitRegistry.get_unit(:mob, 3)
+    random_target = MobMode.mask([:random_target | MobState.modes(master)])
+
+    attacking =
+      %{
+        master
+        | target_ref: {:player, 13},
+          calculated: %{master.calculated | mode: random_target}
+      }
+      |> MobState.set_attack_target({:player, 11})
+
+    :ok =
+      UnitRegistry.update_unit_state(
+        :mob,
+        3,
+        AIStateMachine.attack_once(attacking, {:player, 12})
+      )
+
+    slave = %{summon(2) | owner_player_id: nil, summon_kind: nil, master_id: 3}
+
+    assert {:halt, %{target_ref: {:player, 11}}} = Slaves.process(slave, 1_000)
+  end
+
+  test "a slave ignores the chase its monster master was on once the master counters another unit" do
+    stub(Combat, :execute_mob_attack, fn _state, _target -> :ok end)
+    register_player(11, 26, 20)
+    register_player(12, 22, 20)
+    register_mob(3, 21, 20)
+    {:ok, {MobState, master, _pid}} = UnitRegistry.get_unit(:mob, 3)
+    retargeted = %{master | target_ref: {:player, 12}, chase_target: {:player, 11}}
+    countered = AIStateMachine.attack_once(retargeted, {:player, 12})
+    :ok = UnitRegistry.update_unit_state(:mob, 3, countered)
+    slave = %{summon(2) | owner_player_id: nil, summon_kind: nil, master_id: 3}
+
+    assert countered.chase_target == {:player, 11}
+    assert {:halt, %{target_ref: {:player, 12}}} = Slaves.process(slave, 1_000)
+  end
+
+  test "a monster master whose walk reaches its chase after a counter stops without attacking it" do
+    register_player(11, 22, 20)
+    register_player(12, 20, 20)
+    register_mob(3, 21, 20)
+    {:ok, {MobState, master, _pid}} = UnitRegistry.get_unit(:mob, 3)
+
+    delayed = %{
+      master
+      | target_ref: {:player, 12},
+        chase_target: {:player, 11},
+        attack_delay_until: System.system_time(:millisecond) + 10_000
+    }
+
+    countered = AIStateMachine.attack_once(delayed, {:player, 12})
+    {action, stepped} = AIStateMachine.walk_chase(countered, true, false)
+    :ok = UnitRegistry.update_unit_state(:mob, 3, stepped)
+    slave = %{summon(2) | owner_player_id: nil, summon_kind: nil, master_id: 3}
+
+    assert action == :stop
+    assert stepped.attack_target == {:player, 12}
+    assert {:halt, %{target_ref: {:player, 12}}} = Slaves.process(slave, 1_000)
+  end
+
+  test "a monster's counter swung at once leaves no attack timer armed" do
+    parent = self()
+
+    stub(Combat, :execute_mob_attack, fn _state, target ->
+      send(parent, {:swing, target})
+      :ok
+    end)
+
+    register_player(12, 22, 20)
+    register_mob(3, 21, 20)
+    {:ok, {MobState, master, _pid}} = UnitRegistry.get_unit(:mob, 3)
+
+    {:noreply, countered} =
+      AiHandler.handle_attack_intent(%{master | target_ref: {:player, 12}}, {:player, 12})
+
+    assert_received {:swing, {:player, 12}}
+    refute MobState.attacking?(countered)
+  end
+
+  test "a monster's counter waiting for its attack delay arms the attack timer" do
+    register_player(12, 22, 20)
+    register_mob(3, 21, 20)
+    {:ok, {MobState, master, _pid}} = UnitRegistry.get_unit(:mob, 3)
+    ready_at = System.system_time(:millisecond) + 20
+
+    {:noreply, _countered} =
+      AiHandler.handle_attack_intent(%{master | attack_delay_until: ready_at}, {:player, 12})
+
+    assert_receive {:ai, {:attack_timer, ^ready_at}}
+  end
+
   defp attacking(target_id),
     do: %{
       action_state: :attacking,
@@ -221,6 +403,27 @@ defmodule Aesir.ZoneServer.Unit.Mob.SummonOwnerLinkTest do
         flags: [:targetable, :blocks_movement, :icewall]
       })
 
+    :ok = Storage.insert_cell(cell)
+    :ok = UnitRegistry.register_skill_unit(cell, self())
+    SpatialIndex.add_unit(:skill_unit, cell_id, x, y, @map)
+  end
+
+  defp place_land_mine(cell_id, x, y) do
+    group = %Group{
+      group_id: cell_id,
+      skill_id: 116,
+      skill_name: :ht_landmine,
+      caster_type: :player,
+      caster_id: 10,
+      map_name: @map,
+      cells: [{x, y}],
+      state: %{trap: %TrapState{phase: :armed}}
+    }
+
+    :ok = Storage.insert(group)
+
+    attrs = %{cell_id: cell_id, group_id: cell_id, map_name: @map, x: x, y: y}
+    {:ok, cell} = group |> TrapCombat.cell_attrs() |> Map.merge(attrs) |> Cell.new()
     :ok = Storage.insert_cell(cell)
     :ok = UnitRegistry.register_skill_unit(cell, self())
     SpatialIndex.add_unit(:skill_unit, cell_id, x, y, @map)

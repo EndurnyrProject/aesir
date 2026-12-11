@@ -102,6 +102,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
     # stops attacking (target unlock, chase start, a refused order).
     field :attack_target, Ref.t() | nil, default: nil
     field :attack_timer_at, integer() | nil, default: nil
+    # Whether the attack order is a single swing ordered from outside the AI
+    # (a counter) rather than a continuing attack; slaves do not follow it.
+    field :single_attack, boolean(), default: false
     # The unit or floor item the mob is walking to, and the monotonic time (ms)
     # a chase walk held by the walk delay resumes at.
     field :chase_target, Ref.t() | {:item, pos_integer()} | nil, default: nil
@@ -661,10 +664,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
   @spec leave_map(t()) :: t()
   def leave_map(%__MODULE__{} = state) do
     %{
-      set_state(state, :idle)
-      | attack_target: nil,
-        attack_timer_at: nil,
-        chase_target: nil,
+      stop_attack(set_state(state, :idle))
+      | chase_target: nil,
         chase_resume_at: nil,
         attacked_ref: nil,
         spotted_by: MapSet.new(),
@@ -682,10 +683,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
   @spec attacking?(t()) :: boolean()
   def attacking?(%__MODULE__{attack_timer_at: at}), do: at != nil
 
-  @doc "Records the attack order on `target_ref`."
+  @doc "Records the continuing attack order on `target_ref`."
   @spec set_attack_target(t(), Ref.t()) :: t()
   def set_attack_target(%__MODULE__{} = state, target_ref),
-    do: %{state | attack_target: target_ref}
+    do: %{state | attack_target: target_ref, single_attack: false}
 
   @doc "Arms the attack timer to fire at `at` (ms)."
   @spec arm_attack_timer(t(), integer()) :: t()
@@ -693,7 +694,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
 
   @doc "Drops the standing attack order and its timer."
   @spec stop_attack(t()) :: t()
-  def stop_attack(%__MODULE__{} = state), do: %{state | attack_target: nil, attack_timer_at: nil}
+  def stop_attack(%__MODULE__{} = state),
+    do: %{state | attack_target: nil, attack_timer_at: nil, single_attack: false}
 
   @doc """
   Sets the combat target.
@@ -973,12 +975,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
   @spec set_dead(t()) :: t()
   def set_dead(%__MODULE__{} = state) do
     %{
-      state
+      stop_attack(state)
       | is_dead: true,
         hp: 0,
         skill_state: :dead,
-        attack_target: nil,
-        attack_timer_at: nil,
         chase_target: nil,
         target_ref: nil,
         aggro_list: %{},

@@ -11,7 +11,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Slaves do
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
-  alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell, as: SkillUnitCell
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Pathfinding
   alias Aesir.ZoneServer.Unit
@@ -170,16 +170,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.Slaves do
 
   defp inherit_target(%MobState{target_ref: nil, loot_target_id: nil} = state, master, now)
        when now - state.last_linktime >= 1_000 do
-    with {type, id} = target <- master_target(master, state),
-         {:ok, {_, unit, _}} <- UnitRegistry.get_unit(type, id) do
+    with {origin, {_, _} = target} <- master_target(master),
+         {:ok, linkable?} <- link_eligibility(state, target, origin) do
       state = %{state | last_linktime: now}
-      viewer = %{class: MobState.monster_class(state), detector: MobState.detector?(state)}
 
-      if AIStateMachine.can_attack?(state) and Unit.living?(unit) and
-           Interpreter.targetable?(type, id) and
-           Targeting.attack_visible?(viewer, %{unit_type: type, unit_id: id}),
-         do: {:halt, %{state | target_ref: target}},
-         else: {:cont, state}
+      if linkable?, do: {:halt, %{state | target_ref: target}}, else: {:cont, state}
     else
       _missing -> {:cont, state}
     end
@@ -187,35 +182,49 @@ defmodule Aesir.ZoneServer.Unit.Mob.Slaves do
 
   defp inherit_target(state, _master, _now), do: {:cont, state}
 
-  defp master_target(%MobState{attack_target: target}, _slave) when not is_nil(target), do: target
-  defp master_target(%MobState{chase_target: target}, _slave) when not is_nil(target), do: target
+  defp link_eligibility(state, {:skill_unit, _} = target, :attack) do
+    with {:ok, _cell} <- CombatTarget.present(target),
+         do: {:ok, AIStateMachine.can_attack?(state)}
+  end
 
-  defp master_target(%MobState{casting: %{unit_target: {:unit, type, id}}}, slave),
-    do: enemy_skill_target(slave, {type, id})
+  # A cast target that is not an enemy does not start the link cooldown.
+  defp link_eligibility(state, {:skill_unit, _} = target, :skill) do
+    if Targeting.skill_unit_enemy?(MobState.to_combatant(state), target, state.last_skill_id),
+      do: {:ok, AIStateMachine.can_attack?(state)},
+      else: {:error, :not_enemy}
+  end
 
-  defp master_target(%PlayerState{} = owner, summon) do
-    case UnitRegistry.link_target(owner) do
-      {:attack, target} -> target
-      {:skill, target} -> enemy_skill_target(summon, target)
-      nil -> nil
+  defp link_eligibility(state, {type, id}, origin) do
+    with {:ok, {_, unit, _}} <- UnitRegistry.get_unit(type, id),
+         true <- origin == :attack or Targeting.enemy?(state, unit) do
+      viewer = %{class: MobState.monster_class(state), detector: MobState.detector?(state)}
+
+      {:ok,
+       AIStateMachine.can_attack?(state) and Unit.living?(unit) and
+         Interpreter.targetable?(type, id) and
+         Targeting.attack_visible?(viewer, %{unit_type: type, unit_id: id})}
+    else
+      false -> {:error, :not_enemy}
+      missing -> missing
     end
   end
 
-  defp master_target(master, _slave), do: master.target_ref
+  # After a monster master's single swing (a counter), neither its attack nor
+  # its chase is a continuing attack.
+  defp master_target(%MobState{attack_target: target, single_attack: false})
+       when not is_nil(target),
+       do: {:attack, target}
 
-  # A skill target is taken only when it is the slave's enemy.
-  defp enemy_skill_target(slave, {type, id} = target) do
-    case UnitRegistry.get_unit(type, id) do
-      {:ok, {module, %SkillUnitCell{} = cell, _pid}} ->
-        if Targeting.enemy?(slave, module.to_combatant(cell)), do: target
+  defp master_target(%MobState{chase_target: target, single_attack: false})
+       when not is_nil(target),
+       do: {:attack, target}
 
-      {:ok, {_module, unit, _pid}} ->
-        if Targeting.enemy?(slave, unit), do: target
+  defp master_target(%MobState{casting: %{unit_target: {:unit, type, id}}}),
+    do: {:skill, {type, id}}
 
-      {:error, :not_found} ->
-        nil
-    end
-  end
+  defp master_target(%PlayerState{} = owner), do: UnitRegistry.link_target(owner)
+
+  defp master_target(%MobState{target_ref: target}), do: {:attack, target}
 
   defp walk_to_master(state, {x, y} = destination) do
     with {:ok, map} <- MapCache.get(state.map_name),
