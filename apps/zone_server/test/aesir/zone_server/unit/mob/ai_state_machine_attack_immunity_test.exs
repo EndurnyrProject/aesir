@@ -59,7 +59,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineAttackImmunityTest do
     end)
 
     stub(UnitRegistry, :get_unit, fn
-      :player, _id -> {:ok, {PlayerState, living_player(), nil}}
+      :player, id -> {:ok, {PlayerState, %{living_player() | character_id: id}, nil}}
       :homunculus, @homunculus -> {:ok, {HomunculusState, homunculus(), nil}}
     end)
 
@@ -121,7 +121,13 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineAttackImmunityTest do
 
   test "a summon keeps chasing a Homunculus its owner may not fight, whatever the Homunculus owner's immunity" do
     target = {:homunculus, @homunculus}
-    stub_position(target, {105, 105})
+
+    stub(SpatialIndex, :get_unit_position, fn
+      :homunculus, @homunculus -> {:ok, {105, 105, "prontera"}}
+      :player, @banned -> {:ok, {100, 100, "prontera"}}
+      :mob, 1 -> {:ok, {100, 100, "prontera"}}
+    end)
+
     summon = %{mob([:can_move, :can_attack]) | owner_player_id: @banned, skill_state: :rush}
 
     for owner_flags <- [MapSet.new(), MapSet.new([:immune])] do
