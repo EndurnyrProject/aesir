@@ -71,15 +71,6 @@ defmodule Aesir.ZoneServer.Mmo.Woe.KnockbackGroundTest do
                         {:displace, ^movable_x, ^movable_y, ^map_name, moved_x, ^movable_y}}}
 
       assert moved_x == destination_x
-
-      assert {:ok, {^destination_x, ^movable_y}} =
-               Knockback.relocate(:mob, movable_id, destination_x, movable_y)
-
-      assert_received {:"$gen_cast",
-                       {:movement,
-                        {:relocate, ^movable_x, ^movable_y, ^map_name, moved_x, ^movable_y}}}
-
-      assert moved_x == destination_x
     end
   end
 
@@ -117,7 +108,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.KnockbackGroundTest do
     end
   end
 
-  test "ordinary knockback uses its narrow tag while pull and relocation keep their tags" do
+  test "ordinary knockback uses its narrow tag while pull keeps its tag" do
     {id, _state} = register_mob("prontera", 150, 150)
 
     assert {:ok, {152, 150}} = Knockback.knockback(:mob, id, 149, 150, 2)
@@ -126,9 +117,6 @@ defmodule Aesir.ZoneServer.Mmo.Woe.KnockbackGroundTest do
 
     assert {:ok, {148, 150}} = Knockback.pull_to(:mob, id, 148, 150)
     assert_received {:"$gen_cast", {:movement, {:displace, 150, 150, "prontera", 148, 150}}}
-
-    assert {:ok, {151, 150}} = Knockback.relocate(:mob, id, 151, 150)
-    assert_received {:"$gen_cast", {:movement, {:relocate, 150, 150, "prontera", 151, 150}}}
   end
 
   test "queued ordinary requests are rejected when current maps become restricted" do

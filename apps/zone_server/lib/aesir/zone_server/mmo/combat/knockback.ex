@@ -231,25 +231,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
     end
   end
 
-  @doc """
-  Requests an authoritative self-relocation without hostile boss immunity.
-  """
-  @spec relocate(atom(), integer(), integer(), integer()) :: result()
-  def relocate(unit_type, unit_id, x, y) do
-    with {:ok, {expected_x, expected_y, map_name}} <-
-           SpatialIndex.get_unit_position(unit_type, unit_id),
-         {:ok, {_module, state, pid}} <- displacement_owner(unit_type, unit_id),
-         :ok <- ensure_living(state),
-         {:ok, _map} <- MapCache.get(map_name) do
-      GenServer.cast(
-        pid,
-        {:movement, {:relocate, expected_x, expected_y, map_name, x, y}}
-      )
-
-      {:ok, {x, y}}
-    end
-  end
-
   defp current_position(unit_type, unit_id, opts) do
     with {:ok, {_x, _y, map_name}} = indexed <- SpatialIndex.get_unit_position(unit_type, unit_id) do
       case Keyword.get(opts, :position) do

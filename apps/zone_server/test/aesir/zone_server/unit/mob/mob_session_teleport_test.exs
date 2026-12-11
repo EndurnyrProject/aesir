@@ -135,14 +135,14 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionTeleportTest do
     assert updated.deferred_epoch == 0
   end
 
-  test "knockback relocation preserves the deferred epoch" do
+  test "self-relocation preserves the deferred epoch" do
     stub(Cell, :traversable?, fn "prontera", 110, 100 -> true end)
     stub(Movement, :set_position, fn :mob, 1, _state, "prontera" -> :ok end)
 
     state = build_mob_state()
 
     {:noreply, updated} =
-      MobSession.handle_cast({:movement, {:relocate, 100, 100, "prontera", 110, 100}}, state)
+      MovementHandler.handle_relocation(state, 100, 100, "prontera", 110, 100)
 
     assert {updated.x, updated.y} == {110, 100}
     assert updated.deferred_epoch == 0

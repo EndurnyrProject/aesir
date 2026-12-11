@@ -5,7 +5,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Mmo.Combat
-  alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
@@ -328,7 +327,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstapTest do
     target = mob(@target_id, 10, 10, 0)
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
     stub(Cell, :traversable?, fn "backstab", x, y -> {x, y} != {8, 10} end)
-    reject(&Knockback.relocate/4)
+    reject(&MovementHandler.relocate/3)
     reject(&Combat.execute_skill_attack/3)
 
     assert {:failed, stopped, :invalid_destination} =

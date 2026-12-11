@@ -484,10 +484,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
     MovementHandler.handle_displacement(state, expected_x, expected_y, map_name, x, y)
   end
 
-  def handle_cast({:movement, {:relocate, expected_x, expected_y, map_name, x, y}}, state) do
-    MovementHandler.handle_relocation(state, expected_x, expected_y, map_name, x, y)
-  end
-
   def handle_cast({:movement, {:knocked_back, x, y}}, state) do
     MovementHandler.handle_displacement(state, state.x, state.y, state.map_name, x, y)
   end

@@ -7,13 +7,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocationTest do
 
   alias Aesir.TestMob
   alias Aesir.ZoneServer.Map.Cell
-  alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Cost
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
   alias Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocation
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -116,7 +116,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocationTest do
 
   test "a monster's unreachable Snap stays in place but stops its walk and its attack" do
     stub(Cell, :traversable?, fn "prontera", 14, 17 -> false end)
-    reject(&Knockback.relocate/4)
+    reject(&MovementHandler.relocate/3)
 
     caster =
       build(:mob_state,
