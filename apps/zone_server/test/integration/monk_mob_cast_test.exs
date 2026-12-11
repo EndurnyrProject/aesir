@@ -3,8 +3,8 @@ defmodule Aesir.ZoneServer.Integration.MonkMobCastTest do
   Proves the two Monk skills whose player modules could not run for a mob caster
   now execute correctly through the mob-skill `Executor` against live sessions:
 
-    * `MO_BODYRELOCATION` (Snap) relocates the mob onto its target's cell through the
-      mob session's authoritative reposition path (spatial index updated);
+    * `MO_BODYRELOCATION` (Snap) lands the mob on its target's cell within its
+      own cast (spatial index updated);
     * `MO_BALKYOUNG` (Ki Explosion) strikes its target and pushes and stuns the
       player beside it using the caster's generic unit identity (no player-only
       state).
@@ -41,25 +41,21 @@ defmodule Aesir.ZoneServer.Integration.MonkMobCastTest do
     :ok
   end
 
-  test "a mob casting Snap relocates onto its target's cell through the mob session" do
+  test "a mob casting Snap lands on its target's cell within its own cast" do
     target =
       start_player_session(character: player_character(8_001, {158, 150}), position: {158, 150})
 
     mob = start_mob_session(unit_id: 8_101, map_name: @map, position: {150, 150})
 
-    caster = %{mob_state(mob) | target_ref: {:player, target.character.id}}
+    assert {:ok, %MobState{x: 158, y: 150}} =
+             cast_in_session(mob.pid, {:player, target.character.id}, snap_row())
 
-    assert :ok = Executor.execute(caster, snap_row())
-
-    assert eventually(fn ->
-             SpatialIndex.get_unit_position(:mob, 8_101) == {:ok, {158, 150, @map}}
-           end)
-
+    assert SpatialIndex.get_unit_position(:mob, 8_101) == {:ok, {158, 150, @map}}
     state = get_mob_state(mob.pid)
     assert {state.x, state.y} == {158, 150}
   end
 
-  test "a boss mob casting Snap relocates through its authoritative self-movement path" do
+  test "a boss mob casting Snap lands within its own cast too" do
     target =
       start_player_session(character: player_character(8_011, {158, 150}), position: {158, 150})
 
@@ -71,14 +67,10 @@ defmodule Aesir.ZoneServer.Integration.MonkMobCastTest do
         modes: [:detector, :status_immune, :knockback_immune]
       )
 
-    caster = %{mob_state(boss) | target_ref: {:player, target.character.id}}
+    assert {:ok, %MobState{x: 158, y: 150}} =
+             cast_in_session(boss.pid, {:player, target.character.id}, snap_row())
 
-    assert :ok = Executor.execute(caster, snap_row())
-
-    assert eventually(fn ->
-             SpatialIndex.get_unit_position(:mob, 8_111) == {:ok, {158, 150, @map}}
-           end)
-
+    assert SpatialIndex.get_unit_position(:mob, 8_111) == {:ok, {158, 150, @map}}
     state = get_mob_state(boss.pid)
     assert MobState.is_boss?(state)
     assert {state.x, state.y} == {158, 150}
@@ -120,6 +112,25 @@ defmodule Aesir.ZoneServer.Integration.MonkMobCastTest do
   defp mob_state(mob), do: get_mob_state(mob.pid)
 
   defp current_hp(pid), do: get_player_state(pid).stats.current_state.hp
+
+  # Runs the cast inside the mob's own session, as its AI does, keeping the
+  # state the cast returns.
+  defp cast_in_session(pid, target_ref, row) do
+    test = self()
+
+    :sys.replace_state(pid, fn state ->
+      result = Executor.execute(%{state | target_ref: target_ref}, row)
+      send(test, {:cast, result})
+
+      case result do
+        {:ok, %MobState{} = cast} -> cast
+        _unchanged -> state
+      end
+    end)
+
+    assert_receive {:cast, result}
+    result
+  end
 
   defp snap_row, do: %{skill: "MO_BODYRELOCATION", skill_id: 264, target: :target, level: 1}
 

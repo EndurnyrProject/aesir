@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocationTest do
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
 
+  alias Aesir.TestMob
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -15,6 +16,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocationTest do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.SpatialIndex
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
@@ -133,6 +136,37 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocationTest do
     assert {stopped.x, stopped.y} == {10, 13}
     assert {stopped.movement_state, stopped.walk_path} == {:standing, []}
     assert {stopped.attack_target, stopped.attack_timer_at} == {nil, nil}
+  end
+
+  test "a monster's Snap lands within its cast, facing the landing, with its attack stopped" do
+    stub(Cell, :traversable?, fn "prontera", _x, _y -> true end)
+
+    mob =
+      build(:mob_state,
+        map_name: "prontera",
+        x: 10,
+        y: 13,
+        dir: 0,
+        movement_state: :moving,
+        walk_path: [{11, 13}],
+        attack_target: {:player, 5},
+        attack_timer_at: 1_000
+      )
+      |> TestMob.publish()
+
+    :ok = UnitRegistry.register_unit(:mob, mob.instance_id, MobState, mob, self())
+    :ok = SpatialIndex.add_unit(:mob, mob.instance_id, 10, 13, "prontera")
+    {:ok, definition} = Catalog.by_id(264)
+
+    assert {:ok, %MobState{} = landed} =
+             MoBodyrelocation.mob_cast(mob, {:ground, 14, 17, 0}, 1, definition, %{})
+
+    # Northeast, toward the landing.
+    assert {landed.x, landed.y, landed.dir} == {14, 17, 7}
+    assert {landed.movement_state, landed.walk_path} == {:standing, []}
+    assert {landed.attack_target, landed.attack_timer_at} == {nil, nil}
+    assert SpatialIndex.get_unit_position(:mob, mob.instance_id) == {:ok, {14, 17, "prontera"}}
+    refute_received {:"$gen_cast", _request}
   end
 
   defp assert_refused_in_place(refused) do

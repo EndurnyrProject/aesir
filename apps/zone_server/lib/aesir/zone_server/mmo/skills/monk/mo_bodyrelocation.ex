@@ -4,8 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocation do
 
   The player cast stages a `ForcedMovement` directive the session drains after
   commitment. The mob cast (`mob_cast/5`, an imported `MO_BODYRELOCATION` row)
-  has no session to drain a directive, so it commits the relocation through the
-  mob's own authoritative single-writer path instead - see `mob_cast/5`.
+  runs in the mob's own session, so it lands within the cast.
 
   Both modes cost 14 SP and one sphere (none under Fury) with an 18-cell reach.
   """
@@ -23,13 +22,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocation do
     sphere_cost: [1],
     damage_kind: :none
 
-  alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Cost
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Formulas
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -75,12 +74,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocation do
   `target: target`, so the cast start pins the target's cell then, and the mob
   relocates onto that cell when the cast ends (units never block the move).
 
-  There is no mob session to drain a staged directive, so the move commits
-  through the mob's own authoritative relocation envelope: the same
-  `{:movement, {:knocked_back, x, y}}` single-writer reposition knockback uses,
-  dispatched to the owning `MobSession` so it (not this call) writes the new
-  cell and re-syncs the spatial index. The destination follows the player rules -
-  a passable cell on a clear straight line - and a refused destination leaves
+  The cast runs in the mob's own session, so the move commits within it and
+  the landed state is returned. The destination follows the player rules - a
+  passable cell on a clear straight line - and a refused destination leaves
   the mob in place but still stops its walk and its attack.
   """
   @impl Active
@@ -89,8 +85,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocation do
   def mob_cast(%MobState{} = caster, {:ground, tx, ty, _area}, _level, _definition, _row) do
     case ForcedMovement.plan(caster, tx, ty, path: :line) do
       {:ok, _directive} ->
-        _ = Knockback.relocate(:mob, caster.instance_id, tx, ty)
-        :ok
+        {:ok, MovementHandler.relocate(caster, tx, ty)}
 
       {:error, reason} ->
         {:ok, ForcedMovement.refused(caster, reason)}
