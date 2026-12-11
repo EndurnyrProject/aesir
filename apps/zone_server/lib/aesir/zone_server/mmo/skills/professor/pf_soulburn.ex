@@ -62,12 +62,21 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfSoulburn do
     end
   end
 
+  @doc "A monster's cast end refuses a target that is not a player, before the effect."
+  @impl Active
+  def validate(%MobState{}, {:unit, target_id}, _level, _definition) do
+    case Combat.resolve_combatant(target_id) do
+      {:ok, %{unit_type: :player}} -> :ok
+      {:ok, _not_a_player} -> {:error, :invalid_target}
+      error -> error
+    end
+  end
+
+  def validate(_caster, _target, _level, _definition), do: :ok
+
   @impl Active
   @spec mob_cast(MobState.t(), term(), pos_integer(), Definition.t(), map()) ::
           :ok | {:error, atom()}
-  def mob_cast(%MobState{}, {:unit, type, _id}, _level, _definition, _row) when type != :player,
-    do: {:error, :invalid_target}
-
   def mob_cast(%MobState{} = caster, {:unit, type, id}, level, definition, _row) do
     with {:ok, _caster} <- siphon(caster, {type, id}, level, definition, &:rand.uniform/1),
          do: :ok

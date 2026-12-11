@@ -281,6 +281,16 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   @spec enemy?(map(), map()) :: boolean()
   def enemy?(source, target), do: validate_counted_enemy(source, target) == :ok
 
+  @doc "Whether the units share a side, including party and guild through their owners."
+  @spec ally?(map(), map()) :: boolean()
+  def ally?(source, target) do
+    Relationship.ally?(
+      source |> relationship_combatant() |> owner_affiliation(),
+      target |> relationship_combatant() |> owner_affiliation(),
+      versus_context(target.map_name)
+    )
+  end
+
   @doc "Returns whether a player may directly support the exact owned Homunculus."
   @spec direct_support?(Combatant.t() | map(), Combatant.t() | map()) :: boolean()
   def direct_support?(%Combatant{} = caster, %Combatant{} = target),

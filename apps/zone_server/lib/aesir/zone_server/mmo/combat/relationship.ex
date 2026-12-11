@@ -127,7 +127,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Relationship do
   social root (itself and the units it owns), a member of the same nonzero party
   unless a PvP or GvG map turns party protection off, or a member of the same
   or an allied guild unless a PvP map turns guild protection off. PvE maps
-  keep both protections. Never an ally when `attacker`'s master is banned from
+  keep both protections. An ordinary monster counts non-hostile monster targets
+  as party members without a party ID. Never an ally when `attacker`'s master is banned from
   `target`'s master; attack immunity does not apply.
   """
   @spec ally?(Combatant.t(), Combatant.t(), versus()) :: boolean()
@@ -143,11 +144,27 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Relationship do
   @spec on_side?(Combatant.t(), Combatant.t(), versus(), [:party | :guild]) :: boolean()
   def on_side?(%Combatant{} = attacker, %Combatant{} = target, versus, sides) do
     (Ref.equal?(social_root(attacker), social_root(target)) or
-       (:party in sides and same_party?(attacker, target) and not noparty?(versus)) or
+       (:party in sides and party_ally?(attacker, target, versus)) or
        (:guild in sides and friendly_guild?(attacker, target) and
           not match?({:pvp, _noparty, true}, versus))) and
       not CombatPermissions.blocked?(attacker, target)
   end
+
+  defp party_ally?(attacker, target, versus) do
+    (same_party?(attacker, target) and not noparty?(versus)) or monster_party?(attacker, target)
+  end
+
+  defp monster_party?(
+         %Combatant{unit_type: :mob} = attacker,
+         %Combatant{unit_type: :mob} = target
+       ) do
+    owners = registered_owners([attacker, target], :off)
+
+    ordinary_monster?(attacker, present_root(attacker, owners)) and
+      not ordinary_monster_enemy?(target, present_root(target, owners))
+  end
+
+  defp monster_party?(_attacker, _target), do: false
 
   @doc "Returns whether a player may directly support the exact owned Homunculus."
   @spec direct_support?(Combatant.t(), Combatant.t()) :: boolean()

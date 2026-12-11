@@ -52,8 +52,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSplasher do
           :ok | {:error, atom()}
   # The reference's status-immunity and classic HP checks live inside the
   # implementation, so they are paid failures rather than cast-begin refusals.
-  def validate(_caster, {:unit, target_id}, _level, _definition) do
+  def validate(caster, {:unit, target_id}, _level, _definition) do
     case TargetResolver.resolve(target_id) do
+      {:ok, _pid, _target, :player} when is_struct(caster, MobState) ->
+        :ok
+
       {:ok, _pid, target, unit_type} when unit_type in [:player, :mob, :homunculus] ->
         if Unit.living?(target), do: :ok, else: {:error, :invalid_target}
 

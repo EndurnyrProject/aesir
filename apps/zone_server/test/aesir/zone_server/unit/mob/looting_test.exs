@@ -38,7 +38,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.LootingTest do
   test "a completed mob cast holds loot searches through the minimum action delay" do
     row = %{skill_id: 10, level: 1, delay: 0, cast_time: 100}
     state = %{looter() | casting: %{row: row}, ai_awake: false}
-    stub(Executor, :execute, fn caster, ^row, :cast_end -> {:ok, caster} end)
+    stub(Executor, :run_cast, fn caster, ^row, :cast_end -> {:ran, {:ok, caster}} end)
     before = System.system_time(:millisecond)
 
     {:noreply, result} = CastingHandler.handle_cast_complete(state)

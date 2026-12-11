@@ -15,6 +15,8 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   after a unit target passed the concealment check for the cast `phase`
   (`:cast_begin` for an instant cast, `:cast_end` when a cast bar completes),
   then `mob_cast/5` when the module exports it, otherwise `cast/4`.
+  `run_cast/3` also tells whether the cast was refused before its effect ran,
+  which decides whether the monster keeps the skill as its current skill.
   `validate/4` and `cast/4` always see the same *adapted* target; `mob_cast/5`
   always sees the *raw*, unadapted one plus the full row — a skill exporting
   both must not expect the two calls to agree on shape.
@@ -44,6 +46,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   alias Aesir.ZoneServer.Mmo.Combat.ElementModifiers
   alias Aesir.ZoneServer.Mmo.MobSkill.Db
   alias Aesir.ZoneServer.Mmo.MobSkill.Selector
+  alias Aesir.ZoneServer.Mmo.Skill.CastConditions
   alias Aesir.ZoneServer.Mmo.Skill.CastEnd
   alias Aesir.ZoneServer.Mmo.Skill.Catalog, as: SkillCatalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
@@ -309,19 +312,52 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   timed cast completing) the mob's own state is checked before the skill runs
   (`Targeting.validate_cast_completion/3`).
 
-  Target invalidation, a caster that can no longer complete the cast, a failed
-  `validate/4`, and a `cast/4`/`mob_cast/5`
-  error surface as `{:error, reason}` — a clean abort, never a crash. A skill
-  unresolvable in the catalog is a no-op `:ok`. A successful effect that changed
-  its caster returns `{:ok, mob_state}`, the mob's new state.
+  A cast refused before its effect runs (a target gone or off the caster's
+  map, a caster that can no longer complete the cast, a failed `validate/4` or
+  any other cast-end check) is `{:refused, reason}`. A pinned player who died
+  on the map passes those checks and only skips the effect:
+  `{:ran, {:error, :no_target}}`. Otherwise the effect ran: `{:ran, result}`
+  carries what it returned, `:ok`, `{:ok, mob_state}` when it changed its
+  caster, or `{:error, reason}`. A skill unresolvable in the catalog ran as a
+  no-op `:ok`.
+  """
+  @spec run_cast(MobState.t(), Db.row(), Targeting.skill_use_phase()) ::
+          {:refused, term()} | {:ran, :ok | {:ok, MobState.t()} | {:error, term()}}
+  def run_cast(%MobState{} = state, row, phase) do
+    maybe_emote(state, row)
+
+    case cast_end_target(state, row) do
+      {:ok, target} -> dispatch(state, target, row, phase)
+      {:error, reason} -> {:refused, reason}
+    end
+  end
+
+  # A pinned player who died on the caster's map is still the cast's target:
+  # the cast-end checks run on them and only the effect is skipped. A dead
+  # monster or Homunculus has left the map.
+  defp cast_end_target(
+         %MobState{casting: %{row: row, unit_target: {:unit, :player, id} = target}} = state,
+         row
+       ) do
+    if match?({:ok, _unit}, UnitRegistry.get_unit(:player, id)) and
+         on_caster_map?(state, :player, id),
+       do: {:ok, target},
+       else: {:error, :no_target}
+  end
+
+  defp cast_end_target(state, row), do: resolve_target(state, row)
+
+  @doc """
+  Runs the cast as `run_cast/3` does. A refusal and an effect error both
+  surface as `{:error, reason}`, a clean abort, never a crash; otherwise the
+  effect's `:ok` or `{:ok, mob_state}`.
   """
   @spec execute(MobState.t(), Db.row(), Targeting.skill_use_phase()) ::
           :ok | {:ok, MobState.t()} | {:error, term()}
   def execute(%MobState{} = state, row, phase \\ :cast_begin) do
-    maybe_emote(state, row)
-
-    with {:ok, target} <- resolve_target(state, row) do
-      dispatch(state, target, row, phase)
+    case run_cast(state, row, phase) do
+      {:refused, reason} -> {:error, reason}
+      {:ran, result} -> result
     end
   end
 
@@ -399,7 +435,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
     else
       :error ->
         Logger.debug("MobSkill: #{row.skill} (#{row.skill_id}) has no active module, skipping")
-        :ok
+        {:ran, :ok}
     end
   end
 
@@ -412,7 +448,11 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
          :ok <- check_walk_path(state, definition, target),
          :ok <- module.validate(state, adapted_target, row.level, definition),
          :ok <- check_castend_target(state, target, definition) do
-      invoke(module, state, target, adapted_target, row, definition)
+      if CastConditions.dead_target_skip?(definition, target),
+        do: {:ran, {:error, :no_target}},
+        else: {:ran, invoke(module, state, target, adapted_target, row, definition)}
+    else
+      {:error, reason} -> {:refused, reason}
     end
   end
 
@@ -481,13 +521,20 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
 
   defp check_placement(_state, _definition, _target), do: :ok
 
-  defp check_castend_target(%MobState{instance_id: caster_id}, {:unit, type, id}, definition) do
+  defp check_castend_target(
+         %MobState{instance_id: caster_id} = state,
+         {:unit, type, id},
+         definition
+       ) do
     cond do
       Targeting.castend_immune?({:mob, caster_id}, {:unit, {type, id}}, definition) ->
         {:error, {:not_ok, :silent}}
 
       reason = Targeting.castend_refusal({:mob, caster_id}, {:unit, {type, id}}, definition) ->
         {:error, reason}
+
+      not castend_relation?(state, {type, id}, definition) ->
+        {:error, :invalid_target}
 
       Targeting.fogged_out?({:unit, {type, id}}, definition) ->
         {:error, :fogged_out}
@@ -498,6 +545,29 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   end
 
   defp check_castend_target(_state, _target, _definition), do: :ok
+
+  # Dispell is an attack that also reaches the caster's party and guild, not neutral units.
+  defp castend_relation?(state, {type, id} = ref, %Definition{target_type: kind, name: name})
+       when kind == :target_enemy or name == :sa_dispell do
+    case UnitRegistry.get_unit(type, id) do
+      {:ok, {_module, unit, _pid}} ->
+        allowed_relation?(state, ref, unit, name)
+
+      {:error, :not_found} ->
+        false
+    end
+  end
+
+  defp castend_relation?(_state, _ref, _definition), do: true
+
+  defp allowed_relation?(state, {type, id} = ref, unit, name) do
+    cond do
+      name == :pr_lexdivina and StatusStorage.has_status?(type, id, :sc_silence) -> true
+      ref == self_ref(state) -> false
+      name == :sa_dispell -> Targeting.enemy?(state, unit) or Targeting.ally?(state, unit)
+      true -> Targeting.enemy?(state, unit)
+    end
+  end
 
   defp invoke(module, state, raw_target, adapted_target, row, definition) do
     Origin.with_skill(definition.name, {:mob, state.instance_id}, @mob_scope, fn ->
@@ -733,8 +803,9 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
 
   # A row's unit target must be living and placed on the caster's map: a unit
   # on another map, or detached from every map by a warp, refuses the cast.
-  defp present_unit?(%MobState{map_name: map}, unit_type, unit_id) do
-    living_unit?(unit_type, unit_id) and
-      match?({:ok, {_x, _y, ^map}}, SpatialIndex.get_unit_position(unit_type, unit_id))
-  end
+  defp present_unit?(state, unit_type, unit_id),
+    do: living_unit?(unit_type, unit_id) and on_caster_map?(state, unit_type, unit_id)
+
+  defp on_caster_map?(%MobState{map_name: map}, unit_type, unit_id),
+    do: match?({:ok, {_x, _y, ^map}}, SpatialIndex.get_unit_position(unit_type, unit_id))
 end

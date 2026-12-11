@@ -31,6 +31,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispell do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Dispel
+  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -42,7 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispell do
   The cast-end relation check: a player in the caster's party or guild, an
   enemy, the caster's own Homunculus or one whose master is such a player
   passes; any other player or Homunculus fails before anything is spent. A
-  caster that is not a player may not aim at a Homunculus.
+  monster checks the unit's side at cast end, including a Homunculus's owner.
   """
   @impl Active
   @spec validate(Active.caster(), Active.target(), pos_integer(), map()) ::
@@ -54,8 +55,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispell do
     end
   end
 
-  def validate(_caster, {:unit, {:homunculus, _gid}}, _level, _definition),
-    do: {:error, :invalid_target}
+  def validate(caster, {:unit, {:homunculus, _gid}}, _level, _definition)
+      when not is_struct(caster, MobState),
+      do: {:error, :invalid_target}
 
   def validate(%PlayerState{} = caster, {:unit, target_id}, _level, _definition)
       when is_integer(target_id) do

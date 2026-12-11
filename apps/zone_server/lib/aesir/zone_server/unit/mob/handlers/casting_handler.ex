@@ -52,11 +52,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
 
     if can_use_skill?(state, row) do
       previous_hp = state.hp
-      result = MobSkillExecutor.execute(state, row)
-      state = result |> executed_state(state) |> finish_action_delay(result, now)
+      signal = MobSkillExecutor.run_cast(state, row, :cast_begin)
+      state = signal |> executed_state(state) |> finish_action_delay(signal, now)
 
       {:ok,
-       %{state | last_skill_id: row.skill_id}
+       %{state | last_skill_id: current_skill(signal, row)}
        |> MobState.put_skill_cooldown(row.skill_id, now + row.delay)
        |> MobState.clear_casting()
        |> start_attack_delay()
@@ -91,7 +91,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
   @doc """
   Resolves a `{:casting, :complete}` timer firing: dead and no-longer-casting
   mobs drop it, a live cast executes through the completion check and writes
-  its cooldown, then the AI tick is rescheduled.
+  its cooldown, then the AI tick is rescheduled. A cast refused before its
+  effect ran leaves the mob without a current skill.
   """
   @spec handle_cast_complete(MobState.t()) :: {:noreply, MobState.t()}
   def handle_cast_complete(%{is_dead: true} = state), do: {:noreply, state}
@@ -104,12 +105,12 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
     # The cooldown is written in every case so a failed cast cannot be
     # instantly re-rolled every tick.
     previous_hp = state.hp
-    result = MobSkillExecutor.execute(state, row, :cast_end)
+    signal = MobSkillExecutor.run_cast(state, row, :cast_end)
     now = System.system_time(:millisecond)
-    state = result |> executed_state(state) |> finish_action_delay(result, now)
+    state = signal |> executed_state(state) |> finish_action_delay(signal, now)
 
     updated_state =
-      state
+      %{state | last_skill_id: current_skill(signal, row)}
       |> MobState.put_skill_cooldown(row.skill_id, now + row.delay)
       |> MobState.clear_casting()
       |> start_attack_delay()
@@ -160,8 +161,12 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
   def interrupt_on_damage(state, _damage_info), do: state
 
   # A skill that changed its caster hands back the mob's new state.
-  defp executed_state({:ok, %MobState{} = executed}, _state), do: executed
-  defp executed_state(_result, state), do: state
+  defp executed_state({:ran, {:ok, %MobState{} = executed}}, _state), do: executed
+  defp executed_state(_signal, state), do: state
+
+  # A cast refused before its effect ran leaves the mob without a current skill.
+  defp current_skill({:refused, _reason}, _row), do: nil
+  defp current_skill({:ran, _result}, row), do: row.skill_id
 
   defp commit_with_hp_update(state, previous_hp) do
     committed = StateCommit.commit(state)
@@ -169,11 +174,12 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
     committed
   end
 
-  # Monsters bypass skill-specific action delays, retaining the 100 ms minimum.
-  defp finish_action_delay(state, {:error, _reason}, now),
+  # Monsters bypass skill-specific action delays, retaining the 100 ms minimum
+  # once the effect ran, whatever it returned.
+  defp finish_action_delay(state, {:refused, _reason}, now),
     do: %{state | act_delay_until: now}
 
-  defp finish_action_delay(state, _result, now),
+  defp finish_action_delay(state, {:ran, _result}, now),
     do: %{state | act_delay_until: max(state.act_delay_until || now, now + 100)}
 
   # The reference sets a monster's attack delay when a cast ends or is cancelled.

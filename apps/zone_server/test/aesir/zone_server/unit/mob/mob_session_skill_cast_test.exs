@@ -13,6 +13,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionSkillCastTest do
   use ExUnit.Case, async: true
   use Mimic
 
+  import Aesir.ZoneServer.Factory
+
   alias Aesir.Net.CastCancel
   alias Aesir.Net.SkillCasting
   alias Aesir.ZoneServer.Map.Coordinator
@@ -758,6 +760,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionSkillCastTest do
   end
 
   defp living_player_state do
-    %PlayerState{action_state: :idle, stats: %{current_state: %{hp: 100}}}
+    build(:player_state, character_id: @target_id, map_name: "prontera")
   end
 end
