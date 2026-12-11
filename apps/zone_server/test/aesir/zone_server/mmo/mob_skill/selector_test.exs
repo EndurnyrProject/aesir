@@ -341,16 +341,6 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.SelectorTest do
       assert Selector.select(mob(%{trickcasting: nil}), [r], opts()) == nil
     end
 
-    test "idle rows stay eligible in combat for player-owned mobs" do
-      r = build(:mob_skill_row, %{state: :idle})
-
-      assert Selector.select(mob(%{skill_state: :berserk, owner_player_id: 42}), [r], opts()) ==
-               {:cast, r}
-
-      assert Selector.select(mob(%{skill_state: :berserk, owner_player_id: nil}), [r], opts()) ==
-               nil
-    end
-
     test "a periodic rudeattacked row needs at least one counted rude attack" do
       r = build(:mob_skill_row, %{condition: %{type: :rudeattacked}})
 

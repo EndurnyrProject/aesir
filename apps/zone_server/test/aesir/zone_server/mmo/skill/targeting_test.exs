@@ -5,6 +5,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TargetingTest do
 
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
+  alias Aesir.ZoneServer.Mmo.Mechanics
+  alias Aesir.ZoneServer.Mmo.Mechanics.MobFormulas.PreRenewal
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
@@ -967,12 +969,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TargetingTest do
   end
 
   describe "combat permissions in enemy validation" do
+    setup {Mimic, :set_mimic_from_context}
+
     test "a :pvp-banned player is refused another player's summon" do
+      :ok = Mimic.set_mimic_private()
+      Mimic.stub(Mechanics, :mob_formulas, fn -> PreRenewal end)
+
       attacker = build(:player_state)
       owner = build(:player_state)
       :ok = UnitRegistry.register_player(attacker, self())
       :ok = UnitRegistry.register_player(owner, self())
-      summon = build(:mob_state, owner_player_id: owner.character_id)
+      summon = flora(owner.character_id, "prontera")
 
       assert :ok = Targeting.validate_enemy_relation(attacker, summon)
 

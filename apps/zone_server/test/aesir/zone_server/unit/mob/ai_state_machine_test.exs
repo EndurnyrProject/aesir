@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineTest do
   alias Aesir.ZoneServer.Guild.Relations
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapCache
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
@@ -290,18 +291,19 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineTest do
     end
 
     test "a taunt takes a target the mob may change to, and an unattackable unit is not taken" do
-      assert AIStateMachine.lock_target(base_mob_state(), {:player, 2}, false).target_ref ==
-               {:player, 2}
+      mob = base_mob_state(modes: [:can_attack])
+
+      assert AIStateMachine.lock_target(mob, {:player, 2}, false).target_ref == {:player, 2}
 
       kept = AIStateMachine.lock_target(combat_mob_state(), {:player, 3}, false)
       assert kept.target_ref == {:player, 2}
 
       stub(Interpreter, :targetable?, fn :player, 3 -> false end)
-      assert AIStateMachine.lock_target(base_mob_state(), {:player, 3}, false).target_ref == nil
+      assert AIStateMachine.lock_target(mob, {:player, 3}, false).target_ref == nil
     end
 
     test "a provoke stamps the provoker and takes an aggressive mob out of its mode" do
-      angry = %{base_mob_state(modes: [:angry]) | aggressive: true}
+      angry = %{base_mob_state(modes: [:angry, :can_attack]) | aggressive: true}
 
       provoked = AIStateMachine.lock_target(angry, {:player, 2}, true)
 
@@ -808,6 +810,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineTest do
     end
 
     test "a mob acquires a homunculus whose owner belongs to a different guild" do
+      stub(MapFlags, :gvg?, fn "prontera" -> true end)
+
       stub(SpatialIndex, :units_in_area, fn "prontera", _x1, _y1, _x2, _y2 ->
         [{:homunculus, 501}]
       end)
@@ -856,6 +860,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineTest do
     end
 
     test "a guild-owned mob acquires a homunculus whose owner's guild is unrelated" do
+      stub(MapFlags, :gvg?, fn "prontera" -> true end)
+
       stub(SpatialIndex, :units_in_area, fn "prontera", _x1, _y1, _x2, _y2 ->
         [{:homunculus, 501}]
       end)

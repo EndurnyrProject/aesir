@@ -4,7 +4,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestructionTest do
   import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.Map.MapFlags
-  alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction
@@ -81,34 +80,52 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestructionTest do
 
     test "a Marine Sphere off versus ground strikes its owner's enemies and own summons only",
          %{caster_pid: caster_pid} do
-      caster = mob_caster(instance_id: 10, hp: 200, owner_player_id: 20, summon_kind: :sphere)
-      owner = %{unit_type: :player, unit_id: 20}
-
+      :ok = Aesir.TestEtsSetup.setup_ets_tables(%{})
       stub(MapFlags, :versus?, fn "test_map" -> false end)
-      stub(Combat, :resolve_combatant, fn :player, 20 -> {:ok, owner} end)
 
-      stub(Targeting, :validate_enemy, fn ^owner, target ->
-        if target.unit_id in [30, 31], do: :ok, else: {:error, :not_enemy}
-      end)
+      owner = build(:player_state, character_id: 20, map_name: "test_map")
+      other = build(:player_state, character_id: 21, map_name: "test_map")
 
-      stub(UnitRegistry, :get_unit, fn
-        :mob, 10 -> {:ok, {MobState, caster, caster_pid}}
-        :mob, 31 -> {:ok, {MobState, mob_caster(owner_player_id: 99), caster_pid}}
-        :mob, 32 -> {:ok, {MobState, mob_caster(owner_player_id: 20), caster_pid}}
-        :mob, _id -> {:ok, {MobState, mob_caster([]), caster_pid}}
-        _type, _id -> {:error, :not_found}
-      end)
+      caster =
+        build(:mob_state,
+          instance_id: 10,
+          map_name: "test_map",
+          x: 50,
+          y: 60,
+          hp: 200,
+          owner_player_id: owner.character_id,
+          summon_kind: :sphere
+        )
+
+      flora =
+        build(:mob_state,
+          instance_id: 31,
+          map_name: "test_map",
+          owner_player_id: other.character_id,
+          summon_kind: :flora
+        )
+
+      own_flora = %{flora | instance_id: 32, owner_player_id: owner.character_id}
+      monster = build(:mob_state, instance_id: 30, map_name: "test_map")
+
+      :ok = UnitRegistry.register_player(owner, self())
+      :ok = UnitRegistry.register_player(other, self())
+
+      for mob <- [caster, flora, own_flora, monster] do
+        :ok = UnitRegistry.register_unit(:mob, mob.instance_id, MobState, mob, caster_pid)
+      end
 
       assert {:ok, ^caster} = NpcSelfdestruction.cast(caster, {:unit, 10}, 1, definition())
 
       assert_received {:splash, opts}
       authorize = opts[:authorize]
-      assert authorize.(caster, build(:mob_combatant, unit_id: 30))
-      refute authorize.(caster, build(:mob_combatant, unit_id: 31))
-      assert authorize.(caster, build(:mob_combatant, unit_id: 32))
+      attacker = MobState.to_combatant(caster)
+      assert authorize.(attacker, MobState.to_combatant(monster))
+      refute authorize.(attacker, MobState.to_combatant(flora))
+      assert authorize.(attacker, MobState.to_combatant(own_flora))
 
       assert authorize.(
-               caster,
+               attacker,
                build(:player_combatant,
                  unit_type: :homunculus,
                  unit_id: 50,
@@ -117,8 +134,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestructionTest do
                )
              )
 
-      refute authorize.(caster, build(:player_combatant, unit_id: 21))
-      assert authorize.(caster, build(:player_combatant, unit_type: :skill_unit, unit_id: 40))
+      refute authorize.(attacker, PlayerState.to_combatant(other))
+      assert authorize.(attacker, build(:player_combatant, unit_type: :skill_unit, unit_id: 40))
       assert opts[:damage_source].(:mob) == 20
       assert opts[:damage_source].(:player) == {:player, 20}
     end

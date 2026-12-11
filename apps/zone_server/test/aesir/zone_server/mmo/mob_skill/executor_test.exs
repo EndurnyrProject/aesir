@@ -365,6 +365,8 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
     end
 
     test ":friend under friendhpltmaxrate lets a summon pick a dead player at 0%" do
+      :ok = setup_ets_tables(%{})
+
       stub(SpatialIndex, :units_in_area, fn @map, 92, 92, 108, 108 ->
         [{:mob, 6001}, {:player, 77}, {:player, 78}]
       end)
@@ -379,15 +381,17 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.ExecutorTest do
           stats: %{current_state: %{hp: 0}}
         })
 
-      living =
+      owner =
         PlayerStateFixture.build(%{character_id: 78, map_name: @map, x: 102, y: 100, stats: %{}})
+
+      :ok = UnitRegistry.register_player(owner, self())
 
       stub(UnitRegistry, :get_unit, fn
         :player, 77 -> {:ok, {PlayerState, dead, self()}}
-        :player, 78 -> {:ok, {PlayerState, living, self()}}
+        :player, 78 -> {:ok, {PlayerState, owner, self()}}
       end)
 
-      summon = mob(%{owner_player_id: 78})
+      summon = mob(%{owner_player_id: owner.character_id})
       friend_row = row(%{target: :friend, condition: %{type: :friendhpltmaxrate, value: 50}})
       assert Executor.resolve_target(summon, friend_row) == {:ok, {:unit, :player, 77}}
     end

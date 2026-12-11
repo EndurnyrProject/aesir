@@ -5,7 +5,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobStateTest do
 
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses
-  alias Aesir.ZoneServer.Mmo.Combat.Relationship
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn.SpawnArea
@@ -427,15 +426,18 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobStateTest do
   end
 
   describe "to_combatant/1 relationships" do
-    test "an owned mob keeps mob roots and hostility" do
-      owned_mob = %MobState{build_mob_state() | owner_player_id: 10} |> MobState.to_combatant()
-      owner = Combatant.new!(%{unit_type: :player, unit_id: 10})
+    test "an owned mob uses its owner's social and master roots but has no reward root" do
+      owner = 10
+      state = %MobState{build_mob_state() | owner_player_id: owner, summon_kind: :flora}
+      summon_kind = state.summon_kind
 
-      assert owned_mob.unit_type == :mob
-      assert owned_mob.social_root == {:mob, owned_mob.unit_id}
-      assert owned_mob.reward_root == nil
-      assert Relationship.enemy?(owner, owned_mob)
-      assert Relationship.enemy?(owned_mob, owner)
+      assert %Combatant{
+               unit_type: :mob,
+               social_root: {:player, ^owner},
+               master_root: {:player, ^owner},
+               reward_root: nil,
+               summon_kind: ^summon_kind
+             } = MobState.to_combatant(state)
     end
   end
 

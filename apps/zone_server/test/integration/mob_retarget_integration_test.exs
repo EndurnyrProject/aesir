@@ -28,7 +28,7 @@ defmodule Aesir.ZoneServer.Integration.MobRetargetIntegrationTest do
     assert get_mob_state(mob.pid).target_ref == nil
     assert_eventually(fn -> get_mob_state(mob.pid).target_ref == first end)
 
-    MobSession.apply_damage(mob.pid, 10, second, @normal_attack)
+    MobSession.apply_damage(mob.pid, 10, second, Map.put(@normal_attack, :norm_attacked?, true))
     assert_eventually(fn -> get_mob_state(mob.pid).target_ref == second end)
   end
 
@@ -38,7 +38,7 @@ defmodule Aesir.ZoneServer.Integration.MobRetargetIntegrationTest do
     MobSession.apply_damage(mob.pid, 50, first, @normal_attack)
     assert_eventually(fn -> get_mob_state(mob.pid).target_ref == first end)
 
-    MobSession.apply_damage(mob.pid, 10, second, @normal_attack)
+    MobSession.apply_damage(mob.pid, 10, second, Map.put(@normal_attack, :norm_attacked?, true))
     # The event fires after the mob's 400 ms damage motion.
     _ = :sys.get_state(mob.pid)
     assert_eventually(fn -> get_mob_state(mob.pid).attacked_ref == nil end)
