@@ -743,7 +743,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
       {:step, refreshed} ->
         state
         |> commit_failed_attempt(game_state, refreshed, skill_id, :step_action)
-        |> remember_step(skill_id, level, aimed, locked)
+        |> remember_step(skill_id, level, aimed, locked, opts)
         |> then(&{:noreply, &1})
 
       {:error, reason, refreshed} ->
@@ -782,18 +782,46 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
       else: Interpreter.begin_cast(game_state, skill_id, level, target)
   end
 
-  defp remember_step(state, skill_id, level, target, locked) do
+  # A retried use carries the clicked skill unit's group it was first remembered
+  # with (`unit_group:`); a new use reads it from storage.
+  defp remember_step(state, skill_id, level, target, locked, opts \\ []) do
     step = %{
       skill_id: skill_id,
       level: level,
       target: target,
       combat_target_id: locked,
+      unit_group: Keyword.get_lazy(opts, :unit_group, fn -> clicked_unit_group(target) end),
       map_name: state.game_state.map_name,
       timer: nil
     }
 
     %{state | step_action: step}
   end
+
+  defp clicked_unit_group({:unit, unit_id}) do
+    with true <- CombatTarget.target?(unit_id),
+         {:ok, %{group_id: group_id}} <- CombatTarget.present(unit_id) do
+      group_id
+    else
+      _not_a_standing_unit -> nil
+    end
+  end
+
+  defp clicked_unit_group(_target), do: nil
+
+  # A freed cell id can be taken by a later group, so a clicked skill unit is
+  # still the one the use was aimed at only while its cell belongs to the group
+  # it belonged to then. Any other target needs no such check.
+  defp kept_unit_group(%{target: {:unit, unit_id}} = step) do
+    if CombatTarget.target?(unit_id),
+      do: same_unit_group(step.unit_group, clicked_unit_group(step.target)),
+      else: {:ok, nil}
+  end
+
+  defp kept_unit_group(_step), do: {:ok, nil}
+
+  defp same_unit_group(group, group) when is_integer(group), do: {:ok, group}
+  defp same_unit_group(_remembered, _current), do: {:error, :target_replaced}
 
   # The busy states `ensure_idle_for_cast/2` refuses, checked without changing
   # anything.
@@ -861,13 +889,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   cast's own checks run without the client request stage, a target reached
   starts the cast, one still out of reach while walking stays remembered, and
   one out of range after the walk is dropped silently. A use remembered on
-  another map, or replaced by a newer one, does nothing.
+  another map, or replaced by a newer one, does nothing, and so does one whose
+  clicked skill unit is gone or was replaced by another group's unit.
   """
   @spec handle_step_action(SessionState.t(), reference()) :: {:noreply, SessionState.t()}
   def handle_step_action(%{step_action: %{timer: timer} = step} = state, timer) do
     state = %{state | step_action: nil}
 
     with true <- step.map_name == state.game_state.map_name,
+         {:ok, unit_group} <- kept_unit_group(step),
          {:ok, ready} <- cast_gate(state, step.skill_id, :request) do
       drive_cast_after_gate(
         ready,
@@ -875,7 +905,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
         step.level,
         step.target,
         step.combat_target_id,
-        approach?: false
+        approach?: false,
+        unit_group: unit_group
       )
     else
       _dropped -> {:noreply, state}

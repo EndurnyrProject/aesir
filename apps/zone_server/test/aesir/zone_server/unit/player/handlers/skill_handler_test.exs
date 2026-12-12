@@ -2383,6 +2383,58 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       assert moving_gs.state_context.target == {:unit, cell_id}
     end
 
+    test "a remembered use whose clicked trap was replaced during the walk is dropped" do
+      cell_id = 0x5800_0000 + System.unique_integer([:positive])
+      walking = approach_clicked_trap(cell_id, 1)
+
+      replacement =
+        build(:skill_unit_cell,
+          cell_id: cell_id,
+          group_id: 2,
+          map_name: "prontera",
+          x: 160,
+          y: 150
+        )
+
+      :ok = UnitStorage.delete_cell(cell_id)
+      :ok = UnitStorage.insert_cell(replacement)
+      test_pid = self()
+
+      stub(Interpreter, :walking_attempt, fn gs, 29, 1, target ->
+        send(test_pid, {:retried, target})
+        {:error, :out_of_range, gs}
+      end)
+
+      stub_commit()
+      stepped = SkillHandler.schedule_step_action(walking, 0)
+
+      assert {:noreply, dropped} =
+               SkillHandler.handle_step_action(stepped, stepped.step_action.timer)
+
+      refute_received {:retried, _target}
+      assert dropped.step_action == nil
+      assert UnitStorage.get_cell(cell_id) == replacement
+    end
+
+    test "a remembered use on a clicked trap still standing is tried again" do
+      cell_id = 0x5800_0000 + System.unique_integer([:positive])
+      walking = approach_clicked_trap(cell_id, 1)
+      test_pid = self()
+
+      stub(Interpreter, :walking_attempt, fn gs, 29, 1, target ->
+        send(test_pid, {:retried, target})
+        {:error, :out_of_range, gs}
+      end)
+
+      stub_commit()
+      stepped = SkillHandler.schedule_step_action(walking, 0)
+
+      assert {:noreply, _retried} =
+               SkillHandler.handle_step_action(stepped, stepped.step_action.timer)
+
+      assert_received {:retried, {:unit, ^cell_id}}
+    end
+
     test "the walk's end leaves the player idle; the remembered use is tried by its step timer" do
       test_pid = self()
 
@@ -3779,6 +3831,37 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       map_name: "prontera",
       timer: timer
     }
+  end
+
+  # Clicks a trap of `group_id` out of range and returns the walking session
+  # that remembers the use.
+  defp approach_clicked_trap(cell_id, group_id) do
+    trap =
+      build(:skill_unit_cell,
+        cell_id: cell_id,
+        group_id: group_id,
+        map_name: "prontera",
+        x: 160,
+        y: 150
+      )
+
+    :ok = UnitStorage.insert_cell(trap)
+    on_exit(fn -> UnitStorage.delete_cell(cell_id) end)
+
+    stub(Interpreter, :begin_cast, fn _gs, 29, 1, {:unit, ^cell_id} -> {:error, :out_of_range} end)
+
+    stub(Catalog, :by_id, fn 29 -> {:ok, definition(range: 9)} end)
+    stub(MapCache, :get, fn "prontera" -> {:ok, :map_data} end)
+
+    stub(Pathfinding, :rewalk_path, fn :map_data, {150, 150}, {151, 150} ->
+      {:ok, [{151, 150}]}
+    end)
+
+    stub(MovementHandler, :handle_request_move, fn state, _x, _y, _opts -> {:noreply, state} end)
+
+    {:noreply, walking} = SkillHandler.handle_use_skill(casting_state(45), 29, 1, cell_id)
+    assert %{target: {:unit, ^cell_id}} = walking.step_action
+    walking
   end
 
   defp locked_attacking_state(sp) do

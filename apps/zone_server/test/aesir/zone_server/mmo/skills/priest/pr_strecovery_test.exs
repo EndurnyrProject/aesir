@@ -22,4 +22,22 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecoveryTest do
 
     refute StatusStorage.has_status?(:player, 1_000, :sc_norecover_state)
   end
+
+  test "an undead self-caster is blinded a second later instead of cured" do
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+    caster = build(:player_state, character_id: 1_000)
+    caster = put_in(caster.stats.modifiers.status_effects, %{element_override: {:undead, 1}})
+    :ok = StatusStorage.apply_status(:player, 1_000, :sc_stun)
+    :ok = StatusStorage.apply_status(:player, 1_000, :sc_norecover_state)
+
+    assert {:ok, _caster} = PrStrecovery.cast(caster, :self, 1, PrStrecovery.definition())
+
+    assert StatusStorage.has_status?(:player, 1_000, :sc_stun)
+    refute StatusStorage.has_status?(:player, 1_000, :sc_norecover_state)
+
+    assert_receive {:skill,
+                    {:deferred, PrStrecovery,
+                     %{unit_type: :player, target_id: 1_000, caster_id: 1_000}}},
+                   1_100
+  end
 end

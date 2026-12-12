@@ -1,8 +1,8 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
   @moduledoc """
   Status Recovery (PR_STRECOVERY). Cures Stone, Freeze, Stun, and Sleep on an ally,
-  or blinds an undead target one second after the cast. On any target, undead
-  or not, it also ends No Recovery.
+  or blinds an undead target, the caster included, one second after the cast. On
+  any target, undead or not, it also ends No Recovery.
 
   Renewal blinds for 18 s; pre-renewal for 30 s. Both modes reach 9 cells for 5 SP
   with a 2 s delay.
@@ -92,10 +92,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
          MagicDefense.immune?(ref))
   end
 
-  defp recover(%{character_id: caster_id} = caster, :self, _level, _definition) do
-    cure_body_statuses(:player, caster_id)
-    StatusInterpreter.remove_status(:player, caster_id, :sc_norecover_state)
-    {:ok, caster}
+  defp recover(%{character_id: caster_id} = caster, :self, _level, definition) do
+    self_target = %{element: PlayerState.get_element(caster)}
+    cure_or_defer(caster, caster_id, :player, caster_id, self_target, definition)
   end
 
   defp recover(

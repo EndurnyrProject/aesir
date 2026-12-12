@@ -194,13 +194,15 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
   @typedoc """
   A skill use remembered while the player walks, tried again half a step after
   each cell the walk enters: the skill, its level, the target it was aimed at,
-  the attack target to resume, the map it was made on and the pending retry.
+  the attack target to resume, the group of a clicked skill unit (`nil` for any
+  other target), the map it was made on and the pending retry.
   """
   @type step_action :: %{
           skill_id: integer(),
           level: pos_integer(),
           target: term(),
           combat_target_id: integer() | nil,
+          unit_group: non_neg_integer() | nil,
           map_name: String.t(),
           timer: reference() | nil
         }

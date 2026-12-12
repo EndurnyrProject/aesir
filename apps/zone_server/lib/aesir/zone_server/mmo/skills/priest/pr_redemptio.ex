@@ -13,7 +13,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
   further cost. Pre-renewal: a 4 s cast that requires at least 1% of the next
   level's base experience to begin and spends 400 SP at completion. If at least
   one corpse is counted, it drains the remaining SP and charges 0.2% of the
-  next level's base experience for each corpse short of five.
+  next level's base experience for each corpse short of five, except on a map
+  without the experience penalty.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     effect_source: :none,
@@ -36,6 +37,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Geometry
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.Skill.Active
@@ -178,12 +180,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
   end
 
   # Classic charges base experience for every corpse short of five: 1% of the next
-  # level split five ways, so 0.2% per missing corpse.
+  # level split five ways, so 0.2% per missing corpse. A map without the
+  # experience penalty charges none.
   defp classic_exp_penalty(caster, counted) when counted >= @classic_revive_limit, do: caster
 
   defp classic_exp_penalty(%{stats: %{progression: progression}} = caster, counted) do
-    missing = @classic_revive_limit - counted
-    loss = min(progression.base_exp, div(Leveling.next_base_exp(progression) * missing, 500))
-    put_in(caster.stats.progression.base_exp, progression.base_exp - loss)
+    if MapFlags.get(caster.map_name, :noexppenalty) do
+      caster
+    else
+      missing = @classic_revive_limit - counted
+      loss = min(progression.base_exp, div(Leveling.next_base_exp(progression) * missing, 500))
+      put_in(caster.stats.progression.base_exp, progression.base_exp - loss)
+    end
   end
 end

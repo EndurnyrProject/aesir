@@ -209,7 +209,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptioTest do
   @tag game_mode: :pre_renewal
   test "classic completion drains all SP and charges base experience for each revive short of five" do
     target_pid = self()
-    target = corpse(2_000, 114, 100)
+    target = corpse(2_000, 114, 100, "prt_fild08")
 
     stub(PartyManager, :get, fn 7 -> {:ok, party_state([1_000, 2_000])} end)
 
@@ -220,7 +220,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptioTest do
     stub(PlayerSession, :resurrect, fn ^target_pid, 1_000, 50 -> :ok end)
     stub(ModifierCalculator, :get_all_modifiers, fn :player, 1_000 -> %{} end)
 
-    caster = caster(7)
+    caster = %{caster(7) | map_name: "prt_fild08"}
     next_level = Leveling.next_base_exp(caster.stats.progression)
     assert next_level > 0
 
@@ -229,6 +229,29 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptioTest do
     assert updated.stats.current_state == %CurrentState{hp: 1, sp: 0}
     assert updated.stats.progression.base_exp == 123_456 - div(next_level * 4, 500)
     assert updated.stats.progression.job_exp == 65_432
+  end
+
+  @tag game_mode: :pre_renewal
+  test "classic completion on a map without the experience penalty drains SP but charges no experience" do
+    target_pid = self()
+    target = corpse(2_000, 114, 100, "pvp_y_1-2")
+
+    stub(PartyManager, :get, fn 7 -> {:ok, party_state([1_000, 2_000])} end)
+
+    stub(UnitRegistry, :get_unit, fn :player, 2_000 ->
+      {:ok, {PlayerState, target, target_pid}}
+    end)
+
+    stub(PlayerSession, :resurrect, fn ^target_pid, 1_000, 50 -> :ok end)
+    stub(ModifierCalculator, :get_all_modifiers, fn :player, 1_000 -> %{} end)
+
+    assert MapFlags.get("pvp_y_1-2", :noexppenalty)
+    caster = %{caster(7) | map_name: "pvp_y_1-2"}
+
+    assert {:ok, updated} = Interpreter.complete_cast(caster, 1014, 1, :self)
+
+    assert updated.stats.current_state == %CurrentState{hp: 1, sp: 0}
+    assert updated.stats.progression.base_exp == 123_456
   end
 
   test "on a versus map a corpse with negative versus points is counted but stays dead" do
