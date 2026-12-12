@@ -32,7 +32,19 @@ defmodule Aesir.ZoneServer.Integration.SkillEffectCastersIntegrationTest do
     flush_observer(:watcher)
     row = %{skill: "HP_ASSUMPTIO", skill_id: @assumptio, target: :self, level: 5}
 
-    assert {:ok, %MobState{}} = Executor.execute(get_mob_state(mob.pid), row)
+    test_pid = self()
+
+    :sys.replace_state(mob.pid, fn state ->
+      result = Executor.execute(state, row)
+      send(test_pid, {:cast, result})
+
+      case result do
+        {:ok, %MobState{} = cast_state} -> cast_state
+        _refused -> state
+      end
+    end)
+
+    assert_receive {:cast, {:ok, %MobState{}}}
 
     assert [%SkillEffect{src_id: src_id, target_id: target_id, level: 5, result: 1}] =
              observer_effects(:watcher, @assumptio)

@@ -54,8 +54,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
   @wait_ms 5_000
 
   @impl Active
-  def cast(%{character_id: caster_id} = caster, {:unit, target_id}, level, definition) do
-    unit_type = target_unit_type(target_id)
+  def cast(%{character_id: caster_id} = caster, {:unit, target}, level, definition) do
+    {unit_type, target_id} = target_ref(target)
 
     cond do
       status_immune?(unit_type, target_id) ->
@@ -74,7 +74,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
           state: %{delay: @wait_ms},
           success_rate: 4 * level + 20
         )
-        |> cast_result(caster, {target_id, level, definition})
+        |> cast_result(caster, {{unit_type, target_id}, level, definition})
     end
   end
 
@@ -82,8 +82,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
           {:ok, PlayerState.t()}
           | {:failed, PlayerState.t(), atom()}
           | {:failed, PlayerState.t(), atom(), :spare_items}
-  defp cast_result(:ok, caster, {target_id, level, definition}) do
-    Effect.show(caster, {:unit, target_id}, level, definition)
+  defp cast_result(:ok, caster, {target_ref, level, definition}) do
+    Effect.show(caster, {:unit, target_ref}, level, definition)
     {:ok, caster}
   end
 
@@ -102,6 +102,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
   end
 
   defp status_immune?(_unit_type, _target_id), do: false
+
+  defp target_ref({unit_type, unit_id}), do: {unit_type, unit_id}
+  defp target_ref(target_id), do: {target_unit_type(target_id), target_id}
 
   @spec target_unit_type(integer()) :: :mob | :player
   defp target_unit_type(target_id) do

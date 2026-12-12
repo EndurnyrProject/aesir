@@ -2,13 +2,18 @@ defmodule Aesir.ZoneServer.Mmo.Skill.EffectTest do
   use ExUnit.Case, async: true
   use Mimic
 
+  import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
 
   alias Aesir.Net.SkillEffect
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Effect
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Id, as: SkillUnitId
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Npc.SkillCaster
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @target_id 2_000
 
@@ -127,5 +132,34 @@ defmodule Aesir.ZoneServer.Mmo.Skill.EffectTest do
     :ok = Effect.show_as(0, {:player, 2_001}, 28, 1_145)
 
     refute_received {:broadcast, _origin, _packet}
+  end
+
+  describe "a skill-unit target" do
+    setup :setup_ets_tables
+
+    test "shows its effect at the stored cell without asking the unit manager" do
+      stub(TargetResolver, :resolve_target_position, fn ref ->
+        Mimic.call_original(TargetResolver, :resolve_target_position, [ref])
+      end)
+
+      cell =
+        build(:skill_unit_cell,
+          cell_id: SkillUnitId.first() + 7,
+          map_name: "prontera",
+          x: 153,
+          y: 151
+        )
+
+      :ok = Storage.insert_cell(cell)
+      :ok = UnitRegistry.register_skill_unit(cell, self())
+      reject(&Manager.targetable_cell/2)
+      caster = build(:player_state, character_id: 1_000)
+      definition = build(:skill_definition, id: 122)
+
+      :ok = Effect.show(caster, {:unit, {:skill_unit, cell.cell_id}}, 1, definition)
+
+      assert_received {:broadcast, {"prontera", 153, 151}, %SkillEffect{target_id: target_id}}
+      assert target_id == cell.cell_id
+    end
   end
 end

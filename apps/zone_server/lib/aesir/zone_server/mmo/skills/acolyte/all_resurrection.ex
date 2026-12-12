@@ -5,7 +5,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
   by level. A target counts as undead by race or by an undead defence element.
 
   In both modes, player-corpse revival is unavailable on siege ground while the
-  separate living-undead attack remains available.
+  separate living-undead attack remains available. On a versus map, a corpse
+  holding negative versus points stays dead, with no effect and no failure.
 
   Renewal: cast times of 4.8/3.2/1.6/0 seconds with a fixed 1.2/0.8/0.4/0 on
   top, and an after-cast delay that grows with level. The instant-death roll
@@ -34,6 +35,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
     item_cost: [%{id: 717, amount: 1}]
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
@@ -50,7 +52,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
 
   @behaviour Active
 
-  # NOTE: Normal-PvE only until Aesir has WoE, BG, PvP-score, Hell Power, and
+  # NOTE: Normal-PvE only until Aesir has WoE, BG, Hell Power, and
   # resurrection-config concepts; add their rAthena gates/options here then.
   @doc """
   Once the target is in range, a player's cast on a target that is neither
@@ -138,16 +140,29 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
          level,
          definition
        ) do
-    if Rules.ground?(map_name) do
-      {:failed, caster, :invalid_target}
-    else
-      case PlayerSession.resurrect(target_pid, caster_id, hp_percent(level)) do
-        :ok -> revived(caster, target_state, level, definition)
-        {:error, :stale_target} -> {:ok, caster}
-        {:error, _reason} = error -> error
-      end
+    cond do
+      Rules.ground?(map_name) ->
+        {:failed, caster, :invalid_target}
+
+      versus_revive_barred?(target_state) ->
+        {:ok, caster}
+
+      true ->
+        case PlayerSession.resurrect(target_pid, caster_id, hp_percent(level)) do
+          :ok -> revived(caster, target_state, level, definition)
+          {:error, :stale_target} -> {:ok, caster}
+          {:error, _reason} = error -> error
+        end
     end
   end
+
+  @doc """
+  Whether a player corpse stays dead because it holds negative versus points
+  on a versus map. Such a corpse is skipped silently: no revive, no effect.
+  """
+  @spec versus_revive_barred?(PlayerState.t()) :: boolean()
+  def versus_revive_barred?(%PlayerState{map_name: map_name, pvp_point: points}),
+    do: points < 0 and MapFlags.get(map_name, :pvp)
 
   defp revived(caster, target_state, level, definition) do
     Effect.show(caster, {:unit, {:player, target_state.character_id}}, level, definition)

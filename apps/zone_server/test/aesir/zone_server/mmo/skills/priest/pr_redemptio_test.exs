@@ -231,6 +231,23 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptioTest do
     assert updated.stats.progression.job_exp == 65_432
   end
 
+  test "on a versus map a corpse with negative versus points is counted but stays dead" do
+    target = %{corpse(2_000, 114, 100) | pvp_point: -5}
+
+    stub(PartyManager, :get, fn 7 -> {:ok, party_state([1_000, 2_000])} end)
+
+    stub(UnitRegistry, :get_unit, fn :player, 2_000 ->
+      {:ok, {PlayerState, target, self()}}
+    end)
+
+    stub(MapFlags, :get, fn "prontera", flag -> flag == :pvp end)
+    reject(&PlayerSession.resurrect/3)
+    {:ok, definition} = Catalog.by_name(:pr_redemptio)
+
+    assert {:ok, updated} = PrRedemptio.cast(caster(7), :self, 1, definition)
+    assert updated.stats.current_state.hp == 1
+  end
+
   # In pre-renewal, Redemptio rejects the cast if current base EXP is below
   # its cost of 1% of the next level's base EXP requirement.
   @tag game_mode: :pre_renewal

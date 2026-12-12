@@ -2348,6 +2348,41 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       assert moving_gs.action_state == :skill_moving
     end
 
+    test "an out-of-range skill on a clicked trap walks toward the trap's stored cell" do
+      cell_id = 0x5800_0000 + System.unique_integer([:positive])
+
+      :ok =
+        UnitStorage.insert_cell(
+          build(:skill_unit_cell, cell_id: cell_id, map_name: "prontera", x: 160, y: 150)
+        )
+
+      on_exit(fn -> UnitStorage.delete_cell(cell_id) end)
+
+      stub(Interpreter, :begin_cast, fn _gs, 29, 1, {:unit, ^cell_id} ->
+        {:error, :out_of_range}
+      end)
+
+      reject(&UnitManager.targetable_cell/2)
+      stub(Catalog, :by_id, fn 29 -> {:ok, definition(range: 9)} end)
+      stub(MapCache, :get, fn "prontera" -> {:ok, :map_data} end)
+
+      stub(Pathfinding, :rewalk_path, fn :map_data, {150, 150}, {151, 150} ->
+        {:ok, [{151, 150}]}
+      end)
+
+      test_pid = self()
+
+      stub(MovementHandler, :handle_request_move, fn state, x, y, opts ->
+        send(test_pid, {:move, state.game_state, x, y, opts})
+        {:noreply, state}
+      end)
+
+      assert {:noreply, _} = SkillHandler.handle_use_skill(casting_state(45), 29, 1, cell_id)
+
+      assert_received {:move, moving_gs, 151, 150, _opts}
+      assert moving_gs.state_context.target == {:unit, cell_id}
+    end
+
     test "the walk's end leaves the player idle; the remembered use is tried by its step timer" do
       test_pid = self()
 

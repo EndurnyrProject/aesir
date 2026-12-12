@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Effect do
   alias Aesir.ZoneServer.Mmo.Skill.CastConditions
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Ref
 
@@ -107,10 +108,25 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Effect do
   defp origin(:self), do: :error
 
   defp origin(ref) do
-    case CastConditions.resolve_unit_position(ref) do
+    case unit_position(ref) do
       {:ok, {x, y, map_name}} -> {:ok, {map_name, x, y}}
       {:error, _reason} -> :error
     end
+  end
+
+  # A skill unit's cell is read from storage, so a busy unit manager never
+  # holds up the caster.
+  defp unit_position({:skill_unit, cell_id}), do: skill_unit_position(cell_id)
+
+  defp unit_position(ref) do
+    if is_integer(ref) and CombatTarget.target?(ref),
+      do: skill_unit_position(ref),
+      else: CastConditions.resolve_unit_position(ref)
+  end
+
+  defp skill_unit_position(cell_id) do
+    with {:ok, :skill_unit, position} <- CombatTarget.present_position(cell_id),
+         do: {:ok, position}
   end
 
   defp level_display(:level), do: :SKILL_LEVEL_DISPLAY_LEVEL

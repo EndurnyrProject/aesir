@@ -5,7 +5,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
   account group bans it from acting on is not counted, so a `:pvp`-banned caster
   fails like a cast with no corpse, spending only the listed SP. On siege
   ground, corpses are counted but not revived, so the caster still drops to
-  one HP and pays the mode's penalties.
+  one HP and pays the mode's penalties. On a versus map, a corpse holding
+  negative versus points is counted the same way but stays dead, without an
+  effect.
 
   Renewal: 800 SP, a 3.2 s cast plus 0.8 s fixed (DEX does not shorten it), and no
   further cost. Pre-renewal: a 4 s cast that requires at least 1% of the next
@@ -40,6 +42,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
   alias Aesir.ZoneServer.Mmo.Skill.Cost
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Effect
+  alias Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Party.State, as: PartyState
@@ -54,8 +57,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
   @behaviour Active
 
   # NOTE: Remove the catalog-only boundary when Priest quest/grant acquisition exists.
-  # NOTE: Add Battleground, negative PvP-score, and Hell Power gates when Aesir gains
-  # each corresponding competitive-mode or status concept.
+  # NOTE: Add the Hell Power gate when Aesir gains that status.
   # NOTE: Add restart-full, resurrection-EXP, and Redemptio-EXP options here when
   # Aesir gains a matching server-config surface or one of those rules becomes required.
   @impl Active
@@ -88,10 +90,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
     end
   end
 
-  # Each revived corpse shows Resurrection's effect at its fixed level 3.
+  # Each revived corpse shows Resurrection's effect at its fixed level 3. A
+  # corpse barred on a versus map was counted but stays dead.
   defp revive({target_pid, target_state}, caster_id) do
-    if PlayerSession.resurrect(target_pid, caster_id, 50) == :ok,
-      do: Effect.show_as(caster_id, {:player, target_state.character_id}, @resurrection, 3)
+    with false <- AllResurrection.versus_revive_barred?(target_state),
+         :ok <- PlayerSession.resurrect(target_pid, caster_id, 50),
+         do: Effect.show_as(caster_id, {:player, target_state.character_id}, @resurrection, 3)
   end
 
   defp eligible_corpses(party, caster, splash_radius) do

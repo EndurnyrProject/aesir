@@ -71,6 +71,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoisonStrecoveryTest do
       expect(StatusInterpreter, :remove_status, fn :player, ^target_id, ^status -> :ok end)
     end
 
+    expect(StatusInterpreter, :remove_status, fn :player, ^target_id, :sc_norecover_state ->
+      :ok
+    end)
+
     assert {:ok, ^caster} = PrStrecovery.cast(caster, {:unit, target_id}, 1, definition)
   end
 
@@ -93,7 +97,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoisonStrecoveryTest do
       {:ok, %{unit_type: :mob, race: :undead, element: {:undead, 1}}}
     end)
 
-    reject(&StatusInterpreter.remove_status/3)
+    expect(StatusInterpreter, :remove_status, fn _type, _id, :sc_norecover_state -> :ok end)
 
     assert {:ok, ^caster} = PrStrecovery.cast(caster, {:unit, target_id}, 1, definition)
 
@@ -132,6 +136,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoisonStrecoveryTest do
     for status <- [:sc_stone, :sc_freeze, :sc_stun, :sc_sleep, :sc_stonewait] do
       expect(StatusInterpreter, :remove_status, fn :mob, ^target_id, ^status -> :ok end)
     end
+
+    expect(StatusInterpreter, :remove_status, fn :mob, ^target_id, :sc_norecover_state -> :ok end)
 
     assert {:ok, ^caster} = PrStrecovery.cast(caster, {:unit, target_id}, 1, definition)
   end

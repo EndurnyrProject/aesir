@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrectionTest do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection
   alias Aesir.ZoneServer.Mmo.Woe.Rules
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -123,6 +124,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrectionTest do
       assert {:failed, ^caster, :invalid_target} =
                AllResurrection.cast(caster, {:unit, 2_000}, 1, AllResurrection.definition())
     end
+  end
+
+  test "on a versus map a corpse with negative versus points stays dead, without an effect" do
+    corpse = corpse(%{character_id: 2_000, map_name: "prontera", pvp_point: -5})
+
+    stub(TargetResolver, :resolve, fn 2_000 -> {:ok, self(), corpse, :player} end)
+    stub(MapFlags, :get, fn "prontera", flag -> flag == :pvp end)
+    reject(&PlayerSession.resurrect/3)
+    reject(&Broadcast.to_in_range/5)
+    caster = player(@caster_id, "Caster")
+
+    assert {:ok, ^caster} =
+             AllResurrection.cast(caster, {:unit, 2_000}, 1, AllResurrection.definition())
   end
 
   test "a target revived during the cast ends the use without an effect or a failure" do

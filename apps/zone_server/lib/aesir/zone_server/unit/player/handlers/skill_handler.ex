@@ -40,6 +40,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonMission
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning, as: Running
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Earthscroll
@@ -1713,16 +1714,30 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   # A self-target is always in range, so it never reaches the move-to-range path.
   defp skill_target_position(:self), do: :error
 
+  # A clicked skill unit (a trap) is approached at its stored cell, read from
+  # storage, and keeps its identity for the remembered use.
   defp resolve_unit_position(unit_id) do
-    case SpatialIndex.get_unit_position(:player, unit_id) do
-      {:ok, _} = ok -> ok
-      {:error, :not_found} -> SpatialIndex.get_unit_position(:mob, unit_id)
+    if CombatTarget.target?(unit_id) do
+      with {:ok, :skill_unit, position} <- CombatTarget.present_position(unit_id),
+           do: {:ok, position}
+    else
+      case SpatialIndex.get_unit_position(:player, unit_id) do
+        {:ok, _} = ok -> ok
+        {:error, :not_found} -> SpatialIndex.get_unit_position(:mob, unit_id)
+      end
     end
   end
 
   # A dead player stays a legal approach target: the reference walks to it and
-  # the cast end then ends without its effect. A dead monster is off the map.
+  # the cast end then ends without its effect. A dead monster is off the map. A
+  # skill unit has no life; its stored cell decides the approach.
   defp ensure_living_target({:unit, unit_id}) do
+    if CombatTarget.target?(unit_id), do: :ok, else: ensure_living_unit(unit_id)
+  end
+
+  defp ensure_living_target(_target), do: :ok
+
+  defp ensure_living_unit(unit_id) do
     case TargetResolver.resolve(unit_id) do
       {:ok, _pid, _target_state, :player} ->
         :ok
@@ -1734,8 +1749,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
         :ok
     end
   end
-
-  defp ensure_living_target(_target), do: :ok
 
   @doc """
   Applies the session-owned living, status, and action gate for a skill cast.

@@ -1,7 +1,8 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
   @moduledoc """
   Status Recovery (PR_STRECOVERY). Cures Stone, Freeze, Stun, and Sleep on an ally,
-  or blinds an undead target one second after the cast.
+  or blinds an undead target one second after the cast. On any target, undead
+  or not, it also ends No Recovery.
 
   Renewal blinds for 18 s; pre-renewal for 30 s. Both modes reach 9 cells for 5 SP
   with a 2 s delay.
@@ -39,8 +40,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
   @undead_delay_ms 1_000
   @supported_body_statuses [:sc_stone, :sc_freeze, :sc_stun, :sc_sleep, :sc_stonewait]
 
-  # NOTE: Burning, White Imprison, Netherworld, and NoRecoverState have no status
-  # modules. Add each here when its module exists, then remove this note.
+  # NOTE: Burning, White Imprison and Netherworld have no status modules. Add
+  # each when its module exists (Netherworld ends on undead targets too).
 
   @doc "A player may support only their own Homunculus; any other is refused silently."
   @impl Active
@@ -93,6 +94,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
 
   defp recover(%{character_id: caster_id} = caster, :self, _level, _definition) do
     cure_body_statuses(:player, caster_id)
+    StatusInterpreter.remove_status(:player, caster_id, :sc_norecover_state)
     {:ok, caster}
   end
 
@@ -137,6 +139,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
       cure_body_statuses(unit_type, target_id)
     end
 
+    StatusInterpreter.remove_status(unit_type, target_id, :sc_norecover_state)
     {:ok, caster}
   end
 

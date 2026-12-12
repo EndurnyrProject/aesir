@@ -83,15 +83,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreaker do
 
   # A player target is read from its registry snapshot and interrupted
   # asynchronously: a synchronous call could deadlock two players breaking each
-  # other's casts. Players are never status-immune.
+  # other's casts. Players are never status-immune. Takes the cast's level and
+  # definition, and returns the cast result.
   @spec break_cast(
           PlayerState.t(),
           :mob | :player,
           struct(),
           pid(),
-          pos_integer(),
+          {pos_integer(), Definition.t()},
           (pos_integer() -> pos_integer())
-        ) :: PlayerState.t()
+        ) :: {:ok, PlayerState.t()} | {:failed, PlayerState.t(), :failed}
   defp break_cast(
          caster,
          :player,

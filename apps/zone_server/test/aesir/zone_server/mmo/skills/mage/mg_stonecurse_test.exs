@@ -145,6 +145,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurseTest do
     end
   end
 
+  describe "cast/4 on a homunculus" do
+    test "keeps the homunculus target through the immunity check and the status start" do
+      expect(StatusInterpreter, :apply_status, fn :homunculus, 77, :sc_stonewait, _params ->
+        :ok
+      end)
+
+      caster = %PlayerState{character_id: 1000, map_name: "prontera", x: 100, y: 100}
+
+      assert {:ok, ^caster} =
+               MgStonecurse.cast(caster, {:unit, {:homunculus, 77}}, 1, definition())
+    end
+  end
+
   describe "cast/4 against a live mob (real apply_status, no boundary stub)" do
     setup :setup_ets_tables
 
