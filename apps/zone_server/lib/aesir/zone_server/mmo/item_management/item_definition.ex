@@ -13,6 +13,12 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition do
   cap. `no_use_sitting` and `use_override` model the seated-use restriction
   and its group-level bypass. Other nested Trade/NoUse/Delay restrictions
   remain unmodelled.
+
+  Equipment scripts follow the reference's three hooks: `on_equip` is the
+  item's `Script`, run by every full stat calculation; `on_put_on` is its
+  `EquipScript`, run when the item is put on and at login; `on_unequip` is its
+  `UnEquipScript`, run when it comes off. A card's `on_equip` is its `Script`
+  and its `on_unequip` its `UnEquipScript`; cards have no `on_put_on`.
   """
 
   use TypedStruct
@@ -92,6 +98,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition do
     field :stack_limit, %{optional(container()) => non_neg_integer()}, default: %{}
     field :on_use, String.t() | nil, default: nil
     field :on_equip, EquipScript.compiled() | nil, default: nil
+    field :on_put_on, EquipScript.compiled() | nil, default: nil
     field :on_unequip, EquipScript.compiled() | nil, default: nil
     field :attack_element, atom(), default: nil
   end

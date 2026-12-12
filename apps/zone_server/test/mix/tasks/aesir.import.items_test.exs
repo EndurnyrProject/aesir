@@ -219,8 +219,8 @@ defmodule Mix.Tasks.Aesir.Import.ItemsTest do
       end
     end
 
-    test "stores a flat direct status lifecycle only when both hooks transpile" do
-      assert {%ItemDefinition{on_equip: on_equip, on_unequip: on_unequip}, nil} =
+    test "stores the EquipScript as the put-on hook and the UnEquipScript as the take-off hook" do
+      assert {%ItemDefinition{on_equip: nil, on_put_on: on_put_on, on_unequip: on_unequip}, nil} =
                Items.apply_transpile(
                  definition(%{type: :armor}),
                  nil,
@@ -228,36 +228,52 @@ defmodule Mix.Tasks.Aesir.Import.ItemsTest do
                  "sc_end SC_SUMMER;"
                )
 
-      assert on_equip == [{:status_start, :sc_summer, :infinite, 0}]
+      assert on_put_on == [{:status_start, :sc_summer, :infinite, 0}]
       assert on_unequip == [{:status_end, :sc_summer}]
     end
 
-    test "keeps an ordinary finite Script status start without an UnEquipScript" do
-      assert {%ItemDefinition{on_equip: [{:status_start, :sc_summer, 5_000, 1}], on_unequip: nil},
-              nil} =
-               Items.apply_transpile(
-                 definition(%{type: :armor}),
-                 "sc_start SC_SUMMER,5000,1;"
-               )
+    test "keeps a Script status start in the calculation hook" do
+      assert {%ItemDefinition{
+                on_equip: [{:status_start, :sc_summer, 5_000, 1}],
+                on_put_on: nil,
+                on_unequip: nil
+              }, nil} =
+               Items.apply_transpile(definition(%{type: :armor}), "sc_start SC_SUMMER,5000,1;")
     end
 
-    test "rejects an EquipScript lifecycle start when its pair is missing" do
-      item = definition(%{type: :armor})
-
-      assert {^item,
-              {:on_unequip, 501, "Red Potion",
-               {:unsupported,
-                {:status_lifecycle_mismatch, %{on_equip: [:sc_summer], on_unequip: []}}}}} =
+    test "keeps a put-on hook without an UnEquipScript" do
+      assert {%ItemDefinition{
+                on_put_on: [{:status_start, :sc_summer, :infinite, 0}],
+                on_unequip: nil
+              }, nil} =
                Items.apply_transpile(
-                 item,
+                 definition(%{type: :armor}),
                  nil,
                  "sc_start SC_SUMMER,INFINITE_TICK,0;",
                  nil
                )
     end
 
-    test "attributes an unequip resolver failure without storing either lifecycle program" do
-      assert {%ItemDefinition{on_equip: nil, on_unequip: nil},
+    test "keeps every host UnEquipScript effect without a put-on hook" do
+      for {unequip_script, program} <- [
+            {"heal 0,-100;", [{:heal, 0, -100}]},
+            {"sc_end SC_HIDING;", [{:status_end, :sc_hiding}]}
+          ] do
+        assert {%ItemDefinition{on_equip: [{:bonus, :vit, 1}], on_unequip: ^program}, nil} =
+                 Items.apply_transpile(
+                   definition(%{type: :armor}),
+                   "bonus bVit,1;",
+                   nil,
+                   unequip_script
+                 )
+      end
+    end
+
+    test "drops and reports only the hook that does not transpile" do
+      assert {%ItemDefinition{
+                on_put_on: [{:status_start, :sc_summer, :infinite, 0}],
+                on_unequip: nil
+              },
               {:on_unequip, 501, "Red Potion", {:unsupported, {:unresolved_param, "SC_NOT_REAL"}}}} =
                Items.apply_transpile(
                  definition(%{type: :armor}),
@@ -265,11 +281,9 @@ defmodule Mix.Tasks.Aesir.Import.ItemsTest do
                  "sc_start SC_SUMMER,INFINITE_TICK,0;",
                  "sc_end SC_NOT_REAL;"
                )
-    end
 
-    test "attributes an equip resolver failure without storing either lifecycle program" do
-      assert {%ItemDefinition{on_equip: nil, on_unequip: nil},
-              {:on_equip, 501, "Red Potion", {:unsupported, {:unresolved_param, "SC_NOT_REAL"}}}} =
+      assert {%ItemDefinition{on_put_on: nil, on_unequip: [{:status_end, :sc_summer}]},
+              {:on_put_on, 501, "Red Potion", {:unsupported, {:unresolved_param, "SC_NOT_REAL"}}}} =
                Items.apply_transpile(
                  definition(%{type: :armor}),
                  nil,
@@ -278,119 +292,22 @@ defmodule Mix.Tasks.Aesir.Import.ItemsTest do
                )
     end
 
-    test "preserves the exact parser failure for a malformed direct lifecycle start" do
-      equip_script = "sc_start SC_SUMMER,"
-      assert {:error, reason} = Transpiler.transpile_equip(equip_script)
+    test "preserves the exact parser failures of the put-on and take-off hooks" do
+      put_on_script = "sc_start SC_SUMMER,"
+      assert {:error, put_on_reason} = Transpiler.transpile_equip(put_on_script, :put_on)
 
-      assert {%ItemDefinition{on_equip: nil, on_unequip: nil},
-              {:on_equip, 501, "Red Potion", ^reason}} =
-               Items.apply_transpile(
-                 definition(%{type: :armor}),
-                 nil,
-                 equip_script,
-                 "sc_end SC_SUMMER;"
-               )
-    end
+      assert {%ItemDefinition{on_put_on: nil}, {:on_put_on, 501, "Red Potion", ^put_on_reason}} =
+               Items.apply_transpile(definition(%{type: :armor}), nil, put_on_script, nil)
 
-    test "preserves a lexer-stage failure after a direct lifecycle start" do
-      equip_script = ~S'sc_start SC_SUMMER,1000,0; "'
-      assert {:error, reason} = Transpiler.transpile_equip(equip_script)
-
-      assert {%ItemDefinition{on_equip: nil, on_unequip: nil},
-              {:on_equip, 501, "Red Potion", ^reason}} =
-               Items.apply_transpile(
-                 definition(%{type: :armor}),
-                 nil,
-                 equip_script,
-                 "sc_end SC_SUMMER;"
-               )
-    end
-
-    test "preserves the exact unequip parser failure" do
       unequip_script = "sc_end SC_SUMMER,"
-      assert {:error, reason} = Transpiler.transpile_equip(unequip_script, :unequip)
+      assert {:error, unequip_reason} = Transpiler.transpile_equip(unequip_script, :unequip)
 
-      assert {%ItemDefinition{on_equip: nil, on_unequip: nil},
-              {:on_unequip, 501, "Red Potion", ^reason}} =
-               Items.apply_transpile(
-                 definition(%{type: :armor}),
-                 nil,
-                 "sc_start SC_SUMMER,INFINITE_TICK,0;",
-                 unequip_script
-               )
+      assert {%ItemDefinition{on_unequip: nil}, {:on_unequip, 501, "Red Potion", ^unequip_reason}} =
+               Items.apply_transpile(definition(%{type: :armor}), nil, nil, unequip_script)
     end
 
-    test "rejects mismatched status lifecycle programs atomically" do
-      assert {%ItemDefinition{on_equip: nil, on_unequip: nil},
-              {:on_unequip, 501, "Red Potion",
-               {:unsupported,
-                {:status_lifecycle_mismatch,
-                 %{on_equip: [:sc_summer], on_unequip: [:sc_moonstar]}}}}} =
-               Items.apply_transpile(
-                 definition(%{type: :armor}),
-                 nil,
-                 "sc_start SC_SUMMER,INFINITE_TICK,0;",
-                 "sc_end SC_MOONSTAR;"
-               )
-    end
-
-    test "ignores an unrelated UnEquipScript without storing or failing it" do
-      assert {%ItemDefinition{on_equip: [{:bonus, :vit, 1}], on_unequip: nil}, nil} =
-               Items.apply_transpile(
-                 definition(%{type: :armor}),
-                 "bonus bVit,1;",
-                 nil,
-                 "heal 0,-100;"
-               )
-    end
-
-    test "ignores an UnEquipScript status end without a lifecycle EquipScript" do
-      assert {%ItemDefinition{on_equip: [{:bonus, :vit, 1}], on_unequip: nil}, nil} =
-               Items.apply_transpile(
-                 definition(%{type: :armor}),
-                 "bonus bVit,1;",
-                 nil,
-                 "sc_end SC_HIDING;"
-               )
-    end
-
-    test "ignores nested autobonus status text as a non-lifecycle EquipScript" do
-      equip_script = ~S'autobonus "{ sc_start SC_SUMMER,1000,0; }",100,1000;'
-
-      assert {%ItemDefinition{on_equip: nil, on_unequip: nil}, nil} =
-               Items.apply_transpile(
-                 definition(%{type: :armor}),
-                 nil,
-                 equip_script,
-                 nil
-               )
-    end
-
-    test "ignores comments and strings containing sc_start" do
-      equip_script = ~S'// sc_start SC_SUMMER,1000,0;
-      showscript "sc_start SC_SUMMER,1000,0";'
-
-      assert {%ItemDefinition{on_equip: nil, on_unequip: nil}, nil} =
-               Items.apply_transpile(
-                 definition(%{type: :armor}),
-                 nil,
-                 equip_script,
-                 nil
-               )
-    end
-
-    test "ignores malformed quoted and commented sc_start text" do
-      item = definition(%{type: :armor})
-
-      assert {^item, nil} =
-               Items.apply_transpile(item, nil, ~S'showscript "sc_start SC_SUMMER,', nil)
-
-      assert {^item, nil} =
-               Items.apply_transpile(item, nil, "/* sc_start SC_SUMMER,1000,0;", nil)
-    end
-
-    test "rejects opposite conditional lifecycle branches atomically" do
-      equip_script = """
+    test "keeps conditional effects in the put-on and take-off hooks" do
+      put_on_script = """
       if (getrefine() > 5) {
         sc_start SC_SUMMER,INFINITE_TICK,0;
       } else {
@@ -400,67 +317,36 @@ defmodule Mix.Tasks.Aesir.Import.ItemsTest do
 
       unequip_script = """
       if (getrefine() > 5) {
-        sc_end SC_MOONSTAR;
-      } else {
         sc_end SC_SUMMER;
+      } else {
+        sc_end SC_MOONSTAR;
       }
       """
 
-      assert {%ItemDefinition{on_equip: nil, on_unequip: nil},
-              {:on_equip, 501, "Red Potion",
-               {:unsupported,
-                {:non_flat_status_lifecycle,
-                 %{allowed: :status_start, instruction: {:if, _, _, _}}}}}} =
+      assert {%ItemDefinition{on_put_on: [{:if, _, _, _}], on_unequip: [{:if, _, _, _}]}, nil} =
                Items.apply_transpile(
                  definition(%{type: :armor}),
                  nil,
-                 equip_script,
+                 put_on_script,
                  unequip_script
                )
     end
 
-    test "rejects an EquipScript bonus mixed with a direct status start" do
-      assert {%ItemDefinition{on_equip: nil, on_unequip: nil},
-              {:on_equip, 501, "Red Potion",
-               {:unsupported,
-                {:non_flat_status_lifecycle,
-                 %{allowed: :status_start, instruction: {:bonus, :vit, 1}}}}}} =
+    test "rejects a calculation instruction in the put-on and take-off hooks" do
+      item = definition(%{type: :armor})
+
+      assert {%ItemDefinition{on_put_on: nil},
+              {:on_put_on, 501, "Red Potion", {:unsupported, {:non_effect, {:bonus, :vit, 1}}}}} =
                Items.apply_transpile(
-                 definition(%{type: :armor}),
+                 item,
                  nil,
                  "bonus bVit,1; sc_start SC_SUMMER,INFINITE_TICK,0;",
-                 "sc_end SC_SUMMER;"
-               )
-    end
-
-    test "ordinary lifecycle validation rejects widened unequip instructions" do
-      item = definition(%{type: :armor})
-      equip_script = "sc_start SC_SUMMER,INFINITE_TICK,0;"
-
-      for {cleanup, instruction} <- [
-            {"heal 10,0;", {:heal, 10, 0}},
-            {"sc_start SC_MOONSTAR,1000,1;", {:status_start, :sc_moonstar, 1_000, 1}},
-            {"bonus bVit,1;", {:bonus, :vit, 1}}
-          ] do
-        assert {%ItemDefinition{on_equip: nil, on_unequip: nil},
-                {:on_unequip, 501, "Red Potion",
-                 {:unsupported,
-                  {:non_flat_status_lifecycle, %{allowed: :status_end, instruction: ^instruction}}}}} =
-                 Items.apply_transpile(item, nil, equip_script, cleanup)
-      end
-    end
-
-    test "matches duplicate flat starts and ends by unique status ID" do
-      assert {%ItemDefinition{on_equip: on_equip, on_unequip: on_unequip}, nil} =
-               Items.apply_transpile(
-                 definition(%{type: :armor}),
-                 nil,
-                 "sc_start SC_SUMMER,1000,0; sc_start SC_SUMMER,2000,1;",
-                 "sc_end SC_SUMMER;"
+                 nil
                )
 
-      assert length(on_equip) == 2
-      assert length(on_unequip) == 1
+      assert {%ItemDefinition{on_unequip: nil},
+              {:on_unequip, 501, "Red Potion", {:unsupported, {:non_effect, {:bonus, :vit, 1}}}}} =
+               Items.apply_transpile(item, nil, nil, "bonus bVit,1;")
     end
 
     test "sets on_equip from a supported card Script" do
@@ -749,7 +635,9 @@ defmodule Mix.Tasks.Aesir.Import.ItemsTest do
         |> YamlElixir.read_from_file!()
         |> Map.new(&{&1["id"], &1})
 
-      assert equipment[2776]["on_equip"] ==
+      refute Map.has_key?(equipment[2776], "on_equip")
+
+      assert equipment[2776]["on_put_on"] ==
                "status_start(ctx, :sc_summer, :infinite, 0)"
 
       assert equipment[2776]["on_unequip"] == "status_end(ctx, :sc_summer)"
@@ -761,9 +649,10 @@ defmodule Mix.Tasks.Aesir.Import.ItemsTest do
       assert equipment[2777]["on_equip"] == "status_start(ctx, :sc_summer, 5000, 1)"
       refute Map.has_key?(equipment[2777], "on_unequip")
       assert equipment[2778]["on_equip"] == "bonus(ctx, :vit, 1)"
-      refute Map.has_key?(equipment[2778], "on_unequip")
+      assert equipment[2778]["on_unequip"] == "heal(ctx, 0, -100)"
       refute Map.has_key?(equipment[2779], "on_equip")
-      refute Map.has_key?(equipment[2779], "on_unequip")
+      refute Map.has_key?(equipment[2779], "on_put_on")
+      assert equipment[2779]["on_unequip"] == "status_end(ctx, :sc_hiding)"
 
       cards =
         "apps/zone_server/priv/db/pre-re/items/etc.yml"
@@ -785,8 +674,10 @@ defmodule Mix.Tasks.Aesir.Import.ItemsTest do
       report = File.read!("apps/zone_server/priv/db/pre-re/items/_transpile_report.md")
 
       assert report =~ "| on_use | 1 | 1 | 1 | 0 |"
-      assert report =~ "| on_equip | 4 | 3 | 3 | 0 |"
-      assert report =~ "| on_unequip | 1 | 1 | 1 | 0 |"
+      assert report =~ "| on_equip | 4 | 2 | 2 | 0 |"
+      assert report =~ "| on_put_on | 4 | 2 | 1 | 1 |"
+      assert report =~ "| on_unequip | 4 | 3 | 3 | 0 |"
+      assert report =~ "| 2779 | Unrelated Equip Lifecycle | {:unsupported, {:non_effect,"
       assert report =~ "| card_on_equip | 7 | 6 | 4 | 2 |"
       assert report =~ "| card_on_unequip | 7 | 4 | 1 | 2 |"
       assert report =~ "## card_on_equip rejection reasons"

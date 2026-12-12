@@ -20040,6 +20040,7 @@
     ctx = bonus(ctx, :magic_hp_gain_value, 60)
     ctx = bonus(ctx, :magic_sp_gain_value, 6)
     ctx
+  on_unequip: heal(ctx, 0, -100)
   type: armor
 - aegis_name: Chameleon_Armor
   armor_level: 1
@@ -28517,6 +28518,7 @@
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 50)
     ctx = bonus(ctx, {:add_eff, {:sc_curse, 26}}, 200)
     ctx
+  on_unequip: heal(ctx, -300, 0)
   type: armor
   weight: 200
 - aegis_name: Linen_Glove
@@ -29065,7 +29067,7 @@
   locations:
     - both_accessory
   name: Adventurer's Trusty Towel
-  on_equip: status_start(ctx, :sc_summer, :infinite, 0)
+  on_put_on: status_start(ctx, :sc_summer, :infinite, 0)
   on_unequip: status_end(ctx, :sc_summer)
   type: armor
   weight: 100
@@ -37090,6 +37092,7 @@
     ctx = bonus(ctx, :def, 4)
     ctx = grant_skill(ctx, 51, 1)
     ctx
+  on_unequip: status_end(ctx, :sc_hiding)
   refineable: true
   type: armor
   view: 305
@@ -37108,6 +37111,7 @@
     ctx = bonus(ctx, :def, 4)
     ctx = grant_skill(ctx, 51, 1)
     ctx
+  on_unequip: status_end(ctx, :sc_hiding)
   refineable: true
   type: armor
   view: 306
@@ -37126,6 +37130,7 @@
     ctx = bonus(ctx, :def, 4)
     ctx = grant_skill(ctx, 51, 1)
     ctx
+  on_unequip: status_end(ctx, :sc_hiding)
   refineable: true
   type: armor
   view: 307
@@ -37144,6 +37149,7 @@
     ctx = bonus(ctx, :def, 4)
     ctx = grant_skill(ctx, 51, 1)
     ctx
+  on_unequip: status_end(ctx, :sc_hiding)
   refineable: true
   type: armor
   view: 308
@@ -37907,6 +37913,7 @@
     ctx = bonus(ctx, {:subele, :shadow}, 10)
     ctx = grant_skill(ctx, 10, 1)
     ctx
+  on_unequip: status_end(ctx, :sc_sight)
   refineable: true
   slots: 1
   type: armor
@@ -39557,6 +39564,7 @@
   name: Yoyo Hat
   no_guild_storage: true
   on_equip: grant_skill(ctx, 51, 1)
+  on_unequip: status_end(ctx, :sc_hiding)
   refineable: true
   type: armor
   view: 391
@@ -40223,6 +40231,7 @@
     ctx = auto_cast(ctx, %{force: 1, flag: 849, trigger: :when_hit, skill_id: 83}, 3, 50)
     ctx = auto_cast(ctx, %{force: 1, flag: 593, trigger: :attack, skill_id: 19}, 3, 50)
     ctx
+  on_unequip: status_end(ctx, :sc_sight)
   type: armor
   view: 421
 - aegis_name: Ifrit's_Ear

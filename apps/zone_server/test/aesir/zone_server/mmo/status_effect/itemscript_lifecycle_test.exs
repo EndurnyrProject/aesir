@@ -97,7 +97,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ItemscriptLifecycleTest do
     assert_received {:area, %StatusChange{efst: 248, on: false, val1: 0, val2: 0, val3: 0}}
     cleared = StatusManager.refresh_status(applied, :sc_itemscript, :removed)
     assert cleared.game_state.stats.combat_stats.hit == player.stats.combat_stats.hit
-    assert cleared.game_state.stats.card_unequip_effects == %{}
+    assert cleared.game_state.stats.unequip_effects == %{}
     assert StatusDisplay.active_icons(:player, id) == []
   end
 

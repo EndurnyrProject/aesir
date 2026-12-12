@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
+  alias Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold
   alias Aesir.ZoneServer.Unit.Player.StatusSync
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -36,7 +37,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
   end
 
   test "an unchanged inventory notification preserves cached flee while explicit rebuilds still run" do
-    state = state_with_equip_statuses(%{})
+    state = state_with_equipment()
     :ok = UnitRegistry.register_player(state.game_state, self())
     :ok = StatusStorage.apply_status(:player, 1, :sc_partyflee, val1: 5)
     baseline = state.game_state.stats
@@ -45,9 +46,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
     assert {:noreply, rebuilt} = EquipProcHandler.reconcile_statuses(unchanged)
     assert rebuilt.game_state.stats.combat_stats.flee == baseline.combat_stats.flee + 50
 
-    changed = put_in(unchanged.game_state.stats.equip_statuses, %{sc_summer: {:infinite, 1}})
+    stub_put_on_item([{:status_start, :sc_summer, :infinite, 1}])
+    changed = wear(unchanged, [{101, 0}])
     assert {:noreply, reconciled} = EquipProcHandler.reconcile_inventory_change(changed)
-    assert reconciled.applied_equip_statuses == %{sc_summer: {:infinite, 1}}
+    assert reconciled.put_on_items == %{101 => 0}
     assert StatusStorage.has_status?(:player, 1, :sc_summer)
   end
 
@@ -120,36 +122,34 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
     :ok = UnitRegistry.register_player(state.game_state, self())
     test_pid = self()
 
-    expect(Interpreter, :apply_status_with_events, fn :player, 1, :sc_strangelights, params ->
-      send(test_pid, {:effect, :start_lights, params})
+    stub(Interpreter, :apply_status_with_events, fn :player, 1, status, params ->
+      send(test_pid, {:effect, {:start, status}, params})
       {:ok, []}
     end)
 
-    expect(Interpreter, :apply_status, fn :player, 1, :sc_summer, params ->
-      send(test_pid, {:effect, :start_summer, params})
-      :ok
-    end)
-
-    expect(Interpreter, :remove_status, fn :player, 1, :sc_summer, opts ->
-      send(test_pid, {:effect, :end_summer, opts})
-      :ok
+    stub(Interpreter, :remove_status_with_events, fn :player, 1, status, opts ->
+      send(test_pid, {:effect, {:end, status}, opts})
+      {:ok, []}
     end)
 
     assert {:noreply, _updated} = activate(state, @key)
 
-    assert_receive {:effect, :start_lights, lights_params}
+    assert_receive {:effect, {:start, :sc_strangelights}, lights_params}
     assert lights_params[:caster_id] == 1
     assert lights_params[:val1] == 9
     assert lights_params[:duration] == :infinite
     assert lights_params[:owner_refresh] == :defer
+    assert lights_params[:no_avoid]
 
-    assert_receive {:effect, :start_summer, start_params}
+    assert_receive {:effect, {:start, :sc_summer}, start_params}
     assert start_params[:caster_id] == 1
     assert start_params[:duration] == 3_000
     assert start_params[:val1] == 7
-    assert start_params[:owner_refresh] == :notify
+    assert start_params[:owner_refresh] == :defer
+    assert start_params[:no_avoid]
+    refute start_params[:no_tick_def]
 
-    assert_receive {:effect, :end_summer, [owner_refresh: :notify]}
+    assert_receive {:effect, {:end, :sc_summer}, [owner_refresh: :defer]}
   end
 
   test "activation applies signed heal effects in source order" do
@@ -238,49 +238,40 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
     assert log =~ "unknown_status"
   end
 
-  test "direct status reconciliation applies, changes, and removes owned statuses" do
-    state = state_with_equip_statuses(%{sc_summer: {:infinite, 1}})
+  test "a worn row's put-on script runs when it goes on, its unequip script when it comes off or is refined" do
+    stub_put_on_item([{:status_start, :sc_summer, :infinite, 1}], [{:status_end, :sc_summer}])
+    state = wear(state_with_equipment(), [{101, 0}])
     :ok = UnitRegistry.register_player(state.game_state, self())
 
     test_pid = self()
 
     stub(Calculator, :calculate_stats, fn stats, 1 ->
       send(test_pid, :status_recalculated)
-      put_in(stats.combat_stats.atk, stats.combat_stats.atk + 1)
+      stats
     end)
 
     stub(StatusSync, :send_stat_updates, fn _connection_pid, _stats -> :ok end)
 
     assert {:noreply, applied} = EquipProcHandler.reconcile_statuses(state)
-    assert applied.applied_equip_statuses == %{sc_summer: {:infinite, 1}}
+    assert applied.put_on_items == %{101 => 0}
     assert StatusStorage.get_status(:player, 1, :sc_summer).val1 == 1
 
-    changed =
-      put_in(
-        applied,
-        [Access.key!(:game_state), Access.key!(:stats), Access.key!(:equip_statuses)],
-        %{sc_summer: {:infinite, 2}}
-      )
+    :ok = StatusStorage.remove_status(:player, 1, :sc_summer)
+    refined = wear(applied, [{101, 1}])
 
-    assert {:noreply, reapplied} = EquipProcHandler.reconcile_statuses(changed)
-    assert reapplied.applied_equip_statuses == %{sc_summer: {:infinite, 2}}
-    assert StatusStorage.get_status(:player, 1, :sc_summer).val1 == 2
+    assert {:noreply, reapplied} = EquipProcHandler.reconcile_statuses(refined)
+    assert reapplied.put_on_items == %{101 => 1}
+    assert StatusStorage.has_status?(:player, 1, :sc_summer)
 
-    removed =
-      put_in(
-        reapplied,
-        [Access.key!(:game_state), Access.key!(:stats), Access.key!(:equip_statuses)],
-        %{}
-      )
-
-    assert {:noreply, reconciled} = EquipProcHandler.reconcile_statuses(removed)
-    assert reconciled.applied_equip_statuses == %{}
+    assert {:noreply, removed} = EquipProcHandler.reconcile_statuses(wear(reapplied, []))
+    assert removed.put_on_items == %{}
     refute StatusStorage.has_status?(:player, 1, :sc_summer)
     assert mailbox_count(:status_recalculated) == 3
   end
 
   test "a worn item's infinite status starts with no expiry" do
-    state = state_with_equip_statuses(%{sc_summer: {:infinite, 1}})
+    stub_put_on_item([{:status_start, :sc_summer, :infinite, 1}])
+    state = wear(state_with_equipment(), [{101, 0}])
     :ok = UnitRegistry.register_player(state.game_state, self())
 
     stub(Calculator, :calculate_stats, fn stats, 1 -> stats end)
@@ -291,7 +282,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
   end
 
   test "a worn costume status shows its start looks to the owner" do
-    state = state_with_equip_statuses(%{sc_summer: {:infinite, 1}})
+    stub_put_on_item([{:status_start, :sc_summer, :infinite, 1}])
+    state = wear(state_with_equipment(), [{101, 0}])
     :ok = UnitRegistry.register_player(state.game_state, self())
 
     stub(Calculator, :calculate_stats, fn stats, 1 -> stats end)
@@ -301,23 +293,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
     assert_received {:send, _channel, {:sprite_change, %SpriteChange{gid: 1, type: 0}}}
   end
 
-  test "unchanged desired statuses are removed and rebuilt from scratch" do
-    state = state_with_equip_statuses(%{sc_summer: {:infinite, 1}})
-    state = %{state | applied_equip_statuses: %{sc_summer: {:infinite, 1}}}
+  test "a row still worn runs no script again and only recalculates" do
+    stub_put_on_item([{:status_start, :sc_summer, :infinite, 1}], [{:status_end, :sc_summer}])
+    state = wear(state_with_equipment(), [{101, 0}])
+
+    state = %{
+      state
+      | put_on_items: %{101 => 0},
+        applied_unequip_effects: state.game_state.stats.unequip_effects
+    }
+
     test_pid = self()
 
-    expect(Interpreter, :remove_status_with_events, fn :player,
-                                                       1,
-                                                       :sc_summer,
-                                                       [owner_refresh: :defer] ->
-      send(test_pid, :removed)
-      {:ok, []}
-    end)
-
-    expect(Interpreter, :apply_status_with_events, fn :player, 1, :sc_summer, params ->
-      send(test_pid, {:applied, params})
-      {:ok, []}
-    end)
+    reject(&Interpreter.apply_status_with_events/4)
+    reject(&Interpreter.remove_status_with_events/4)
 
     expect(Calculator, :calculate_stats, fn stats, 1 ->
       send(test_pid, :recalculated)
@@ -328,17 +317,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
     stub(StatusSync, :send_stat_updates, fn _connection_pid, _stats -> :ok end)
 
     assert {:noreply, rebuilt} = EquipProcHandler.reconcile_statuses(state)
-    assert rebuilt.applied_equip_statuses == %{sc_summer: {:infinite, 1}}
-    assert_receive :removed
-    assert_receive {:applied, params}
-    assert params[:owner_refresh] == :defer
+    assert rebuilt.put_on_items == %{101 => 0}
     assert_receive :recalculated
+    assert {:noreply, ^rebuilt} = EquipProcHandler.reconcile_inventory_change(rebuilt)
   end
 
   test "login adopts card cleanup sources without executing them" do
     cleanup = %{{101, 0} => %{source_order: {0, 0}, effects: [{:heal, 0, 20}]}}
-    state = state_with_equip_statuses(%{})
-    state = put_in(state.game_state.stats.card_unequip_effects, cleanup)
+    state = state_with_equipment()
+    state = put_in(state.game_state.stats.unequip_effects, cleanup)
 
     reject(&CharacterPersistence.update_stats/3)
     stub(Calculator, :calculate_stats, fn stats, 1 -> stats end)
@@ -346,12 +333,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
     stub(StatusSync, :send_stat_updates, fn _connection_pid, _stats -> :ok end)
 
     assert {:noreply, adopted} = EquipProcHandler.reconcile_statuses(state)
-    assert adopted.applied_card_unequip_effects == cleanup
+    assert adopted.applied_unequip_effects == cleanup
     assert adopted.game_state.stats.current_state.sp == state.game_state.stats.current_state.sp
   end
 
   test "removed card cleanup sources execute once in their previous source order" do
-    state = state_with_equip_statuses(%{})
+    state = state_with_equipment()
 
     previous = %{
       {101, 1} => %{source_order: {0, 1}, effects: [{:status_end, :sc_summer}]},
@@ -363,10 +350,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
 
     state = %{
       state
-      | applied_card_unequip_effects: previous,
+      | applied_unequip_effects: previous,
         game_state: %{
           state.game_state
-          | stats: %{state.game_state.stats | card_unequip_effects: current}
+          | stats: %{state.game_state.stats | unequip_effects: current}
         }
     }
 
@@ -387,16 +374,40 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
     assert {:noreply, reconciled} = EquipProcHandler.reconcile_statuses(state)
     assert_receive {:cleanup, :sc_blessing}
     assert_receive {:cleanup, :sc_summer}
-    assert reconciled.applied_card_unequip_effects == current
+    assert reconciled.applied_unequip_effects == current
 
     assert {:noreply, repeated} = EquipProcHandler.reconcile_statuses(reconciled)
-    assert repeated.applied_card_unequip_effects == current
+    assert repeated.applied_unequip_effects == current
     refute_receive {:cleanup, _status}
   end
 
-  test "full rebuild preserves statuses not owned by equipment" do
-    state = state_with_equip_statuses(%{sc_summer: {:infinite, 1}})
-    state = %{state | applied_equip_statuses: %{sc_summer: {:infinite, 1}}}
+  test "an item's unequip script runs before its cards'" do
+    previous = %{
+      {101, 0} => %{source_order: {0, 0}, effects: [{:status_end, :sc_summer}]},
+      {101, nil} => %{source_order: {0, -1}, effects: [{:status_end, :sc_blessing}]}
+    }
+
+    state = %{state_with_equipment() | applied_unequip_effects: previous}
+    test_pid = self()
+
+    expect(Interpreter, :remove_status_with_events, 2, fn :player, 1, status, _opts ->
+      send(test_pid, {:cleanup, status})
+      {:ok, []}
+    end)
+
+    stub(Calculator, :calculate_stats, fn stats, 1 -> stats end)
+    stub(UnitRegistry, :update_unit_state, fn :player, 1, _game_state -> :ok end)
+    stub(StatusSync, :send_stat_updates, fn _connection_pid, _stats -> :ok end)
+
+    assert {:noreply, _reconciled} = EquipProcHandler.reconcile_statuses(state)
+    assert_receive {:cleanup, first}
+    assert_receive {:cleanup, second}
+    assert [first, second] == [:sc_blessing, :sc_summer]
+  end
+
+  test "a put-on script leaves statuses it does not name" do
+    stub_put_on_item([{:status_start, :sc_summer, :infinite, 1}])
+    state = wear(state_with_equipment(), [{101, 0}])
     :ok = UnitRegistry.register_player(state.game_state, self())
 
     assert :ok =
@@ -409,34 +420,26 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
     stub(Calculator, :calculate_stats, fn stats, 1 -> stats end)
     stub(StatusSync, :send_stat_updates, fn _connection_pid, _stats -> :ok end)
 
-    assert {:noreply, rebuilt} = EquipProcHandler.reconcile_statuses(state)
-    assert rebuilt.applied_equip_statuses == %{sc_summer: {:infinite, 1}}
+    assert {:noreply, _rebuilt} = EquipProcHandler.reconcile_statuses(state)
     assert StatusStorage.has_status?(:player, 1, :sc_summer)
     assert StatusStorage.has_status?(:player, 1, :sc_strangelights)
   end
 
-  test "duplicate providers rebuild the one remaining desired status" do
-    state = state_with_equip_statuses(%{sc_summer: {:infinite, 7}})
-    state = %{state | applied_equip_statuses: %{sc_summer: {:infinite, 7}}}
+  test "rows put on together run their put-on scripts in worn order" do
+    stub_put_on_item([{:status_start, :sc_summer, :infinite, :refine}])
+    state = wear(state_with_equipment(), [{101, 3}, {102, 7}])
     :ok = UnitRegistry.register_player(state.game_state, self())
-
-    assert :ok =
-             Interpreter.apply_status(:player, 1, :sc_summer,
-               caster_id: 1,
-               val1: 7,
-               owner_refresh: :defer
-             )
 
     stub(Calculator, :calculate_stats, fn stats, 1 -> stats end)
     stub(StatusSync, :send_stat_updates, fn _connection_pid, _stats -> :ok end)
 
     assert {:noreply, rebuilt} = EquipProcHandler.reconcile_statuses(state)
     assert StatusStorage.get_status(:player, 1, :sc_summer).val1 == 7
-    assert rebuilt.applied_equip_statuses == %{sc_summer: {:infinite, 7}}
+    assert rebuilt.put_on_items == %{101 => 3, 102 => 7}
   end
 
   test "status rebuild resends the skill list when recalculation changes granted skills" do
-    state = state_with_equip_statuses(%{})
+    state = state_with_equipment()
     state = put_in(state.game_state.stats.granted_skills, %{28 => 3})
 
     expect(Calculator, :calculate_stats, fn stats, 1 -> %{stats | granted_skills: %{}} end)
@@ -449,7 +452,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
   end
 
   test "failed status applications log without crashing the reconcile" do
-    state = state_with_equip_statuses(%{sc_unknown_equip_status: {1_000, 3}})
+    stub_put_on_item([{:status_start, :sc_unknown_equip_status, 1_000, 3}])
+    state = wear(state_with_equipment(), [{101, 0}])
 
     expect(Interpreter, :apply_status_with_events, fn
       :player, 1, :sc_unknown_equip_status, _params -> {:error, :unknown_status, []}
@@ -462,7 +466,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
     log =
       capture_log(fn ->
         assert {:noreply, reconciled} = EquipProcHandler.reconcile_statuses(state)
-        assert reconciled.applied_equip_statuses == %{sc_unknown_equip_status: {1_000, 3}}
+        assert reconciled.put_on_items == %{101 => 0}
       end)
 
     assert log =~ "Equipment status sc_unknown_equip_status rejected for player 1"
@@ -470,7 +474,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
   end
 
   test "Blessing consumed curing Curse leaves no status and still recalculates once" do
-    state = state_with_equip_statuses(%{sc_blessing: {30_000, 3}})
+    stub_put_on_item([{:status_start, :sc_blessing, 30_000, 3}])
+    state = wear(state_with_equipment(), [{101, 0}])
     :ok = UnitRegistry.register_player(state.game_state, self())
     test_pid = self()
 
@@ -490,7 +495,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
     stub(StatusSync, :send_stat_updates, fn _connection_pid, _stats -> :ok end)
 
     assert {:noreply, reconciled} = EquipProcHandler.reconcile_statuses(state)
-    assert reconciled.applied_equip_statuses == %{sc_blessing: {30_000, 3}}
+    assert reconciled.put_on_items == %{101 => 0}
     refute StatusStorage.has_status?(:player, 1, :sc_blessing)
     refute StatusStorage.has_status?(:player, 1, :sc_curse)
     assert mailbox_count(:status_recalculated) == 1
@@ -566,7 +571,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
   end
 
   test "missing registrations and source-removed expiries are exact no-ops" do
-    state = state_with_equip_statuses(%{})
+    state = state_with_equipment()
 
     reject(&Calculator.calculate_stats/2)
     reject(&StatusSync.send_stat_updates/2)
@@ -689,13 +694,45 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
     }
   end
 
-  defp state_with_equip_statuses(equip_statuses) do
-    game_state = PlayerState.new(character())
+  defp state_with_equipment do
+    %SessionState{connection_pid: self(), game_state: PlayerState.new(character())}
+  end
 
-    %SessionState{
-      connection_pid: self(),
-      game_state: %{game_state | stats: %{game_state.stats | equip_statuses: equip_statuses}}
+  @put_on_item 90_002
+
+  defp stub_put_on_item(put_on, unequip \\ nil) do
+    item = %ItemDefinition{
+      id: @put_on_item,
+      aegis_name: "PUT_ON_TEST_ITEM",
+      name: "Put On Test Item",
+      type: :armor,
+      on_put_on: put_on,
+      on_unequip: unequip
     }
+
+    stub(ItemManagement, :get_item_by_id, fn @put_on_item -> {:ok, item} end)
+  end
+
+  # Wears one row of the put-on test item per `{row_id, refine}`.
+  defp wear(state, rows) do
+    rows =
+      for {id, refine} <- rows do
+        %InventoryItem{
+          id: id,
+          nameid: @put_on_item,
+          amount: 1,
+          equip: 16,
+          identify: 1,
+          refine: refine
+        }
+      end
+
+    stats =
+      EquipmentFold.apply_equipment_modifiers(state.game_state.stats, rows, %{
+        map_name: "prontera"
+      })
+
+    put_in(state.game_state.stats, stats)
   end
 
   defp state_with_real_proc(primary, secondary \\ []) do

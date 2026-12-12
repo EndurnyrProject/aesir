@@ -64,14 +64,14 @@ defmodule Aesir.ZoneServer.Integration.EquipStatusLifecycleIntegrationTest do
 
   setup :set_mimic_from_context
 
-  test "login reconstructs a worn direct status after player registration" do
+  test "login runs a worn item's put-on script after player registration" do
     character = insert_character("StatusLogin")
-    seed_item(character.id, @armor_provider, equip: @armor)
+    row = seed_item(character.id, @armor_provider, equip: @armor)
 
     session = start_session(character)
 
-    assert status_state?(session.pid, character.id, @status_params)
-    assert get_player_state(session.pid).stats.equip_statuses == %{@status => @status_params}
+    assert status_state?(character.id, @status_params)
+    assert PlayerSession.get_state(session.pid).put_on_items == %{row.id => 0}
     assert StatusInterpreter.get_all_modifiers(:player, character.id) == %{}
 
     equipment = get_player_state(session.pid).stats.modifiers.equipment
@@ -79,7 +79,7 @@ defmodule Aesir.ZoneServer.Integration.EquipStatusLifecycleIntegrationTest do
     assert equipment |> Map.delete(:aspd_rate) |> Map.values() |> Enum.all?(&(&1 == 0))
   end
 
-  test "login adopts card cleanup and duplicate cards rebuild status as each host leaves" do
+  test "login adopts card cleanup; a card script's status outlives each host leaving" do
     character = insert_character("StatusCards")
     armor = seed_item(character.id, @card_armor_host, equip: @armor, card0: @status_card)
     head = seed_item(character.id, @card_head_host, equip: @head_top, card0: @status_card)
@@ -91,8 +91,8 @@ defmodule Aesir.ZoneServer.Integration.EquipStatusLifecycleIntegrationTest do
     assert eventually(fn ->
              state = PlayerSession.get_state(session.pid)
 
-             status_state?(session.pid, character.id, @status_params) and
-               state.applied_card_unequip_effects == %{
+             status_state?(character.id, @status_params) and
+               state.applied_unequip_effects == %{
                  {armor.id, 0} => %{refine: 0, source_order: {0, 0}, effects: [{:heal, 0, 5}]},
                  {head.id, 0} => %{refine: 0, source_order: {1, 0}, effects: [{:heal, 0, 5}]}
                } and
@@ -112,8 +112,8 @@ defmodule Aesir.ZoneServer.Integration.EquipStatusLifecycleIntegrationTest do
     assert eventually(fn ->
              state = PlayerSession.get_state(session.pid)
 
-             status_state?(session.pid, character.id, @status_params) and
-               state.applied_card_unequip_effects == %{
+             status_state?(character.id, @status_params) and
+               state.applied_unequip_effects == %{
                  {head.id, 0} => %{refine: 0, source_order: {0, 0}, effects: [{:heal, 0, 5}]}
                } and
                state.game_state.stats.current_state.sp == initial_sp + 5 and
@@ -125,14 +125,14 @@ defmodule Aesir.ZoneServer.Integration.EquipStatusLifecycleIntegrationTest do
     assert eventually(fn ->
              state = PlayerSession.get_state(session.pid)
 
-             status_absent?(session.pid, character.id) and
-               state.applied_card_unequip_effects == %{} and
+             status_state?(character.id, @status_params) and
+               state.applied_unequip_effects == %{} and
                state.game_state.stats.current_state.sp == initial_sp + 10 and
                StatusStorage.has_status?(:player, character.id, :sc_strangelights)
            end)
   end
 
-  test "equip, duplicate providers, ordinary unequip, and replacement reconcile one status" do
+  test "each provider's put-on script starts the status and its unequip script ends it" do
     character = insert_character("StatusEquip")
     armor = seed_item(character.id, @armor_provider, equip: 0)
     head = seed_item(character.id, @head_provider, equip: 0)
@@ -141,35 +141,29 @@ defmodule Aesir.ZoneServer.Integration.EquipStatusLifecycleIntegrationTest do
     baseline_modifiers = get_player_state(session.pid).stats.modifiers.equipment
 
     equip(session.pid, armor.id, @armor)
-    assert eventually(fn -> status_state?(session.pid, character.id, @status_params) end)
+    assert eventually(fn -> status_state?(character.id, @status_params) end)
 
     equip(session.pid, head.id, @head_top)
 
     assert eventually(fn ->
-             state = PlayerSession.get_state(session.pid)
-
-             state.game_state.stats.equip_statuses == %{@status => @status_params} and
-               state.applied_equip_statuses == %{@status => @status_params} and
+             PlayerSession.get_state(session.pid).put_on_items == %{armor.id => 0, head.id => 0} and
                length(StatusStorage.get_unit_statuses(:player, character.id)) == 1
            end)
 
     unequip(session.pid, armor.id)
-    assert eventually(fn -> status_state?(session.pid, character.id, @status_params) end)
+    assert eventually(fn -> status_absent?(character.id) end)
 
     equip(session.pid, armor.id, @armor)
+    assert eventually(fn -> status_state?(character.id, @status_params) end)
+
     unequip(session.pid, head.id)
-    assert eventually(fn -> status_state?(session.pid, character.id, @status_params) end)
-
-    unequip(session.pid, armor.id)
-    assert eventually(fn -> status_absent?(session.pid, character.id) end)
+    assert eventually(fn -> status_absent?(character.id) end)
 
     equip(session.pid, armor.id, @armor)
-    assert eventually(fn -> status_state?(session.pid, character.id, @status_params) end)
-
     equip(session.pid, plain.id, @armor)
 
     assert eventually(fn ->
-             status_absent?(session.pid, character.id) and
+             status_absent?(character.id) and
                inventory_item(session.pid, armor.id).equip == 0 and
                inventory_item(session.pid, plain.id).equip == @armor
            end)
@@ -182,13 +176,13 @@ defmodule Aesir.ZoneServer.Integration.EquipStatusLifecycleIntegrationTest do
     row = seed_item(character.id, @weapon_provider, equip: @right_hand)
     session = start_session(character)
 
-    assert status_state?(session.pid, character.id, @status_params)
+    assert status_state?(character.id, @status_params)
 
     PlayerSession.break_equip(session.pid, :right_hand)
 
     assert eventually(fn ->
              match?(%InventoryItem{attribute: 1, equip: 0}, inventory_item(session.pid, row.id)) and
-               status_absent?(session.pid, character.id)
+               status_absent?(character.id)
            end)
   end
 
@@ -203,7 +197,7 @@ defmodule Aesir.ZoneServer.Integration.EquipStatusLifecycleIntegrationTest do
     seed_item(character.id, @rental_provider, equip: @armor, expire_time: expires_at)
     session = start_session(character)
 
-    assert status_state?(session.pid, character.id, @status_params)
+    assert status_state?(character.id, @status_params)
     assert eventually(fn -> NaiveDateTime.compare(NaiveDateTime.utc_now(), expires_at) != :lt end)
 
     send(session.pid, :rental_expiry_tick)
@@ -212,8 +206,8 @@ defmodule Aesir.ZoneServer.Integration.EquipStatusLifecycleIntegrationTest do
              state = PlayerSession.get_state(session.pid)
 
              state.game_state.inventory == %{} and
-               state.game_state.stats.equip_statuses == %{} and
-               status_absent?(session.pid, character.id)
+               state.put_on_items == %{} and
+               status_absent?(character.id)
            end)
   end
 
@@ -222,7 +216,7 @@ defmodule Aesir.ZoneServer.Integration.EquipStatusLifecycleIntegrationTest do
     row = seed_item(character.id, @restricted_provider, equip: @armor)
     session = start_session(character)
 
-    assert status_state?(session.pid, character.id, @status_params)
+    assert status_state?(character.id, @status_params)
     assert :ok = JobChange.request(character.id, @swordman_id)
 
     assert eventually(fn ->
@@ -230,8 +224,8 @@ defmodule Aesir.ZoneServer.Integration.EquipStatusLifecycleIntegrationTest do
 
              state.game_state.stats.progression.job_id == @swordman_id and
                inventory_item(session.pid, row.id).equip == 0 and
-               state.game_state.stats.equip_statuses == %{} and
-               status_absent?(session.pid, character.id)
+               state.put_on_items == %{} and
+               status_absent?(character.id)
            end)
   end
 
@@ -244,7 +238,7 @@ defmodule Aesir.ZoneServer.Integration.EquipStatusLifecycleIntegrationTest do
       subtype: Keyword.get(opts, :subtype),
       jobs: Keyword.get(opts, :jobs, :all),
       locations: locations,
-      on_equip: [{:status_start, @status, elem(@status_params, 0), elem(@status_params, 1)}],
+      on_put_on: [{:status_start, @status, elem(@status_params, 0), elem(@status_params, 1)}],
       on_unequip: [{:status_end, @status}]
     }
   end
@@ -356,19 +350,13 @@ defmodule Aesir.ZoneServer.Integration.EquipStatusLifecycleIntegrationTest do
     |> Enum.find(&(&1.id == row_id))
   end
 
-  defp status_state?(pid, character_id, params) do
+  defp status_state?(character_id, params) do
     case StatusStorage.get_status(:player, character_id, @status) do
-      %{} = status ->
-        status.val1 == elem(params, 1) and
-          PlayerSession.get_state(pid).applied_equip_statuses == %{@status => params}
-
-      nil ->
-        false
+      %{} = status -> status.val1 == elem(params, 1)
+      nil -> false
     end
   end
 
-  defp status_absent?(pid, character_id) do
-    not StatusStorage.has_status?(:player, character_id, @status) and
-      PlayerSession.get_state(pid).applied_equip_statuses == %{}
-  end
+  defp status_absent?(character_id),
+    do: not StatusStorage.has_status?(:player, character_id, @status)
 end

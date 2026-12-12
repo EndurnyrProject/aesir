@@ -274,7 +274,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WeaponSkillRefineOpsTest do
     session = %SessionState{
       game_state: state,
       connection_pid: self(),
-      applied_card_unequip_effects: state.stats.card_unequip_effects
+      applied_unequip_effects: state.stats.unequip_effects
     }
 
     assert {made, {:ok, :success, 10}} =

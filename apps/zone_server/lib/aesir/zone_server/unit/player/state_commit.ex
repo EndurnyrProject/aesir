@@ -26,6 +26,8 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
   alias Aesir.ZoneServer.Unit.Player.StatusSync
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  @performing_script_effects {__MODULE__, :performing_script_effects}
+
   @doc """
   Commits `game_state` to the unit registry and party view, then returns the
   session carrying that state.
@@ -43,18 +45,28 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
   also changed the learned levels (Basic Skill raised to its cap), they are
   stored.
 
-  The side effects the equipment folds since the last commit queued from the
-  active autobonus programs (`Stats.autobonus_restores`) are performed once,
-  after the state without them is committed.
+  The side effects of the scripts the full calculations since the last commit
+  ran (`Stats.script_effects`) are performed once, after the state without
+  them is committed. A calculation those effects cause in turn (a status they
+  start recalculating its holder) runs no script again: the reference's
+  nested calculations, cut short by its recursion guard, leave the same
+  statuses.
   """
   @spec commit(SessionState.t(), PlayerState.t()) :: SessionState.t()
   def commit(
         session,
-        %PlayerState{stats: %Stats{autobonus_restores: [_ | _] = effects} = stats} = game_state
+        %PlayerState{stats: %Stats{script_effects: [_ | _] = effects} = stats} = game_state
       ) do
-    session
-    |> commit(%{game_state | stats: %{stats | autobonus_restores: []}})
-    |> EquipProcHandler.perform_restores(effects)
+    committed = commit(session, %{game_state | stats: %{stats | script_effects: []}})
+
+    if Process.get(@performing_script_effects) do
+      committed
+    else
+      Process.put(@performing_script_effects, true)
+      performed = EquipProcHandler.perform_script_effects(committed, effects)
+      Process.delete(@performing_script_effects)
+      performed
+    end
   end
 
   def commit(%{game_state: %PlayerState{} = previous} = session, %PlayerState{} = game_state) do

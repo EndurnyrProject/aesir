@@ -93,7 +93,7 @@ defmodule Aesir.ZoneServer.Unit.Player.TemporaryCardFoldTest do
     assert boosted.current_state.hp == player.stats.current_state.hp
     assert boosted.current_state.sp == player.stats.current_state.sp
     assert boosted.worn_items == []
-    assert boosted.card_unequip_effects == %{}
+    assert boosted.unequip_effects == %{}
 
     full = %{
       boosted
@@ -110,7 +110,7 @@ defmodule Aesir.ZoneServer.Unit.Player.TemporaryCardFoldTest do
     assert cleared.derived_stats.max_sp == player.stats.derived_stats.max_sp
     assert cleared.current_state.hp == cleared.derived_stats.max_hp
     assert cleared.current_state.sp == cleared.derived_stats.max_sp
-    assert cleared.card_unequip_effects == %{}
+    assert cleared.unequip_effects == %{}
     assert Map.get(cleared.modifiers.equipment, :max_hp_rate, 0) == 0
     assert Map.get(cleared.modifiers.equipment, :max_sp_rate, 0) == 0
   end
@@ -333,7 +333,7 @@ defmodule Aesir.ZoneServer.Unit.Player.TemporaryCardFoldTest do
     assert Map.get(folded.modifiers.equipment, :dex, 0) == 0
     assert folded.modifiers.equipment.def == 0
     assert length(folded.worn_items) == 1
-    assert folded.card_unequip_effects == %{}
+    assert folded.unequip_effects == %{}
     repeated = EquipmentFold.apply_equipment_modifiers(folded, nil, inputs)
     assert repeated.modifiers.equipment == folded.modifiers.equipment
     assert repeated.worn_items == folded.worn_items

@@ -22,7 +22,6 @@ defmodule Mix.Tasks.Aesir.Import.Items do
   alias Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Resolver
   alias Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Transpiler
 
-  alias Aesir.ZoneServer.Npc.Transpiler.Parser
   @equip_types [:armor, :weapon, :shadow_gear, :ammo]
   # A delay-consume item (converters, boxes, cast-on-use consumables) carries the
   # same `Script` an ordinary usable does - it only differs in the cast delay -
@@ -89,7 +88,6 @@ defmodule Mix.Tasks.Aesir.Import.Items do
     script = Map.get(entry, "Script")
     equip_script = Map.get(entry, "EquipScript")
     unequip_script = Map.get(entry, "UnEquipScript")
-    lifecycle_candidate? = lifecycle_candidate?(equip_script)
 
     {definition, failure, coverage} =
       entry
@@ -98,7 +96,7 @@ defmodule Mix.Tasks.Aesir.Import.Items do
 
     scripts =
       definition.type
-      |> hook_scripts(script, equip_script, unequip_script, lifecycle_candidate?)
+      |> hook_scripts(script, equip_script, unequip_script)
       |> Map.merge(coverage)
 
     {definition, scripts, failure}
@@ -107,16 +105,22 @@ defmodule Mix.Tasks.Aesir.Import.Items do
   defp transpile_definition(%ItemDefinition{type: :card} = definition, script, equip, unequip),
     do: transpile_card(definition, script, equip, unequip)
 
+  defp transpile_definition(%ItemDefinition{type: type} = definition, script, equip, unequip)
+       when type in @equip_types do
+    {definition, failures} = transpile_equipment(definition, script, equip, unequip)
+    {definition, failures, %{}}
+  end
+
   defp transpile_definition(definition, script, equip_script, unequip_script) do
     {definition, failure} = apply_transpile(definition, script, equip_script, unequip_script)
     {definition, failure, %{}}
   end
 
-  defp hook_scripts(type, script, _equip_script, _unequip_script, _lifecycle_candidate?)
+  defp hook_scripts(type, script, _equip_script, _unequip_script)
        when type in @usable_types,
        do: %{on_use: script}
 
-  defp hook_scripts(:card, script, equip_script, unequip_script, _lifecycle_candidate?) do
+  defp hook_scripts(:card, script, equip_script, unequip_script) do
     main_script =
       cond do
         is_binary(script) -> script
@@ -127,24 +131,10 @@ defmodule Mix.Tasks.Aesir.Import.Items do
     %{card_on_equip: main_script, card_on_unequip: unequip_script}
   end
 
-  defp hook_scripts(type, script, equip_script, unequip_script, lifecycle_candidate?)
-       when type in @equip_types do
-    on_equip =
-      cond do
-        is_binary(script) -> script
-        lifecycle_candidate? -> equip_script
-        true -> nil
-      end
+  defp hook_scripts(type, script, equip_script, unequip_script) when type in @equip_types,
+    do: %{on_equip: script, on_put_on: equip_script, on_unequip: unequip_script}
 
-    %{
-      on_equip: on_equip,
-      on_unequip: if(lifecycle_candidate?, do: unequip_script),
-      lifecycle_candidate?: lifecycle_candidate?
-    }
-  end
-
-  defp hook_scripts(_type, _script, _equip_script, _unequip_script, _lifecycle_candidate?),
-    do: %{}
+  defp hook_scripts(_type, _script, _equip_script, _unequip_script), do: %{}
 
   @doc false
   @spec apply_transpile(ItemDefinition.t(), String.t() | nil) ::
@@ -188,15 +178,8 @@ defmodule Mix.Tasks.Aesir.Import.Items do
         unequip_script
       )
       when type in @equip_types do
-    ordinary_result =
-      if is_binary(script),
-        do: transpile_ordinary_equipment(definition, script),
-        else: {definition, nil}
-
-    case ordinary_result do
-      {definition, nil} -> maybe_apply_lifecycle(definition, equip_script, unequip_script)
-      {_definition, _failure} = result -> result
-    end
+    {definition, failures} = transpile_equipment(definition, script, equip_script, unequip_script)
+    {definition, List.first(failures)}
   end
 
   def apply_transpile(
@@ -223,7 +206,7 @@ defmodule Mix.Tasks.Aesir.Import.Items do
 
       with {:ok, unequip_program} <-
              transpile_hook(unequip_script, :card_on_unequip, :unequip),
-           :ok <- validate_card_cleanup(unequip_program) do
+           :ok <- validate_effects(unequip_program, :card_on_unequip) do
         coverage = %{
           card_on_equip_transpiled?: main_transpiled?,
           card_on_unequip_transpiled?: unequip_program != []
@@ -249,51 +232,30 @@ defmodule Mix.Tasks.Aesir.Import.Items do
     {inert, failure(definition, hook, reason), coverage}
   end
 
-  defp maybe_apply_lifecycle(definition, equip_script, unequip_script) do
-    if lifecycle_candidate?(equip_script),
-      do: apply_lifecycle(definition, equip_script, unequip_script),
-      else: {definition, nil}
+  # The item's `Script`, `EquipScript` and `UnEquipScript` are independent
+  # hooks: one that does not transpile is dropped and reported, the others are
+  # kept. The put-on and take-off hooks run outside the stat calculation, so
+  # only effects (status starts and ends, heals and conditions over them) are
+  # kept there.
+  defp transpile_equipment(definition, script, equip_script, unequip_script) do
+    {definition, script_failure} =
+      if is_binary(script),
+        do: transpile_ordinary_equipment(definition, script),
+        else: {definition, nil}
+
+    {definition, put_on_failure} =
+      apply_effect_hook(definition, :on_put_on, equip_script, :put_on)
+
+    {definition, unequip_failure} =
+      apply_effect_hook(definition, :on_unequip, unequip_script, :unequip)
+
+    {definition, Enum.reject([script_failure, put_on_failure, unequip_failure], &is_nil/1)}
   end
 
-  defp lifecycle_candidate?(script) when is_binary(script) do
-    case Parser.parse_body(script) do
-      {:ok, ast} -> lifecycle_status_start?(ast)
-      {:error, _reason} -> lifecycle_status_start_token?(script)
-    end
-  end
-
-  defp lifecycle_candidate?(_script), do: false
-
-  defp lifecycle_status_start_token?(script) do
-    ~r{//[^\r\n]*|/\*.*?(?:\*/|\z)|"(?:\\.|[^"\\])*(?:"|\z)|[A-Za-z_][A-Za-z0-9_]*}s
-    |> Regex.scan(script, capture: :first)
-    |> Enum.any?(fn [token] -> String.downcase(token) == "sc_start" end)
-  end
-
-  defp lifecycle_status_start?({:cmd, command, _args}),
-    do: String.downcase(command) == "sc_start"
-
-  defp lifecycle_status_start?(value) when is_tuple(value),
-    do: value |> Tuple.to_list() |> lifecycle_status_start?()
-
-  defp lifecycle_status_start?(value) when is_list(value),
-    do: Enum.any?(value, &lifecycle_status_start?/1)
-
-  defp lifecycle_status_start?(_value), do: false
-
-  defp apply_lifecycle(definition, equip_script, unequip_script) do
-    with {:ok, equip_program} <- transpile_hook(equip_script, :on_equip, :equip),
-         :ok <- validate_flat_lifecycle(equip_program, :on_equip, :status_start),
-         {:ok, unequip_program} <- transpile_hook(unequip_script, :on_unequip, :unequip),
-         :ok <- validate_flat_lifecycle(unequip_program, :on_unequip, :status_end),
-         :ok <- validate_status_lifecycle(equip_program, unequip_program) do
-      on_equip = List.wrap(definition.on_equip) ++ equip_program
-
-      {%{
-         definition
-         | on_equip: empty_to_nil(on_equip),
-           on_unequip: empty_to_nil(unequip_program)
-       }, nil}
+  defp apply_effect_hook(definition, hook, script, context) do
+    with {:ok, program} <- transpile_hook(script, hook, context),
+         :ok <- validate_effects(program, hook) do
+      {Map.put(definition, hook, empty_to_nil(program)), nil}
     else
       {:error, {hook, reason}} -> {definition, failure(definition, hook, reason)}
     end
@@ -317,13 +279,6 @@ defmodule Mix.Tasks.Aesir.Import.Items do
   defp non_empty_script?(script) when is_binary(script), do: String.trim(script) != ""
   defp non_empty_script?(_script), do: false
 
-  defp validate_card_cleanup(program) do
-    case Enum.find(program, &(not effect_instruction?(&1))) do
-      nil -> :ok
-      instruction -> {:error, {:card_on_unequip, {:unsupported, {:non_effect, instruction}}}}
-    end
-  end
-
   defp effect_instruction?({:status_start, _status, _duration, _value}), do: true
   defp effect_instruction?({:status_end, _status}), do: true
   defp effect_instruction?({:heal, _hp, _sp}), do: true
@@ -334,49 +289,11 @@ defmodule Mix.Tasks.Aesir.Import.Items do
 
   defp effect_instruction?(_instruction), do: false
 
-  defp validate_flat_lifecycle(program, hook, allowed) do
-    case Enum.find(program, &(not lifecycle_instruction?(&1, allowed))) do
-      nil ->
-        :ok
-
-      instruction ->
-        {:error,
-         {hook,
-          {:unsupported,
-           {:non_flat_status_lifecycle, %{allowed: allowed, instruction: instruction}}}}}
+  defp validate_effects(program, hook) do
+    case Enum.find(program, &(not effect_instruction?(&1))) do
+      nil -> :ok
+      instruction -> {:error, {hook, {:unsupported, {:non_effect, instruction}}}}
     end
-  end
-
-  defp lifecycle_instruction?({:status_start, _status, _duration, _value}, :status_start),
-    do: true
-
-  defp lifecycle_instruction?({:status_end, _status}, :status_end), do: true
-  defp lifecycle_instruction?(_instruction, _allowed), do: false
-
-  defp validate_status_lifecycle(on_equip, on_unequip) do
-    starts = status_ids(on_equip, :start)
-    ends = status_ids(on_unequip, :end)
-
-    if starts == ends,
-      do: :ok,
-      else:
-        {:error,
-         {:on_unequip,
-          {:unsupported, {:status_lifecycle_mismatch, %{on_equip: starts, on_unequip: ends}}}}}
-  end
-
-  defp status_ids(program, :start) do
-    program
-    |> Enum.map(fn {:status_start, status, _duration, _value} -> status end)
-    |> Enum.uniq()
-    |> Enum.sort()
-  end
-
-  defp status_ids(program, :end) do
-    program
-    |> Enum.map(fn {:status_end, status} -> status end)
-    |> Enum.uniq()
-    |> Enum.sort()
   end
 
   defp empty_to_nil([]), do: nil
@@ -384,18 +301,20 @@ defmodule Mix.Tasks.Aesir.Import.Items do
 
   defp failure(definition, hook, reason), do: {hook, definition.id, definition.name, reason}
 
-  @spec summarize([{ItemDefinition.t(), map(), Importer.failure() | nil}]) :: Importer.report()
+  @spec summarize([{ItemDefinition.t(), map(), Importer.failure() | [Importer.failure()] | nil}]) ::
+          Importer.report()
   defp summarize(entries) do
     base = %{
       on_use: blank_hook(),
       on_equip: blank_hook(),
+      on_put_on: blank_hook(),
       on_unequip: blank_hook(),
       card_on_equip: blank_hook(),
       card_on_unequip: blank_hook()
     }
 
     stats = Enum.reduce(entries, base, &tally/2)
-    failures = entries |> Enum.map(&elem(&1, 2)) |> Enum.reject(&is_nil/1)
+    failures = Enum.flat_map(entries, &List.wrap(elem(&1, 2)))
     Map.put(stats, :failures, failures)
   end
 
@@ -408,11 +327,10 @@ defmodule Mix.Tasks.Aesir.Import.Items do
 
   defp tally({%ItemDefinition{type: type} = definition, scripts, _failure}, acc)
        when type in @equip_types do
-    acc = tally_hook(acc, definition, scripts, :on_equip)
-
-    if scripts.lifecycle_candidate?,
-      do: tally_hook(acc, definition, scripts, :on_unequip),
-      else: acc
+    acc
+    |> tally_hook(definition, scripts, :on_equip)
+    |> tally_hook(definition, scripts, :on_put_on)
+    |> tally_hook(definition, scripts, :on_unequip)
   end
 
   defp tally({%ItemDefinition{type: :card} = definition, scripts, _failure}, acc) do
@@ -438,6 +356,9 @@ defmodule Mix.Tasks.Aesir.Import.Items do
   defp transpiled?(%ItemDefinition{on_equip: on_equip}, _scripts, :on_equip),
     do: on_equip != nil
 
+  defp transpiled?(%ItemDefinition{on_put_on: on_put_on}, _scripts, :on_put_on),
+    do: on_put_on != nil
+
   defp transpiled?(%ItemDefinition{on_unequip: on_unequip}, _scripts, :on_unequip),
     do: on_unequip != nil
 
@@ -454,7 +375,7 @@ defmodule Mix.Tasks.Aesir.Import.Items do
     failures = summary.failures
     failure_counts = Enum.frequencies_by(failures, &elem(&1, 0))
 
-    [:on_use, :on_equip, :on_unequip, :card_on_equip, :card_on_unequip]
+    [:on_use, :on_equip, :on_put_on, :on_unequip, :card_on_equip, :card_on_unequip]
     |> Enum.map_join(", ", fn hook ->
       stats = Map.fetch!(summary, hook)
 

@@ -372,6 +372,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.ImporterTest do
       %{
         on_use: %{considered: 10, with_script: 6, transpiled: 5},
         on_equip: %{considered: 20, with_script: 12, transpiled: 3},
+        on_put_on: %{considered: 20, with_script: 1, transpiled: 1},
         on_unequip: %{considered: 20, with_script: 8, transpiled: 2},
         card_on_equip: %{considered: 30, with_script: 18, transpiled: 7},
         card_on_unequip: %{considered: 30, with_script: 4, transpiled: 2},

@@ -36,6 +36,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
+  alias Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold
   alias Aesir.ZoneServer.Unit.Player.StatusPersistence
   alias Aesir.ZoneServer.Unit.Player.StatusSync
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -228,11 +229,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       assert {:ok, {_module, %{account_id: 100}, _pid}} = UnitRegistry.get_unit(:player, 1)
     end
 
-    test "reconciles loaded equip statuses after restore and keeps a stronger restored status", %{
-      character: character
-    } do
+    test "runs the worn items' put-on scripts after restore and keeps a stronger restored status",
+         %{character: character} do
+      towel = %InventoryItem{id: 55, nameid: 2776, amount: 1, equip: 8, identify: 1}
+
       expect(Calculator, :calculate_stats, fn stats, 1, [], "prontera" ->
-        %{stats | equip_statuses: %{sc_summer: {:infinite, 1}}}
+        EquipmentFold.wear(stats, [towel], "prontera")
       end)
 
       expect(StatusPersistence, :restore_on_spawn, fn state ->
@@ -253,7 +255,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       assert {:ok, state} =
                PlayerSession.init(%{character: character, connection_pid: self()})
 
-      assert state.applied_equip_statuses == %{sc_summer: {:infinite, 1}}
+      assert state.put_on_items == %{55 => 0}
       assert StatusStorage.get_status(:player, 1, :sc_summer).val1 == 9
     end
 
@@ -396,7 +398,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       character: character
     } do
       game_state = PlayerState.new(character)
-      stats = %{game_state.stats | equip_statuses: %{sc_summer: {:infinite, 4}}}
+      towel = %InventoryItem{id: 55, nameid: 2776, amount: 1, equip: 8, identify: 1}
+      stats = EquipmentFold.wear(game_state.stats, [towel], "prontera")
 
       state = %SessionState{
         connection_pid: self(),
@@ -409,8 +412,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
 
       assert {:noreply, reconciled} = PlayerSession.handle_info(:inventory_changed, state)
 
-      assert reconciled.applied_equip_statuses == %{sc_summer: {:infinite, 4}}
-      assert StatusStorage.get_status(:player, 1, :sc_summer).val1 == 4
+      assert reconciled.put_on_items == %{55 => 0}
+      assert StatusStorage.has_status?(:player, 1, :sc_summer)
       assert_receive :refresh_quest_info
       refute_receive :refresh_quest_info
     end

@@ -134,8 +134,8 @@ defmodule Aesir.ZoneServer.Integration.ConsumableCardWaveTest do
     cleared = get_player_state(player.pid).stats
     assert cleared.derived_stats.max_hp == baseline.derived_stats.max_hp
     assert cleared.current_state.hp == baseline.derived_stats.max_hp
-    assert cleared.card_unequip_effects == %{}
-    assert PlayerSession.get_state(player.pid).applied_card_unequip_effects == %{}
+    assert cleared.unequip_effects == %{}
+    assert PlayerSession.get_state(player.pid).applied_unequip_effects == %{}
     assert cleared.worn_items == []
     assert Persistence.load_inventory(character.id) == []
   end

@@ -22,7 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.SkilleffectTest do
     old = Map.drop(old, [:no_use_sitting, :use_override])
 
     File.write!(
-      Path.join(cache_dir, "items_v9.etf"),
+      Path.join(cache_dir, "items_v10.etf"),
       :erlang.term_to_binary(%{sources: [source], term: [old]})
     )
 

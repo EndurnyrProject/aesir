@@ -25,7 +25,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.Importer do
   alias Aesir.ZoneServer.Mmo.JobManagement.ItemEligibility
 
   @typedoc "Transpile hook a failure belongs to."
-  @type hook :: :on_use | :on_equip | :on_unequip | :card_on_equip | :card_on_unequip
+  @type hook ::
+          :on_use | :on_equip | :on_put_on | :on_unequip | :card_on_equip | :card_on_unequip
 
   @typedoc "A single unsupported-script failure row."
   @type failure :: {hook(), integer(), String.t(), term()}
@@ -41,6 +42,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.Importer do
   @type report :: %{
           on_use: hook_summary(),
           on_equip: hook_summary(),
+          on_put_on: hook_summary(),
           on_unequip: hook_summary(),
           card_on_equip: hook_summary(),
           card_on_unequip: hook_summary(),
@@ -158,6 +160,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.Importer do
   def build_report(%{
         on_use: on_use,
         on_equip: on_equip,
+        on_put_on: on_put_on,
         on_unequip: on_unequip,
         card_on_equip: card_on_equip,
         card_on_unequip: card_on_unequip,
@@ -166,6 +169,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.Importer do
     failures_by_hook = Enum.group_by(failures, &elem(&1, 0))
     on_use_failures = Map.get(failures_by_hook, :on_use, [])
     on_equip_failures = Map.get(failures_by_hook, :on_equip, [])
+    on_put_on_failures = Map.get(failures_by_hook, :on_put_on, [])
     on_unequip_failures = Map.get(failures_by_hook, :on_unequip, [])
     card_on_equip_failures = Map.get(failures_by_hook, :card_on_equip, [])
     card_on_unequip_failures = Map.get(failures_by_hook, :card_on_unequip, [])
@@ -179,6 +183,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.Importer do
     | --- | --- | --- | --- | --- |
     #{summary_row(:on_use, on_use, length(on_use_failures))}
     #{summary_row(:on_equip, on_equip, length(on_equip_failures))}
+    #{summary_row(:on_put_on, on_put_on, length(on_put_on_failures))}
     #{summary_row(:on_unequip, on_unequip, length(on_unequip_failures))}
     #{summary_row(:card_on_equip, card_on_equip, length(card_on_equip_failures))}
     #{summary_row(:card_on_unequip, card_on_unequip, length(card_on_unequip_failures))}
@@ -186,6 +191,9 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.Importer do
     ## on_equip rejection reasons
 
     #{histogram(on_equip_failures)}
+    ## on_put_on rejection reasons
+
+    #{histogram(on_put_on_failures)}
     ## on_unequip rejection reasons
 
     #{histogram(on_unequip_failures)}
@@ -201,6 +209,9 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.Importer do
     ## on_equip failures
 
     #{failure_table(on_equip_failures)}
+    ## on_put_on failures
+
+    #{failure_table(on_put_on_failures)}
     ## on_unequip failures
 
     #{failure_table(on_unequip_failures)}
@@ -289,7 +300,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.Importer do
   defp encode_value(field, value) when field in [:jobs, :classes, :locations],
     do: Enum.map(value, &Atom.to_string/1)
 
-  defp encode_value(field, value) when field in [:on_equip, :on_unequip],
+  defp encode_value(field, value) when field in [:on_equip, :on_put_on, :on_unequip],
     do: EquipScript.to_source(value)
 
   defp encode_value(_field, value), do: value

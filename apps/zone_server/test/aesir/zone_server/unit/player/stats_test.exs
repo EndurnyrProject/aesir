@@ -399,8 +399,8 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
       assert stats.modifiers.status_effects == %{}
       assert stats.equip_autobonuses == %{}
       assert stats.active_autobonuses == %{}
-      assert stats.equip_statuses == %{}
-      assert stats.card_unequip_effects == %{}
+      assert stats.script_effects == []
+      assert stats.unequip_effects == %{}
 
       assert stats.modifiers.job_bonuses ==
                %{
@@ -898,8 +898,7 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
         modifiers: %{equipment: %{atk: 9}, status_effects: %{def: 4}, job_bonuses: %{str: 2}},
         equip_autobonuses: %{{7, 0} => %{primary: []}},
         active_autobonuses: %{{7, 0} => 3},
-        equip_statuses: %{summer: {:infinite, 2}},
-        card_unequip_effects: %{{7, 0} => %{source_order: {0, 0}, effects: []}}
+        unequip_effects: %{{7, 0} => %{source_order: {0, 0}, effects: []}}
       }
 
       result = EquipmentFold.apply_equipment_modifiers(stats, nil)
@@ -907,8 +906,7 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
       assert result.modifiers == stats.modifiers
       assert result.equip_autobonuses == %{}
       assert result.active_autobonuses == %{}
-      assert result.equip_statuses == %{}
-      assert result.card_unequip_effects == %{}
+      assert result.unequip_effects == %{}
     end
 
     test "status effects remain unchanged (placeholder)" do
@@ -2123,34 +2121,47 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
       assert equipment.(90_152) == %{agi: 1, str: 4, def: 7}
     end
 
-    test "an equip script's statuses follow the map the item was put on, its bonuses the current map" do
+    test "a worn script's effects follow the current map, its put-on script the map it was put on" do
       armor = %ItemDefinition{
         id: 90_161,
         aegis_name: "ne_status",
         name: "Ne Status",
         type: :armor,
-        on_equip: [{:bonus, :agi, 1}, {:status_start, :sc_endure, 10_000, 1}]
+        on_equip: [{:bonus, :agi, 1}, {:status_start, :sc_endure, 10_000, 1}],
+        on_put_on: [{:status_start, :sc_summer, :infinite, 0}]
       }
 
       stub(ItemManagement, :get_item_by_id, fn 90_161 -> {:ok, armor} end)
       stub(NoEquip, :restricted?, fn 90_161, map -> map == "gvg_map" end)
       row = %{equipped(90_161, @armor_pos) | id: 7}
 
-      fold = fn stats, rows, map -> Calculator.calculate_stats(stats, nil, rows, map) end
-      worn_free = fold.(swordman(%Equipment{}, %{}), [row], "prontera")
-      moved = fold.(worn_free, nil, "gvg_map")
+      fold = fn stats, rows, map ->
+        Calculator.calculate_stats(%{stats | script_effects: []}, nil, rows, map)
+      end
 
-      assert Map.has_key?(moved.equip_statuses, :sc_endure)
+      worn_free = fold.(swordman(%Equipment{}, %{}), [row], "prontera")
+      assert worn_free.script_effects == [{:status_start, :sc_endure, 10_000, 1}]
+
+      moved = fold.(worn_free, nil, "gvg_map")
+      assert moved.script_effects == []
       refute Map.has_key?(moved.modifiers.equipment, :agi)
+
+      assert EquipmentFold.put_on_effects(moved, 7, %{}) == [
+               {:status_start, :sc_summer, :infinite, 0}
+             ]
 
       worn_restricted = fold.(swordman(%Equipment{}, %{}), [row], "gvg_map")
       back = fold.(worn_restricted, nil, "prontera")
 
-      refute Map.has_key?(back.equip_statuses, :sc_endure)
+      assert back.script_effects == [{:status_start, :sc_endure, 10_000, 1}]
       assert back.modifiers.equipment[:agi] == 1
+      assert EquipmentFold.put_on_effects(back, 7, %{}) == []
 
       refined = fold.(worn_restricted, [%{row | refine: 1}], "prontera")
-      assert Map.has_key?(refined.equip_statuses, :sc_endure)
+
+      assert EquipmentFold.put_on_effects(refined, 7, %{}) == [
+               {:status_start, :sc_summer, :infinite, 0}
+             ]
     end
 
     test "Soul Staff contributes its mode-specific MATK band" do
@@ -2516,7 +2527,7 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
       assert registration.rate == 7
       assert registration.secondary_effects == [{:status_end, :sc_summer}]
 
-      assert folded.card_unequip_effects[{150, 0}].effects == [
+      assert folded.unequip_effects[{150, 0}].effects == [
                {:heal, 7, 7}
              ]
 
@@ -2622,8 +2633,8 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
 
       assert result.modifiers.equipment.atk == 0
       assert result.equip_autobonuses == %{}
-      assert result.equip_statuses == %{}
-      assert result.card_unequip_effects == %{}
+      assert result.script_effects == []
+      assert result.unequip_effects == %{}
     end
 
     test "card programs receive host refine and wearer inputs from only the valid worn multiset" do
@@ -2741,7 +2752,12 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
              ]
 
       assert result.granted_skills == %{28 => 3}
-      assert result.equip_statuses == %{summer: {:infinite, 2}}
+
+      assert result.script_effects == [
+               {:status_start, :summer, :infinite, 1},
+               {:status_start, :summer, :infinite, 2},
+               {:status_start, :summer, :infinite, 2}
+             ]
     end
 
     test "registers autocasts in script order: active autobonuses, hosts by slot, then cards" do
@@ -2988,9 +3004,9 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
         }
       }
 
-      assert result.card_unequip_effects == expected
-      assert EquipmentFold.apply_equipment_modifiers(result).card_unequip_effects == expected
-      assert EquipmentFold.apply_equipment_modifiers(result, []).card_unequip_effects == %{}
+      assert result.unequip_effects == expected
+      assert EquipmentFold.apply_equipment_modifiers(result).unequip_effects == expected
+      assert EquipmentFold.apply_equipment_modifiers(result, []).unequip_effects == %{}
     end
 
     test "rejects card cleanup without persistent host row identity" do
@@ -3004,7 +3020,7 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
 
       row = %{equipped(90_167, @armor_pos) | card0: 90_168}
 
-      assert_raise ArgumentError, ~r/card cleanup requires a persistent positive row id/, fn ->
+      assert_raise ArgumentError, ~r/unequip script requires a persistent positive row id/, fn ->
         EquipmentFold.apply_equipment_modifiers(swordman(%Equipment{}, %{}), [row])
       end
     end
@@ -3079,13 +3095,13 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
       assert result.equip_autobonuses[{73, 0}].source_order == {1, 0}
       assert result.equip_autobonuses[{73, 0}].primary == [{:grant_skill, 29, 3}]
       assert Enum.map(result.worn_items, & &1.id) == [41, 73]
-      assert result.equip_statuses == %{}
+      assert result.script_effects == []
 
       active =
         EquipmentFold.apply_equipment_modifiers(%{result | active_autobonuses: %{{41, 0} => 1}})
 
       assert active.modifiers.equipment.atk == 6
-      assert active.equip_statuses == %{}
+      assert active.script_effects == [{:status_start, :blessing, 5_000, 2}]
       assert Map.keys(active.equip_autobonuses) |> Enum.sort() == [{41, 0}, {41, 1}, {73, 0}]
 
       refolded = EquipmentFold.apply_equipment_modifiers(result)
@@ -3301,7 +3317,7 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
       assert refined.active_autobonuses == %{{31, 0} => 7}
     end
 
-    test "collapses direct status providers with last source provider semantics" do
+    test "queues every worn script's status starts in script order on each full fold" do
       first =
         scripted_item(90_193,
           on_equip: [
@@ -3322,24 +3338,25 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
       base = swordman(%Equipment{}, %{})
 
       both = EquipmentFold.apply_equipment_modifiers(base, [first_row, second_row])
-      assert both.equip_statuses == %{summer: {1_500, 2}}
 
-      one = EquipmentFold.apply_equipment_modifiers(both, [first_row])
-      assert one.equip_statuses == %{summer: {1_500, 2}}
+      assert both.script_effects == [
+               {:status_start, :summer, :infinite, 3},
+               {:status_start, :summer, 1_000, 1},
+               {:status_start, :summer, 1_500, 2}
+             ]
 
-      indexed_rows =
-        Map.new(1..40, fn key ->
-          provider = if key == 40, do: first_row, else: second_row
-          {key, %{provider | id: key + 100}}
-        end)
+      one = EquipmentFold.apply_equipment_modifiers(%{both | script_effects: []}, [first_row])
 
-      map_ordered = EquipmentFold.apply_equipment_modifiers(base, indexed_rows)
+      assert one.script_effects == [
+               {:status_start, :summer, 1_000, 1},
+               {:status_start, :summer, 1_500, 2}
+             ]
 
-      assert Enum.map(map_ordered.worn_items, & &1.id) == Enum.to_list(101..140)
-      assert map_ordered.equip_statuses == %{summer: {1_500, 2}}
+      refolded = EquipmentFold.apply_equipment_modifiers(one)
+      assert refolded.script_effects == one.script_effects ++ one.script_effects
 
-      none = EquipmentFold.apply_equipment_modifiers(one, [])
-      assert none.equip_statuses == %{}
+      none = EquipmentFold.apply_equipment_modifiers(%{one | script_effects: []}, [])
+      assert none.script_effects == []
     end
 
     test "folds an on_equip program alongside the flat attack column, no double-count" do

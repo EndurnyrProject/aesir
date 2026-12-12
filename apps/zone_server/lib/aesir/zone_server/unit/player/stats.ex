@@ -149,16 +149,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
           skill_bonus: {atom(), integer()} | nil
         }
 
-  @typedoc "A direct status desired by at least one currently worn item."
-  @type equip_status :: {pos_integer() | :infinite, integer()}
+  @typedoc "Stable identity of a worn row's unequip script: the item's own (`nil`) or a card slot's."
+  @type unequip_source_key :: {pos_integer(), 0..3 | nil}
 
-  @typedoc "Stable identity of one card cleanup source within a worn host row."
-  @type card_source_key :: {pos_integer(), 0..3}
-
-  @typedoc "Evaluated card cleanup effects, host refine level, and deterministic worn-source order."
-  @type card_cleanup :: %{
+  @typedoc "Evaluated unequip script effects, the host's refine level, and the worn-source order."
+  @type unequip_cleanup :: %{
           refine: non_neg_integer(),
-          source_order: {non_neg_integer(), 0..3},
+          source_order: {non_neg_integer(), -1..3},
           effects: [EquipScript.effect()]
         }
 
@@ -166,7 +163,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
   Cached inventory identity and metadata used by equipment refolds.
 
   A nullable row id is retained only for compatibility with legacy callers. Any
-  row contributing an autobonus or card cleanup source must have a positive id.
+  row contributing an autobonus, a put-on script or an unequip script must have a
+  positive id.
   """
   @type worn_item :: %{
           id: pos_integer() | nil,
@@ -208,20 +206,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
     # (BaseLevel/JobLevel) change without any equipment change.
     field :worn_items, [worn_item()], default: []
 
-    # Derived proc registrations, live generations, direct status
-    # requirements, and card cleanup sources. Rebuilt or pruned by the
-    # deterministic equipment fold.
+    # Derived proc registrations, live generations, and unequip script
+    # sources. Rebuilt or pruned by the deterministic equipment fold.
     field :equip_autobonuses, %{autobonus_key() => autobonus_registration()}, default: %{}
     field :active_autobonuses, %{autobonus_key() => pos_integer()}, default: %{}
-    # The side effects of the active autobonus programs, appended by each
-    # equipment fold that ran them and performed once by the commit that
-    # publishes the stats (`Player.StateCommit`).
-    field :autobonus_restores, [EquipScript.effect()], default: []
-    field :equip_statuses, %{atom() => equip_status()}, default: %{}
+    # The side effects of the scripts a full calculation runs (the active
+    # autobonus programs, then the worn items', cards', options' and pet's
+    # scripts), appended by each equipment fold and performed once by the
+    # commit that publishes the stats (`Player.StateCommit`).
+    field :script_effects, [EquipScript.effect()], default: []
     # A full recalculation a pending delayed hit is holding: set instead of
     # recalculating, cleared by the next full calculation (`Calculator`).
     field :recalc_held, boolean(), default: false
-    field :card_unequip_effects, %{card_source_key() => card_cleanup()}, default: %{}
+    field :unequip_effects, %{unequip_source_key() => unequip_cleanup()}, default: %{}
     field :right_hand, WeaponHand.t()
     field :left_hand, WeaponHand.t()
 
@@ -326,7 +323,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
     do: unversioned(left) != unversioned(right)
 
   defp unversioned(stats),
-    do: %{stats | generation: 0, recalculation_basis: nil, autobonus_restores: []}
+    do: %{stats | generation: 0, recalculation_basis: nil, script_effects: []}
 
   @doc """
   Marks a full recalculation for an event that is one whatever it changes

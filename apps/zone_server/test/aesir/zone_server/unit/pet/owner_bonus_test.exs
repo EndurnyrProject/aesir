@@ -258,7 +258,8 @@ defmodule Aesir.ZoneServer.Unit.Pet.OwnerBonusTest do
       refute Enum.any?(skills, &(&1.skill_id == 51))
     end
 
-    test "a status the pet program starts follows the pet", ctx do
+    test "a status the pet program starts is started by the owner's calculation and outlives the pet",
+         ctx do
       {:ok, poring} = Catalog.by_mob(1002)
       program = EquipScript.parse!("status_start(ctx, :sc_summer, :infinite, 3)")
 
@@ -271,7 +272,7 @@ defmodule Aesir.ZoneServer.Unit.Pet.OwnerBonusTest do
 
       LifecycleHandler.return_to_egg(hatched)
 
-      refute StatusStorage.has_status?(:player, ctx.character.id, :sc_summer)
+      assert %{val1: 3} = StatusStorage.get_status(:player, ctx.character.id, :sc_summer)
     end
 
     test "a pet with no script leaves the owner's stats unchanged", ctx do

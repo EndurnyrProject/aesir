@@ -19,7 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.Loader do
           by_aegis: %{String.t() => ItemDefinition.t()}
         }
 
-  @cache_file "items_v9.etf"
+  @cache_file "items_v10.etf"
   @overrides_file "script_overrides.yml"
 
   @types ~w(healing usable etc armor weapon card pet_egg pet_armor ammo delay_consume shadow_gear cash)a
@@ -153,7 +153,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.Loader do
     end)
   end
 
-  defp convert(key, value, _source) when key in [:on_equip, :on_unequip],
+  defp convert(key, value, _source) when key in [:on_equip, :on_put_on, :on_unequip],
     do: EquipScript.parse!(value)
 
   defp convert(_key, value, _source), do: value

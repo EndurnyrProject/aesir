@@ -92,9 +92,11 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
     field :connection_pid, pid(), enforce: true
     field :parked_swing, map()
     field :connection_monitor_ref, reference()
-    field :applied_equip_statuses, %{atom() => Stats.equip_status()}, default: %{}
+    # The worn rows whose put-on script ran, by row id, with the refine they
+    # ran at, and the unequip scripts of the equipment last reconciled.
+    field :put_on_items, %{pos_integer() => non_neg_integer()}, default: %{}
 
-    field :applied_card_unequip_effects, %{Stats.card_source_key() => Stats.card_cleanup()},
+    field :applied_unequip_effects, %{Stats.unequip_source_key() => Stats.unequip_cleanup()},
       default: %{}
 
     field :interaction_lock, interaction_lock()

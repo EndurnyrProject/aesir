@@ -128,7 +128,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
   alias Aesir.ZoneServer.Npc.Transpiler.Parser
   alias Aesir.ZoneServer.Npc.Transpiler.Resolver, as: NpcResolver
 
-  @type context :: :equip | :unequip
+  @typedoc "The hook a script runs as: `Script`, `EquipScript` or `UnEquipScript`."
+  @type context :: :equip | :put_on | :unequip
   @typep compile_context :: context() | :autobonus_primary | :autobonus_secondary
   @type detail :: term()
   @type param :: atom() | integer() | {atom() | integer(), non_neg_integer()}
@@ -148,7 +149,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
 
   @spec generate([tuple()], context()) ::
           {:ok, EquipScript.program()} | {:error, {:unsupported, detail()}}
-  def generate(stmts, context) when is_list(stmts) and context in [:equip, :unequip] do
+  def generate(stmts, context) when is_list(stmts) and context in [:equip, :put_on, :unequip] do
     with {:ok, {instrs, _env}} <- reduce(unblock_all(stmts), %{}, context) do
       {:ok, instrs}
     end
@@ -381,7 +382,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
   @nested_cosmetics ~w(specialeffect2 active_transform showscript)
 
   defp compile_context_instr({:cmd, name, args}, env, context)
-       when name in @autobonus_commands and context in [:equip, :unequip],
+       when name in @autobonus_commands and context in [:equip, :put_on, :unequip],
        do: compile_autobonus(name, args, env)
 
   defp compile_context_instr({:cmd, name, args}, env, :equip)
@@ -393,15 +394,15 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
        do: unsupported({:recursive_autobonus, name})
 
   defp compile_context_instr({:cmd, "sc_start", args}, env, context)
-       when context in [:equip, :unequip | @nested_contexts],
+       when context in [:equip, :put_on, :unequip | @nested_contexts],
        do: compile_status_start(args, env)
 
   defp compile_context_instr({:cmd, "sc_end", args}, _env, context)
-       when context in [:unequip | @nested_contexts],
+       when context in [:put_on, :unequip | @nested_contexts],
        do: compile_status_end(args)
 
   defp compile_context_instr({:cmd, "heal", args}, env, context)
-       when context in [:unequip | @nested_contexts],
+       when context in [:put_on, :unequip | @nested_contexts],
        do: compile_heal(args, env)
 
   defp compile_context_instr({:cmd, name, _args}, _env, context)
@@ -409,7 +410,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
        do: {:ok, []}
 
   defp compile_context_instr(stmt, env, context)
-       when context in [:equip, :unequip, :autobonus_primary],
+       when context in [:equip, :put_on, :unequip, :autobonus_primary],
        do: compile_instr(stmt, env)
 
   defp compile_context_instr({:cmd, name, _args}, _env, _context),

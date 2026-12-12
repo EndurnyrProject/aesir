@@ -8762,6 +8762,7 @@
     ctx = bonus(ctx, :sp_drain_percent, 5)
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 100)
     ctx
+  on_unequip: heal(ctx, -1000, 0)
   range: 3
   refineable: true
   slots: 1
@@ -10021,6 +10022,7 @@
       ctx
     end
     ctx
+  on_unequip: heal(ctx, 0, -600)
   range: 3
   refineable: true
   subtype: two_handed_spear
@@ -10174,6 +10176,7 @@
     ctx = bonus(ctx, :sp_drain_percent, 5)
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 100)
     ctx
+  on_unequip: heal(ctx, -1000, 0)
   range: 3
   refineable: true
   slots: 1
@@ -14324,6 +14327,7 @@
     - right_hand
   magic_attack: 170
   name: Mental Stick
+  on_unequip: heal(ctx, 0, -100)
   range: 1
   refineable: true
   slots: 1
@@ -14754,6 +14758,7 @@
     ctx = autobonus(ctx, %{primary: [{:bonus, {:hp_regen_bonus, 2000}, 300}, {:bonus, {:sp_regen_bonus, 2000}, 50}], trigger: :attack, secondary: [], battle_flag: 338}, 50, 60000)
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 100)
     ctx
+  on_unequip: heal(ctx, -1000, 0)
   range: 1
   refineable: true
   slots: 1
@@ -17510,6 +17515,7 @@
     ctx = bonus(ctx, :sp_drain_percent, 5)
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 100)
     ctx
+  on_unequip: heal(ctx, -1000, 0)
   range: 1
   refineable: true
   slots: 1
@@ -19067,6 +19073,7 @@
     ctx = bonus(ctx, :long_atk_rate, 20)
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 100)
     ctx
+  on_unequip: heal(ctx, -1000, 0)
   range: 1
   refineable: true
   slots: 1
@@ -20349,6 +20356,7 @@
     ctx = bonus(ctx, :long_atk_rate, 20)
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 100)
     ctx
+  on_unequip: heal(ctx, -1000, 0)
   range: 2
   refineable: true
   slots: 1
@@ -21343,6 +21351,7 @@
     ctx = autobonus(ctx, %{primary: [{:bonus, {:hp_regen_bonus, 2000}, 300}, {:bonus, {:sp_regen_bonus, 2000}, 50}], trigger: :attack, secondary: [], battle_flag: 338}, 50, 60000)
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 100)
     ctx
+  on_unequip: heal(ctx, -1000, 0)
   range: 1
   refineable: true
   slots: 1
@@ -29544,6 +29553,7 @@
   no_guild_storage: true
   no_storage: true
   no_trade: true
+  on_unequip: heal(ctx, 0, -100)
   type: armor
 - aegis_name: Chameleon_Armor
   armor_level: 1
@@ -35349,6 +35359,7 @@
     ctx = bonus(ctx, {:skill_cooldown, 531}, 30000)
     ctx = bonus(ctx, :sp_cost_rate, 100)
     ctx
+  on_unequip: heal(ctx, 0, -1200)
   refineable: true
   type: armor
   weight: 400
@@ -40174,6 +40185,7 @@
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 50)
     ctx = bonus(ctx, {:add_eff, {:sc_curse, 26}}, 200)
     ctx
+  on_unequip: heal(ctx, -300, 0)
   type: armor
   weight: 200
 - aegis_name: Linen_Glove
@@ -40735,7 +40747,7 @@
   locations:
     - both_accessory
   name: Adventurer's Trusty Towel
-  on_equip: status_start(ctx, :sc_summer, :infinite, 0)
+  on_put_on: status_start(ctx, :sc_summer, :infinite, 0)
   on_unequip: status_end(ctx, :sc_summer)
   slots: 1
   type: armor
@@ -45121,6 +45133,7 @@
     ctx = bonus(ctx, {:add_monster_drop, 971}, 50)
     ctx = bonus(ctx, {:add_monster_drop, 972}, 50)
     ctx
+  on_unequip: status_end(ctx, :sc_sight)
   slots: 1
   type: armor
   weight: 200
@@ -45288,6 +45301,7 @@
     ctx = bonus(ctx, :matk, 30)
     ctx = grant_skill(ctx, 51, 1)
     ctx
+  on_unequip: status_end(ctx, :sc_hiding)
   slots: 1
   type: armor
   weight: 100
@@ -51055,6 +51069,7 @@
     ctx = bonus(ctx, :max_sp, 10)
     ctx = grant_skill(ctx, 24, 1)
     ctx
+  on_unequip: status_end(ctx, :sc_ruwach)
   refineable: true
   slots: 1
   type: armor
@@ -52771,6 +52786,7 @@
     ctx = bonus(ctx, :def, 4)
     ctx = grant_skill(ctx, 51, 1)
     ctx
+  on_unequip: status_end(ctx, :sc_hiding)
   refineable: true
   type: armor
   view: 305
@@ -52789,6 +52805,7 @@
     ctx = bonus(ctx, :def, 4)
     ctx = grant_skill(ctx, 51, 1)
     ctx
+  on_unequip: status_end(ctx, :sc_hiding)
   refineable: true
   type: armor
   view: 306
@@ -52807,6 +52824,7 @@
     ctx = bonus(ctx, :def, 4)
     ctx = grant_skill(ctx, 51, 1)
     ctx
+  on_unequip: status_end(ctx, :sc_hiding)
   refineable: true
   type: armor
   view: 307
@@ -52825,6 +52843,7 @@
     ctx = bonus(ctx, :def, 4)
     ctx = grant_skill(ctx, 51, 1)
     ctx
+  on_unequip: status_end(ctx, :sc_hiding)
   refineable: true
   type: armor
   view: 308
@@ -53645,6 +53664,7 @@
     ctx = bonus(ctx, {:subele, :shadow}, 10)
     ctx = grant_skill(ctx, 10, 1)
     ctx
+  on_unequip: status_end(ctx, :sc_sight)
   refineable: true
   slots: 1
   type: armor
@@ -55227,6 +55247,7 @@
     ctx = bonus(ctx, :vit, 1)
     ctx = grant_skill(ctx, 33, 1)
     ctx
+  on_unequip: status_end(ctx, :sc_angelus)
   refineable: true
   slots: 1
   type: armor
@@ -55319,6 +55340,7 @@
     - head_top
   name: Yoyo Hat
   on_equip: grant_skill(ctx, 51, 1)
+  on_unequip: status_end(ctx, :sc_hiding)
   refineable: true
   type: armor
   view: 391
@@ -70640,6 +70662,7 @@
     ctx = bonus(ctx, :sp_drain_percent, 5)
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 100)
     ctx
+  on_unequip: heal(ctx, -1000, 0)
   range: 1
   refineable: true
   slots: 1
@@ -75162,6 +75185,7 @@
     ctx = bonus(ctx, :sp_drain_percent, 5)
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 100)
     ctx
+  on_unequip: heal(ctx, -1000, 0)
   range: 1
   refineable: true
   slots: 1
@@ -89259,6 +89283,7 @@
     ctx = bonus(ctx, :sp_drain_percent, 5)
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 100)
     ctx
+  on_unequip: heal(ctx, -1000, 0)
   range: 1
   refineable: true
   slots: 1
@@ -91205,6 +91230,7 @@
     ctx = bonus(ctx, :sp_drain_percent, 5)
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 100)
     ctx
+  on_unequip: heal(ctx, -1000, 0)
   range: 5
   refineable: true
   slots: 1
@@ -98968,7 +98994,7 @@
   locations:
     - costume_head_top
   name: Costume Will O Wisp
-  on_equip: status_start(ctx, :sc_strangelights, :infinite, 0)
+  on_put_on: status_start(ctx, :sc_strangelights, :infinite, 0)
   on_unequip: status_end(ctx, :sc_strangelights)
   type: armor
   view: 880
@@ -98979,7 +99005,7 @@
   locations:
     - costume_head_mid
   name: Costume Moon and Stars
-  on_equip: status_start(ctx, :sc_moonstar, :infinite, 0)
+  on_put_on: status_start(ctx, :sc_moonstar, :infinite, 0)
   on_unequip: status_end(ctx, :sc_moonstar)
   type: armor
   view: 881
@@ -98999,7 +99025,7 @@
   locations:
     - costume_head_mid
   name: Costume Twilight
-  on_equip: status_start(ctx, :sc_super_star, :infinite, 0)
+  on_put_on: status_start(ctx, :sc_super_star, :infinite, 0)
   on_unequip: status_end(ctx, :sc_super_star)
   type: armor
   view: 883
@@ -103575,6 +103601,7 @@
     end
     ctx = bonus(ctx, {:add_item_heal, 11596}, 150)
     ctx
+  on_put_on: status_end(ctx, :sc_speedup0)
   refineable: true
   slots: 1
   type: armor
@@ -103786,7 +103813,7 @@
   locations:
     - head_top
   name: Floating Stone Of Intelligence
-  on_equip: status_start(ctx, :sc_fstone, :infinite, 0)
+  on_put_on: status_start(ctx, :sc_fstone, :infinite, 0)
   on_unequip: status_end(ctx, :sc_fstone)
   type: armor
   view: 1230
@@ -106129,6 +106156,7 @@
       ctx
     end
     ctx
+  on_unequip: heal(ctx, -5000, -500)
   slots: 1
   type: armor
   view: 1527
@@ -114229,7 +114257,7 @@
   locations:
     - costume_head_mid
   name: Costume Decoration of Music
-  on_equip: status_start(ctx, :sc_decoration_of_music, :infinite, 0)
+  on_put_on: status_start(ctx, :sc_decoration_of_music, :infinite, 0)
   on_unequip: status_end(ctx, :sc_decoration_of_music)
   type: armor
   view: 1074
@@ -116064,7 +116092,7 @@
   locations:
     - costume_head_top
   name: Costume Angel Stair
-  on_equip: status_start(ctx, :sc_hat_effect, :infinite, 0)
+  on_put_on: status_start(ctx, :sc_hat_effect, :infinite, 0)
   on_unequip: status_end(ctx, :sc_hat_effect)
   type: armor
 - aegis_name: Yellow_Brain_Hat
@@ -116423,7 +116451,7 @@
   locations:
     - costume_head_top
   name: Flying Ljosalfar
-  on_equip: status_start(ctx, :sc_ljosalfar, :infinite, 0)
+  on_put_on: status_start(ctx, :sc_ljosalfar, :infinite, 0)
   on_unequip: status_end(ctx, :sc_ljosalfar)
   type: armor
   view: 1239
@@ -116945,7 +116973,7 @@
   locations:
     - costume_head_mid
   name: Costume Maple Which Falls
-  on_equip: status_start(ctx, :sc_maple_falls, :infinite, 0)
+  on_put_on: status_start(ctx, :sc_maple_falls, :infinite, 0)
   on_unequip: status_end(ctx, :sc_maple_falls)
   type: armor
   view: 1275
@@ -117465,7 +117493,7 @@
   locations:
     - costume_head_mid
   name: Costume Mermaid Bubbles
-  on_equip: status_start(ctx, :sc_mermaid_longing, :infinite, 0)
+  on_put_on: status_start(ctx, :sc_mermaid_longing, :infinite, 0)
   on_unequip: status_end(ctx, :sc_mermaid_longing)
   type: armor
   view: 1299
@@ -117855,7 +117883,7 @@
   locations:
     - costume_head_mid
   name: Costume Decoration Time
-  on_equip: status_start(ctx, :sc_time_accessory, :infinite, 0)
+  on_put_on: status_start(ctx, :sc_time_accessory, :infinite, 0)
   on_unequip: status_end(ctx, :sc_time_accessory)
   type: armor
   view: 1309
@@ -118547,7 +118575,7 @@
   locations:
     - costume_head_low
   name: Costume Sparkling Sound
-  on_equip: status_start(ctx, :sc_decoration_of_music, :infinite, 0)
+  on_put_on: status_start(ctx, :sc_decoration_of_music, :infinite, 0)
   on_unequip: status_end(ctx, :sc_decoration_of_music)
   type: armor
   view: 1074
@@ -126805,6 +126833,7 @@
       ctx
     end
     ctx
+  on_unequip: status_end(ctx, :sc_energycoat)
   refineable: true
   slots: 1
   type: armor
@@ -127090,6 +127119,7 @@
     ctx = bonus(ctx, :sp_drain_percent, 5)
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 100)
     ctx
+  on_unequip: heal(ctx, -1000, 0)
   range: 1
   refineable: true
   slots: 1
@@ -135326,6 +135356,7 @@
     ctx = grant_skill(ctx, 51, 1)
     ctx = bonus(ctx, {:skill_use_sp, 51}, (-50 + (refine(ctx) * 5)))
     ctx
+  on_unequip: status_end(ctx, :sc_hiding)
   refineable: true
   type: shadow_gear
 - aegis_name: S_Hiding_Shoes
@@ -135339,6 +135370,7 @@
     ctx = grant_skill(ctx, 51, 1)
     ctx = bonus(ctx, {:skill_use_sp, 51}, (-50 + (refine(ctx) * 5)))
     ctx
+  on_unequip: status_end(ctx, :sc_hiding)
   refineable: true
   type: shadow_gear
 - aegis_name: S_Hiding_Shield
@@ -135352,6 +135384,7 @@
     ctx = grant_skill(ctx, 51, 1)
     ctx = bonus(ctx, {:skill_use_sp, 51}, (-50 + (refine(ctx) * 5)))
     ctx
+  on_unequip: status_end(ctx, :sc_hiding)
   refineable: true
   type: shadow_gear
 - aegis_name: S_Hiding_Weapon
@@ -135366,6 +135399,7 @@
     ctx = grant_skill(ctx, 51, 1)
     ctx = bonus(ctx, {:skill_use_sp, 51}, (-50 + (refine(ctx) * 5)))
     ctx
+  on_unequip: status_end(ctx, :sc_hiding)
   refineable: true
   type: shadow_gear
 - aegis_name: S_Hiding_Earring
@@ -135379,6 +135413,7 @@
     ctx = grant_skill(ctx, 51, 1)
     ctx = bonus(ctx, {:skill_use_sp, 51}, (-50 + (refine(ctx) * 5)))
     ctx
+  on_unequip: status_end(ctx, :sc_hiding)
   refineable: true
   type: shadow_gear
 - aegis_name: S_Hiding_Pendant
@@ -135392,6 +135427,7 @@
     ctx = grant_skill(ctx, 51, 1)
     ctx = bonus(ctx, {:skill_use_sp, 51}, (-50 + (refine(ctx) * 5)))
     ctx
+  on_unequip: status_end(ctx, :sc_hiding)
   refineable: true
   type: shadow_gear
 - aegis_name: S_Cloaking_Armor
@@ -135405,6 +135441,7 @@
     ctx = grant_skill(ctx, 135, 1)
     ctx = bonus(ctx, {:skill_use_sp, 135}, (-50 + (refine(ctx) * 5)))
     ctx
+  on_unequip: status_end(ctx, :sc_cloaking)
   refineable: true
   type: shadow_gear
 - aegis_name: S_Cloaking_Shoes
@@ -135418,6 +135455,7 @@
     ctx = grant_skill(ctx, 135, 1)
     ctx = bonus(ctx, {:skill_use_sp, 135}, (-50 + (refine(ctx) * 5)))
     ctx
+  on_unequip: status_end(ctx, :sc_cloaking)
   refineable: true
   type: shadow_gear
 - aegis_name: S_Cloaking_Shield
@@ -135431,6 +135469,7 @@
     ctx = grant_skill(ctx, 135, 1)
     ctx = bonus(ctx, {:skill_use_sp, 135}, (-50 + (refine(ctx) * 5)))
     ctx
+  on_unequip: status_end(ctx, :sc_cloaking)
   refineable: true
   type: shadow_gear
 - aegis_name: S_Cloaking_Weapon
@@ -135445,6 +135484,7 @@
     ctx = grant_skill(ctx, 135, 1)
     ctx = bonus(ctx, {:skill_use_sp, 135}, (-50 + (refine(ctx) * 5)))
     ctx
+  on_unequip: status_end(ctx, :sc_cloaking)
   refineable: true
   type: shadow_gear
 - aegis_name: S_Cloaking_Earring
@@ -135458,6 +135498,7 @@
     ctx = grant_skill(ctx, 135, 1)
     ctx = bonus(ctx, {:skill_use_sp, 135}, (-50 + (refine(ctx) * 5)))
     ctx
+  on_unequip: status_end(ctx, :sc_cloaking)
   refineable: true
   type: shadow_gear
 - aegis_name: S_Cloaking_Pendant
@@ -135471,6 +135512,7 @@
     ctx = grant_skill(ctx, 135, 1)
     ctx = bonus(ctx, {:skill_use_sp, 135}, (-50 + (refine(ctx) * 5)))
     ctx
+  on_unequip: status_end(ctx, :sc_cloaking)
   refineable: true
   type: shadow_gear
 - aegis_name: S_Teleport_Armor
@@ -150853,6 +150895,7 @@
     ctx = bonus(ctx, :sp_drain_percent, 5)
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 100)
     ctx
+  on_unequip: heal(ctx, -1000, 0)
   range: 1
   refineable: true
   slots: 1
@@ -151813,6 +151856,7 @@
     ctx = bonus(ctx, :sp_drain_percent, 5)
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 100)
     ctx
+  on_unequip: heal(ctx, -1000, 0)
   range: 1
   refineable: true
   slots: 1
@@ -154180,6 +154224,7 @@
     ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 50)
     ctx = bonus(ctx, {:add_eff, {:sc_curse, 26}}, 200)
     ctx
+  on_unequip: heal(ctx, -300, 0)
   slots: 1
   type: armor
   weight: 200
@@ -154314,6 +154359,7 @@
     ctx = bonus(ctx, :perfect_dodge, 30)
     ctx = bonus(ctx, {:add_eff2, :sc_curse}, 50)
     ctx
+  on_unequip: status_end(ctx, :sc_cloaking)
   slots: 1
   type: armor
   weight: 100
@@ -162420,7 +162466,7 @@
   locations:
     - costume_head_low
   name: Costume Prison of Time
-  on_equip: status_start(ctx, :sc_time_accessory, :infinite, 0)
+  on_put_on: status_start(ctx, :sc_time_accessory, :infinite, 0)
   on_unequip: status_end(ctx, :sc_time_accessory)
   type: armor
   view: 1309
@@ -164746,7 +164792,7 @@
   locations:
     - costume_head_mid
   name: Costume Floating Sage Stone
-  on_equip: status_start(ctx, :sc_fstone, :infinite, 0)
+  on_put_on: status_start(ctx, :sc_fstone, :infinite, 0)
   on_unequip: status_end(ctx, :sc_fstone)
   type: armor
   view: 1230
@@ -166529,7 +166575,7 @@
   locations:
     - costume_head_low
   name: 'Costume: Firefly Spirit Light'
-  on_equip: status_start(ctx, :sc_strangelights, :infinite, 0)
+  on_put_on: status_start(ctx, :sc_strangelights, :infinite, 0)
   on_unequip: status_end(ctx, :sc_strangelights)
   type: armor
   view: 880
@@ -200426,6 +200472,7 @@
   locations:
     - armor
   name: Bacchus Armor-LT
+  on_unequip: status_end(ctx, :sc_sight)
   refineable: true
   slots: 1
   type: armor
@@ -209401,6 +209448,7 @@
       ctx
     end
     ctx
+  on_unequip: status_end(ctx, :sc_concentration)
   refineable: true
   slots: 1
   type: armor
@@ -219302,6 +219350,7 @@
   locations:
     - both_accessory
   name: Brooch of Matador
+  on_unequip: heal(ctx, -5000, -500)
   slots: 1
   type: armor
   weight: 100

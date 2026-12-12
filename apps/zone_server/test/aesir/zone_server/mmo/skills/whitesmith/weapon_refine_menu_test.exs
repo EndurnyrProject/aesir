@@ -184,7 +184,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WeaponRefineMenuTest do
     ore = Repo.insert!(%InventoryItem{char_id: caster.character_id, nameid: 1_010, amount: 2})
     stats = Calculator.calculate_stats(caster.stats, caster.character_id, [item])
     caster = %{caster | inventory: %{0 => item, 1 => ore}, stats: stats}
-    state = %{menu_state(caster) | applied_card_unequip_effects: stats.card_unequip_effects}
+    state = %{menu_state(caster) | applied_unequip_effects: stats.unequip_effects}
     reply = %SkillMenuReply{src_skill_id: 477, selected_id: 0}
 
     assert {:noreply, made} = SkillMenuHandler.handle_reply(reply, state)

@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerRefineTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -122,7 +123,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerRefineTest do
 
       inventory = inv_map(char.id)
       index = index_of(inventory, @sword)
-      state = %{connection_pid: self(), game_state: base_state(char, stats, inventory).game_state}
+      state = base_state(char, stats, inventory)
 
       {:reply, reply, new_state} =
         PlayerSession.handle_call(
@@ -147,7 +148,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerRefineTest do
 
       equipped_stats = Calculator.calculate_stats(stats, char.id, [Map.get(inventory, index)])
       game_state = base_state(char, equipped_stats, inventory).game_state
-      state = %{connection_pid: self(), game_state: game_state}
+      state = %SessionState{connection_pid: self(), game_state: game_state}
 
       :ok = UnitRegistry.register_player(game_state, self())
 
@@ -251,7 +252,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerRefineTest do
   end
 
   defp base_state(character, stats, inventory) do
-    %{
+    %SessionState{
       connection_pid: self(),
       game_state: %PlayerState{
         character_id: character.id,

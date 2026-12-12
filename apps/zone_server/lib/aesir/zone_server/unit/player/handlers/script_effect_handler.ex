@@ -47,6 +47,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.CartHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.ExperienceHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.FalconHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.GuildStorageHandler
@@ -145,8 +146,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
   GenServer-native entry point for the session's `{:npc, {:script_apply, op}}` call.
 
   Wraps `apply_op/2` and, on success, commits the new state to the unit
-  registry and party/guild views via `StateCommit.commit/2`; on
-  `{:error, reason}` the state is returned untouched.
+  registry and party/guild views via `StateCommit.commit/2`, then runs the
+  scripts of any worn item the op took off or put on (a refine takes the item
+  off and back on); on `{:error, reason}` the state is returned untouched.
   """
   @spec handle_script_apply(op(), state()) :: {:reply, reply(), state()}
   def handle_script_apply(op, state) do
@@ -159,7 +161,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
       _ok_reply ->
         announce_change(op, new_state.game_state.character_id)
 
-        {:reply, reply, StateCommit.commit(new_state, new_state.game_state)}
+        {:noreply, committed} =
+          new_state
+          |> StateCommit.commit(new_state.game_state)
+          |> EquipProcHandler.reconcile_inventory_change()
+
+        {:reply, reply, committed}
     end
   end
 

@@ -5,9 +5,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
   Reduces the worn inventory rows into the equipment layer of a `Stats` struct:
   the flat item-DB and refine bonuses, each host and in-range card `on_equip`
   program, each worn item's random option programs, the autobonus proc
-  registrations, the direct statuses worn items
-  desire, the card cleanup effects retained for unequip, and the resolved
-  weapon hands. Each program runs with the `:lr_flag` of its slot: the
+  registrations, the side effects those programs queue (they run on every
+  full calculation), the item and card unequip scripts retained for when the
+  row comes off, and the resolved weapon hands. Each program runs with the `:lr_flag` of its slot: the
   ammunition's `:arrow` (it arms no autocast), a left-hand weapon's and every
   card in the left hand's `:weapon`, a shield's own script `:shield`, so
   `BonusKeys.slot_destination/2` routes its bonuses. Autocasts register into the per-trigger lists of
@@ -56,8 +56,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
   calculations such as ASPD see the correct gear), caches item instance metadata
   in `worn_items`,
   and folds each host's flat `item_db` bonuses followed by the host and valid
-  in-range card `on_equip` programs into modifiers, proc registrations, desired
-  direct statuses, and retained card cleanup effects. A program whose item the
+  in-range card `on_equip` programs into modifiers, proc registrations, queued
+  side effects, and retained unequip effects. A program whose item the
   `:map_name` input's map restricts (`NoEquip`) runs nothing. Surviving active proc
   generations re-evaluate their primary programs through
   the same equipment merge rules. `extra_inputs` is merged into every program's
@@ -69,7 +69,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
   so a level-up recompute refreshes level-gated bonuses without threading the
   inventory through every call site. An empty cache has nothing to refold, so
   that case preserves legacy modifier state while clearing derived equipment
-  proc and direct-status runtime maps. Supplying `:temporary_card_id`, including
+  proc and unequip runtime maps. Supplying `:temporary_card_id`, including
   `nil`, instead requests an authoritative fold even with no worn items, so
   ending the temporary source clears its old contribution. Its catalog program
   runs after worn scripts with zero refine and neutral hand context, without
@@ -88,8 +88,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
       stats
       | equip_autobonuses: %{},
         active_autobonuses: %{},
-        equip_statuses: %{},
-        card_unequip_effects: %{}
+        unequip_effects: %{}
     }
   end
 
@@ -162,9 +161,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
       stats
       | equip_autobonuses: fold.registrations,
         active_autobonuses: fold.active,
-        autobonus_restores: stats.autobonus_restores ++ fold.restores,
-        equip_statuses: fold.statuses,
-        card_unequip_effects: fold.card_cleanups,
+        script_effects: stats.script_effects ++ fold.restores ++ fold.effects,
+        unequip_effects: fold.cleanups,
         granted_skills: granted_skills,
         modifiers: %{stats.modifiers | equipment: equipment_bonuses}
     }
@@ -180,15 +178,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
   # the worn scripts run again with that grant visible. Every run of the active
   # programs also performs their side effects again (a `heal` heals on each
   # full recalculation while the autobonus lasts), so the final pass's effects
-  # are queued in `autobonus_restores`.
+  # are queued in `script_effects`, followed by the worn scripts' own (a
+  # status a script starts is started again on each full recalculation).
   defp equipment_fold_result(stats, worn_items, extra_inputs) do
-    inputs =
-      stats.progression
-      |> equip_script_inputs(equip_stat_params(stats), 0)
-      |> Map.put(:equipped_item_counts, equipped_item_counts(worn_items))
-      |> Map.put(:equipped_slots, equipped_slots(worn_items))
-      |> Map.merge(extra_inputs)
-      |> Map.put_new_lazy(:local_time, &NaiveDateTime.local_now/0)
+    inputs = fold_inputs(stats, worn_items, extra_inputs)
 
     {_fold, _active, active_results} =
       first_pass = fold_with_actives(stats, worn_items, inputs, inputs)
@@ -218,6 +211,56 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
     |> Map.put(:bonuses, bonuses)
     |> Map.put(:active, active)
     |> Map.put(:restores, restores)
+  end
+
+  defp fold_inputs(stats, worn_items, extra_inputs) do
+    stats.progression
+    |> equip_script_inputs(equip_stat_params(stats), 0)
+    |> Map.put(:equipped_item_counts, equipped_item_counts(worn_items))
+    |> Map.put(:equipped_slots, equipped_slots(worn_items))
+    |> Map.merge(extra_inputs)
+    |> Map.put_new_lazy(:local_time, &NaiveDateTime.local_now/0)
+  end
+
+  @doc """
+  The worn rows whose item has a put-on script, keyed by row id with their
+  refine level, in worn order. Read from the recorded worn items, so a row put
+  on while a pending landing holds the calculation counts.
+  """
+  @spec put_on_items(Stats.t()) :: [{pos_integer(), non_neg_integer()}]
+  def put_on_items(%Stats{worn_items: worn_items}) do
+    for item <- worn_items, put_on_program(item) != nil, do: {script_row_id!(item), item.refine}
+  end
+
+  @doc """
+  Evaluates the put-on script of the worn row `row_id` with the inputs its own
+  script runs with. An item the map it was put on restricts (`NoEquip`) runs
+  nothing.
+  """
+  @spec put_on_effects(Stats.t(), pos_integer(), extra_inputs()) :: [EquipScript.effect()]
+  def put_on_effects(%Stats{worn_items: worn_items} = stats, row_id, extra_inputs) do
+    with %{} = item <- Enum.find(worn_items, &(&1.id == row_id)),
+         [_ | _] = program <- put_on_program(item),
+         false <- NoEquip.restricted?(item.nameid, item.equipped_on) do
+      {:ok, item_def} = ItemManagement.get_item_by_id(item.nameid)
+
+      inputs =
+        stats
+        |> fold_inputs(worn_items, extra_inputs)
+        |> Map.put(:refine, item.refine)
+        |> put_lr_flag(lr_flag(item, item_def, nil))
+
+      EquipScript.evaluate(program, inputs).effects
+    else
+      _ -> []
+    end
+  end
+
+  defp put_on_program(item) do
+    case ItemManagement.get_item_by_id(item.nameid) do
+      {:ok, %ItemDefinition{on_put_on: program}} -> program
+      _missing -> nil
+    end
   end
 
   defp fold_with_actives(stats, worn_items, active_inputs, worn_inputs) do
@@ -293,7 +336,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
         visible: with_grants(fold.visible, granted_by([{:pet, result}])),
         auto_casts: fold.auto_casts ++ Enum.map(result.auto_casts, &{order, &1, 0}),
         add_effs: fold.add_effs ++ add_effs,
-        statuses: install_equip_statuses(fold.statuses, result.effects),
+        effects: fold.effects ++ result.effects,
         registrations:
           fold.registrations
           |> Map.merge(carried_pet_autobonuses(stats.equip_autobonuses, inputs))
@@ -648,41 +691,30 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
         auto_casts: [],
         add_effs: [],
         registrations: %{},
-        statuses: %{},
-        card_cleanups: %{}
+        effects: [],
+        cleanups: %{}
       },
       &apply_source(restrict(&1, Map.get(inputs, :map_name)), inputs, &2)
     )
   end
 
   # On a map that restricts it, an item's own script, a card's script (by the
-  # card's restriction) and the item's random option scripts add no bonus and
-  # arm no proc; the item's flat bonuses and a card's unequip cleanup still
-  # apply. The statuses an item's or card's equip script starts follow the map
-  # the item was put on, as the equip script runs only when it is put on.
+  # card's restriction) and the item's random option scripts add no bonus, arm
+  # no proc and queue no effect; the item's flat bonuses and its unequip
+  # scripts still apply.
   defp restrict(%{option: _option} = source, map_name) do
     if NoEquip.restricted?(restricting_item(source), map_name),
       do: %{source | program: []},
       else: source
   end
 
-  defp restrict(source, map_name) do
-    item_id = restricting_item(source)
+  defp restrict(source, map_name),
+    do: Map.put(source, :restricted?, NoEquip.restricted?(restricting_item(source), map_name))
 
-    Map.merge(source, %{
-      restricted?: NoEquip.restricted?(item_id, map_name),
-      equip_restricted?: NoEquip.restricted?(item_id, Map.get(source.item, :equipped_on))
-    })
-  end
+  defp gate(result, %{restricted?: true}),
+    do: %{result | modifiers: %{}, auto_casts: [], add_effs: [], autobonuses: [], effects: []}
 
-  defp gate(result, %{restricted?: restricted?, equip_restricted?: equip_restricted?}) do
-    result =
-      if restricted?,
-        do: %{result | modifiers: %{}, auto_casts: [], add_effs: [], autobonuses: []},
-        else: result
-
-    if equip_restricted?, do: %{result | effects: []}, else: result
-  end
+  defp gate(result, _source), do: result
 
   defp restricting_item(%{option: _option, item: item}), do: item.nameid
   defp restricting_item(%{card_slot: nil, host_def: host_def}), do: host_def.id
@@ -800,7 +832,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
         auto_casts: fold.auto_casts ++ Enum.map(result.auto_casts, &{source.order, &1, 0}),
         add_effs: fold.add_effs ++ add_effs,
         registrations: registrations,
-        statuses: install_equip_statuses(fold.statuses, result.effects)
+        effects: fold.effects ++ result.effects
     }
   end
 
@@ -846,9 +878,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
         source.worn_ordinal
       )
 
-    card_cleanups =
-      install_card_cleanup(
-        fold.card_cleanups,
+    cleanups =
+      install_unequip_cleanup(
+        fold.cleanups,
         source_def,
         card_slot,
         item,
@@ -866,8 +898,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
         auto_casts: fold.auto_casts ++ auto_casts,
         add_effs: fold.add_effs ++ source_add_effs(result.add_effs, item, card_slot),
         registrations: registrations,
-        statuses: install_equip_statuses(fold.statuses, result.effects),
-        card_cleanups: card_cleanups
+        effects: fold.effects ++ result.effects,
+        cleanups: cleanups
     }
   end
 
@@ -887,10 +919,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
 
   defp accumulate_weapon_range(bonuses, _item, _equip), do: bonuses
 
-  defp install_card_cleanup(cleanups, _source_def, nil, _item, _inputs, _worn_ordinal),
-    do: cleanups
-
-  defp install_card_cleanup(
+  # A worn item's and each card's unequip script, evaluated with the inputs of
+  # this fold and run when the row comes off (the item's first, then its
+  # cards' by slot) or is refined, which takes it off and puts it back on.
+  defp install_unequip_cleanup(
          cleanups,
          %ItemDefinition{on_unequip: nil},
          _card_slot,
@@ -900,7 +932,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
        ),
        do: cleanups
 
-  defp install_card_cleanup(
+  defp install_unequip_cleanup(
          cleanups,
          %ItemDefinition{on_unequip: program},
          card_slot,
@@ -908,22 +940,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
          inputs,
          worn_ordinal
        ) do
-    row_id = card_source_row_id!(item)
+    row_id = script_row_id!(item)
 
     cleanup = %{
       refine: item.refine,
-      source_order: {worn_ordinal, card_slot},
+      source_order: {worn_ordinal, card_slot || -1},
       effects: EquipScript.evaluate(program, inputs).effects
     }
 
     Map.put(cleanups, {row_id, card_slot}, cleanup)
   end
 
-  defp card_source_row_id!(%{id: id}) when is_integer(id) and id > 0, do: id
+  defp script_row_id!(%{id: id}) when is_integer(id) and id > 0, do: id
 
-  defp card_source_row_id!(item) do
+  defp script_row_id!(item) do
     raise ArgumentError,
-          "worn host with card cleanup requires a persistent positive row id, " <>
+          "worn item with a put-on or unequip script requires a persistent positive row id, " <>
             "got: #{inspect(item.id)} for item #{inspect(item.nameid)}"
   end
 
@@ -1018,13 +1050,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
     raise ArgumentError,
           "worn item with autobonus registrations requires a persistent positive row id, " <>
             "got: #{inspect(item.id)} for item #{inspect(item.nameid)}"
-  end
-
-  defp install_equip_statuses(statuses, effects) do
-    Enum.reduce(effects, statuses, fn
-      {:status_start, status, duration, value}, acc -> Map.put(acc, status, {duration, value})
-      _effect, acc -> acc
-    end)
   end
 
   defp empty_equipment_bonuses do

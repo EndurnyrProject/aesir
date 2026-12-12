@@ -471,16 +471,25 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   end
 
   @doc """
-  Runs the local equipment lifecycle after a skill-refine transaction commits.
+  Runs the local equipment lifecycle after a refine transaction commits.
 
-  A worn surviving weapon is taken off and put back on in memory, enforcing
-  unequip-sensitive statuses before recalculating its refined contribution.
-  Destruction leaves it unequipped. No row is written again and no request or
-  synchronous session call is issued. Unworn selections only advance inventory.
+  A worn item is taken off and, when it survived, put back on in memory,
+  ending the statuses its removal ends before its refined contribution is
+  recalculated; a destroyed one stays off. `take_off` is `:recalculate` when
+  the take-off recalculates in full even while a pending landing holds
+  recalculations (Upgrade Weapon, a destroying refine), `:no_recalculation`
+  when only the put-on recalculates (a refine that raises or lowers the item).
+  The statuses its scripts end and start are reconciled by the session when it
+  commits the state. No row is written again and no request or synchronous
+  session call is issued. An item not worn only advances the inventory.
   """
-  @spec committed_weapon_refine(PlayerState.t(), Inventory.t(), non_neg_integer()) ::
-          PlayerState.t()
-  def committed_weapon_refine(previous, persisted, index) do
+  @spec committed_refine(
+          PlayerState.t(),
+          Inventory.t(),
+          non_neg_integer(),
+          :recalculate | :no_recalculation
+        ) :: PlayerState.t()
+  def committed_refine(previous, persisted, index, take_off) do
     if previous.inventory[index].equip == 0 do
       %{previous | inventory: persisted}
     else
@@ -490,7 +499,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
           item -> Map.put(persisted, index, %{item | equip: 0})
         end
 
-      unequipped = advance_unequipped(previous, taken_off, [index], [])
+      unrecalculated = if take_off == :recalculate, do: [], else: [index]
+      unequipped = advance_unequipped(previous, taken_off, [index], unrecalculated)
 
       enforce_weapon_requirements(unequipped)
 
@@ -499,7 +509,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   end
 
   # Taking items off recalculates in full even while a pending landing holds
-  # recalculations; ammunition `carried_off` by a new weapon does not. Putting
+  # recalculations; the rows in `carried_off` (ammunition a new weapon takes
+  # off, a refined item) are taken off without a recalculation of their own. Putting
   # an item on is then recalculated like any other change, so a landing holds it.
   defp advance_unequipped(game_state, persisted, removed, carried_off) do
     if weapon_unequipped?(game_state.inventory, removed) do

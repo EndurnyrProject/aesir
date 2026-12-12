@@ -28,10 +28,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
   A broken worn item is destroyed via `InventoryOps.remove/4` (the same path
   a full-stack removal takes), which deletes the row outright - there is no
   separate "clear the bitmask" write because the row, bitmask included, ceases
-  to exist. Whenever the touched item was equipped and the outcome changed its
-  contribution to combat stats (success, downgrade, or break), stats are
-  recalculated in place with `Calculator.calculate_stats/3`, exactly like
-  `EquipmentHandler.advance/2` does after an equip/unequip. Broadcasting the
+  to exist. A worn item whose refine changed or that broke is taken off (and
+  put back on when it survived) in memory by `EquipmentHandler.committed_refine/4`,
+  as the reference's refine commands unequip and re-equip it. Broadcasting the
   result and re-sending the item view are the caller's job (DSL routing,
   `ScriptEffectHandler`), not this module's.
   """
@@ -52,10 +51,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
   alias Aesir.ZoneServer.Unit.Inventory.Persistence
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
-  alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.Player.PlayerState
-  alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
 
   @ore_amount 1
   @blessing_aegis "Blacksmith_Blessing"
@@ -146,7 +143,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
 
     case persist_weapon_skill(state, index, ctx, outcome) do
       {:ok, inventory} ->
-        advanced = EquipmentHandler.committed_weapon_refine(state, inventory, index)
+        advanced = EquipmentHandler.committed_refine(state, inventory, index, :recalculate)
         PlayerEvents.inventory_changed(state.character_id)
         {finish_weapon_skill(advanced, index, ctx, outcome), tag(outcome)}
 
@@ -229,7 +226,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
            update_refine(state.inventory, index, item, new_refine)
          end) do
       {:ok, inventory} ->
-        advanced = advance_state(state, inventory, state.zeny, item, {:success, new_refine})
+        advanced = advance_state(state, inventory, state.zeny, index, {:success, new_refine})
         {award_script_refine(advanced, item, new_refine), {:ok, new_refine}}
 
       {:error, reason} ->
@@ -274,7 +271,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
 
     case Persistence.transaction(fn -> destroy_item(char_id, state.inventory, index, item) end) do
       {:ok, inventory} ->
-        {advance_state(state, inventory, state.zeny, item, {:break}), {:ok, :destroyed}}
+        {advance_state(state, inventory, state.zeny, index, {:break}), {:ok, :destroyed}}
 
       {:error, reason} ->
         {state, {:error, reason}}
@@ -445,7 +442,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
     case result do
       {:ok, final_inventory} ->
         announce(level_info, item, outcome)
-        {advance_state(state, final_inventory, new_zeny, item, outcome), tag(outcome)}
+        {advance_state(state, final_inventory, new_zeny, index, outcome), tag(outcome)}
 
       {:error, reason} ->
         {state, {:error, reason}}
@@ -502,37 +499,36 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
     end
   end
 
+  # A refine that changes a worn item takes it off and puts it back on, as the
+  # reference's refine commands do: a destroyed item's take-off recalculates at
+  # once, a raised or lowered one is recalculated as it goes back on.
   @spec advance_state(
           PlayerState.t(),
           Inventory.t(),
           integer(),
-          InventoryItem.t(),
+          non_neg_integer(),
           Refine.result()
         ) :: PlayerState.t()
-  defp advance_state(state, final_inventory, new_zeny, item, outcome) do
-    state = %{state | inventory: final_inventory, zeny: new_zeny}
+  defp advance_state(state, final_inventory, new_zeny, _index, {:fail}),
+    do: %{state | inventory: final_inventory, zeny: new_zeny}
 
-    if item.equip != 0 and recalculates_stats?(outcome) do
-      equipped = Map.values(Inventory.equipped_items(final_inventory))
-      recalculate_refined(state, equipped, outcome)
-    else
-      state
-    end
+  defp advance_state(state, final_inventory, new_zeny, index, {:break}),
+    do:
+      EquipmentHandler.committed_refine(
+        %{state | zeny: new_zeny},
+        final_inventory,
+        index,
+        :recalculate
+      )
+
+  defp advance_state(state, final_inventory, new_zeny, index, _raised_or_lowered) do
+    EquipmentHandler.committed_refine(
+      %{state | zeny: new_zeny},
+      final_inventory,
+      index,
+      :no_recalculation
+    )
   end
-
-  # A break takes the item off at once and recalculates even while hits are
-  # pending; a refined or downgraded item is put back on, which waits for them.
-  defp recalculate_refined(state, equipped, {:break}),
-    do: %{state | stats: Calculator.calculate_stats(state.stats, state.character_id, equipped)}
-
-  defp recalculate_refined(state, equipped, _outcome),
-    do: StatusManager.recalculate_stats(state, equipped: equipped)
-
-  @spec recalculates_stats?(Refine.result()) :: boolean()
-  defp recalculates_stats?({:success, _new_level}), do: true
-  defp recalculates_stats?({:downgrade, _new_level}), do: true
-  defp recalculates_stats?({:break}), do: true
-  defp recalculates_stats?({:fail}), do: false
 
   @spec tag(Refine.result()) :: result()
   defp tag({:success, new_level}), do: {:ok, :success, new_level}

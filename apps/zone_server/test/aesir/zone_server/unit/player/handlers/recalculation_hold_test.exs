@@ -9,6 +9,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RecalculationHoldTest do
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit.Landing
+  alias Aesir.ZoneServer.Mmo.ItemManagement
+  alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
@@ -146,7 +148,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RecalculationHoldTest do
 
     pending_landing(player)
 
-    destroyed = EquipmentHandler.committed_weapon_refine(player, %{}, 3)
+    destroyed = EquipmentHandler.committed_refine(player, %{}, 3, :recalculate)
 
     assert destroyed.stats.worn_items == []
     refute destroyed.stats.recalc_held
@@ -165,12 +167,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RecalculationHoldTest do
       {:noreply, unequipped} = EquipmentHandler.handle_unequip(0, state)
 
       refute StatusStorage.has_status?(:player, state.game_state.character_id, :sc_summer)
-      assert unequipped.applied_equip_statuses == %{}
+      assert unequipped.put_on_items == %{}
 
       {:noreply, equipped} = EquipmentHandler.handle_equip(0, @right_accessory, unequipped)
 
       assert StatusStorage.has_status?(:player, state.game_state.character_id, :sc_summer)
-      assert Map.has_key?(equipped.applied_equip_statuses, :sc_summer)
+      assert equipped.put_on_items == %{79 => 0}
     end
 
     test "ends within the unequip while landings are pending" do
@@ -180,8 +182,59 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RecalculationHoldTest do
       {:noreply, unequipped} = EquipmentHandler.handle_unequip(0, state)
 
       refute StatusStorage.has_status?(:player, state.game_state.character_id, :sc_summer)
-      assert unequipped.applied_equip_statuses == %{}
-      assert unequipped.game_state.stats.equip_statuses == %{}
+      assert unequipped.put_on_items == %{}
+    end
+
+    test "starts within the equip while landings are pending" do
+      state = wearing_towel()
+      {:noreply, unequipped} = EquipmentHandler.handle_unequip(0, state)
+      pending_landing(unequipped.game_state)
+
+      {:noreply, equipped} = EquipmentHandler.handle_equip(0, @right_accessory, unequipped)
+
+      assert StatusStorage.has_status?(:player, state.game_state.character_id, :sc_summer)
+      assert equipped.game_state.stats.recalc_held
+    end
+
+    test "a worn script's status starts on every full recalculation and outlives the item" do
+      state = wearing(%{on_equip: [{:status_start, :sc_endure, 10_000, 1}]})
+      id = state.game_state.character_id
+
+      assert StatusStorage.has_status?(:player, id, :sc_endure)
+      :ok = StatusStorage.remove_status(:player, id, :sc_endure)
+
+      recalculated = StatusManager.force_recalculate(state)
+      assert StatusStorage.has_status?(:player, id, :sc_endure)
+
+      {:noreply, _unequipped} = EquipmentHandler.handle_unequip(0, recalculated)
+      assert StatusStorage.has_status?(:player, id, :sc_endure)
+    end
+
+    test "an item's own unequip script runs within the unequip" do
+      state = wearing(%{on_unequip: [{:status_end, :sc_endure}]})
+      id = state.game_state.character_id
+      :ok = StatusStorage.apply_status(:player, id, :sc_endure, duration: 30_000)
+
+      {:noreply, _unequipped} = EquipmentHandler.handle_unequip(0, state)
+
+      refute StatusStorage.has_status?(:player, id, :sc_endure)
+    end
+
+    test "a scripted refine of a worn item runs its unequip and put-on scripts within the op" do
+      state = wearing_towel()
+      id = state.game_state.character_id
+      :ok = StatusStorage.remove_status(:player, id, :sc_summer)
+
+      stub(RefineOps, :success, fn game_state, 0, 2776, 1 ->
+        refined = Map.update!(game_state.inventory, 0, &%{&1 | refine: 1})
+        {EquipmentHandler.committed_refine(game_state, refined, 0, :no_recalculation), {:ok, 1}}
+      end)
+
+      assert {:reply, {:ok, _game_state}, refined} =
+               ScriptEffectHandler.handle_script_apply({:successrefitem, 0, 2776, 1}, state)
+
+      assert StatusStorage.has_status?(:player, id, :sc_summer)
+      assert refined.put_on_items == %{79 => 1}
     end
   end
 
@@ -262,6 +315,38 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RecalculationHoldTest do
       EquipProcHandler.reconcile_statuses(build(:session_state, game_state: player))
 
     assert StatusStorage.has_status?(:player, player.character_id, :sc_summer)
+    state
+  end
+
+  # A player wearing a test accessory with the given scripts, whose put-on
+  # script and worn scripts already ran.
+  defp wearing(scripts) do
+    item =
+      struct!(
+        %ItemDefinition{
+          id: 90_301,
+          aegis_name: "SCRIPT_TEST_ITEM",
+          name: "Script Test Item",
+          type: :armor,
+          locations: [:right_accessory]
+        },
+        scripts
+      )
+
+    stub(ItemManagement, :get_item_by_id, fn
+      90_301 -> {:ok, item}
+      id -> call_original(ItemManagement, :get_item_by_id, [id])
+    end)
+
+    row = Aesir.Factory.build(:inventory_item, id: 80, nameid: 90_301, equip: @right_accessory)
+    player = %{calculated_player([]) | inventory: %{0 => row}, sex: "M"}
+    worn = %{player | stats: Calculator.calculate_stats(player.stats, player.character_id, [row])}
+
+    {:noreply, state} =
+      build(:session_state, game_state: player)
+      |> StateCommit.commit(worn)
+      |> EquipProcHandler.reconcile_statuses()
+
     state
   end
 

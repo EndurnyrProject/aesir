@@ -11,7 +11,13 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.ItemCacheShapeTest do
          defense equip_level_max equip_level_min gender id jobs locations magic_attack name
          no_cart no_consume no_guild_storage no_storage no_trade no_use_sitting on_equip
          on_unequip on_use range refineable sell slots stack_limit subtype trade_override
-         type use_override view weapon_level weight)a
+         type use_override view weapon_level weight)a,
+    "items_v10.etf" =>
+      ~w(aegis_name armor_level attack attack_element bind_on_equip buy classes dead_branch
+         defense equip_level_max equip_level_min gender id jobs locations magic_attack name
+         no_cart no_consume no_guild_storage no_storage no_trade no_use_sitting on_equip
+         on_put_on on_unequip on_use range refineable sell slots stack_limit subtype
+         trade_override type use_override view weapon_level weight)a
   }
 
   test "the item cache version matches the ItemDefinition struct keys" do
