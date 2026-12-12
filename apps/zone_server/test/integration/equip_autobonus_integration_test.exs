@@ -108,9 +108,9 @@ defmodule Aesir.ZoneServer.Integration.EquipAutobonusIntegrationTest do
     mob = start_target_mob()
     test_pid = self()
 
-    expect(StatusInterpreter, :apply_status, 4, fn unit_type, unit_id, status, params ->
+    expect(StatusInterpreter, :apply_status_with_events, 4, fn type, id, status, params ->
       send(test_pid, {:secondary_effect, status})
-      call_original(StatusInterpreter, :apply_status, [unit_type, unit_id, status, params])
+      call_original(StatusInterpreter, :apply_status_with_events, [type, id, status, params])
     end)
 
     physical_key = {row.id, 0}
@@ -247,9 +247,9 @@ defmodule Aesir.ZoneServer.Integration.EquipAutobonusIntegrationTest do
     base_atk = get_player_state(session.pid).stats.combat_stats.atk
     test_pid = self()
 
-    expect(StatusInterpreter, :apply_status, 2, fn unit_type, unit_id, status, params ->
+    expect(StatusInterpreter, :apply_status_with_events, 2, fn type, id, status, params ->
       send(test_pid, {:secondary_effect, status})
-      call_original(StatusInterpreter, :apply_status, [unit_type, unit_id, status, params])
+      call_original(StatusInterpreter, :apply_status_with_events, [type, id, status, params])
     end)
 
     assert :ok =

@@ -51,6 +51,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   alias Aesir.ZoneServer.Mmo.SkillTree
   alias Aesir.ZoneServer.Mmo.StatPoint
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Inventory.Weight
@@ -788,7 +789,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
       )
 
     game_state.character_id
-    |> Appearance.equipment_looks(stats.equipment)
+    |> Appearance.equipment_looks(stats.equipment, StatusDisplay.player_option(game_state))
     |> Enum.each(&send_sprite(state, game_state, &1))
 
     {:ok, new_state}

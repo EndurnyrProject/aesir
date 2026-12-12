@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
   alias Aesir.Commons.StatusParams
   alias Aesir.Net.ParamChange
   alias Aesir.Net.SkillList
+  alias Aesir.Net.SpriteChange
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
@@ -119,9 +120,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
     :ok = UnitRegistry.register_player(state.game_state, self())
     test_pid = self()
 
-    expect(Interpreter, :apply_status, fn :player, 1, :sc_strangelights, params ->
+    expect(Interpreter, :apply_status_with_events, fn :player, 1, :sc_strangelights, params ->
       send(test_pid, {:effect, :start_lights, params})
-      :ok
+      {:ok, []}
     end)
 
     expect(Interpreter, :apply_status, fn :player, 1, :sc_summer, params ->
@@ -208,8 +209,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
 
     state = state_with_registration(registration)
 
-    expect(Interpreter, :apply_status, fn :player, 1, :sc_unknown_equip_proc, _params ->
-      {:error, :unknown_status}
+    expect(Interpreter, :apply_status_with_events, fn :player,
+                                                      1,
+                                                      :sc_unknown_equip_proc,
+                                                      _params ->
+      {:error, :unknown_status, []}
     end)
 
     expect(Calculator, :calculate_stats, fn stats, 1 ->
@@ -286,6 +290,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
     assert %{val1: 1, expires_at: nil} = StatusStorage.get_status(:player, 1, :sc_summer)
   end
 
+  test "a worn costume status shows its start looks to the owner" do
+    state = state_with_equip_statuses(%{sc_summer: {:infinite, 1}})
+    :ok = UnitRegistry.register_player(state.game_state, self())
+
+    stub(Calculator, :calculate_stats, fn stats, 1 -> stats end)
+    stub(StatusSync, :send_stat_updates, fn _connection_pid, _stats -> :ok end)
+
+    assert {:noreply, _applied} = EquipProcHandler.reconcile_statuses(state)
+    assert_received {:send, _channel, {:sprite_change, %SpriteChange{gid: 1, type: 0}}}
+  end
+
   test "unchanged desired statuses are removed and rebuilt from scratch" do
     state = state_with_equip_statuses(%{sc_summer: {:infinite, 1}})
     state = %{state | applied_equip_statuses: %{sc_summer: {:infinite, 1}}}
@@ -299,9 +314,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
       {:ok, []}
     end)
 
-    expect(Interpreter, :apply_status, fn :player, 1, :sc_summer, params ->
+    expect(Interpreter, :apply_status_with_events, fn :player, 1, :sc_summer, params ->
       send(test_pid, {:applied, params})
-      :ok
+      {:ok, []}
     end)
 
     expect(Calculator, :calculate_stats, fn stats, 1 ->
@@ -436,8 +451,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
   test "failed status applications log without crashing the reconcile" do
     state = state_with_equip_statuses(%{sc_unknown_equip_status: {1_000, 3}})
 
-    expect(Interpreter, :apply_status, fn
-      :player, 1, :sc_unknown_equip_status, _params -> {:error, :unknown_status}
+    expect(Interpreter, :apply_status_with_events, fn
+      :player, 1, :sc_unknown_equip_status, _params -> {:error, :unknown_status, []}
     end)
 
     stub(Calculator, :calculate_stats, fn stats, 1 -> stats end)

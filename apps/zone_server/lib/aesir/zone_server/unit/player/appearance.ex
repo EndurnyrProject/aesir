@@ -10,15 +10,26 @@ defmodule Aesir.ZoneServer.Unit.Player.Appearance do
   Weapon and shield collapse into the single `weapon` look slot (`val` carries the
   weapon view, `val2` the shield view), matching the client convention. A
   headgear covering several head slots shows only in the highest one it covers.
+
+  The look functions take the unit's option mask (`0` for none). While a
+  costume option holds (wedding, xmas, summer, hanbok, oktoberfest, summer2),
+  the weapon and shield show nothing.
   """
+
+  import Bitwise, only: [band: 2, bor: 2]
 
   alias Aesir.Net.SpriteChange
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
+  alias Aesir.ZoneServer.Mmo.Option
   alias Aesir.ZoneServer.Mmo.WeaponTypes
   alias Aesir.ZoneServer.Unit.LookType
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
+
+  @costume_mask [:wedding, :xmas, :summer, :hanbok, :oktoberfest, :summer2]
+                |> Enum.map(&Option.id/1)
+                |> Enum.reduce(&bor/2)
 
   @typedoc "Equipment-driven look values keyed by look slot, each `{val, val2}`."
   @type look_views :: %{atom() => {non_neg_integer(), non_neg_integer()}}
@@ -36,13 +47,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Appearance do
   @doc """
   Returns the equipment-driven look values keyed by look slot.
 
-  The `weapon` slot carries `{weapon_view, shield_view}`; every head, robe and
-  shoes slot carries `{view, 0}`.
+  The `weapon` slot carries `{weapon_view, shield_view}`, `{0, 0}` under a
+  costume option; every head, robe and shoes slot carries `{view, 0}`.
   """
-  @spec look_views(Equipment.t()) :: look_views()
-  def look_views(%Equipment{} = equipment) do
+  @spec look_views(Equipment.t(), non_neg_integer()) :: look_views()
+  def look_views(%Equipment{} = equipment, option \\ 0) do
     %{
-      weapon: {weapon_view(equipment), shield_view(equipment)},
+      weapon: hands(equipment, option),
       shoes: {shoes_view(equipment), 0},
       head_bottom: {head_bottom_view(equipment), 0},
       head_mid: {head_mid_view(equipment), 0},
@@ -55,10 +66,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Appearance do
   Diffs two equipment states into one `SpriteChange` per look slot whose
   `{val, val2}` changed, each tagged with `gid`. Returns `[]` when nothing changed.
   """
-  @spec diff(non_neg_integer(), Equipment.t(), Equipment.t()) :: [SpriteChange.t()]
-  def diff(gid, %Equipment{} = old_equipment, %Equipment{} = new_equipment) do
-    old_views = look_views(old_equipment)
-    new_views = look_views(new_equipment)
+  @spec diff(non_neg_integer(), Equipment.t(), Equipment.t(), non_neg_integer()) ::
+          [SpriteChange.t()]
+  def diff(gid, %Equipment{} = old_equipment, %Equipment{} = new_equipment, option \\ 0) do
+    old_views = look_views(old_equipment, option)
+    new_views = look_views(new_equipment, option)
 
     for {slot, type} <- @slot_look_types, old_views[slot] != new_views[slot] do
       {val, val2} = new_views[slot]
@@ -72,9 +84,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Appearance do
   head mid and robe, in that order. Sent when the body sprite is rebuilt (a job
   change), so the client redraws every layer on the new body.
   """
-  @spec equipment_looks(non_neg_integer(), Equipment.t()) :: [SpriteChange.t()]
-  def equipment_looks(gid, %Equipment{} = equipment) do
-    views = look_views(equipment)
+  @spec equipment_looks(non_neg_integer(), Equipment.t(), non_neg_integer()) ::
+          [SpriteChange.t()]
+  def equipment_looks(gid, %Equipment{} = equipment, option \\ 0) do
+    views = look_views(equipment, option)
 
     for slot <- [:weapon, :shoes, :head_bottom, :head_top, :head_mid, :robe] do
       {val, val2} = views[slot]
@@ -85,7 +98,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Appearance do
   @doc """
   Builds the `UnitSpawn` appearance fields from the same view extractors.
   """
-  @spec spawn_fields(Equipment.t()) :: %{
+  @spec spawn_fields(Equipment.t(), non_neg_integer()) :: %{
           weapon: non_neg_integer(),
           shield: non_neg_integer(),
           accessory: non_neg_integer(),
@@ -93,15 +106,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Appearance do
           accessory3: non_neg_integer(),
           robe: non_neg_integer()
         }
-  def spawn_fields(%Equipment{} = equipment) do
+  def spawn_fields(%Equipment{} = equipment, option \\ 0) do
+    {weapon, shield} = hands(equipment, option)
+
     %{
-      weapon: weapon_view(equipment),
-      shield: shield_view(equipment),
+      weapon: weapon,
+      shield: shield,
       accessory: head_bottom_view(equipment),
       accessory2: head_mid_view(equipment),
       accessory3: head_top_view(equipment),
       robe: robe_view(equipment)
     }
+  end
+
+  defp hands(equipment, option) do
+    if band(option, @costume_mask) != 0,
+      do: {0, 0},
+      else: {weapon_view(equipment), shield_view(equipment)}
   end
 
   @doc """

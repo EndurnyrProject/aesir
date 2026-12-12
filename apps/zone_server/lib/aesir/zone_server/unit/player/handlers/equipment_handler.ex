@@ -557,7 +557,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   # view-0 ammo) emit nothing.
   defp notify_appearance(state, old_equipment, game_state) do
     game_state.character_id
-    |> Appearance.diff(old_equipment, game_state.stats.equipment)
+    |> Appearance.diff(
+      old_equipment,
+      game_state.stats.equipment,
+      StatusDisplay.player_option(game_state)
+    )
     |> Enum.each(fn change ->
       send_packet(state, change)
       Broadcast.to_visible_players(game_state, change, exclude_id: game_state.character_id)

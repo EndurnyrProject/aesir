@@ -13,9 +13,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler do
   colour. A start that replaced the recorded entry in place (a refresh) is not
   an end, so the hidden colour is dropped and a view at 0 stays hidden.
 
-  The end of a look-redrawing status (`:send_look`) settles here too: the
-  owner draws its saved colour, capped at the highest palette, whatever the
-  view is, in the turn that consumes the removal.
+  The start and end of a look-redrawing status (`:send_look`) settle here too,
+  in the turn that consumes them. A start the owner still holds shows the base
+  sprite, the weapon look twice (once for each hand, both hidden by the
+  costume) and the current palette. An end shows the base sprite, the weapon
+  look twice, the saved colour capped at the highest palette (whatever the
+  view is) and the body sprite.
 
   Every draw goes to the player and to every observer.
   """
@@ -23,11 +26,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler do
   alias Aesir.Net.SpriteChange
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
+  alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.LookType
+  alias Aesir.ZoneServer.Unit.Player.Appearance
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.StateCommit
@@ -35,7 +40,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler do
   @doc """
   Settles committed status events in their order: a dye status's end runs
   through `reconcile/1`, and its start reconciles, then hides a non-zero view.
-  A look-redrawing status's end reconciles, then draws the saved colour.
+  A look-redrawing status's start and end reconcile, then show their looks.
   """
   @spec settle_events(SessionState.t(), [Interpreter.status_event()]) :: SessionState.t()
   def settle_events(state, events) do
@@ -43,7 +48,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler do
 
     Enum.reduce(events, state, fn {status_id, event}, current ->
       cond do
-        event == :removed and status_id in send_look -> redraw(current)
+        status_id in send_look -> settle_look(event, status_id, current)
         dye?(status_id) -> settle(event, status_id, current)
         true -> current
       end
@@ -83,9 +88,41 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler do
     end
   end
 
+  defp settle_look(:removed, _status_id, state), do: redraw(state)
+
+  defp settle_look(:apply, status_id, state) do
+    %{game_state: gs} = state = reconcile(state)
+
+    if StatusStorage.has_status?(:player, gs.character_id, status_id) do
+      show(
+        state,
+        gs,
+        [base(gs) | hands(gs)] ++ [{LookType.clothes_color(), gs.view_clothes_color, 0}]
+      )
+    end
+
+    state
+  end
+
   defp redraw(state) do
     %{game_state: gs} = state = reconcile(state)
-    draw(state, gs, LookType.cap_clothes_color(gs.clothes_color))
+    show(state, gs, [base(gs) | hands(gs)])
+    %{game_state: drawn} = state = draw(state, gs, LookType.cap_clothes_color(gs.clothes_color))
+    show(state, drawn, [{LookType.body2(), job_id(drawn), 0}])
+    state
+  end
+
+  defp base(gs), do: {LookType.base(), job_id(gs), 0}
+
+  defp job_id(gs), do: gs.stats.progression.job_id
+
+  # Each hand redraws the shared weapon look, which carries both hands.
+  defp hands(gs) do
+    %{weapon: {weapon, shield}} =
+      Appearance.look_views(gs.stats.equipment, StatusDisplay.player_option(gs))
+
+    look = {LookType.weapon(), weapon, shield}
+    [look, look]
   end
 
   defp forget(state, gs), do: StateCommit.commit(state, %{gs | dye: nil})
@@ -97,11 +134,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler do
 
   defp draw(state, gs, color) do
     new_gs = %{gs | view_clothes_color: color}
-    sprite = %SpriteChange{gid: gs.character_id, type: LookType.clothes_color(), val: color}
-
-    MessageRouter.send_to(state.connection_pid, sprite)
-    Broadcast.to_visible_players(new_gs, sprite, exclude_id: gs.character_id)
-
+    show(state, new_gs, [{LookType.clothes_color(), color, 0}])
     StateCommit.commit(state, new_gs)
+  end
+
+  defp show(state, gs, looks) do
+    Enum.each(looks, fn {type, val, val2} ->
+      sprite = %SpriteChange{gid: gs.character_id, type: type, val: val, val2: val2}
+      MessageRouter.send_to(state.connection_pid, sprite)
+      Broadcast.to_visible_players(gs, sprite, exclude_id: gs.character_id)
+    end)
   end
 end

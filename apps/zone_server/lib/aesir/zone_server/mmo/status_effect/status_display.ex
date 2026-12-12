@@ -40,6 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay do
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Concealment
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.SpecialEffect
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -104,6 +105,14 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay do
   def spawn_state(unit_type, unit_id) do
     aggregate(unit_type, unit_id)
   end
+
+  @doc """
+  Returns a player's whole option mask: its own option bits (mount, falcon,
+  cart) and those of the statuses it holds.
+  """
+  @spec player_option(PlayerState.t()) :: non_neg_integer()
+  def player_option(%PlayerState{option: option, character_id: character_id}),
+    do: bor(option || 0, spawn_state(:player, character_id).effect_state)
 
   @doc """
   Recomputes a unit's sprite-state aggregate and broadcasts it to its area as a

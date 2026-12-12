@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Unit.Player.AppearanceTest do
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Net.SpriteChange
   alias Aesir.ZoneServer.Mmo.ItemManagement
+  alias Aesir.ZoneServer.Mmo.Option
   alias Aesir.ZoneServer.Unit.LookType
   alias Aesir.ZoneServer.Unit.Player.Appearance
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -186,6 +187,31 @@ defmodule Aesir.ZoneServer.Unit.Player.AppearanceTest do
                {LookType.head_mid(), 0, 0},
                {LookType.robe(), 2, 0}
              ]
+    end
+  end
+
+  describe "a costume option" do
+    test "hides the weapon and shield in every look and the spawn, and only them" do
+      equipment =
+        Stats.equipment_from_inventory([
+          equipped(@sword, @right_hand),
+          equipped(@guard, @left_hand),
+          equipped(@wedding_veil, @head_top_pos)
+        ])
+
+      summer = Option.id(:summer)
+
+      assert %{weapon: {0, 0}, head_top: {44, 0}} = Appearance.look_views(equipment, summer)
+      assert %{weapon: 0, shield: 0, accessory3: 44} = Appearance.spawn_fields(equipment, summer)
+
+      assert [%SpriteChange{val: 0, val2: 0} | _rest] =
+               Appearance.equipment_looks(@gid, equipment, summer)
+
+      assert Appearance.diff(@gid, %Equipment{}, equipment, summer) == [
+               %SpriteChange{gid: @gid, type: LookType.head_top(), val: 44, val2: 0}
+             ]
+
+      assert Appearance.look_views(equipment, Option.id(:riding)).weapon == {2, 1}
     end
   end
 

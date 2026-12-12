@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.DyeHandlerTest do
   import Aesir.Factory, only: [build: 2]
 
   alias Aesir.Commons.Models.Character
+  alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Net.SpriteChange
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
@@ -26,6 +27,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.DyeHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   {:ok, knight_id} = AvailableJobs.job_name_to_id(:knight)
@@ -151,6 +153,53 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.DyeHandlerTest do
 
     assert owner_palettes() == [0, 3]
     assert {ended.game_state.view_clothes_color, ended.game_state.dye} == {3, nil}
+  end
+
+  test "a look-redrawing status's start shows the base, hides both hands and shows the view",
+       %{char_id: id, state: state} do
+    on_exit(fn -> StatusStorage.remove_status(:player, id, :sc_summer) end)
+    armed = arm(state)
+    job = armed.game_state.stats.progression.job_id
+
+    {:ok, events} =
+      Interpreter.apply_status_with_events(:player, id, :sc_summer, duration: 60_000)
+
+    DyeHandler.settle_events(armed, events)
+
+    assert owner_looks() == [{0, job, 0}, {2, 0, 0}, {2, 0, 0}, {7, 3, 0}]
+    assert_received {:visible, %SpriteChange{gid: ^id, type: 0, val: ^job}, exclude_id: ^id}
+  end
+
+  test "a look-redrawing status's end shows the base, both hands, the colour and the body",
+       %{char_id: id, state: state} do
+    armed = arm(state)
+    job = armed.game_state.stats.progression.job_id
+
+    DyeHandler.settle_events(armed, [{:sc_summer, :removed}])
+
+    assert owner_looks() == [{0, job, 0}, {2, 2, 0}, {2, 2, 0}, {7, 3, 0}, {13, job, 0}]
+    assert_received {:visible, %SpriteChange{gid: ^id, type: 13, val: ^job}, exclude_id: ^id}
+  end
+
+  test "a look-redrawing status's start that already ended draws nothing", %{state: state} do
+    DyeHandler.settle_events(arm(state), [{:sc_summer, :apply}])
+
+    assert owner_looks() == []
+  end
+
+  defp arm(state) do
+    sword = %InventoryItem{nameid: 1101, amount: 1, equip: 2, identify: 1}
+    state = put_in(state.game_state.stats.progression.job_id, @knight_id)
+    put_in(state.game_state.stats.equipment, Stats.equipment_from_inventory([sword]))
+  end
+
+  defp owner_looks(acc \\ []) do
+    receive do
+      {:send, _channel, {:sprite_change, %SpriteChange{type: type, val: val, val2: val2}}} ->
+        owner_looks([{type, val, val2} | acc])
+    after
+      0 -> Enum.reverse(acc)
+    end
   end
 
   defp session(char_id, color) do

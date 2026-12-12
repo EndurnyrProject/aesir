@@ -7,6 +7,8 @@ defmodule Aesir.ZoneServer.Unit.Player.SpawnView do
   equipped appearance (`Appearance`) and the guild identity into one `UnitSpawn`.
   """
 
+  import Bitwise, only: [bor: 2]
+
   alias Aesir.Net.UnitSpawn
   alias Aesir.ZoneServer.Constants.ObjectType
   alias Aesir.ZoneServer.Guild.Identity, as: GuildIdentity
@@ -28,7 +30,11 @@ defmodule Aesir.ZoneServer.Unit.Player.SpawnView do
     } =
       StatusDisplay.spawn_state(:player, game_state.character_id)
 
-    appearance = Appearance.spawn_fields(game_state.stats.equipment)
+    appearance =
+      Appearance.spawn_fields(
+        game_state.stats.equipment,
+        bor(game_state.option || 0, effect_state)
+      )
 
     {guild_id, guild_name, emblem_id} = guild_identity(game_state)
 

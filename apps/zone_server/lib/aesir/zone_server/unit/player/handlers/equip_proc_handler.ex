@@ -146,7 +146,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
 
   @spec reconcile_statuses(SessionState.t()) :: {:noreply, SessionState.t()}
   def reconcile_statuses(%{game_state: game_state} = state) do
-    character_id = game_state.character_id
     desired_statuses = game_state.stats.equip_statuses
     current_cleanups = game_state.stats.card_unequip_effects
     previous_granted_skills = Stats.granted_skills(game_state.stats)
@@ -162,11 +161,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
       |> Enum.sort()
       |> Enum.reduce(state, &remove_equip_status/2)
 
-    desired_statuses
-    |> Enum.sort_by(&elem(&1, 0))
-    |> Enum.each(fn {status, {duration, value}} ->
-      apply_equip_status(status, duration, value, character_id)
-    end)
+    state =
+      desired_statuses
+      |> Enum.sort_by(&elem(&1, 0))
+      |> Enum.reduce(state, fn {status, {duration, value}}, state ->
+        apply_equip_status(status, duration, value, state)
+      end)
 
     state = %{
       state
@@ -191,8 +191,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
   defp apply_card_cleanup({_key, %{effects: effects}}, state) do
     Enum.reduce(effects, state, fn
       {:status_start, status, duration, value}, state ->
-        apply_cleanup_status(status, duration, value, state.game_state.character_id)
-        state
+        apply_cleanup_status(status, duration, value, state)
 
       {:status_end, status}, state ->
         remove_equip_status(status, state)
@@ -203,24 +202,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
     end)
   end
 
-  defp apply_cleanup_status(status, duration, value, character_id) do
-    params =
-      [
-        caster_id: character_id,
-        val1: value,
-        duration: duration,
-        owner_refresh: :defer,
-        no_tick_def: true
-      ]
+  defp apply_cleanup_status(status, duration, value, state) do
+    case start_owned_status(status, duration, value, state) do
+      {:ok, state} ->
+        state
 
-    case apply_script_status(character_id, status, params) do
-      :ok ->
-        :ok
-
-      {:error, reason} ->
+      {:error, reason, state} ->
         Logger.warning(
-          "Card cleanup status #{status} rejected for player #{character_id}: #{inspect(reason)}"
+          "Card cleanup status #{status} rejected for player " <>
+            "#{state.game_state.character_id}: #{inspect(reason)}"
         )
+
+        state
     end
   end
 
@@ -232,59 +225,62 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
     DyeHandler.settle_events(state, events)
   end
 
-  defp apply_equip_status(status, duration, value, character_id) do
-    params =
-      [
-        caster_id: character_id,
-        val1: value,
-        duration: duration,
-        owner_refresh: :defer,
-        no_tick_def: true
-      ]
+  defp apply_equip_status(status, duration, value, state) do
+    case start_owned_status(status, duration, value, state) do
+      {:ok, state} ->
+        state
 
-    case apply_script_status(character_id, status, params) do
-      :ok ->
-        :ok
-
-      {:error, reason} ->
+      {:error, reason, state} ->
         Logger.warning(
-          "Equipment status #{status} rejected for player #{character_id}: #{inspect(reason)}"
+          "Equipment status #{status} rejected for player " <>
+            "#{state.game_state.character_id}: #{inspect(reason)}"
         )
+
+        state
+    end
+  end
+
+  # The owner settles the start's events in this turn, as it does a removal's.
+  defp start_owned_status(status, duration, value, %{game_state: game_state} = state) do
+    character_id = game_state.character_id
+
+    params = [
+      caster_id: character_id,
+      val1: value,
+      duration: duration,
+      owner_refresh: :defer,
+      no_tick_def: true
+    ]
+
+    with {:ok, status, params} <- SplitStatus.script_start(status, character_id, params),
+         {:ok, events} <-
+           Interpreter.apply_status_with_events(:player, character_id, status, params) do
+      {:ok, DyeHandler.settle_events(state, events)}
+    else
+      :none -> {:error, :no_variant, state}
+      {:error, reason, events} -> {:error, reason, DyeHandler.settle_events(state, events)}
     end
   end
 
   defp apply_effects(effects, state, registration, key) do
     Enum.reduce(effects, state, fn
       {:status_start, status, duration, value}, state ->
-        character_id = state.game_state.character_id
+        case start_owned_status(status, duration, value, state) do
+          {:ok, state} ->
+            state
 
-        params =
-          [
-            caster_id: character_id,
-            val1: value,
-            duration: duration,
-            owner_refresh: :defer,
-            no_tick_def: true
-          ]
-
-        case apply_script_status(character_id, status, params) do
-          :ok ->
-            :ok
-
-          {:error, reason} ->
+          {:error, reason, state} ->
             Logger.warning(
               "Equipment autobonus status #{status} rejected for source " <>
                 "#{inspect(registration.source_identity)}, secondary proc key #{inspect(key)}: " <>
                 inspect(reason)
             )
+
+            state
         end
 
-        state
-
       {:status_end, status}, state ->
-        remove_script_status(state.game_state.character_id, status, owner_refresh: :defer)
-
-        state
+        remove_equip_status(status, state)
 
       {:heal, hp, sp}, state ->
         {:noreply, state} = HealthHandler.apply_forced_heal(hp, sp, state)
