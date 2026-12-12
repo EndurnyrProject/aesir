@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoCallspiritsTest do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
   alias Aesir.ZoneServer.Mmo.Skills.Monk.MoCallspirits
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
 
   test "successful cast adds one independently timed sphere up to learned level" do
@@ -116,7 +117,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoCallspiritsTest do
   end
 
   defp caster(sp, spirit_spheres, learned_level) do
-    %{
+    %PlayerState{
+      map_name: "prontera",
+      x: 150,
+      y: 150,
       character_id: 4000,
       spirit_spheres: spirit_spheres,
       stats: %{

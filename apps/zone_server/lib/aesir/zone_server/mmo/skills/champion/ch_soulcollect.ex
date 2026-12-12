@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChSoulcollect do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 401,
     name: :ch_soulcollect,
     display_name: "Zen",
@@ -23,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChSoulcollect do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Formulas
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
@@ -34,7 +36,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChSoulcollect do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()}
-  def cast(caster, :self, _level, _definition) do
+  def cast(caster, :self, level, definition) do
     expires_at = System.monotonic_time(:millisecond) + Formulas.spirit_sphere_duration()
 
     spheres =
@@ -42,6 +44,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChSoulcollect do
         acc |> SpiritSpheres.summon(expires_at, @limit) |> elem(0)
       end)
 
+    Effect.show(caster, :self, level, definition)
     {:ok, %{caster | spirit_spheres: spheres}}
   end
 end

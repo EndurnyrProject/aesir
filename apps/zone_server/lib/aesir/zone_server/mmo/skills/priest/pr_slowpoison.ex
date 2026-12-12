@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoison do
   Renewal and pre-renewal agree: 9-cell range and 6 to 12 SP.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 71,
     name: :pr_slowpoison,
     status: :sc_slowpoison,
@@ -21,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoison do
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -82,11 +84,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoison do
   defp apply_slow_poison(unit_type, target_id, caster_id, level, definition, caster) do
     duration = Definition.table_at_level(definition.duration, level)
 
-    StatusInterpreter.apply_status(unit_type, target_id, :sc_slowpoison,
-      caster_id: caster_id,
-      duration: duration
-    )
+    outcome =
+      StatusInterpreter.apply_status(unit_type, target_id, :sc_slowpoison,
+        caster_id: caster_id,
+        duration: duration
+      )
 
+    Effect.show(caster, {:unit, {unit_type, target_id}}, level, definition, outcome)
     {:ok, caster}
   end
 end

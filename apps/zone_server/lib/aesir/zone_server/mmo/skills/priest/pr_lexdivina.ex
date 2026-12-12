@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexdivina do
   SP, and a 3 s delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 76,
     name: :pr_lexdivina,
     requires: [],
@@ -26,6 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexdivina do
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit
@@ -59,6 +61,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexdivina do
         Skill.defer(__MODULE__, payload, @delay_ms)
       end
 
+      Effect.show(caster, {:unit, target_id}, level, definition)
       {:ok, caster}
     end
   end

@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoCallspirits do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 261,
     name: :mo_callspirits,
     cast_cancel: false,
@@ -26,6 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoCallspirits do
     damage_kind: :none
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Formulas
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
 
@@ -39,14 +41,21 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoCallspirits do
   end
 
   @impl Active
-  def cast(caster, :self, level, _definition) do
+  def cast(caster, :self, level, definition) do
     expires_at = System.monotonic_time(:millisecond) + Formulas.spirit_sphere_duration()
 
     {%SpiritSpheres{} = updated_spheres, %SpiritSpheres.Entry{}} =
       SpiritSpheres.summon(spheres(caster), expires_at, level)
 
+    show_player_effect(caster, level, definition)
     {:ok, Map.put(caster, :spirit_spheres, updated_spheres)}
   end
+
+  # Only a player shows the summon.
+  defp show_player_effect(%{character_id: _} = caster, level, definition),
+    do: Effect.show(caster, :self, level, definition)
+
+  defp show_player_effect(_caster, _level, _definition), do: :ok
 
   defp spheres(caster), do: Map.get(caster, :spirit_spheres, SpiritSpheres.new())
 end

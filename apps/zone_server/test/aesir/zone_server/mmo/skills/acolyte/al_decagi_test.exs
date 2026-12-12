@@ -12,7 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlDecagiTest do
   setup :verify_on_exit!
 
   @target_id 2000
-  @caster %{character_id: 1000}
+  @caster %PlayerState{character_id: 1000, map_name: "prontera", x: 150, y: 150}
 
   defp definition do
     {:ok, definition} = Catalog.by_name(:al_decagi)

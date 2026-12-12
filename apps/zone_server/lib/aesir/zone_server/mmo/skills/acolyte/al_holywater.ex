@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolywater do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 31,
     name: :al_holywater,
     display_name: "Aqua Benedicta",
@@ -34,6 +35,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolywater do
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.Skills.Shared.WaterState
@@ -70,13 +72,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolywater do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:failed, PlayerState.t(), :brew_failed} | {:error, atom()}
-  def cast(caster, _target, _level, _definition) do
+  def cast(caster, target, level, definition) do
     with {:ok, item_def} <- ItemManagement.get_item_by_id(@holy_water_id) do
       bottle = ItemContainer.stackable_index(caster.inventory, @empty_bottle_id)
 
-      if is_nil(bottle),
-        do: {:failed, caster, :brew_failed},
-        else: {:ok, caster |> take_bottle(bottle) |> add_holy_water(item_def) |> drain_suiton()}
+      if is_nil(bottle) do
+        {:failed, caster, :brew_failed}
+      else
+        caster = caster |> take_bottle(bottle) |> add_holy_water(item_def) |> drain_suiton()
+        Effect.show(caster, target, level, definition)
+        {:ok, caster}
+      end
     end
   end
 

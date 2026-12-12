@@ -15,7 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlCrucisTest do
   setup :set_mimic_from_context
   setup :verify_on_exit!
 
-  @caster %{character_id: 1000}
+  @caster %PlayerState{character_id: 1000, map_name: "prontera", x: 150, y: 150}
   @caster_pos {:ok, {100, 100, "prontera"}}
   @caster_base_level 50
   @map "prontera"

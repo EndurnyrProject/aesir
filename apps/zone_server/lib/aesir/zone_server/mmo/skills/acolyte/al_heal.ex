@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHeal do
   The Emperium and battlefield-class monsters always receive zero.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 28,
     name: :al_heal,
     requires: [],
@@ -43,6 +44,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHeal do
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
   alias Aesir.ZoneServer.Mmo.Combat.SkillHeal
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
@@ -99,9 +101,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHeal do
           {:ok, Active.caster()}
           | {:failed, PlayerState.t(), :invalid_target}
           | {:error, atom()}
-  def cast(caster, target, level, _definition) do
+  def cast(caster, cast_target, level, definition) do
     combatant = caster.__struct__.to_combatant(caster)
-    target = Active.resolve_target_id(caster, target)
+    target = Active.resolve_target_id(caster, cast_target)
 
     case undead_target(caster, target) do
       :enemy ->
@@ -111,7 +113,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHeal do
         {:failed, caster, :invalid_target}
 
       :living ->
-        heal_living_target(caster, target, amount(caster, target, level, true), combatant.unit_id)
+        heal_value = amount(caster, target, level, true)
+        ref = target_ref(target)
+        heal_value = if heal_refused?(ref), do: 0, else: heal_value
+        Effect.show(caster, cast_target, heal_value, definition)
+        deliver_heal(caster, ref, heal_value, combatant.unit_id)
     end
   end
 
@@ -143,11 +149,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHeal do
       {:ok, _ref} -> {:ok, caster}
       {:error, _} = error -> error
     end
-  end
-
-  defp heal_living_target(caster, target, heal_value, source_id) do
-    ref = target_ref(target)
-    deliver_heal(caster, ref, if(heal_refused?(ref), do: 0, else: heal_value), source_id)
   end
 
   defp deliver_heal(

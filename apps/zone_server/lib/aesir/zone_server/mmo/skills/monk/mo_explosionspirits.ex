@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExplosionspirits do
   SP regeneration rate while it lasts; pre-renewal stops natural SP regeneration.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 270,
     name: :mo_explosionspirits,
     status: :sc_explosionspirits,
@@ -19,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExplosionspirits do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -34,7 +36,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExplosionspirits do
       duration: Definition.table_at_level(definition.duration, level)
     ]
 
-    StatusInterpreter.apply_status(:player, caster_id, :sc_explosionspirits, params)
+    outcome = StatusInterpreter.apply_status(:player, caster_id, :sc_explosionspirits, params)
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

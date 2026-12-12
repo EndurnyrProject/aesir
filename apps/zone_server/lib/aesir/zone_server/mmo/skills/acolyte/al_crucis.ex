@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlCrucis do
   permanence are identical in both modes.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 32,
     name: :al_crucis,
     display_name: "Signum Crucis",
@@ -42,6 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlCrucis do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.CastEnd
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -56,6 +58,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlCrucis do
   def cast(%{character_id: _} = caster, :self, level, definition) do
     %{base_level: caster_base_level} = PlayerState.get_stats(caster)
     splash_enemies(caster, caster_base_level, level, definition)
+    Effect.show(caster, :self, level, definition)
     {:ok, caster}
   end
 

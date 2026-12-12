@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChPalmstrike do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 370,
     name: :ch_palmstrike,
     knockback_on_any_hit: true,

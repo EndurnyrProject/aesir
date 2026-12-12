@@ -40,7 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersioKyrieTest do
   end
 
   test "Aspersio strikes an undead enemy with a 40 base holy magic attack ignoring MDEF" do
-    caster = %{character_id: 1_000}
+    caster = %PlayerState{character_id: 1_000, map_name: "prontera", x: 150, y: 150}
 
     stub(Combat, :resolve_combatant, fn 2_000 ->
       {:ok, build(:mob_combatant, unit_id: 2_000, race: :undead, element: {:undead, 1})}
@@ -91,7 +91,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersioKyrieTest do
 
   test "Kyrie derives its barrier HP and hit count from the target's max HP" do
     assert {:ok, definition} = Catalog.by_id(73)
-    caster = %{character_id: 1_000, stats: %{derived_stats: %{max_hp: 1_234}}}
+
+    caster = %PlayerState{
+      character_id: 1_000,
+      map_name: "prontera",
+      x: 150,
+      y: 150,
+      stats: %{derived_stats: %{max_hp: 1_234}}
+    }
 
     expect(StatusInterpreter, :apply_status, fn :player, 1_000, :sc_kyrie, params ->
       assert params[:val1] == 4
@@ -107,7 +114,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersioKyrieTest do
 
   test "Kyrie derives its barrier from an allied player's max HP" do
     assert {:ok, definition} = Catalog.by_id(73)
-    caster = %{character_id: 1_000, stats: %{derived_stats: %{max_hp: 1_000}}}
+
+    caster = %PlayerState{
+      character_id: 1_000,
+      map_name: "prontera",
+      x: 150,
+      y: 150,
+      stats: %{derived_stats: %{max_hp: 1_000}}
+    }
+
     target = %PlayerState{stats: %{derived_stats: %{max_hp: 2_001}}}
 
     stub(UnitRegistry, :get_unit, fn :player, 2_000 -> {:ok, {PlayerState, target, self()}} end)
@@ -122,7 +137,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersioKyrieTest do
   end
 
   test "Kyrie recast replaces a depleted barrier with full target-derived state" do
-    caster = %{character_id: 1_000, stats: %{derived_stats: %{max_hp: 1_000}}}
+    caster = %PlayerState{
+      character_id: 1_000,
+      map_name: "prontera",
+      x: 150,
+      y: 150,
+      stats: %{derived_stats: %{max_hp: 1_000}}
+    }
 
     target = %PlayerState{
       action_state: :idle,
@@ -156,7 +177,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersioKyrieTest do
     assert refreshed.expires_at - refreshed.started_at == 120_000
   end
 
-  test "Kyrie rejects a living non-player target before a cast can charge SP" do
+  test "Kyrie on a living monster spends its SP and starts no barrier" do
     caster = game_state(%{73 => 1}, %{})
     target = living_mob()
 
@@ -166,8 +187,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersioKyrieTest do
       {:ok, :mob, {10, 10, "prontera"}}
     end)
 
-    assert {:error, :invalid_target} = SkillInterpreter.cast(caster, 73, 1, {:unit, 2_000})
-    assert caster.stats.current_state.sp == 100
+    reject(&StatusInterpreter.apply_status/4)
+
+    assert {:ok, updated} = SkillInterpreter.cast(caster, 73, 1, {:unit, 2_000})
+    assert updated.stats.current_state.sp == 80
   end
 
   test "a non-undead monster target is refused inside the implementation" do

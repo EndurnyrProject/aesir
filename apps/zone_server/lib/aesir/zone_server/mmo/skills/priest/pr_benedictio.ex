@@ -13,6 +13,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrBenedictio do
   from the Heal formula itself: 9-cell range, 20 SP, no cast.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
+    effect_source: :caster,
     id: 69,
     name: :pr_benedictio,
     display_name: "B.S. Sacramenti",
@@ -37,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrBenedictio do
   alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Player.Invincibility
@@ -146,7 +149,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrBenedictio do
            true <- Unit.living?(state),
            false <- Invincibility.active?(state),
            false <- undead_or_demon?(module, state) do
-        StatusInterpreter.apply_status(:player, target_id, :sc_benedictio, params)
+        outcome = StatusInterpreter.apply_status(:player, target_id, :sc_benedictio, params)
+        Effect.show(caster, {:unit, target}, level, definition, outcome)
       else
         _other -> :ok
       end

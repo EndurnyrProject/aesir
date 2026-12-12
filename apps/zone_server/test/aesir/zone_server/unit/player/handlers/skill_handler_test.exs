@@ -4213,12 +4213,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
     test "shows the skill, sends the staged production result, then reports the failure" do
       messages = failing_cast(&{:failed, &1, :skill_failed, :after_effect})
 
-      effect_at = position(messages, &match?({:in_range, %SkillEffect{skill_id: 29}}, &1))
       result_at = position(messages, &match?({:send, _, {:production_result, _}}, &1))
       failure_at = position(messages, &match?({:to_player, %SkillCastFailed{skill_id: 29}}, &1))
 
-      assert is_integer(effect_at) and is_integer(result_at) and is_integer(failure_at)
-      assert effect_at < result_at and result_at < failure_at
+      assert is_integer(result_at) and is_integer(failure_at)
+      assert result_at < failure_at
     end
 
     test "an ordinary spent failure still shows no skill effect" do

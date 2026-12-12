@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpAssumptio do
   `mob_cast/5`.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 361,
     name: :hp_assumptio,
     requires: [],
@@ -41,6 +42,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpAssumptio do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -122,7 +124,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpAssumptio do
       ] ++
         refresh
 
-    StatusInterpreter.apply_status(unit_type, unit_id, :sc_assumptio, params)
+    outcome = StatusInterpreter.apply_status(unit_type, unit_id, :sc_assumptio, params)
+    Effect.show(caster, {:unit, unit_type, unit_id}, level, definition, outcome)
     {:ok, caster}
   end
 end

@@ -31,6 +31,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpBasilica do
   Player-only in both modes; no monster row casts it.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
+    effect_source: [renewal: :caster, pre_renewal: :none],
     id: 362,
     name: :hp_basilica,
     ranged_single_unit: [renewal: false, pre_renewal: true],
@@ -74,6 +76,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpBasilica do
   alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit
@@ -258,14 +261,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpBasilica do
   end
 
   defp bless_self(%PlayerState{character_id: id} = caster, level, definition) do
-    case StatusInterpreter.apply_status(:player, id, :sc_basilica_buff,
-           val1: level,
-           caster_id: id,
-           duration: Definition.table_at_level(definition.duration, level)
-         ) do
-      :ok -> {:ok, caster}
-      {:error, _reason} = error -> error
-    end
+    outcome =
+      StatusInterpreter.apply_status(:player, id, :sc_basilica_buff,
+        val1: level,
+        caster_id: id,
+        duration: Definition.table_at_level(definition.duration, level)
+      )
+
+    Effect.show(caster, :self, level, definition, outcome)
+    {:ok, caster}
   end
 
   defp raise_sanctuary(%PlayerState{x: x, y: y} = caster, level, definition) do

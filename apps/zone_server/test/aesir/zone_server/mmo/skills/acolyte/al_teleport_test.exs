@@ -9,11 +9,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlTeleportTest do
   alias Aesir.ZoneServer.Mmo.SkillTree
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
 
-  @caster %{
+  @caster %PlayerState{
     character_id: 1001,
     map_name: "morocc",
     x: 155,

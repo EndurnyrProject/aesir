@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
   with a 2 s delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 72,
     name: :pr_strecovery,
     requires: [:player_state],
@@ -22,13 +23,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
     duration: [renewal: [18_000], pre_renewal: [30_000]]
 
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
@@ -70,23 +74,41 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
-  def cast(%{character_id: caster_id} = caster, :self, _level, _definition) do
+  def cast(caster, target, level, definition) do
+    if immune?(Active.target_unit_ref(caster, target)) do
+      Effect.show(caster, target, level, definition, {:error, :immune})
+      {:ok, caster}
+    else
+      with {:ok, _caster} = recovered <- recover(caster, target, level, definition) do
+        Effect.show(caster, target, level, definition)
+        recovered
+      end
+    end
+  end
+
+  defp immune?({unit_type, unit_id} = ref) do
+    StatusStorage.has_status?(unit_type, unit_id, :sc_hermode) or
+      (not StatusStorage.has_status?(unit_type, unit_id, :sc_deadly_defeasance) and
+         MagicDefense.immune?(ref))
+  end
+
+  defp recover(%{character_id: caster_id} = caster, :self, _level, _definition) do
     cure_body_statuses(:player, caster_id)
     {:ok, caster}
   end
 
-  def cast(
-        %{character_id: caster_id} = caster,
-        {:unit, {unit_type, target_id} = target_ref},
-        _level,
-        definition
-      ) do
+  defp recover(
+         %{character_id: caster_id} = caster,
+         {:unit, {unit_type, target_id} = target_ref},
+         _level,
+         definition
+       ) do
     with {:ok, %{unit_type: ^unit_type} = target} <- Combat.resolve_combatant(target_ref) do
       cure_or_defer(caster, caster_id, unit_type, target_id, target, definition)
     end
   end
 
-  def cast(%{character_id: caster_id} = caster, {:unit, target_id}, _level, definition) do
+  defp recover(%{character_id: caster_id} = caster, {:unit, target_id}, _level, definition) do
     with {:ok, %{unit_type: unit_type} = target} <- Combat.resolve_combatant(target_id) do
       cure_or_defer(caster, caster_id, unit_type, target_id, target, definition)
     end

@@ -14,6 +14,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
   next level's base experience for each corpse short of five.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
+    effect_source: :none,
     id: 1014,
     name: :pr_redemptio,
     display_name: "Redemptio",
@@ -38,6 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Cost
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Party.State, as: PartyState
@@ -46,6 +49,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
+
+  @resurrection 54
 
   @behaviour Active
 
@@ -78,12 +83,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
     if Rules.ground?(caster.map_name) do
       {:failed, caster, :invalid_target}
     else
-      Enum.each(corpses, fn {target_pid, _target_state} ->
-        PlayerSession.resurrect(target_pid, caster_id, 50)
-      end)
+      Enum.each(corpses, &revive(&1, caster_id))
 
       {:ok, caster}
     end
+  end
+
+  # Each revived corpse shows Resurrection's effect at its fixed level 3.
+  defp revive({target_pid, target_state}, caster_id) do
+    if PlayerSession.resurrect(target_pid, caster_id, 50) == :ok,
+      do: Effect.show_as(caster_id, {:player, target_state.character_id}, @resurrection, 3)
   end
 
   defp eligible_corpses(party, caster, splash_radius) do

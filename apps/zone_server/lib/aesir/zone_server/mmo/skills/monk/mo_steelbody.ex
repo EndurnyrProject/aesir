@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoSteelbody do
   Both slow the walk to 200 ms per cell, cut attack speed by 25%, and block skills.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 268,
     name: :mo_steelbody,
     cast_cancel: false,
@@ -23,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoSteelbody do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -38,7 +40,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoSteelbody do
       duration: Definition.table_at_level(definition.duration, level)
     ]
 
-    StatusInterpreter.apply_status(:player, caster_id, :sc_steelbody, params)
+    outcome = StatusInterpreter.apply_status(:player, caster_id, :sc_steelbody, params)
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

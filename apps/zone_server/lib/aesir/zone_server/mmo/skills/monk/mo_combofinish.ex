@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoCombofinish do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 273,
     no_target_self: true,
     name: :mo_combofinish,

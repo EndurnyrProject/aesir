@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessingTest do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessing
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_from_context
@@ -13,7 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessingTest do
 
   test "cast/4 applies sc_blessing with val1=level, val2=level at level 1" do
     {:ok, definition} = Catalog.by_id(34)
-    caster = %{character_id: 1000}
+    caster = %PlayerState{character_id: 1000, map_name: "prontera", x: 150, y: 150}
 
     expect(StatusInterpreter, :apply_status, fn :player, 1000, :sc_blessing, params ->
       assert params[:val1] == 1
@@ -28,7 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessingTest do
 
   test "cast/4 applies sc_blessing with val1=level, val2=level at level 10" do
     {:ok, definition} = Catalog.by_id(34)
-    caster = %{character_id: 2000}
+    caster = %PlayerState{character_id: 2000, map_name: "prontera", x: 150, y: 150}
 
     expect(StatusInterpreter, :apply_status, fn :player, 2000, :sc_blessing, params ->
       assert params[:val1] == 10
@@ -43,7 +44,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessingTest do
 
   test "cast/4 keeps the cast when the status is refused" do
     {:ok, definition} = Catalog.by_id(34)
-    caster = %{character_id: 3000}
+    caster = %PlayerState{character_id: 3000, map_name: "prontera", x: 150, y: 150}
 
     expect(StatusInterpreter, :apply_status, fn :player, 3000, :sc_blessing, _params ->
       {:error, :already_applied}
@@ -54,7 +55,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessingTest do
 
   test "cast/4 blesses an undead-race mob whose defence element is not undead" do
     {:ok, definition} = Catalog.by_id(34)
-    caster = %{character_id: 4000}
+    caster = %PlayerState{character_id: 4000, map_name: "prontera", x: 150, y: 150}
     target_id = 5000
 
     stub(UnitRegistry, :unit_exists?, fn :mob, ^target_id -> true end)
@@ -74,7 +75,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessingTest do
 
   test "cast/4 halves a demon-race mob's STR, INT, DEX through val2 zero" do
     {:ok, definition} = Catalog.by_id(34)
-    caster = %{character_id: 4000}
+    caster = %PlayerState{character_id: 4000, map_name: "prontera", x: 150, y: 150}
     target_id = 5000
 
     stub(UnitRegistry, :unit_exists?, fn :mob, ^target_id -> true end)
@@ -95,7 +96,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessingTest do
 
   test "cast/4 halves a mob with undead defense element through val2 zero" do
     {:ok, definition} = Catalog.by_id(34)
-    caster = %{character_id: 4000}
+    caster = %PlayerState{character_id: 4000, map_name: "prontera", x: 150, y: 150}
     target_id = 5000
 
     stub(UnitRegistry, :unit_exists?, fn :mob, ^target_id -> true end)
@@ -116,7 +117,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessingTest do
 
   test "cast/4 resolves a colliding target id as the selected mob" do
     {:ok, definition} = Catalog.by_id(34)
-    caster = %{character_id: 4_000}
+    caster = %PlayerState{character_id: 4_000, map_name: "prontera", x: 150, y: 150}
     target_id = 5_000
 
     stub(UnitRegistry, :unit_exists?, fn :mob, ^target_id -> true end)

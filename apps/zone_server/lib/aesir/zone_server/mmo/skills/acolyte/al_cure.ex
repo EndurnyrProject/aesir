@@ -1,6 +1,9 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlCure do
   @moduledoc """
   Cure (AL_CURE). Removes Silence, Blind, Confusion, and Bite Scar from an ally.
+  A target immune to magic (Hermode, or a player's equipment magic immunity
+  that Deadly Defeasance does not lift) keeps them, and the effect shows a
+  failure.
 
   Renewal: single level, fifteen SP, range nine, instant cast with a one-second
   after-cast delay.
@@ -9,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlCure do
   ailments, cost, range and timing in both modes.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 35,
     name: :al_cure,
     requires: [],
@@ -21,11 +25,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlCure do
     sp_cost: [15],
     after_cast_delay: [1_000]
 
+  alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusStorage
 
   @behaviour Active
 
@@ -60,14 +67,26 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlCure do
   @impl Active
   @spec cast(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, Active.caster()} | {:error, atom()}
-  def cast(caster, target, _level, _definition) do
-    {unit_type, target_id} = target_ref(caster, target)
+  def cast(caster, target, level, definition) do
+    {unit_type, target_id} = ref = target_ref(caster, target)
 
-    Enum.each(@statuses_to_remove, fn status ->
-      StatusInterpreter.remove_status(unit_type, target_id, status)
-    end)
+    if immune?(ref) do
+      Effect.show(caster, target, level, definition, {:error, :immune})
+    else
+      Enum.each(@statuses_to_remove, fn status ->
+        StatusInterpreter.remove_status(unit_type, target_id, status)
+      end)
+
+      Effect.show(caster, target, level, definition)
+    end
 
     {:ok, caster}
+  end
+
+  defp immune?({unit_type, unit_id} = ref) do
+    StatusStorage.has_status?(unit_type, unit_id, :sc_hermode) or
+      (not StatusStorage.has_status?(unit_type, unit_id, :sc_deadly_defeasance) and
+         MagicDefense.immune?(ref))
   end
 
   defp target_ref(caster, target), do: Active.target_unit_ref(caster, target)

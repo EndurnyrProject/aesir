@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessing do
   HIT bonus at all.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 34,
     name: :al_blessing,
     requires: [],
@@ -46,6 +47,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessing do
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -91,6 +93,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessing do
 
       # NOTE: Aesir has no SC_CHANGEUNDEAD player misc-attack path. When it exists, add
       # Blessing's transformed-player removal/attack branch and remove this note.
+      Effect.show(caster, target, level, definition)
       StatusInterpreter.apply_status(unit_type, unit_id, :sc_blessing, params)
       {:ok, caster}
     end

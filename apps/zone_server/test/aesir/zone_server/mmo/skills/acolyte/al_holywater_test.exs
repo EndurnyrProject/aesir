@@ -22,7 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolywaterTest do
   setup :set_mimic_from_context
   setup :verify_on_exit!
 
-  @caster %{
+  @caster %PlayerState{
     character_id: 1000,
     map_name: "morocc",
     x: 100,

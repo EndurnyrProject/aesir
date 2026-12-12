@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlRuwach do
   mode-specific branch.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 24,
     name: :al_ruwach,
     display_name: "Ruwach",
@@ -27,6 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlRuwach do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -35,12 +37,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlRuwach do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
-  def cast(%{character_id: caster_id} = caster, :self, _level, _definition) do
-    StatusInterpreter.apply_status(:player, caster_id, :sc_ruwach,
-      val1: 1,
-      caster_id: caster_id
-    )
+  def cast(%{character_id: caster_id} = caster, :self, level, definition) do
+    outcome =
+      StatusInterpreter.apply_status(:player, caster_id, :sc_ruwach,
+        val1: 1,
+        caster_id: caster_id
+      )
 
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

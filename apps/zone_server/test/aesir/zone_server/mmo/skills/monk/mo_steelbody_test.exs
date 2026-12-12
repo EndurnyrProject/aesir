@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoSteelbodyTest do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Monk.MoSteelbody
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
@@ -25,7 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoSteelbodyTest do
   end
 
   test "applies Mental Strength with its level-specific duration" do
-    caster = %{character_id: 1000}
+    caster = %PlayerState{character_id: 1000, map_name: "prontera", x: 150, y: 150}
 
     expect(StatusInterpreter, :apply_status, fn :player, 1000, :sc_steelbody, params ->
       assert params == [val1: 4, caster_id: 1000, duration: 120_000]
@@ -36,7 +37,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoSteelbodyTest do
   end
 
   test "keeps the cast when Mental Strength is refused" do
-    caster = %{character_id: 1000}
+    caster = %PlayerState{character_id: 1000, map_name: "prontera", x: 150, y: 150}
 
     expect(StatusInterpreter, :apply_status, fn :player, 1000, :sc_steelbody, _params ->
       {:error, :conflict}

@@ -1,13 +1,16 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrKyrie do
   @moduledoc """
-  Kyrie Eleison (PR_KYRIE). Shields a player with a barrier absorbing 10 plus 2 per
-  level percent of max HP over level/2 plus 5 hits for 2 minutes. Monsters cannot
-  carry the barrier.
+  Kyrie Eleison (PR_KYRIE). Shields a player or homunculus with a barrier absorbing 10
+  plus 2 per level percent of its max HP over level/2 plus 5 hits for 2 minutes. A
+  monster target cannot carry the barrier: the cast completes, starts nothing and
+  shows result 0 from the monster.
 
   Renewal casts in 1.6 s plus 0.4 s fixed; pre-renewal in 2 s. Both modes cost 20 to
   35 SP with a 2 s delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
+    effect_source: :target,
     id: 73,
     name: :pr_kyrie,
     requires: [],
@@ -24,9 +27,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrKyrie do
     sp_cost: [20, 20, 20, 25, 25, 25, 30, 30, 30, 35],
     duration: List.duplicate(120_000, 10)
 
+  alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
+  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @behaviour Active
@@ -40,29 +47,58 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrKyrie do
   def cast(caster, target, level, definition) do
     caster_id = Active.caster_unit_id(caster)
 
-    with {:ok, target_id, target_state} <- resolve_player_target(caster, target) do
-      StatusInterpreter.apply_status(:player, target_id, :sc_kyrie,
-        val1: level,
-        val2: barrier_hp(target_state, level),
-        val3: div(level, 2) + 5,
-        caster_id: caster_id,
-        duration: Definition.table_at_level(definition.duration, level)
-      )
-
+    with {:ok, holder_ref, holder} <- resolve_target(caster, target) do
+      outcome = start(holder, holder_ref, caster_id, level, definition)
+      Effect.show(caster, target, level, definition, outcome)
       {:ok, caster}
     end
   end
 
-  defp resolve_player_target(%{character_id: caster_id} = caster, :self),
-    do: {:ok, caster_id, caster}
+  defp resolve_target(%MobState{instance_id: id} = caster, :self), do: {:ok, {:mob, id}, caster}
+  defp resolve_target(%{character_id: id} = caster, :self), do: {:ok, {:player, id}, caster}
+  defp resolve_target(_caster, {:unit, {:player, id}}), do: resolve_player(id)
 
-  defp resolve_player_target(_caster, {:unit, target_id}) do
-    case UnitRegistry.get_unit(:player, target_id) do
-      {:ok, {_module, target_state, _pid}} -> {:ok, target_id, target_state}
+  defp resolve_target(_caster, {:unit, id}) when is_integer(id) do
+    with {:error, :invalid_target} <- resolve_player(id), do: resolve_unit(id)
+  end
+
+  defp resolve_target(_caster, {:unit, ref}), do: resolve_unit(ref)
+
+  defp resolve_player(id) do
+    case UnitRegistry.get_unit(:player, id) do
+      {:ok, {_module, holder, _pid}} -> {:ok, {:player, id}, holder}
       {:error, :not_found} -> {:error, :invalid_target}
     end
   end
 
-  defp barrier_hp(%{stats: %{derived_stats: %{max_hp: max_hp}}}, level),
-    do: div(max_hp * (2 * level + 10), 100)
+  defp resolve_unit(target) do
+    case TargetResolver.resolve(target) do
+      {:ok, _pid, %MobState{instance_id: id} = holder, :mob} ->
+        {:ok, {:mob, id}, holder}
+
+      {:ok, _pid, %HomunculusState{} = holder, :homunculus} ->
+        {:ok, target, holder}
+
+      _other ->
+        {:error, :invalid_target}
+    end
+  end
+
+  defp start(%MobState{}, _holder_ref, _caster_id, _level, _definition),
+    do: {:error, :monster_target}
+
+  defp start(holder, {unit_type, unit_id}, caster_id, level, definition) do
+    StatusInterpreter.apply_status(unit_type, unit_id, :sc_kyrie,
+      val1: level,
+      val2: barrier_hp(holder, level),
+      val3: div(level, 2) + 5,
+      caster_id: caster_id,
+      duration: Definition.table_at_level(definition.duration, level)
+    )
+  end
+
+  defp barrier_hp(holder, level), do: div(max_hp(holder) * (2 * level + 10), 100)
+
+  defp max_hp(%HomunculusState{max_hp: max_hp}), do: max_hp
+  defp max_hp(%{stats: %{derived_stats: %{max_hp: max_hp}}}), do: max_hp
 end

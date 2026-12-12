@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexaeterna do
   Destroyer is out of scope until that transcendent skill exists.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 78,
     name: :pr_lexaeterna,
     requires: [],
@@ -26,6 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexaeterna do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -37,11 +39,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexaeterna do
     caster_id = Caster.for(caster).id(caster)
 
     with {:ok, %{unit_type: unit_type}} <- Combat.resolve_combatant(target_id) do
-      StatusInterpreter.apply_status(unit_type, target_id, :sc_aeterna,
-        caster_id: caster_id,
-        duration: Definition.table_at_level(definition.duration, level)
-      )
+      outcome =
+        StatusInterpreter.apply_status(unit_type, target_id, :sc_aeterna,
+          caster_id: caster_id,
+          duration: Definition.table_at_level(definition.duration, level)
+        )
 
+      Effect.show(caster, {:unit, target_id}, level, definition, outcome)
       {:ok, caster}
     end
   end

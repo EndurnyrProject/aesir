@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoChaincombo do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 272,
     no_target_self: true,
     name: :mo_chaincombo,

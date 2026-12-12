@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersio do
   2 s delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 68,
     name: :pr_aspersio,
     status: :sc_aspersio,
@@ -30,6 +31,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersio do
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -53,17 +55,33 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersio do
       else: apply_endow(caster, :player, caster_id, caster_id, level, definition)
   end
 
-  def cast(%{character_id: caster_id} = caster, {:unit, target_id}, level, definition) do
-    case target_kind(caster, target_id) do
-      :player -> apply_endow(caster, :player, caster_id, target_id, level, definition)
-      :homunculus -> apply_endow(caster, :homunculus, caster_id, target_id, level, definition)
-      :undead_enemy -> damage_undead(caster, target_id, level, definition)
-      :undead_non_enemy -> {:failed, caster, :invalid_target, :spare_items}
+  def cast(%{character_id: caster_id} = caster, {:unit, target}, level, definition) do
+    case target_kind(caster, target) do
+      {:endow, unit_type, target_id} ->
+        apply_endow(caster, unit_type, caster_id, target_id, level, definition)
+
+      :undead_enemy ->
+        damage_undead(caster, target, level, definition)
+
+      :undead_non_enemy ->
+        {:failed, caster, :invalid_target, :spare_items}
+
       # A non-undead monster is refused inside the implementation, which only
       # reports the animation: the cast succeeds and its item is consumed.
-      :invalid -> {:ok, caster}
-      {:error, _reason} = error -> error
+      :monster ->
+        refuse_monster(caster, target, level, definition)
+
+      :invalid ->
+        {:ok, caster}
+
+      {:error, _reason} = error ->
+        error
     end
+  end
+
+  defp refuse_monster(caster, target_id, level, definition) do
+    Effect.show(caster, {:unit, target_id}, level, definition, {:error, :monster_target})
+    {:ok, caster}
   end
 
   defp damage_undead(caster, target_id, level, definition) do
@@ -81,12 +99,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersio do
   end
 
   defp apply_endow(caster, unit_type, caster_id, target_id, level, definition) do
-    StatusInterpreter.apply_status(unit_type, target_id, :sc_aspersio,
-      val1: level,
-      caster_id: caster_id,
-      duration: Definition.table_at_level(definition.duration, level)
-    )
+    outcome =
+      StatusInterpreter.apply_status(unit_type, target_id, :sc_aspersio,
+        val1: level,
+        caster_id: caster_id,
+        duration: Definition.table_at_level(definition.duration, level)
+      )
 
+    Effect.show(caster, {:unit, {unit_type, target_id}}, level, definition, outcome)
     {:ok, caster}
   end
 
@@ -96,7 +116,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersio do
     with {:ok, target} <- Combat.resolve_combatant(target_id) do
       cond do
         undead?(target) -> undead_kind(caster, target)
-        target.unit_type in [:player, :homunculus] -> target.unit_type
+        target.unit_type in [:player, :homunculus] -> {:endow, target.unit_type, target.unit_id}
+        target.unit_type == :mob -> :monster
         true -> :invalid
       end
     end

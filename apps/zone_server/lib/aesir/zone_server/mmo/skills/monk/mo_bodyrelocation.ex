@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBodyrelocation do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 264,
     name: :mo_bodyrelocation,
     requires: [],

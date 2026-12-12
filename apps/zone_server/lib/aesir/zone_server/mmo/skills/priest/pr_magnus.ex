@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrMagnus do
   of field. Both modes cost 40 to 58 SP and one Blue Gemstone.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 79,
     name: :pr_magnus,
     hit: :multi_hit,

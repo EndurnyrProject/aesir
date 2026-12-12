@@ -13,13 +13,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoisonStrecoveryTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "Slow Poison applies its status to the caster for the selected duration" do
     {:ok, definition} = Catalog.by_id(71)
-    caster = %{character_id: 1_000}
+    caster = %PlayerState{character_id: 1_000, map_name: "prontera", x: 150, y: 150}
 
     expect(StatusInterpreter, :apply_status, fn :player, 1_000, :sc_slowpoison, params ->
       assert params[:caster_id] == 1_000
@@ -32,7 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoisonStrecoveryTest do
 
   test "Slow Poison keeps the cast when the status is refused" do
     {:ok, definition} = Catalog.by_id(71)
-    caster = %{character_id: 1_000}
+    caster = %PlayerState{character_id: 1_000, map_name: "prontera", x: 150, y: 150}
 
     expect(StatusInterpreter, :apply_status, fn :player, 1_000, :sc_slowpoison, _params ->
       {:error, :immune}
@@ -59,7 +60,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoisonStrecoveryTest do
 
   test "Status Recovery removes every supported non-undead body-state status" do
     {:ok, definition} = Catalog.by_id(72)
-    caster = %{character_id: 1_000}
+    caster = %PlayerState{character_id: 1_000, map_name: "prontera", x: 150, y: 150}
     target_id = 2_000
 
     stub(Combat, :resolve_combatant, fn ^target_id ->
@@ -75,7 +76,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoisonStrecoveryTest do
 
   test "Status Recovery returns the target-resolution error" do
     {:ok, definition} = Catalog.by_id(72)
-    caster = %{character_id: 1_000}
+    caster = %PlayerState{character_id: 1_000, map_name: "prontera", x: 150, y: 150}
 
     expect(Combat, :resolve_combatant, fn 2_000 -> {:error, :target_not_found} end)
 
@@ -85,7 +86,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoisonStrecoveryTest do
 
   test "Status Recovery delays Blind on an undead target by one second" do
     {:ok, definition} = Catalog.by_id(72)
-    caster = %{character_id: 1_000}
+    caster = %PlayerState{character_id: 1_000, map_name: "prontera", x: 150, y: 150}
     target_id = 2_000
 
     stub(Combat, :resolve_combatant, fn ^target_id ->
@@ -104,7 +105,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoisonStrecoveryTest do
 
   test "Status Recovery delays Blind on an undead-element target" do
     {:ok, definition} = Catalog.by_id(72)
-    caster = %{character_id: 1_000}
+    caster = %PlayerState{character_id: 1_000, map_name: "prontera", x: 150, y: 150}
     target_id = 2_000
 
     stub(Combat, :resolve_combatant, fn ^target_id ->
@@ -121,7 +122,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoisonStrecoveryTest do
 
   test "Status Recovery cures a demon instead of treating it as undead" do
     {:ok, definition} = Catalog.by_id(72)
-    caster = %{character_id: 1_000}
+    caster = %PlayerState{character_id: 1_000, map_name: "prontera", x: 150, y: 150}
     target_id = 2_000
 
     stub(Combat, :resolve_combatant, fn ^target_id ->

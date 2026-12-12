@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlDecagi do
   durations are identical in both modes.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 30,
     name: :al_decagi,
     requires: [],
@@ -43,6 +44,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlDecagi do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -58,14 +60,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlDecagi do
     {unit_type, unit_id} = target_ref(target)
     duration = Definition.table_at_level(definition.duration, level)
 
-    StatusInterpreter.apply_status(unit_type, unit_id, :sc_decreaseagi,
-      val1: level,
-      caster_id: source_id,
-      source_type: source_type,
-      duration: duration,
-      success_rate: rate
-    )
+    outcome =
+      StatusInterpreter.apply_status(unit_type, unit_id, :sc_decreaseagi,
+        val1: level,
+        caster_id: source_id,
+        source_type: source_type,
+        duration: duration,
+        success_rate: rate
+      )
 
+    Effect.show(caster, {:unit, target}, level, definition, outcome)
     {:ok, caster}
   end
 

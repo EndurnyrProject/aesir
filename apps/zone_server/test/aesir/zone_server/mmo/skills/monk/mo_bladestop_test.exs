@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBladestopTest do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Monk.MoBladestop
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
@@ -26,7 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBladestopTest do
   end
 
   test "arms the waiting stance with the level-specific duration and Root level" do
-    caster = %{character_id: 1000}
+    caster = %PlayerState{character_id: 1000, map_name: "prontera", x: 150, y: 150}
 
     expect(StatusInterpreter, :apply_status, fn :player, 1000, :sc_bladestop_wait, params ->
       assert params == [val1: 3, caster_id: 1000, duration: 900]
@@ -37,7 +38,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBladestopTest do
   end
 
   test "keeps the cast when the waiting stance is refused" do
-    caster = %{character_id: 1000}
+    caster = %PlayerState{character_id: 1000, map_name: "prontera", x: 150, y: 150}
 
     expect(StatusInterpreter, :apply_status, fn :player, 1000, :sc_bladestop_wait, _params ->
       {:error, :conflict}

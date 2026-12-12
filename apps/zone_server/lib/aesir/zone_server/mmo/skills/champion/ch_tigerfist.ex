@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChTigerfist do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 371,
     no_target_self: true,
     name: :ch_tigerfist,

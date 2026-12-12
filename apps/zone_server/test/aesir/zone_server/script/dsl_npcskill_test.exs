@@ -54,7 +54,7 @@ defmodule Aesir.ZoneServer.Script.DslNpcskillTest do
     assert_receive {:packet,
                     %SkillEffect{
                       skill_id: 28,
-                      level: 10,
+                      level: 1_145,
                       src_id: @npc_gid,
                       target_id: @char_id,
                       result: 1
@@ -73,7 +73,7 @@ defmodule Aesir.ZoneServer.Script.DslNpcskillTest do
     assert_receive {:packet,
                     %SkillEffect{
                       skill_id: 28,
-                      level: 10,
+                      level: 1_596,
                       src_id: @npc_gid,
                       target_id: @char_id,
                       result: 1

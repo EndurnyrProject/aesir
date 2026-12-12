@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
   built from the caster's base level and INT that ignores magic attack entirely.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 54,
     name: :all_resurrection,
     display_name: "Resurrection",
@@ -39,6 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection.Damage
@@ -109,7 +111,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
   def cast(%{character_id: caster_id} = caster, {:unit, target_id}, level, definition) do
     with {:ok, target_pid, target_state, unit_type} <- TargetResolver.resolve(target_id) do
       case target_kind(unit_type, target_state) do
-        :corpse -> revive_corpse(caster, caster_id, target_pid, target_state, level)
+        :corpse -> revive_corpse(caster, caster_id, target_pid, target_state, level, definition)
         :undead -> strike_undead(caster, target_id, target_state, level, definition)
         :invalid -> {:ok, caster}
       end
@@ -129,16 +131,28 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
   # A corpse on siege ground is refused after the requirement is paid, with the
   # failure shown. A corpse the caster revived during the cast ends the use with
   # no effect and no failure.
-  defp revive_corpse(caster, caster_id, target_pid, %{map_name: map_name}, level) do
+  defp revive_corpse(
+         caster,
+         caster_id,
+         target_pid,
+         %{map_name: map_name} = target_state,
+         level,
+         definition
+       ) do
     if Rules.ground?(map_name) do
       {:failed, caster, :invalid_target}
     else
       case PlayerSession.resurrect(target_pid, caster_id, hp_percent(level)) do
-        :ok -> {:ok, caster}
+        :ok -> revived(caster, target_state, level, definition)
         {:error, :stale_target} -> {:ok, caster}
         {:error, _reason} = error -> error
       end
     end
+  end
+
+  defp revived(caster, target_state, level, definition) do
+    Effect.show(caster, {:unit, {:player, target_state.character_id}}, level, definition)
+    {:ok, caster}
   end
 
   # A dead enemy undead ends the use with no effect, no failure and the

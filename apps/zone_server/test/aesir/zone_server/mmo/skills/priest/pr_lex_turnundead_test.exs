@@ -26,7 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexTurnundeadTest do
 
   test "Lex Divina removes existing Silence instead of refreshing it" do
     {:ok, definition} = Catalog.by_id(76)
-    caster = %PlayerState{character_id: 1_000}
+    caster = %PlayerState{character_id: 1_000, map_name: "prontera", x: 150, y: 150}
     target_id = 2_000
 
     stub(Combat, :resolve_combatant, fn ^target_id -> {:ok, %{unit_type: :mob}} end)
@@ -39,7 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexTurnundeadTest do
 
   test "Lex Divina delays a certain Silence application for one second" do
     {:ok, definition} = Catalog.by_id(76)
-    caster = %PlayerState{character_id: 1_000}
+    caster = %PlayerState{character_id: 1_000, map_name: "prontera", x: 150, y: 150}
     target_id = 2_000
 
     stub(Combat, :resolve_combatant, fn ^target_id -> {:ok, %{unit_type: :mob}} end)
@@ -228,7 +228,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexTurnundeadTest do
 
   test "Lex Aeterna applies its status with the configured duration" do
     {:ok, definition} = Catalog.by_id(78)
-    caster = %PlayerState{character_id: 1_000}
+    caster = %PlayerState{character_id: 1_000, map_name: "prontera", x: 150, y: 150}
     target_id = 2_000
 
     stub(Combat, :resolve_combatant, fn ^target_id -> {:ok, %{unit_type: :mob}} end)

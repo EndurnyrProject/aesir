@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlIncagi do
   magnitudes and durations are the same in both modes.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 29,
     name: :al_incagi,
     requires: [],
@@ -45,6 +46,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlIncagi do
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
@@ -86,6 +88,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlIncagi do
 
     # NOTE: Aesir has no SC_CHANGEUNDEAD player misc-attack path. When it exists, add
     # Increase AGI's transformed-player removal/attack branch and remove this note.
+    Effect.show(caster, target, level, definition)
     StatusInterpreter.apply_status(unit_type, target_id, :sc_increaseagi, params)
     {:ok, caster}
   end

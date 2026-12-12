@@ -5,12 +5,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExplosionspiritsTest do
 
   alias Aesir.ZoneServer.Mmo.Skills.Monk.MoExplosionspirits
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "applies Fury with its level and 180-second duration" do
-    caster = %{character_id: 1000}
+    caster = %PlayerState{character_id: 1000, map_name: "prontera", x: 150, y: 150}
     definition = MoExplosionspirits.definition()
 
     expect(StatusInterpreter, :apply_status, fn :player, 1000, :sc_explosionspirits, params ->
@@ -22,7 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExplosionspiritsTest do
   end
 
   test "keeps the cast when Fury is refused" do
-    caster = %{character_id: 1000}
+    caster = %PlayerState{character_id: 1000, map_name: "prontera", x: 150, y: 150}
 
     expect(StatusInterpreter, :apply_status, fn :player, 1000, :sc_explosionspirits, _params ->
       {:error, :conflict}
