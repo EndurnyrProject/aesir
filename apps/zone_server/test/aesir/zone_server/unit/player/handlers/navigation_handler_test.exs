@@ -369,7 +369,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NavigationHandlerTest do
   end
 
   defp session_state do
-    %SessionState{game_state: PlayerState.new(character()), connection_pid: self()}
+    game_state = %{PlayerState.new(character()) | pending_map_load: nil}
+    %SessionState{game_state: game_state, connection_pid: self()}
   end
 
   defp character do

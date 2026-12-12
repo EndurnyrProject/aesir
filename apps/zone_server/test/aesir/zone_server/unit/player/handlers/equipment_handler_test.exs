@@ -249,6 +249,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
       game_state
       | inventory: %{0 => item},
         action_state: :dead,
+        pending_map_load: nil,
         visible_players: MapSet.new([1001])
     }
 

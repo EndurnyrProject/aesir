@@ -475,7 +475,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildStorageHandlerTest do
   defp state(opts \\ []) do
     game_state = %{
       PlayerState.new(character())
-      | guild_id: Keyword.get(opts, :guild_id, @guild_id),
+      | pending_map_load: nil,
+        guild_id: Keyword.get(opts, :guild_id, @guild_id),
         storage: Keyword.get(opts, :storage),
         inventory: Keyword.get(opts, :inventory, %{}),
         guild_storage: Keyword.get(opts, :guild_storage)

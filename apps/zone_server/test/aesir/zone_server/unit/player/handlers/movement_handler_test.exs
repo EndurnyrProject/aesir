@@ -1016,7 +1016,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
   end
 
   defp idle_state do
-    %{game_state: PlayerState.new(character()), connection_pid: self()}
+    %{game_state: %{PlayerState.new(character()) | pending_map_load: nil}, connection_pid: self()}
   end
 
   defp attacking_state do

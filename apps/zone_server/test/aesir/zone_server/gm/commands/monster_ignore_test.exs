@@ -36,6 +36,7 @@ defmodule Aesir.ZoneServer.Gm.Commands.MonsterIgnoreTest do
       {:ok, pid} =
         start_supervised({PlayerSession, %{character: character, connection_pid: self()}})
 
+      :sys.replace_state(pid, &put_in(&1.game_state.pending_map_load, nil))
       :ok = :sys.suspend(pid)
       PlayerSession.deliver_message(pid, %GmCommand{command: "@monsterignore"})
       PlayerSession.deliver_message(pid, %GmCommand{command: "@battleignore"})

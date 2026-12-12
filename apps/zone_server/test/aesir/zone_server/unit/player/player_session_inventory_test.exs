@@ -448,7 +448,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
       stub(Broadcast, :to_visible_players, fn _gs, _packet, _opts -> :ok end)
       # 1101 = Sword (right_hand, atk 25, no explicit view -> class view 2).
       seed_item(character.id, 1101, 1)
-      {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
+      {:ok, state} = init_loaded(character)
 
       server_index = index_of(state.game_state.inventory, 1101)
       bare_atk = state.game_state.stats.combat_stats.atk
@@ -486,7 +486,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
       _shield = seed_equipped(character.id, 2101, 32)
       _katana = seed_item(character.id, 1116, 1)
 
-      {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
+      {:ok, state} = init_loaded(character)
 
       katana_index = index_of(state.game_state.inventory, 1116)
       shield_index = index_of(state.game_state.inventory, 2101)
@@ -513,7 +513,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
       stub(Broadcast, :to_visible_players, fn _gs, _packet, _opts -> :ok end)
 
       _sword = seed_equipped(character.id, 1101, 2)
-      {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
+      {:ok, state} = init_loaded(character)
 
       server_index = index_of(state.game_state.inventory, 1101)
 
@@ -533,7 +533,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
     @tag :capture_log
     test "persist failure leaves inventory unchanged and acks failure", %{equip_char: character} do
       _sword = seed_item(character.id, 1101, 1)
-      {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
+      {:ok, state} = init_loaded(character)
 
       server_index = index_of(state.game_state.inventory, 1101)
 
@@ -555,7 +555,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
     end
 
     test "stale/invalid index yields a failure ack and no mutation", %{equip_char: character} do
-      {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
+      {:ok, state} = init_loaded(character)
 
       {:noreply, new_state} =
         PlayerSession.handle_info(
@@ -577,7 +577,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
     } do
       # 2208 = Ribbon (head_top, view 17). LookType.head_top() == 4.
       seed_item(character.id, 2208, 1)
-      {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
+      {:ok, state} = init_loaded(character)
 
       server_index = index_of(state.game_state.inventory, 2208)
 
@@ -611,7 +611,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
       # 2101 = Guard (left_hand shield, view 1). Weapon+shield collapse into the
       # single weapon look (type 2): val = weapon_view (0), val2 = shield_view (1).
       seed_item(character.id, 2101, 1)
-      {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
+      {:ok, state} = init_loaded(character)
 
       server_index = index_of(state.game_state.inventory, 2101)
 
@@ -639,7 +639,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
       character = %{character | class: 3}
       seed_item(character.id, 1750, 1)
       seed_equipped(character.id, 1701, 34)
-      {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
+      {:ok, state} = init_loaded(character)
 
       server_index = index_of(state.game_state.inventory, 1750)
 
@@ -699,6 +699,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
   defp reload(char_id) do
     items = Persistence.load_inventory(char_id)
     PlayerState.from_list(items)
+  end
+
+  # A session whose player has acknowledged its map load, so it accepts requests.
+  defp init_loaded(character) do
+    {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
+    {:ok, put_in(state.game_state.pending_map_load, nil)}
   end
 
   defp index_of(inventory, nameid) do

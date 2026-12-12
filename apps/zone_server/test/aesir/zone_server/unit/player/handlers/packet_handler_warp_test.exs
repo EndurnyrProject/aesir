@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerWarpTest do
 
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.MapLoaded
+  alias Aesir.Net.MoveRequest
   alias Aesir.ZoneServer.Npc.Warp
   alias Aesir.ZoneServer.Npc.Warps
   alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
@@ -71,6 +72,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerWarpTest do
       assert {:noreply, _new_state} = PacketHandler.handle_message(%MapLoaded{}, state)
 
       refute_received {:"$gen_cast", {:movement, {:warp, _, _, _}}}
+    end
+  end
+
+  describe "requests before the map-loaded ack" do
+    for load <- [:login, :warp] do
+      test "a walk sent while the #{load} load is pending is dropped unprocessed" do
+        game_state = %{pending_warp_state("geffen", 100, 120) | pending_map_load: unquote(load)}
+        state = %{game_state: game_state, connection_pid: self()}
+
+        assert {:noreply, ^state} =
+                 PacketHandler.handle_message(%MoveRequest{dest_x: 105, dest_y: 120}, state)
+
+        refute_received {:send, _, _}
+      end
     end
   end
 

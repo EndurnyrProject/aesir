@@ -473,7 +473,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
          ]}
       end)
 
-      game_state = PlayerState.new(character)
+      game_state = %{PlayerState.new(character) | pending_map_load: nil}
 
       state = %{
         character: character,

@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Integration.DancerDanceSnapshotIntegrationTest do
   alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.CharacterStatus
+  alias Aesir.Net.MapLoaded
   alias Aesir.Net.PartyActionResult
   alias Aesir.Net.PartyCreateRequest
   alias Aesir.Net.PartyInviteNotify
@@ -132,6 +133,7 @@ defmodule Aesir.ZoneServer.Integration.DancerDanceSnapshotIntegrationTest do
 
     PlayerSession.warp(dancer.pid, @other_map, 160, 160)
     assert eventually(fn -> get_player_state(dancer.pid).map_name == @other_map end)
+    simulate_incoming_message(dancer.pid, %MapLoaded{})
     assert StatusStorage.has_status?(:player, char_id, :sc_humming)
 
     hp = get_player_state(dancer.pid).stats.current_state.hp

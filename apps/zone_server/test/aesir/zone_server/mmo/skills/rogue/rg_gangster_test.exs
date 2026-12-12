@@ -58,7 +58,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgGangsterTest do
     player =
       put_in(PlayerState.new(character(id)).stats.progression.learned_skills, %{1 => 3, 223 => 1})
 
-    %{player | action_state: action_state}
+    %{player | action_state: action_state, pending_map_load: nil}
   end
 
   defp character(id) do

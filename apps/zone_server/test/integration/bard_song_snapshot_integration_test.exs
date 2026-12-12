@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Integration.BardSongSnapshotIntegrationTest do
   alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.CharacterStatus
+  alias Aesir.Net.MapLoaded
   alias Aesir.Net.MoveRequest
   alias Aesir.Net.PartyActionResult
   alias Aesir.Net.PartyCreateRequest
@@ -122,6 +123,7 @@ defmodule Aesir.ZoneServer.Integration.BardSongSnapshotIntegrationTest do
 
     PlayerSession.warp(session.pid, @other_map, 160, 160)
     assert eventually(fn -> player_map(session.pid) == @other_map end)
+    simulate_incoming_message(session.pid, %MapLoaded{})
     assert StatusStorage.has_status?(:player, char_id, :sc_whistle)
 
     hp = get_player_state(session.pid).stats.current_state.hp

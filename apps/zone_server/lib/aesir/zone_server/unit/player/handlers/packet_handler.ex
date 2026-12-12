@@ -174,9 +174,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
   Processes a decoded protobuf message routed to the player session.
 
   Per-feature struct clauses delegate to their handler modules; everything
-  else falls to a logging catch-all.
+  else falls to a logging catch-all. Until the player acknowledges its map
+  load, only that acknowledgement is processed.
   """
   def handle_message(message, state)
+
+  def handle_message(message, %{game_state: %PlayerState{pending_map_load: load}} = state)
+      when not is_nil(load) and not is_struct(message, MapLoaded) do
+    {:noreply, state}
+  end
 
   def handle_message(message, state)
       when is_struct(message) and message.__struct__ in @trade_frozen and trading?(state) do

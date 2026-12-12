@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Integration.WhitesmithWeaponRefineIntegrationTest do
   alias Aesir.Net.FameUpdate
   alias Aesir.Net.ItemAdded
   alias Aesir.Net.ItemRemoved
+  alias Aesir.Net.MapLoaded
   alias Aesir.Net.ProductionResult
   alias Aesir.Net.SkillCast
   alias Aesir.Net.SkillMenu
@@ -240,6 +241,7 @@ defmodule Aesir.ZoneServer.Integration.WhitesmithWeaponRefineIntegrationTest do
     open(session)
     PlayerSession.warp(session.pid, "prontera", 151, 150)
     assert eventually(fn -> PlayerSession.get_state(session.pid).pending_skill_menu == nil end)
+    simulate_incoming_message(session.pid, %MapLoaded{})
     reply(session)
     open(session)
     PlayerSession.apply_damage(session.pid, 1_000_000)

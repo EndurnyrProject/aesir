@@ -42,7 +42,8 @@ defmodule Aesir.ZoneServer.Mmo.PetManagement.EggGrantCallersTest do
 
   setup do
     character = DbFactory.insert(:character)
-    %{state: %SessionState{game_state: PlayerState.new(character), connection_pid: self()}}
+    game_state = %{PlayerState.new(character) | pending_map_load: nil}
+    %{state: %SessionState{game_state: game_state, connection_pid: self()}}
   end
 
   test "getitem grants a hatchable egg; getgroupitem and MVP prizes grant plain ones", %{
