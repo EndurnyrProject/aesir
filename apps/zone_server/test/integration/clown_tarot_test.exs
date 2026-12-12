@@ -105,7 +105,7 @@ defmodule Aesir.ZoneServer.Integration.ClownTarotTest do
       |> ClownSessions.character(@map, {155, 150}, %{}, %{class: 7})
       |> ClownSessions.start_session()
 
-    mob = start_mob({150, 150})
+    mob = start_mob({150, 150}, [:can_attack])
     MobSession.set_target(mob.pid, {:player, player.character.id})
 
     assert eventually(fn ->
@@ -115,11 +115,13 @@ defmodule Aesir.ZoneServer.Integration.ClownTarotTest do
     {player, mob}
   end
 
-  defp start_mob(position) do
+  # A monster takes a target only with the attack mode.
+  defp start_mob(position, modes \\ []) do
     mob =
       start_mob_session(
         map_name: @map,
         position: position,
+        modes: modes,
         hp: 100_000,
         max_hp: 100_000,
         vit: 0,

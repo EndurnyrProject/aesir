@@ -47,7 +47,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.ComboTest do
     stub(TargetResolver, :resolve, fn _ref -> {:ok, self(), cell, :skill_unit} end)
     stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
 
-    stub(DamageCalculator, :calculate_damage, fn _, _ ->
+    stub(DamageCalculator, :calculate_damage, fn _, _, _ ->
       {:ok, %{damage: 20, is_critical: false}}
     end)
 

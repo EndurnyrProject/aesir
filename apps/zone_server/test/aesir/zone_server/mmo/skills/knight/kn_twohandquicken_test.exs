@@ -119,6 +119,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnTwohandquickenTest do
       assert {:ok, ^caster} = KnTwohandquicken.cast(caster, :self, 10, definition)
     end
 
+    test "a level past the table holds the repeated level-11 duration, without a projection" do
+      {:ok, definition} = Catalog.by_name(:kn_twohandquicken)
+      mob = mob_caster()
+
+      expect(StatusInterpreter, :apply_status, fn :mob, 9002, :sc_twohandquicken, params ->
+        assert params[:duration] == 300_000
+        :ok
+      end)
+
+      assert {:ok, ^mob} = KnTwohandquicken.cast(mob, :self, 30, definition)
+    end
+
     test "a mistargeted {:unit, id} row still buffs the caster, not the given id" do
       {:ok, definition} = Catalog.by_name(:kn_twohandquicken)
       caster = caster(%Equipment{right_hand: @two_handed_sword_id})

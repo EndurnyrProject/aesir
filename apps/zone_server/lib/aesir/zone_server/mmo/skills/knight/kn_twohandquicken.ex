@@ -35,6 +35,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnTwohandquicken do
       210_000,
       240_000,
       270_000,
+      300_000,
       300_000
     ]
 

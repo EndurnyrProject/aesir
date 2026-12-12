@@ -766,7 +766,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
         {:ok, {150, 150, "prontera"}}
       end)
 
-      stub(DamageCalculator, :calculate_damage, fn _attacker, _defender ->
+      stub(DamageCalculator, :calculate_damage, fn _attacker, _defender, _opts ->
         {:ok, %{damage: 50, is_critical: false}}
       end)
 

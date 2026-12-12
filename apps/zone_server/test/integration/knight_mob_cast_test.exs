@@ -8,13 +8,9 @@ defmodule Aesir.ZoneServer.Integration.KnightMobCastTest do
       self-buff as `target: target` rather than `target: self` - the
       `{:unit, _id}` cast/4 clause ignores the resolved id and buffs whoever
       cast it, never the target that happened to be recorded. The same row
-      also carries `level: 30`, past the 10-entry player `duration` array
-      (`Enum.at/2` returns `nil` at index 29); unlike `WZ_METEOR`/
-      `WZ_VERMILION`'s equivalent out-of-range index (which crash and are
-      uncastable by mobs), Two-Hand Quicken degrades gracefully because
-      `StatusInterpreter.apply_status/4` falls back to `definition.duration`
-      (unset here) and then a hardcoded 10 000 ms - this test locks in that
-      fallback rather than a crash.
+      also carries `level: 30`, past the skill's duration table, which ends
+      with a repeated level-11 entry; that repeat stops the linear trend, so
+      the level-30 duration is the capped 300 s, not a projection.
     * `KN_SPEARSTAB` (Spear Stab) damages every enemy on the line between the
       mob and its target with no equipped-spear gate.
     * `KN_BRANDISHSPEAR` (Brandish Spear) splash-damages the target and a
@@ -58,7 +54,7 @@ defmodule Aesir.ZoneServer.Integration.KnightMobCastTest do
 
     status = StatusStorage.get_status(:mob, 9_101, :sc_twohandquicken)
     assert status != nil
-    assert_in_delta status.expires_at - status.started_at, 10_000, 500
+    assert_in_delta status.expires_at - status.started_at, 300_000, 500
   end
 
   test "a mob casting Spear Stab damages every enemy on the line to its target" do
