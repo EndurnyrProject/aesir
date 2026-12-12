@@ -187,6 +187,27 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.DyeHandlerTest do
     assert owner_looks() == []
   end
 
+  test "a restored costume shows its loading looks, hands still drawn, before its start looks",
+       %{char_id: id, state: state} do
+    on_exit(fn -> StatusStorage.remove_status(:player, id, :sc_summer) end)
+    armed = arm(state)
+    job = armed.game_state.stats.progression.job_id
+
+    {:reply, :ok, _restored} =
+      StatusManager.handle_apply_status(:sc_summer, [duration: 60_000, loaded: true], armed)
+
+    loading = [{0, job, 0}, {2, 2, 0}, {2, 2, 0}, {7, 3, 0}, {13, job, 0}]
+    starting = [{0, job, 0}, {2, 0, 0}, {2, 0, 0}, {7, 3, 0}]
+    assert owner_looks() == loading ++ starting
+
+    StatusStorage.remove_status(:player, id, :sc_summer)
+
+    {:reply, :ok, _started} =
+      StatusManager.handle_apply_status(:sc_summer, [duration: 60_000], armed)
+
+    assert owner_looks() == starting
+  end
+
   defp arm(state) do
     sword = %InventoryItem{nameid: 1101, amount: 1, equip: 2, identify: 1}
     state = put_in(state.game_state.stats.progression.job_id, @knight_id)

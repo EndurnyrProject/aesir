@@ -2884,6 +2884,7 @@
 - aegis_name: Red_Bag
   id: 12132
   name: Santa's Bag
+  on_use: sc_start(ctx, :sc_xmas, 600000, 0)
   type: usable
   weight: 200
 - aegis_name: Ice_Cream_

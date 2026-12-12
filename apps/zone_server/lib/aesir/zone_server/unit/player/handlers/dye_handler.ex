@@ -18,12 +18,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler do
   sprite, the weapon look twice (once for each hand, both hidden by the
   costume) and the current palette. An end shows the base sprite, the weapon
   look twice, the saved colour capped at the highest palette (whatever the
-  view is) and the body sprite.
+  view is) and the body sprite. A costume status restored at login shows its
+  loading looks first (`restore_looks/3`), drawn before its own costume holds.
 
   Every draw goes to the player and to every observer.
   """
 
   alias Aesir.Net.SpriteChange
+  alias Aesir.ZoneServer.Mmo.Option
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
@@ -69,6 +71,43 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler do
   end
 
   def reconcile(state), do: state
+
+  @typedoc "Looks a restored costume status shows as it loads, keyed by that status."
+  @type restore_looks :: {atom(), [{non_neg_integer(), integer(), integer()}]} | nil
+
+  @doc """
+  The looks a costume status restored at login (`loaded: true`) shows as it
+  loads, read before the application so its own costume does not hide the
+  hands yet: the base sprite, the weapon look twice, the view palette and the
+  body sprite. `nil` for any other application.
+  """
+  @spec restore_looks(PlayerState.t(), atom(), keyword()) :: restore_looks()
+  def restore_looks(gs, status_id, params) do
+    if Keyword.get(params, :loaded, false) and costume_status?(status_id) do
+      looks = [base(gs) | hands(gs)] ++ [{LookType.clothes_color(), gs.view_clothes_color, 0}]
+      {status_id, looks ++ [{LookType.body2(), job_id(gs), 0}]}
+    end
+  end
+
+  @doc "Shows `restore_looks/3`'s looks once the committed events started that status."
+  @spec show_restore_looks(SessionState.t(), restore_looks(), [Interpreter.status_event()]) ::
+          SessionState.t()
+  def show_restore_looks(state, {status_id, looks}, events) do
+    if {status_id, :apply} in events, do: show(state, state.game_state, looks)
+    state
+  end
+
+  def show_restore_looks(state, nil, _events), do: state
+
+  defp costume_status?(status_id) do
+    case Registry.get_definition(status_id) do
+      %{option: option} when not is_nil(option) ->
+        option |> List.wrap() |> Enum.map(&Option.id/1) |> Enum.any?(&Appearance.costume?/1)
+
+      _definition ->
+        false
+    end
+  end
 
   defp dye?(status_id), do: match?(%{dye: true}, Registry.get_definition(status_id))
 

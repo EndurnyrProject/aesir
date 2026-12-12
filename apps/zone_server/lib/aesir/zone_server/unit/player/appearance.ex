@@ -119,8 +119,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Appearance do
     }
   end
 
+  @doc "Whether `option` holds a costume (wedding, xmas, summer, hanbok, oktoberfest, summer2)."
+  @spec costume?(non_neg_integer()) :: boolean()
+  def costume?(option), do: band(option, @costume_mask) != 0
+
   defp hands(equipment, option) do
-    if band(option, @costume_mask) != 0,
+    if costume?(option),
       do: {0, 0},
       else: {weapon_view(equipment), shield_view(equipment)}
   end

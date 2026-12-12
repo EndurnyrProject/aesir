@@ -89,6 +89,7 @@ sc_dodge	-	-
 sc_dontforgetme	sc_speedup1	sc_speedup1
 sc_doublecast	-	-
 sc_dpoison	sc_inspiration,sc_refresh	sc_inspiration,sc_refresh
+sc_dressup	-	-
 sc_drocera_herb_steamed	-	-
 sc_drumbattle	-	-
 sc_earthscroll	-	-
@@ -133,6 +134,7 @@ sc_gloria	-	-
 sc_gospel	-	-
 sc_gravitation	absent	-
 sc_hallucination	sc_inspiration	sc_inspiration
+sc_hanbok	-	-
 sc_hat_effect	-	-
 sc_hermode	-	-
 sc_hiding	-	-
@@ -212,6 +214,7 @@ sc_nen	-	-
 sc_nibelungen	-	-
 sc_noaction	-	-
 sc_norecover_state	-	-
+sc_oktoberfest	-	-
 sc_overthrust	sc_maxoverthrust	sc_maxoverthrust
 sc_parrying	-	-
 sc_partyflee	-	-
@@ -306,7 +309,9 @@ sc_waterweapon	-	-
 sc_watk_element	-	-
 sc_watkfood	-	-
 sc_weaponperfection	-	-
+sc_wedding	-	-
 sc_whistle	-	-
 sc_windwalk	sc_quagmire	sc_quagmire
 sc_windweapon	-	-
 sc_winkcharm	-	-
+sc_xmas	-	-

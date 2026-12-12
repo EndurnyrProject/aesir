@@ -37,6 +37,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
   @spec handle_apply_status(atom(), keyword(), map()) ::
           {:reply, :ok | {:error, term()}, map()}
   def handle_apply_status(status_id, status_params, %{game_state: game_state} = state) do
+    restore_looks = DyeHandler.restore_looks(game_state, status_id, status_params)
+
     case Interpreter.apply_status_with_events(
            :player,
            game_state.character_id,
@@ -44,11 +46,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
            status_params
          ) do
       {:ok, events} ->
-        {:reply, :ok, refresh_events(state, events)}
+        {:reply, :ok, settle_applied(state, restore_looks, events)}
 
       {:error, reason, events} ->
-        {:reply, {:error, reason}, refresh_events(state, events)}
+        {:reply, {:error, reason}, settle_applied(state, restore_looks, events)}
     end
+  end
+
+  defp settle_applied(state, restore_looks, events) do
+    state
+    |> DyeHandler.show_restore_looks(restore_looks, events)
+    |> refresh_events(events)
   end
 
   @doc """

@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequestTest do
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Mmo.Option
   alias Aesir.ZoneServer.Mmo.Skill.NoCast
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -287,6 +288,23 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequestTest do
     test "renewal Basilica holds no one", %{state: state} do
       stub(StatusStorage, :has_status?, fn :player, @id, _status -> true end)
       assert {:use, _} = targeted(state, @first_aid)
+    end
+
+    test "a costume refuses every request silently, after the act delay", %{state: state} do
+      riding = put_in(state.game_state.option, Option.id(:riding))
+      assert {:use, _} = targeted(riding, @first_aid)
+      assert {:use, _} = ground(learn(riding, @ice_wall, 1), @ice_wall)
+
+      state = put_in(state.game_state.option, Option.id(:summer2))
+
+      assert targeted(state, @first_aid) == {:refuse, :silent}
+      assert ground(learn(state, @ice_wall, 1), @ice_wall) == {:refuse, :silent}
+      assert targeted(with_item_skill(state, @fire_bolt, 1), @fire_bolt) == {:refuse, :silent}
+
+      delayed = put_in(state.game_state.act_delay_until, @now + 5000)
+
+      assert targeted(put_in(delayed.game_state.show_delay, true), @fire_bolt) ==
+               {:refuse, {:fail, :skill_interval}}
     end
 
     test "an open menu refuses silently, except Autospell's", %{state: state} do

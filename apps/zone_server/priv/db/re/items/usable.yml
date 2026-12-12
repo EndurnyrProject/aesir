@@ -4231,6 +4231,10 @@
 - aegis_name: Red_Bag
   id: 12132
   name: Santa's Bag
+  on_use: |-
+    ctx = sc_start(ctx, :sc_xmas, 600000, 0)
+    ctx = sc_start(ctx, :sc_speedup0, 600000, 25)
+    ctx
   type: usable
   weight: 200
 - aegis_name: Ice_Cream_
@@ -32887,6 +32891,7 @@
 - aegis_name: Hanbok_bag
   id: 22538
   name: Hanbok bag
+  on_use: sc_start(ctx, :sc_hanbok, 600000, 0)
   type: usable
   weight: 10
 - aegis_name: Made_Dish_Box2
@@ -33289,6 +33294,7 @@
 - aegis_name: Oktoberfest_Bag
   id: 22625
   name: Oktoberfest Bag
+  on_use: sc_start(ctx, :sc_oktoberfest, 600000, 0)
   type: usable
   weight: 100
 - aegis_name: JanuaryGiftBox_
@@ -34080,6 +34086,7 @@
   equip_level_min: 1
   id: 22822
   name: Summer Vacation Costumes
+  on_use: sc_start(ctx, :sc_dressup, 600000, 1)
   type: usable
   weight: 100
 - aegis_name: Sealed_B_Shecil_Scroll

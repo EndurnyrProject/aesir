@@ -14,7 +14,8 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
   targets the user; while sitting; by `not_ok/3` (`UseRestrictions.check/4`);
   while casting, unless the
   skill is Cast Cancel; while the act delay runs, unless the skill comes from
-  an item; in pre-renewal, while Basilica holds the player, unless the caster
+  an item; while a costume (wedding, xmas, summer, hanbok, oktoberfest,
+  summer2) holds the player; in pre-renewal, while Basilica holds the player, unless the caster
   ends its own Basilica; and while a skill menu other than Autospell or the pet
   egg list is open. The handler closes the pet egg list for a request that
   gets past the open-menu check.
@@ -26,7 +27,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
   preparation, storage window, NPC shop, or a body state other than Burning)
   or sits; for a skill that is not a ground skill; while a work flag is held
   (renewal shows the busy notice); by `not_ok/3`; while casting; while the act
-  delay runs (unless the skill comes from an item); by Basilica; and by an open
+  delay runs (unless the skill comes from an item); by a costume; by Basilica; and by an open
   menu. Every refusal but the work flag's, `not_ok/3`'s and the act delay's is
   silent.
 
@@ -48,6 +49,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
   alias Aesir.ZoneServer.Mmo.Skill.UseRestrictions
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Player.Appearance
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
 
@@ -88,6 +90,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
          :ok <- check(state.game_state.action_state != :sitting, :silent),
          :ok <- not_ok(state, skill_id, now),
          :ok <- check_ready(state, skill_id, now, [@cast_cancel]),
+         :ok <- check(not costume?(state), :silent),
          :ok <- check(not basilica_locked?(state, skill_id), :silent),
          :ok <- check(not menu_open?(state), :silent) do
       target = self_target(state, skill_id, inf, target)
@@ -104,6 +107,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
          :ok <- check(not SessionState.work_in_progress?(state), busy_notice()),
          :ok <- not_ok(state, skill_id, now),
          :ok <- check_ready(state, skill_id, now, []),
+         :ok <- check(not costume?(state), :silent),
          :ok <- check(not basilica_locked?(state, skill_id), :silent),
          :ok <- check(not menu_open?(state), :silent) do
       {:use, use_ground(state, skill_id, requested, cell)}
@@ -193,6 +197,9 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
   end
 
   defp delay_reply(state), do: UseRestrictions.delay_reply(state.game_state)
+
+  defp costume?(state),
+    do: Appearance.costume?(StatusDisplay.player_option(state.game_state))
 
   defp basilica_locked?(state, skill_id) do
     id = state.game_state.character_id
