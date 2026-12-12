@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsAdjustment do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 505,
     name: :gs_adjustment,
+    shows_own_effect: true,
     requires: [],
     display_name: "Adjustment",
     max_level: 1,
@@ -23,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsAdjustment do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -33,7 +35,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsAdjustment do
           {:ok, PlayerState.t()}
   def cast(%{character_id: caster_id} = caster, :self, level, definition) do
     params = [val1: level, caster_id: caster_id, duration: hd(definition.duration)]
-    StatusInterpreter.apply_status(:player, caster_id, :sc_adjustment, params)
+    started = StatusInterpreter.apply_status(:player, caster_id, :sc_adjustment, params)
+    Effect.show(caster, :self, level, definition, started)
     {:ok, caster}
   end
 end

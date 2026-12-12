@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsCracker do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 508,
     name: :gs_cracker,
+    shows_own_effect: true,
     display_name: "Cracker",
     max_level: 1,
     duration2: [renewal: [4500], pre_renewal: [5000]],
@@ -36,18 +37,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsCracker do
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
 
   @impl Active
-  def cast(%PlayerState{} = caster, {:unit, target}, level, _definition) do
+  def cast(%PlayerState{} = caster, {:unit, target}, level, definition) do
     case TargetResolver.resolve_target_position(target) do
       {:ok, type, {x, y, _map}} when type in [:player, :mob] ->
         {_, id} = if is_tuple(target), do: target, else: {type, target}
         distance = Geometry.chebyshev_distance(caster.x, caster.y, x, y)
         duration = if GameMode.mode() == :renewal, do: 4_500, else: 5_000
+        Effect.show(caster, {:unit, target}, level, definition)
 
         StatusInterpreter.apply_status(type, id, :sc_stun,
           val1: level,

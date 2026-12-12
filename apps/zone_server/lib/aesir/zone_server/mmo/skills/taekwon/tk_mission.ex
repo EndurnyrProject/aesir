@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkMission do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 493,
     name: :tk_mission,
+    shows_own_effect: true,
     requires: [],
     display_name: "Taekwon Mission",
     max_level: 1,
@@ -36,6 +37,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkMission do
   alias Aesir.ZoneServer.Mmo.Fame.Store
   alias Aesir.ZoneServer.Mmo.MobManagement.SummonGroups
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonMission
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -51,13 +53,21 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkMission do
   def begin_attempt(caster, _target, _level, _definition), do: {:ok, caster}
 
   @impl Active
-  def cast(%PlayerState{} = caster, _target, _level, _definition) do
+  def cast(%PlayerState{} = caster, _target, level, definition) do
     caster.taekwon_mission
     |> TaekwonMission.assign(&roll/0, fn -> SummonGroups.pick_mission(:assignment) end)
     |> settle(caster)
+    |> show(level, definition)
   end
 
   def cast(caster, _target, _level, _definition), do: {:ok, caster}
+
+  defp show({:ok, caster} = assigned, level, definition) do
+    Effect.show(caster, :self, level, definition)
+    assigned
+  end
+
+  defp show(failed, _level, _definition), do: failed
 
   defp roll, do: :rand.uniform(100) - 1
 

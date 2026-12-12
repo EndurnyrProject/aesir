@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjNen do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 543,
     name: :nj_nen,
+    shows_own_effect: true,
     requires: [],
     display_name: "Soul",
     max_level: 5,
@@ -31,6 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjNen do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -54,7 +56,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjNen do
       duration: Definition.table_at_level(definition.duration, level)
     ]
 
-    StatusInterpreter.apply_status(unit_type, caster_id, :sc_nen, params)
+    started = StatusInterpreter.apply_status(unit_type, caster_id, :sc_nen, params)
+    Effect.show(caster, :self, level, definition, started)
     {:ok, caster}
   end
 end

@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDust do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 518,
     name: :gs_dust,
+    shows_own_effect: true,
     display_name: "Dust",
     max_level: 10,
     requires: [],

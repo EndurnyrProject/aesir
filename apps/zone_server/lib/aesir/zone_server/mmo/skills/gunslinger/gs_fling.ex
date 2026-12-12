@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsFling do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 501,
     name: :gs_fling,
+    shows_own_effect: true,
     requires: [],
     display_name: "Fling",
     max_level: 1,

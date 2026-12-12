@@ -194,18 +194,29 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.MissionAssignmentTest do
     done.game_state
   end
 
-  # The packets of the given kinds the holder received, in order.
-  defp packets(kinds) do
+  # The packets of the given kinds the holder received, in wire order: the
+  # session writes its own packets while it handles the cast, and forwards the
+  # broadcasts it receives (its own skill effect included) only afterwards.
+  defp packets(kinds), do: sent(kinds) ++ forwarded(kinds)
+
+  defp sent(kinds) do
     receive do
-      {:send, _channel, {_tag, %kind{} = packet}} -> keep(packet, kind, kinds)
-      {:"$gen_cast", {:send_packet, %kind{} = packet}} -> keep(packet, kind, kinds)
+      {:send, _channel, {_tag, %kind{} = packet}} -> keep(packet, kind, kinds, &sent/1)
     after
       0 -> []
     end
   end
 
-  defp keep(packet, kind, kinds) do
-    if kind in kinds, do: [packet | packets(kinds)], else: packets(kinds)
+  defp forwarded(kinds) do
+    receive do
+      {:"$gen_cast", {:send_packet, %kind{} = packet}} -> keep(packet, kind, kinds, &forwarded/1)
+    after
+      0 -> []
+    end
+  end
+
+  defp keep(packet, kind, kinds, next) do
+    if kind in kinds, do: [packet | next.(kinds)], else: next.(kinds)
   end
 
   defp holder(job_id) do

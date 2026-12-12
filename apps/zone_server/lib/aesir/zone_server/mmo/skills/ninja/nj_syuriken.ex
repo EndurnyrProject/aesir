@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjSyuriken do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 523,
     name: :nj_syuriken,
+    shows_own_effect: true,
     display_name: "Throw Shuriken",
     max_level: 10,
     requires: [],

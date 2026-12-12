@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkStormkick do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 413,
     name: :tk_stormkick,
+    effect_source: :caster,
     hit: :multi_hit,
     display_name: "Tornado Kick",
     requires: [],
@@ -20,15 +21,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkStormkick do
     splash_radius: 2,
     sp_cost: [14, 12, 10, 8, 6, 4, 2]
 
-  alias Aesir.Net.SkillEffect
-  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning, as: Running
-  alias Aesir.ZoneServer.Unit.Broadcast
 
   @behaviour Active
 
@@ -38,17 +37,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkStormkick do
 
   @impl Active
   def cast(caster, target, level, definition) do
-    adapter = Caster.for(caster)
-    {map, x, y} = adapter.position(caster)
-    {_, target_id} = Active.target_unit_ref(caster, target)
-
-    Broadcast.to_in_range(map, x, y, Config.view_range(), %SkillEffect{
-      skill_id: definition.id,
-      level: level,
-      src_id: adapter.id(caster),
-      target_id: target_id,
-      result: 1
-    })
+    {_map, x, y} = Caster.for(caster).position(caster)
+    Effect.show(caster, {:unit, Active.target_unit_ref(caster, target)}, level, definition)
 
     Combat.execute_splash_attack(
       caster,

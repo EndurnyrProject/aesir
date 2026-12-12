@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsBullseye do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 503,
     name: :gs_bullseye,
+    shows_own_effect: true,
     display_name: "Bull's Eye",
     max_level: 1,
     requires: [],

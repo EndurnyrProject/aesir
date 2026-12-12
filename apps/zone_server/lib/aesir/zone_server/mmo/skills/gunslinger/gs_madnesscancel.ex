@@ -1,13 +1,15 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsMadnesscancel do
   @moduledoc """
   Madness Canceller (GS_MADNESSCANCEL) starts SC_MADNESSCANCEL for 15 s.
-  Casting it while the status is held ends the status instead and still spends
-  30 SP and the coins. Renewal: 1 coin, 1600 ms cast plus 400 ms fixed, 3 s
-  delay. Pre-renewal: 4 coins, 3000 ms cast, 4 s delay.
+  Casting it while the status is held ends the status instead, shows the skill
+  as failed, and still spends 30 SP and the coins. Renewal: 1 coin, 1600 ms
+  cast plus 400 ms fixed, 3 s delay. Pre-renewal: 4 coins, 3000 ms cast, 4 s
+  delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     id: 504,
     name: :gs_madnesscancel,
+    shows_own_effect: true,
     requires: [],
     display_name: "Madness Canceller",
     max_level: 1,
@@ -24,6 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsMadnesscancel do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -34,7 +37,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsMadnesscancel do
           {:ok, PlayerState.t()}
   def cast(%{character_id: caster_id} = caster, :self, level, definition) do
     params = [val1: level, caster_id: caster_id, duration: hd(definition.duration)]
-    StatusInterpreter.apply_status(:player, caster_id, :sc_madnesscancel, params)
+
+    result =
+      StatusInterpreter.apply_status_with_events(:player, caster_id, :sc_madnesscancel, params)
+
+    Effect.show(caster, :self, level, definition, start_outcome(result))
     {:ok, caster}
   end
+
+  defp start_outcome({:ok, events}) do
+    if {:sc_madnesscancel, :apply} in events, do: :ok, else: {:error, :ended}
+  end
+
+  defp start_outcome(failed), do: failed
 end

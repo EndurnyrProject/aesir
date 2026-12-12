@@ -36,14 +36,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkRun do
     after_cast_delay: [renewal: List.duplicate(300, 10), pre_renewal: []],
     duration2: List.duplicate(150_000, 10)
 
-  alias Aesir.Net.SkillEffect
-  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Passive
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning, as: Running
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
-  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -86,23 +84,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkRun do
         )
       end
 
-    show(caster, definition.id, level, if(result == :ok, do: 1, else: 0))
+    Effect.show(caster, :self, level, definition, result)
     {:ok, caster}
-  end
-
-  defp show(
-         %PlayerState{character_id: id, map_name: map_name, x: x, y: y},
-         skill_id,
-         level,
-         result
-       ) do
-    Broadcast.to_in_range(map_name, x, y, Config.view_range(), %SkillEffect{
-      src_id: id,
-      target_id: id,
-      skill_id: skill_id,
-      level: level,
-      result: result
-    })
   end
 
   @impl Passive

@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkJumpkick do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 421,
     name: :tk_jumpkick,
+    effect_source: :none,
     hit: :multi_hit,
     display_name: "Flying Kick",
     requires: [],

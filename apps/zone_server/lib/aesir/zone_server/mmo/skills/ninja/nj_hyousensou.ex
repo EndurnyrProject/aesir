@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHyousensou do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 537,
     name: :nj_hyousensou,
+    shows_own_effect: true,
     hit: :multi_hit,
     display_name: "Spear of Ice",
     requires: [],

@@ -36,7 +36,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsGatlingfeverTest do
   end
 
   test "gatlingfever toggle skips weapon and SP costs when held" do
-    caster = PlayerStateFixture.build(%{character_id: @id, stats: %{current_state: %{sp: 0}}})
+    caster =
+      PlayerStateFixture.build(%{
+        character_id: @id,
+        x: 10,
+        y: 10,
+        map_name: "prontera",
+        stats: %{current_state: %{sp: 0}}
+      })
+
     :ok = StatusStorage.apply_status(:player, @id, :sc_gatlingfever, val1: 5)
     assert Caster.Player.toggle_off?(caster, GsGatlingfever.definition())
     assert {:ok, ^caster} = GsGatlingfever.cast(caster, :self, 5, GsGatlingfever.definition())

@@ -22,6 +22,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjBakuenryu do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 536,
     name: :nj_bakuenryu,
+    shows_own_effect: true,
+    effect_source: :caster,
     hit: :multi_hit,
     display_name: "Raging Fire Dragon",
     max_level: 5,
@@ -40,22 +42,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjBakuenryu do
     sp_cost: [20, 25, 30, 35, 40],
     item_cost: [%{id: 7521, amount: 1}]
 
-  alias Aesir.Net.SkillEffect
-  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.MagicAttack
   alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
-  alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
   alias Aesir.ZoneServer.Mmo.Skill.Unit.LifecyclePolicy
-  alias Aesir.ZoneServer.Unit.Broadcast
 
   @behaviour Active
   @behaviour Ground
@@ -70,7 +69,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjBakuenryu do
 
     case primary(attacker, target) do
       {:ok, cell} ->
-        show_effect(caster, target, cell, level, definition)
+        Effect.show(caster, {:unit, target}, level, definition)
         place(caster, level, cell)
 
       {:immune, primary} ->
@@ -156,17 +155,4 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjBakuenryu do
         if Unit.paid_refusal?(reason), do: {:ok, caster}, else: {:error, reason}
     end
   end
-
-  defp show_effect(caster, target, {x, y}, level, definition) do
-    Broadcast.to_in_range(caster.map_name, x, y, Config.view_range(), %SkillEffect{
-      skill_id: definition.id,
-      level: level,
-      src_id: Caster.for(caster).id(caster),
-      target_id: bare_id(target),
-      result: 1
-    })
-  end
-
-  defp bare_id({_type, id}), do: id
-  defp bare_id(id), do: id
 end

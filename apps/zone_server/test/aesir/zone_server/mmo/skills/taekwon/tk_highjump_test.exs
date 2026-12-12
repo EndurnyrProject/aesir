@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkHighjumpTest do
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
 
+  alias Aesir.Net.SkillEffect
   alias Aesir.TestMob
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.EtsTable
@@ -20,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkHighjumpTest do
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
   alias Aesir.ZoneServer.Mmo.Skills.Taekwon.TkHighjump
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -88,6 +90,29 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkHighjumpTest do
 
       assert stayed.pending_forced_movement == nil
       assert stayed.stats.current_state.sp == player.stats.current_state.sp - 50
+    end
+
+    test "a noteleport refusal still shows the jump at its level, succeeded" do
+      test_pid = self()
+
+      stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, packet ->
+        send(test_pid, {:broadcast, packet})
+        :ok
+      end)
+
+      :ok = MapFlags.set_runtime(@map, :noteleport, true)
+      player = jumper(dir: @east)
+      id = player.character_id
+
+      assert {:ok, stayed} = Interpreter.complete_cast(player, 426, 3, :self)
+
+      assert {stayed.x, stayed.y, stayed.pending_forced_movement} == {20, 20, nil}
+
+      assert_received {:broadcast,
+                       %SkillEffect{skill_id: 426, src_id: ^id, target_id: ^id} = effect}
+
+      assert %{level: 3, result: 1} = effect
+      refute_received {:broadcast, %SkillEffect{}}
     end
 
     test "a castle outside the siege is no exception" do

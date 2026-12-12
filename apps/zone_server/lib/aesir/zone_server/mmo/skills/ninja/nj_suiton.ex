@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjSuiton do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 538,
     name: :nj_suiton,
+    shows_own_effect: true,
     requires: [],
     display_name: "Hidden Water",
     max_level: 10,

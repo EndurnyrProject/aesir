@@ -20,6 +20,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjRaigekisai do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 541,
     name: :nj_raigekisai,
+    shows_own_effect: true,
+    effect_source: :none,
     display_name: "Lightning Strike of Destruction",
     max_level: 5,
     requires: [],

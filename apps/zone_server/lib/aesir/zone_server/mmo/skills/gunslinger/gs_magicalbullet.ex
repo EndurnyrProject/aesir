@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsMagicalbullet do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 507,
     name: :gs_magicalbullet,
+    shows_own_effect: true,
     display_name: "Magical Bullet",
     max_level: 1,
     requires: [],
@@ -29,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsMagicalbullet do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.DamageInputs
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Mob.MobState
 
@@ -38,7 +40,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsMagicalbullet do
   def cast(caster, target, level, definition) do
     case GameMode.mode() do
       :renewal ->
-        buff(:player, caster.character_id, level, definition)
+        Effect.show(
+          caster,
+          :self,
+          level,
+          definition,
+          buff(:player, caster.character_id, level, definition)
+        )
+
         {:ok, caster}
 
       :pre_renewal ->
@@ -50,7 +59,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsMagicalbullet do
   def mob_cast(%MobState{instance_id: id} = caster, target, level, definition, _row) do
     case GameMode.mode() do
       :renewal ->
-        buff(:mob, id, level, definition)
+        Effect.show(caster, :self, level, definition, buff(:mob, id, level, definition))
         {:ok, caster}
 
       :pre_renewal ->

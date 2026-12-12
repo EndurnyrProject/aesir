@@ -24,12 +24,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkSevenwind do
     duration: List.duplicate(300_000, 7),
     status: :sc_sevenwind
 
-  alias Aesir.Net.SkillEffect
-  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
-  alias Aesir.ZoneServer.Unit.Broadcast
 
   @behaviour Active
 
@@ -56,21 +54,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkSevenwind do
       duration: List.last(definition.duration)
     ]
 
-    endowed? =
+    endowed =
       case Map.fetch(@endows, level) do
-        {:ok, endow} -> StatusInterpreter.apply_status(type, id, endow, params) == :ok
-        :error -> false
+        {:ok, endow} -> StatusInterpreter.apply_status(type, id, endow, params)
+        :error -> {:error, :no_element}
       end
 
-    {map_name, x, y} = adapter.position(caster)
-
-    Broadcast.to_in_range(map_name, x, y, Config.view_range(), %SkillEffect{
-      skill_id: definition.id,
-      level: level,
-      src_id: id,
-      target_id: id,
-      result: if(endowed?, do: 1, else: 0)
-    })
+    Effect.show(caster, :self, level, definition, endowed)
 
     StatusInterpreter.apply_status(type, id, :sc_sevenwind, params)
     {:ok, caster}

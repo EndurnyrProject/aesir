@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsIncreasing do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 506,
     name: :gs_increasing,
+    shows_own_effect: true,
     requires: [],
     display_name: "Increasing Accuracy",
     max_level: 1,
@@ -20,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsIncreasing do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -30,7 +32,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsIncreasing do
           {:ok, PlayerState.t()}
   def cast(%{character_id: caster_id} = caster, :self, level, definition) do
     params = [val1: level, caster_id: caster_id, duration: hd(definition.duration)]
-    StatusInterpreter.apply_status(:player, caster_id, :sc_increasing, params)
+    started = StatusInterpreter.apply_status(:player, caster_id, :sc_increasing, params)
+    Effect.show(caster, :self, level, definition, started)
     {:ok, caster}
   end
 end

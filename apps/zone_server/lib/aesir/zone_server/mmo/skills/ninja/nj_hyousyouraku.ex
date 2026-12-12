@@ -15,6 +15,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHyousyouraku do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 539,
     name: :nj_hyousyouraku,
+    shows_own_effect: true,
+    effect_source: :none,
     display_name: "Ice Meteor",
     max_level: 5,
     requires: [],

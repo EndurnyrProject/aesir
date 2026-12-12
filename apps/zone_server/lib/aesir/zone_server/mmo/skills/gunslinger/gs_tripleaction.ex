@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsTripleaction do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 502,
     name: :gs_tripleaction,
+    shows_own_effect: true,
     hit: :multi_hit,
     display_name: "Triple Action",
     max_level: 1,

@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSelfBuffsTest do
   import Aesir.TestEtsSetup
 
   alias Aesir.Commons.GameMode
+  alias Aesir.Net.SkillEffect
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter, as: SkillInterpreter
   alias Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsMadnesscancel
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Increasing
@@ -15,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSelfBuffsTest do
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.PlayerStateFixture
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -54,6 +56,33 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSelfBuffsTest do
       assert StatusStorage.has_status?(:player, @target, :sc_madnesscancel)
 
       assert {:ok, ^caster} = GsMadnesscancel.cast(caster, :self, 1, definition)
+      refute StatusStorage.has_status?(:player, @target, :sc_madnesscancel)
+    end
+
+    test "the start shows success and the recast that ends it shows failure" do
+      test_pid = self()
+
+      stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, packet ->
+        send(test_pid, {:broadcast, packet})
+        :ok
+      end)
+
+      caster = player()
+      definition = GsMadnesscancel.definition()
+
+      assert {:ok, ^caster} = GsMadnesscancel.cast(caster, :self, 1, definition)
+
+      assert_received {:broadcast,
+                       %SkillEffect{skill_id: 504, src_id: @target, target_id: @target} = started}
+
+      assert %{level: 1, result: 1} = started
+
+      assert {:ok, ^caster} = GsMadnesscancel.cast(caster, :self, 1, definition)
+
+      assert_received {:broadcast,
+                       %SkillEffect{skill_id: 504, src_id: @target, target_id: @target} = ended}
+
+      assert %{level: 1, result: 0} = ended
       refute StatusStorage.has_status?(:player, @target, :sc_madnesscancel)
     end
   end
@@ -165,6 +194,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSelfBuffsTest do
 
     state = %PlayerState{
       character_id: @target,
+      x: 10,
+      y: 10,
+      map_name: "prontera",
       action_state: :idle,
       stats: %{current_state: stats}
     }

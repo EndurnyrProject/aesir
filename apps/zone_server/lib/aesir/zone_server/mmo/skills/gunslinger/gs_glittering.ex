@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsGlittering do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 500,
     name: :gs_glittering,
+    shows_own_effect: true,
     requires: [],
     display_name: "Flip the Coin",
     max_level: 5,
@@ -26,6 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsGlittering do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
 
@@ -47,7 +49,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsGlittering do
   @impl Active
   @spec cast(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, Active.caster()}
-  def cast(%PlayerState{} = caster, :self, level, _definition) do
+  def cast(%PlayerState{} = caster, :self, level, definition) do
+    Effect.show(caster, :self, level, definition)
     {:ok, flip(caster, coin_lands?(level, :rand.uniform(100)))}
   end
 

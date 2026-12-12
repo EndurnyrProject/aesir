@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsSpreadattack do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 520,
     name: :gs_spreadattack,
+    shows_own_effect: true,
     display_name: "Spread Attack",
     max_level: 10,
     requires: [],

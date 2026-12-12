@@ -35,14 +35,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjBunsinjyutsu do
     after_cast_delay: List.duplicate(1_000, 10),
     duration: Enum.map(0..9, &(60_000 + 20_000 * &1))
 
-  alias Aesir.Net.SkillEffect
-  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
-  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
@@ -78,26 +76,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjBunsinjyutsu do
     {:ok, ended} =
       StatusInterpreter.remove_status_with_events(unit_type, caster_id, :sc_bunsinjyutsu, [])
 
-    {started?, started} =
-      case StatusInterpreter.apply_status_with_events(
-             unit_type,
-             caster_id,
-             :sc_bunsinjyutsu,
-             params
-           ) do
-        {:ok, events} -> {true, events}
-        {:error, _reason, events} -> {false, events}
+    start =
+      StatusInterpreter.apply_status_with_events(unit_type, caster_id, :sc_bunsinjyutsu, params)
+
+    started =
+      case start do
+        {:ok, events} -> events
+        {:error, _reason, events} -> events
       end
 
-    {map_name, x, y} = adapter.position(caster)
-
-    Broadcast.to_in_range(map_name, x, y, Config.view_range(), %SkillEffect{
-      skill_id: definition.id,
-      level: level,
-      src_id: caster_id,
-      target_id: caster_id,
-      result: if(started?, do: 1, else: 0)
-    })
+    Effect.show(caster, :self, level, definition, start)
 
     {:ok, nen} = StatusInterpreter.remove_status_with_events(unit_type, caster_id, :sc_nen, [])
     finish(caster, ended ++ started ++ nen)

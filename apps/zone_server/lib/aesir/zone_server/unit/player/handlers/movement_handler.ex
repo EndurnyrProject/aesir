@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   alias Aesir.Net.Knockback
   alias Aesir.Net.MoveStop
   alias Aesir.Net.SelfMove
-  alias Aesir.Net.SkillEffect
   alias Aesir.Net.UnitDespawn
   alias Aesir.Net.UnitSpawn
   alias Aesir.ZoneServer.CharacterPersistence
@@ -27,6 +26,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster.Player, as: PlayerCaster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning, as: Running
   alias Aesir.ZoneServer.Mmo.Skill.Unit, as: SkillUnit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
@@ -797,7 +797,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   """
   @spec handle_resume_run(SessionState.t()) :: {:noreply, SessionState.t()}
   def handle_resume_run(%{game_state: game_state} = state) do
-    %PlayerState{character_id: id, map_name: map_name, x: x, y: y} = game_state
+    %PlayerState{character_id: id} = game_state
     level = if game_state.casting, do: game_state.casting.skill_level, else: 0
 
     result =
@@ -809,13 +809,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
         source_type: :player
       )
 
-    Broadcast.to_in_range(map_name, x, y, Config.view_range(), %SkillEffect{
-      src_id: id,
-      target_id: id,
-      skill_id: TkRun.definition().id,
-      level: level,
-      result: if(result == :ok, do: 1, else: 0)
-    })
+    Effect.show(game_state, :self, level, TkRun.definition(), result)
 
     {:noreply, state}
   end

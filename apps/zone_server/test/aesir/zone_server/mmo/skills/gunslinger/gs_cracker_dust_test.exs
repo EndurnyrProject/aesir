@@ -17,7 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsCrackerDustTest do
     caster = %PlayerState{character_id: 1, x: 0, y: 0}
 
     for {distance, rate} <- Enum.with_index([65, 60, 55, 50, 45, 40, 35, 30, 30]) do
-      expect(TargetResolver, :resolve_target_position, fn {:mob, 2} ->
+      expect(TargetResolver, :resolve_target_position, 2, fn {:mob, 2} ->
         {:ok, :mob, {rate, 0, "map"}}
       end)
 

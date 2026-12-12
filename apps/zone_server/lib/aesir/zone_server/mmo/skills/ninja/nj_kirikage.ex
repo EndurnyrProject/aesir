@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKirikage do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 530,
     name: :nj_kirikage,
+    shows_own_effect: true,
     range_class: [all: :short],
     display_name: "Shadow Slash",
     max_level: 5,

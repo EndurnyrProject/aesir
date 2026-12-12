@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkHighjump do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 426,
     name: :tk_highjump,
+    shows_own_effect: true,
     requires: [],
     display_name: "Taekwon Jump",
     max_level: 5,
@@ -39,6 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkHighjump do
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning
   alias Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler
@@ -48,7 +50,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkHighjump do
   @behaviour Active
 
   @impl Active
-  def cast(%{map_name: map_name, x: x, y: y, dir: dir} = caster, _target, level, _definition) do
+  def cast(%{map_name: map_name, x: x, y: y, dir: dir} = caster, _target, level, definition) do
+    Effect.show(caster, :self, level, definition)
     {dx, dy} = Geometry.facing_delta(dir)
     reach = reach(dir, level)
     landing = {x + dx * reach, y + dy * reach}

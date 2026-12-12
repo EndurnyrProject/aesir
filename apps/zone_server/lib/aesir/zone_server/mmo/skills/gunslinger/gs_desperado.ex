@@ -20,6 +20,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDesperado do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 516,
     name: :gs_desperado,
+    shows_own_effect: true,
+    effect_source: :none,
     hit: :multi_hit,
     dummy_unit: true,
     display_name: "Desperado",

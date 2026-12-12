@@ -19,18 +19,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
 
   use TypedStruct
 
-  alias Aesir.Net.SkillEffect
-  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
   alias Aesir.ZoneServer.Mmo.Fame.TaekwonBoard
   alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonRanker
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
-  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Ref
@@ -68,7 +67,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
     id = adapter.id(caster)
     type = adapter.unit_type(caster)
     result = Interpreter.toggle_status(type, id, definition.status, val1: level)
-    show_stance(caster, id, definition.id, level, if(match?({:ok, _}, result), do: 1, else: 0))
+    Effect.show(caster, :self, level, definition, result)
     {:ok, caster}
   end
 
@@ -78,7 +77,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
       when outcome in [:block, :hit] do
     with true <- PlayerState.living?(player),
          {_status, stance_skill, kick, _chance} <- Enum.find(@stances, &stance_proc?(id, &1)) do
-      show_stance(player, id, stance_skill, 1, 1)
+      {:ok, stance} = Catalog.by_id(stance_skill)
+      Effect.show(player, :self, 1, stance)
       open(player, kick, now)
     else
       _no_stance -> player
@@ -342,17 +342,4 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
     do: :erlang.band(JobMapid.from_job(job_id), 0xFFF) == @soul_linker
 
   defp soul_linker?(_caster), do: false
-
-  defp show_stance(caster, id, skill_id, level, result) do
-    adapter = Caster.for(caster)
-    {map_name, x, y} = adapter.position(caster)
-
-    Broadcast.to_in_range(map_name, x, y, Config.view_range(), %SkillEffect{
-      src_id: id,
-      target_id: id,
-      skill_id: skill_id,
-      level: level,
-      result: result
-    })
-  end
 end

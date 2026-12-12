@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsGatlingfever do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 517,
     name: :gs_gatlingfever,
+    shows_own_effect: true,
     display_name: "Gatling Fever",
     max_level: 10,
     target_type: :self,
@@ -33,6 +34,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsGatlingfever do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -43,13 +45,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsGatlingfever do
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()}
   def cast(%PlayerState{character_id: id} = caster, :self, level, definition) do
-    toggle(:player, id, level, definition)
+    Effect.show(caster, :self, level, definition, toggle(:player, id, level, definition))
     {:ok, caster}
   end
 
   @impl Active
   def mob_cast(%MobState{instance_id: id} = caster, {:unit, :mob, id}, level, definition, _row) do
-    toggle(:mob, id, level, definition)
+    Effect.show(caster, :self, level, definition, toggle(:mob, id, level, definition))
     {:ok, caster}
   end
 

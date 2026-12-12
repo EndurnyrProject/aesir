@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjUtsusemi do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 531,
     name: :nj_utsusemi,
+    shows_own_effect: true,
     requires: [],
     display_name: "Cicada Skin Sheeding",
     max_level: 5,
@@ -24,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjUtsusemi do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -47,7 +49,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjUtsusemi do
       duration: Definition.table_at_level(definition.duration, level)
     ]
 
-    StatusInterpreter.apply_status(unit_type, caster_id, :sc_utsusemi, params)
+    started = StatusInterpreter.apply_status(unit_type, caster_id, :sc_utsusemi, params)
+    Effect.show(caster, :self, level, definition, started)
     {:ok, caster}
   end
 end

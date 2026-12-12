@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkCounter do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 419,
     name: :tk_counter,
+    shows_own_effect: true,
     hit: :multi_hit,
     display_name: "Counter Kick",
     requires: [],

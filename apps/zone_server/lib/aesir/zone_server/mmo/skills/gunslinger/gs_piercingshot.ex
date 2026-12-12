@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsPiercingshot do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 514,
     name: :gs_piercingshot,
+    shows_own_effect: true,
     display_name: "Piercing Shot",
     max_level: 5,
     duration2: [renewal: List.duplicate(108_000, 5), pre_renewal: List.duplicate(120_000, 5)],
