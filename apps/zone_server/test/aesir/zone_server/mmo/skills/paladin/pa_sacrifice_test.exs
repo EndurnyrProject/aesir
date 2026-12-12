@@ -5,11 +5,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaSacrificeTest do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Paladin.PaSacrifice
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
+
+  setup do
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+    :ok
+  end
 
   @tag game_mode: :renewal
   test "renewal has no after-cast delay" do

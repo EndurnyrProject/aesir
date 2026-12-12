@@ -65,6 +65,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler
   alias Aesir.ZoneServer.Unit.Player.Invincibility
+  alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SkillRequest
@@ -3025,6 +3026,30 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       assert SkillHandler.interrupt_cast_on_damage(state) == state
       assert state.game_state.action_state == :casting
       refute_received {:to_player, %CastCancel{}}
+    end
+
+    test "a landed Provoke cancels an unprotected cast and spares a protected one" do
+      test_pid = self()
+      stub(Broadcast, :to_player, fn 1000, packet -> send(test_pid, {:to_player, packet}) end)
+      stub(Broadcast, :to_in_range, fn "prontera", 150, 150, _range, _packet, _opts -> :ok end)
+
+      protected =
+        45
+        |> interrupting_state(fixed_offset: -100)
+        |> with_equipment_modifiers(%{no_cast_cancel: 1})
+
+      assert {:noreply, ^protected} =
+               PlayerSession.handle_cast({:skill, :interrupt_cancelable}, protected)
+
+      refute_received {:to_player, %CastCancel{}}
+
+      unprotected = interrupting_state(45, fixed_offset: -100)
+
+      assert {:noreply, cancelled} =
+               PlayerSession.handle_cast({:skill, :interrupt_cancelable}, unprotected)
+
+      assert cancelled.game_state.action_state == :idle
+      assert_received {:to_player, %CastCancel{gid: 1000}}
     end
 
     test "damage on a non-casting player is a no-op" do

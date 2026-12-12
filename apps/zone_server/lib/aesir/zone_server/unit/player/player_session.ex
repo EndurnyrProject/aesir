@@ -260,6 +260,14 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   def interrupt_cast(pid), do: GenServer.cast(pid, {:skill, :interrupt})
 
   @doc """
+  Cancels the player's in-flight cast only when it could be cut short by
+  damage (a landed Provoke): the skill must be cancelable and no cast-protection
+  equipment may hold it. Fire-and-forget; a player with no cast is unchanged.
+  """
+  @spec interrupt_cancelable_cast(pid()) :: :ok
+  def interrupt_cancelable_cast(pid), do: GenServer.cast(pid, {:skill, :interrupt_cancelable})
+
+  @doc """
   Takes `amount` HP from this player without any source, damage reaction or
   kill: a no-op unless `amount` is below current HP. Fire-and-forget.
   """
@@ -1679,6 +1687,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @impl true
   def handle_cast({:skill, :interrupt}, state) do
     SkillHandler.interrupt_cast(state)
+  end
+
+  # Skill: another unit cancels this player's cast unless it is protected (Provoke).
+  @impl true
+  def handle_cast({:skill, :interrupt_cancelable}, state) do
+    {:noreply, SkillHandler.interrupt_cast_on_damage(state)}
   end
 
   # Skill: a bolt SA_AUTOSPELL armed, procced by one of this player's weapon

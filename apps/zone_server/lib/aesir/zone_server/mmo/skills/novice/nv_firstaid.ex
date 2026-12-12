@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Novice.NvFirstaid do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 142,
     name: :nv_firstaid,
+    shows_own_effect: true,
     display_name: "First Aid",
     max_level: 1,
     target_type: :self,
@@ -21,13 +22,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Novice.NvFirstaid do
     damage_kind: :none
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
 
   @heal_amount 5
 
   @behaviour Active
 
   @impl Active
-  def cast(%{stats: stats} = caster, :self, _level, _definition) do
+  def cast(%{stats: stats} = caster, :self, _level, definition) do
+    Effect.show(caster, :self, @heal_amount, definition)
     current = stats.current_state
     healed = min(stats.derived_stats.max_hp, current.hp + @heal_amount)
     {:ok, %{caster | stats: %{stats | current_state: %{current | hp: healed}}}}

@@ -9,12 +9,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrDefenderTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Defender
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEntry
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
+
+  setup do
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+    :ok
+  end
 
   @caster_id 3100
   @shield_id 2109
@@ -94,7 +100,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrDefenderTest do
         {:ok, :applied}
       end)
 
-      assert {:ok, ^caster} = CrDefender.cast(caster, :self, 3, %{})
+      assert {:ok, ^caster} = CrDefender.cast(caster, :self, 3, CrDefender.definition())
     end
 
     test "re-casting toggles the status off" do
@@ -104,7 +110,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrDefenderTest do
         {:ok, :removed}
       end)
 
-      assert {:ok, ^caster} = CrDefender.cast(caster, :self, 3, %{})
+      assert {:ok, ^caster} = CrDefender.cast(caster, :self, 3, CrDefender.definition())
     end
 
     test "a mob caster toggles through :mob, not :player" do
@@ -115,7 +121,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrDefenderTest do
         {:ok, :applied}
       end)
 
-      assert {:ok, ^mob} = CrDefender.cast(mob, :self, 5, %{})
+      assert {:ok, ^mob} = CrDefender.cast(mob, :self, 5, CrDefender.definition())
     end
 
     test "keeps the cast when the toggle refuses" do
@@ -125,7 +131,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrDefenderTest do
         {:error, :status_blocked}
       end)
 
-      assert {:ok, ^caster} = CrDefender.cast(caster, :self, 1, %{})
+      assert {:ok, ^caster} = CrDefender.cast(caster, :self, 1, CrDefender.definition())
     end
   end
 

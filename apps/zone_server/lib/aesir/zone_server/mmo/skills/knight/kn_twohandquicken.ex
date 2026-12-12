@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnTwohandquicken do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 60,
     name: :kn_twohandquicken,
+    shows_own_effect: true,
     requires: [],
     status: :sc_twohandquicken,
     display_name: "Two-Hand Quicken",
@@ -40,6 +41,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnTwohandquicken do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -60,7 +62,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnTwohandquicken do
     duration = Definition.table_at_level(definition.duration, level)
     params = [val1: level, val2: @fixed_aspd, caster_id: unit_id, duration: duration]
 
-    StatusInterpreter.apply_status(unit_type, unit_id, :sc_twohandquicken, params)
+    outcome = StatusInterpreter.apply_status(unit_type, unit_id, :sc_twohandquicken, params)
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

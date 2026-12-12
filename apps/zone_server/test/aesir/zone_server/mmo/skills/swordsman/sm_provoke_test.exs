@@ -9,11 +9,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvokeTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry, as: StatusRegistry
   alias Aesir.ZoneServer.TrapTestHelper
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
+
+  setup do
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+    :ok
+  end
 
   test "cast/4 applies SC_PROVOKE to mob with val2=2+3*level, val3=5+5*level" do
     {:ok, definition} = Catalog.by_id(6)
@@ -35,7 +41,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvokeTest do
                                                   val3: 20,
                                                   caster_id: 1,
                                                   source_type: :player,
-                                                  duration: ^duration
+                                                  duration: ^duration,
+                                                  success_rate: 177
                                                 ] ->
       :ok
     end)
@@ -88,7 +95,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvokeTest do
     assert {:ok, ^caster} = SmProvoke.cast(caster, {:unit, mob_id}, 1, definition)
   end
 
-  test "never lands when the target far outlevels the caster, and still completes the cast" do
+  test "never lands when the target far outlevels the caster, and reports the failure" do
     {:ok, definition} = Catalog.by_id(6)
     caster = caster_at_level(1)
     mob_id = 500
@@ -97,10 +104,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvokeTest do
       {:ok, self(), mob_at_level(mob_id, 200), :mob}
     end)
 
-    reject(&StatusInterpreter.apply_status/4)
+    expect(StatusInterpreter, :apply_status, fn :mob, ^mob_id, :sc_provoke, params ->
+      assert params[:success_rate] == 70 + 3 + 1 - 200
+      {:error, :resisted}
+    end)
+
     reject(&EquipComa.trigger?/2)
 
-    assert {:ok, ^caster} = SmProvoke.cast(caster, {:unit, mob_id}, 1, definition)
+    assert {:failed, ^caster, :resisted} =
+             SmProvoke.cast(caster, {:unit, mob_id}, 1, definition)
   end
 
   test "skips the roll rather than losing the taunt when a level cannot be read" do

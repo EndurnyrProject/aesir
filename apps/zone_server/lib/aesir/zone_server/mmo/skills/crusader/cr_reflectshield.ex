@@ -4,13 +4,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrReflectshield do
   reflects 10% plus 3% per level of every short-range physical hit back to the
   attacker. A player caster needs a shield; a mob caster skips the check. Re-casting
   turns it off, and Devotion mirrors it to devotees. A mob-skill row may target the
-  caster by id; either shape toggles the caster.
+  caster by id; either shape toggles the caster. A caster under Dark Crow
+  cannot raise it: the cast fails before the status starts and shows nothing;
+  only a player caster is told.
 
   Renewal and pre-renewal agree.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     id: 252,
     name: :cr_reflectshield,
+    shows_own_effect: true,
     no_add_eff: true,
     requires: [],
     status: :sc_reflectshield,
@@ -23,7 +26,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrReflectshield do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
@@ -42,17 +47,24 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrReflectshield do
 
   @impl Active
   @spec cast(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, Active.caster()} | {:error, atom()}
+          {:ok, Active.caster()} | {:failed, Active.caster(), :skill_failed}
   def cast(caster, :self, level, definition), do: toggle(caster, level, definition)
   def cast(caster, {:unit, _id}, level, definition), do: toggle(caster, level, definition)
 
   @spec toggle(Active.caster(), pos_integer(), Definition.t()) ::
-          {:ok, Active.caster()} | {:error, atom()}
-  defp toggle(caster, level, _definition) do
+          {:ok, Active.caster()} | {:failed, Active.caster(), :skill_failed}
+  defp toggle(caster, level, definition) do
     unit_type = caster.__struct__.get_unit_type(caster)
     unit_id = caster.__struct__.get_unit_id(caster)
 
-    StatusInterpreter.apply_status(unit_type, unit_id, :sc_reflectshield, val1: level)
-    {:ok, caster}
+    if StatusStorage.has_status?(unit_type, unit_id, :sc_darkcrow) do
+      {:failed, caster, :skill_failed}
+    else
+      outcome =
+        StatusInterpreter.apply_status(unit_type, unit_id, :sc_reflectshield, val1: level)
+
+      Effect.show(caster, :self, level, definition, outcome)
+      {:ok, caster}
+    end
   end
 end

@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnPierce do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 56,
     name: :kn_pierce,
+    shows_own_effect: true,
     hit: :multi_hit,
     requires: [],
     display_name: "Pierce",

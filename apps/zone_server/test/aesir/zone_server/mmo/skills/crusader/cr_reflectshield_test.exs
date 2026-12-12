@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrReflectshieldTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.TrapTestHelper
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
@@ -23,6 +24,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrReflectshieldTest do
   setup :set_mimic_from_context
   setup :disable_delay
   setup :verify_on_exit!
+
+  setup do
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+    :ok
+  end
 
   @victim_id 4100
   @attacker_id 4200
@@ -137,7 +143,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrReflectshieldTest do
       stub_unit_info(@victim_id)
       caster = caster(%Equipment{left_hand: @shield_id})
 
-      assert {:ok, ^caster} = CrReflectshield.cast(caster, :self, 3, %{})
+      assert {:ok, ^caster} = CrReflectshield.cast(caster, :self, 3, CrReflectshield.definition())
       assert StatusStorage.has_status?(:player, @victim_id, :sc_reflectshield)
       assert %{val1: 3} = StatusStorage.get_status(:player, @victim_id, :sc_reflectshield)
     end
@@ -146,10 +152,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrReflectshieldTest do
       stub_unit_info(@victim_id)
       caster = caster(%Equipment{left_hand: @shield_id})
 
-      assert {:ok, ^caster} = CrReflectshield.cast(caster, :self, 3, %{})
+      assert {:ok, ^caster} = CrReflectshield.cast(caster, :self, 3, CrReflectshield.definition())
       assert StatusStorage.has_status?(:player, @victim_id, :sc_reflectshield)
 
-      assert {:ok, ^caster} = CrReflectshield.cast(caster, :self, 3, %{})
+      assert {:ok, ^caster} = CrReflectshield.cast(caster, :self, 3, CrReflectshield.definition())
       assert StatusStorage.has_status?(:player, @victim_id, :sc_reflectshield)
     end
 
@@ -157,7 +163,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrReflectshieldTest do
       stub_unit_info(@victim_id)
       caster = caster(%Equipment{left_hand: @shield_id})
 
-      assert {:ok, ^caster} = CrReflectshield.cast(caster, {:unit, 999_999}, 3, %{})
+      assert {:ok, ^caster} =
+               CrReflectshield.cast(caster, {:unit, 999_999}, 3, CrReflectshield.definition())
+
       assert StatusStorage.has_status?(:player, @victim_id, :sc_reflectshield)
     end
 
@@ -165,7 +173,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrReflectshieldTest do
       mob = mob_caster()
       stub_unit_info(9003, :mob)
 
-      assert {:ok, ^mob} = CrReflectshield.cast(mob, :self, 5, %{})
+      assert {:ok, ^mob} = CrReflectshield.cast(mob, :self, 5, CrReflectshield.definition())
       assert StatusStorage.has_status?(:mob, 9003, :sc_reflectshield)
     end
   end

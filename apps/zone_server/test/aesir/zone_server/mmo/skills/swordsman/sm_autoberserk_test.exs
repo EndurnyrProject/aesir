@@ -5,13 +5,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmAutoberserkTest do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Swordsman.SmAutoberserk
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
 
+  setup do
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+    :ok
+  end
+
   test "cast/4 applies SC_AUTOBERSERK on first cast" do
     {:ok, definition} = Catalog.by_id(146)
-    caster = %{character_id: 3000}
+    caster = struct(PlayerState, character_id: 3000)
 
     expect(StatusInterpreter, :toggle_status, fn :player, 3000, :sc_autoberserk, [] ->
       {:ok, :applied}
@@ -22,7 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmAutoberserkTest do
 
   test "cast/4 removes SC_AUTOBERSERK on second cast" do
     {:ok, definition} = Catalog.by_id(146)
-    caster = %{character_id: 3000}
+    caster = struct(PlayerState, character_id: 3000)
 
     expect(StatusInterpreter, :toggle_status, fn :player, 3000, :sc_autoberserk, [] ->
       {:ok, :removed}
@@ -33,7 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmAutoberserkTest do
 
   test "cast/4 keeps the cast when toggle_status refuses" do
     {:ok, definition} = Catalog.by_id(146)
-    caster = %{character_id: 3000}
+    caster = struct(PlayerState, character_id: 3000)
 
     expect(StatusInterpreter, :toggle_status, fn :player, 3000, :sc_autoberserk, [] ->
       {:error, :immune}

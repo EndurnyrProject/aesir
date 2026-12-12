@@ -5,11 +5,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidenceTest do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidence
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
+
+  setup do
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+    :ok
+  end
 
   defp definition do
     {:ok, definition} = Catalog.by_name(:cr_providence)
@@ -34,7 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidenceTest do
 
   describe "validate/4" do
     test "a Crusader-class target fails inside the implementation, not here" do
-      caster = %{character_id: 1000}
+      caster = struct(PlayerState, character_id: 1000)
       target_id = 2000
 
       stub(UnitRegistry, :get_unit, fn :player, ^target_id ->
@@ -45,7 +51,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidenceTest do
     end
 
     test "a Paladin-class target fails inside the implementation, not here" do
-      caster = %{character_id: 1000}
+      caster = struct(PlayerState, character_id: 1000)
       target_id = 2001
 
       stub(UnitRegistry, :get_unit, fn :player, ^target_id ->
@@ -56,7 +62,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidenceTest do
     end
 
     test "self passes validation even when the caster is Crusader-class" do
-      caster = %{character_id: 3000}
+      caster = struct(PlayerState, character_id: 3000)
 
       stub(UnitRegistry, :get_unit, fn :player, 3000 ->
         {:ok, {PlayerState, player_state(14), self()}}
@@ -66,7 +72,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidenceTest do
     end
 
     test "allows a non-Crusader ally" do
-      caster = %{character_id: 1000}
+      caster = struct(PlayerState, character_id: 1000)
       target_id = 2002
 
       stub(UnitRegistry, :get_unit, fn :player, ^target_id ->
@@ -77,7 +83,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidenceTest do
     end
 
     test "allows a mob target" do
-      caster = %{character_id: 1000}
+      caster = struct(PlayerState, character_id: 1000)
       target_id = 2003
       stub(UnitRegistry, :get_unit, fn :player, ^target_id -> {:error, :not_found} end)
 
@@ -87,7 +93,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidenceTest do
 
   describe "cast/4" do
     test "applies sc_providence to a player ally at level 1" do
-      caster = %{character_id: 1000}
+      caster = struct(PlayerState, character_id: 1000)
       target_id = 2000
       stub(UnitRegistry, :unit_exists?, fn :mob, ^target_id -> false end)
 
@@ -102,7 +108,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidenceTest do
     end
 
     test "applies sc_providence to a mob at level 5" do
-      caster = %{character_id: 1000}
+      caster = struct(PlayerState, character_id: 1000)
       target_id = 2001
       stub(UnitRegistry, :unit_exists?, fn :mob, ^target_id -> true end)
 
@@ -116,7 +122,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidenceTest do
     end
 
     test "keeps the cast when the status is refused" do
-      caster = %{character_id: 1000}
+      caster = struct(PlayerState, character_id: 1000)
       target_id = 2002
       stub(UnitRegistry, :unit_exists?, fn :mob, ^target_id -> false end)
 
@@ -128,7 +134,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidenceTest do
     end
 
     test "a Crusader-class target is a reported failure from the implementation" do
-      caster = %{character_id: 1000}
+      caster = struct(PlayerState, character_id: 1000)
       target_id = 2002
       stub(UnitRegistry, :unit_exists?, fn :mob, ^target_id -> false end)
 

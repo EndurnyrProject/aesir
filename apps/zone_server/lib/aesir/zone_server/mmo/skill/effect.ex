@@ -65,13 +65,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Effect do
 
   @doc """
   Shows another skill's effect around `target` (a heal number); `source_id` 0
-  means no source.
+  means no source. `outcome` decides the result as it does for `show/5`.
 
   Takes no caster, so the session that settles the number can send it. Sends
   nothing when the target has no position.
   """
-  @spec show_as(non_neg_integer(), Ref.t(), integer(), non_neg_integer()) :: :ok
-  def show_as(source_id, {_type, target_id} = target, skill_id, number) do
+  @spec show_as(non_neg_integer(), Ref.t(), integer(), non_neg_integer(), outcome()) :: :ok
+  def show_as(source_id, {_type, target_id} = target, skill_id, number, outcome \\ :ok) do
     case origin(target) do
       {:ok, origin} ->
         send_effect(origin, %{
@@ -80,7 +80,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Effect do
           level_display: :level,
           src_id: source_id,
           target_id: target_id,
-          result: 1
+          result: result(outcome)
         })
 
       :error ->

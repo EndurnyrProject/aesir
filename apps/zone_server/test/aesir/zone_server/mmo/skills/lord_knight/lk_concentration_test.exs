@@ -5,10 +5,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkConcentrationTest do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.LordKnight.LkConcentration
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
+
+  setup do
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+    :ok
+  end
 
   @tag game_mode: :renewal
   test "renewal level five applies status for 60 seconds" do

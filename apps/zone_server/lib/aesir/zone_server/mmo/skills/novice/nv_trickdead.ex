@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Novice.NvTrickdead do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 143,
     name: :nv_trickdead,
+    shows_own_effect: true,
     status: :sc_trickdead,
     toggleable: true,
     display_name: "Play Dead",
@@ -23,13 +24,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Novice.NvTrickdead do
     damage_kind: :none
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
 
   @impl Active
-  def cast(%{character_id: caster_id} = caster, :self, _level, _definition) do
-    StatusInterpreter.toggle_status(:player, caster_id, :sc_trickdead, [])
+  def cast(%{character_id: caster_id} = caster, :self, level, definition) do
+    outcome = StatusInterpreter.toggle_status(:player, caster_id, :sc_trickdead, [])
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

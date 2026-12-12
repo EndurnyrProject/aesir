@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrDevotion do
     id: 255,
     no_target_self: true,
     name: :cr_devotion,
+    shows_own_effect: true,
     requires: [:party],
     status: :sc_devotion,
     display_name: "Devotion",
@@ -40,6 +41,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrDevotion do
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.DevotionMirror
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.DevotedBy
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -200,7 +202,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrDevotion do
       state: %{peer: {:player, crusader_id}, link_id: link_id, range: range}
     ]
 
-    StatusInterpreter.apply_status(:player, devotee_id, :sc_devotion, params)
+    outcome = StatusInterpreter.apply_status(:player, devotee_id, :sc_devotion, params)
+    Effect.show(caster, {:unit, {:player, devotee_id}}, level, definition, outcome)
 
     case DevotedBy.link(crusader_id, devotee_id, link_id, slot) do
       :ok ->

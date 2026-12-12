@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrSpearquicken do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 258,
     name: :cr_spearquicken,
+    shows_own_effect: true,
     status: :sc_spearquicken,
     display_name: "Spear Quicken",
     max_level: 10,
@@ -35,6 +36,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrSpearquicken do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -55,7 +57,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrSpearquicken do
     duration = Definition.table_at_level(definition.duration, level)
     params = [val1: level, val2: @fixed_aspd, caster_id: unit_id, duration: duration]
 
-    StatusInterpreter.apply_status(unit_type, unit_id, :sc_spearquicken, params)
+    outcome = StatusInterpreter.apply_status(unit_type, unit_id, :sc_spearquicken, params)
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

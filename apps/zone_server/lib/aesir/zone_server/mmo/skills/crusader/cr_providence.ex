@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidence do
     id: 256,
     no_target_self: true,
     name: :cr_providence,
+    shows_own_effect: true,
     status: :sc_providence,
     display_name: "Resistant Souls",
     max_level: 5,
@@ -26,6 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidence do
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -77,7 +79,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidence do
     if unit_type == :player and crusader_class?(target_id) do
       {:failed, caster, :invalid_target}
     else
-      StatusInterpreter.apply_status(unit_type, target_id, :sc_providence, params)
+      outcome = StatusInterpreter.apply_status(unit_type, target_id, :sc_providence, params)
+      Effect.show(caster, {:unit, {unit_type, target_id}}, level, definition, outcome)
       {:ok, caster}
     end
   end

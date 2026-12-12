@@ -24,12 +24,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.Effects do
   require Logger
 
   alias Aesir.Commons.GameMode
-  alias Aesir.Net.SkillEffect
   alias Aesir.Net.SystemNotice
-  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.StatusEffect.ClearBuffs
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -195,21 +194,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.Effects do
     )
   end
 
-  defp show_provoke({_type, id} = target, level, result) do
-    case Combat.resolve_target_position(target) do
-      {:ok, _type, {x, y, map_name}} ->
-        Broadcast.to_in_range(map_name, x, y, Config.view_range(), %SkillEffect{
-          skill_id: @provoke_skill_id,
-          level: level,
-          src_id: 0,
-          target_id: id,
-          result: if(result == :ok, do: 1, else: 0)
-        })
-
-      {:error, _gone} ->
-        :ok
-    end
-  end
+  defp show_provoke(target, level, result),
+    do: Effect.show_as(0, target, @provoke_skill_id, level, result)
 
   defp notify(entry, {:player, character_id}) do
     case notice(entry) do

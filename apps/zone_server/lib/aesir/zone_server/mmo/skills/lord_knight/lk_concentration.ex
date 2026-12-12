@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkConcentration do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 357,
     name: :lk_concentration,
+    shows_own_effect: true,
     display_name: "Concentration",
     max_level: 5,
     target_type: :self,
@@ -20,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkConcentration do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
 
   @behaviour Active
@@ -34,12 +36,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkConcentration do
     type = caster.__struct__.get_unit_type(caster)
     id = caster.__struct__.get_unit_id(caster)
 
-    Interpreter.apply_status(type, id, :sc_concentration,
-      val1: level,
-      duration: Definition.table_at_level(definition.duration, level),
-      caster_id: id
-    )
+    outcome =
+      Interpreter.apply_status(type, id, :sc_concentration,
+        val1: level,
+        duration: Definition.table_at_level(definition.duration, level),
+        caster_id: id
+      )
 
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

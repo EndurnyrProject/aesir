@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkHeadcrush do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 398,
     name: :lk_headcrush,
+    shows_own_effect: true,
     display_name: "Head Crush",
     max_level: 5,
     duration2: [renewal: List.duplicate(108_000, 5), pre_renewal: List.duplicate(120_000, 5)],

@@ -18,20 +18,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmSelfprovoke do
     max_level: 1,
     target_type: :self,
     shows_own_effect: true,
+    effect_source: :none,
     damage_type: :no_damage,
     damage_kind: :none,
     requires: [],
     status: :sc_provoke,
     duration: [30_000]
 
-  alias Aesir.Net.SkillEffect
-  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Combat.EquipComa
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
+  alias Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvoke
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
-  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -61,9 +61,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmSelfprovoke do
   end
 
   defp finish(%PlayerState{} = caster, level, {:ok, events}) do
+    Effect.show(caster, :self, level, SmProvoke.definition())
+
     effects = [
       {:player, {:status_events, events}},
-      {:player, {:skill_visual, 6, level}},
       {:player, {:conditional_cast_cancel}}
     ]
 
@@ -78,15 +79,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmSelfprovoke do
   defp finish(caster, level, {:ok, _events}) do
     adapter = Caster.for(caster)
     id = adapter.id(caster)
-    {map, x, y} = adapter.position(caster)
-
-    Broadcast.to_in_range(map, x, y, Config.view_range(), %SkillEffect{
-      skill_id: 6,
-      level: level,
-      target_id: id,
-      src_id: id,
-      result: 1
-    })
+    Effect.show(caster, :self, level, SmProvoke.definition())
 
     if adapter.unit_type(caster) == :mob do
       case UnitRegistry.get_unit(:mob, id) do

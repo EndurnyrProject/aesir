@@ -55,18 +55,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnAutocounter do
       :whip
     ]
 
-  alias Aesir.Net.SkillEffect
-  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Skill
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit
-  alias Aesir.ZoneServer.Unit.Broadcast
 
   @behaviour Active
 
-  @skill_id 61
   @counter_ms_per_level 400
   @effect_delay_ms 100
 
@@ -105,18 +102,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnAutocounter do
   @impl Active
   def deferred({level, cast_map_name}, caster) do
     adapter = Caster.for(caster)
-    {map_name, x, y} = adapter.position(caster)
+    {map_name, _x, _y} = adapter.position(caster)
 
     if Unit.living?(caster) and map_name == cast_map_name do
-      unit_id = adapter.id(caster)
-
-      Broadcast.to_in_range(map_name, x, y, Config.view_range(), %SkillEffect{
-        skill_id: @skill_id,
-        level: level,
-        target_id: unit_id,
-        src_id: unit_id,
-        result: 1
-      })
+      Effect.show(caster, :self, level, definition())
     end
 
     :ok

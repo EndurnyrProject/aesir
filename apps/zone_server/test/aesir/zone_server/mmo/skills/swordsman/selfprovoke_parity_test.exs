@@ -50,6 +50,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SelfprovokeParityTest do
       })
 
     :ok = UnitRegistry.register_player(player, self())
+
+    observer = self()
+
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, packet ->
+      send(observer, {:visual, packet})
+      :ok
+    end)
+
     %{player: player}
   end
 
@@ -81,7 +89,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SelfprovokeParityTest do
              SmSelfprovoke.cast(player, :self, 1, SmSelfprovoke.definition())
 
     assert {:player, {:status_events, [{:sc_provoke, :apply}]}} in effects
-    assert {:player, {:skill_visual, 6, 1}} in effects
+    assert_received {:visual, %SkillEffect{skill_id: 6, level: 1, result: 1}}
     assert {:player, {:conditional_cast_cancel}} in effects
     entry = StatusStorage.get_status(:player, player.character_id, :sc_provoke)
     assert entry.val2 == 5
@@ -91,7 +99,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SelfprovokeParityTest do
 
   test "the item cast returns local consequences without dropping them", %{player: player} do
     assert {:instant, ^player, effects} = SkillInterpreter.begin_item_cast(player, 473, 1, :self)
-    assert {:player, {:skill_visual, 6, 1}} in effects
+    assert_received {:visual, %SkillEffect{skill_id: 6, level: 1, result: 1}}
+    assert {:player, {:status_events, [{:sc_provoke, :apply}]}} in effects
+    assert {:player, {:conditional_cast_cancel}} in effects
   end
 
   test "the owning handler applies the selected status and shows only the ordinary visual", %{
@@ -133,7 +143,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SelfprovokeParityTest do
     assert {:local_effects, ^player, effects} =
              SmSelfprovoke.cast(player, :self, 1, SmSelfprovoke.definition())
 
-    assert {:player, {:skill_visual, 6, 1}} in effects
+    assert_received {:visual, %SkillEffect{skill_id: 6, level: 1, result: 1}}
     refute Enum.any?(effects, &match?({:player, {:skill_failed, _}}, &1))
   end
 

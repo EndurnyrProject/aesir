@@ -370,12 +370,18 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler do
     do: {:noreply, state |> AIStateMachine.lock_target(target_ref, false) |> StateCommit.commit()}
 
   @doc """
-  Locks the mob's AI target onto its provoker for an `{:ai, {:provoke,
+  Cuts short the mob's cancelable cast (`CastingHandler.interrupt_cancelable/1`),
+  then locks its AI target onto its provoker for an `{:ai, {:provoke,
   target_ref}}` cast (`AIStateMachine.lock_target/3` with the provoke flag).
   """
   @spec handle_provoke(MobState.t(), Ref.t()) :: {:noreply, MobState.t()}
-  def handle_provoke(state, target_ref),
-    do: {:noreply, state |> AIStateMachine.lock_target(target_ref, true) |> StateCommit.commit()}
+  def handle_provoke(state, target_ref) do
+    {:noreply,
+     state
+     |> CastingHandler.interrupt_cancelable()
+     |> AIStateMachine.lock_target(target_ref, true)
+     |> StateCommit.commit()}
+  end
 
   @doc """
   Attacks `target_ref` once for an `{:attack_intent, ref}` nudge (Poison

@@ -548,10 +548,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   end
 
   @doc """
-  Damage interruption: active damage cancels a timed cast in any phase when its
-  skill can be cancelled (`cast_cancel`, captured as `interruptible`), unless
-  `bNoCastCancel2` equipment is worn, or `bNoCastCancel` equipment off siege
-  ground. Anything else passes through unchanged.
+  Damage interruption: active damage, or a landed Provoke, cancels a timed cast
+  in any phase when its skill can be cancelled (`cast_cancel`, captured as
+  `interruptible`), unless `bNoCastCancel2` equipment is worn, or
+  `bNoCastCancel` equipment off siege ground. Anything else passes through
+  unchanged.
   """
   @spec interrupt_cast_on_damage(SessionState.t()) :: SessionState.t()
   def interrupt_cast_on_damage(

@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbash do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 62,
     name: :kn_bowlingbash,
+    shows_own_effect: true,
     cast_cancel: false,
     requires: [],
     display_name: "Bowling Bash",

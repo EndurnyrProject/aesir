@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkJointbeat do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 399,
     name: :lk_jointbeat,
+    shows_own_effect: true,
     display_name: "Vital Strike",
     max_level: 10,
     duration2: List.duplicate(30_000, 10),

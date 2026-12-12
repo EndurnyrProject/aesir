@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaPressure do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 367,
     name: :pa_pressure,
+    shows_own_effect: true,
     hit: :multi_hit,
     cast_cancel: false,
     requires: [],

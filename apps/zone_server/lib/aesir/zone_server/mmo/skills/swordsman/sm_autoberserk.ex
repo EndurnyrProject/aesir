@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmAutoberserk do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 146,
     name: :sm_autoberserk,
+    shows_own_effect: true,
     status: :sc_autoberserk,
     display_name: "Auto Berserk",
     max_level: 1,
@@ -28,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmAutoberserk do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Cost
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -41,8 +43,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmAutoberserk do
   end
 
   @impl Active
-  def cast(%{character_id: caster_id} = caster, :self, _level, _definition) do
-    StatusInterpreter.toggle_status(:player, caster_id, :sc_autoberserk, [])
+  def cast(%{character_id: caster_id} = caster, :self, level, definition) do
+    outcome = StatusInterpreter.toggle_status(:player, caster_id, :sc_autoberserk, [])
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

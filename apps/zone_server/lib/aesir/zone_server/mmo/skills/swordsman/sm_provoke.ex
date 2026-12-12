@@ -11,11 +11,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvoke do
   duration, but the skill is on a one second cooldown, so a caster cannot chain
   it faster than once per second.
 
-  In both modes the taunt is refused outright against undead and status-immune
-  targets (declared on the status itself), and otherwise has to pass a roll of
-  `70 + 3 * level + caster base level - target base level` percent. A failed
-  roll still completes the cast and still costs the caster SP; it simply leaves
-  the target untaunted.
+  In both modes undead and status-immune targets (declared on the status
+  itself) are passed over without a word; any other target has to pass a roll
+  of `70 + 3 * level + caster base level - target base level` percent. A failed
+  roll still completes the cast and still costs the caster SP, leaves the
+  target untaunted and tells the caster the skill failed. Only a landed taunt
+  shows the skill's effect, and it cuts short the victim's cast when damage
+  could (a cancelable skill not held by cast-protection equipment).
 
   A landed taunt deals no damage, yet a player caster still rolls its coma
   bonuses against the victim; a coma zaps the victim's HP and SP to 1 as
@@ -24,6 +26,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvoke do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 6,
     name: :sm_provoke,
+    shows_own_effect: true,
+    effect_source: :caster,
     requires: [],
     display_name: "Provoke",
     max_level: 10,
@@ -40,9 +44,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvoke do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
@@ -62,23 +69,24 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvoke do
       duration: duration
     ]
 
-    with {:ok, pid, target, unit_type} <- TargetResolver.resolve(target_ref),
-         target_id = target.__struct__.get_unit_id(target),
-         true <- lands?(caster, target, level) do
-      provoke(caster, pid, target, unit_type, target_id, params)
-    else
-      false -> {:ok, caster}
-      {:error, _reason} = error -> error
+    with {:ok, pid, target, unit_type} <- TargetResolver.resolve(target_ref) do
+      target_id = target.__struct__.get_unit_id(target)
+      params = params ++ chance(caster, target, level)
+      provoke(caster, pid, target, {unit_type, target_id}, definition, params)
     end
   end
 
-  # The reference reports the failed chance from inside the implementation,
-  # after the requirement is paid, and only taunts on success.
-  defp provoke(caster, pid, target, unit_type, target_id, params) do
+  # An immune or undead target is passed over silently. A taunt that loses its
+  # chance, or is refused otherwise, is reported after the requirement is paid.
+  defp provoke(caster, pid, target, {unit_type, target_id}, definition, params) do
     case StatusInterpreter.apply_status(unit_type, target_id, :sc_provoke, params) do
       :ok ->
+        Effect.show(caster, {:unit, {unit_type, target_id}}, params[:val1], definition)
         taunt(unit_type, pid, caster)
         coma(caster, unit_type, pid, target)
+        {:ok, caster}
+
+      {:error, :immune} ->
         {:ok, caster}
 
       {:error, reason} ->
@@ -86,11 +94,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvoke do
     end
   end
 
-  # A provoked monster locks its target onto the provoker.
+  # The victim's own session cuts short its cancelable cast; a provoked monster
+  # also locks its target onto the provoker.
   defp taunt(:mob, pid, caster) do
     caster_ref = {caster.__struct__.get_unit_type(caster), caster.__struct__.get_unit_id(caster)}
     MobSession.provoke(pid, caster_ref)
   end
+
+  defp taunt(:player, pid, _caster), do: PlayerSession.interrupt_cancelable_cast(pid)
 
   defp taunt(_unit_type, _pid, _caster), do: :ok
 
@@ -109,22 +120,24 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvoke do
 
   defp coma(_caster, _unit_type, _pid, _target), do: :ok
 
-  # The taunt has to out-roll the level gap between caster and victim: a caster
+  # The taunt's chance carries the level gap between caster and victim and is
+  # rolled by the status start after its immunity and Fail-list gates: a caster
   # far above its target effectively never misses, one far below effectively
   # never lands. A unit carrying no readable level skips the roll rather than
   # silently losing the taunt.
-  defp lands?(caster, target, level) do
+  defp chance(caster, target, level) do
     case {base_level(caster), base_level(target)} do
       {caster_level, target_level}
       when is_integer(caster_level) and is_integer(target_level) ->
-        :rand.uniform(100) <= 70 + 3 * level + caster_level - target_level
+        [success_rate: 70 + 3 * level + caster_level - target_level]
 
       _level_unknown ->
-        true
+        []
     end
   end
 
   defp base_level(%PlayerState{stats: %{progression: %{base_level: level}}}), do: level
   defp base_level(%MobState{mob_data: %{level: level}}), do: level
+  defp base_level(%HomunculusState{level: level}), do: level
   defp base_level(_unit), do: nil
 end

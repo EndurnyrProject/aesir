@@ -39,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnum do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 7,
     name: :sm_magnum,
+    shows_own_effect: true,
     requires: [],
     display_name: "Magnum Break",
     max_level: 10,
@@ -64,6 +65,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnum do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Cost
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -121,6 +123,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnum do
 
     radius = Definition.splash_radius_at_level(definition, level)
     _ = Combat.execute_splash_attack(caster, {x, y}, radius, opts)
+    Effect.show(caster, :self, level, definition)
 
     duration = Definition.table_at_level(definition.duration, level)
 

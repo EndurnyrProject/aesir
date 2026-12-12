@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaSacrifice do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 368,
     name: :pa_sacrifice,
+    shows_own_effect: true,
     masteries: :none,
     ignore_status_skill_ratio: true,
     ignore_atk_percent: [renewal: true, pre_renewal: false],
@@ -34,6 +35,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaSacrifice do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -43,13 +45,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaSacrifice do
   @impl Active
   @spec cast(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, Active.caster()} | {:error, atom()}
-  def cast(%PlayerState{character_id: id} = caster, _target, level, _definition) do
-    StatusInterpreter.apply_status(:player, id, :sc_sacrifice,
-      val1: level,
-      val2: 5,
-      caster_id: id
-    )
+  def cast(%PlayerState{character_id: id} = caster, _target, level, definition) do
+    outcome =
+      StatusInterpreter.apply_status(:player, id, :sc_sacrifice,
+        val1: level,
+        val2: 5,
+        caster_id: id
+      )
 
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 

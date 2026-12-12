@@ -576,6 +576,20 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionSkillCastTest do
       assert passive.casting
     end
 
+    test "a provoke cuts short a cancelable cast; a non-cancelable cast runs on" do
+      provoker = {:player, @target_id}
+
+      {:noreply, provoked} =
+        MobSession.handle_cast({:ai, {:provoke, provoker}}, casting_mob(true))
+
+      assert provoked.casting == nil
+      assert provoked.provoke_flag == provoker
+
+      {:noreply, kept} = MobSession.handle_cast({:ai, {:provoke, provoker}}, casting_mob(false))
+
+      assert kept.casting
+    end
+
     test "an instant cast starts the attack delay" do
       stub(MobSkillDb, :rows_for, fn 1001 -> [row(%{cast_time: 0})] end)
 

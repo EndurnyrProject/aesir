@@ -37,6 +37,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrAutoguardTest do
   setup :set_mimic_from_context
   setup :disable_delay
   setup :verify_on_exit!
+
+  setup do
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+    :ok
+  end
+
   setup :setup_ets_tables
 
   @skill_id 249

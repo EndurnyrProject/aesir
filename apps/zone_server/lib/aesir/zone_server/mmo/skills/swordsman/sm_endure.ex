@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmEndure do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 8,
     name: :sm_endure,
+    shows_own_effect: true,
     requires: [],
     status: :sc_endure,
     display_name: "Endure",
@@ -41,6 +42,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmEndure do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -58,7 +60,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmEndure do
     duration = Definition.table_at_level(definition.duration, level)
     params = [val1: level, caster_id: caster_id, duration: duration]
 
-    StatusInterpreter.apply_status(adapter.unit_type(caster), caster_id, :sc_endure, params)
+    outcome =
+      StatusInterpreter.apply_status(adapter.unit_type(caster), caster_id, :sc_endure, params)
+
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

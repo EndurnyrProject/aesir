@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkAurablade do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 355,
     name: :lk_aurablade,
+    shows_own_effect: true,
     display_name: "Aura Blade",
     max_level: 5,
     target_type: :self,
@@ -42,6 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkAurablade do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -56,12 +58,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkAurablade do
     type = caster.__struct__.get_unit_type(caster)
     id = caster.__struct__.get_unit_id(caster)
 
-    StatusInterpreter.apply_status(type, id, :sc_aurablade,
-      val1: level,
-      duration: Definition.table_at_level(definition.duration, level),
-      caster_id: id
-    )
+    outcome =
+      StatusInterpreter.apply_status(type, id, :sc_aurablade,
+        val1: level,
+        duration: Definition.table_at_level(definition.duration, level),
+        caster_id: id
+      )
 
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

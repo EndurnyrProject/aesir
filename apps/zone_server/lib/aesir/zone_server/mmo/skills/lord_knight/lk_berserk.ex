@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkBerserk do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 359,
     name: :lk_berserk,
+    shows_own_effect: true,
     display_name: "Berserk",
     max_level: 1,
     duration2: [10_000],
@@ -17,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkBerserk do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
 
   @behaviour Active
@@ -31,12 +33,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkBerserk do
     type = caster.__struct__.get_unit_type(caster)
     id = caster.__struct__.get_unit_id(caster)
 
-    Interpreter.apply_status(type, id, :sc_berserk,
-      val1: level,
-      duration: Definition.table_at_level(definition.duration, level),
-      caster_id: id
-    )
+    outcome =
+      Interpreter.apply_status(type, id, :sc_berserk,
+        val1: level,
+        duration: Definition.table_at_level(definition.duration, level),
+        caster_id: id
+      )
 
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

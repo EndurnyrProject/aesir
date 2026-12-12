@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaShieldchain do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 480,
     name: :pa_shieldchain,
+    shows_own_effect: true,
     masteries: :none,
     forced_neutral: [renewal: true, pre_renewal: false],
     hit: :multi_hit,

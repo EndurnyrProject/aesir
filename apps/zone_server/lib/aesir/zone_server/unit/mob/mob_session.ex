@@ -195,7 +195,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
     GenServer.cast(pid, {:ai, {:skill_event, source_ref, event, tick}})
   end
 
-  @doc "Locks the mob's AI target onto its provoker."
+  @doc """
+  Cuts short the mob's cancelable cast, then locks its AI target onto its
+  provoker. Fire-and-forget.
+  """
   @spec provoke(pid(), tuple()) :: :ok
   def provoke(pid, target_ref) do
     GenServer.cast(pid, {:ai, {:provoke, target_ref}})

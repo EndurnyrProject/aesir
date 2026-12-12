@@ -150,15 +150,24 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
 
   @doc """
   Cancels the in-flight cast on active damage (`DamageShared.active_damage?/1`
-  over `damage_info`) when its row is cancelable, as `abort_cast/1` does.
+  over `damage_info`) when its row is cancelable (`interrupt_cancelable/1`).
   Anything else passes through unchanged.
   """
   @spec interrupt_on_damage(MobState.t(), map()) :: MobState.t()
-  def interrupt_on_damage(%{casting: %{row: %{cancelable: true}}} = state, damage_info) do
-    if DamageShared.active_damage?(damage_info), do: abort_cast(state), else: state
+  def interrupt_on_damage(state, damage_info) do
+    if DamageShared.active_damage?(damage_info), do: interrupt_cancelable(state), else: state
   end
 
-  def interrupt_on_damage(state, _damage_info), do: state
+  @doc """
+  Cancels a living mob's in-flight cast when its row is cancelable, as
+  `abort_cast/1` does (active damage, a landed Provoke). A non-cancelable cast,
+  a dead mob's lingering descriptor or no cast passes through unchanged.
+  """
+  @spec interrupt_cancelable(MobState.t()) :: MobState.t()
+  def interrupt_cancelable(%{is_dead: false, casting: %{row: %{cancelable: true}}} = state),
+    do: abort_cast(state)
+
+  def interrupt_cancelable(state), do: state
 
   # A skill that changed its caster hands back the mob's new state.
   defp executed_state({:ran, {:ok, %MobState{} = executed}}, _state), do: executed
