@@ -4,17 +4,21 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McChangecartTest do
   import Mimic
 
   alias Aesir.ZoneServer.Mmo.Skills.Merchant.McChangecart
+  alias Aesir.ZoneServer.PlayerStateFixture
   alias Aesir.ZoneServer.Unit.Player.Handlers.CartHandler
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
 
   defp caster(opts) do
-    %{
+    PlayerStateFixture.build(%{
       character_id: 1000,
+      map_name: "prontera",
+      x: 10,
+      y: 10,
       cart_type: Keyword.get(opts, :cart_type, 1),
       stats: %{progression: %{base_level: Keyword.get(opts, :base_level, 50)}}
-    }
+    })
   end
 
   describe "cast/4" do

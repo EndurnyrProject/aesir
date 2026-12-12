@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrCultivation do
     display_name: "Plant Cultivation",
     max_level: 2,
     target_type: :ground,
+    shows_own_effect: true,
     damage_type: :no_damage,
     damage_kind: :none,
     range: 1,

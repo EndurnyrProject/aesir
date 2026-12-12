@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsGreed do
     display_name: "Greed",
     max_level: 1,
     target_type: :self,
+    shows_own_effect: true,
     splash_radius: 2,
     sp_cost: [10],
     after_cast_delay: [renewal: [], pre_renewal: [1_000]],
@@ -25,6 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsGreed do
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
@@ -35,7 +37,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsGreed do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()}
-  def cast(%PlayerState{} = caster, :self, _level, %Definition{splash_radius: radius}) do
+  def cast(%PlayerState{} = caster, :self, level, %Definition{splash_radius: radius} = definition) do
+    Effect.show(caster, :self, level, definition)
     party_ctx = party_context(caster)
 
     collected =

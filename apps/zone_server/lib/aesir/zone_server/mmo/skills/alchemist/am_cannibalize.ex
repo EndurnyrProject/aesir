@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmCannibalize do
     display_name: "Bio Cannibalize",
     max_level: 5,
     target_type: :ground,
+    shows_own_effect: true,
     damage_type: :no_damage,
     range: 4,
     sp_cost: List.duplicate(20, 5),

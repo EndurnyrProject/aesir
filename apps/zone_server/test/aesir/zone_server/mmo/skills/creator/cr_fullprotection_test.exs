@@ -72,6 +72,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrFullprotectionTest do
              CrFullprotection.cast(game_state(), {:unit, {:mob, 50_001}}, 1, definition)
   end
 
+  test "a typed player target is coated like a bare one" do
+    register_target(%Equipment{armor: 2301})
+
+    for target <- [{:unit, @target_id}, {:unit, {:player, @target_id}}] do
+      StatusStorage.remove_status(:player, @target_id, :sc_cp_armor)
+
+      assert {:ok, _caster} =
+               CrFullprotection.cast(game_state(), target, 1, CrFullprotection.definition())
+
+      assert coated() == [:sc_cp_armor]
+    end
+  end
+
   defp coated, do: Enum.filter(@statuses, &StatusStorage.get_status(:player, @target_id, &1))
 
   defp register_target(equipment) do

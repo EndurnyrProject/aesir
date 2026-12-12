@@ -1,0 +1,28 @@
+# Merchant line: Merchant, Blacksmith, Whitesmith, Alchemist and Creator (written from each skill's reference file).
+# id	name	renewal source	renewal level	pre-renewal source	pre-renewal level
+40	mc_identify	none	-	none	-
+41	mc_vending	none	-	none	-
+42	mc_mammonite	none	-	none	-
+108	bs_repairweapon	none	-	none	-
+110	bs_hammerfall	none	-	none	-
+114	bs_maximize	caster	level	caster	level
+153	mc_cartrevolution	none	-	none	-
+154	mc_changecart	caster	level	caster	level
+228	am_pharmacy	caster	level	caster	level
+229	am_demonstration	none	-	none	-
+230	am_acidterror	none	-	none	-
+232	am_cannibalize	none	-	none	-
+233	am_spheremine	none	-	none	-
+234	am_cp_weapon	caster	level	caster	level
+235	am_cp_shield	caster	level	caster	level
+236	am_cp_armor	caster	level	caster	level
+237	am_cp_helm	caster	level	caster	level
+384	ws_meltdown	caster	level	caster	level
+387	ws_cartboost	caster	level	caster	level
+477	ws_weaponrefine	none	-	none	-
+479	cr_fullprotection	caster	level	caster	level
+485	ws_carttermination	none	-	none	-
+486	ws_overthrustmax	caster	level	caster	level
+490	cr_aciddemonstration	none	-	none	-
+491	cr_cultivation	none	-	none	-
+1013	bs_greed	caster	level	caster	level

@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WsOverthrustmax do
     display_name: "Maximum Power Thrust",
     max_level: 5,
     target_type: :self,
+    shows_own_effect: true,
     sp_cost: [15, 15, 15, 15, 15],
     zeny_cost: [3_000, 3_500, 4_000, 4_500, 5_000],
     duration: [180_000, 180_000, 180_000, 180_000, 180_000],
@@ -45,6 +46,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WsOverthrustmax do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -56,7 +58,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WsOverthrustmax do
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()}
   def cast(%PlayerState{character_id: id} = caster, :self, level, definition) do
-    apply_buff(:player, id, :player, id, level, definition)
+    outcome = apply_buff(:player, id, :player, id, level, definition)
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 
@@ -64,8 +67,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WsOverthrustmax do
   @impl Active
   @spec mob_cast(MobState.t(), {:unit, atom(), integer()}, pos_integer(), Definition.t(), map()) ::
           :ok
-  def mob_cast(%MobState{instance_id: source_id}, {:unit, type, id}, level, definition, _row) do
-    apply_buff(type, id, :mob, source_id, level, definition)
+  def mob_cast(
+        %MobState{instance_id: source_id} = caster,
+        {:unit, type, id} = target,
+        level,
+        definition,
+        _row
+      ) do
+    outcome = apply_buff(type, id, :mob, source_id, level, definition)
+    Effect.show(caster, target, level, definition, outcome)
     :ok
   end
 

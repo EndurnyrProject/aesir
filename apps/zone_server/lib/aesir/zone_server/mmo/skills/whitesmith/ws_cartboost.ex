@@ -13,12 +13,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WsCartboost do
     display_name: "Cart Boost",
     max_level: 1,
     target_type: :self,
+    shows_own_effect: true,
     sp_cost: [20],
     duration: [60_000],
     status: :sc_cartboost
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -39,7 +41,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WsCartboost do
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()}
   def cast(%PlayerState{character_id: id} = caster, :self, level, definition) do
-    apply_boost(:player, id, :player, id, level, definition)
+    outcome = apply_boost(:player, id, :player, id, level, definition)
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 
@@ -47,8 +50,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WsCartboost do
   @impl Active
   @spec mob_cast(MobState.t(), {:unit, atom(), integer()}, pos_integer(), Definition.t(), map()) ::
           :ok
-  def mob_cast(%MobState{instance_id: source_id}, {:unit, type, id}, level, definition, _row) do
-    apply_boost(type, id, :mob, source_id, level, definition)
+  def mob_cast(
+        %MobState{instance_id: source_id} = caster,
+        {:unit, type, id} = target,
+        level,
+        definition,
+        _row
+      ) do
+    outcome = apply_boost(type, id, :mob, source_id, level, definition)
+    Effect.show(caster, target, level, definition, outcome)
     :ok
   end
 

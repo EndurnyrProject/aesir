@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsMaximize do
     display_name: "Maximize Power",
     max_level: 5,
     target_type: :self,
+    shows_own_effect: true,
     sp_cost: [10],
     duration: [1_000, 2_000, 3_000, 4_000, 5_000],
     status: :sc_maximizepower,
@@ -22,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsMaximize do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -30,9 +32,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsMaximize do
   @impl Active
   @spec cast(PlayerState.t(), :self, pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
-  def cast(%{character_id: caster_id} = caster, :self, level, _definition) do
-    StatusInterpreter.toggle_status(:player, caster_id, :sc_maximizepower, tick: level * 1_000)
+  def cast(%{character_id: caster_id} = caster, :self, level, definition) do
+    outcome =
+      StatusInterpreter.toggle_status(:player, caster_id, :sc_maximizepower, tick: level * 1_000)
 
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

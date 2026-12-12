@@ -2,12 +2,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweaponTest do
   use ExUnit.Case, async: false
   use Mimic
 
+  import Aesir.ZoneServer.Factory
+
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Net.SkillCastFailed
   alias Aesir.Net.SkillMenuReply
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweapon
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.ItemContainer
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
@@ -52,7 +55,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweaponTest do
              BsRepairweapon.on_menu_reply(%{caster | target_id: 2}, %{id: 0, extras: []}, 1)
   end
 
-  test "offers only broken rows with a repairable equipment level" do
+  test "offers every broken row, whatever its repair material" do
     target =
       player(2, %{
         0 => item(1101, 1),
@@ -72,11 +75,35 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweaponTest do
     assert offered.pending_menu_offer == %{
              skill_id: 108,
              kind: :INVENTORY_SLOTS,
-             entry_ids: [0, 1, 2, 3, 4],
+             entry_ids: [0, 1, 2, 3, 4, 6],
              level: 1
            }
 
     assert offered.target_id == 2
+  end
+
+  test "any nonzero attribute is broken and an empty item id is never offered" do
+    register(player(2, %{0 => item(0, 1), 1 => item(1101, 2)}))
+
+    assert {:ok, offered} = BsRepairweapon.cast(player(1), {:unit, 2}, 1, definition())
+    assert offered.pending_menu_offer.entry_ids == [1]
+
+    assert {:silent, %{target_id: 2}} =
+             BsRepairweapon.on_menu_reply(offered, %{id: 0, extras: []}, 1)
+  end
+
+  test "a homunculus target settles silently without a list" do
+    homunculus = build(:homunculus_state)
+
+    :ok =
+      UnitRegistry.register_unit(:homunculus, homunculus.id, HomunculusState, homunculus, self())
+
+    caster = player(1, %{9 => item(1_002, 0)})
+
+    for target <- [{:unit, homunculus.id}, {:unit, {:homunculus, homunculus.id}}] do
+      assert {:failed, ^caster, :target_restricted} =
+               BsRepairweapon.cast(caster, target, 1, definition())
+    end
   end
 
   test "takes the material required by each repairable equipment level from the caster" do
@@ -110,7 +137,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweaponTest do
   end
 
   @tag game_mode: :renewal
-  test "revalidates level 5 weapons and level 2 armor before calling the target session" do
+  test "lists level 5 weapons and level 2 armor but refuses them on selection" do
     reject(&PlayerSession.repair_item/2)
     caster = %{player(1, %{9 => item(756, 0), 10 => item(999, 0)}) | target_id: 2}
 
@@ -120,7 +147,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweaponTest do
     for item_id <- [1341, 15_282] do
       register(player(2, %{0 => item(item_id, 1)}))
 
-      assert {:failed, ^caster, :no_repairable_items} =
+      assert {:ok, %{pending_menu_offer: %{entry_ids: [0]}}} =
                BsRepairweapon.cast(caster, {:unit, 2}, 1, definition())
 
       assert {:error, :unrepairable_item} =
@@ -129,7 +156,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweaponTest do
   end
 
   @tag game_mode: :pre_renewal
-  test "absent newer equipment is not offered or repaired" do
+  test "absent newer equipment is listed but not repaired" do
     reject(&PlayerSession.repair_item/2)
     caster = %{player(1, %{9 => item(756, 0), 10 => item(999, 0)}) | target_id: 2}
 
@@ -137,7 +164,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweaponTest do
       assert :error = Items.by_id(item_id)
       register(player(2, %{0 => item(item_id, 1)}))
 
-      assert {:failed, ^caster, :no_repairable_items} =
+      assert {:ok, %{pending_menu_offer: %{entry_ids: [0]}}} =
                BsRepairweapon.cast(caster, {:unit, 2}, 1, definition())
 
       assert {:error, :unknown_item} =
@@ -153,15 +180,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweaponTest do
     assert {:ok, offered} = BsRepairweapon.cast(caster, {:unit, 2}, 1, definition())
     assert offered.pending_menu_offer.entry_ids == [0]
 
-    for {replacement, reason} <- [
-          {item(1101, 0), :repair_failed},
-          {item(501, 1), :unrepairable_item}
-        ] do
-      register(player(2, %{0 => replacement}))
+    register(player(2, %{0 => item(1101, 0)}))
 
-      assert {:error, ^reason} =
-               BsRepairweapon.on_menu_reply(offered, %{id: 0, extras: []}, 1)
-    end
+    assert {:silent, %{target_id: 2}} =
+             BsRepairweapon.on_menu_reply(offered, %{id: 0, extras: []}, 1)
+
+    register(player(2, %{0 => item(501, 1)}))
+
+    assert {:error, :unrepairable_item} =
+             BsRepairweapon.on_menu_reply(offered, %{id: 0, extras: []}, 1)
   end
 
   test "refuses a target that moved out of range while the menu was open" do

@@ -20,14 +20,30 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPharmacyTest do
     assert offer == %{skill_id: 228, kind: :ITEMS, entry_ids: [501], level: 3}
   end
 
-  # The reference sends the recipe list after the requirement is paid, empty or
-  # not, so an empty list keeps the cost and reports the failure.
-  test "nothing makeable is a failure after the payment" do
+  # The recipe list is sent after the requirement is paid, empty or not; an
+  # empty list arms no menu and reports no failure.
+  test "nothing makeable sends an empty recipe list after the payment" do
     assert {:ok, definition} = Catalog.by_id(228)
 
     caster = player([])
 
-    assert {:failed, ^caster, :no_materials} = AmPharmacy.cast(caster, :self, 1, definition)
+    assert {:ok, %{pending_menu_offer: offer}} = AmPharmacy.cast(caster, :self, 1, definition)
+
+    assert offer == %{
+             skill_id: 228,
+             kind: :ITEMS,
+             entry_ids: [],
+             level: 1,
+             preserve_pending_on_empty: true
+           }
+  end
+
+  test "an open Pharmacy recipe list is not sent again" do
+    assert {:ok, definition} = Catalog.by_id(228)
+
+    caster = %{player(@red_potion_materials) | open_menu_skill_id: 228}
+
+    assert {:ok, %{pending_menu_offer: nil}} = AmPharmacy.cast(caster, :self, 1, definition)
   end
 
   test "another skill's open menu hides the Pharmacy recipes" do
@@ -35,7 +51,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPharmacyTest do
 
     caster = %{player(@red_potion_materials) | open_menu_skill_id: 34}
 
-    assert {:failed, _caster, :no_materials} = AmPharmacy.cast(caster, :self, 1, definition)
+    assert {:ok, %{pending_menu_offer: %{entry_ids: []}}} =
+             AmPharmacy.cast(caster, :self, 1, definition)
   end
 
   test "a reply for a recipe no longer makeable does nothing" do

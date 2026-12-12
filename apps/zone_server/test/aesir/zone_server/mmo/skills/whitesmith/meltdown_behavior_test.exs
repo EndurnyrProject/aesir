@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.MeltdownBehaviorTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.PlayerStateFixture
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -39,6 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.MeltdownBehaviorTest do
   end
 
   test "meltdown_cast_preserves_mode_timing_cost_and_held_rates", %{caster: caster} do
+    stub(Broadcast, :to_in_range, fn _, _, _, _, _ -> :ok end)
     {:ok, definition} = Catalog.by_id(384)
 
     timings =

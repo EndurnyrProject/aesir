@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.MaxOverThrustBehaviorTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.PlayerStateFixture
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
@@ -109,6 +110,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.MaxOverThrustBehaviorTest do
   end
 
   test "paid_buff_uses_full_zeny_and_unextended_duration", %{caster: caster} do
+    stub(Broadcast, :to_in_range, fn _, _, _, _, _ -> :ok end)
     {:ok, definition} = Catalog.by_id(486)
 
     for {price, level} <- Enum.with_index([3_000, 3_500, 4_000, 4_500, 5_000], 1) do

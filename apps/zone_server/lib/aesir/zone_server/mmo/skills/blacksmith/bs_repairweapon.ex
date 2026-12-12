@@ -1,9 +1,12 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweapon do
   @moduledoc """
-  Weapon Repair (BS_REPAIRWEAPON). Offers one repairable broken equipment row from
-  the caster or a player within 2 cells and repairs it with the caster's material:
-  Iron Ore, Iron, Steel, or Rough Oridecon for weapon levels 1 to 4, Steel for level
-  1 armor. Renewal's level 5 weapons and level 2 armor cannot be repaired.
+  Weapon Repair (BS_REPAIRWEAPON). Offers every broken row of the caster or a
+  player within 2 cells, hatched pet eggs aside, and repairs the selected one with
+  the caster's material: Iron Ore, Iron, Steel, or Rough Oridecon for weapon
+  levels 1 to 4, Steel for level 1 armor. A row without a material (renewal's
+  level 5 weapons and level 2 armor, anything that is not a weapon or armor) is
+  listed but fails on selection. A target that is not a player gets no list: the
+  cast settles without an effect or a failure shown.
 
   Renewal casts in 2.5 s plus 2.5 s fixed; pre-renewal in 7.5 s. Both cost 30 SP.
   """
@@ -14,6 +17,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweapon do
     display_name: "Weapon Repair",
     max_level: 1,
     target_type: :target_ally,
+    shows_own_effect: true,
+    effect_source: :none,
     damage_type: :no_damage,
     range: 2,
     cast_time: [renewal: [2_500], pre_renewal: [7_500]],
@@ -38,12 +43,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweapon do
 
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, PlayerState.t()} | {:error, atom()}
+          {:ok, PlayerState.t()}
+          | {:failed, PlayerState.t(), :no_repairable_items | :target_restricted}
+          | {:error, atom()}
   def cast(%PlayerState{} = caster, target, level, %Definition{} = definition) do
-    target_id = Active.resolve_target_id(caster, target)
+    case Active.target_unit_ref(caster, target) do
+      {:player, target_id} -> offer_broken_rows(caster, target_id, level, definition)
+      _not_a_player -> {:failed, caster, :target_restricted}
+    end
+  end
 
+  defp offer_broken_rows(caster, target_id, level, definition) do
     with {:ok, target_state, _pid} <- resolve_target(caster, target_id),
-         slots when slots != [] <- repairable_slots(target_state.inventory) do
+         slots when slots != [] <- broken_slots(target_state.inventory) do
       offer = %{
         skill_id: definition.id,
         kind: :INVENTORY_SLOTS,
@@ -75,8 +87,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweapon do
         ) :: {:ok, PlayerState.t()} | {:silent, PlayerState.t()} | {:error, atom()}
   def on_menu_reply(%PlayerState{target_id: target_id} = caster, %{id: slot}, _level) do
     with {:ok, target_state, target_pid} <- find_target(caster, target_id),
-         %InventoryItem{attribute: 1} = item <- Map.get(target_state.inventory, slot),
-         false <- Egg.hatched?(item),
+         %InventoryItem{} = item <- Map.get(target_state.inventory, slot),
+         true <- broken_row?(item),
          true <- nearby?(caster, target_state) || {:error, :target_out_of_range},
          {:ok, material_id} <- material_for(item),
          :ok <- require_material(caster.inventory, material_id),
@@ -84,10 +96,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweapon do
          {:ok, consumed} <- consume_material(repaired_caster, material_id) do
       {:ok, consumed}
     else
-      true -> {:silent, caster}
-      nil -> {:error, :repair_failed}
-      %InventoryItem{} -> {:error, :repair_failed}
       {:error, reason} -> {:error, reason}
+      _no_broken_row -> {:silent, caster}
     end
   end
 
@@ -113,18 +123,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweapon do
       Geometry.in_tile_range?(caster.x, caster.y, target.x, target.y, 2)
   end
 
-  defp repairable_slots(inventory) do
+  defp broken_slots(inventory) do
     inventory
     |> Enum.filter(fn
-      {_slot, %InventoryItem{attribute: 1} = item} ->
-        not Egg.hatched?(item) and match?({:ok, _}, material_for(item))
-
-      _normal_or_non_item ->
-        false
+      {_slot, %InventoryItem{} = item} -> broken_row?(item)
+      _normal_or_non_item -> false
     end)
     |> Enum.map(&elem(&1, 0))
     |> Enum.sort()
   end
+
+  defp broken_row?(%InventoryItem{nameid: item_id, attribute: attribute} = item),
+    do: item_id > 0 and attribute != 0 and not Egg.hatched?(item)
 
   defp material_for(%InventoryItem{nameid: item_id}) do
     case Items.by_id(item_id) do

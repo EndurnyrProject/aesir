@@ -33,6 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmDemonstration do
     display_name: "Demonstration",
     max_level: 5,
     target_type: :ground,
+    shows_own_effect: true,
     damage_type: :no_damage,
     damage_kind: :weapon,
     element: :fire,

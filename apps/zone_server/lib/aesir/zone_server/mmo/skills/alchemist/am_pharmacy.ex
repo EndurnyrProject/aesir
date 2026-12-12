@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPharmacy do
     display_name: "Pharmacy",
     max_level: 10,
     target_type: :self,
+    shows_own_effect: true,
     sp_cost: List.duplicate(5, 10),
     item_cost: [%{id: 7134, amount: 1}],
     damage_kind: :none
@@ -27,6 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPharmacy do
   alias Aesir.ZoneServer.Mmo.ItemManagement.Production.Produce
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -34,26 +36,28 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPharmacy do
   # The item level the Pharmacy list and its replies accept.
   @trigger 22
 
-  @doc "Stages the recipes available at the cast Pharmacy level."
+  @doc """
+  Stages the recipes available at the cast Pharmacy level and shows the effect.
+
+  An empty list is still sent but arms no menu; a Pharmacy list already open is
+  not sent again.
+  """
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, PlayerState.t()} | {:failed, PlayerState.t(), :no_materials}
+          {:ok, PlayerState.t()}
   @impl Aesir.ZoneServer.Mmo.Skill.Active
-  def cast(%PlayerState{} = caster, :self, level, _definition) do
+  def cast(%PlayerState{} = caster, :self, level, definition) do
+    Effect.show(caster, :self, level, definition)
+    {:ok, %{caster | pending_menu_offer: offer(caster, level)}}
+  end
+
+  defp offer(%PlayerState{open_menu_skill_id: @pharmacy_skill_id}, _level), do: nil
+
+  defp offer(%PlayerState{} = caster, level) do
+    offer = %{skill_id: @pharmacy_skill_id, kind: :ITEMS, level: level}
+
     case Produce.offer(caster, @trigger, caster.open_menu_skill_id, @pharmacy_skill_id) do
-      [] ->
-        # The reference sends the (empty) recipe list after the requirement is
-        # paid, so the refusal keeps the cost and reports the failure.
-        {:failed, caster, :no_materials}
-
-      product_ids ->
-        offer = %{
-          skill_id: @pharmacy_skill_id,
-          kind: :ITEMS,
-          entry_ids: product_ids,
-          level: level
-        }
-
-        {:ok, %{caster | pending_menu_offer: offer}}
+      [] -> Map.merge(offer, %{entry_ids: [], preserve_pending_on_empty: true})
+      product_ids -> Map.put(offer, :entry_ids, product_ids)
     end
   end
 

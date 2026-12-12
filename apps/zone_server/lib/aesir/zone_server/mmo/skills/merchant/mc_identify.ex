@@ -13,6 +13,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McIdentify do
     display_name: "Item Appraisal",
     max_level: 1,
     target_type: :self,
+    shows_own_effect: true,
+    effect_source: :none,
     damage_type: :no_damage,
     range: 1,
     sp_cost: [10],

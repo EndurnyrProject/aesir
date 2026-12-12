@@ -6,7 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McChangecart do
   Requires a cart mounted when the cast begins (else `{:error, :cart}`). The
   base-level gate and the tier selection live in `CartHandler.change_cart_tier/2`, which uses the client's
   base-level thresholds; when the caster's base level grants no tier
-  above the current one the cast fizzles without spending SP.
+  above the current one the cast still succeeds, pays and shows its effect.
 
   Renewal and pre-renewal agree: the cart look is chosen by base level and the skill has no other effect.
   """
@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McChangecart do
     display_name: "Change Cart",
     max_level: 1,
     target_type: :self,
+    shows_own_effect: true,
     damage_type: :no_damage,
     sp_cost: [40],
     quest_skill: true,
@@ -23,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McChangecart do
     damage_kind: :none
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Unit.Player.Handlers.CartHandler
 
   @behaviour Active
@@ -33,7 +35,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McChangecart do
   def begin_attempt(caster, _target, _level, _definition), do: {:ok, caster}
 
   @impl Active
-  def cast(caster, :self, _level, _definition) do
+  def cast(caster, :self, level, definition) do
+    Effect.show(caster, :self, level, definition)
+
     case CartHandler.change_cart_tier(caster, base_level(caster)) do
       {:ok, updated} ->
         {:ok, updated}

@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.CartBoostBehaviorTest do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.WalkSpeed
   alias Aesir.ZoneServer.PlayerStateFixture
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -87,6 +88,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.CartBoostBehaviorTest do
   end
 
   test "cart_required_before_cost_and_status_refusal_keeps_paid_caster", %{caster: caster} do
+    stub(Broadcast, :to_in_range, fn _, _, _, _, _ -> :ok end)
     {:ok, definition} = Catalog.by_id(387)
     without_cart = %{caster | cart_type: 0}
     assert {:error, :cart} = WsCartboost.begin_attempt(without_cart, :self, 1, definition)

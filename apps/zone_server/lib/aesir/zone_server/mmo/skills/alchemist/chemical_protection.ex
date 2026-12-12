@@ -5,7 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.ChemicalProtection do
   The reference skill implementation refuses a target that is not a player or
   is missing the protected piece. The failure is reported, and skipping cast-end
   requirement consumption spares the Coating Bottle. A refused status start is
-  not a cast failure.
+  not a cast failure: the effect shows on the target with the start result.
 
   The weapon piece is whatever the right hand holds. The shield piece is
   whatever the left hand holds: a shield, a left-hand weapon, or a two-handed
@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.ChemicalProtection do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -32,18 +33,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.ChemicalProtection do
         status,
         slot
       ) do
-    target_id = Active.resolve_target_id(caster, target)
+    with {:player, target_id} <- Active.target_unit_ref(caster, target),
+         true <- slot in worn_slots(target_id) do
+      outcome =
+        StatusInterpreter.apply_status(:player, target_id, status,
+          val1: level,
+          caster_id: caster_id,
+          duration: Definition.table_at_level(definition.duration, level)
+        )
 
-    if slot in worn_slots(target_id) do
-      StatusInterpreter.apply_status(:player, target_id, status,
-        val1: level,
-        caster_id: caster_id,
-        duration: Definition.table_at_level(definition.duration, level)
-      )
-
+      Effect.show(caster, target, level, definition, outcome)
       {:ok, caster}
     else
-      {:failed, caster, :invalid_target, :spare_items}
+      _not_coatable -> {:failed, caster, :invalid_target, :spare_items}
     end
   end
 

@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmCpSkillsTest do
   alias Aesir.ZoneServer.Mmo.Combat.EquipBreak
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter, as: SkillInterpreter
+  alias Aesir.ZoneServer.Mmo.Skills.Alchemist.AmCpArmor
   alias Aesir.ZoneServer.Mmo.Skills.Alchemist.ChemicalProtection
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.PlayerStateFixture
@@ -119,6 +120,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmCpSkillsTest do
 
   defp register_target(equipment) do
     :ok = UnitRegistry.register_player(player_state(@target_id, equipment), self())
+  end
+
+  test "a typed player target is coated like a bare one" do
+    for target <- [{:unit, @target_id}, {:unit, {:player, @target_id}}] do
+      StatusStorage.remove_status(:player, @target_id, :sc_cp_armor)
+
+      assert {:ok, _caster} = AmCpArmor.cast(game_state(236), target, 2, AmCpArmor.definition())
+      assert %{val1: 2} = StatusStorage.get_status(:player, @target_id, :sc_cp_armor)
+    end
   end
 
   test "AM_CP_WEAPON prevents a protected target weapon break" do

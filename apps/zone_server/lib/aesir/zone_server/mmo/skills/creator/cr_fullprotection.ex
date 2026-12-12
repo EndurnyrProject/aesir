@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrFullprotection do
     display_name: "Full Protection",
     max_level: 5,
     target_type: :target_ally,
+    shows_own_effect: true,
     range: 1,
     sp_cost: List.duplicate(40, 5),
     item_cost: [%{id: 7139, amount: 1}],
@@ -28,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrFullprotection do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skills.Alchemist.ChemicalProtection
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -45,22 +47,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrFullprotection do
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:failed, PlayerState.t(), :invalid_target, :spare_items}
   def cast(%PlayerState{} = caster, target, level, definition) do
-    target_id = Active.resolve_target_id(caster, target)
+    with {:player, target_id} <- Active.target_unit_ref(caster, target),
+         [_ | _] = slots <- ChemicalProtection.worn_slots(target_id) do
+      Enum.each(slots, fn slot ->
+        StatusInterpreter.apply_status(:player, target_id, Map.fetch!(@statuses, slot),
+          val1: level,
+          caster_id: caster.character_id,
+          duration: Definition.table_at_level(definition.duration, level)
+        )
+      end)
 
-    case ChemicalProtection.worn_slots(target_id) do
-      [] ->
-        {:failed, caster, :invalid_target, :spare_items}
-
-      slots ->
-        Enum.each(slots, fn slot ->
-          StatusInterpreter.apply_status(:player, target_id, Map.fetch!(@statuses, slot),
-            val1: level,
-            caster_id: caster.character_id,
-            duration: Definition.table_at_level(definition.duration, level)
-          )
-        end)
-
-        {:ok, caster}
+      Effect.show(caster, target, level, definition)
+      {:ok, caster}
+    else
+      _not_coatable -> {:failed, caster, :invalid_target, :spare_items}
     end
   end
 
