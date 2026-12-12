@@ -43,6 +43,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   `SkillEffect` when the skill handles its own cast visuals or shows none.
   This is an engine-only flag and does not change cast settlement.
 
+  `effect_source` and `effect_level` declare how the skill's own no-damage
+  effect shows (see `Skill.Effect`). `effect_source` names the effect's source:
+  the caster, the target (a buff that shows from its recipient), or `:none` for
+  a skill that shows no effect under its own id; unset, it reads from the cast
+  type (`effect_source/1`). `effect_level: :unleveled` shows the effect without
+  a level, which hides the skill shout. Both are mode-keyable.
+
   `keeps_walk` (default `false`) lets a walking player caster walk on through
   the cast's end (Running); every other cast stops the walk there.
 
@@ -259,6 +266,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   """
   @type hit :: :normal | :single | :multi_hit
 
+  @typedoc "Whose id a skill's own no-damage effect shows as its source, or `:none` for no effect."
+  @type effect_source :: :caster | :target | :none
+
+  @typedoc "How a skill's own no-damage effect shows its level: as is, or `:unleveled`."
+  @type effect_level :: :level | :unleveled
+
   typedstruct do
     field :id, integer(), enforce: true
     field :name, atom(), enforce: true
@@ -319,6 +332,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :defer_ammo, boolean(), default: false
     field :zeny_paid_by_effect, boolean(), default: false
     field :shows_own_effect, boolean(), default: false
+    field :effect_source, effect_source() | nil, default: nil
+    field :effect_level, effect_level(), default: :level
     field :keeps_walk, boolean(), default: false
     field :masteries, :all | :none | :refine_and_star, default: :all
     field :ignore_status_skill_ratio, boolean(), default: false
@@ -434,6 +449,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     defer_ammo: :boolean,
     zeny_paid_by_effect: :boolean,
     shows_own_effect: :boolean,
+    effect_source: {:enum, [:caster, :target, :none]},
+    effect_level: {:enum, [:level, :unleveled]},
     keeps_walk: :boolean,
     masteries: {:enum, [:all, :none, :refine_and_star]},
     ignore_status_skill_ratio: :boolean,
@@ -555,7 +572,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     :ignore_heal_power,
     :ignore_target_heal_rate,
     :no_heal_matk,
-    :unhalved_heal_strike
+    :unhalved_heal_strike,
+    :effect_source,
+    :effect_level
   ]
 
   @doc """
@@ -636,6 +655,18 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
 
   def cast_type(%__MODULE__{damage_type: :no_damage}), do: :no_damage
   def cast_type(%__MODULE__{}), do: :damage
+
+  @doc """
+  Whose id the skill's own no-damage effect shows as its source: the declared
+  `effect_source`, else the caster for a `:no_damage` cast type and `:none`
+  for any other.
+  """
+  @spec effect_source(t()) :: effect_source()
+  def effect_source(%__MODULE__{effect_source: nil} = definition) do
+    if cast_type(definition) == :no_damage, do: :caster, else: :none
+  end
+
+  def effect_source(%__MODULE__{effect_source: source}), do: source
 
   @doc """
   Resolves a skill's declared range to a plain cell count for `level`.
