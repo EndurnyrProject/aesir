@@ -1,5 +1,14 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSightTest do
   use ExUnit.Case, async: true
+  use Mimic
+
+  setup do
+    stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      :ok
+    end)
+
+    :ok
+  end
 
   import Mimic
 

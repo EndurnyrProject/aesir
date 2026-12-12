@@ -1,10 +1,21 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzEstimationTest do
   use ExUnit.Case, async: true
+  use Mimic
+
+  setup do
+    stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      :ok
+    end)
+
+    :ok
+  end
 
   import Mimic
+  import Aesir.ZoneServer.Factory
 
   alias Aesir.Commons.GameMode
   alias Aesir.Net.EstimationResult
+  alias Aesir.Net.SkillEffect
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.Skills.Wizard.EstimationView
@@ -12,6 +23,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzEstimationTest do
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Party.Member
   alias Aesir.ZoneServer.Party.State, as: PartyState
+  alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -148,6 +161,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzEstimationTest do
     # a non-monster target passes validation and fails in the behavior.
     test "a player target validates, then fails the completed cast" do
       stub(UnitRegistry, :unit_id_exists?, fn @target_id -> true end)
+      stub(UnitRegistry, :unit_type_for, fn @target_id -> {:ok, :player} end)
 
       stub(UnitRegistry, :get_unit, fn
         :mob, @target_id -> {:error, :not_found}
@@ -171,6 +185,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzEstimationTest do
 
     test "fails loudly when the target disappears before cast completion" do
       stub(UnitRegistry, :unit_id_exists?, fn _target_id -> false end)
+      stub(UnitRegistry, :unit_type_for, fn _target_id -> {:error, :not_found} end)
 
       stub(UnitRegistry, :get_unit, fn
         :mob, @target_id -> {:error, :not_found}
@@ -179,6 +194,42 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzEstimationTest do
 
       assert {:error, :target_not_found} =
                WzEstimation.cast(caster(), {:unit, @target_id}, 1, WzEstimation.definition())
+    end
+  end
+
+  describe "cast/4 on a homunculus" do
+    test "shows the effect and succeeds without sending estimation data" do
+      test_pid = self()
+      homunculus = {:homunculus, @target_id}
+
+      stub(UnitRegistry, :get_unit, fn
+        :player, @caster_id -> {:ok, {PlayerState, caster(), test_pid}}
+        :homunculus, @target_id -> {:ok, {HomunculusState, build(:homunculus_state), test_pid}}
+        _unit_type, _unit_id -> {:error, :not_found}
+      end)
+
+      stub(UnitRegistry, :unit_exists?, fn :homunculus, @target_id -> true end)
+
+      stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, packet ->
+        send(test_pid, {:broadcast, packet})
+        :ok
+      end)
+
+      assert :ok =
+               WzEstimation.validate(caster(), {:unit, homunculus}, 1, WzEstimation.definition())
+
+      assert {:ok, %PlayerState{character_id: @caster_id}} =
+               WzEstimation.cast(caster(), {:unit, homunculus}, 1, WzEstimation.definition())
+
+      assert_received {:broadcast,
+                       %SkillEffect{
+                         skill_id: 93,
+                         src_id: @caster_id,
+                         target_id: @target_id,
+                         result: 1
+                       }}
+
+      refute_received {:"$gen_cast", {:send_packet, %EstimationResult{}}}
     end
   end
 

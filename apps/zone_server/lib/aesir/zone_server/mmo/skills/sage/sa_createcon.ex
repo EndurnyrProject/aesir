@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaCreatecon do
   Renewal and pre-renewal agree.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 1007,
     name: :sa_createcon,
     display_name: "Create Elemental Converter",
@@ -20,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaCreatecon do
 
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Menu
   alias Aesir.ZoneServer.Unit.ItemContainer
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager
@@ -42,24 +44,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaCreatecon do
     {12_117, [{@blank_scroll, 1}, {992, 1}]}
   ]
 
+  @doc """
+  Stages the converter list, then shows the effect. The list is sent even when
+  empty; an empty one opens no menu, leaving any earlier one answerable. The
+  session sends the list straight to the client after the cast, ahead of the
+  effect, which reaches the caster through its own session afterwards.
+  """
   @impl Active
   def cast(caster, :self, level, definition) do
-    case Enum.filter(@recipes, fn {_id, materials} -> holds?(caster, materials) end) do
-      [] ->
-        # The reference sends the converter list after the requirement is paid,
-        # empty or not, so the cast reports its failure with the cost kept.
-        {:failed, caster, :no_materials}
-
-      brewable ->
-        offer = %{
-          skill_id: definition.id,
-          kind: :ITEMS,
-          entry_ids: Enum.map(brewable, fn {id, _materials} -> id end),
-          level: level
-        }
-
-        {:ok, %{caster | pending_menu_offer: offer}}
-    end
+    brewable = for {id, materials} <- @recipes, holds?(caster, materials), do: id
+    offer = %{skill_id: definition.id, kind: :ITEMS, entry_ids: brewable, level: level}
+    offer = if brewable == [], do: Map.put(offer, :preserve_pending_on_empty, true), else: offer
+    staged = %{caster | pending_menu_offer: offer}
+    Effect.show(caster, :self, level, definition)
+    {:ok, staged}
   end
 
   @doc """

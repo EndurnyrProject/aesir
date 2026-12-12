@@ -2,11 +2,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzEstimation do
   @moduledoc """
   Sense (WZ_ESTIMATION). Inspects a monster and sends its live data to the
   caster and, when the caster is in a party, to every party member on the same
-  map; player targets are rejected.
+  map; player targets fail. Any other unit (a Homunculus, for one) gets the
+  effect and no data.
 
   Renewal and pre-renewal agree: a 9-cell range and 10 SP.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 93,
     name: :wz_estimation,
     display_name: "Sense",
@@ -19,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzEstimation do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skills.Wizard.EstimationView
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Party.State, as: PartyState
@@ -33,6 +36,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzEstimation do
   @impl Active
   @spec validate(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           :ok | {:error, :target_not_found}
+  def validate(_caster, {:unit, {unit_type, unit_id}}, _level, _definition) do
+    if UnitRegistry.unit_exists?(unit_type, unit_id), do: :ok, else: {:error, :target_not_found}
+  end
+
   def validate(_caster, {:unit, target_id}, _level, _definition) do
     if UnitRegistry.unit_id_exists?(target_id), do: :ok, else: {:error, :target_not_found}
   end
@@ -42,35 +49,68 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzEstimation do
           {:ok, PlayerState.t()} | {:failed, PlayerState.t(), atom()} | {:error, atom()}
   def cast(
         %PlayerState{character_id: caster_id} = caster,
-        {:unit, target_id},
-        _level,
-        _definition
+        {:unit, target},
+        level,
+        definition
       ) do
     case UnitRegistry.get_unit(:player, caster_id) do
-      {:ok, {_module, _caster, _caster_pid}} -> deliver_estimation(caster, target_id)
-      {:error, :not_found} -> {:error, :target_not_found}
+      {:ok, {_module, _caster, _caster_pid}} ->
+        deliver_estimation(caster, target, fn ->
+          Effect.show(caster, {:unit, target}, level, definition)
+        end)
+
+      {:error, :not_found} ->
+        {:error, :target_not_found}
     end
   end
 
-  defp deliver_estimation(caster, target_id) do
-    case UnitRegistry.get_unit(:mob, target_id) do
-      {:ok, {_module, %MobState{} = target, _pid}} ->
-        deliver(caster, EstimationView.result(target_id, target))
+  defp deliver_estimation(caster, target, show) do
+    case monster(target) do
+      {:ok, target_id, %MobState{} = mob} ->
+        deliver(caster, EstimationView.result(target_id, mob))
+        show.()
         {:ok, caster}
 
-      _not_a_monster ->
-        not_a_monster(caster, target_id)
+      :error ->
+        not_a_monster(caster, target, show)
     end
   end
 
-  # The reference charges the completed cast and then reports the failure, so a
-  # player or any other non-monster target fails here; only a target that no
-  # longer exists is refused without a spend.
-  defp not_a_monster(caster, target_id) do
-    if UnitRegistry.unit_id_exists?(target_id),
-      do: {:failed, caster, :invalid_target},
-      else: {:error, :target_not_found}
+  defp monster({:mob, target_id}), do: monster(target_id)
+
+  defp monster(target_id) when is_integer(target_id) do
+    case UnitRegistry.get_unit(:mob, target_id) do
+      {:ok, {_module, %MobState{} = mob, _pid}} -> {:ok, target_id, mob}
+      {:error, :not_found} -> :error
+    end
   end
+
+  defp monster(_target), do: :error
+
+  # The completed cast is charged before a player target fails; any other unit
+  # still present gets the effect. Only a target that no longer exists is
+  # refused without a spend.
+  defp not_a_monster(caster, target, show) do
+    case unit_type(target) do
+      {:ok, :player} ->
+        {:failed, caster, :invalid_target}
+
+      {:ok, _other} ->
+        show.()
+        {:ok, caster}
+
+      {:error, :not_found} ->
+        {:error, :target_not_found}
+    end
+  end
+
+  defp unit_type({unit_type, unit_id}) do
+    if UnitRegistry.unit_exists?(unit_type, unit_id),
+      do: {:ok, unit_type},
+      else: {:error, :not_found}
+  end
+
+  defp unit_type(target_id), do: UnitRegistry.unit_type_for(target_id)
 
   # The reference sends the estimation to the caster, or to the whole party on
   # the same map once the caster has one.

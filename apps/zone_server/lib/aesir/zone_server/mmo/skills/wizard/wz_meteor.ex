@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteor do
   Level 11 strikes 15 times in both modes.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 83,
     name: :wz_meteor,
     hit: :multi_hit,

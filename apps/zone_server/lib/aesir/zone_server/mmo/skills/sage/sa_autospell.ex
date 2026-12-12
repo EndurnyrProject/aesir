@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaAutospell do
   chance.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 279,
     name: :sa_autospell,
     status: :sc_autospell,
@@ -33,6 +34,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaAutospell do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Menu
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
@@ -133,16 +135,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaAutospell do
         level,
         definition
       ) do
-    case eligible_bolts(PlayerStats.effective_skills(stats), level) do
-      [] ->
-        # The reference sends the menu after the requirement is paid, empty or
-        # not, so the cast reports its failure with the cost kept.
-        {:failed, caster, :no_eligible_skills}
-
-      entry_ids ->
-        offer = %{skill_id: definition.id, kind: :SKILLS, entry_ids: entry_ids, level: level}
-        {:ok, %{caster | pending_menu_offer: offer}}
-    end
+    Effect.show(caster, :self, level, definition)
+    entry_ids = eligible_bolts(PlayerStats.effective_skills(stats), level)
+    offer = %{skill_id: definition.id, kind: :SKILLS, entry_ids: entry_ids, level: level}
+    {:ok, %{caster | pending_menu_offer: offer}}
   end
 
   @doc """

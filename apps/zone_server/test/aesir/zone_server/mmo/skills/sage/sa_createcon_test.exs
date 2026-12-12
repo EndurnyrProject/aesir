@@ -1,5 +1,15 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaCreateconTest do
   use ExUnit.Case, async: true
+  use Mimic
+
+  setup do
+    stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      :ok
+    end)
+
+    :ok
+  end
+
   import Mimic
 
   alias Aesir.Commons.Models.InventoryItem
@@ -93,14 +103,24 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaCreateconTest do
     # A converter needs both halves of its recipe: the scroll alone brews nothing,
     # and neither does the elemental material alone.
     test "does not offer a converter when only one half of the recipe is held" do
-      assert {:failed, _caster, :no_materials} = cast([{@blank_scroll, 10}])
-      assert {:failed, _caster, :no_materials} = cast([{@red_blood, 10}, {@crystal_blue, 10}])
+      assert {:ok, %{pending_menu_offer: %{entry_ids: []}}} = cast([{@blank_scroll, 10}])
+
+      assert {:ok, %{pending_menu_offer: %{entry_ids: []}}} =
+               cast([{@red_blood, 10}, {@crystal_blue, 10}])
     end
 
-    # The reference sends the converter list after the requirement is paid, empty
-    # or not, so the refusal keeps the SP and reports the failure.
-    test "fails the cast after the payment when the caster holds no complete recipe" do
-      assert {:failed, _caster, :no_materials} = cast([])
+    # The converter list is sent after the requirement is paid, empty or not; an
+    # empty one opens no menu, so any earlier menu stays answerable.
+    test "sends an empty list without opening a menu when the caster holds no complete recipe" do
+      assert {:ok, %{pending_menu_offer: offer}} = cast([])
+
+      assert offer == %{
+               skill_id: 1007,
+               kind: :ITEMS,
+               entry_ids: [],
+               level: 1,
+               preserve_pending_on_empty: true
+             }
     end
   end
 

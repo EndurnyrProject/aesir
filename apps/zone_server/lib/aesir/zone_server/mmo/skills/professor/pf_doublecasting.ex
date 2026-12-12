@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfDoublecasting do
   2 s cast.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 482,
     name: :pf_doublecasting,
     status: :sc_doublecast,
@@ -24,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfDoublecasting do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -33,12 +35,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfDoublecasting do
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
   def cast(%PlayerState{character_id: id} = caster, :self, level, definition) do
-    StatusInterpreter.apply_status(:player, id, :sc_doublecast,
-      val1: level,
-      caster_id: id,
-      duration: Definition.table_at_level(definition.duration, level)
-    )
+    outcome =
+      StatusInterpreter.apply_status(:player, id, :sc_doublecast,
+        val1: level,
+        caster_id: id,
+        duration: Definition.table_at_level(definition.duration, level)
+      )
 
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

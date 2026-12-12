@@ -20,6 +20,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwGravitation do
   Blue Gemstone, 5 s cast and a 5 to 9 s after-cast delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
+    effect_source: :none,
     id: 484,
     name: :hw_gravitation,
     hit: [renewal: :multi_hit, pre_renewal: :single],

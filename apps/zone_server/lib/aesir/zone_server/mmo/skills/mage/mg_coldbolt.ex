@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgColdbolt do
   A caster under Double Casting may echo the bolt once (`Skills.Shared.BoltEcho`).
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 14,
     name: :mg_coldbolt,
     hit: :multi_hit,

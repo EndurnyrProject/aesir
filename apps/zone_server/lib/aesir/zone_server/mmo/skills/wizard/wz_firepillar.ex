@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFirepillar do
   two modes otherwise agree.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 80,
     name: :wz_firepillar,
     hit: :multi_hit,

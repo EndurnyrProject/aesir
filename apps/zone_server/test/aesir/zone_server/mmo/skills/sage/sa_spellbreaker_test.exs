@@ -2,6 +2,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
   use ExUnit.Case, async: true
   use Mimic
 
+  setup do
+    stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      :ok
+    end)
+
+    :ok
+  end
+
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreaker
@@ -127,7 +135,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       reject(&MobSession.interrupt_cast/1)
 
       caster = caster(100, 100)
-      assert {:ok, ^caster} = SaSpellbreaker.cast(caster, {:unit, @target_id}, 5, nil)
+
+      assert {:ok, ^caster} =
+               SaSpellbreaker.cast(caster, {:unit, @target_id}, 5, SaSpellbreaker.definition())
     end
   end
 
@@ -152,7 +162,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
     test "interrupts the cast and leaves the monster's SP untouched" do
       pid = stub_mob(mob_state(casting: %{row: @firebolt}))
 
-      assert {:ok, _caster} = SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 1, nil)
+      assert {:ok, _caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 1,
+                 SaSpellbreaker.definition()
+               )
 
       assert_received {:interrupted, ^pid}
       refute_received {:"$gen_cast", _message}
@@ -162,14 +178,28 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       stub_mob(mob_state(casting: %{row: @firebolt}))
 
       # lv3: 20 * (25 * 2) / 100 = 10 SP.
-      assert {:ok, caster} = SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 3, nil)
+      assert {:ok, caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 3,
+                 SaSpellbreaker.definition()
+               )
+
       assert caster.stats.current_state.sp == 110
     end
 
     test "heals the caster nothing at level 1" do
       stub_mob(mob_state(casting: %{row: @firebolt}))
 
-      assert {:ok, caster} = SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 1, nil)
+      assert {:ok, caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 1,
+                 SaSpellbreaker.definition()
+               )
+
       assert caster.stats.current_state.sp == 100
     end
 
@@ -177,7 +207,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       stub_mob(mob_state(casting: %{row: @firebolt}))
 
       # lv5: 20 * 100 / 100 = 20 SP, but only 5 SP of room.
-      assert {:ok, caster} = SaSpellbreaker.cast(caster(95, 100), {:unit, @target_id}, 5, nil)
+      assert {:ok, caster} =
+               SaSpellbreaker.cast(
+                 caster(95, 100),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition()
+               )
+
       assert caster.stats.current_state.sp == 100
     end
 
@@ -186,7 +223,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       stub_mob(mob_state(casting: %{row: npc_skill}))
       stub(MobSession, :interrupt_cast, fn _pid -> {:ok, npc_skill} end)
 
-      assert {:ok, caster} = SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil)
+      assert {:ok, caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition()
+               )
 
       assert caster.stats.current_state.sp == 100
     end
@@ -200,7 +243,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       stub(MobSession, :interrupt_cast, fn _pid -> {:ok, overlevelled} end)
 
       # Level 5 returns the whole cost: 110 SP.
-      assert {:ok, caster} = SaSpellbreaker.cast(caster(100, 500), {:unit, @target_id}, 5, nil)
+      assert {:ok, caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 500),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition()
+               )
+
       assert caster.stats.current_state.sp == 210
     end
   end
@@ -223,7 +273,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
     test "deals max_hp/50 and heals the caster half of it" do
       stub_mob(mob_state(casting: %{row: @firebolt}, hp: 1_000, max_hp: 1_000))
 
-      assert {:ok, caster} = SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil)
+      assert {:ok, caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition()
+               )
 
       assert_received {:damaged, 20}
       assert caster.stats.current_state.hp == 510
@@ -232,7 +288,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
     test "does not siphon below level 5" do
       stub_mob(mob_state(casting: %{row: @firebolt}, hp: 1_000, max_hp: 1_000))
 
-      assert {:ok, caster} = SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 4, nil)
+      assert {:ok, caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 4,
+                 SaSpellbreaker.definition()
+               )
 
       refute_received {:damaged, _damage}
       assert caster.stats.current_state.hp == 500
@@ -243,7 +305,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       # false, so the reference deals nothing rather than killing the target.
       stub_mob(mob_state(casting: %{row: @firebolt}, hp: 20, max_hp: 1_000))
 
-      assert {:ok, caster} = SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil)
+      assert {:ok, caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition()
+               )
 
       refute_received {:damaged, _damage}
       assert caster.stats.current_state.hp == 500
@@ -252,21 +320,42 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
     test "skips the hit when the mob has less HP than the siphon" do
       stub_mob(mob_state(casting: %{row: @firebolt}, hp: 19, max_hp: 1_000))
 
-      assert {:ok, _caster} = SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil)
+      assert {:ok, _caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition()
+               )
+
       refute_received {:damaged, _damage}
     end
 
     test "deals the hit when it leaves the mob alive by one HP" do
       stub_mob(mob_state(casting: %{row: @firebolt}, hp: 21, max_hp: 1_000))
 
-      assert {:ok, _caster} = SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil)
+      assert {:ok, _caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition()
+               )
+
       assert_received {:damaged, 20}
     end
 
     test "skips the hit when max_hp is too small to siphon" do
       stub_mob(mob_state(casting: %{row: @firebolt}, hp: 49, max_hp: 49))
 
-      assert {:ok, _caster} = SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil)
+      assert {:ok, _caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition()
+               )
+
       refute_received {:damaged, _damage}
     end
 
@@ -276,7 +365,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
         mob_state(casting: %{row: @firebolt}, hp: 0, max_hp: 1_000, is_dead: true)
       ])
 
-      assert {:ok, _caster} = SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil)
+      assert {:ok, _caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition()
+               )
+
       refute_received {:damaged, _damage}
     end
   end
@@ -302,8 +398,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
     test "fails on a roll inside the 90% window, leaving the cast running and spending the SP" do
       stub_mob(mob_state(casting: %{row: @firebolt}, modes: [:status_immune]))
 
-      assert {:ok, _caster} =
-               SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil,
+      assert {:failed, _caster, :failed} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition(),
                  rng: fn 100 -> 90 end
                )
 
@@ -315,7 +415,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       pid = self()
 
       assert {:ok, _caster} =
-               SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil,
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition(),
                  rng: fn 100 -> 91 end
                )
 
@@ -329,7 +433,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       )
 
       assert {:ok, caster} =
-               SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil,
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition(),
                  rng: fn 100 -> 91 end
                )
 
@@ -344,7 +452,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       )
 
       assert {:ok, caster} =
-               SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil,
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition(),
                  rng: fn 100 -> 91 end
                )
 
@@ -356,7 +468,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       stub_mob(mob_state(casting: %{row: @firebolt}, modes: [:detector, :knockback_immune]))
 
       assert {:ok, _caster} =
-               SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil,
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition(),
                  rng: fn _ -> flunk("a target without status immunity must not roll") end
                )
     end
@@ -389,7 +505,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       reject(&PlayerSession.interrupt_cast/1)
       reject(&PlayerSession.consume_sp/2)
 
-      assert {:ok, caster} = SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil)
+      assert {:ok, caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition()
+               )
 
       assert_received {:restored, {:player, @target_id}, 40}
       assert caster.stats.current_state.sp == 60
@@ -398,7 +520,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
     test "transfers no more SP than the caster has, even when the player is not casting" do
       rod_player(nil)
 
-      assert {:ok, caster} = SaSpellbreaker.cast(caster(10, 200), {:unit, @target_id}, 5, nil)
+      assert {:ok, caster} =
+               SaSpellbreaker.cast(
+                 caster(10, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition()
+               )
 
       assert_received {:restored, {:player, @target_id}, 10}
       assert caster.stats.current_state.sp == 0
@@ -410,7 +538,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       expect(MobSession, :interrupt_cast, fn _pid -> {:ok, @firebolt} end)
       reject(&Helpers.restore_sp/2)
 
-      assert {:ok, _caster} = SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 1, nil)
+      assert {:ok, _caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 1,
+                 SaSpellbreaker.definition()
+               )
     end
   end
 
@@ -427,7 +561,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       end)
 
       # MG_FIREBOLT lv5 costs 20 SP; lv3 refunds 20 * 50 / 100 = 10.
-      assert {:ok, caster} = SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 3, nil)
+      assert {:ok, caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 3,
+                 SaSpellbreaker.definition()
+               )
 
       assert_received {:zapped_sp, 20}
       assert caster.stats.current_state.sp == 110
@@ -439,7 +579,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       reject(&PlayerSession.consume_sp/2)
 
       caster = caster(100, 200)
-      assert {:ok, ^caster} = SaSpellbreaker.cast(caster, {:unit, @target_id}, 5, nil)
+
+      assert {:ok, ^caster} =
+               SaSpellbreaker.cast(caster, {:unit, @target_id}, 5, SaSpellbreaker.definition())
     end
 
     test "level 5 siphons a casting player's HP on a versus map only" do
@@ -455,12 +597,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       stub_player(%{skill_id: 19, skill_level: 5}, map: "pvp_map", hp: 500, max_hp: 1_000)
       stub(Targeting, :versus_map?, fn "pvp_map" -> true end)
 
-      assert {:ok, caster} = SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil)
+      assert {:ok, caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition()
+               )
+
       assert_received {:zapped_hp, 20}
       assert caster.stats.current_state.hp == 510
 
       stub(Targeting, :versus_map?, fn "pvp_map" -> false end)
-      assert {:ok, _caster} = SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil)
+
+      assert {:ok, _caster} =
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition()
+               )
+
       refute_received {:zapped_hp, _damage}
     end
 
@@ -468,7 +625,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       stub(UnitRegistry, :get_unit, fn _type, @target_id -> {:error, :not_found} end)
 
       assert {:error, :target_not_found} =
-               SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil)
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition()
+               )
     end
 
     test "a dead mob is rejected before any interruption" do
@@ -477,7 +639,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreakerTest do
       stub_mob(mob_state(casting: %{row: @firebolt}, hp: 0, is_dead: true))
 
       assert {:error, :target_dead} =
-               SaSpellbreaker.cast(caster(100, 200), {:unit, @target_id}, 5, nil)
+               SaSpellbreaker.cast(
+                 caster(100, 200),
+                 {:unit, @target_id},
+                 5,
+                 SaSpellbreaker.definition()
+               )
     end
   end
 end

@@ -1,5 +1,14 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfHpconversionTest do
   use ExUnit.Case, async: true
+  use Mimic
+
+  setup do
+    stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      :ok
+    end)
+
+    :ok
+  end
 
   alias Aesir.ZoneServer.Mmo.Skills.Professor.PfHpconversion
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -25,8 +34,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfHpconversionTest do
     assert vitals(clamped) == {400, 500}
   end
 
-  test "with HP not above the charge nothing happens" do
-    assert {:ok, failed} = PfHpconversion.cast(caster(100, 7), :self, 3, definition())
+  test "with HP not above the charge the cast fails and nothing changes" do
+    assert {:failed, failed, :failed} =
+             PfHpconversion.cast(caster(100, 7), :self, 3, definition())
+
     assert vitals(failed) == {100, 7}
   end
 

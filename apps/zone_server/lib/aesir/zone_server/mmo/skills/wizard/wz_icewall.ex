@@ -11,6 +11,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzIcewall do
   Renewal and pre-renewal agree on the wall: 20 SP and a 4 s per level plus 4 s lifetime.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
+    effect_source: :none,
     id: 87,
     name: :wz_icewall,
     requires: [],

@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterball do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 86,
     name: :wz_waterball,
     hit: :multi_hit,

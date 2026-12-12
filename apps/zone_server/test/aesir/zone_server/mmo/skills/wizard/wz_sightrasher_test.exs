@@ -1,5 +1,15 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzSightrasherTest do
   use ExUnit.Case, async: true
+  use Mimic
+
+  setup do
+    stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      :ok
+    end)
+
+    :ok
+  end
+
   import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
 
   import Aesir.TestEtsSetup
@@ -309,7 +319,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzSightrasherTest do
     reject(&Combat.knockback/5)
 
     assert {:ok, @caster} =
-             WzSightrasher.cast(@caster, :self, 1, WzSightrasher.definition())
+             WzSightrasher.cast(
+               struct(PlayerState, @caster),
+               :self,
+               1,
+               WzSightrasher.definition()
+             )
 
     refute StatusStorage.has_status?(:player, @caster.character_id, :sc_sight)
   end

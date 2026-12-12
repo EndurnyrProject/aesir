@@ -2,12 +2,24 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispellTest do
   use ExUnit.Case, async: true
   use Mimic
 
+  setup do
+    stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      :ok
+    end)
+
+    :ok
+  end
+
+  alias Aesir.Net.SkillEffect
   alias Aesir.ZoneServer.Guild.Relations
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skills.Sage.SaDispell
   alias Aesir.ZoneServer.Mmo.StatusEffect.Dispel
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :verify_on_exit!
@@ -16,6 +28,32 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispellTest do
   @target_id 2000
 
   defp caster, do: %PlayerState{character_id: 1000}
+
+  defp party_caster,
+    do: %PlayerState{character_id: 1000, party_id: 7, map_name: "prontera", x: 100, y: 100}
+
+  defp arrange_player_target(party_id: party_id, job_id: job_id) do
+    test_pid = self()
+
+    target = %PlayerState{
+      character_id: @target_id,
+      party_id: party_id,
+      map_name: "prontera",
+      x: 101,
+      y: 100,
+      stats: %PlayerStats{progression: %PlayerStats.PlayerProgression{job_id: job_id}}
+    }
+
+    stub(UnitRegistry, :get_unit, fn
+      :player, @target_id -> {:ok, {PlayerState, target, self()}}
+      _unit_type, _unit_id -> {:error, :not_found}
+    end)
+
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, packet ->
+      send(test_pid, {:broadcast, packet})
+      :ok
+    end)
+  end
 
   defp definition do
     {:ok, definition} = Catalog.by_name(:sa_dispell)
@@ -94,11 +132,50 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispellTest do
       assert_received {:dispelled, {:player, @target_id}}
     end
 
-    test "does nothing when the roll fails" do
+    test "outside a versus map, a player outside the caster's party is left alone silently" do
+      arrange_player_target(party_id: 0, job_id: 4)
+      stub(MapFlags, :versus?, fn "prontera" -> false end)
+      reject(&Dispel.dispel/1)
+
+      assert {:ok, %PlayerState{}} =
+               SaDispell.cast(party_caster(), {:unit, @target_id}, 3, definition(),
+                 rng: fn _range -> flunk("no roll is drawn") end
+               )
+
+      refute_received {:broadcast, _packet}
+    end
+
+    test "outside a versus map, a party member is dispelled" do
+      arrange_player_target(party_id: 7, job_id: 4)
+      stub(MapFlags, :versus?, fn "prontera" -> false end)
+      expect(Dispel, :dispel, fn {:player, @target_id} -> :ok end)
+
+      assert {:ok, %PlayerState{}} =
+               SaDispell.cast(party_caster(), {:unit, @target_id}, 3, definition(),
+                 rng: fn 100 -> 80 end
+               )
+
+      assert_received {:broadcast, %SkillEffect{skill_id: 289, target_id: @target_id, result: 1}}
+    end
+
+    test "a Soul Linker target shows the effect, then fails without a roll" do
+      arrange_player_target(party_id: 7, job_id: 4049)
+      stub(MapFlags, :versus?, fn "prontera" -> false end)
+      reject(&Dispel.dispel/1)
+
+      assert {:failed, %PlayerState{}, :failed} =
+               SaDispell.cast(party_caster(), {:unit, @target_id}, 5, definition(),
+                 rng: fn _range -> flunk("no roll is drawn") end
+               )
+
+      assert_received {:broadcast, %SkillEffect{skill_id: 289, target_id: @target_id}}
+    end
+
+    test "fails when the roll fails" do
       reject(&Dispel.dispel/1)
 
       # 50 + 10*3 = 80: a roll of 81 is the first failure.
-      assert {:ok, %PlayerState{}} =
+      assert {:failed, %PlayerState{}, :failed} =
                SaDispell.cast(caster(), {:unit, @target_id}, 3, definition(),
                  rng: fn 100 -> 81 end
                )

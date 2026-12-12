@@ -114,7 +114,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfSoulchangeTest do
     assert {:ok, gained} = cast(caster(95), @mob_id)
     assert sp(gained) == 101
 
-    assert {:ok, again} = cast(gained, @mob_id)
+    assert {:failed, again, :failed} = cast(gained, @mob_id)
     assert sp(again) == 101
   end
 

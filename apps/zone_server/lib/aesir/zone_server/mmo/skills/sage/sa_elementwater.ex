@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaElementwater do
   Renewal: a 2 s fixed cast. Pre-renewal: a 2 s variable cast.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 1008,
     name: :sa_elementwater,
     display_name: "Elemental Change Water",

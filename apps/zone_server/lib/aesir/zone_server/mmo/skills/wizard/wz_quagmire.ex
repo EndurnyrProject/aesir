@@ -10,6 +10,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzQuagmire do
   no combat tick. Renewal and pre-renewal agree.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
+    effect_source: :none,
     id: 92,
     name: :wz_quagmire,
     active_instance: 3,

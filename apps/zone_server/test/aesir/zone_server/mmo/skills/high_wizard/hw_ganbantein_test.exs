@@ -25,9 +25,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwGanbanteinTest do
     assert {:ok, @caster} = cast(80)
   end
 
-  test "a failed roll clears nothing and spares the gemstones" do
+  test "a failed roll clears nothing and fails, sparing the gemstones" do
     reject(&Manager.clear_area/2)
 
-    assert {:ok, @caster, :no_consume} = cast(81)
+    assert {:failed, @caster, :failed, :spare_items} = cast(81)
   end
 end

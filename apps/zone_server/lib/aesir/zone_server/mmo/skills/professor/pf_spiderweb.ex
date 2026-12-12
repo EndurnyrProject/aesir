@@ -24,6 +24,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfSpiderweb do
   Renewal: 30 SP. Pre-renewal: 50 SP. Monsters cast it through `mob_cast/5`.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
+    effect_source: :none,
     id: 405,
     name: :pf_spiderweb,
     active_instance: 3,

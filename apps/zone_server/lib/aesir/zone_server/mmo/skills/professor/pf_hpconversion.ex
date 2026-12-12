@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfHpconversion do
   1 to 1.8 s after-cast delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 373,
     name: :pf_hpconversion,
     display_name: "Indulge",
@@ -24,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfHpconversion do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
@@ -44,19 +46,23 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfHpconversion do
 
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, PlayerState.t()}
-  def cast(%PlayerState{} = caster, :self, level, _definition), do: convert(caster, level)
-
-  defp convert(%PlayerState{stats: stats} = caster, level) do
-    current = stats.current_state
-    charge = div(stats.derived_stats.max_hp, 10)
+          {:ok, PlayerState.t()} | {:failed, PlayerState.t(), :failed}
+  def cast(%PlayerState{} = caster, :self, level, definition) do
+    current = caster.stats.current_state
+    charge = div(caster.stats.derived_stats.max_hp, 10)
 
     if current.hp > charge do
-      sp = min(current.sp + charge * level, stats.derived_stats.max_sp)
-      current = %{current | hp: current.hp - charge, sp: sp}
-      {:ok, %{caster | stats: %{stats | current_state: current}}}
+      Effect.show(caster, :self, level, definition)
+      {:ok, convert(caster, charge, level)}
     else
-      {:ok, caster}
+      {:failed, caster, :failed}
     end
+  end
+
+  defp convert(%PlayerState{stats: stats} = caster, charge, level) do
+    current = stats.current_state
+    sp = min(current.sp + charge * level, stats.derived_stats.max_sp)
+    current = %{current | hp: current.hp - charge, sp: sp}
+    %{caster | stats: %{stats | current_state: current}}
   end
 end

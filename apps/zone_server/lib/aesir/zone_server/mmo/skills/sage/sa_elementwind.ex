@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaElementwind do
   Renewal: a 2 s fixed cast. Pre-renewal: a 2 s variable cast.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 1019,
     name: :sa_elementwind,
     display_name: "Elemental Change Wind",

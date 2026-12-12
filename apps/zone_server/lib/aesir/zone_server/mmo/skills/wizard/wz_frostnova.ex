@@ -13,6 +13,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnova do
   a 4 to 6 s variable cast, and a 1 s delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
+    effect_source: :caster,
     id: 88,
     name: :wz_frostnova,
     requires: [],
@@ -40,6 +42,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnova do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
@@ -82,6 +85,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnova do
       additional_effect: &freeze(&1, &2, level, definition, resistance_roll)
     ]
 
+    Effect.show(caster, :self, level, definition)
     _ = Combat.execute_magic_splash(caster, {x, y}, definition.splash_radius, opts)
     {:ok, caster}
   end

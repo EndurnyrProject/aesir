@@ -2,6 +2,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfSoulburnTest do
   use ExUnit.Case, async: true
   use Mimic
 
+  setup do
+    stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      :ok
+    end)
+
+    :ok
+  end
+
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.MagicAttack
   alias Aesir.ZoneServer.Mmo.Skills.Professor.PfSoulburn

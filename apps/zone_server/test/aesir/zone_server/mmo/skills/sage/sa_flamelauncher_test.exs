@@ -1,5 +1,17 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaFlamelauncherTest do
   use ExUnit.Case, async: true
+  use Mimic
+
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
+
+  setup do
+    stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      :ok
+    end)
+
+    :ok
+  end
+
   import Mimic
 
   alias Aesir.Commons.Models.InventoryItem
@@ -27,7 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaFlamelauncherTest do
   @sword_id 1201
 
   defp caster(equipment \\ %Equipment{}),
-    do: %{character_id: @caster_id, stats: %{equipment: equipment}}
+    do: %PlayerState{character_id: @caster_id, stats: %{equipment: equipment}}
 
   defp game_state(learned, equipment, inventory) do
     %{
@@ -159,14 +171,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaFlamelauncherTest do
       assert :ok = SaFlamelauncher.validate(caster(), :self, 1, %{})
 
       assert {:failed, _caster, :bare_handed} =
-               SaFlamelauncher.cast(caster(), :self, 1, %{})
+               SaFlamelauncher.cast(caster(), :self, 1, SaFlamelauncher.definition())
     end
 
     test "a bare-handed self-cast targeted by unit id fails the same way" do
       assert :ok = SaFlamelauncher.validate(caster(), {:unit, @caster_id}, 1, %{})
 
       assert {:failed, _caster, :bare_handed} =
-               SaFlamelauncher.cast(caster(), {:unit, @caster_id}, 1, %{})
+               SaFlamelauncher.cast(
+                 caster(),
+                 {:unit, @caster_id},
+                 1,
+                 SaFlamelauncher.definition()
+               )
     end
 
     test "a bare-handed ally target fails the cast through the unit registry" do
@@ -188,7 +205,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaFlamelauncherTest do
                  caster(%Equipment{right_hand: @sword_id}),
                  {:unit, 2000},
                  1,
-                 %{}
+                 SaFlamelauncher.definition()
                )
     end
 

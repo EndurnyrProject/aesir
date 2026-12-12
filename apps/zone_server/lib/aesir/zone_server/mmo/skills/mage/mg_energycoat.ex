@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgEnergycoat do
   DEX shortens them, and the cast is interruptible like any other.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 157,
     name: :mg_energycoat,
     status: :sc_energycoat,
@@ -29,13 +30,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgEnergycoat do
     quest_owner_job: :mage
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
 
   @impl Active
-  def cast(%{character_id: caster_id} = caster, :self, _level, _definition) do
-    StatusInterpreter.apply_status(:player, caster_id, :sc_energycoat, [])
+  def cast(%{character_id: caster_id} = caster, :self, level, definition) do
+    outcome = StatusInterpreter.apply_status(:player, caster_id, :sc_energycoat, [])
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

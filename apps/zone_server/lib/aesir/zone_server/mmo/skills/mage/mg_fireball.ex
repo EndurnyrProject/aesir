@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFireball do
   ring beside it take the full amount.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 17,
     name: :mg_fireball,
     requires: [],

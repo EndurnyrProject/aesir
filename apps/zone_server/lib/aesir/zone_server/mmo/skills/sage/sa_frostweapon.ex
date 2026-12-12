@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaFrostweapon do
   Both cost 40 SP at 9 cells.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 281,
     name: :sa_frostweapon,
     status: :sc_waterweapon,

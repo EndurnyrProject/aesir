@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSight do
   live with the status effect.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 10,
     name: :mg_sight,
     requires: [],
@@ -25,6 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSight do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -38,12 +40,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSight do
       else: {:error, :invalid_target}
   end
 
-  def cast(caster, :self, _level, _definition) do
+  def cast(caster, :self, level, definition) do
     adapter = Caster.for(caster)
     caster_id = adapter.id(caster)
     params = [caster_id: caster_id, duration: @duration]
 
-    StatusInterpreter.apply_status(adapter.unit_type(caster), caster_id, :sc_sight, params)
+    outcome =
+      StatusInterpreter.apply_status(adapter.unit_type(caster), caster_id, :sc_sight, params)
+
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

@@ -105,6 +105,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfMindbreakerTest do
     reject(&StatusInterpreter.apply_status/4)
     reject(&MobSession.interrupt_cast/1)
 
-    assert cast(@mob_id, 1, 61) == {:ok, @caster, :no_consume}
+    assert cast(@mob_id, 1, 61) == {:failed, @caster, :failed, :spare_items}
   end
 end

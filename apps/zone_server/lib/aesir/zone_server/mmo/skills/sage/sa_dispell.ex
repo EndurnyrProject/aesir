@@ -5,11 +5,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispell do
   way. The removal itself lives in the shared dispel routine. A player or
   Homunculus target must be the caster's own, a party or guild member (an
   allied guild counts) or an enemy; another fails when the cast ends, before
-  anything is spent. No Soul Link gate is modelled yet.
+  anything is spent.
 
   Renewal casts in 1.6 s plus 0.4 s fixed; pre-renewal in 2 s.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 289,
     no_target_self: true,
     name: :sa_dispell,
@@ -28,7 +29,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispell do
 
   alias Aesir.ZoneServer.Guild.Relations
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
+  alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Dispel
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -38,6 +41,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispell do
   @behaviour Active
 
   @default_rng &:rand.uniform/1
+  @mapid_second_mask 0xFFF
 
   @doc """
   The cast-end relation check: a player in the caster's party or guild, an
@@ -99,23 +103,59 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispell do
   defp shared?(_caster_id, _owner_id), do: false
 
   @doc """
-  Rolls `50 + 10*lv`% and, on success, dispels the target.
+  Shows the effect, then rolls `50 + 10*lv`% and, on success, dispels the target.
+
+  Outside a versus map, a player casting on a player outside their party does
+  nothing at all, silently, with the cost spent. A Soul Linker target (any
+  advanced, baby or later class of it) fails after the effect, without a roll.
 
   `opts` accepts `:rng`, a `(pos_integer() -> pos_integer())` function for the
   success roll, defaulting to `&:rand.uniform/1`.
   """
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), map(), keyword()) ::
-          {:ok, PlayerState.t()}
-  def cast(caster, {:unit, target}, level, _definition, opts \\ []) do
+          {:ok, PlayerState.t()} | {:failed, PlayerState.t(), :failed}
+  def cast(caster, {:unit, target}, level, definition, opts \\ []) do
     rng = Keyword.get(opts, :rng, @default_rng)
+    target_player = target_player(target)
 
-    if rng.(100) <= 50 + 10 * level do
-      Dispel.dispel(target_ref(target))
+    if out_of_reach?(caster, target_player) do
+      {:ok, caster}
+    else
+      Effect.show(caster, {:unit, target}, level, definition)
+
+      if soul_linker?(target_player) or rng.(100) > 50 + 10 * level do
+        {:failed, caster, :failed}
+      else
+        Dispel.dispel(target_ref(target))
+        {:ok, caster}
+      end
     end
-
-    {:ok, caster}
   end
+
+  defp target_player({:player, target_id}), do: target_player(target_id)
+
+  defp target_player(target_id) when is_integer(target_id) do
+    case UnitRegistry.get_unit(:player, target_id) do
+      {:ok, {_module, %PlayerState{} = target, _pid}} -> target
+      {:error, :not_found} -> nil
+    end
+  end
+
+  defp target_player(_target), do: nil
+
+  defp out_of_reach?(%PlayerState{} = caster, %PlayerState{} = target),
+    do:
+      not Targeting.versus_map?(caster.map_name) and not shared?(caster.party_id, target.party_id)
+
+  defp out_of_reach?(_caster, _target), do: false
+
+  defp soul_linker?(%PlayerState{stats: %{progression: %{job_id: job_id}}}),
+    do:
+      Bitwise.band(JobMapid.from_job(job_id), @mapid_second_mask) ==
+        JobMapid.from_job(:soul_linker)
+
+  defp soul_linker?(nil), do: false
 
   defp target_ref({unit_type, unit_id}), do: {unit_type, unit_id}
 

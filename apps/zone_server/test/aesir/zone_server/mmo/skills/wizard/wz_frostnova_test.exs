@@ -1,5 +1,15 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnovaTest do
   use ExUnit.Case, async: true
+  use Mimic
+
+  setup do
+    stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      :ok
+    end)
+
+    :ok
+  end
+
   import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
   setup :set_mimic_from_context
   setup :disable_delay
@@ -108,7 +118,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnovaTest do
   describe "cast/4" do
     @tag game_mode: :renewal
     test "level 1 immediately attacks the caster-centered radius at 110% Water MATK" do
-      caster = %{character_id: 1_000, x: 150, y: 150}
+      caster = %PlayerState{character_id: 1_000, x: 150, y: 150}
       definition = WzFrostnova.definition()
 
       expect(Combat, :execute_magic_splash, fn ^caster, {150, 150}, 3, opts ->
@@ -129,7 +139,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnovaTest do
     @tag game_mode: :renewal
 
     test "level 10 independently attempts a 15-second Freeze on each connected mob and player" do
-      caster = %{character_id: 1_000, x: 150, y: 150}
+      caster = %PlayerState{character_id: 1_000, x: 150, y: 150}
       definition = WzFrostnova.definition()
       resistance_roll = fn rate -> rate >= 83 end
 
@@ -152,7 +162,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnovaTest do
     end
 
     test "level 1 Freeze chance accepts the exact 38 boundary and lasts 1.5 seconds" do
-      caster = %{character_id: 1_000, x: 150, y: 150}
+      caster = %PlayerState{character_id: 1_000, x: 150, y: 150}
       definition = WzFrostnova.definition()
       resistance_roll = fn rate -> 38 <= rate end
 
@@ -170,7 +180,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnovaTest do
     end
 
     test "level 1 Freeze chance rejects the adjacent 39 boundary" do
-      caster = %{character_id: 1_000, x: 150, y: 150}
+      caster = %PlayerState{character_id: 1_000, x: 150, y: 150}
       definition = WzFrostnova.definition()
       resistance_roll = fn rate -> 39 <= rate end
 
@@ -186,7 +196,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnovaTest do
     end
 
     test "resisted and immune Freeze attempts do not fail the damaging cast" do
-      caster = %{character_id: 1_000, x: 150, y: 150}
+      caster = %PlayerState{character_id: 1_000, x: 150, y: 150}
       definition = WzFrostnova.definition()
 
       stub(Combat, :execute_magic_splash, fn _, _, _, opts ->
@@ -202,7 +212,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnovaTest do
     end
 
     test "a non-player source freezes with 35% plus 3% per level" do
-      caster = %{instance_id: 5_000, x: 150, y: 150}
+      caster =
+        struct(Aesir.ZoneServer.Unit.Mob.MobState,
+          instance_id: 5_000,
+          map_name: "prontera",
+          x: 150,
+          y: 150
+        )
 
       stub(Combat, :execute_magic_splash, fn _, _, _, opts ->
         opts[:additional_effect].(%{unit_type: :mob, unit_id: 5_000}, {:player, 2_002})
@@ -220,7 +236,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnovaTest do
     end
 
     test "a hit that did not connect freezes nothing" do
-      caster = %{character_id: 1_000, x: 150, y: 150}
+      caster = %PlayerState{character_id: 1_000, x: 150, y: 150}
       stub(Combat, :execute_magic_splash, fn _, _, _, _opts -> [{:mob, 2_001}] end)
       reject(&StatusInterpreter.apply_status/4)
 
@@ -228,7 +244,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnovaTest do
     end
 
     test "skips a unit on the caster's cell and one on a Land Protector cell" do
-      caster = %{character_id: 1_000, x: 150, y: 150}
+      caster = %PlayerState{character_id: 1_000, x: 150, y: 150}
 
       stub(SpatialIndex, :get_unit_position, fn
         :mob, 2_001 -> {:ok, {150, 150, "prontera"}}

@@ -7,6 +7,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzSightrasher do
   Renewal casts in 0.32 s plus 0.08 s fixed with a 2 s delay; pre-renewal in 0.5 s.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
+    effect_source: :caster,
     id: 81,
     name: :wz_sightrasher,
     requires: [:player_state],
@@ -31,6 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzSightrasher do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -43,6 +46,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzSightrasher do
   def cast(%{character_id: caster_id, x: x, y: y} = caster, :self, level, definition) do
     with :ok <- require_sight(caster_id) do
       StatusInterpreter.remove_status(:player, caster_id, :sc_sight)
+      Effect.show(caster, :self, level, definition)
 
       opts = [
         skill_id: definition.id,

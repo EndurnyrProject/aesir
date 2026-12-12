@@ -8,6 +8,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaMagicrod do
   Renewal adds a 1 s delay after the cast; pre-renewal has none.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
+    effect_source: [renewal: :caster, pre_renewal: :none],
     id: 276,
     name: :sa_magicrod,
     status: :sc_magicrod,
@@ -21,8 +23,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaMagicrod do
     duration: [400, 600, 800, 1_000, 1_200],
     after_cast_delay: [renewal: List.duplicate(1_000, 5), pre_renewal: []]
 
+  alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -35,6 +39,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaMagicrod do
       caster_id: caster_id,
       duration: Definition.table_at_level(definition.duration, level)
     ]
+
+    if GameMode.mode() == :renewal, do: Effect.show(caster, :self, level, definition)
 
     StatusInterpreter.apply_status(:player, caster_id, :sc_magicrod, params)
     {:ok, caster}

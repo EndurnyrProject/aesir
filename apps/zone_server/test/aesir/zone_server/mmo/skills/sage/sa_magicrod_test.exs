@@ -1,5 +1,16 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaMagicrodTest do
   use ExUnit.Case, async: true
+  use Mimic
+
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
+
+  setup do
+    stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      :ok
+    end)
+
+    :ok
+  end
 
   import Mimic
 
@@ -10,7 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaMagicrodTest do
   setup :set_mimic_from_context
   setup :verify_on_exit!
 
-  @caster %{character_id: 1000}
+  @caster %PlayerState{character_id: 1000}
 
   defp definition do
     {:ok, definition} = Catalog.by_id(276)

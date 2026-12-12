@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfMemorize do
   Renewal: 2.5 s fixed cast. Pre-renewal: 5 s variable cast. Both modes: 1 SP.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 403,
     name: :pf_memorize,
     hit: :normal,
@@ -23,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfMemorize do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -31,8 +33,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfMemorize do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
-  def cast(%PlayerState{character_id: id} = caster, :self, level, _definition) do
-    StatusInterpreter.apply_status(:player, id, :sc_memorize, val1: level, caster_id: id)
+  def cast(%PlayerState{character_id: id} = caster, :self, level, definition) do
+    outcome =
+      StatusInterpreter.apply_status(:player, id, :sc_memorize, val1: level, caster_id: id)
+
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

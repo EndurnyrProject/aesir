@@ -1,5 +1,15 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaAutospellTest do
   use ExUnit.Case, async: true
+  use Mimic
+
+  setup do
+    stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      :ok
+    end)
+
+    :ok
+  end
+
   import Mimic
 
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -219,10 +229,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaAutospellTest do
              }
     end
 
-    # The reference sends the menu after the requirement is paid, empty or not,
-    # so the refusal keeps the SP and reports the failure.
-    test "fails the cast after the payment when the caster has learned no eligible bolt" do
-      assert {:failed, _caster, :no_eligible_skills} = cast(%{}, 10)
+    # The menu is sent after the requirement is paid, empty or not.
+    test "opens an empty menu after the payment when the caster has learned no eligible bolt" do
+      assert {:ok, staged} = cast(%{}, 10)
+
+      assert staged.pending_menu_offer == %{
+               skill_id: 279,
+               kind: :SKILLS,
+               entry_ids: [],
+               level: 10
+             }
     end
   end
 

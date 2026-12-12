@@ -1,5 +1,17 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgEnergycoatTest do
   use ExUnit.Case, async: true
+  use Mimic
+
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
+
+  setup do
+    stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      :ok
+    end)
+
+    :ok
+  end
+
   import Mimic
 
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -33,7 +45,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgEnergycoatTest do
   describe "cast/4" do
     test "applies SC_ENERGYCOAT on first cast" do
       {:ok, definition} = Catalog.by_id(157)
-      caster = %{character_id: 3000}
+      caster = %PlayerState{character_id: 3000}
 
       expect(StatusInterpreter, :apply_status, fn :player, 3000, :sc_energycoat, [] ->
         :ok
@@ -44,7 +56,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgEnergycoatTest do
 
     test "re-casting refreshes SC_ENERGYCOAT instead of toggling it off" do
       {:ok, definition} = Catalog.by_id(157)
-      caster = %{character_id: 3000}
+      caster = %PlayerState{character_id: 3000}
 
       expect(StatusInterpreter, :apply_status, 2, fn :player, 3000, :sc_energycoat, [] ->
         :ok
@@ -56,7 +68,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgEnergycoatTest do
 
     test "keeps the cast when the status is refused" do
       {:ok, definition} = Catalog.by_id(157)
-      caster = %{character_id: 3000}
+      caster = %PlayerState{character_id: 3000}
 
       expect(StatusInterpreter, :apply_status, fn :player, 3000, :sc_energycoat, [] ->
         {:error, :immune}

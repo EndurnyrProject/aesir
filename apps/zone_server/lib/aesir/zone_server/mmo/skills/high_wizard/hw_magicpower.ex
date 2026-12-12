@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwMagicpower do
   amplifies final MATK and is spent by the next offensive spell.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 366,
     name: :hw_magicpower,
     status: :sc_magicpower,
@@ -28,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwMagicpower do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -37,12 +39,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwMagicpower do
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
   def cast(%PlayerState{character_id: id} = caster, :self, level, definition) do
-    StatusInterpreter.apply_status(:player, id, :sc_magicpower,
-      val1: level,
-      caster_id: id,
-      duration: Definition.table_at_level(definition.duration, level)
-    )
+    outcome =
+      StatusInterpreter.apply_status(:player, id, :sc_magicpower,
+        val1: level,
+        caster_id: id,
+        duration: Definition.table_at_level(definition.duration, level)
+      )
 
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

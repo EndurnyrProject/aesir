@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilion do
   15 s variable cast, a 5 s delay, and no cooldown.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 85,
     name: :wz_vermilion,
     hit: :multi_hit,

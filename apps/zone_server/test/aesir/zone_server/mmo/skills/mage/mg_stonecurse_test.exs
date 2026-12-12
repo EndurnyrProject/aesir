@@ -1,13 +1,28 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurseTest do
   use ExUnit.Case, async: true
+  use Mimic
+
+  setup do
+    stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      :ok
+    end)
+
+    :ok
+  end
+
   import Mimic
   import Aesir.TestEtsSetup
 
+  alias Aesir.ZoneServer.Mmo.MobManagement.MobMode
+  alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
+  alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -80,7 +95,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurseTest do
         {:error, :resisted}
       end)
 
-      assert {:ok, ^caster} = MgStonecurse.cast(caster, {:unit, @target_id}, 5, definition())
+      assert {:failed, ^caster, :resisted} =
+               MgStonecurse.cast(caster, {:unit, @target_id}, 5, definition())
     end
 
     test "keeps the gem on failure at level >= 6" do
@@ -90,8 +106,42 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurseTest do
         {:error, :resisted}
       end)
 
-      assert {:ok, ^caster, :no_consume} =
+      assert {:failed, ^caster, :resisted, :spare_items} =
                MgStonecurse.cast(caster, {:unit, @target_id}, 6, definition())
+    end
+  end
+
+  describe "cast/4 against a status-immune monster" do
+    setup :setup_ets_tables
+
+    test "fails, spends the gem and shows no effect when the monster's live mode is immune" do
+      test_pid = self()
+      {:ok, mob_data} = Mobs.by_id(1002)
+      refute :status_immune in mob_data.modes
+
+      spawn = %MobSpawn{
+        mob: 1002,
+        amount: 1,
+        respawn_time: 5000,
+        spawn_area: %MobSpawn.SpawnArea{x: 100, y: 100, xs: 0, ys: 0}
+      }
+
+      mob = MobState.new(@target_id, mob_data, spawn, "prontera", 101, 100)
+      mob = put_in(mob.calculated.mode, MobMode.mask([:status_immune]))
+      :ok = UnitRegistry.register_unit(:mob, @target_id, MobState, mob, self())
+
+      stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, packet ->
+        send(test_pid, {:broadcast, packet})
+        :ok
+      end)
+
+      reject(&StatusInterpreter.apply_status/4)
+      caster = %PlayerState{character_id: 1000, map_name: "prontera", x: 100, y: 100}
+
+      assert {:failed, ^caster, :status_immune} =
+               MgStonecurse.cast(caster, {:unit, @target_id}, 6, definition())
+
+      refute_received {:broadcast, _packet}
     end
   end
 

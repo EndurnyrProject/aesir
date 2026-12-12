@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfSoulchange do
   a 5 s after-cast delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 374,
     no_target_self: true,
     name: :pf_soulchange,
@@ -32,6 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfSoulchange do
   alias Aesir.ZoneServer.Guild.Relations
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -67,22 +69,29 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfSoulchange do
 
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, PlayerState.t()} | {:error, atom()}
-  def cast(%PlayerState{} = caster, {:unit, target_id}, _level, _definition) do
+          {:ok, PlayerState.t()} | {:failed, PlayerState.t(), :failed} | {:error, atom()}
+  def cast(%PlayerState{} = caster, {:unit, target_id} = target, level, definition) do
     case resolve(target_id) do
-      {:ok, :mob, _mob, _pid} -> drain_monster(caster, target_id)
-      {:ok, :player, target, pid} -> {:ok, swap(caster, target, pid)}
-      error -> error
+      {:ok, :mob, _mob, _pid} ->
+        drain_monster(caster, target_id, fn -> Effect.show(caster, target, level, definition) end)
+
+      {:ok, :player, target_state, pid} ->
+        Effect.show(caster, target, level, definition)
+        {:ok, swap(caster, target_state, pid)}
+
+      error ->
+        error
     end
   end
 
-  defp drain_monster(%PlayerState{character_id: id, stats: stats} = caster, mob_id) do
+  defp drain_monster(%PlayerState{character_id: id, stats: stats} = caster, mob_id, show) do
     case StatusInterpreter.apply_status(:mob, mob_id, :sc_soulchange_marker, caster_id: id) do
       :ok ->
+        show.()
         {:ok, put_sp(caster, stats.current_state.sp + div(stats.derived_stats.max_sp * 3, 100))}
 
       _marked ->
-        {:ok, caster}
+        {:failed, caster, :failed}
     end
   end
 

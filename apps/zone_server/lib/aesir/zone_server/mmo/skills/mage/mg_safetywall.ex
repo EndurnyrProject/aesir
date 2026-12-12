@@ -26,6 +26,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSafetywall do
   component.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
+    effect_source: :none,
     id: 12,
     name: :mg_safetywall,
     hit: :multi_hit,

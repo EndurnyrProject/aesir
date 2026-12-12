@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwNapalmvulcan do
   Monsters cast it through `cast/4`, which is caster-generic.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 400,
     name: :hw_napalmvulcan,
     hit: :multi_hit,

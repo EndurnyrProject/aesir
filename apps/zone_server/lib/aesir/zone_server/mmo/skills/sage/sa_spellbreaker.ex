@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreaker do
   resistance roll has passed. A mob-only skill absent from the catalog costs 0 SP.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 277,
     name: :sa_spellbreaker,
     requires: [],
@@ -30,6 +31,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreaker do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -52,15 +54,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreaker do
   """
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t(), keyword()) ::
-          {:ok, PlayerState.t()} | {:error, atom()}
-  def cast(caster, {:unit, target_id}, level, _definition, opts \\ []) do
+          {:ok, PlayerState.t()} | {:failed, PlayerState.t(), :failed} | {:error, atom()}
+  def cast(caster, {:unit, target_id}, level, definition, opts \\ []) do
     rng = Keyword.get(opts, :rng, @default_rng)
 
     with {:ok, unit_type, state, pid} <- resolve_target(target_id),
          :ok <- Targeting.validate_enemy(caster, state) do
       if unit_type == :player and StatusStorage.has_status?(:player, target_id, :sc_magicrod),
         do: {:ok, feed_magic_rod(caster, :player, target_id)},
-        else: {:ok, break_cast(caster, unit_type, state, pid, level, rng)}
+        else: break_cast(caster, unit_type, state, pid, {level, definition}, rng)
     end
   end
 
@@ -96,34 +98,43 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreaker do
          :player,
          %PlayerState{casting: %{skill_id: id, skill_level: lv}} = target,
          pid,
-         level,
+         {level, definition},
          _rng
        ) do
+    Effect.show(caster, {:unit, {:player, target.character_id}}, level, definition)
     PlayerSession.interrupt_cast(pid)
     sp = interrupted_sp_cost(id, lv)
     PlayerSession.consume_sp(pid, sp)
 
-    caster
-    |> adjust_sp(div(sp * (25 * (level - 1)), 100))
-    |> siphon_player(target, pid, level)
+    caster =
+      caster
+      |> adjust_sp(div(sp * (25 * (level - 1)), 100))
+      |> siphon_player(target, pid, level)
+
+    {:ok, caster}
   end
 
-  defp break_cast(caster, :player, _not_casting, _pid, _level, _rng), do: caster
+  defp break_cast(caster, :player, _not_casting, _pid, _skill, _rng), do: {:ok, caster}
 
-  defp break_cast(caster, :mob, _snapshot, pid, level, rng) do
+  defp break_cast(caster, :mob, snapshot, pid, {level, definition}, rng) do
     state = MobSession.get_state(pid)
     immune? = MobState.status_immune?(state)
 
     with :ok <- ensure_casting(state),
          :ok <- roll_against_immunity(immune?, rng),
          {:ok, %{skill_id: skill_id, level: cast_level}} <- MobSession.interrupt_cast(pid) do
+      Effect.show(caster, {:unit, {:mob, MobState.get_unit_id(snapshot)}}, level, definition)
       sp = interrupted_sp_cost(skill_id, cast_level)
 
-      caster
-      |> adjust_sp(div(sp * (25 * (level - 1)), 100))
-      |> siphon_mob(pid, level, immune?)
+      caster =
+        caster
+        |> adjust_sp(div(sp * (25 * (level - 1)), 100))
+        |> siphon_mob(pid, level, immune?)
+
+      {:ok, caster}
     else
-      _nothing_broken -> caster
+      {:error, :failed} -> {:failed, caster, :failed}
+      _nothing_broken -> {:ok, caster}
     end
   end
 

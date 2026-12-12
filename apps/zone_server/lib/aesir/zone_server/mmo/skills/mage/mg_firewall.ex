@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFirewall do
   from 2 seconds to 0.65.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 18,
     name: :mg_firewall,
     active_instance: 3,

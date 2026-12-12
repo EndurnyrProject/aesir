@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSeismicweapon do
   Both cost 40 SP at 9 cells.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 283,
     name: :sa_seismicweapon,
     status: :sc_earthweapon,

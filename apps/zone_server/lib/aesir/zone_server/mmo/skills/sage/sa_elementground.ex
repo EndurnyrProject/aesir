@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaElementground do
   Renewal: a 2 s fixed cast. Pre-renewal: a 2 s variable cast.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 1017,
     name: :sa_elementground,
     display_name: "Elemental Change Earth",

@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.Endow do
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
@@ -37,43 +38,70 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.Endow do
 
   def homunculus_support(_caster, _target), do: :ok
 
-  @doc "Applies `status` to the resolved target for the level's duration unless the classic roll fails."
-  @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t(), atom()) ::
+  @doc """
+  Applies `status` to the resolved target for the level's duration unless the classic roll fails.
+
+  The effect shows whether the status started, and fails on a bare-handed target
+  or a failed roll. `opts` accepts `:rng`, the classic roll's percentile draw.
+  """
+  @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t(), atom(), keyword()) ::
           {:ok, PlayerState.t()}
           | {:failed, PlayerState.t(), atom()}
           | {:error, atom()}
-  def cast(%{character_id: caster_id} = caster, target, level, definition, status) do
-    target_id = Active.resolve_target_id(caster, target)
+  def cast(%{character_id: caster_id} = caster, target, level, definition, status, opts \\ []) do
+    target_ref = target_ref(caster, target)
 
     cond do
-      bare_handed?(caster, target_id) ->
+      bare_handed?(caster, target_ref) ->
+        Effect.show(caster, {:unit, target_ref}, level, definition, {:error, :bare_handed})
         {:failed, caster, :bare_handed}
 
-      classic_failure?(level) ->
-        endow_failure(caster, target_id, :endow_failed)
+      classic_failure?(level, Keyword.get(opts, :rng, &:rand.uniform/1)) ->
+        Effect.show(caster, {:unit, target_ref}, level, definition, {:error, :endow_failed})
+        endow_failure(caster, target_ref, :endow_failed)
 
       true ->
-        apply_endow(caster, caster_id, target_id, level, definition, status)
+        apply_endow(caster, caster_id, target_ref, level, definition, status)
     end
   end
 
-  defp apply_endow(caster, caster_id, target_id, level, definition, status) do
-    case StatusInterpreter.apply_status(:player, target_id, status,
-           val1: level,
-           caster_id: caster_id,
-           duration: Definition.table_at_level(definition.duration, level)
-         ) do
+  # A typed target keeps its type; a bare id is a player.
+  defp target_ref(caster, target) do
+    case Active.resolve_target_id(caster, target) do
+      {unit_type, unit_id} -> {unit_type, unit_id}
+      target_id -> {:player, target_id}
+    end
+  end
+
+  defp apply_endow(
+         caster,
+         caster_id,
+         {unit_type, unit_id} = target_ref,
+         level,
+         definition,
+         status
+       ) do
+    outcome =
+      StatusInterpreter.apply_status(unit_type, unit_id, status,
+        val1: level,
+        caster_id: caster_id,
+        duration: Definition.table_at_level(definition.duration, level)
+      )
+
+    Effect.show(caster, {:unit, target_ref}, level, definition, outcome)
+
+    case outcome do
       :ok -> {:ok, caster}
-      {:error, reason} -> refused(caster, target_id, reason)
+      {:error, reason} -> refused(caster, target_ref, reason)
     end
   end
 
   # Renewal only reports the animation; pre-renewal folds a refused status into
   # the same failure path as a failed roll.
-  defp refused(caster, target_id, reason) do
+  defp refused(caster, target_ref, reason) do
     if GameMode.mode() == :renewal,
       do: {:ok, caster},
-      else: endow_failure(caster, target_id, reason)
+      else: endow_failure(caster, target_ref, reason)
   end
 
   @doc """
@@ -88,12 +116,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.Endow do
       else: {:failed, caster, :endow_failed}
   end
 
-  defp endow_failure(caster, target_id, reason) do
-    unequip_target_weapon(target_id)
+  defp endow_failure(caster, target_ref, reason) do
+    unequip_target_weapon(target_ref)
     {:failed, caster, reason}
   end
 
-  defp unequip_target_weapon(target_id) do
+  defp unequip_target_weapon({:player, target_id}) do
     case UnitRegistry.get_unit(:player, target_id) do
       {:ok, {_module, _state, pid}} when is_pid(pid) ->
         PlayerSession.unequip_slot(pid, :right_hand)
@@ -103,15 +131,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.Endow do
     end
   end
 
-  defp bare_handed?(%{character_id: caster_id} = caster, caster_id),
+  defp unequip_target_weapon(_not_a_player), do: :ok
+
+  defp bare_handed?(%{character_id: caster_id} = caster, {:player, caster_id}),
     do: PlayerStats.weapon_type(caster.stats.equipment) == :fist
 
-  defp bare_handed?(_caster, target_id) do
+  defp bare_handed?(_caster, {:player, target_id}) do
     case UnitRegistry.get_unit(:player, target_id) do
       {:ok, {_module, target, _pid}} -> PlayerStats.weapon_type(target.stats.equipment) == :fist
       {:error, :not_found} -> false
     end
   end
+
+  defp bare_handed?(_caster, _not_a_player), do: false
 
   @doc """
   Whether this classic endow cast fails its success roll; never in renewal.

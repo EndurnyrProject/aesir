@@ -1,5 +1,17 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaFrostweaponTest do
   use ExUnit.Case, async: true
+  use Mimic
+
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
+
+  setup do
+    stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      :ok
+    end)
+
+    :ok
+  end
+
   import Mimic
 
   alias Aesir.Commons.Models.InventoryItem
@@ -24,7 +36,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaFrostweaponTest do
   @catalyst_id 6361
 
   defp caster(equipment \\ %Equipment{}),
-    do: %{character_id: @caster_id, stats: %{equipment: equipment}}
+    do: %PlayerState{character_id: @caster_id, stats: %{equipment: equipment}}
 
   defp game_state(learned, equipment, inventory) do
     %{
@@ -97,7 +109,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaFrostweaponTest do
     test "a bare-handed self-cast passes validation and fails inside the implementation" do
       assert :ok = SaFrostweapon.validate(caster(), :self, 1, %{})
 
-      assert {:failed, _caster, :bare_handed} = SaFrostweapon.cast(caster(), :self, 1, %{})
+      assert {:failed, _caster, :bare_handed} =
+               SaFrostweapon.cast(caster(), :self, 1, SaFrostweapon.definition())
     end
 
     test "allows a self-cast target with a weapon equipped" do

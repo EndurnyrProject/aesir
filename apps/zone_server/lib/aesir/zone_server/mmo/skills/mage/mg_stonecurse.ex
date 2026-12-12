@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
   of it.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 16,
     name: :mg_stonecurse,
     requires: [:inventory],
@@ -43,6 +44,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
   alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -56,35 +58,46 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
   def cast(%{character_id: caster_id} = caster, {:unit, target_id}, level, definition) do
     unit_type = target_unit_type(target_id)
 
-    if status_immune?(unit_type, target_id) or MagicDefense.immune?({unit_type, target_id}) do
-      {:ok, caster}
-    else
-      unit_type
-      |> StatusInterpreter.apply_status(target_id, :sc_stonewait,
-        val1: level,
-        val2: caster_id,
-        caster_id: caster_id,
-        duration: Definition.table_at_level(definition.duration, level),
-        state: %{delay: @wait_ms},
-        success_rate: 4 * level + 20
-      )
-      |> cast_result(caster, level)
+    cond do
+      status_immune?(unit_type, target_id) ->
+        {:failed, caster, :status_immune}
+
+      MagicDefense.immune?({unit_type, target_id}) ->
+        {:ok, caster}
+
+      true ->
+        unit_type
+        |> StatusInterpreter.apply_status(target_id, :sc_stonewait,
+          val1: level,
+          val2: caster_id,
+          caster_id: caster_id,
+          duration: Definition.table_at_level(definition.duration, level),
+          state: %{delay: @wait_ms},
+          success_rate: 4 * level + 20
+        )
+        |> cast_result(caster, {target_id, level, definition})
     end
   end
 
-  @spec cast_result(:ok | {:error, atom()}, PlayerState.t(), pos_integer()) ::
-          {:ok, PlayerState.t()} | {:ok, PlayerState.t(), :no_consume}
-  defp cast_result(:ok, caster, _level), do: {:ok, caster}
-  defp cast_result({:error, :magic_immune}, caster, _level), do: {:ok, caster}
+  @spec cast_result(:ok | {:error, atom()}, PlayerState.t(), tuple()) ::
+          {:ok, PlayerState.t()}
+          | {:failed, PlayerState.t(), atom()}
+          | {:failed, PlayerState.t(), atom(), :spare_items}
+  defp cast_result(:ok, caster, {target_id, level, definition}) do
+    Effect.show(caster, {:unit, target_id}, level, definition)
+    {:ok, caster}
+  end
 
-  defp cast_result({:error, _reason}, caster, level) when level > 5,
-    do: {:ok, caster, :no_consume}
+  defp cast_result({:error, :magic_immune}, caster, _cast), do: {:ok, caster}
 
-  defp cast_result({:error, _reason}, caster, _level), do: {:ok, caster}
+  defp cast_result({:error, reason}, caster, {_target_id, level, _definition}) when level > 5,
+    do: {:failed, caster, reason, :spare_items}
+
+  defp cast_result({:error, reason}, caster, _cast), do: {:failed, caster, reason}
 
   defp status_immune?(:mob, target_id) do
     case UnitRegistry.get_unit(:mob, target_id) do
-      {:ok, {_module, %MobState{mob_data: %{modes: modes}}, _pid}} -> :status_immune in modes
+      {:ok, {_module, %MobState{} = mob, _pid}} -> MobState.status_immune?(mob)
       _other -> false
     end
   end

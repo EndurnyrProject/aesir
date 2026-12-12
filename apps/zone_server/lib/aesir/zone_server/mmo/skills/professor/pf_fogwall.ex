@@ -14,6 +14,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfFogwall do
   Identical in both modes: 25 SP, range 9.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
+    effect_source: :none,
     id: 404,
     name: :pf_fogwall,
     active_instance: 2,

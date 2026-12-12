@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfMindbreaker do
   delay. Monsters cast it through `mob_cast/5`.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 402,
     name: :pf_mindbreaker,
     requires: [],
@@ -28,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfMindbreaker do
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobSession
@@ -42,7 +44,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfMindbreaker do
   """
   @impl Active
   @spec cast(Active.caster(), Active.target(), pos_integer(), Definition.t(), keyword()) ::
-          {:ok, Active.caster()} | {:ok, Active.caster(), :no_consume} | {:error, atom()}
+          {:ok, Active.caster()}
+          | {:ok, Active.caster(), :no_consume}
+          | {:failed, Active.caster(), :failed, :spare_items}
+          | {:error, atom()}
   def cast(caster, {:unit, target_id}, level, definition, opts \\ []) do
     with {:ok, pid, state, type} <- TargetResolver.resolve(target_id) do
       target = {type, state.__struct__.get_unit_id(state)}
@@ -56,7 +61,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfMindbreaker do
              Keyword.get(opts, :rng, &:rand.uniform/1)
            ) do
         :ok -> {:ok, caster}
-        _no_effect -> {:ok, caster, :no_consume}
+        :missed -> {:failed, caster, :failed, :spare_items}
+        {:error, _reason} -> {:failed, caster, :failed, :spare_items}
+        _silent -> {:ok, caster, :no_consume}
       end
     end
   end
@@ -80,20 +87,26 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfMindbreaker do
         :already_affected
 
       rng.(100) > 55 + 5 * level ->
+        Effect.show(caster, {:unit, target}, level, definition, {:error, :missed})
         :missed
 
       true ->
         caster_ref =
           {caster.__struct__.get_unit_type(caster), caster.__struct__.get_unit_id(caster)}
 
-        with :ok <-
-               StatusInterpreter.apply_status(type, id, :sc_mindbreaker,
-                 val1: level,
-                 duration: Definition.table_at_level(definition.duration, level),
-                 caster_id: elem(caster_ref, 1),
-                 source_type: elem(caster_ref, 0)
-               ) do
+        outcome =
+          StatusInterpreter.apply_status(type, id, :sc_mindbreaker,
+            val1: level,
+            duration: Definition.table_at_level(definition.duration, level),
+            caster_id: elem(caster_ref, 1),
+            source_type: elem(caster_ref, 0)
+          )
+
+        Effect.show(caster, {:unit, target}, level, definition, outcome)
+
+        with :ok <- outcome do
           disrupt(target, pid, caster_ref)
+          :ok
         end
     end
   end
