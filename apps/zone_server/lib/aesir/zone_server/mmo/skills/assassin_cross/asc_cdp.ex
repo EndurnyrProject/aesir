@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscCdp do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 407,
     name: :asc_cdp,
+    shows_own_effect: true,
     display_name: "Create Deadly Poison",
     max_level: 1,
     target_type: :self,
@@ -28,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscCdp do
   alias Aesir.ZoneServer.Mmo.ItemManagement.Production.Produce
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
@@ -39,11 +41,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscCdp do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:failed, PlayerState.t(), :stuff_insufficient}
-  def cast(%PlayerState{} = caster, :self, _level, definition) do
+  def cast(%PlayerState{} = caster, :self, level, definition) do
     with {:ok, recipe} <-
            Produce.producible(caster, @poison_bottle, @direct_trigger, caster.open_menu_skill_id),
          {:ok, %{pending_production_result: %{success: true}} = made} <-
            Forge.run_skill(caster, recipe, definition.id) do
+      Effect.show(made, :self, level, definition)
       {:ok, made}
     else
       {:ok, failed} -> {:failed, failed, :stuff_insufficient}

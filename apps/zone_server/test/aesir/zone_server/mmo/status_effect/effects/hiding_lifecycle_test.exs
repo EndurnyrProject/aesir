@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.HidingLifecycleTest do
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
 
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Thief.TfHiding
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Hiding
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
@@ -79,7 +80,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.HidingLifecycleTest do
     player = build(:player_state, character_id: 104, stats: %{combat_stats: %CombatStats{}})
     :ok = UnitRegistry.register_player(player, self())
 
-    assert {:ok, ^player} = TfHiding.cast(player, :self, 5, nil)
+    {:ok, definition} = Catalog.by_id(51)
+
+    assert {:ok, ^player} = TfHiding.cast(player, :self, 5, definition)
 
     assert %{val1: 5, val2: 150, val4: 8, source_id: 104} =
              StatusStorage.get_status(:player, 104, :sc_hiding)

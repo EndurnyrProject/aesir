@@ -16,12 +16,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.StripCommon do
   failure.
   """
 
-  alias Aesir.Net.SkillEffect
-  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
-  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
 
@@ -55,7 +53,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.StripCommon do
   def cast(caster, {:unit, target_ref}, level, definition, slots, kind)
       when kind in [:divest, :full] do
     with {:ok, target_pid, target, target_type} <- TargetResolver.resolve(target_ref) do
-      outcome = outcome_opts(caster, target, target_ref, level, definition, kind)
+      outcome = outcome_opts(caster, target_ref, level, definition, kind)
       divest(caster, target_pid, target, target_type, level, slots, outcome)
       {:ok, caster}
     end
@@ -78,7 +76,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.StripCommon do
         %{rate: rate, duration_ms: duration_ms}
       )
       when target_type in [:player, :mob, :homunculus] do
-    outcome = outcome_opts(caster, target, target_ref, level, definition, :disarm)
+    outcome = outcome_opts(caster, target_ref, level, definition, :disarm)
 
     if __MODULE__.roll_percent?(rate) do
       opts = [
@@ -154,10 +152,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.StripCommon do
 
   @doc """
   Shows the Divest skill's effect and tells a player caster when nothing was
-  stripped; Disarm always shows a successful effect and reports nothing. `outcome` carries `skill_id`, `level`, `kind`, `src_id`,
-  `target_id`, `origin` (`{map, x, y}` of the target, whose area sees the
-  effect; a player target's session replaces it with its live position) and
-  `report_to` (the caster's character id, or nil for a monster caster).
+  stripped; Disarm always shows a successful effect and reports nothing. `outcome` carries the skill's
+  `definition`, `level`, `kind`, the `caster`, the `target` reference (the
+  effect shows around its current cell) and `report_to` (the caster's character id, or nil for a monster caster).
   """
   @spec report_outcome(boolean(), keyword()) :: :ok
   def report_outcome(stripped?, outcome) do
@@ -176,7 +173,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.StripCommon do
 
     with false <- stripped?,
          report_to when is_integer(report_to) <- outcome[:report_to],
-         do: SkillHandler.report_cast_failure(outcome[:skill_id], report_to, :skill_failed)
+         do:
+           SkillHandler.report_cast_failure(outcome[:definition].id, report_to, :nothing_stripped)
 
     :ok
   end
@@ -215,33 +213,23 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.StripCommon do
   defp rate(:full, level, caster_dex, target_dex),
     do: fullstrip_success_rate(level, caster_dex, target_dex)
 
-  defp outcome_opts(caster, target, target_ref, level, definition, kind) do
+  defp outcome_opts(caster, target_ref, level, definition, kind) do
     caster_type = unit_type(caster)
 
     [
-      skill_id: definition.id,
+      definition: definition,
       level: level,
       kind: kind,
-      src_id: unit_id(caster),
-      target_id: target_id(target_ref),
-      origin: {target.map_name, target.x, target.y},
+      caster: caster,
+      target: target_ref,
       report_to: if(caster_type == :player, do: unit_id(caster))
     ]
   end
 
-  defp target_id({_type, id}), do: id
-  defp target_id(id), do: id
-
   defp show_effect(stripped?, outcome) do
-    {map_name, x, y} = outcome[:origin]
-
-    Broadcast.to_in_range(map_name, x, y, Config.view_range(), %SkillEffect{
-      skill_id: outcome[:skill_id],
-      level: outcome[:level],
-      target_id: outcome[:target_id],
-      src_id: outcome[:src_id],
-      result: if(stripped?, do: 1, else: 0)
-    })
+    result = if stripped?, do: :ok, else: {:error, :nothing_stripped}
+    target = {:unit, outcome[:target]}
+    Effect.show(outcome[:caster], target, outcome[:level], outcome[:definition], result)
   end
 
   defp unit_stats(unit), do: unit.__struct__.get_stats(unit)

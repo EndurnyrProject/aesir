@@ -1,6 +1,6 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
   @moduledoc """
-  Both modes break Hiding, strike every enemy around the caster, and roll a 10
+  Both modes strike every enemy around the caster, then break Hiding, and roll a 10
   plus 3 per level percent 5 s stun and blind on each hit. Renewal: 50 plus 150 per
   level percent within 2 cells for 15 SP, a 20 s blind, and a 10 s mark that raises
   damage taken by 30 percent (15 on a boss). Pre-renewal: 100 plus 40 per level
@@ -10,6 +10,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 214,
     name: :rg_raid,
+    shows_own_effect: true,
+    effect_source: :caster,
     requires: [],
     display_name: "Sightless Mind",
     max_level: 5,
@@ -26,6 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -49,6 +52,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
   def cast(caster, {:unit, target_ref}, level, definition) do
     case Combat.resolve_target_position(target_ref) do
       {:ok, _type, {x, y, map}} when map == caster.map_name ->
+        Effect.show(caster, {:unit, target_ref}, level, definition)
         raid(caster, {x, y}, level, definition)
 
       {:ok, _type, _position} ->
@@ -59,8 +63,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
     end
   end
 
-  def cast(%{x: x, y: y} = caster, :self, level, definition),
-    do: raid(caster, {x, y}, level, definition)
+  def cast(%{x: x, y: y} = caster, :self, level, definition) do
+    Effect.show(caster, :self, level, definition)
+    raid(caster, {x, y}, level, definition)
+  end
 
   @impl Active
   def mob_cast(%MobState{} = caster, {:unit, type, id}, level, definition, _row),
@@ -68,7 +74,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
 
   defp raid(%{map_name: map_name} = caster, {x, y}, level, definition) do
     {source_type, source_id} = source = caster_ref(caster)
-    StatusInterpreter.remove_status(source_type, source_id, :sc_hiding)
 
     map_name
     |> SplashTargets.select({x, y}, definition.splash_radius, caster_combatant(caster), false,
@@ -87,6 +92,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
       )
     end)
 
+    StatusInterpreter.remove_status(source_type, source_id, :sc_hiding)
     {:ok, caster}
   end
 

@@ -11,6 +11,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsCloaking do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 135,
     name: :as_cloaking,
+    shows_own_effect: true,
+    effect_level: :unleveled,
     requires: [],
     status: :sc_cloaking,
     toggleable: true,
@@ -23,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsCloaking do
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -60,7 +63,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsCloaking do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
-  def cast(%PlayerState{character_id: caster_id} = caster, :self, level, _definition) do
+  def cast(%PlayerState{character_id: caster_id} = caster, :self, level, definition) do
     adjacent? = MapCache.adjacent_impassable?(caster.map_name, caster.x, caster.y)
 
     case StatusInterpreter.toggle_status(:player, caster_id, :sc_cloaking,
@@ -72,9 +75,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsCloaking do
            state: %{adjacent_impassable?: adjacent?}
          ) do
       {:ok, :applied} ->
+        Effect.show(caster, :self, level, definition)
         {:ok, caster |> PlayerState.stop_walking() |> PlayerState.clear_combat_intent()}
 
       {:ok, :removed} ->
+        Effect.show(caster, :self, level, definition)
         {:ok, caster}
 
       # The reference reports the refusal from inside the implementation, after
@@ -89,16 +94,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsCloaking do
 
   def cast(_caster, _target, _level, _definition), do: {:error, :invalid_target}
 
+  @doc "A monster's recast ends its running cloak; its cloak lasts 10 s."
   @impl Active
   @spec mob_cast(MobState.t(), term(), pos_integer(), Definition.t(), map()) ::
           :ok | {:error, atom()}
-  def mob_cast(%MobState{instance_id: caster_id}, _target, level, _definition, _row) do
-    StatusInterpreter.apply_status(:mob, caster_id, :sc_cloaking,
-      val1: level,
-      caster_id: caster_id,
-      source_type: :mob,
-      duration: 10_000,
-      state: %{adjacent_impassable?: false}
-    )
+  def mob_cast(%MobState{instance_id: caster_id} = caster, _target, level, definition, _row) do
+    case StatusInterpreter.toggle_status(:mob, caster_id, :sc_cloaking,
+           val1: level,
+           caster_id: caster_id,
+           source_type: :mob,
+           duration: 10_000,
+           state: %{adjacent_impassable?: false}
+         ) do
+      {:ok, _toggled} -> Effect.show(caster, :self, level, definition)
+      {:error, _reason} = error -> error
+    end
   end
 end

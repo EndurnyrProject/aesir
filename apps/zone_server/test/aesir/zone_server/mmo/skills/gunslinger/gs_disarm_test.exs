@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDisarmTest do
   alias Aesir.Net.SkillEffect
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDisarm
   alias Aesir.ZoneServer.Mmo.Skills.Rogue.StripCommon
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -14,12 +15,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDisarmTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.SpatialIndex
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
+  setup {Aesir.TestEtsSetup, :setup_ets_tables}
 
   @caster_id 1_000
   @target_id 7
+
+  setup do
+    :ok = SpatialIndex.add_unit(:mob, @target_id, 12, 10, "prontera")
+  end
 
   test "disarm_rate_test: the reference formula at every level" do
     caster = %{dex: 100, luk: 40, level: 99}
@@ -103,15 +110,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDisarmTest do
   test "disarm_outcome_test: a player target's empty strip still shows success" do
     reject(&SkillHandler.report_cast_failure/3)
     expect_effect()
+    :ok = SpatialIndex.add_unit(:player, @target_id, 12, 10, "prontera")
 
     assert :ok =
              StripCommon.report_outcome(false,
-               skill_id: 513,
+               definition: GsDisarm.definition(),
                level: 3,
                kind: :disarm,
-               src_id: @caster_id,
-               target_id: @target_id,
-               origin: {"prontera", 12, 10},
+               caster: caster(),
+               target: {:player, @target_id},
                report_to: @caster_id
              )
   end
@@ -128,7 +135,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDisarmTest do
   test "divest_unchanged_test: per-mille rate, DEX-scaled duration and failure report" do
     assert StripCommon.strip_success_rate(5, 90, 40) == 400
     assert StripCommon.strip_duration_ms(3, 70, 50, :mob) == 130_003
-    expect(SkillHandler, :report_cast_failure, fn 215, @caster_id, :skill_failed -> :ok end)
+    expect(SkillHandler, :report_cast_failure, fn 215, @caster_id, :nothing_stripped -> :ok end)
+    {:ok, divest_weapon} = Catalog.by_id(215)
 
     expect(Broadcast, :to_in_range, fn "prontera", 12, 10, _range, packet ->
       assert %SkillEffect{skill_id: 215, result: 0} = packet
@@ -137,12 +145,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDisarmTest do
 
     assert :ok =
              StripCommon.report_outcome(false,
-               skill_id: 215,
+               definition: divest_weapon,
                level: 1,
                kind: :divest,
-               src_id: @caster_id,
-               target_id: @target_id,
-               origin: {"prontera", 12, 10},
+               caster: caster(),
+               target: {:mob, @target_id},
                report_to: @caster_id
              )
   end

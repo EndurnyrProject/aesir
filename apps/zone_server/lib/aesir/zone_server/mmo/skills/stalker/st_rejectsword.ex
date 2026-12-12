@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StRejectsword do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 390,
     name: :st_rejectsword,
+    shows_own_effect: true,
     hit: :normal,
     requires: [],
     status: :sc_rejectsword,
@@ -19,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StRejectsword do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -26,16 +28,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StRejectsword do
   @impl Active
   @spec cast(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, Active.caster()}
-  def cast(caster, _target, level, _definition) do
+  def cast(caster, _target, level, definition) do
     unit_type = caster.__struct__.get_unit_type(caster)
     unit_id = caster.__struct__.get_unit_id(caster)
 
-    StatusInterpreter.apply_status(unit_type, unit_id, :sc_rejectsword,
-      val1: level,
-      caster_id: unit_id,
-      source_type: unit_type
-    )
+    outcome =
+      StatusInterpreter.apply_status(unit_type, unit_id, :sc_rejectsword,
+        val1: level,
+        caster_id: unit_id,
+        source_type: unit_type
+      )
 
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

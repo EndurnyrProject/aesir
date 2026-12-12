@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StPreserve do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 475,
     name: :st_preserve,
+    shows_own_effect: true,
     hit: :normal,
     requires: [],
     status: :sc_preserve,
@@ -22,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StPreserve do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -33,13 +35,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StPreserve do
     unit_type = caster.__struct__.get_unit_type(caster)
     unit_id = caster.__struct__.get_unit_id(caster)
 
-    StatusInterpreter.apply_status(unit_type, unit_id, :sc_preserve,
-      val1: level,
-      duration: Definition.table_at_level(definition.duration, level),
-      caster_id: unit_id,
-      source_type: unit_type
-    )
+    outcome =
+      StatusInterpreter.apply_status(unit_type, unit_id, :sc_preserve,
+        val1: level,
+        duration: Definition.table_at_level(definition.duration, level),
+        caster_id: unit_id,
+        source_type: unit_type
+      )
 
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfPickstone do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 151,
     name: :tf_pickstone,
+    shows_own_effect: true,
     display_name: "Find Stone",
     max_level: 1,
     target_type: :self,
@@ -23,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfPickstone do
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -34,7 +36,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfPickstone do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
-  def cast(caster, :self, _level, _definition) do
+  def cast(caster, :self, level, definition) do
+    Effect.show(caster, :self, level, definition)
+
     with {:ok, item_def} <- ItemManagement.get_item_by_id(@stone_id),
          {:ok, persisted, change} <-
            InventoryOps.add(caster.character_id, caster.inventory, caster.stats, item_def, 1) do

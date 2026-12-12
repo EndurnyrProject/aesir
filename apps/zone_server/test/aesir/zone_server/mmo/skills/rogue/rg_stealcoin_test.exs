@@ -157,6 +157,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgStealcoinTest do
   defp caster do
     %PlayerState{
       character_id: @caster_id,
+      map_name: "prontera",
+      x: 10,
+      y: 10,
       zeny: 1_000,
       stats: %Stats{progression: %PlayerProgression{base_level: 50}}
     }

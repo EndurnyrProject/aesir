@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
   alias Aesir.ZoneServer.Constants.DespawnReason
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -33,6 +34,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Player.StatusSync
+  alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :verify_on_exit!
@@ -473,7 +475,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
     test "stripping nothing reports the failure only to a player caster" do
       state = strip_target(%{})
       reject(&InventoryOps.apply_change/4)
-      expect(SkillHandler, :report_cast_failure, fn 217, 1234, :skill_failed -> :ok end)
+      expect(SkillHandler, :report_cast_failure, fn 217, 1234, :nothing_stripped -> :ok end)
+      :ok = SpatialIndex.add_unit(:player, 1000, 150, 150, "prontera")
 
       expect(Broadcast, :to_in_range, fn "prontera", 150, 150, _range, packet ->
         assert %SkillEffect{skill_id: 217, target_id: 1000, result: 0} = packet
@@ -483,7 +486,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
       assert {:noreply, ^state} =
                EquipmentHandler.handle_strip(
                  [:armor],
-                 strip_opts(report_to: 1234, origin: {"elsewhere", 1, 1}),
+                 strip_opts(
+                   report_to: 1234,
+                   caster: %PlayerState{character_id: 1234, map_name: "elsewhere", x: 1, y: 1}
+                 ),
                  state
                )
 
@@ -512,17 +518,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
   end
 
   defp strip_opts(overrides) do
+    {:ok, definition} = Catalog.by_id(217)
+
     Keyword.merge(
       [
-        skill_id: 217,
+        definition: definition,
         level: 5,
         kind: :divest,
         duration: 30_000,
         caster_id: 1234,
         source_type: :player,
-        src_id: 1234,
-        target_id: 1000,
-        origin: {"prontera", 150, 150},
+        caster: %PlayerState{character_id: 1234, map_name: "prontera", x: 148, y: 150},
+        target: {:player, 1000},
         report_to: nil
       ],
       overrides

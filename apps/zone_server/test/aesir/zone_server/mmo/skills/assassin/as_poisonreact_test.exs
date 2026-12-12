@@ -10,7 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsPoisonreactTest do
   setup :verify_on_exit!
 
   test "arms block mode with level-derived charges and a 50 percent chance" do
-    caster = %PlayerState{character_id: 1_001}
+    caster = %PlayerState{character_id: 1_001, map_name: "prontera", x: 10, y: 10}
     definition = AsPoisonreact.definition()
 
     expect(StatusInterpreter, :apply_status, fn :player, 1_001, :sc_poisonreact, params ->

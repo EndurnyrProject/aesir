@@ -10,6 +10,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsPoisonreact do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 139,
     name: :as_poisonreact,
+    shows_own_effect: true,
+    effect_source: :caster,
     status: :sc_poisonreact,
     display_name: "Poison React",
     max_level: 10,
@@ -32,6 +34,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsPoisonreact do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -41,13 +44,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsPoisonreact do
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
   def cast(%PlayerState{character_id: caster_id} = caster, :self, level, definition) do
-    StatusInterpreter.apply_status(:player, caster_id, :sc_poisonreact,
-      val1: level,
-      duration: Definition.table_at_level(definition.duration, level),
-      caster_id: caster_id,
-      source_type: :player
-    )
+    outcome =
+      StatusInterpreter.apply_status(:player, caster_id, :sc_poisonreact,
+        val1: level,
+        duration: Definition.table_at_level(definition.duration, level),
+        caster_id: caster_id,
+        source_type: :player
+      )
 
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 

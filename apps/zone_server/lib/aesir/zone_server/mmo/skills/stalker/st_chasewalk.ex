@@ -10,6 +10,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StChasewalk do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 389,
     name: :st_chasewalk,
+    shows_own_effect: true,
+    effect_level: :unleveled,
     requires: [],
     status: :sc_chasewalk,
     toggleable: true,
@@ -26,6 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StChasewalk do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -56,29 +59,39 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StChasewalk do
 
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, PlayerState.t()} | {:failed, PlayerState.t(), atom()} | {:error, atom()}
-  def cast(%PlayerState{character_id: caster_id} = caster, target, level, _definition)
+          {:ok, PlayerState.t()} | {:error, atom()}
+  def cast(%PlayerState{character_id: caster_id} = caster, target, level, definition)
       when target == :self or target == {:unit, caster_id} do
-    case StatusInterpreter.toggle_status(:player, caster_id, :sc_chasewalk,
-           val1: level,
-           caster_id: caster_id,
-           source_type: :player
-         ) do
-      {:ok, _applied_or_removed} -> {:ok, caster}
-      {:error, reason} -> {:failed, caster, reason}
-    end
+    outcome =
+      StatusInterpreter.toggle_status(:player, caster_id, :sc_chasewalk,
+        val1: level,
+        caster_id: caster_id,
+        source_type: :player
+      )
+
+    Effect.show(caster, :self, level, definition, outcome)
+    {:ok, caster}
   end
 
   def cast(_caster, _target, _level, _definition), do: {:error, :invalid_target}
 
+  @doc "A monster's recast ends its running Chase Walk; a refused start still shows."
   @impl Active
   @spec mob_cast(MobState.t(), term(), pos_integer(), Definition.t(), map()) ::
           :ok | {:error, atom()}
-  def mob_cast(%MobState{instance_id: caster_id}, _target, level, _definition, _row) do
-    StatusInterpreter.apply_status(:mob, caster_id, :sc_chasewalk,
-      val1: level,
-      caster_id: caster_id,
-      source_type: :mob
-    )
+  def mob_cast(%MobState{instance_id: caster_id} = caster, _target, level, definition, _row) do
+    outcome =
+      StatusInterpreter.toggle_status(:mob, caster_id, :sc_chasewalk,
+        val1: level,
+        caster_id: caster_id,
+        source_type: :mob
+      )
+
+    Effect.show(caster, :self, level, definition, outcome)
+
+    case outcome do
+      {:ok, _toggled} -> :ok
+      {:error, _reason} = error -> error
+    end
   end
 end

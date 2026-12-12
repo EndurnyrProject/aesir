@@ -16,10 +16,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfStealTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
+  alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
+  setup {Aesir.TestEtsSetup, :setup_ets_tables}
 
   @target_id 2000
   @jellopy %ItemDefinition{id: 909, aegis_name: "Jellopy", name: "Jellopy", weight: 1}
@@ -31,6 +33,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfStealTest do
         %{
           character_id: 1000,
           map_name: "prontera",
+          x: 10,
+          y: 10,
           inventory: %{},
           pending_inventory_notify: [],
           stats: %{modifiers: %{equipment: equipment_modifiers}}
@@ -82,7 +86,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfStealTest do
     reject(&InventoryOps.add/5)
     reject(&InventoryOps.add/6)
 
-    assert {:failed, ^caster, :miss} =
+    assert {:failed, ^caster, :skill_failed} =
              TfSteal.cast(caster, {:unit, @target_id}, 1, definition())
   end
 
@@ -98,7 +102,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfStealTest do
 
     expect(MobSession, :attempt_steal, fn _pid, %{add_steal_rate: 15}, 3 -> {:error, :no_drop} end)
 
-    assert {:failed, _caster, :no_drop} =
+    assert {:failed, _caster, :skill_failed} =
              TfSteal.cast(caster(%{add_steal_rate: 15}), {:unit, @target_id}, 3, definition())
   end
 
@@ -121,7 +125,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfStealTest do
     stub(ItemManagement, :get_item_by_id, fn 909 -> {:ok, @jellopy} end)
     stub(InventoryOps, :add, fn _id, _inventory, _stats, _item, 1 -> {:error, :overweight} end)
 
-    assert {:failed, rejected, :item_rejected} =
+    assert {:failed, rejected, :skill_failed} =
              TfSteal.cast(caster, {:unit, @target_id}, 1, definition())
 
     assert rejected.inventory == caster.inventory
@@ -134,10 +138,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfStealTest do
     reject(&UnitRegistry.get_unit/2)
     reject(&MobSession.attempt_steal/3)
 
-    assert {:failed, ^caster, :not_a_monster} =
+    assert {:failed, ^caster, :skill_failed} =
              TfSteal.cast(caster, {:unit, @target_id}, 1, definition())
 
-    assert {:failed, ^caster, :not_a_monster} =
+    assert {:failed, ^caster, :skill_failed} =
              TfSteal.cast(caster, {:unit, {:homunculus, @target_id}}, 1, definition())
   end
 
@@ -168,6 +172,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfStealTest do
       expect(MobSession, :attempt_steal, fn _pid, _caster, 4 -> {:ok, 909} end)
       stub(ItemManagement, :get_item_by_id, fn 909 -> {:ok, @jellopy} end)
       stub(InventoryOps, :add, fn _id, _inventory, _stats, _item, 1 -> {:ok, %{}, :change} end)
+      :ok = SpatialIndex.add_unit(:mob, @target_id, 10, 11, "prontera")
 
       expect(Broadcast, :to_in_range, fn "prontera", 10, 11, _range, packet ->
         assert %SkillEffect{skill_id: 50, level: 7, target_id: @target_id, src_id: 1000} =

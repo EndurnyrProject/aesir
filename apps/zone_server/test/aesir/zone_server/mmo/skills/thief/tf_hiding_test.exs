@@ -12,7 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfHidingTest do
 
   test "cast/4 applies sc_hiding for 30000 * level ms on first cast" do
     {:ok, definition} = Catalog.by_id(51)
-    caster = %PlayerState{character_id: 3000}
+    caster = %PlayerState{character_id: 3000, map_name: "prontera", x: 10, y: 10}
 
     expect(StatusInterpreter, :toggle_status, fn :player, 3000, :sc_hiding, params ->
       assert params[:duration] == 30_000 * 5
@@ -24,7 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfHidingTest do
 
   test "cast/4 removes sc_hiding on second cast" do
     {:ok, definition} = Catalog.by_id(51)
-    caster = %PlayerState{character_id: 3000}
+    caster = %PlayerState{character_id: 3000, map_name: "prontera", x: 10, y: 10}
 
     expect(StatusInterpreter, :toggle_status, fn :player, 3000, :sc_hiding, _params ->
       {:ok, :removed}
@@ -35,7 +35,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfHidingTest do
 
   test "cast/4 keeps the cast when toggle_status refuses" do
     {:ok, definition} = Catalog.by_id(51)
-    caster = %PlayerState{character_id: 3000}
+    caster = %PlayerState{character_id: 3000, map_name: "prontera", x: 10, y: 10}
 
     expect(StatusInterpreter, :toggle_status, fn :player, 3000, :sc_hiding, _params ->
       {:error, :immune}

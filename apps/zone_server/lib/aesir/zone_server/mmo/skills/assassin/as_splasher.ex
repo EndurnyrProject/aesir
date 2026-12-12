@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSplasher do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 141,
     name: :as_splasher,
+    shows_own_effect: true,
     ignore_edp: true,
     ignore_atk_card: true,
     requires: [],
@@ -37,10 +38,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSplasher do
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Splasher
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.PropertyChecker
   alias Aesir.ZoneServer.Unit
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -71,21 +74,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSplasher do
   def validate(_caster, _target, _level, _definition), do: {:error, :invalid_target}
 
   @impl Active
-  def cast(caster, {:unit, target_id}, level, _definition) do
+  def cast(caster, {:unit, target_id}, level, definition) do
     case TargetResolver.resolve(target_id) do
       {:ok, _pid, _cell, :skill_unit} ->
         # Cells cannot hold a countdown. Their status HP is always 1/1, not their durability.
-        if GameMode.mode() == :pre_renewal,
-          do: {:failed, caster, :invalid_target},
-          else: {:ok, caster}
+        if GameMode.mode() == :pre_renewal do
+          {:failed, caster, :invalid_target}
+        else
+          Effect.show(caster, {:unit, target_id}, level, definition, {:error, :no_status})
+          {:ok, caster}
+        end
 
       {:ok, _pid, target, target_type} ->
-        if refused?(target_type, target_id, target) do
+        unit_id = unit_id(target_id)
+
+        if refused?(target_type, unit_id, target) do
           # The reference reports this refusal from inside the implementation.
           {:failed, caster, :invalid_target}
         else
           # A refused status start is not a cast failure; the items still settle.
-          _ = arm(caster, target_type, target_id, level)
+          armed = arm(caster, target_type, unit_id, level)
+          Effect.show(caster, {:unit, target_id}, level, definition, armed)
           {:ok, caster}
         end
 
@@ -131,6 +140,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSplasher do
     do: {hp, max_hp}
 
   defp hp_pair(%MobState{hp: hp, calculated: calculated}), do: {hp, calculated.max_hp}
+  defp hp_pair(%HomunculusState{hp: hp, max_hp: max_hp}), do: {hp, max_hp}
+
+  defp unit_id({_unit_type, unit_id}), do: unit_id
+  defp unit_id(unit_id) when is_integer(unit_id), do: unit_id
 
   defp source_ref(%PlayerState{character_id: source_id}), do: {:player, source_id}
   defp source_ref(%{instance_id: source_id}), do: {:mob, source_id}

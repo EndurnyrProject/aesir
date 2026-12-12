@@ -43,7 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StFullstripTest do
     stub(StripCommon, :roll_success?, fn _rate -> true end)
 
     expect(PlayerSession, :strip_equip, fn _pid, @slots, opts ->
-      assert opts[:skill_id] == 476
+      assert opts[:definition].id == 476
       assert opts[:kind] == :full
       assert opts[:duration] == 130_003
       assert opts[:report_to] == @caster_id

@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionBreakTest do
   alias Aesir.Net.Announcement, as: AnnouncementMsg
   alias Aesir.Net.ItemAdded
   alias Aesir.ZoneServer.Mmo.ItemManagement
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Inventory.Persistence
@@ -142,16 +143,17 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionBreakTest do
   end
 
   defp strip_opts(character_id) do
+    {:ok, definition} = Catalog.by_id(215)
+
     [
       duration: 30_000,
       caster_id: character_id,
       source_type: :player,
-      skill_id: 215,
+      definition: definition,
       level: 1,
       kind: :divest,
-      src_id: character_id,
-      target_id: character_id,
-      origin: {"prontera", 150, 150},
+      caster: %PlayerState{character_id: character_id, map_name: "prontera", x: 150, y: 150},
+      target: {:player, character_id},
       report_to: nil
     ]
   end

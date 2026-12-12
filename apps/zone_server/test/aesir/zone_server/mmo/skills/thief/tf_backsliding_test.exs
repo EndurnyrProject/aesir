@@ -2,15 +2,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfBackslidingTest do
   use ExUnit.Case, async: true
   import Mimic
 
+  alias Aesir.Net.SkillEffect
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Thief.TfBacksliding
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
 
-  defp caster(dir), do: %{character_id: 1000, x: 150, y: 150, dir: dir}
+  defp caster(dir),
+    do: %PlayerState{character_id: 1000, map_name: "prontera", x: 150, y: 150, dir: dir}
 
   defp definition do
     {:ok, definition} = Catalog.by_id(150)
@@ -51,6 +55,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfBackslidingTest do
       TfBacksliding.cast(caster(0), :self, 1, definition())
 
       assert StatusStorage.endure_tick(:player, 1000) == nil
+    end
+
+    test "the effect shows around the cell the caster slid to" do
+      expect(Broadcast, :to_in_range, fn "prontera", 145, 145, _range, packet ->
+        assert %SkillEffect{skill_id: 150, level: 1, src_id: 1000, target_id: 1000} = packet
+        :ok
+      end)
+
+      assert {:ok, _caster} = TfBacksliding.cast(caster(0), :self, 1, definition())
     end
   end
 

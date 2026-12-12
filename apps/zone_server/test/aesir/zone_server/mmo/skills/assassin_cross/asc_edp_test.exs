@@ -61,6 +61,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscEdpTest do
     PlayerStateFixture.build(%{
       character_id: 1,
       map_name: "prontera",
+      x: 10,
+      y: 10,
       stats: %{combat_stats: %CombatStats{}}
     })
   end

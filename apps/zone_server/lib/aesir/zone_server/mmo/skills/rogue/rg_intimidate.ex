@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgIntimidate do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 219,
     name: :rg_intimidate,
+    shows_own_effect: true,
     requires: [],
     display_name: "Snatch",
     max_level: 5,

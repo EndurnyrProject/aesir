@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgCloseconfine do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 1005,
     name: :rg_closeconfine,
+    shows_own_effect: true,
     requires: [],
     display_name: "Close Confine",
     max_level: 1,
@@ -23,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgCloseconfine do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -37,14 +39,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgCloseconfine do
     target_id = unit_id(target_ref)
 
     with {:ok, _pid, _target, target_type} <- TargetResolver.resolve(target_ref) do
-      StatusInterpreter.apply_status(target_type, target_id, :sc_closeconfine2,
-        val1: level,
-        val2: caster_id,
-        caster_id: caster_id,
-        source_type: caster_type,
-        duration: hd(definition.duration)
-      )
+      outcome =
+        StatusInterpreter.apply_status(target_type, target_id, :sc_closeconfine2,
+          val1: level,
+          val2: caster_id,
+          caster_id: caster_id,
+          source_type: caster_type,
+          duration: hd(definition.duration)
+        )
 
+      Effect.show(caster, {:unit, target_ref}, level, definition, outcome)
       {:ok, caster}
     end
   end

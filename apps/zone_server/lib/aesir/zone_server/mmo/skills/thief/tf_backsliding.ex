@@ -10,11 +10,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfBacksliding do
   Renewal and pre-renewal agree: the caster slides five cells straight back from the facing direction, ignoring knockback immunity; only the client animation differs between modes.
 
   Before sliding, a caster that does not already show endure becomes
-  unstoppable by damage for 200 ms.
+  unstoppable by damage for 200 ms. The effect shows around the cell the caster
+  slides to; its own session moves it there when it handles the queued push.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     id: 150,
     name: :tf_backsliding,
+    shows_own_effect: true,
     requires: [:player_state],
     display_name: "Back Slide",
     max_level: 1,
@@ -28,18 +30,26 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfBacksliding do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.Endure
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
 
   @behaviour Active
 
   @endure_ms 200
 
   @impl Active
-  def cast(%{character_id: caster_id, x: x, y: y, dir: dir} = caster, :self, _level, definition) do
+  def cast(%{character_id: caster_id, x: x, y: y, dir: dir} = caster, :self, level, definition) do
     unless Endure.endure?(:player, caster_id, caster, true),
       do: Endure.put_tick(:player, caster_id, @endure_ms)
 
     {dx, dy} = Geometry.facing_delta(dir)
-    Combat.knockback(:player, caster_id, x + dx, y + dy, definition.knockback)
+
+    landed =
+      case Combat.knockback(:player, caster_id, x + dx, y + dy, definition.knockback) do
+        {:ok, {landed_x, landed_y}} -> %{caster | x: landed_x, y: landed_y}
+        {:error, _reason} -> caster
+      end
+
+    Effect.show(landed, :self, level, definition)
     {:ok, caster}
   end
 end

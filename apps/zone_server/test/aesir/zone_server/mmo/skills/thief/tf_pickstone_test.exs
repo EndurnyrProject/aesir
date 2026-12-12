@@ -6,12 +6,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfPickstoneTest do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Thief.TfPickstone
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
 
-  @caster %{
+  @caster %PlayerState{
     character_id: 1000,
+    map_name: "prontera",
+    x: 10,
+    y: 10,
     inventory: %{},
     stats: %{},
     pending_inventory_notify: []

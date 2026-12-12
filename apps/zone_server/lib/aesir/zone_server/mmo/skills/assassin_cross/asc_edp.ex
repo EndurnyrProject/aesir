@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscEdp do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 378,
     name: :asc_edp,
+    shows_own_effect: true,
     status: :sc_edp,
     display_name: "Enchant Deadly Poison",
     max_level: 5,
@@ -38,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscEdp do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -95,7 +97,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscEdp do
 
     source = [caster_id: id, source_type: type, duration: duration]
 
-    Interpreter.apply_status(type, id, :sc_edp, [val1: level] ++ source)
+    outcome = Interpreter.apply_status(type, id, :sc_edp, [val1: level] ++ source)
+    Effect.show(caster, :self, level, definition, outcome)
 
     Interpreter.apply_status(
       type,

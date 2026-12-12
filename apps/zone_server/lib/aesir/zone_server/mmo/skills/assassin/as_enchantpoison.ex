@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsEnchantpoison do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 138,
     name: :as_enchantpoison,
+    shows_own_effect: true,
     status: :sc_encpoison,
     display_name: "Enchant Poison",
     max_level: 10,
@@ -24,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsEnchantpoison do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -56,15 +58,22 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsEnchantpoison do
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
   def cast(%{character_id: caster_id} = caster, :self, level, definition) do
-    apply_endow(caster, caster_id, {:player, caster_id}, level, definition)
+    apply_endow(caster, caster_id, {:player, caster_id}, :self, level, definition)
   end
 
   def cast(%{character_id: caster_id} = caster, {:unit, {:homunculus, gid}}, level, definition) do
-    apply_endow(caster, caster_id, {:homunculus, gid}, level, definition)
+    apply_endow(
+      caster,
+      caster_id,
+      {:homunculus, gid},
+      {:unit, {:homunculus, gid}},
+      level,
+      definition
+    )
   end
 
   def cast(%{character_id: caster_id} = caster, {:unit, target_id}, level, definition) do
-    apply_endow(caster, caster_id, {:player, target_id}, level, definition)
+    apply_endow(caster, caster_id, {:player, target_id}, {:unit, target_id}, level, definition)
   end
 
   def cast(_caster, _target, _level, _definition), do: {:error, :invalid_target}
@@ -93,16 +102,21 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsEnchantpoison do
 
   defp own_homunculus?(_caster, _gid), do: false
 
-  defp apply_endow(caster, caster_id, {target_type, target_id}, level, definition) do
+  defp apply_endow(caster, caster_id, {target_type, target_id}, target, level, definition) do
     case StatusInterpreter.apply_status(target_type, target_id, :sc_encpoison,
            val1: level,
            caster_id: caster_id,
            source_type: :player,
            duration: Definition.table_at_level(definition.duration, level)
          ) do
-      :ok -> {:ok, caster}
+      :ok ->
+        Effect.show(caster, target, level, definition)
+        {:ok, caster}
+
       # The reference reports the refusal from inside the implementation.
-      {:error, reason} -> {:failed, caster, reason}
+      {:error, reason} = refused ->
+        Effect.show(caster, target, level, definition, refused)
+        {:failed, caster, reason}
     end
   end
 end

@@ -57,7 +57,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscCdpTest do
     {:ok, definition} = Catalog.by_id(407)
 
     %{
-      caster: %PlayerState{character_id: character.id, stats: stats},
+      caster: %PlayerState{
+        character_id: character.id,
+        stats: stats,
+        map_name: "prontera",
+        x: 10,
+        y: 10
+      },
       definition: definition
     }
   end

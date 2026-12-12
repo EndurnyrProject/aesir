@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgBackstap do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 212,
     name: :rg_backstap,
+    shows_own_effect: true,
     requires: [],
     display_name: "Back Stab",
     max_level: 10,

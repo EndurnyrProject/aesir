@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfSteal do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 50,
     name: :tf_steal,
+    shows_own_effect: true,
     display_name: "Steal",
     max_level: 10,
     target_type: :target_enemy,
@@ -29,13 +30,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfSteal do
     range: 1,
     sp_cost: List.duplicate(10, 10)
 
-  alias Aesir.Net.SkillEffect
-  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster.Player, as: CasterPlayer
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Passives
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobSession
@@ -58,11 +58,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfSteal do
 
   @impl Active
   @spec cast(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, Active.caster()} | {:failed, PlayerState.t(), failure()} | {:error, :not_found}
-  def cast(%PlayerState{} = caster, {:unit, target}, level, _definition) do
+          {:ok, Active.caster()}
+          | {:failed, PlayerState.t(), :skill_failed}
+          | {:error, :not_found}
+  def cast(%PlayerState{} = caster, {:unit, target}, level, definition) do
     case monster_pid(target) do
-      {:ok, pid} -> settle(steal(caster, pid, level))
-      :not_a_monster -> {:failed, caster, :not_a_monster}
+      {:ok, pid} -> caster |> steal(pid, level) |> settle(target, level, definition)
+      :not_a_monster -> {:failed, caster, :skill_failed}
       {:error, :not_found} = error -> error
     end
   end
@@ -77,14 +79,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfSteal do
   the monster; a failure reports Gank's failure to the caster.
   """
   @spec gank(state, pos_integer(), pid(), {integer(), integer()}) :: state when state: term()
-  def gank(%PlayerState{} = caster, mob_id, mob_pid, {x, y}) do
+  def gank(%PlayerState{} = caster, mob_id, mob_pid, _position) do
     chance = Passives.steal_proc(caster)
 
     if Stats.weapon_type(caster.stats.equipment) != :bow and chance > 0 and
          :rand.uniform(1_000) - 1 < chance do
       case steal(caster, mob_pid, CasterPlayer.skill_level(caster, @steal_id)) do
         {:ok, updated} ->
-          show_gank(updated, mob_id, {x, y})
+          show_gank(updated, mob_id)
           updated
 
         {:error, _reason, updated} ->
@@ -119,8 +121,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfSteal do
     end
   end
 
-  defp settle({:ok, caster}), do: {:ok, caster}
-  defp settle({:error, reason, caster}), do: {:failed, caster, reason}
+  defp settle({:ok, caster}, target, level, definition) do
+    Effect.show(caster, {:unit, target}, level, definition)
+    {:ok, caster}
+  end
+
+  # Every theft that takes nothing reports the plain skill failure.
+  defp settle({:error, _reason, caster}, _target, _level, _definition),
+    do: {:failed, caster, :skill_failed}
 
   @spec steal(PlayerState.t(), pid(), non_neg_integer()) ::
           {:ok, PlayerState.t()} | {:error, failure(), PlayerState.t()}
@@ -184,13 +192,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfSteal do
     end)
   end
 
-  defp show_gank(caster, mob_id, {x, y}) do
-    Broadcast.to_in_range(caster.map_name, x, y, Config.view_range(), %SkillEffect{
-      skill_id: @steal_id,
-      level: CasterPlayer.skill_level(caster, @gank_id),
-      target_id: mob_id,
-      src_id: caster.character_id,
-      result: 1
-    })
+  defp show_gank(caster, mob_id) do
+    level = CasterPlayer.skill_level(caster, @gank_id)
+    Effect.show(caster, {:unit, {:mob, mob_id}}, level, definition())
   end
 end

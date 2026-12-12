@@ -17,9 +17,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.DivestTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.SpatialIndex
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
+  setup {Aesir.TestEtsSetup, :setup_ets_tables}
 
   @caster_id 1_000
   @target_id 2_000
@@ -67,7 +69,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.DivestTest do
     stub(TargetResolver, :resolve, fn {:player, @target_id} -> {:ok, self(), target, :player} end)
     stub(StripCommon, :roll_success?, fn _rate -> true end)
 
-    for {module, id, _name, _display_name, slot, _status} <- @skills do
+    for {module, _id, _name, _display_name, slot, _status} <- @skills do
       expect(PlayerSession, :strip_equip, fn target_pid, [^slot], opts ->
         assert target_pid == self()
 
@@ -75,12 +77,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.DivestTest do
                  duration: 115_002,
                  caster_id: @caster_id,
                  source_type: :player,
-                 skill_id: id,
+                 definition: definition(module),
                  level: 2,
                  kind: :divest,
-                 src_id: @caster_id,
-                 target_id: @target_id,
-                 origin: {"prontera", 12, 10},
+                 caster: caster,
+                 target: {:player, @target_id},
                  report_to: @caster_id
                )
 
@@ -126,7 +127,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.DivestTest do
     stub(StatusStorage, :has_status?, fn :mob, @target_id, status -> status == :sc_cp_armor end)
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
     reject(&StatusInterpreter.apply_status/4)
-    expect(SkillHandler, :report_cast_failure, fn 217, @caster_id, :skill_failed -> :ok end)
+    expect(SkillHandler, :report_cast_failure, fn 217, @caster_id, :nothing_stripped -> :ok end)
 
     assert {:ok, ^caster} =
              RgStriparmor.cast(caster, {:unit, {:mob, @target_id}}, 2, definition(RgStriparmor))
@@ -178,7 +179,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.DivestTest do
     stub(StripCommon, :roll_success?, fn _rate -> false end)
     reject(&PlayerSession.strip_equip/3)
     reject(&StatusInterpreter.apply_status/4)
-    expect(SkillHandler, :report_cast_failure, fn 215, @caster_id, :skill_failed -> :ok end)
+    expect(SkillHandler, :report_cast_failure, fn 215, @caster_id, :nothing_stripped -> :ok end)
+    :ok = SpatialIndex.add_unit(:player, @target_id, 12, 10, "prontera")
 
     expect(Broadcast, :to_in_range, fn "prontera", 12, 10, _range, packet ->
       assert %SkillEffect{skill_id: 215, src_id: @caster_id, target_id: @target_id, result: 0} =
@@ -202,7 +204,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.DivestTest do
     stub(TargetResolver, :resolve, fn {:skill_unit, 9} -> {:ok, nil, trap, :skill_unit} end)
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
     reject(&StatusInterpreter.apply_status/4)
-    expect(SkillHandler, :report_cast_failure, fn 215, @caster_id, :skill_failed -> :ok end)
+    expect(SkillHandler, :report_cast_failure, fn 215, @caster_id, :nothing_stripped -> :ok end)
 
     assert {:ok, ^caster} =
              RgStripweapon.cast(caster, {:unit, {:skill_unit, 9}}, 2, definition(RgStripweapon))

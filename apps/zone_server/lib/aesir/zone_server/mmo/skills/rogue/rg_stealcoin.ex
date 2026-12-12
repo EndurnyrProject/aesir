@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgStealcoin do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 211,
     name: :rg_stealcoin,
+    shows_own_effect: true,
     requires: [],
     display_name: "Mug",
     max_level: 10,
@@ -27,6 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgStealcoin do
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -66,12 +68,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgStealcoin do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
-  def cast(%PlayerState{} = caster, {:unit, target_id}, level, _definition) do
+  def cast(%PlayerState{} = caster, {:unit, target_id}, level, definition) do
     with {:ok, {_module, _state, pid}} <- UnitRegistry.get_unit(:mob, target_id) do
       case MobSession.attempt_mug(pid, mug_caster(caster), level) do
         {:ok, zeny} ->
           mugged = %{caster | zeny: min(caster.zeny + zeny, Zeny.max_zeny())}
-          {:ok, Combat.execute_zero_damage_hit(mugged, target_id, @mug_hit_flag)}
+          hit = Combat.execute_zero_damage_hit(mugged, target_id, @mug_hit_flag)
+          Effect.show(hit, {:unit, target_id}, zeny, definition)
+          {:ok, hit}
 
         # A monster another cast mugged between this cast's end checks.
         {:error, reason} when reason in [:immune, :already_mugged] ->

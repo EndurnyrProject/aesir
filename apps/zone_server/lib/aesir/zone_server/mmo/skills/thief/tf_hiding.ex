@@ -10,6 +10,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfHiding do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 51,
     name: :tf_hiding,
+    shows_own_effect: true,
+    effect_level: :unleveled,
     requires: [],
     status: :sc_hiding,
     toggleable: true,
@@ -22,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfHiding do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -33,18 +36,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfHiding do
       else: {:error, :invalid_target}
   end
 
-  def cast(caster, :self, level, _definition) do
+  def cast(caster, :self, level, definition) do
     adapter = Caster.for(caster)
 
-    StatusInterpreter.toggle_status(
-      adapter.unit_type(caster),
-      adapter.id(caster),
-      :sc_hiding,
-      duration: 30_000 * level,
-      val1: level,
-      caster_id: adapter.id(caster)
-    )
+    outcome =
+      StatusInterpreter.toggle_status(
+        adapter.unit_type(caster),
+        adapter.id(caster),
+        :sc_hiding,
+        duration: 30_000 * level,
+        val1: level,
+        caster_id: adapter.id(caster)
+      )
 
+    Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
 end

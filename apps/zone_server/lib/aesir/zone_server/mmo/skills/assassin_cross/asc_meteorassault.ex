@@ -24,6 +24,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassault do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 406,
     name: :asc_meteorassault,
+    shows_own_effect: true,
+    effect_source: :caster,
     ignore_edp: true,
     ignore_weapon_element_rate: true,
     ignore_cicada: true,
@@ -76,6 +78,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassault do
   alias Aesir.ZoneServer.Mmo.Combat.LevelModifier
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -89,6 +92,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassault do
   @spec cast(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, Active.caster()}
   def cast(caster, _target, level, definition) do
+    Effect.show(caster, :self, level, definition)
+
     caster
     |> Combat.execute_splash_attack({caster.x, caster.y}, definition.splash_radius,
       skill_id: definition.id,

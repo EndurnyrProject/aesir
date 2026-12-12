@@ -291,8 +291,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
         end
       end)
 
-    origin = {state.game_state.map_name, state.game_state.x, state.game_state.y}
-    StripCommon.report_outcome(stripped?, Keyword.put(opts, :origin, origin))
+    StripCommon.report_outcome(stripped?, opts)
 
     if stripped?,
       do: {:noreply, StatusManager.force_recalculate(state)},

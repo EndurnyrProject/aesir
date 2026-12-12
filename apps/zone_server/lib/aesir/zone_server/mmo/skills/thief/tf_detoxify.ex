@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfDetoxify do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 53,
     name: :tf_detoxify,
+    shows_own_effect: true,
     display_name: "Detoxify",
     max_level: 1,
     target_type: :target_ally,
@@ -19,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfDetoxify do
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -58,8 +60,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfDetoxify do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()}
-  def cast(caster, target, _level, _definition) do
+  def cast(caster, target, level, definition) do
     {unit_type, target_id} = target_ref(caster, target)
+    Effect.show(caster, target, level, definition)
 
     Enum.each(@statuses_to_remove, fn status ->
       StatusInterpreter.remove_status(unit_type, target_id, status)
