@@ -88,14 +88,13 @@ defmodule Aesir.ZoneServer.SessionHelpers do
     }
   end
 
-  # The ack queues `:spawn_player` on the session, so the first round trip
-  # settles the sync and the second the spawn; the spawn queues the quest-info
-  # refresh, which the third settles. Ending the invincibility cancels its
-  # timer and sends the session its own deadline for the published generation;
-  # the last round trip settles that end.
+  # The ack enters the player on the map inline, so the first round trip settles
+  # the sync and the spawn; the spawn queues the quest-info refresh, which the
+  # second settles. Ending the invincibility cancels its timer and sends the
+  # session its own deadline for the published generation; the last round trip
+  # settles that end.
   defp load_map(pid, invincible?) do
     PlayerSession.deliver_message(pid, %MapLoaded{})
-    _synced = PlayerSession.get_state(pid)
     _spawned = PlayerSession.get_state(pid)
     %{game_state: game_state} = PlayerSession.get_state(pid)
 

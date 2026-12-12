@@ -4,10 +4,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
 
   On initial entry the full client sync runs (status params and zeny, inventory, cart,
   skill list), the invincibility starts, and only then does the player enter
-  the map: `:spawn_player` indexes the player and runs the first visibility
-  pass, so nothing can see or pick the player before its invincibility runs.
-  After a warp the client already holds that data, so only the respawn on the
-  destination map fires. Both branches clear the warp cooldown, run the
+  the map: it is indexed and the first visibility pass runs, so nothing can see
+  or pick the player before its invincibility runs. After a warp the client
+  already holds that data, so the player only re-enters the destination map.
+  The player enters the map before the acknowledgement returns, so a request
+  already queued behind it finds the player on the map. Both branches clear the warp cooldown, run the
   on-spawn touch check (the warp underfoot, else the NPC trigger areas) and
   publish the player's own vending state (its open shop, or none) with
   request ID zero. An ack from a player already on its map is ignored:
@@ -22,13 +23,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
   alias Aesir.ZoneServer.Mmo.StatPoint
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Basilica
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Mmo.Woe.CastleStore
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Npc.Warp
+  alias Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler, as: HomunculusCommandHandler
   alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.LookType
+  alias Aesir.ZoneServer.Unit.Pet.Handlers.LifecycleHandler, as: PetLifecycleHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.NavigationHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatsManager
@@ -38,15 +43,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.QuestInfoView
   alias Aesir.ZoneServer.Unit.Player.QuestView
   alias Aesir.ZoneServer.Unit.Player.SkillListView
+  alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.StatusSync
+  alias Aesir.ZoneServer.Unit.SpatialIndex
 
   @doc """
   Processes the map-loaded acknowledgement (protobuf analogue of
   CZ_NOTIFY_ACTORINIT).
   """
-  @spec handle_map_loaded(map()) :: {:noreply, map()}
+  @spec handle_map_loaded(map()) :: {:noreply, map()} | {:stop, term(), map()}
   def handle_map_loaded(%{game_state: %{pending_map_load: nil}} = state), do: {:noreply, state}
 
   def handle_map_loaded(%{game_state: %{pending_map_load: :warp}} = state) do
@@ -61,10 +69,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
       )
 
     Logger.debug("Player #{game_state.character_id} finished loading warp destination map")
-
-    # The client already holds inventory/skills/stats from the initial load, so
-    # a warp only needs to re-enter the player on the destination map.
-    send(self(), :respawn_after_warp)
 
     visible_skill_units = send_skill_unit_snapshot(game_state)
 
@@ -86,7 +90,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
 
     resend_view_palette(state)
 
-    {:noreply, NavigationHandler.on_map_loaded(state)}
+    state |> NavigationHandler.on_map_loaded() |> reenter_map()
   end
 
   def handle_map_loaded(%{connection_pid: connection_pid} = state) do
@@ -132,11 +136,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
 
     visible_skill_units = send_skill_unit_snapshot(game_state)
 
-    # The spawn is queued first: it runs after this handler returns, with the
-    # invincibility already published, ahead of the spawn-cell warp below and
-    # of the invincibility's deferred arrival (sent when the map sets no time).
-    send(self(), :spawn_player)
-
     state = %{
       state
       | game_state: %{
@@ -146,8 +145,59 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
         }
     }
 
-    state = state |> spawn_touch() |> VendingHandler.publish_owner_snapshot()
-    {:noreply, Invincibility.start_on_map_load(state)}
+    state
+    |> spawn_touch()
+    |> VendingHandler.publish_owner_snapshot()
+    |> Invincibility.start_on_map_load()
+    |> enter_map()
+  end
+
+  # The player enters the map last, with the invincibility already published.
+  # The spawn-cell warp and the invincibility's deferred arrival (sent when the
+  # map sets no time) are queued messages, so they run after it.
+  defp enter_map(%{game_state: game_state} = state) do
+    state = index(state, game_state)
+    Basilica.sync_cell_status(game_state)
+    QuestInfoView.request_refresh()
+
+    case HomunculusCommandHandler.spawned(state) do
+      {:noreply, state} ->
+        visible = MovementHandler.handle_visibility_update(state.game_state)
+        :ok = PlayerSession.start_upkeep_ticks()
+
+        {:noreply,
+         state
+         |> StateCommit.commit(visible)
+         |> PetLifecycleHandler.spawned_after_map_load()}
+
+      {:stop, _reason, _state} = stop ->
+        stop
+    end
+  end
+
+  # Re-entry on the destination map leaves the upkeep ticks alone: they run
+  # since the initial entry and must not stack.
+  defp reenter_map(%{game_state: game_state} = state) do
+    state = index(state, game_state)
+    state = StateCommit.commit(state, MovementHandler.handle_visibility_update(state.game_state))
+    QuestInfoView.request_refresh()
+
+    state
+    |> PetLifecycleHandler.spawned_after_map_load()
+    |> HomunculusCommandHandler.entered_after_warp()
+  end
+
+  # The full state is published before visibility runs so players the entrant
+  # comes into view of can read it to build its spawn packet.
+  defp index(state, game_state) do
+    SpatialIndex.add_player(
+      game_state.character_id,
+      game_state.x,
+      game_state.y,
+      game_state.map_name
+    )
+
+    StateCommit.commit(state, game_state)
   end
 
   defp correct_warp_cell(%{swing_landing: landing, game_state: player} = state, landing) do
@@ -181,9 +231,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   # On-spawn touch check: the warp whose area holds the spawn cell fires,
   # else the cell's NPC trigger areas are scanned. Runs on both branches of
   # `handle_map_loaded/1`, after the warp cooldown is cleared so a warp that
-  # triggered this load cycle cannot suppress the on-spawn fire. The spawn
-  # message is already queued ahead, so a touched script's first session call
-  # finds the player on the map.
+  # triggered this load cycle cannot suppress the on-spawn fire. The player
+  # enters the map before the acknowledgement returns, so a touched script's
+  # first session call finds the player on the map.
   @spec spawn_touch(map()) :: map()
   defp spawn_touch(%{game_state: game_state} = state) do
     case TouchHandler.warp_underfoot(game_state) do

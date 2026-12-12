@@ -9,7 +9,7 @@ defmodule Aesir.ZoneServer.Npc.WarpIntegrationTest do
        tears the player down on the old map (`leave_current_map` -> spatial
        index + visibility cleared) and sends `MapMove` to the connection.
     3. On the `MapLoaded` ack, the player re-enters the destination map
-       (`:respawn_after_warp` -> re-added to the spatial index) and the on-spawn
+       (re-added to the spatial index before the ack returns) and the on-spawn
        warp check runs. A destination cell outside any warp area does not loop.
     4. An in-map teleport warp (same `to_map`) does not loop infinitely: the
        on-spawn check finds no warp at the destination cell.
@@ -119,20 +119,15 @@ defmodule Aesir.ZoneServer.Npc.WarpIntegrationTest do
       assert warped_state.game_state.y == 190
       assert warped_state.game_state.pending_map_load == :warp
 
-      # --- Stage 3: the client acks with MapLoaded. -----------------------
+      # --- Stage 3: the client acks with MapLoaded and re-enters the destination. ---
       # No warps on the destination -> on-spawn check fires nothing (no loop).
+      expect(SpatialIndex, :add_player, fn @char_id, 150, 190, "izlude" -> :ok end)
+
       {:noreply, loaded_state} = PacketHandler.handle_message(%MapLoaded{}, warped_state)
 
       assert loaded_state.game_state.pending_map_load == nil
       assert loaded_state.game_state.last_warp_at == nil
-      assert_received :respawn_after_warp
       refute_received {:"$gen_cast", {:movement, {:warp, _, _, _}}}
-
-      # --- Stage 4: :respawn_after_warp re-enters the destination map. ----
-      expect(SpatialIndex, :add_player, fn @char_id, 150, 190, "izlude" -> :ok end)
-
-      {:noreply, _final_state} =
-        PlayerSession.handle_info(:respawn_after_warp, loaded_state)
     end
   end
 
@@ -183,7 +178,6 @@ defmodule Aesir.ZoneServer.Npc.WarpIntegrationTest do
       {:noreply, loaded_state} = PacketHandler.handle_message(%MapLoaded{}, warped_state)
 
       assert loaded_state.game_state.last_warp_at == nil
-      assert_received :respawn_after_warp
       refute_received {:"$gen_cast", {:movement, {:warp, _, _, _}}}
     end
   end

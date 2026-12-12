@@ -89,15 +89,6 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.SessionLifecycleTest do
       assert packet.durable_id == row.id
       assert packet.lifecycle == lifecycle_enum(expected_lifecycle)
       refute state.homunculus_runtime.private_dirty
-
-      send(session.pid, :spawn_player)
-
-      assert_eventually(fn ->
-        repeated = PlayerSession.get_state(session.pid)
-        repeated.homunculus == state.homunculus and timer_refs(repeated) == timer_refs(state)
-      end)
-
-      refute_receive {:packet_sent, %HomunculusPrivateState{}, :bulk}, 100
     end
   end
 

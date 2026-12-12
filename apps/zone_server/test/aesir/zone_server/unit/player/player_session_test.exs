@@ -201,7 +201,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
                PlayerSession.init(%{character: invalid_character, connection_pid: self()})
 
       assert {:error, :not_found} = UnitRegistry.get_unit(:player, character.id)
-      refute_receive :spawn_player
     end
 
     test "initializes player session with correct state", %{character: character} do
@@ -292,7 +291,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       assert state.game_state.pending_map_load == :login
       assert {:ok, _unit} = UnitRegistry.get_unit(:player, character.id)
       assert SpatialIndex.get_unit_position(:player, character.id) == {:error, :not_found}
-      refute_received :spawn_player
     end
 
     test "routes a matching sphere expiry through the player-session writer", %{
@@ -434,20 +432,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       # module itself, so this dispatched UnitRegistry.get_entity_info/1 and
       # crashed the session with an UndefinedFunctionError.
       assert {:ok, %{entity_type: :player}} = UnitRegistry.get_unit_info(:player, character.id)
-    end
-  end
-
-  describe "handle_info(:spawn_player)" do
-    test "adds player to spatial index and checks visibility", %{character: character} do
-      expect(SpatialIndex, :add_player, fn 1, 50, 50, "prontera" -> :ok end)
-      expect(SpatialIndex, :get_players_in_range, fn "prontera", 50, 50, 20 -> [] end)
-
-      game_state = PlayerState.new(character)
-      state = %SessionState{game_state: game_state, connection_pid: self()}
-
-      {:noreply, new_state} = PlayerSession.handle_info(:spawn_player, state)
-
-      assert new_state.game_state.character_id == character.id
     end
   end
 
@@ -1494,14 +1478,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       expect(SpatialIndex, :update_visibility, fn 1, 2, true -> :ok end)
       expect(SpatialIndex, :update_visibility, fn 1, 3, true -> :ok end)
 
-      game_state = PlayerState.new(character)
-      state = %SessionState{game_state: game_state, connection_pid: self()}
+      game_state = MovementHandler.handle_visibility_update(PlayerState.new(character))
 
-      {:noreply, new_state} = PlayerSession.handle_info(:spawn_player, state)
-
-      assert MapSet.member?(new_state.game_state.visible_players, 1)
-      assert MapSet.member?(new_state.game_state.visible_players, 2)
-      assert MapSet.member?(new_state.game_state.visible_players, 3)
+      assert MapSet.member?(game_state.visible_players, 1)
+      assert MapSet.member?(game_state.visible_players, 2)
+      assert MapSet.member?(game_state.visible_players, 3)
     end
   end
 

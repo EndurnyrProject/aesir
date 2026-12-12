@@ -70,6 +70,7 @@ defmodule Aesir.ZoneServer.Integration.WarpTest do
     stub(Broadcast, :subscribe_mob_despawns, fn _map -> :ok end)
     stub(Broadcast, :unsubscribe_mob_despawns, fn _map -> :ok end)
     stub(UnitRegistry, :update_unit_state, fn :player, 1000, _ -> :ok end)
+    expect(SpatialIndex, :add_player, fn 1000, 100, 120, "geffen" -> :ok end)
 
     assert {:ok, warped_state} = WarpHandler.warp(session_state(), "geffen", 100, 120)
 
@@ -83,7 +84,6 @@ defmodule Aesir.ZoneServer.Integration.WarpTest do
     assert final_state.game_state.map_name == "geffen"
     assert final_state.game_state.x == 100
     assert final_state.game_state.y == 120
-    assert_received :respawn_after_warp
     refute_received {:send, :bulk, _}
   end
 end

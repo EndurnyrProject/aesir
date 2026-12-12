@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandlerTest do
   alias Aesir.Net.StatusChange
   alias Aesir.Net.UnitStateChange
   alias Aesir.ZoneServer.Mmo.Option
+  alias Aesir.ZoneServer.Mmo.Skill.Unit, as: SkillUnit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -34,6 +35,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.QuestLog
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :verify_on_exit!
@@ -76,19 +78,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandlerTest do
   end
 
   defp session_state do
-    %{
+    %SessionState{
       game_state: PlayerState.new(character()),
       connection_pid: self()
     }
   end
 
-  test "the initial load hands off the spawn with the invincibility already published" do
+  test "the initial load enters the map with the invincibility already published" do
     state = session_state()
     assert state.game_state.pending_map_load == :login
 
     {:noreply, loaded} = MapLoadHandler.handle_map_loaded(state)
 
-    assert_received :spawn_player
+    assert SpatialIndex.get_unit_position(:player, @char_id) == {:ok, {150, 150, "prontera"}}
     assert loaded.game_state.pending_map_load == nil
     assert Invincibility.active?({:player, @char_id})
     assert Invincibility.active?(loaded.game_state)
@@ -121,7 +123,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandlerTest do
     end
 
     test "the warp acknowledgement grants it for a relocation that carried only the game state" do
-      state = struct!(SessionState, session_state())
+      state = session_state()
 
       game_state = %{
         state.game_state
@@ -145,7 +147,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandlerTest do
     end
   end
 
-  test "the spawn is queued ahead of the spawn-cell warp" do
+  test "a warp re-entry is on the destination map before the acknowledgement returns" do
+    state = session_state()
+    game_state = %{state.game_state | map_name: "geffen", x: 120, y: 100, pending_map_load: :warp}
+
+    {:noreply, _loaded} = MapLoadHandler.handle_map_loaded(%{state | game_state: game_state})
+
+    assert SpatialIndex.get_unit_position(:player, @char_id) == {:ok, {120, 100, "geffen"}}
+  end
+
+  test "the player is on the map before the spawn-cell warp runs" do
     warp = %Warp{
       id: "spawn_warp",
       map: "prontera",
@@ -162,25 +173,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandlerTest do
 
     {:noreply, _loaded} = MapLoadHandler.handle_map_loaded(session_state())
 
-    {:messages, messages} = Process.info(self(), :messages)
-    spawn_at = Enum.find_index(messages, &(&1 == :spawn_player))
-
-    warp_at =
-      Enum.find_index(messages, &(&1 == {:"$gen_cast", {:movement, {:warp, "geffen", 120, 100}}}))
-
-    assert spawn_at < warp_at
+    assert SpatialIndex.get_unit_position(:player, @char_id) == {:ok, {150, 150, "prontera"}}
+    assert_received {:"$gen_cast", {:movement, {:warp, "geffen", 120, 100}}}
   end
 
   test "an ack from a player already on its map changes nothing" do
     {:noreply, loaded} = MapLoadHandler.handle_map_loaded(session_state())
-    assert_received :spawn_player
     timer = loaded.game_state.invincible_timer
     flush_mailbox()
 
     assert {:noreply, ^loaded} = MapLoadHandler.handle_map_loaded(loaded)
 
     assert loaded.game_state.invincible_timer == timer
-    refute_received :spawn_player
+    refute_received :refresh_quest_info
     refute_received {:send, _channel, _packet}
   end
 
@@ -267,6 +272,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandlerTest do
       MapSet.new([11, 12])
     end)
 
+    # The entry's visibility pass reconciles the snapshot with the units in range.
+    stub(SkillUnit, :in_range, fn "prontera", 150, 150, _range, @char_id, _party ->
+      [%{group_id: 11}, %{group_id: 12}]
+    end)
+
+    reject(&SkillUnitManager.sync_view/3)
+
     {:noreply, state} = MapLoadHandler.handle_map_loaded(session_state())
 
     assert state.game_state.visible_skill_units == MapSet.new([11, 12])
@@ -291,7 +303,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandlerTest do
         ]
       )
 
-    state = struct!(SessionState, session_state())
+    state = session_state()
     game_state = %{state.game_state | map_name: "geffen", x: 10, y: 10, pending_map_load: :warp}
     navigation = build(:navigation_session, target: {:map, "geffen"}, route: route)
     state = %{state | game_state: game_state, navigation: navigation}
@@ -316,7 +328,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandlerTest do
         ]
       )
 
-    state = struct!(SessionState, session_state())
+    state = session_state()
     game_state = %{state.game_state | x: 151, pending_map_load: :warp}
     old_ref = make_ref()
 

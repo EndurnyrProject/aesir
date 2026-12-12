@@ -53,7 +53,6 @@ defmodule Aesir.ZoneServer.Integration.ItemEligibilityLoginTest do
 
     assert Repo.get!(InventoryItem, item.id).equip == @right_hand
     assert {:error, :not_found} = UnitRegistry.get_unit(:player, character.id)
-    refute_receive :spawn_player
   end
 
   test "failed multi-row cleanup rolls back and prevents player publication" do
@@ -78,7 +77,6 @@ defmodule Aesir.ZoneServer.Integration.ItemEligibilityLoginTest do
     assert Repo.get!(InventoryItem, first.id).equip == @right_hand
     assert Repo.get!(InventoryItem, second.id).equip == 32
     assert {:error, :not_found} = UnitRegistry.get_unit(:player, character.id)
-    refute_receive :spawn_player
     refute_packet_sent(UnequipResult)
   end
 

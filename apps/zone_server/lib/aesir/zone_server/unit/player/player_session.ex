@@ -23,7 +23,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
-  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Basilica
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Navigation.Target
   alias Aesir.ZoneServer.Network.MessageRouter
@@ -85,7 +84,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.StatusPersistence
   alias Aesir.ZoneServer.Unit.Ref
-  alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
   alias Phoenix.PubSub
 
@@ -102,6 +100,17 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   """
   def start_link(args) do
     GenServer.start_link(__MODULE__, args)
+  end
+
+  @doc """
+  Arms the first natural-heal and rental-expiry ticks of the calling session;
+  each tick re-arms itself. Called once, when the player first enters the map.
+  """
+  @spec start_upkeep_ticks() :: :ok
+  def start_upkeep_ticks do
+    Process.send_after(self(), :natural_heal_tick, @natural_heal_interval)
+    Process.send_after(self(), :rental_expiry_tick, @rental_expiry_interval)
+    :ok
   end
 
   @doc "Applies equipment vanish as nonlethal max-HP/SP percentage loss."
@@ -969,7 +978,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     Broadcast.subscribe_mob_despawns(state.game_state.map_name)
 
     # The player enters the map only when the client acks its first map load
-    # (`MapLoadHandler`), which sends `:spawn_player` once.
+    # (`MapLoadHandler`).
     {:ok, state}
   end
 
@@ -1006,67 +1015,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
         %{parked_swing: %{monitor: ref, token: token}} = state
       ),
       do: CombatActionHandler.resume_swing(state, token)
-
-  @impl true
-  def handle_info(:spawn_player, %{game_state: game_state} = state) do
-    # Add player to spatial index at spawn position
-    SpatialIndex.add_player(
-      game_state.character_id,
-      game_state.x,
-      game_state.y,
-      game_state.map_name
-    )
-
-    # Publish our full state to the registry before visibility runs so players
-    # we enter view of can read it to build our spawn packet.
-    state = StateCommit.commit(state, game_state)
-    Basilica.sync_cell_status(game_state)
-
-    # Show the map's quest-icon bubbles for this player after they load in.
-    QuestInfoView.request_refresh()
-
-    case HomunculusCommandHandler.spawned(state) do
-      {:noreply, state} ->
-        # Check initial visibility for players and mobs
-        updated_game_state = MovementHandler.handle_visibility_update(state.game_state)
-
-        # Start the recurring natural-heal regen tick.
-        Process.send_after(self(), :natural_heal_tick, @natural_heal_interval)
-        Process.send_after(self(), :rental_expiry_tick, @rental_expiry_interval)
-
-        {:noreply,
-         state
-         |> StateCommit.commit(updated_game_state)
-         |> PetLifecycleHandler.spawned_after_map_load()}
-
-      {:stop, reason, state} ->
-        {:stop, reason, state}
-    end
-  end
-
-  @impl true
-  def handle_info(:respawn_after_warp, %{game_state: game_state} = state) do
-    # Re-enter the world on the destination map after a warp. Unlike
-    # :spawn_player this does not (re)schedule the natural-heal / spawn timers —
-    # those chains are already running from the initial spawn and must not stack.
-    SpatialIndex.add_player(
-      game_state.character_id,
-      game_state.x,
-      game_state.y,
-      game_state.map_name
-    )
-
-    state = StateCommit.commit(state, game_state)
-    updated_game_state = MovementHandler.handle_visibility_update(state.game_state)
-    state = StateCommit.commit(state, updated_game_state)
-
-    # Re-evaluate quest-icon bubbles for the destination map.
-    QuestInfoView.request_refresh()
-
-    state
-    |> PetLifecycleHandler.spawned_after_map_load()
-    |> HomunculusCommandHandler.entered_after_warp()
-  end
 
   # Player-state facts (PlayerEvents) that can flip a questinfo condition. The
   # emitters (inventory/shop/experience/progression/script handlers) announce

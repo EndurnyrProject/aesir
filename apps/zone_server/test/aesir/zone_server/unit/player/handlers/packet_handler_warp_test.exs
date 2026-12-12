@@ -21,8 +21,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerWarpTest do
   alias Aesir.ZoneServer.Npc.Warps
   alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.SessionState
 
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
+  alias Aesir.ZoneServer.Unit.SpatialIndex
 
   setup :set_mimic_from_context
   setup :setup_ets_tables
@@ -36,13 +38,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerWarpTest do
     test "MapLoaded after a warp respawns the player without re-syncing inventory/skills/stats" do
       game_state = pending_warp_state("geffen", 100, 120)
 
-      state = %{game_state: game_state, connection_pid: self()}
+      state = %SessionState{game_state: game_state, connection_pid: self()}
 
       assert {:noreply, new_state} = PacketHandler.handle_message(%MapLoaded{}, state)
 
       assert new_state.game_state.pending_map_load == nil
-      assert_received :respawn_after_warp
-      refute_received :spawn_player
+
+      assert SpatialIndex.get_unit_position(:player, game_state.character_id) ==
+               {:ok, {100, 120, "geffen"}}
+
       refute_received {:send, :bulk, _}
       refute_received {:send, :gameplay, _}
     end
@@ -56,7 +60,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerWarpTest do
         | last_warp_at: System.monotonic_time(:millisecond)
       }
 
-      state = %{game_state: game_state, connection_pid: self()}
+      state = %SessionState{game_state: game_state, connection_pid: self()}
 
       assert {:noreply, new_state} = PacketHandler.handle_message(%MapLoaded{}, state)
 
@@ -67,7 +71,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerWarpTest do
     test "a spawn cell outside any warp area casts nothing on map load" do
       game_state = pending_warp_state("geffen", 100, 120)
 
-      state = %{game_state: game_state, connection_pid: self()}
+      state = %SessionState{game_state: game_state, connection_pid: self()}
 
       assert {:noreply, _new_state} = PacketHandler.handle_message(%MapLoaded{}, state)
 
@@ -79,7 +83,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerWarpTest do
     for load <- [:login, :warp] do
       test "a walk sent while the #{load} load is pending is dropped unprocessed" do
         game_state = %{pending_warp_state("geffen", 100, 120) | pending_map_load: unquote(load)}
-        state = %{game_state: game_state, connection_pid: self()}
+        state = %SessionState{game_state: game_state, connection_pid: self()}
 
         assert {:noreply, ^state} =
                  PacketHandler.handle_message(%MoveRequest{dest_x: 105, dest_y: 120}, state)
@@ -95,18 +99,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerWarpTest do
       stub(Warps, :for_map, fn "prontera" -> {:ok, [warp]} end)
 
       game_state = PlayerState.new(character("prontera", 50, 50))
-      state = %{game_state: game_state, connection_pid: self()}
+      state = %SessionState{game_state: game_state, connection_pid: self()}
 
       assert {:noreply, new_state} = PacketHandler.handle_message(%MapLoaded{}, state)
 
       assert_received {:"$gen_cast", {:movement, {:warp, "izlude", 150, 190}}}
-      assert_received :spawn_player
       assert new_state.game_state.last_warp_at == nil
     end
 
     test "a spawn cell outside any warp area casts nothing on initial entry" do
       game_state = PlayerState.new(character("prontera", 50, 50))
-      state = %{game_state: game_state, connection_pid: self()}
+      state = %SessionState{game_state: game_state, connection_pid: self()}
 
       assert {:noreply, _new_state} = PacketHandler.handle_message(%MapLoaded{}, state)
 
@@ -121,7 +124,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerWarpTest do
         PlayerState.new(character("prontera", 50, 50))
         |> Map.put(:last_warp_at, System.monotonic_time(:millisecond))
 
-      state = %{game_state: game_state, connection_pid: self()}
+      state = %SessionState{game_state: game_state, connection_pid: self()}
 
       assert {:noreply, new_state} = PacketHandler.handle_message(%MapLoaded{}, state)
 
