@@ -12,6 +12,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdLullaby do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 306,
     name: :bd_lullaby,
+    shows_own_effect: true,
+    effect_source: [renewal: :caster, pre_renewal: :none],
     cast_cancel: [renewal: false, pre_renewal: true],
     display_name: "Lullaby",
     max_level: 1,

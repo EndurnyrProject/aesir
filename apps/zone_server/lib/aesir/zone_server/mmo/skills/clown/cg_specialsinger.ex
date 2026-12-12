@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgSpecialsinger do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 5068,
     name: :cg_specialsinger,
+    shows_own_effect: true,
     hit: :normal,
     display_name: "Skilled Special Singer",
     max_level: 1,
@@ -19,7 +20,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgSpecialsinger do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
@@ -27,8 +30,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgSpecialsinger do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()}
-  def cast(%PlayerState{character_id: id} = caster, :self, _level, _definition) do
-    :ok = StatusInterpreter.remove_status(:player, id, :sc_ensemblefatigue, owner_refresh: :defer)
+  def cast(%PlayerState{character_id: id} = caster, :self, level, definition) do
+    if StatusStorage.has_status?(:player, id, :sc_ensemblefatigue) do
+      :ok = Effect.show(caster, :self, level, definition)
+
+      :ok =
+        StatusInterpreter.remove_status(:player, id, :sc_ensemblefatigue, owner_refresh: :defer)
+    end
+
     {:ok, caster}
   end
 end

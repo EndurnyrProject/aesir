@@ -552,7 +552,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
 
   @spec castend_target(Definition.t(), term()) ::
           {:ok, :self | {:unit, integer()} | nil} | :none
-  def castend_target(%Definition{target_type: :ground}, _target), do: {:ok, nil}
+  def castend_target(%Definition{target_type: :ground} = definition, target) do
+    case Definition.cast_type(definition, target) do
+      :no_damage -> {:ok, castend_unit(target)}
+      :ground -> {:ok, nil}
+    end
+  end
 
   def castend_target(%Definition{} = definition, target) do
     cond do

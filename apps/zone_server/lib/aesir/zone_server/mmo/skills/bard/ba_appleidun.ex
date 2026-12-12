@@ -16,6 +16,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaAppleidun do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 322,
     name: :ba_appleidun,
+    shows_own_effect: true,
+    effect_source: [renewal: :caster, pre_renewal: :none],
     ignore_heal_power: true,
     ignore_target_heal_rate: true,
     no_heal_matk: true,

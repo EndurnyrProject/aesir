@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcConcentrationTest do
   alias Aesir.ZoneServer.Mmo.Skills.Archer.AcConcentration
   alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -16,6 +17,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcConcentrationTest do
   setup :verify_on_exit!
 
   setup do
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+
     stub(UnitRegistry, :get_unit, fn
       :player, player_id ->
         state = %PlayerState{
@@ -34,8 +37,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcConcentrationTest do
     :ok
   end
 
-  @caster %{
+  @caster %PlayerState{
     character_id: 1000,
+    map_name: "prontera",
+    x: 150,
+    y: 150,
     stats: %Stats{modifiers: %Stats.Modifiers{equipment: %{agi: 5, dex: 3}}}
   }
 

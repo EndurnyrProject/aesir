@@ -93,33 +93,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
     GenServer.call(server, {:reveal_traps, map_name, x, y, range})
   end
 
-  @doc "Atomically reclaims one eligible trap owned by `owner` at a map cell."
-  @spec reclaim_trap(mover(), String.t(), integer(), integer()) ::
-          {:ok, %{group_id: non_neg_integer(), item_id: pos_integer() | nil}} | {:error, atom()}
-  def reclaim_trap(owner, map_name, x, y),
-    do: reclaim_trap(default_server(), owner, map_name, x, y)
+  @doc "Atomically reclaims the trap group a cast aimed at, if `owner` still may."
+  @spec reclaim_trap_group(mover(), non_neg_integer()) ::
+          {:ok, Traps.reclaimed()} | {:error, atom()}
+  def reclaim_trap_group({owner_type, owner_id} = owner, group_id)
+      when is_atom(owner_type) and is_integer(owner_id) and is_integer(group_id),
+      do: GenServer.call(default_server(), {:reclaim_trap_group, owner, group_id})
 
-  @doc false
-  @spec reclaim_trap(server(), mover(), String.t(), integer(), integer()) ::
-          {:ok, %{group_id: non_neg_integer(), item_id: pos_integer() | nil}} | {:error, atom()}
-  def reclaim_trap(server, {owner_type, owner_id} = owner, map_name, x, y)
-      when is_atom(owner_type) and is_integer(owner_id) and is_binary(map_name) and is_integer(x) and
-             is_integer(y) do
-    GenServer.call(server, {:reclaim_trap, owner, map_name, x, y})
-  end
-
-  @doc "Atomically springs one eligible armed trap at a map cell."
-  @spec spring_trap(String.t(), integer(), integer()) ::
-          {:ok, %{group_id: non_neg_integer(), expires_at: integer()}} | {:error, atom()}
-  def spring_trap(map_name, x, y), do: spring_trap(default_server(), map_name, x, y)
-
-  @doc false
-  @spec spring_trap(server(), String.t(), integer(), integer()) ::
-          {:ok, %{group_id: non_neg_integer(), expires_at: integer()}} | {:error, atom()}
-  def spring_trap(server, map_name, x, y)
-      when is_binary(map_name) and is_integer(x) and is_integer(y) do
-    GenServer.call(server, {:spring_trap, map_name, x, y})
-  end
+  @doc "Atomically springs the trap group a cast aimed at, if it is still armed."
+  @spec spring_trap_group(non_neg_integer()) :: {:ok, Traps.sprung()} | {:error, atom()}
+  def spring_trap_group(group_id) when is_integer(group_id),
+    do: GenServer.call(default_server(), {:spring_trap_group, group_id})
 
   @doc "Merges skill-owned state into a live group without resurrecting a deleted one."
   @spec update_state(non_neg_integer(), map()) :: :ok
@@ -389,12 +373,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
     {:reply, Traps.reveal(map_name, x, y, range), state}
   end
 
-  def handle_call({:reclaim_trap, owner, map_name, x, y}, _from, state) do
-    {:reply, Traps.reclaim(owner, map_name, x, y), state}
+  def handle_call({:reclaim_trap_group, owner, group_id}, _from, state) do
+    {:reply, Traps.reclaim_group(owner, group_id), state}
   end
 
-  def handle_call({:spring_trap, map_name, x, y}, _from, state) do
-    {:reply, Traps.spring(map_name, x, y, state.clock.()), state}
+  def handle_call({:spring_trap_group, group_id}, _from, state) do
+    {:reply, Traps.spring_group(group_id, state.clock.()), state}
   end
 
   def handle_call({:update_state, group_id, new_state}, _from, state) do

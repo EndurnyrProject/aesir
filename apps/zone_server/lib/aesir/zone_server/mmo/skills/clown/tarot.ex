@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.Tarot do
   alias Aesir.ZoneServer.Mmo.StatusEffect.ClearBuffs
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Mmo.Woe.CastleDb
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -53,7 +54,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.Tarot do
 
   @status_cards [:magician, :strength, :sun, :hanged_man, :temperance, :star]
 
-  @doc "Refuses protected targets, rolls success, and plays one card."
+  @doc """
+  Refuses protected targets, rolls success, and plays one card.
+
+  A target immune to cards returns `:immune`; a protected target (the
+  Emperium guarding a castle, a battlefield monster, a classic Basilica holder) fails as a
+  missed roll does; a missing or dead target returns `:invalid_target`.
+  """
   @spec play(struct(), Ref.t(), pos_integer()) ::
           {:ok, TarotDeck.card()} | {:error, :immune | :failed | :invalid_target}
   def play(caster, {type, id} = target, level) do
@@ -258,28 +265,29 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.Tarot do
 
   defp eligible({type, id}) do
     case UnitRegistry.get_unit(type, id) do
-      {:ok, {_module, %MobState{mob_id: 1288}, _pid}} ->
-        {:error, :invalid_target}
-
       {:ok, {_module, unit, _pid}} ->
         cond do
-          not Unit.living?(unit) ->
-            {:error, :invalid_target}
-
-          battlefield?(unit) ->
-            {:error, :invalid_target}
-
-          GameMode.mode() == :pre_renewal and StatusStorage.has_status?(type, id, :sc_basilica) ->
-            {:error, :invalid_target}
-
-          true ->
-            :ok
+          not Unit.living?(unit) -> {:error, :invalid_target}
+          protected?(type, id, unit) -> {:error, :failed}
+          true -> :ok
         end
 
       _ ->
         {:error, :invalid_target}
     end
   end
+
+  # A card never reaches an Emperium guarding a castle, a battlefield monster,
+  # or, in pre-renewal, a Basilica holder.
+  defp protected?(type, id, unit) do
+    castle_emperium?(unit) or battlefield?(unit) or
+      (GameMode.mode() == :pre_renewal and StatusStorage.has_status?(type, id, :sc_basilica))
+  end
+
+  defp castle_emperium?(%MobState{mob_id: 1288, map_name: map_name}),
+    do: match?({:ok, _castle}, CastleDb.by_map(map_name))
+
+  defp castle_emperium?(_unit), do: false
 
   defp battlefield?(%MobState{} = mob), do: MobState.monster_class(mob) == :battlefield
   defp battlefield?(_unit), do: false

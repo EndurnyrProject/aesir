@@ -294,9 +294,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtTrapIntegrationTest do
     assert Storage.get(5).state.caught == {:mob, caught_id}
 
     assert {:ok, %{group_id: 5, item_id: nil}} =
-             Manager.reclaim_trap(manager, {:player, @caster_id}, @map, 50, 50)
+             Manager.reclaim_trap_group({:player, @caster_id}, 5)
 
-    assert {:error, _reason} = Manager.spring_trap(manager, @map, 50, 50)
+    assert {:error, _reason} = Manager.spring_trap_group(5)
 
     {caught, other, other_start} =
       if caught_id == @mob_id, do: {first, second, {51, 50}}, else: {second, first, {49, 50}}

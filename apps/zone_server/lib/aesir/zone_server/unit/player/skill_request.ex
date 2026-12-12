@@ -4,7 +4,8 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
   the order the client request handlers run them, and the reply each refusal
   sends.
 
-  A request aimed at a unit (`targeted/5`) is refused, in order: for a ground,
+  A request aimed at a unit (`targeted/5`) is refused, in order: for a ground
+  skill that takes no unit (a Trap target type skill does),
   passive or unknown skill; while an NPC dialog holds the player, unless its
   script lets items be used, no work flag is held and the skill targets the
   user (renewal shows the busy notice, pre-renewal stays silent); while a
@@ -80,7 +81,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
   def targeted(state, skill_id, requested, target, now) do
     inf = inf(skill_id)
 
-    with :ok <- check(inf in [:self, :target], :silent),
+    with :ok <- check(inf in [:self, :target, :trap], :silent),
          :ok <- check_dialog(state, inf),
          :ok <- check(act_allowed?(state, inf), :silent),
          :ok <- check(is_nil(Map.get(state, :vending_setup)), busy_notice()),
@@ -99,7 +100,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
   def ground(state, skill_id, requested, cell, now) do
     with :ok <- check(can_act?(state), :silent),
          :ok <- check(state.game_state.action_state != :sitting, :silent),
-         :ok <- check(inf(skill_id) == :ground, :silent),
+         :ok <- check(inf(skill_id) in [:ground, :trap], :silent),
          :ok <- check(not SessionState.work_in_progress?(state), busy_notice()),
          :ok <- not_ok(state, skill_id, now),
          :ok <- check_ready(state, skill_id, now, []),
@@ -260,15 +261,17 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
   defp item_skill(%{pending_item_skill: %{skill_id: skill_id} = item}, skill_id), do: item
   defp item_skill(_state, _skill_id), do: nil
 
-  # The request kind a skill accepts: a ground skill, one aimed at the user,
-  # one aimed at a unit, or none for a passive or unknown skill. Vending and
-  # the Monk combo follow-ups target the user.
+  # The request kind a skill accepts: a ground skill, a Trap target type skill
+  # aimed at a unit or at the ground, one aimed at the user, one aimed at a
+  # unit, or none for a passive or unknown skill. Vending and the Monk combo
+  # follow-ups target the user.
   defp inf(@vending), do: :self
   defp inf(skill_id) when skill_id in @combo_skills, do: :self
   defp inf(skill_id), do: catalog_inf(skill_id)
 
   defp catalog_inf(skill_id) do
     case Catalog.by_id(skill_id) do
+      {:ok, %{target_type: :ground, skill_unit_target: true}} -> :trap
       {:ok, %{target_type: :ground}} -> :ground
       {:ok, %{target_type: :self}} -> :self
       {:ok, %{target_type: :passive}} -> :none

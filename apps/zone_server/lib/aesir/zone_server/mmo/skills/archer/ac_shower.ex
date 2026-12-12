@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcShower do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 47,
     name: :ac_shower,
+    shows_own_effect: true,
     range_class: [mob: :short],
     requires: [],
     display_name: "Arrow Shower",

@@ -95,6 +95,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   before any cost, even when `target_trap` lets the skill's hits damage traps.
   It is not a source DB flag and defaults to false.
 
+  `skill_unit_target` marks a ground skill whose source target type is Trap:
+  it is also aimed at one unit, a skill unit named by its stored cell id
+  included, and acts on exactly that unit. The cell form stays, for clients
+  that aim it at the ground. It defaults to false.
+
   `ignore_cicada` declares whether Cicada-style evasion can intercept the skill.
   It defaults to false and is mode-keyable.
 
@@ -309,6 +314,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :target_emperium, boolean(), default: false
     field :target_trap, boolean(), default: false
     field :no_trap_primary, boolean(), default: false
+    field :skill_unit_target, boolean(), default: false
     field :ignore_cicada, boolean(), default: false
     field :ignore_def_card, boolean(), default: false
     field :ignore_element, boolean(), default: false
@@ -426,6 +432,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     target_emperium: :boolean,
     target_trap: :boolean,
     no_trap_primary: :boolean,
+    skill_unit_target: :boolean,
     ignore_cicada: :boolean,
     ignore_def_card: :boolean,
     ignore_element: :boolean,
@@ -655,6 +662,18 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
 
   def cast_type(%__MODULE__{damage_type: :no_damage}), do: :no_damage
   def cast_type(%__MODULE__{}), do: :damage
+
+  @doc """
+  The cast type of one request. A `skill_unit_target` skill aimed at a unit or
+  at its caster is a no-damage cast, checked as any unit-aimed support skill
+  is; aimed at a cell it is a ground cast. Every other skill has `cast_type/1`.
+  """
+  @spec cast_type(t(), term()) :: cast_type()
+  def cast_type(%__MODULE__{target_type: :ground, skill_unit_target: true}, target)
+      when target == :self or (is_tuple(target) and elem(target, 0) == :unit),
+      do: :no_damage
+
+  def cast_type(%__MODULE__{} = definition, _target), do: cast_type(definition)
 
   @doc """
   Whose id the skill's own no-damage effect shows as its source: the declared

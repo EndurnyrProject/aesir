@@ -11,6 +11,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdEternalchaos do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 308,
     name: :bd_eternalchaos,
+    shows_own_effect: true,
+    effect_source: [renewal: :caster, pre_renewal: :none],
     cast_cancel: [renewal: false, pre_renewal: true],
     display_name: "Eternal Chaos",
     max_level: 1,

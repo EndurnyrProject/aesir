@@ -16,6 +16,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcServiceForYou do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 330,
     name: :dc_serviceforyou,
+    shows_own_effect: true,
+    effect_source: [renewal: :caster, pre_renewal: :none],
     cast_cancel: [renewal: false, pre_renewal: true],
     display_name: "Gypsy's Kiss",
     max_level: 10,

@@ -17,6 +17,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaAssassincross do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 320,
     name: :ba_assassincross,
+    shows_own_effect: true,
+    effect_source: [renewal: :caster, pre_renewal: :none],
     cast_cancel: [renewal: false, pre_renewal: true],
     display_name: "Assassin Cross of Sunset",
     max_level: 10,

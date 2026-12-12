@@ -137,31 +137,45 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcUglydanceTest do
     assert {:ok, ^caster} = DcUglydance.cast(caster, :self, 3, DcUglydance.definition())
   end
 
-  @tag game_mode: :pre_renewal
-  test "mob casting keeps the immediate splash" do
-    mob =
-      %MobState{
-        instance_id: @caster_id,
-        mob_id: 1002,
-        mob_data: nil,
-        spawn_ref: nil,
-        x: 10,
-        y: 20,
-        map_name: "prontera",
-        hp: 100,
-        sp: 100,
-        spawned_at: 0
-      }
-      |> Aesir.TestMob.publish(max_hp: 100, max_sp: 100)
-
-    expect(Combat, :splash_targets, fn "prontera", {10, 20}, 4, @caster_id ->
-      [{:player, 2_000}]
-    end)
-
-    expect(Resource, :drain_sp, fn :player, 2_000, 20 -> :ok end)
+  @tag game_mode: :renewal
+  test "a monster's renewal Hip Shaker does nothing" do
+    mob = mob_state()
+    reject(&Combat.splash_targets/4)
     reject(&Performance.perform/6)
 
     assert {:ok, ^mob} =
              DcUglydance.cast(mob, {:unit, @caster_id}, 3, DcUglydance.definition())
+  end
+
+  @tag game_mode: :pre_renewal
+  test "a monster's classic Hip Shaker performs the dance field without a lesson" do
+    mob = mob_state()
+    reject(&Combat.splash_targets/4)
+
+    expect(Performance, :perform, fn ^mob, %{id: 325}, 3, nil, [], opts ->
+      assert opts[:kind] == :dance
+      assert opts[:tick] == :ugly_dance
+      assert opts[:lesson_level] == 0
+      {:ok, mob}
+    end)
+
+    assert {:ok, ^mob} =
+             DcUglydance.cast(mob, {:unit, @caster_id}, 3, DcUglydance.definition())
+  end
+
+  defp mob_state do
+    %MobState{
+      instance_id: @caster_id,
+      mob_id: 1002,
+      mob_data: nil,
+      spawn_ref: nil,
+      x: 10,
+      y: 20,
+      map_name: "prontera",
+      hp: 100,
+      sp: 100,
+      spawned_at: 0
+    }
+    |> Aesir.TestMob.publish(max_hp: 100, max_sp: 100)
   end
 end

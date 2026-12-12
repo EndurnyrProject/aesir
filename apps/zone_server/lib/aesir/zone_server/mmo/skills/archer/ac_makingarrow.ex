@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcMakingarrow do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 147,
     name: :ac_makingarrow,
+    shows_own_effect: true,
     hit: :normal,
     display_name: "Arrow Crafting",
     max_level: 1,
@@ -37,6 +38,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcMakingarrow do
   alias Aesir.ZoneServer.Mmo.ItemManagement.ArrowCrafting.Recipe
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -45,7 +47,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcMakingarrow do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()}
-  def cast(caster, :self, _level, _definition) do
+  def cast(caster, :self, level, definition) do
+    :ok = Effect.show(caster, :self, level, definition)
     {:ok, %{caster | pending_interaction: __MODULE__}}
   end
 

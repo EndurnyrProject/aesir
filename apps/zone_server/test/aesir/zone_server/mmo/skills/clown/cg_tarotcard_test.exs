@@ -8,12 +8,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgTarotcardTest do
   alias Aesir.ZoneServer.Mmo.Skills.Clown.CgTarotcard
   alias Aesir.ZoneServer.Mmo.Skills.Clown.Tarot
   alias Aesir.ZoneServer.PlayerStateFixture
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobState
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
 
   setup do
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+
     %{
       caster: PlayerStateFixture.build(%{character_id: 17, stats: %{}}),
       definition: CgTarotcard.definition()
@@ -39,8 +42,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgTarotcardTest do
              CgTarotcard.cast(caster, {:unit, 42}, 5, definition)
   end
 
-  test "a failed card returns the caster unchanged", %{caster: caster, definition: definition} do
+  test "a failed card reports a skill failure, an immune target none, and neither spends SP", %{
+    caster: caster,
+    definition: definition
+  } do
+    reject(&Broadcast.to_in_range/5)
     expect(Tarot, :play, fn ^caster, {:player, 18}, 5 -> {:error, :failed} end)
+
+    assert {:failed, ^caster, :card_failed} =
+             CgTarotcard.cast(caster, {:unit, {:player, 18}}, 5, definition)
+
+    expect(Tarot, :play, fn ^caster, {:player, 18}, 5 -> {:error, :immune} end)
     assert {:ok, ^caster} = CgTarotcard.cast(caster, {:unit, {:player, 18}}, 5, definition)
   end
 

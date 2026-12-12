@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtAnklesnare do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 117,
     name: :ht_anklesnare,
+    shows_own_effect: true,
     no_reiteration: true,
     no_footset: true,
     unit_range: 1,

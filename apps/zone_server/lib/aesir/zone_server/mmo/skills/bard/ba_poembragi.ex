@@ -15,6 +15,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaPoembragi do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 321,
     name: :ba_poembragi,
+    shows_own_effect: true,
+    effect_source: [renewal: :caster, pre_renewal: :none],
     cast_cancel: [renewal: false, pre_renewal: true],
     display_name: "A Poem of Bragi",
     max_level: 10,

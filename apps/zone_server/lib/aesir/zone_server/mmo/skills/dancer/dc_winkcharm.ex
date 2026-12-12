@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcWinkcharm do
     quest_owner_job: :dancer,
     id: 1011,
     name: :dc_winkcharm,
+    shows_own_effect: true,
     display_name: "Wink of Charm",
     max_level: 1,
     target_type: :target_any,
@@ -40,6 +41,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcWinkcharm do
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -107,9 +109,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcWinkcharm do
           duration
         )
 
-      if target_type == :mob and charmed == :ok,
-        do: {:ok, Combat.execute_zero_damage_hit(caster, target_id, @charm_hit_flag)},
-        else: {:ok, caster}
+      caster =
+        if target_type == :mob and charmed == :ok,
+          do: Combat.execute_zero_damage_hit(caster, target_id, @charm_hit_flag),
+          else: caster
+
+      :ok = Effect.show(caster, {:unit, target_id}, level, definition)
+      {:ok, caster}
     end
   end
 

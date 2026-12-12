@@ -31,11 +31,11 @@ defmodule Aesir.ZoneServer.Integration.HunterSandmanIntegrationTest do
     assert :ok = Manager.register(reclaim)
     assert :ok = Manager.register(natural)
 
-    assert {:ok, %{group_id: 119_121}} = Manager.spring_trap(@map, 171, 170)
+    assert {:ok, %{group_id: 119_121}} = Manager.spring_trap_group(spring.group_id)
     assert %Group{state: %{trap: %TrapState{phase: :sprung}}} = Storage.get(119_121)
 
     assert {:ok, %{group_id: 119_122, item_id: 1065}} =
-             Manager.reclaim_trap({:player, player.character.id}, @map, 173, 170)
+             Manager.reclaim_trap_group({:player, player.character.id}, reclaim.group_id)
 
     assert nil == Storage.get(119_122)
     assert :ok = Manager.tick(Manager, now + 100)

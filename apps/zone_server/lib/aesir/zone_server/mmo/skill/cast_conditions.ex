@@ -215,8 +215,25 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
 
   defp check_default_target(_game_state, {:ground, _x, _y}, %{target_type: :ground}), do: :ok
 
+  defp check_default_target(_game_state, :self, %{target_type: :ground, skill_unit_target: true}),
+    do: :ok
+
   defp check_default_target(_game_state, :self, %{target_type: :ground}),
     do: {:error, :invalid_target}
+
+  # A ground skill with the Trap target type is aimed at any unit the way a
+  # support skill is, its caster included, and at a skill unit while it stands
+  # on the map.
+  defp check_default_target(
+         _game_state,
+         {:unit, target_id},
+         %{target_type: :ground, skill_unit_target: true}
+       ) do
+    case target_id do
+      {:skill_unit, _id} -> :ok
+      id -> if CombatTarget.target?(id), do: :ok, else: ensure_targetable_unit(id)
+    end
+  end
 
   defp check_default_target(_game_state, {:unit, _id}, %{target_type: :ground}),
     do: {:error, :invalid_target}

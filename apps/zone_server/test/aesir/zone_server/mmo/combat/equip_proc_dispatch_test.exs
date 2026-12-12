@@ -369,6 +369,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatchTest do
       assert {:ok, nil} = EquipProcDispatch.castend_target(definition!(:cr_grandcross), :self)
     end
 
+    test "a trap skill aimed at a unit arms them at that unit, aimed at a cell without one" do
+      assert {:ok, {:unit, 2001}} =
+               EquipProcDispatch.castend_target(
+                 definition!(:ht_springtrap),
+                 {:unit, {:mob, 2001}}
+               )
+
+      assert {:ok, nil} =
+               EquipProcDispatch.castend_target(definition!(:ht_springtrap), {:ground, 5, 5})
+    end
+
     @tag game_mode: :pre_renewal
     test "classic songs are placed as units" do
       assert {:ok, nil} = EquipProcDispatch.castend_target(definition!(:ba_whistle), :self)

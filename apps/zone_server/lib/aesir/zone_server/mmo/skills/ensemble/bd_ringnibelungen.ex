@@ -13,6 +13,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdRingnibelungen do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 310,
     name: :bd_ringnibelungen,
+    shows_own_effect: true,
+    effect_source: [renewal: :caster, pre_renewal: :none],
     cast_cancel: [renewal: false, pre_renewal: true],
     display_name: "Ring of Nibelungen",
     max_level: 5,

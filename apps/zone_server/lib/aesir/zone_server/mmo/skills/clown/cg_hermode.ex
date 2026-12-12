@@ -21,6 +21,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgHermode do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 488,
     name: :cg_hermode,
+    shows_own_effect: true,
+    effect_source: [renewal: :caster, pre_renewal: :none],
     display_name: "Wand of Hermode",
     max_level: 5,
     target_type: :self,

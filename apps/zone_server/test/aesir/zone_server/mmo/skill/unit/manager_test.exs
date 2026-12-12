@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.LifecyclePolicy
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Traps
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapState
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -354,6 +355,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
          )}
       )
 
+    Process.put({Manager, :server}, manager)
     manager
   end
 
@@ -956,7 +958,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
       assert MapSet.new([1]) == Storage.get_observer_groups(99)
 
       assert {:ok, %{group_id: 1}} =
-               Manager.reclaim_trap(manager, {:player, 1}, "prontera", 100, 100)
+               Manager.reclaim_trap_group({:player, 1}, 1)
 
       assert_receive {:area,
                       %Aesir.Net.SkillUnitDespawn{
@@ -1056,11 +1058,24 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
       assert :ok = Manager.register(manager, trap_group(2))
       assert :ok = Manager.register(manager, trap_group(1))
 
-      assert {:ok, %{group_id: 1, item_id: 1065}} =
-               Manager.reclaim_trap(manager, {:player, 1}, "prontera", 100, 100)
+      owner = {:player, 1}
+      assert {:ok, %{group_id: group_id}} = Traps.aim("prontera", 100, 100, {:reclaim, owner})
+      assert {:ok, %{group_id: 1, item_id: 1065}} = Manager.reclaim_trap_group(owner, group_id)
 
       assert nil == Storage.get(1)
       assert %Group{} = Storage.get(2)
+    end
+
+    test "an armed trap set without an item hands back a Trap" do
+      manager = start_manager(10_000)
+
+      assert :ok =
+               Manager.register(
+                 manager,
+                 trap_group(1, state: %{base_damage: 100, trap: %TrapState{reclaim_item_id: nil}})
+               )
+
+      assert {:ok, %{group_id: 1, item_id: 1065}} = Manager.reclaim_trap_group({:player, 1}, 1)
     end
 
     test "serializes concurrent reclaim attempts so only one claims the trap" do
@@ -1070,7 +1085,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
       results =
         1..2
         |> Task.async_stream(
-          fn _ -> Manager.reclaim_trap(manager, {:player, 1}, "prontera", 100, 100) end,
+          fn _ -> Manager.reclaim_trap_group({:player, 1}, 1) end,
           ordered: false
         )
         |> Enum.map(fn {:ok, result} -> result end)
@@ -1117,24 +1132,24 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
       before = Map.new([1, 3, 4], &{&1, Storage.get(&1)})
 
       assert {:error, :not_owner} =
-               Manager.reclaim_trap(manager, {:player, 1}, "prontera", 100, 100)
+               Manager.reclaim_trap_group({:player, 1}, 1)
 
       assert {:error, :invalid_trap_state} =
-               Manager.reclaim_trap(manager, {:player, 1}, "prontera", 102, 100)
+               Manager.reclaim_trap_group({:player, 1}, 3)
 
       assert {:error, :unsupported_trap} =
-               Manager.reclaim_trap(manager, {:player, 1}, "prontera", 103, 100)
+               Manager.reclaim_trap_group({:player, 1}, 4)
 
       assert {:error, :not_found} =
-               Manager.reclaim_trap(manager, {:player, 1}, "geffen", 100, 100)
+               Manager.reclaim_trap_group({:player, 1}, 6)
 
       # A trap past its armed phase is removed without returning an item, and
       # any trap item is returned for an armed one.
       assert {:ok, %{group_id: 2, item_id: nil}} =
-               Manager.reclaim_trap(manager, {:player, 1}, "prontera", 101, 100)
+               Manager.reclaim_trap_group({:player, 1}, 2)
 
       assert {:ok, %{group_id: 5, item_id: 1066}} =
-               Manager.reclaim_trap(manager, {:player, 1}, "prontera", 104, 100)
+               Manager.reclaim_trap_group({:player, 1}, 5)
 
       assert before == Map.new([1, 3, 4], &{&1, Storage.get(&1)})
       assert Storage.get(2) == nil
@@ -1146,8 +1161,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
       assert :ok = Manager.register(manager, trap_group(2))
       assert :ok = Manager.register(manager, trap_group(1))
 
-      assert {:ok, %{group_id: 1, expires_at: 11_500}} =
-               Manager.spring_trap(manager, "prontera", 100, 100)
+      assert {:ok, %{group_id: group_id}} = Traps.aim("prontera", 100, 100, :spring)
+      assert {:ok, %{group_id: 1, expires_at: 11_500}} = Manager.spring_trap_group(group_id)
 
       assert %Group{state: %{trap: %TrapState{phase: :sprung}}} = Storage.get(1)
       assert %Group{state: %{trap: %TrapState{phase: :armed}}} = Storage.get(2)
@@ -1171,7 +1186,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
       :ok = SpatialIndex.add_unit(:player, 99, 100, 100, "prontera")
 
       assert {:ok, %{group_id: 1, expires_at: 11_500}} =
-               Manager.spring_trap(manager, "prontera", 100, 100)
+               Manager.spring_trap_group(1)
 
       assert %Group{
                visibility: :public,
@@ -1206,7 +1221,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
     test "reaps a sprung trap only when its short expiry becomes due" do
       manager = start_manager(10_000)
       assert :ok = Manager.register(manager, trap_group(1))
-      assert {:ok, %{expires_at: 11_500}} = Manager.spring_trap(manager, "prontera", 100, 100)
+      assert {:ok, %{expires_at: 11_500}} = Manager.spring_trap_group(1)
 
       assert :ok = Manager.tick(manager, 11_499)
       assert %Group{} = Storage.get(1)
@@ -1221,7 +1236,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
       [original_cell] = Storage.get_cells_by_group(1)
 
       assert {:ok, %{group_id: 1, expires_at: 11_500}} =
-               Manager.spring_trap(manager, "prontera", 100, 100)
+               Manager.spring_trap_group(1)
 
       assert [^original_cell] = Storage.get_cells_by_group(1)
 
@@ -1249,7 +1264,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
 
       :ok = SpatialIndex.add_unit(:player, 99, 100, 100, "prontera")
       :ok = SpatialIndex.add_unit(:player, 100, 100, 100, "prontera")
-      assert {:ok, %{group_id: 1}} = Manager.spring_trap(manager, "prontera", 100, 100)
+      assert {:ok, %{group_id: 1}} = Manager.spring_trap_group(1)
 
       assert_receive {:area,
                       %Aesir.Net.SkillUnitDespawn{
@@ -1317,7 +1332,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
       stored = Storage.get(1)
 
       assert {:error, :exclusive_terrain_overlap} =
-               Manager.spring_trap(manager, "prontera", 100, 100)
+               Manager.spring_trap_group(1)
 
       assert ^stored = Storage.get(1)
       assert [] == Storage.get_cells_by_group(1)
@@ -1334,7 +1349,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
       results =
         1..2
         |> Task.async_stream(
-          fn _ -> Manager.spring_trap(manager, "prontera", 100, 100) end,
+          fn _ -> Manager.spring_trap_group(1) end,
           ordered: false
         )
         |> Enum.map(fn {:ok, result} -> result end)
@@ -1352,10 +1367,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
 
       reclaim =
         Task.async(fn ->
-          Manager.reclaim_trap(manager, {:player, 1}, "prontera", 100, 100)
+          Manager.reclaim_trap_group({:player, 1}, 1)
         end)
 
-      spring = Task.async(fn -> Manager.spring_trap(manager, "prontera", 100, 100) end)
+      spring = Task.async(fn -> Manager.spring_trap_group(1) end)
       reclaim_result = Task.await(reclaim)
       spring_result = Task.await(spring)
 
@@ -1410,10 +1425,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
       assert :ok = Manager.register(manager, group(3, visibility: :none, cells: [{102, 100}]))
       before = Map.new(1..3, &{&1, Storage.get(&1)})
 
-      assert {:error, :already_spent} = Manager.spring_trap(manager, "prontera", 100, 100)
-      assert {:error, :invalid_trap_state} = Manager.spring_trap(manager, "prontera", 101, 100)
-      assert {:error, :unsupported_trap} = Manager.spring_trap(manager, "prontera", 102, 100)
-      assert {:error, :not_found} = Manager.spring_trap(manager, "geffen", 100, 100)
+      assert {:error, :already_spent} = Manager.spring_trap_group(1)
+      assert {:error, :invalid_trap_state} = Manager.spring_trap_group(2)
+      assert {:error, :unsupported_trap} = Manager.spring_trap_group(3)
+      assert {:error, :not_found} = Manager.spring_trap_group(4)
 
       assert before == Map.new(1..3, &{&1, Storage.get(&1)})
     end

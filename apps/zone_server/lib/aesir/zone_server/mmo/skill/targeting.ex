@@ -411,7 +411,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   """
   @spec castend_immune?(Ref.t(), term(), Definition.t()) :: boolean()
   def castend_immune?(caster, target, %Definition{} = definition) do
-    with :no_damage <- Definition.cast_type(definition),
+    with :no_damage <- Definition.cast_type(definition, target),
          {:ok, %MobState{instance_id: id} = mob} <- mob_target(target),
          true <- caster != {:mob, id} do
       MobState.mode?(mob, :skill_immune) or emperium_refuses?(mob, definition)

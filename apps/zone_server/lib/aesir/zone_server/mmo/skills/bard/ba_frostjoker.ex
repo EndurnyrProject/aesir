@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaFrostjoker do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 318,
     name: :ba_frostjoker,
+    shows_own_effect: true,
     requires: [],
     display_name: "Frost Joker",
     max_level: 5,
@@ -36,6 +37,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaFrostjoker do
   alias Aesir.ZoneServer.Mmo.Option
   alias Aesir.ZoneServer.Mmo.Skill
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit
@@ -62,7 +64,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaFrostjoker do
   @doc false
   @spec cast(Active.caster(), Active.target(), pos_integer(), struct(), function()) ::
           {:ok, Active.caster()}
-  def cast(caster, _target, level, _definition, scheduler) do
+  def cast(caster, _target, level, definition, scheduler) do
+    :ok = Effect.show(caster, :self, level, definition)
     {caster_type, caster_id} = caster_ref(caster)
 
     payload = %{

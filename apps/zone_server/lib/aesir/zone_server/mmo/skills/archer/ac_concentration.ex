@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcConcentration do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 45,
     name: :ac_concentration,
+    shows_own_effect: true,
     status: :sc_concentrate,
     display_name: "Improve Concentration",
     max_level: 10,
@@ -38,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcConcentration do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -61,7 +63,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcConcentration do
       duration: Definition.table_at_level(definition.duration, level)
     ]
 
-    StatusInterpreter.apply_status(:player, caster_id, :sc_concentrate, params)
+    result = StatusInterpreter.apply_status(:player, caster_id, :sc_concentrate, params)
+    :ok = Effect.show(caster, :self, level, definition, result)
 
     reveal_hidden(caster_id, definition.splash_radius)
     {:ok, caster}

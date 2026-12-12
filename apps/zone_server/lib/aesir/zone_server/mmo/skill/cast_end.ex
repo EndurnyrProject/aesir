@@ -76,7 +76,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastEnd do
   @spec complete_unit(Ref.t(), Definition.t(), Active.target() | {:unit, atom(), integer()}) ::
           :ok
   def complete_unit(source_ref, %Definition{} = definition, target) do
-    if Definition.cast_type(definition) == :no_damage and
+    if Definition.cast_type(definition, target) == :no_damage and
          not (target_self?(source_ref, target) and EquipProcDispatch.self_unit_skill?(definition)),
        do: tell_monster(source_ref, definition.id, target)
 

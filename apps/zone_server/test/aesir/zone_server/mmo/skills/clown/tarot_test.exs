@@ -50,28 +50,42 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.TarotTest do
     assert {:error, :immune} = Tarot.play(caster, {:player, 18}, 5)
   end
 
-  test "the Emperium is not an eligible target", %{caster: caster} do
-    target = mob(42, 1288)
-    :ok = UnitRegistry.register_unit(:mob, 42, MobState, target, self())
-    reject(&TarotDeck.draw/0)
-    assert {:error, :invalid_target} = Tarot.play(caster, {:mob, 42}, 5)
+  test "an Emperium guarding a castle is not an eligible target, a plain one is", %{
+    caster: caster
+  } do
+    castle_emperium = %{mob(42, 1288) | map_name: "prtg_cas01"}
+    :ok = UnitRegistry.register_unit(:mob, 42, MobState, castle_emperium, self())
+    :ok = UnitRegistry.register_unit(:mob, 41, MobState, mob(41, 1288), self())
+    expect(TarotDeck, :draw, fn -> :fool end)
+    stub(Resource, :drain_sp_percent, fn {:mob, 41}, 100 -> :ok end)
+
+    assert {:error, :failed} = Tarot.play(caster, {:mob, 42}, 5)
+    assert {:ok, :fool} = Tarot.play(caster, {:mob, 41}, 5)
   end
 
   test "a battlefield-class monster is not an eligible target, a guardian is", %{caster: caster} do
     :ok = UnitRegistry.register_unit(:mob, 42, MobState, mob(42, 1_909), self())
-    reject(&TarotDeck.draw/0)
-    assert {:error, :invalid_target} = Tarot.play(caster, {:mob, 42}, 5)
-
     :ok = UnitRegistry.register_unit(:mob, 43, MobState, mob(43, 1_285), self())
-    stub(TarotDeck, :roll, fn _rate -> false end)
-    assert {:error, :failed} = Tarot.play(caster, {:mob, 43}, 5)
+    expect(TarotDeck, :draw, fn -> :fool end)
+    stub(Resource, :drain_sp_percent, fn {:mob, 43}, 100 -> :ok end)
+
+    assert {:error, :failed} = Tarot.play(caster, {:mob, 42}, 5)
+    assert {:ok, :fool} = Tarot.play(caster, {:mob, 43}, 5)
   end
 
   @tag game_mode: :pre_renewal
   test "classic Basilica prevents a card", %{caster: caster} do
     :ok = StatusStorage.apply_status(:player, 18, :sc_basilica)
     reject(&TarotDeck.draw/0)
-    assert {:error, :invalid_target} = Tarot.play(caster, {:player, 18}, 5)
+    assert {:error, :failed} = Tarot.play(caster, {:player, 18}, 5)
+  end
+
+  @tag game_mode: :pre_renewal
+  test "classic Basilica protects an Emperium outside a castle too", %{caster: caster} do
+    :ok = UnitRegistry.register_unit(:mob, 44, MobState, mob(44, 1288), self())
+    :ok = StatusStorage.apply_status(:mob, 44, :sc_basilica)
+
+    assert {:error, :failed} = Tarot.play(caster, {:mob, 44}, 5)
   end
 
   test "Fool drains all maximum SP", %{caster: caster} do

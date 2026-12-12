@@ -18,9 +18,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.Formulas do
     end
   end
 
-  @doc "Tests Tarot's eight-percent-per-level success chance with an injectable roll, in both modes."
+  @doc """
+  Tests Tarot's success chance, in both modes: a zero-based roll below 100
+  succeeds up to `8 * level`, so `8 * level + 1` percent. `roll` draws 1..100.
+  """
   @spec tarot_success?(pos_integer(), (pos_integer() -> pos_integer())) :: boolean()
-  def tarot_success?(level, roll), do: roll.(100) <= 8 * level
+  def tarot_success?(level, roll), do: roll.(100) - 1 <= 8 * level
 
   @doc "True when a known map's square box contains no wall cell, in either mode."
   @spec box_wall_free?(String.t(), integer(), integer(), pos_integer()) :: boolean()

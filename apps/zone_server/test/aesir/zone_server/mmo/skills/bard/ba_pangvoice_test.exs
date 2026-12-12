@@ -88,7 +88,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaPangvoiceTest do
       :ok
     end)
 
-    assert {:ok, ^caster} = BaPangvoice.cast(caster, {:unit, target.instance_id}, 1, nil)
+    assert {:ok, ^caster} =
+             BaPangvoice.cast(caster, {:unit, target.instance_id}, 1, BaPangvoice.definition())
   end
 
   test "boss validation is atomic before either status application" do
@@ -138,7 +139,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaPangvoiceTest do
     end)
 
     assert :ok = BaPangvoice.validate(caster, {:unit, target.instance_id}, 1, nil)
-    assert {:ok, ^caster} = BaPangvoice.cast(caster, {:unit, target.instance_id}, 1, nil)
+
+    assert {:ok, ^caster} =
+             BaPangvoice.cast(caster, {:unit, target.instance_id}, 1, BaPangvoice.definition())
+
     assert_received {:status_attempted, :sc_confusion}
     assert_received {:status_attempted, :sc_bleeding}
   end
@@ -157,7 +161,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaPangvoiceTest do
     end)
 
     assert :ok = BaPangvoice.validate(caster, {:unit, @target_id}, 1, nil)
-    assert {:ok, ^caster} = BaPangvoice.cast(caster, {:unit, @target_id}, 1, nil)
+
+    assert {:ok, ^caster} =
+             BaPangvoice.cast(caster, {:unit, @target_id}, 1, BaPangvoice.definition())
   end
 
   defp player_state do

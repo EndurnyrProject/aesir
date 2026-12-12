@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BdEncore do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 305,
     name: :bd_encore,
+    shows_own_effect: true,
     display_name: "Encore",
     max_level: 1,
     target_type: :self,
@@ -28,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BdEncore do
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Cost
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
 
   @behaviour Active
 
@@ -62,7 +64,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BdEncore do
     do: %Cost{sp_requirement: 1, sp: 0}
 
   @impl Active
-  def cast(caster, :self, _level, _definition), do: {:ok, caster}
+  def cast(caster, :self, level, definition) do
+    :ok = Effect.show(caster, :self, level, definition)
+    {:ok, caster}
+  end
 
   defp replay_memory(%{last_song: nil}), do: {:error, :no_song_to_replay}
   defp replay_memory(%{last_song: memory}) when is_map(memory), do: {:ok, memory}

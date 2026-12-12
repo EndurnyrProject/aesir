@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BdAdaptation do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 304,
     name: :bd_adaptation,
+    shows_own_effect: true,
     status: :sc_adaptation,
     display_name: "Adaptation to Circumstances",
     max_level: 1,
@@ -30,6 +31,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BdAdaptation do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Cost
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
 
@@ -65,17 +67,25 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BdAdaptation do
   def cast(%{character_id: caster_id} = caster, :self, level, definition) do
     case GameMode.mode() do
       :renewal ->
-        StatusInterpreter.apply_status(:player, caster_id, :sc_adaptation,
-          caster_id: caster_id,
-          duration: Definition.table_at_level(definition.duration, level),
-          owner_refresh: :defer
-        )
+        result =
+          StatusInterpreter.apply_status(:player, caster_id, :sc_adaptation,
+            caster_id: caster_id,
+            duration: Definition.table_at_level(definition.duration, level),
+            owner_refresh: :defer
+          )
 
+        :ok = Effect.show(caster, :self, level, definition, result)
         {:ok, caster}
 
       :pre_renewal ->
-        :ok =
-          StatusInterpreter.remove_status(:player, caster_id, :sc_dancing, owner_refresh: :defer)
+        if StatusStorage.has_status?(:player, caster_id, :sc_dancing) do
+          :ok = Effect.show(caster, :self, level, definition)
+
+          :ok =
+            StatusInterpreter.remove_status(:player, caster_id, :sc_dancing,
+              owner_refresh: :defer
+            )
+        end
 
         {:ok, caster}
     end

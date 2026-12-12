@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Performance.Field
   alias Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -50,8 +51,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance do
   includes same-party, same-guild and allied-guild players.
   Renewal only forwards `:scope`, `:radius`, `:duration` and `:eligible?`.
 
-  A monster may start a pre-renewal song or dance field; renewal performances
-  are players' only.
+  A monster may start a pre-renewal song or dance field; a monster's renewal
+  performance does nothing, with no effect, since only a player performs one.
   """
   @spec perform(
           PlayerState.t() | MobState.t(),
@@ -63,8 +64,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance do
         ) ::
           {:ok, PlayerState.t() | MobState.t()} | {:error, term()}
   def perform(caster, definition, level, status_id, status_params, opts) do
-    case GameMode.mode() do
-      :renewal ->
+    case {GameMode.mode(), caster} do
+      {:renewal, %MobState{}} ->
+        {:ok, caster}
+
+      {:renewal, _player} ->
+        :ok = Effect.show(caster, :self, level, definition)
+
         Snapshot.snapshot(
           caster,
           definition,
@@ -74,7 +80,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance do
           Keyword.take(opts, [:scope, :radius, :duration, :eligible?])
         )
 
-      :pre_renewal ->
+      {:pre_renewal, _caster} ->
         Field.start(caster, definition, level, status_id, status_params, opts)
     end
   end

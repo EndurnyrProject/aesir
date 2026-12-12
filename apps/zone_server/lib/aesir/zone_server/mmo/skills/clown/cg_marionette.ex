@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgMarionette do
     id: 396,
     no_target_self: true,
     name: :cg_marionette,
+    shows_own_effect: true,
     display_name: "Marionette Control",
     max_level: 1,
     target_type: :target_ally,
@@ -32,6 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgMarionette do
   alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skills.Clown.Formulas
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEntry
@@ -80,10 +82,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgMarionette do
           {:ok, PlayerState.t()}
           | {:failed, PlayerState.t(), atom(), :spare_items}
           | {:error, atom()}
-  def cast(%PlayerState{character_id: id} = caster, target, _level, _definition) do
+  def cast(%PlayerState{character_id: id} = caster, target, level, definition) do
     with {:ok, resolved} <- resolve_target(caster, target) do
       case cast_gate(caster, resolved) do
-        :ok -> resolve_link(caster, resolved, id)
+        :ok -> resolve_link(caster, resolved, id, {level, definition})
         {:error, reason} -> {:failed, caster, reason, :spare_items}
       end
     end
@@ -121,14 +123,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgMarionette do
       else: :ok
   end
 
-  defp resolve_link(caster, resolved, caster_id) do
+  defp resolve_link(caster, resolved, caster_id, {level, definition}) do
     {unit_type, unit_id} = target_ref(resolved)
     master = StatusStorage.get_status(:player, caster_id, :sc_marionette)
     puppet = StatusStorage.get_status(unit_type, unit_id, :sc_marionette2)
 
     cond do
       is_nil(master) and is_nil(puppet) ->
-        link(caster, resolved)
+        {:ok, caster} = link(caster, resolved)
+        :ok = Effect.show(caster, {:unit, {unit_type, unit_id}}, level, definition)
+        {:ok, caster}
 
       paired?(master, puppet, {:player, caster_id}, {unit_type, unit_id}) ->
         :ok =

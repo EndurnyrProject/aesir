@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtSandman do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 119,
     name: :ht_sandman,
+    shows_own_effect: true,
     no_reiteration: true,
     no_footset: true,
     unit_range: 1,

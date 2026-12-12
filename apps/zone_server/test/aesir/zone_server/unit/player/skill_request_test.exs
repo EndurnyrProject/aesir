@@ -25,6 +25,8 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequestTest do
   @teleport 26
   @ice_wall 87
   @first_aid 142
+  @remove_trap 124
+  @spring_trap 131
   @chain_combo 272
   @cast_cancel 275
   @autospell 279
@@ -48,6 +50,15 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequestTest do
     test "a ground, passive, forging or unknown skill is refused silently", %{state: state} do
       for skill_id <- [@thunderstorm, @sword_mastery, @iron, 9_999] do
         assert targeted(state, skill_id) == {:refuse, :silent}
+      end
+    end
+  end
+
+  describe "a Trap target type ground skill" do
+    test "is aimed at a unit or at a cell", %{state: state} do
+      for skill_id <- [@remove_trap, @spring_trap] do
+        assert {:use, %{target: 777}} = targeted(state, skill_id)
+        assert {:use, %{target: {55, 55}}} = ground(state, skill_id)
       end
     end
   end

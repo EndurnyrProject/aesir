@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtDetecting do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 130,
     name: :ht_detecting,
+    shows_own_effect: true,
     display_name: "Detecting",
     max_level: 4,
     target_type: :ground,

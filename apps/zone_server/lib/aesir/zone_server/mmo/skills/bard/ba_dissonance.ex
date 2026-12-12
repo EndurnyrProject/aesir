@@ -5,7 +5,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaDissonance do
   A no-damage cast in both modes: the cast itself never counts as a damaging
   skill (no Mystical Amplification use, no when-hit procs on the targets).
 
-  Renewal: a magic skill. A player's cast immediately splashes neutral magic
+  Renewal: a magic skill. A player's cast shows its effect on the performer,
+  then immediately splashes neutral magic
   damage within 4 cells, with a 1 s cast plus 0.3 s fixed, a 0.3 s delay, a 5 s
   cooldown and 35 to 47 SP. A monster's cast does nothing.
 
@@ -18,6 +19,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaDissonance do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 317,
     name: :ba_dissonance,
+    shows_own_effect: true,
+    effect_source: [renewal: :caster, pre_renewal: :none],
     hit: :multi_hit,
     cast_cancel: [renewal: false, pre_renewal: true],
     display_name: "Dissonance",
@@ -44,6 +47,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaDissonance do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Performance
   alias Aesir.ZoneServer.Mmo.Skill.Performance.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot
@@ -79,6 +83,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaDissonance do
   end
 
   defp cast_self(%{x: x, y: y} = caster, level, definition) do
+    :ok = Effect.show(caster, :self, level, definition)
+
     opts = [
       skill_id: definition.id,
       skill_level: level,

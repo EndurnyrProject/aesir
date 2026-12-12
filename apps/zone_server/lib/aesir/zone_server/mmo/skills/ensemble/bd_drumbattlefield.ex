@@ -12,6 +12,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdDrumbattlefield do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 309,
     name: :bd_drumbattlefield,
+    shows_own_effect: true,
+    effect_source: [renewal: :caster, pre_renewal: :none],
     cast_cancel: [renewal: false, pre_renewal: true],
     display_name: "Drum of the Battlefield",
     max_level: 5,

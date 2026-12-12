@@ -31,10 +31,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.FormulasTest do
   end
 
   test "Tarot success includes the eight-percent-per-level boundary" do
-    assert Formulas.tarot_success?(5, fn 100 -> 40 end)
-    refute Formulas.tarot_success?(5, fn 100 -> 41 end)
-    assert Formulas.tarot_success?(1, fn 100 -> 8 end)
-    refute Formulas.tarot_success?(1, fn 100 -> 9 end)
+    assert Formulas.tarot_success?(5, fn 100 -> 41 end)
+    refute Formulas.tarot_success?(5, fn 100 -> 42 end)
+    assert Formulas.tarot_success?(1, fn 100 -> 9 end)
+    refute Formulas.tarot_success?(1, fn 100 -> 10 end)
   end
 
   test "a performance box must be wall-free on a known map" do

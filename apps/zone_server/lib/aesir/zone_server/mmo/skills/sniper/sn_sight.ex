@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnSight do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 380,
     name: :sn_sight,
+    shows_own_effect: true,
     status: :sc_truesight,
     display_name: "True Sight",
     max_level: 10,
@@ -17,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnSight do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -26,12 +28,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnSight do
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
   def cast(%PlayerState{character_id: id} = caster, :self, level, definition) do
-    StatusInterpreter.apply_status(:player, id, :sc_truesight,
-      val1: level,
-      caster_id: id,
-      duration: Definition.table_at_level(definition.duration, level)
-    )
+    result =
+      StatusInterpreter.apply_status(:player, id, :sc_truesight,
+        val1: level,
+        caster_id: id,
+        duration: Definition.table_at_level(definition.duration, level)
+      )
 
+    :ok = Effect.show(caster, :self, level, definition, result)
     {:ok, caster}
   end
 end

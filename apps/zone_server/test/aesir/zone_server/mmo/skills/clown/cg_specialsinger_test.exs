@@ -12,7 +12,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgSpecialsingerTest do
   setup :setup_ets_tables
 
   test "fatigue allows its cure, which removes the skill lock" do
-    caster = PlayerStateFixture.build(%{character_id: 17, stats: %{combat_stats: %CombatStats{}}})
+    caster =
+      PlayerStateFixture.build(%{
+        character_id: 17,
+        map_name: "prontera",
+        x: 100,
+        y: 100,
+        stats: %{combat_stats: %CombatStats{}}
+      })
+
     :ok = UnitRegistry.register_player(caster, self())
     :ok = StatusStorage.apply_status(:player, 17, :sc_ensemblefatigue)
     assert Interpreter.can_use_skill?(:player, 17, 5068)
@@ -23,7 +31,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgSpecialsingerTest do
   end
 
   test "casting without fatigue succeeds unchanged" do
-    caster = PlayerStateFixture.build(%{character_id: 17, stats: %{combat_stats: %CombatStats{}}})
+    caster =
+      PlayerStateFixture.build(%{
+        character_id: 17,
+        map_name: "prontera",
+        x: 100,
+        y: 100,
+        stats: %{combat_stats: %CombatStats{}}
+      })
+
     :ok = UnitRegistry.register_player(caster, self())
     assert {:ok, ^caster} = CgSpecialsinger.cast(caster, :self, 1, CgSpecialsinger.definition())
   end

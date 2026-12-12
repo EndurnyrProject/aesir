@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtFlasher do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 120,
     name: :ht_flasher,
+    shows_own_effect: true,
     no_reiteration: true,
     no_footset: true,
     unit_range: 1,

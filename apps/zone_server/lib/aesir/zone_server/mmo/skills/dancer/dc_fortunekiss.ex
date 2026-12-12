@@ -16,6 +16,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcFortunekiss do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 329,
     name: :dc_fortunekiss,
+    shows_own_effect: true,
+    effect_source: [renewal: :caster, pre_renewal: :none],
     cast_cancel: [renewal: false, pre_renewal: true],
     display_name: "Lady Luck",
     max_level: 10,

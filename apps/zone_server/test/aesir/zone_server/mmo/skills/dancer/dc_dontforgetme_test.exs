@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcDontforgetmeTest do
   alias Aesir.ZoneServer.Mmo.Skill.Performance
   alias Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot
   alias Aesir.ZoneServer.Mmo.Skills.Dancer.DcDontforgetme
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.PlayerProgression
@@ -15,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcDontforgetmeTest do
 
   setup do
     Catalog.reload()
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
     :ok
   end
 

@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtPhantasmic do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 1009,
     name: :ht_phantasmic,
+    shows_own_effect: true,
     display_name: "Phantasmic Arrow",
     max_level: 1,
     target_type: :target_enemy,

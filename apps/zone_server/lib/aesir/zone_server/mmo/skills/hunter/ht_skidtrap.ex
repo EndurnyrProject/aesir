@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtSkidtrap do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 115,
     name: :ht_skidtrap,
+    shows_own_effect: true,
     no_reiteration: true,
     no_footset: true,
     unit_range: 1,

@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Ensemble.Perform do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Ensemble.Partner
   alias Aesir.ZoneServer.Mmo.Skill.Performance.Field
   alias Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot
@@ -119,6 +120,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Ensemble.Perform do
   defp field_options(313), do: [reach: :party, upkeep: 3]
 
   defp renewal(caster, definition, level, status_id, params_fun, opts) do
+    :ok = Effect.show(caster, :self, level, definition)
     partner_id = caster.ensemble_partner
 
     if online?(partner_id) do

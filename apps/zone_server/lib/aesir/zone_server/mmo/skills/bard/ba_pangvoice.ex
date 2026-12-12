@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaPangvoice do
     quest_owner_job: :bard,
     id: 1010,
     name: :ba_pangvoice,
+    shows_own_effect: true,
     display_name: "Pang Voice",
     max_level: 1,
     duration2: [renewal: [10_000], pre_renewal: [0]],
@@ -29,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaPangvoice do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -60,7 +62,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaPangvoice do
   end
 
   @impl Active
-  def cast(caster, {:unit, target_id}, _level, _definition) do
+  def cast(caster, {:unit, target_id}, level, definition) do
     with {:ok, _pid, _target, target_type} <- TargetResolver.resolve(target_id) do
       {caster_id, source_type} = caster_ref(caster)
 
@@ -73,6 +75,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaPangvoice do
         )
       end)
 
+      :ok = Effect.show(caster, {:unit, target_id}, level, definition)
       {:ok, caster}
     end
   end

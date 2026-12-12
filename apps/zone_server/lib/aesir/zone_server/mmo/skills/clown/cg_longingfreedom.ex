@@ -11,6 +11,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgLongingfreedom do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 487,
     name: :cg_longingfreedom,
+    shows_own_effect: true,
+    effect_source: [renewal: :none, pre_renewal: :caster],
     display_name: "Longing for Freedom",
     max_level: 5,
     target_type: :self,
@@ -22,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgLongingfreedom do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -37,16 +40,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgLongingfreedom do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:skipped, PlayerState.t(), atom()}
-  def cast(%PlayerState{character_id: id} = caster, :self, level, _definition) do
+  def cast(%PlayerState{character_id: id} = caster, :self, level, definition) do
     case longing_condition(id) do
       :ok ->
-        StatusInterpreter.apply_status(:player, id, :sc_longing,
-          caster_id: id,
-          val1: level,
-          duration: 180_000,
-          owner_refresh: :defer
-        )
+        result =
+          StatusInterpreter.apply_status(:player, id, :sc_longing,
+            caster_id: id,
+            val1: level,
+            duration: 180_000,
+            owner_refresh: :defer
+          )
 
+        :ok = Effect.show(caster, :self, level, definition, result)
         {:ok, caster}
 
       {:error, reason} ->

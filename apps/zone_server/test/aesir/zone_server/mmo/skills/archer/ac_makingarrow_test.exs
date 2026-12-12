@@ -96,7 +96,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcMakingarrowTest do
 
   describe "cast/4" do
     test "stages the crafting dialog on pending_interaction" do
-      caster = %PlayerState{character_id: 9001}
+      caster = %PlayerState{character_id: 9001, map_name: "prontera", x: 100, y: 100}
       {:ok, definition} = Catalog.by_name(:ac_makingarrow)
 
       assert {:ok, %PlayerState{pending_interaction: AcMakingarrow}} =

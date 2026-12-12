@@ -13,6 +13,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgMoonlit do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 395,
     name: :cg_moonlit,
+    shows_own_effect: true,
+    effect_source: :none,
     hit: :normal,
     display_name: "Moonlit Water Mill",
     max_level: 5,

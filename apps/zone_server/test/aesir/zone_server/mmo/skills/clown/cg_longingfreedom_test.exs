@@ -11,7 +11,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgLongingfreedomTest do
   setup :setup_ets_tables
 
   setup do
-    caster = PlayerStateFixture.build(%{character_id: 17, stats: %{combat_stats: %CombatStats{}}})
+    caster =
+      PlayerStateFixture.build(%{
+        character_id: 17,
+        map_name: "prontera",
+        x: 100,
+        y: 100,
+        stats: %{combat_stats: %CombatStats{}}
+      })
+
     :ok = UnitRegistry.register_player(caster, self())
     %{caster: caster}
   end
