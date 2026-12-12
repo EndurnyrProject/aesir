@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.RecallActivesTest do
   alias Aesir.ZoneServer.Guild.State, as: GuildState
   alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
   alias Aesir.ZoneServer.Mmo.Skills.Guild.GdEmergencycall
   alias Aesir.ZoneServer.Mmo.Skills.Guild.GdItememergencycall
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
@@ -99,7 +100,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.RecallActivesTest do
     stub_guild(%{@master_id => 0, 6 => 10, 2 => 1, 3 => 3, 4 => 4, 5 => 5})
     capture_warps()
 
-    assert {:ok, _} = GdEmergencycall.cast(master, :self, 1, nil)
+    assert {:ok, _} = GdEmergencycall.cast(master, :self, 1, GdEmergencycall.definition())
 
     # Slot 1 is ring {1, 0}, slot 5 is ring {1, -1}, slot 10 wraps to ring {1, 0}.
     assert warps() == [{11, 10}, {11, 9}, {11, 10}]
@@ -123,7 +124,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.RecallActivesTest do
       _map -> false
     end)
 
-    assert {:ok, _} = GdEmergencycall.cast(master, :self, 1, nil)
+    assert {:ok, _} = GdEmergencycall.cast(master, :self, 1, GdEmergencycall.definition())
 
     assert warps() == [{11, 10}]
   end
@@ -134,7 +135,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.RecallActivesTest do
     stub_guild(%{@master_id => 0, 2 => 1})
     capture_warps(false)
 
-    assert {:ok, _} = GdEmergencycall.cast(master, :self, 1, nil)
+    assert {:ok, _} = GdEmergencycall.cast(master, :self, 1, GdEmergencycall.definition())
 
     assert warps() == [{10, 10}]
   end
@@ -146,9 +147,25 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.RecallActivesTest do
     stub_guild(Map.new(1..12, &{&1, &1 - 1}))
     capture_warps()
 
-    assert {:ok, _} = GdItememergencycall.cast(master, :self, 1, nil)
+    assert {:ok, _} = GdItememergencycall.cast(master, :self, 1, GdItememergencycall.definition())
 
     assert length(warps()) == 7
+  end
+
+  test "a member whose job may not enter the caster's map stays and uses none of the calls" do
+    master = register_player(@master_id, {10, 10})
+    Enum.each(2..9, &register_player(&1, {40, 40}))
+    stub_guild(Map.new(1..9, &{&1, &1 - 1}))
+    capture_warps()
+
+    stub(PortalAccess, :allowed?, fn
+      %PlayerState{character_id: 2}, "prontera" -> false
+      %PlayerState{}, "prontera" -> true
+    end)
+
+    assert {:ok, _} = GdItememergencycall.cast(master, :self, 1, GdItememergencycall.definition())
+
+    assert warps() == [{10, 11}, {10, 9}, {9, 11}, {11, 9}, {9, 9}, {11, 11}, {10, 10}]
   end
 
   test "a non-master or guildless caster is dropped silently at cast begin" do

@@ -1,0 +1,8 @@
+# Guild skills: the caster shows the skill once; Restore's guildmates show Heal's number instead (written from each skill's reference file).
+# id	name	renewal source	renewal level	pre-renewal source	pre-renewal level
+10010	gd_battleorder	caster	level	caster	level
+10011	gd_regeneration	caster	level	caster	level
+10012	gd_restore	caster	level	caster	level
+10013	gd_emergencycall	caster	level	caster	level
+10015	gd_itememergencycall	caster	level	caster	level
+10019	gd_emergency_move	caster	level	caster	level

@@ -7,9 +7,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.Recall do
   cast silently when the caster is not his guild's master. The effect needs
   only the caster's guild.
 
-  `summon_members/2` walks the guild's member list in slot order and warps each
+  `summon_members/4` shows the skill once on a caster whose guild exists, then
+  walks the guild's member list in slot order and warps each
   online, living member other than the caster whose map allows warping out
-  (no `nowarp`, or GvG ground) next to the caster, until `max_calls` members
+  (no `nowarp`, or GvG ground) and whose job may enter the caster's map next to
+  the caster, until `max_calls` members
   were warped. A member's destination is the ring cell of its slot (slot
   modulo 9, so skipped and empty slots still advance the ring), or the
   caster's own cell when that ring cell is not walkable. Every warp is an async
@@ -21,6 +23,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.Recall do
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
+  alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
   alias Aesir.ZoneServer.Mmo.Skills.Guild.GuildCooldown
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -45,20 +49,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.Recall do
   end
 
   @doc """
-  Warps up to `max_calls` online guild members (`:all` = no cap) next to the
-  caster. Does nothing for a caster without a guild.
+  Shows the skill on the caster, then warps up to `max_calls` online guild
+  members (`:all` = no cap) next to it. Does nothing, effect included, for a
+  caster whose guild does not exist.
   """
-  @spec summon_members(PlayerState.t(), pos_integer() | :all) :: :ok
-  def summon_members(%PlayerState{} = caster, max_calls) do
-    with {:ok, guild} <- fetch_guild(caster),
-         {:ok, {x, y, map_name}} <-
-           SpatialIndex.get_unit_position(:player, caster.character_id) do
+  @spec summon_members(PlayerState.t(), pos_integer(), Definition.t(), pos_integer() | :all) ::
+          :ok
+  def summon_members(%PlayerState{} = caster, level, definition, max_calls) do
+    with {:ok, guild} <- fetch_guild(caster) do
+      Effect.show(caster, :self, level, definition)
+      summon_guild(guild, caster, max_calls)
+    end
+
+    :ok
+  end
+
+  defp summon_guild(guild, caster, max_calls) do
+    with {:ok, {x, y, map_name}} <- SpatialIndex.get_unit_position(:player, caster.character_id) do
       guild
       |> GuildState.members_by_slot()
       |> Enum.reduce_while(0, &summon_next(&1, &2, caster, max_calls, {map_name, x, y}))
     end
-
-    :ok
   end
 
   defp summon_next(member, called, caster, max_calls, {map_name, x, y}) do
@@ -100,7 +111,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.Recall do
   defp summon(_caster, %{char_id: char_id, slot: slot}, map_name, x, y) do
     case UnitRegistry.get_unit(:player, char_id) do
       {:ok, {_module, %PlayerState{} = member, pid}} ->
-        if summonable?(member) do
+        if summonable?(member, map_name) do
           {dx, dy} = ring_cell(map_name, x, y, slot)
           PlayerSession.warp(pid, map_name, x + dx, y + dy)
           true
@@ -113,12 +124,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.Recall do
     end
   end
 
-  defp summonable?(%PlayerState{action_state: :dead}), do: false
+  defp summonable?(%PlayerState{action_state: :dead}, _destination), do: false
 
   # A member may be called out of a map that forbids warping only when it is
   # GvG ground, War of Emperium TE included.
-  defp summonable?(%PlayerState{map_name: map_name}),
-    do: not MapFlags.get(map_name, :nowarp) or MapFlags.gvg2?(map_name)
+  defp summonable?(%PlayerState{map_name: map_name} = member, destination),
+    do:
+      (not MapFlags.get(map_name, :nowarp) or MapFlags.gvg2?(map_name)) and
+        PortalAccess.allowed?(member, destination)
 
   defp ring_cell(map_name, x, y, slot) do
     {dx, dy} = Enum.at(@ring, rem(slot, length(@ring)))

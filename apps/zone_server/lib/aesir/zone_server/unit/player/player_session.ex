@@ -245,6 +245,14 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @doc """
+  Restores a percentage of this player's max HP and SP (fire-and-forget) and
+  shows Heal's number from `source_id` with the amount regained.
+  """
+  @spec percent_restore(pid(), pos_integer(), pos_integer(), non_neg_integer()) :: :ok
+  def percent_restore(pid, hp_rate, sp_rate, source_id),
+    do: GenServer.cast(pid, {:unit, {:percent_restore, hp_rate, sp_rate, source_id}})
+
+  @doc """
   Cancels the player's in-flight cast, if any. Fire-and-forget, so two players
   interrupting each other can never deadlock; a player with no cast is unchanged.
   """
@@ -1751,6 +1759,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @impl true
   def handle_cast({:unit, {:restore_sp, amount}}, state) do
     HealthHandler.restore_sp(amount, state)
+  end
+
+  @impl true
+  def handle_cast({:unit, {:percent_restore, hp_rate, sp_rate, source_id}}, state) do
+    HealthHandler.percent_restore(hp_rate, sp_rate, source_id, state)
   end
 
   @impl true

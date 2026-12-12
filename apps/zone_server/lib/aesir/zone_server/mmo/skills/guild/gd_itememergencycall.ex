@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdItememergencycall do
     hit: :normal,
     display_name: "Item Emergency Call",
     max_level: 3,
+    shows_own_effect: true,
     duration2: [renewal: [], pre_renewal: List.duplicate(300_000, 3)],
     target_type: :self,
     fixed_cast_time: [renewal: List.duplicate(5_000, 3), pre_renewal: []],
@@ -36,8 +37,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdItememergencycall do
     do: Recall.rearm_cooldowns(caster, level, definition, now)
 
   @impl Active
-  def cast(caster, :self, level, _definition) do
-    Recall.summon_members(caster, max_calls(level))
+  def cast(caster, :self, level, definition) do
+    Recall.summon_members(caster, level, definition, max_calls(level))
     {:ok, caster}
   end
 

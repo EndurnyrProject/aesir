@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
   alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
   alias Aesir.ZoneServer.Mmo.Leveling
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skills.Rogue.PlagiarismCopyable
@@ -79,6 +80,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   @plagiarism_skill_id 225
   @mapid_second_mask 0xFFF
   @new_insurance_id 6413
+  @heal_skill_id 28
 
   @doc """
   Computes the HP after taking `damage`, clamped at 0.
@@ -800,6 +802,40 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     max_sp = state.game_state.stats.derived_stats.max_sp
     {:noreply, put_sp(state, min(current_sp(state) + amount, max_sp))}
   end
+
+  @doc """
+  Restores `hp_rate` percent of max HP and `sp_rate` percent of max SP in one
+  commit, then shows Heal's number around the player from `source_id`: the HP
+  and SP actually regained, so a player already full shows 0.
+
+  Frenzy stops the HP part only; No Recovery stops neither. A player who is
+  dead or at zero HP gets nothing and shows no effect.
+  """
+  @spec percent_restore(pos_integer(), pos_integer(), non_neg_integer(), SessionState.t()) ::
+          {:noreply, SessionState.t()}
+  def percent_restore(hp_rate, sp_rate, source_id, state) do
+    if PlayerState.living?(state.game_state),
+      do: restore_percent(hp_rate, sp_rate, source_id, state),
+      else: {:noreply, state}
+  end
+
+  defp restore_percent(hp_rate, sp_rate, source_id, state) do
+    %{character_id: char_id, stats: %{current_state: current, derived_stats: derived}} =
+      state.game_state
+
+    hp =
+      if DamageApplication.heal_refused?(:player, char_id),
+        do: 0,
+        else: regained(derived.max_hp, current.hp, hp_rate)
+
+    sp = regained(derived.max_sp, current.sp, sp_rate)
+    {:noreply, state} = apply_script_vitals({:heal, hp, sp}, state)
+    Effect.show_as(source_id, {:player, char_id}, @heal_skill_id, hp + sp)
+    {:noreply, state}
+  end
+
+  defp regained(max, current, rate),
+    do: min(ScriptVitals.percent_of(max, rate), max(max - current, 0))
 
   @doc """
   Restores HP to the player, clamped at `max_hp`, as a raw forced heal.

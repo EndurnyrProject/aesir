@@ -7,7 +7,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.AreaActivesTest do
   alias Aesir.Commons.Models.Character
   alias Aesir.ZoneServer.Guild.Manager, as: GuildManager
   alias Aesir.ZoneServer.Map.MapFlags
-  alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Guild.GdBattleorder
   alias Aesir.ZoneServer.Mmo.Skills.Guild.GdRestore
@@ -175,27 +174,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.AreaActivesTest do
 
       test_pid = self()
 
-      stub(Combat, :apply_heal, fn :player, char_id, amount, @master_id ->
-        send(test_pid, {:healed, char_id, amount})
-        :ok
-      end)
-
-      stub(PlayerSession, :restore_sp, fn _pid, amount ->
-        send(test_pid, {:sp, amount})
+      stub(PlayerSession, :percent_restore, fn _pid, hp_rate, sp_rate, @master_id ->
+        send(test_pid, {:restore, hp_rate, sp_rate})
         :ok
       end)
 
       {:ok, definition} = Catalog.by_id(10_012)
       assert {:ok, _caster} = GdRestore.cast(master, :self, 1, definition)
 
-      max_hp = master.stats.derived_stats.max_hp
-      max_sp = master.stats.derived_stats.max_sp
-
-      assert_received {:healed, @master_id, amount_master}
-      assert amount_master == div(max_hp * 90, 100)
-      assert_received {:healed, @member_id, _amount_member}
-      assert_received {:sp, sp_amount}
-      assert sp_amount == div(max_sp * 90, 100)
+      assert_received {:restore, 90, 90}
+      assert_received {:restore, 90, 90}
+      refute_received {:restore, _hp_rate, _sp_rate}
     end
   end
 

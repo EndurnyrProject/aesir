@@ -10,13 +10,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GuildArea do
   The effect needs only the caster's guild: `guildmates_in_range/2` resolves
   the same-guild players (caster included) in the square around the caster's
   current cell. `rearm_cooldowns/4` arms the cooldowns the effect sets.
+  `show_effect/3` shows the skill once on a caster in a guild, before any
+  guildmate is reached; the buffs show nothing per guildmate, and Restore shows
+  Heal's number from each guildmate's own session (`percent_restore/4`).
   """
 
   alias Aesir.ZoneServer.Guild.Manager, as: GuildManager
   alias Aesir.ZoneServer.Map.MapFlags
-  alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skills.Guild.GuildCooldown
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.Invincibility
@@ -50,14 +53,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GuildArea do
   Char ids of same-guild players (caster included) within `radius` cells of
   the caster's live position, counted as a square, leaving out invincible
   players and players the caster's account group bans it from acting on (a
-  `:pvp` ban leaves out everyone, the caster too). Empty for a guildless caster.
+  `:pvp` ban leaves out everyone, the caster too). On PvP ground that disables
+  guilds, and across battleground teams, guildmates other than the caster are
+  left out too. Empty for a guildless caster.
   """
   @spec guildmates_in_range(PlayerState.t(), pos_integer()) :: [non_neg_integer()]
   def guildmates_in_range(%PlayerState{guild_id: guild_id}, _radius)
       when guild_id in [nil, 0],
       do: []
 
-  def guildmates_in_range(%PlayerState{character_id: char_id, guild_id: guild_id}, radius) do
+  def guildmates_in_range(%PlayerState{character_id: char_id} = caster, radius) do
     case SpatialIndex.get_unit_position(:player, char_id) do
       {:ok, {x, y, map_name}} ->
         :player
@@ -68,7 +73,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GuildArea do
           x + radius,
           y + radius
         )
-        |> Enum.filter(&guildmate?(&1, char_id, guild_id))
+        |> Enum.filter(&guildmate?(&1, caster))
 
       _missing ->
         []
@@ -89,6 +94,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GuildArea do
     do: GuildCooldown.rearm(caster, definition, level, now)
 
   @doc """
+  Shows the skill's own effect on a caster in a guild; a guildless caster
+  shows nothing.
+  """
+  @spec show_effect(PlayerState.t(), pos_integer(), Definition.t()) :: :ok
+  def show_effect(%PlayerState{guild_id: guild_id}, _level, _definition)
+      when guild_id in [nil, 0],
+      do: :ok
+
+  def show_effect(caster, level, definition), do: Effect.show(caster, :self, level, definition)
+
+  @doc """
   Applies a timed status to every guildmate in range of the caster.
 
   Targets other than the caster get `owner_refresh: :notify` since the apply
@@ -105,31 +121,45 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GuildArea do
   end
 
   @doc """
-  Restores a percentage of a player's max HP and SP (async, via that player's
-  own session).
+  Asks a player's own session to restore a percentage of its max HP and SP and
+  show Heal's number with what it regained (async); a player no longer online
+  gets nothing.
   """
   @spec percent_restore(non_neg_integer(), pos_integer(), pos_integer(), non_neg_integer()) ::
           :ok
-  def percent_restore(char_id, hp_percent, sp_percent, source_id) do
+  def percent_restore(char_id, hp_rate, sp_rate, source_id) do
     case UnitRegistry.get_unit(:player, char_id) do
-      {:ok, {_module, %PlayerState{stats: %{derived_stats: derived}}, pid}} ->
-        Combat.apply_heal(:player, char_id, div(derived.max_hp * hp_percent, 100), source_id)
-        PlayerSession.restore_sp(pid, div(derived.max_sp * sp_percent, 100))
+      {:ok, {_module, %PlayerState{}, pid}} ->
+        PlayerSession.percent_restore(pid, hp_rate, sp_rate, source_id)
 
       _other ->
         :ok
     end
   end
 
-  defp guildmate?(char_id, caster_id, guild_id) do
-    same_guild?(char_id, guild_id) and not Invincibility.active?({:player, char_id}) and
+  defp guildmate?(char_id, %PlayerState{character_id: caster_id} = caster) do
+    guild_related?(char_id, caster) and not Invincibility.active?({:player, char_id}) and
       not CombatPermissions.blocked?({:player, caster_id}, {:player, char_id})
   end
 
-  defp same_guild?(char_id, guild_id) do
+  defp guild_related?(char_id, %PlayerState{guild_id: guild_id} = caster) do
     case UnitRegistry.get_unit(:player, char_id) do
-      {:ok, {_module, %PlayerState{guild_id: ^guild_id}, _pid}} -> true
-      _other -> false
+      {:ok, {_module, %PlayerState{guild_id: ^guild_id} = target, _pid}} ->
+        related?(caster, target)
+
+      _other ->
+        false
     end
   end
+
+  defp related?(%PlayerState{character_id: id}, %PlayerState{character_id: id}), do: true
+
+  defp related?(caster, %PlayerState{map_name: map_name} = target) do
+    not guild_disabled?(map_name) and
+      (not MapFlags.get(map_name, :battleground) or
+         caster.battleground_team_id == target.battleground_team_id)
+  end
+
+  defp guild_disabled?(map_name),
+    do: MapFlags.get(map_name, :pvp) and MapFlags.get(map_name, :pvp_noguild)
 end

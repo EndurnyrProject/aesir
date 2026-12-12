@@ -12,7 +12,9 @@ defmodule Aesir.ZoneServer.Mmo.Woe.GuildGroundRulesTest do
   alias Aesir.ZoneServer.Mmo.Skill.Caster.Player, as: PlayerCaster
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Guild.GdBattleorder
+  alias Aesir.ZoneServer.Mmo.Skills.Guild.GdEmergencycall
   alias Aesir.ZoneServer.Mmo.Skills.Guild.GdEmergencyMove
+  alias Aesir.ZoneServer.Mmo.Skills.Guild.GdItememergencycall
   alias Aesir.ZoneServer.Mmo.Skills.Guild.GdRegeneration
   alias Aesir.ZoneServer.Mmo.Skills.Guild.GdRestore
   alias Aesir.ZoneServer.Mmo.Skills.Guild.GuildArea
@@ -64,7 +66,9 @@ defmodule Aesir.ZoneServer.Mmo.Woe.GuildGroundRulesTest do
       character_id: @master_id,
       account_id: 1,
       guild_id: @guild_id,
-      map_name: map_name
+      map_name: map_name,
+      x: 10,
+      y: 10
     }
   end
 
@@ -151,7 +155,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.GuildGroundRulesTest do
       :ok
     end)
 
-    assert :ok = Recall.summon_members(caster("ordinary"), :all)
+    assert :ok = Recall.summon_members(caster("ordinary"), 1, GdEmergencycall.definition(), :all)
     assert_received {:warped, "ordinary"}
   end
 
@@ -191,7 +195,9 @@ defmodule Aesir.ZoneServer.Mmo.Woe.GuildGroundRulesTest do
     end)
 
     assert later_eligible_id in expected_ids
-    assert :ok = Recall.summon_members(caster("destination"), 7)
+
+    assert :ok =
+             Recall.summon_members(caster("destination"), 1, GdItememergencycall.definition(), 7)
 
     for id <- expected_ids, do: assert_receive({:warped, ^id, "destination"})
     refute_receive {:warped, ^blocked_id, _map}
@@ -213,7 +219,9 @@ defmodule Aesir.ZoneServer.Mmo.Woe.GuildGroundRulesTest do
       :ok
     end)
 
-    assert :ok = Recall.summon_members(caster("destination"), :all)
+    assert :ok =
+             Recall.summon_members(caster("destination"), 1, GdEmergencycall.definition(), :all)
+
     assert_received {:warped, "destination"}
   end
 end

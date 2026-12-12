@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdBattleorder do
     hit: :normal,
     display_name: "Battle Orders",
     max_level: 1,
+    shows_own_effect: true,
     duration2: [renewal: [0], pre_renewal: [300_000]],
     ignore_dex: true,
     ignore_status_cast: true,
@@ -37,7 +38,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdBattleorder do
     do: GuildArea.rearm_cooldowns(caster, level, definition, now)
 
   @impl Active
-  def cast(caster, :self, _level, definition) do
+  def cast(caster, :self, level, definition) do
+    GuildArea.show_effect(caster, level, definition)
+
     GuildArea.buff_guildmates(caster, definition.splash_radius, :sc_battleorder,
       val1: 1,
       duration: 180_000
