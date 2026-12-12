@@ -73,7 +73,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsHiltbindingTest do
           {BsAdrenaline, :sc_adrenaline, 33_000, 2},
           {BsAdrenaline2, :sc_adrenaline2, 165_000, 2},
           {BsWeaponperfect, :sc_weaponperfection, 11_000, 2},
-          {BsOverthrust, :sc_overthrust, 22_000, 3}
+          {BsOverthrust, :sc_overthrust, 22_000, 2}
         ] do
       assert {:ok, ^caster} = module.cast(caster, :self, 1, module.definition())
 

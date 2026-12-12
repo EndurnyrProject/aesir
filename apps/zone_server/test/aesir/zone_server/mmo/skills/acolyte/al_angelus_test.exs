@@ -25,7 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlAngelusTest do
 
   test "cast/4 applies SC_ANGELUS to the caster at level 1" do
     {:ok, definition} = Catalog.by_id(33)
-    caster = %{character_id: 500}
+    caster = caster_state(500, party_id: 0)
 
     expect(StatusInterpreter, :apply_status, fn :player, 500, :sc_angelus, params ->
       assert params[:val1] == 1
@@ -40,7 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlAngelusTest do
 
   test "cast/4 applies SC_ANGELUS to the caster at level 10" do
     {:ok, definition} = Catalog.by_id(33)
-    caster = %{character_id: 500}
+    caster = caster_state(500, party_id: 0)
 
     expect(StatusInterpreter, :apply_status, fn :player, 500, :sc_angelus, params ->
       assert params[:val1] == 10
@@ -55,7 +55,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlAngelusTest do
 
   test "cast/4 keeps the cast when the caster cannot receive the status" do
     {:ok, definition} = Catalog.by_id(33)
-    caster = %{character_id: 500}
+    caster = caster_state(500, party_id: 0)
 
     expect(StatusInterpreter, :apply_status, fn :player, 500, :sc_angelus, _params ->
       {:error, :prevented}
@@ -110,7 +110,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlAngelusTest do
   test "cast/4 splashes SC_ANGELUS to an online same-map party member within range" do
     {:ok, definition} = Catalog.by_id(33)
     caster = caster_state(1, party_id: 10, map: "prontera", x: 150, y: 150)
-    register_member(2, map: "prontera", x: 160, y: 150)
+    register_member(2, party_id: 10, map: "prontera", x: 160, y: 150)
 
     party_state = %PartyState{
       party_id: 10,
@@ -142,7 +142,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlAngelusTest do
   test "cast/4 does not splash a party member outside splash_radius" do
     {:ok, definition} = Catalog.by_id(33)
     caster = caster_state(1, party_id: 10, map: "prontera", x: 150, y: 150)
-    register_member(2, map: "prontera", x: 200, y: 150)
+    register_member(2, party_id: 10, map: "prontera", x: 200, y: 150)
 
     party_state = %PartyState{
       party_id: 10,
@@ -165,7 +165,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlAngelusTest do
   test "cast/4 does not splash a party member on a different map" do
     {:ok, definition} = Catalog.by_id(33)
     caster = caster_state(1, party_id: 10, map: "prontera", x: 150, y: 150)
-    register_member(2, map: "geffen", x: 150, y: 150)
+    register_member(2, party_id: 10, map: "geffen", x: 150, y: 150)
 
     party_state = %PartyState{
       party_id: 10,
@@ -188,7 +188,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlAngelusTest do
   test "cast/4 does not splash a dead party member" do
     {:ok, definition} = Catalog.by_id(33)
     caster = caster_state(1, party_id: 10, map: "prontera", x: 150, y: 150)
-    register_member(2, map: "prontera", x: 155, y: 150, dead: true)
+    register_member(2, party_id: 10, map: "prontera", x: 155, y: 150, dead: true)
 
     party_state = %PartyState{
       party_id: 10,
@@ -214,7 +214,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlAngelusTest do
 
     dead_member =
       2
-      |> caster_state(map: "prontera", x: 155, y: 150)
+      |> caster_state(party_id: 10, map: "prontera", x: 155, y: 150)
       |> Map.put(:action_state, :dead)
 
     UnitRegistry.register_unit(:player, 2, PlayerState, dead_member, self())

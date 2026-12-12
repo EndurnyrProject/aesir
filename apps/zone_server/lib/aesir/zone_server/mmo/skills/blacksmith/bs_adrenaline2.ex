@@ -20,6 +20,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsAdrenaline2 do
     max_level: 1,
     target_type: :self,
     damage_type: :no_damage,
+    shows_own_effect: true,
+    effect_source: :target,
     splash_radius: 14,
     sp_cost: [64],
     duration: [150_000],
@@ -33,7 +35,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsAdrenaline2 do
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.PartyBuff
   alias Aesir.ZoneServer.Unit.Player.PlayerState
-  alias Aesir.ZoneServer.Unit.Player.Stats
 
   @behaviour Active
 
@@ -58,18 +59,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsAdrenaline2 do
     ]
 
     with :ok <-
-           PartyBuff.apply(caster, :sc_adrenaline2, params, definition.splash_radius, fn member ->
-             eligible_weapon?(member, definition.require_weapon)
+           PartyBuff.apply(caster, definition, level, params, fn member ->
+             PartyBuff.wields_any?(member, definition.require_weapon)
            end) do
       {:ok, caster}
     end
   end
-
-  defp eligible_weapon?(%PlayerState{stats: %{equipment: equipment}}, accepted_weapons) do
-    Stats.weapon_type(equipment) in accepted_weapons
-  end
-
-  defp eligible_weapon?(_player, _accepted_weapons), do: false
 
   defp empowerment_prerequisite(_caster), do: {:error, :missing_adrenaline_empowerment}
 end

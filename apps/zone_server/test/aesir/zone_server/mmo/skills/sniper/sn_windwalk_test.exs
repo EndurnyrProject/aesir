@@ -10,7 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnWindwalkTest do
   setup :set_mimic_from_context
 
   test "buffs caster and nearby members, ignoring individual member failures" do
-    caster = %PlayerState{character_id: 1, party_id: 10}
+    caster = %PlayerState{character_id: 1, party_id: 10, map_name: "prontera", x: 100, y: 100}
     definition = SnWindwalk.definition()
     stub(PartySplash, :nearby_member_ids, fn ^caster, 14 -> [2, 3] end)
 
@@ -28,7 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnWindwalkTest do
   end
 
   test "a refused caster application does not abort the party splash" do
-    caster = %PlayerState{character_id: 1, party_id: 10}
+    caster = %PlayerState{character_id: 1, party_id: 10, map_name: "prontera", x: 100, y: 100}
 
     expect(StatusInterpreter, :apply_status, fn :player, 1, :sc_windwalk, _params ->
       {:error, :prevented}

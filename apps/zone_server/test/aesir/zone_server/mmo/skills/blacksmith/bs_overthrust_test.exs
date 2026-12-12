@@ -24,7 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsOverthrustTest do
   end
 
   @tag game_mode: :renewal
-  test "applies the larger caster rate and coarser party rate at every level" do
+  test "the caster gets one start at its own rate and members the coarser party rate" do
     caster = player_state(1)
     member = player_state(2)
     assert :ok = UnitRegistry.register_unit(:player, 2, PlayerState, member, self())
@@ -47,15 +47,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsOverthrustTest do
           {5, 25, 15, 100_000}
         ] do
       assert {:ok, ^caster} = BsOverthrust.cast(caster, :self, level, definition)
-      assert_receive {:status, 1, ^recipient_rate, ^duration}
-      assert_receive {:status, 2, ^recipient_rate, ^duration}
       assert_receive {:status, 1, ^caster_rate, ^duration}
+      assert_receive {:status, 2, ^recipient_rate, ^duration}
       refute_receive {:status, _, _, _}
     end
   end
 
   @tag game_mode: :pre_renewal
-  test "classic recipients get a flat 5 percent while the caster keeps 5 per level" do
+  test "classic recipients get a flat 5 percent while the caster's one start keeps 5 per level" do
     caster = player_state(1)
     member = player_state(2)
     assert :ok = UnitRegistry.register_unit(:player, 2, PlayerState, member, self())
@@ -72,9 +71,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsOverthrustTest do
 
     for {level, caster_rate, duration} <- [{1, 5, 20_000}, {3, 15, 60_000}, {5, 25, 100_000}] do
       assert {:ok, ^caster} = BsOverthrust.cast(caster, :self, level, definition)
-      assert_receive {:status, 1, 5, ^duration}
-      assert_receive {:status, 2, 5, ^duration}
       assert_receive {:status, 1, ^caster_rate, ^duration}
+      assert_receive {:status, 2, 5, ^duration}
       refute_receive {:status, _, _, _}
     end
   end
@@ -90,7 +88,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsOverthrustTest do
     assert :ok = UnitRegistry.register_unit(:player, 2, PlayerState, bare, self())
     stub(PartyManager, :get, fn 10 -> {:ok, party_state()} end)
 
-    expect(StatusInterpreter, :apply_status, 2, fn :player, 1, :sc_overthrust, _params -> :ok end)
+    expect(StatusInterpreter, :apply_status, fn :player, 1, :sc_overthrust, _params -> :ok end)
 
     assert {:ok, ^caster} = BsOverthrust.cast(caster, :self, 1, definition)
   end

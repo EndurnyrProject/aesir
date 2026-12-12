@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McLoudTest do
   alias Aesir.ZoneServer.Mmo.Skill.PartyBuff
   alias Aesir.ZoneServer.Mmo.Skills.Merchant.McLoud
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
@@ -32,9 +33,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McLoudTest do
     @tag game_mode: :renewal
     test "renewal shares the uproar with party members within the default area size" do
       {:ok, definition} = Catalog.by_id(155)
-      caster = %{character_id: 4000, party_id: 9}
+      caster = caster(party_id: 9)
 
-      expect(PartyBuff, :apply, fn ^caster, :sc_loud, [duration: 300_000], 14 -> :ok end)
+      expect(PartyBuff, :apply, fn ^caster, ^definition, 1, [duration: 300_000] -> :ok end)
 
       assert {:ok, ^caster} = McLoud.cast(caster, :self, 1, definition)
     end
@@ -42,7 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McLoudTest do
     @tag game_mode: :pre_renewal
     test "classic applies SC_LOUD to the caster only" do
       {:ok, definition} = Catalog.by_id(155)
-      caster = %{character_id: 4000, party_id: 9}
+      caster = caster(party_id: 9)
 
       reject(&PartyBuff.apply/4)
 
@@ -56,7 +57,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McLoudTest do
     @tag game_mode: :pre_renewal
     test "applies SC_LOUD on first cast" do
       {:ok, definition} = Catalog.by_id(155)
-      caster = %{character_id: 4000}
+      caster = caster()
 
       expect(StatusInterpreter, :apply_status, fn :player, 4000, :sc_loud, duration: 300_000 ->
         :ok
@@ -68,7 +69,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McLoudTest do
     @tag game_mode: :pre_renewal
     test "re-casting refreshes SC_LOUD instead of toggling it off" do
       {:ok, definition} = Catalog.by_id(155)
-      caster = %{character_id: 4000}
+      caster = caster()
 
       expect(StatusInterpreter, :apply_status, 2, fn :player, 4000, :sc_loud, duration: 300_000 ->
         :ok
@@ -81,7 +82,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McLoudTest do
     @tag game_mode: :pre_renewal
     test "keeps the cast when apply_status refuses the caster" do
       {:ok, definition} = Catalog.by_id(155)
-      caster = %{character_id: 4000}
+      caster = caster()
 
       expect(StatusInterpreter, :apply_status, fn :player, 4000, :sc_loud, duration: 300_000 ->
         {:error, :immune}
@@ -90,4 +91,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McLoudTest do
       assert {:ok, ^caster} = McLoud.cast(caster, :self, 1, definition)
     end
   end
+
+  defp caster(attrs \\ []),
+    do: struct!(%PlayerState{character_id: 4000, map_name: "prontera", x: 100, y: 100}, attrs)
 end

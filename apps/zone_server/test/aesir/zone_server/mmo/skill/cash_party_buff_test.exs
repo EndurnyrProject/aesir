@@ -9,6 +9,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CashPartyBuffTest do
   alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.PartyBuff
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skills.Other.CashBlessing
+  alias Aesir.ZoneServer.Mmo.Skills.Other.CashIncagi
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
@@ -31,7 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CashPartyBuffTest do
   test "cash party fanout filters caster and does not fall back for a missing party" do
     caster = player(1)
     stub(PartyManager, :get, fn 10 -> {:error, :not_found} end)
-    assert [] = PartyBuff.apply_cash(caster, :sc_blessing, params(), 14)
+    assert [] = PartyBuff.apply_cash(caster, CashBlessing.definition(), params())
     refute StatusStorage.has_status?(:player, 1, :sc_blessing)
 
     stub(PartyManager, :get, fn 10 -> {:ok, party([member(1)])} end)
@@ -41,12 +43,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CashPartyBuffTest do
           %{caster | option: Option.id(:invisible)}
         ] do
       :ok = UnitRegistry.update_unit_state(:player, 1, filtered)
-      assert [] = PartyBuff.apply_cash(filtered, :sc_blessing, params(), 14)
+      assert [] = PartyBuff.apply_cash(filtered, CashBlessing.definition(), params())
       refute StatusStorage.has_status?(:player, 1, :sc_blessing)
     end
 
     :ok = UnitRegistry.update_unit_state(:player, 1, caster)
-    assert [{:sc_blessing, :apply}] = PartyBuff.apply_cash(caster, :sc_blessing, params(), 14)
+
+    assert [{:sc_blessing, :apply}] =
+             PartyBuff.apply_cash(caster, CashBlessing.definition(), params())
+
     assert StatusStorage.has_status?(:player, 1, :sc_blessing)
   end
 
@@ -100,7 +105,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CashPartyBuffTest do
     stub(PartyManager, :get, fn 10 -> {:ok, party(members)} end)
 
     assert [{:sc_increaseagi, :apply}] =
-             PartyBuff.apply_cash(caster, :sc_increaseagi, params(), 14)
+             PartyBuff.apply_cash(caster, CashIncagi.definition(), params())
 
     for id <- [1, 2, 10] do
       assert %{source_id: 1, source_type: :player} =
@@ -120,7 +125,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CashPartyBuffTest do
     :ok = StatusStorage.apply_status(:player, 1, :sc_curse)
     stub(PartyManager, :get, fn 10 -> {:ok, party([member(1), member(2)])} end)
 
-    assert [{:sc_curse, :removed}] = PartyBuff.apply_cash(caster, :sc_blessing, params(), 14)
+    assert [{:sc_curse, :removed}] =
+             PartyBuff.apply_cash(caster, CashBlessing.definition(), params())
+
     refute StatusStorage.has_status?(:player, 1, :sc_blessing)
     refute StatusStorage.has_status?(:player, 1, :sc_curse)
     assert StatusStorage.has_status?(:player, 2, :sc_blessing)
@@ -132,7 +139,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CashPartyBuffTest do
     flush_stats()
     held = StatusStorage.get_status(:player, 2, :sc_blessing)
     :ok = StatusStorage.apply_status(:player, 1, :sc_blessing, val1: 10)
-    assert [] = PartyBuff.apply_cash(caster, :sc_blessing, Keyword.put(params(), :val1, 1), 14)
+
+    assert [] =
+             PartyBuff.apply_cash(
+               caster,
+               CashBlessing.definition(),
+               Keyword.put(params(), :val1, 1)
+             )
+
     assert StatusStorage.get_status(:player, 2, :sc_blessing) == held
     refute_receive {:stats, {:status_changed, :sc_blessing, _}}, 0
   end
@@ -161,7 +175,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CashPartyBuffTest do
     # cash skill definitions are introduced in the next task.
     assert [{:sc_blessing, :apply}] =
              Origin.with_skill(:pr_magnificat, {:player, 1}, fn ->
-               events = PartyBuff.apply_cash(caster, :sc_blessing, params(), 14)
+               events = PartyBuff.apply_cash(caster, CashBlessing.definition(), params())
                assert %{skill: :pr_magnificat, caster: {:player, 1}} = Origin.current()
                events
              end)

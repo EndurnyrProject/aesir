@@ -1,0 +1,17 @@
+# Party-wide buffs: each recipient gets its own effect (written from each skill's reference file).
+# id	name	renewal source	renewal level	pre-renewal source	pre-renewal level
+33	al_angelus	target	level	target	level
+66	pr_impositio	target	level	caster	level
+67	pr_suffragium	target	level	caster	level
+74	pr_magnificat	target	level	target	level
+75	pr_gloria	target	level	target	level
+111	bs_adrenaline	target	level	target	level
+112	bs_weaponperfect	target	level	target	level
+113	bs_overthrust	target	level	target	level
+155	mc_loud	caster	level	caster	level
+383	sn_windwalk	target	level	target	level
+459	bs_adrenaline2	target	level	target	level
+689	cash_blessing	target	level	target	level
+690	cash_incagi	target	level	target	level
+691	cash_assumptio	target	level	target	level
+693	all_partyflee	caster	level	caster	level

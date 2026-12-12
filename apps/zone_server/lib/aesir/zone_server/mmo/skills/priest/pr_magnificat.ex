@@ -15,6 +15,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrMagnificat do
     target_type: :self,
     damage_type: :no_damage,
     damage_kind: :magic,
+    shows_own_effect: true,
+    effect_source: :target,
     splash_radius: [renewal: 18, pre_renewal: 14],
     cast_time: [renewal: List.duplicate(3_200, 5), pre_renewal: List.duplicate(4_000, 5)],
     fixed_cast_time: [renewal: List.duplicate(800, 5), pre_renewal: []],
@@ -26,7 +28,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrMagnificat do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skills.Shared.PartySplash
-  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
@@ -41,16 +42,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrMagnificat do
       duration: Definition.table_at_level(definition.duration, level)
     ]
 
-    if PartySplash.caster_included?(caster),
-      do: StatusInterpreter.apply_status(:player, caster_id, :sc_magnificat, params)
-
-    splash_to_party(caster, definition.splash_radius, params)
+    PartySplash.buff(caster, definition, level, params)
     {:ok, caster}
-  end
-
-  defp splash_to_party(caster, splash_radius, params) do
-    caster
-    |> PartySplash.nearby_member_ids(splash_radius)
-    |> Enum.each(&StatusInterpreter.apply_status(:player, &1, :sc_magnificat, params))
   end
 end

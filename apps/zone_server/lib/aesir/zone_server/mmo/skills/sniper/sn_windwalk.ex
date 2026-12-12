@@ -16,6 +16,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnWindwalk do
     target_type: :self,
     damage_type: :no_damage,
     damage_kind: :weapon,
+    shows_own_effect: true,
+    effect_source: :target,
     splash_radius: 14,
     sp_cost: Enum.map(1..10, &(40 + 6 * &1)),
     cast_time: [
@@ -29,6 +31,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnWindwalk do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skills.Shared.PartySplash
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -45,12 +48,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnWindwalk do
       duration: Definition.table_at_level(definition.duration, level)
     ]
 
-    if PartySplash.caster_included?(caster),
-      do: StatusInterpreter.apply_status(:player, id, :sc_windwalk, params)
+    if PartySplash.caster_included?(caster) do
+      outcome = StatusInterpreter.apply_status(:player, id, :sc_windwalk, params)
+      Effect.show(caster, :self, level, definition, outcome)
+    end
 
     caster
     |> PartySplash.nearby_member_ids(definition.splash_radius)
-    |> Enum.each(&StatusInterpreter.apply_status(:player, &1, :sc_windwalk, params))
+    |> Enum.each(fn member_id ->
+      outcome = StatusInterpreter.apply_status(:player, member_id, :sc_windwalk, params)
+      Effect.show(caster, {:unit, {:player, member_id}}, level, definition, outcome)
+    end)
 
     {:ok, caster}
   end

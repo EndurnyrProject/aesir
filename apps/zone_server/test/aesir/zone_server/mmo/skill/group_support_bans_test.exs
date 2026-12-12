@@ -15,8 +15,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.GroupSupportBansTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skills.Acolyte.AlAngelus
   alias Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsAdrenaline
+  alias Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsOverthrust
   alias Aesir.ZoneServer.Mmo.Skills.Clown.CgHermode
   alias Aesir.ZoneServer.Mmo.Skills.Guild.GdBattleorder
+  alias Aesir.ZoneServer.Mmo.Skills.Other.CashBlessing
   alias Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio
   alias Aesir.ZoneServer.Mmo.Skills.Sniper.SnWindwalk
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.GuildAuraSource
@@ -85,6 +87,16 @@ defmodule Aesir.ZoneServer.Mmo.Skill.GroupSupportBansTest do
       refute_received {:applied, _id, :sc_adrenaline}
     end
 
+    test "Power Thrust by a banned caster in a party reaches no armed member, nor the caster" do
+      capture_applies()
+      stub_party([1, 2])
+      register(axe(player(2, 11, 10, party_id: @party_id)))
+
+      banned = register(axe(player(1, 10, 10, party_id: @party_id, combat_bans: [:pvp])))
+      assert {:ok, _} = BsOverthrust.cast(banned, :self, 1, BsOverthrust.definition())
+      refute_received {:applied, _id, :sc_overthrust}
+    end
+
     test "a cash party buff by a banned caster reaches nobody" do
       stub_party([1, 2])
       member = register(player(2, 11, 10, party_id: @party_id))
@@ -93,7 +105,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.GroupSupportBansTest do
 
       refute Targeting.cash_party_recipient?(banned, banned)
       refute Targeting.cash_party_recipient?(banned, member)
-      assert [] = PartyBuff.apply_cash(banned, :sc_blessing, [val1: 1, duration: 1_000], 14)
+
+      assert [] =
+               PartyBuff.apply_cash(banned, CashBlessing.definition(), val1: 1, duration: 1_000)
     end
   end
 

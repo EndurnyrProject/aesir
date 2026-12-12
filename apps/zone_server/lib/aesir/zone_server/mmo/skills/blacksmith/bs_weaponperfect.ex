@@ -18,6 +18,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsWeaponperfect do
     display_name: "Weapon Perfection",
     max_level: 5,
     target_type: :self,
+    shows_own_effect: true,
+    effect_source: :target,
     splash_radius: 14,
     sp_cost: [18, 16, 14, 12, 10],
     duration: [10_000, 20_000, 30_000, 40_000, 50_000],
@@ -41,7 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsWeaponperfect do
       own: [val2: 1]
     ]
 
-    PartyBuff.apply(caster, :sc_weaponperfection, params, definition.splash_radius)
+    PartyBuff.apply(caster, definition, level, params)
     {:ok, caster}
   end
 end

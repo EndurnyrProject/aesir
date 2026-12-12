@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Other.CashBlessing do
     max_level: 10,
     target_type: :self,
     shows_own_effect: true,
+    effect_source: :target,
     damage_type: :no_damage,
     damage_kind: :magic,
     is_npc: true,

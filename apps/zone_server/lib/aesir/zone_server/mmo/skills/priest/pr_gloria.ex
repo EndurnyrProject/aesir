@@ -15,6 +15,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrGloria do
     target_type: :self,
     damage_type: :no_damage,
     damage_kind: :magic,
+    shows_own_effect: true,
+    effect_source: :target,
     splash_radius: [renewal: 18, pre_renewal: 14],
     cast_time: List.duplicate(0, 5),
     fixed_cast_time: List.duplicate(0, 5),
@@ -25,7 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrGloria do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
-  alias Aesir.ZoneServer.Mmo.Skill.PartyBuff
+  alias Aesir.ZoneServer.Mmo.Skills.Shared.PartySplash
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
@@ -40,7 +42,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrGloria do
       duration: Definition.table_at_level(definition.duration, level)
     ]
 
-    PartyBuff.apply(caster, :sc_gloria, params, definition.splash_radius)
+    PartySplash.buff(caster, definition, level, params)
     {:ok, caster}
   end
 end

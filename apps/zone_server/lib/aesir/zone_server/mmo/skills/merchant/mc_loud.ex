@@ -5,7 +5,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McLoud do
   Re-casting refreshes the buff's duration rather than toggling it off. In
   renewal the buff is shared with every online party member within the default
   area size (14 cells) on the caster's map through `PartyBuff.apply/4`; a caster
-  with no party buffs only themself.
+  with no party buffs only themself. Each recipient's effect shows the caster as
+  its source and that recipient's start result.
 
   Renewal: 1 s variable and 0.3 s fixed cast, 1 s after-cast delay, 30 s cooldown, and the five-minute buff (+4 STR, +30 base ATK) is shared with party members within 14 cells on the same map. Pre-renewal: instant cast with no delay or cooldown, the buff is +4 STR only, and it applies to the caster alone.
   """
@@ -17,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McLoud do
     max_level: 1,
     target_type: :self,
     damage_type: :no_damage,
+    shows_own_effect: true,
     range: 0,
     splash_radius: [renewal: 14, pre_renewal: 0],
     sp_cost: [8],
@@ -30,6 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McLoud do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.PartyBuff
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
@@ -38,13 +41,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McLoud do
   @duration_ms 300_000
 
   @impl Active
-  def cast(%{character_id: caster_id} = caster, :self, _level, definition) do
+  def cast(%{character_id: caster_id} = caster, :self, level, definition) do
     case GameMode.mode() do
       :renewal ->
-        PartyBuff.apply(caster, :sc_loud, [duration: @duration_ms], definition.splash_radius)
+        PartyBuff.apply(caster, definition, level, duration: @duration_ms)
 
       :pre_renewal ->
-        StatusInterpreter.apply_status(:player, caster_id, :sc_loud, duration: @duration_ms)
+        outcome =
+          StatusInterpreter.apply_status(:player, caster_id, :sc_loud, duration: @duration_ms)
+
+        Effect.show(caster, :self, level, definition, outcome)
     end
 
     {:ok, caster}

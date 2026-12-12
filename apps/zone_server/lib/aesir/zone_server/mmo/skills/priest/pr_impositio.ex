@@ -17,6 +17,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrImpositio do
     max_level: 5,
     target_type: [renewal: :self, pre_renewal: :target_ally],
     damage_kind: :magic,
+    shows_own_effect: true,
+    effect_source: [renewal: :target, pre_renewal: :caster],
     range: 9,
     splash_radius: [renewal: 18, pre_renewal: 0],
     sp_cost: [renewal: [59, 62, 65, 68, 71], pre_renewal: [13, 16, 19, 22, 25]],
@@ -28,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrImpositio do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skills.Shared.PartySplash
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -37,26 +40,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrImpositio do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:error, atom()}
-  def cast(%{character_id: caster_id} = caster, :self, level, definition) do
-    params = params(caster_id, level, definition)
-
-    if definition.target_type != :self or PartySplash.caster_included?(caster),
-      do: StatusInterpreter.apply_status(:player, caster_id, :sc_impositio, params)
-
-    if definition.target_type == :self,
-      do: splash_to_party(caster, definition.splash_radius, params)
-
+  def cast(%{character_id: caster_id} = caster, :self, level, %{target_type: :self} = definition) do
+    PartySplash.buff(caster, definition, level, params(caster_id, level, definition))
     {:ok, caster}
   end
 
-  def cast(%{character_id: caster_id} = caster, {:unit, target_id}, level, definition) do
-    StatusInterpreter.apply_status(
-      :player,
-      target_id,
-      :sc_impositio,
-      params(caster_id, level, definition)
-    )
-
+  def cast(%{character_id: caster_id} = caster, target, level, definition) do
+    {type, id} = Active.target_unit_ref(caster, target)
+    params = params(caster_id, level, definition)
+    outcome = StatusInterpreter.apply_status(type, id, :sc_impositio, params)
+    Effect.show(caster, target, level, definition, outcome)
     {:ok, caster}
   end
 
@@ -67,11 +60,5 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrImpositio do
       caster_id: caster_id,
       duration: Definition.table_at_level(definition.duration, level)
     ]
-  end
-
-  defp splash_to_party(caster, splash_radius, params) do
-    caster
-    |> PartySplash.nearby_member_ids(splash_radius)
-    |> Enum.each(&StatusInterpreter.apply_status(:player, &1, :sc_impositio, params))
   end
 end

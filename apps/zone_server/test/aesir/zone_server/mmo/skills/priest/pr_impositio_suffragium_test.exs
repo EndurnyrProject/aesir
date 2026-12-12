@@ -81,7 +81,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrImpositioSuffragiumTest do
   test "Impositio Manus applies exact parameters to eligible nearby party members" do
     {:ok, definition} = Catalog.by_id(66)
     caster = caster_state(1, party_id: 10, map: "prontera", x: 150, y: 150)
-    register_member(2, map: "prontera", x: 160, y: 150)
+    register_member(2, party_id: 10, map: "prontera", x: 160, y: 150)
 
     expect(PartyManager, :get, fn 10 -> {:ok, party(1, 2)} end)
 
@@ -102,7 +102,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrImpositioSuffragiumTest do
   test "Suffragium applies exact parameters to eligible nearby party members" do
     {:ok, definition} = Catalog.by_id(67)
     caster = caster_state(1, party_id: 10, map: "prontera", x: 150, y: 150)
-    register_member(2, map: "prontera", x: 160, y: 150)
+    register_member(2, party_id: 10, map: "prontera", x: 160, y: 150)
 
     expect(PartyManager, :get, fn 10 -> {:ok, party(1, 2)} end)
 
@@ -257,9 +257,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrImpositioSuffragiumTest do
   defp assert_ineligible_members_skipped(skill_module, skill_id, status) do
     {:ok, definition} = Catalog.by_id(skill_id)
     caster = caster_state(1, party_id: 10, map: "prontera", x: 150, y: 150)
-    register_member(2, map: "prontera", x: 169, y: 150)
-    register_member(3, map: "geffen", x: 150, y: 150)
-    register_member(4, map: "prontera", x: 155, y: 150, dead: true)
+    register_member(2, party_id: 10, map: "prontera", x: 169, y: 150)
+    register_member(3, party_id: 10, map: "geffen", x: 150, y: 150)
+    register_member(4, party_id: 10, map: "prontera", x: 155, y: 150, dead: true)
 
     party_state = %PartyState{
       party_id: 10,

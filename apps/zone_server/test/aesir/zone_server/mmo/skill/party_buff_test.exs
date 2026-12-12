@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuffTest do
 
   alias Aesir.Commons.Models.Character
   alias Aesir.ZoneServer.Mmo.Skill.PartyBuff
+  alias Aesir.ZoneServer.Mmo.Skills.Priest.PrGloria
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Party.Member
@@ -63,7 +64,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuffTest do
 
     expect(StatusInterpreter, :apply_status, fn :player, 1, :sc_gloria, ^params -> :ok end)
 
-    assert :ok = PartyBuff.apply(caster, :sc_gloria, params, 18)
+    assert :ok = PartyBuff.apply(caster, PrGloria.definition(), 3, params)
   end
 
   test "skips offline party members" do
@@ -75,7 +76,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuffTest do
     expect(PartyManager, :get, fn 10 -> {:ok, party([member(1), member(2, false)])} end)
     expect(StatusInterpreter, :apply_status, fn :player, 1, :sc_gloria, ^params -> :ok end)
 
-    assert :ok = PartyBuff.apply(caster, :sc_gloria, params, 18)
+    assert :ok = PartyBuff.apply(caster, PrGloria.definition(), 3, params)
   end
 
   test "applies identical params only to eligible nearby party members" do
@@ -93,8 +94,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuffTest do
     end)
 
     assert :ok =
-             PartyBuff.apply(caster, :sc_gloria, params, 18, fn candidate ->
-               candidate.character_id == 2
+             PartyBuff.apply(caster, PrGloria.definition(), 2, params, fn candidate ->
+               candidate.character_id in [1, 2]
              end)
   end
 end

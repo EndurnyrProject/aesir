@@ -121,7 +121,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrMagnificatGloriaTest do
 
   test "Magnificat applies its selected Renewal duration to the caster" do
     assert {:ok, definition} = Catalog.by_id(74)
-    caster = %{character_id: 500, party_id: 0}
+    caster = player_state(500, party_id: 0)
 
     expect(StatusInterpreter, :apply_status, fn :player, 500, :sc_magnificat, params ->
       assert params[:val1] == 3
@@ -135,7 +135,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrMagnificatGloriaTest do
 
   test "Gloria applies its selected Renewal duration to the caster" do
     assert {:ok, definition} = Catalog.by_id(75)
-    caster = %{character_id: 500, party_id: 0}
+    caster = player_state(500, party_id: 0)
 
     expect(StatusInterpreter, :apply_status, fn :player, 500, :sc_gloria, params ->
       assert params[:val1] == 4
@@ -151,7 +151,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrMagnificatGloriaTest do
   test "Magnificat reaches a living same-map party member within 18 cells" do
     assert {:ok, definition} = Catalog.by_id(74)
     caster = player_state(1, party_id: 10, map: "prontera", x: 150, y: 150)
-    assert :ok = register_member(2, map: "prontera", x: 168, y: 150)
+    assert :ok = register_member(2, party_id: 10, map: "prontera", x: 168, y: 150)
     expect(PartyManager, :get, fn 10 -> {:ok, party_state()} end)
 
     expect(StatusInterpreter, :apply_status, 2, fn :player, target_id, :sc_magnificat, params ->
@@ -168,7 +168,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrMagnificatGloriaTest do
   test "Gloria reaches a living same-map party member within 18 cells" do
     assert {:ok, definition} = Catalog.by_id(75)
     caster = player_state(1, party_id: 10, map: "prontera", x: 150, y: 150)
-    assert :ok = register_member(2, map: "prontera", x: 168, y: 150)
+    assert :ok = register_member(2, party_id: 10, map: "prontera", x: 168, y: 150)
     expect(PartyManager, :get, fn 10 -> {:ok, party_state()} end)
 
     expect(StatusInterpreter, :apply_status, 2, fn :player, target_id, :sc_gloria, params ->
@@ -184,8 +184,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrMagnificatGloriaTest do
   @tag game_mode: :pre_renewal
   test "classic Magnificat and Gloria reach party members within 14 cells only" do
     caster = player_state(1, party_id: 10, map: "prontera", x: 150, y: 150)
-    assert :ok = register_member(2, map: "prontera", x: 168, y: 150)
-    assert :ok = register_member(3, map: "prontera", x: 164, y: 150)
+    assert :ok = register_member(2, party_id: 10, map: "prontera", x: 168, y: 150)
+    assert :ok = register_member(3, party_id: 10, map: "prontera", x: 164, y: 150)
 
     party = %{
       party_state()
@@ -212,9 +212,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrMagnificatGloriaTest do
 
   test "both buffs exclude corpses, distant members, cross-map members, and missing snapshots" do
     caster = player_state(1, party_id: 10, map: "prontera", x: 150, y: 150)
-    assert :ok = register_member(2, map: "prontera", x: 155, y: 150, dead: true)
-    assert :ok = register_member(3, map: "prontera", x: 169, y: 150)
-    assert :ok = register_member(4, map: "geffen", x: 150, y: 150)
+    assert :ok = register_member(2, party_id: 10, map: "prontera", x: 155, y: 150, dead: true)
+    assert :ok = register_member(3, party_id: 10, map: "prontera", x: 169, y: 150)
+    assert :ok = register_member(4, party_id: 10, map: "geffen", x: 150, y: 150)
 
     members =
       Map.new(1..5, fn char_id ->

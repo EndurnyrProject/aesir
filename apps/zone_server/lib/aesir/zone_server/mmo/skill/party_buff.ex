@@ -6,21 +6,19 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuff do
   reused unchanged for every recipient.
   """
 
-  alias Aesir.Net.SkillEffect
-  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Geometry
-  alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
+  alias Aesir.ZoneServer.Mmo.ItemManagement
+  alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skills.Shared.PartySplash
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Party.State, as: PartyState
   alias Aesir.ZoneServer.Unit
-  alias Aesir.ZoneServer.Unit.Broadcast
-  alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -42,31 +40,62 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuff do
   end
 
   @doc """
-  Applies `status` to the caster and eligible online party members within `range`.
+  Starts `definition`'s status on the caster and eligible online party members
+  within its splash radius, and shows the skill's effect on each recipient
+  with that recipient's start result.
 
   `params` may carry `own:`, extra parameters for the caster's own application
-  only (the reference self-cast flag of Adrenaline Rush, Weapon Perfection and
-  Over Thrust: `own: [val2: 1]`).
+  only (the self-cast flag and rate of Adrenaline Rush, Weapon Perfection and
+  Power Thrust: `own: [val2: 1]`).
 
-  The reference starts the status on the caster and on each member
-  independently and never fails the cast for a refused recipient, so a refusal
-  is skipped rather than propagated. A caster in a party skips itself and every
-  member its account group bans it from acting on (`PartySplash.caster_included?/1`).
+  `eligible?` gates every recipient, the caster included: a caster that fails
+  it gets neither the status nor an effect, and its members are still buffed.
+  Each recipient's start is independent and never fails the cast. A caster in
+  a party skips itself and every member it cannot buff as a party member
+  (`PartySplash.caster_included?/1`, `Targeting.cash_party_recipient?/2`).
   """
-  @spec apply(PlayerState.t(), atom(), keyword(), non_neg_integer(), (PlayerState.t() ->
-                                                                        boolean())) :: :ok
-  def apply(caster, status, params, range, eligible? \\ fn _candidate -> true end) do
+  @spec apply(PlayerState.t(), Definition.t(), pos_integer(), keyword(), (PlayerState.t() ->
+                                                                            boolean())) :: :ok
+  def apply(caster, definition, level, params, eligible? \\ fn _candidate -> true end) do
     {own, params} = Keyword.pop(params, :own, [])
-    own_params = Keyword.merge(params, own)
+    status = definition.status
 
-    if PartySplash.caster_included?(caster),
-      do: StatusInterpreter.apply_status(:player, caster.character_id, status, own_params)
+    if PartySplash.caster_included?(caster) and eligible?.(caster) do
+      outcome =
+        StatusInterpreter.apply_status(
+          :player,
+          caster.character_id,
+          status,
+          Keyword.merge(params, own)
+        )
+
+      Effect.show(caster, :self, level, definition, outcome)
+    end
 
     caster
     |> party_members()
-    |> Enum.each(&apply_to_member(&1, caster, status, params, range, eligible?))
+    |> Enum.each(&apply_to_member(&1, caster, definition, level, params, eligible?))
 
     :ok
+  end
+
+  @doc """
+  Whether `player` holds a weapon of one of `weapon_types` in either hand, so a
+  dual-wielder qualifies through its left-hand weapon too.
+  """
+  @spec wields_any?(PlayerState.t(), [atom()]) :: boolean()
+  def wields_any?(%PlayerState{stats: %{equipment: equipment}}, weapon_types) do
+    PlayerStats.weapon_type(equipment) in weapon_types or
+      left_weapon_type(equipment.left_hand) in weapon_types
+  end
+
+  defp left_weapon_type(nil), do: nil
+
+  defp left_weapon_type(nameid) do
+    case ItemManagement.get_item_by_id(nameid) do
+      {:ok, %ItemDefinition{type: :weapon, subtype: subtype}} -> subtype
+      _not_a_weapon -> nil
+    end
   end
 
   @doc """
@@ -87,8 +116,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuff do
       val1: level,
       duration: Definition.table_at_level(definition.duration, level),
       caster_id: adapter.id(caster),
-      source_type: adapter.unit_type(caster),
-      skill_id: definition.id
+      source_type: adapter.unit_type(caster)
     ]
 
     cash_cast(caster, target, definition, params)
@@ -100,16 +128,16 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuff do
 
   defp cash_cast(%PlayerState{party_id: party_id} = caster, _target, definition, params)
        when party_id != 0 do
-    events = apply_cash(caster, definition.status, params, definition.splash_radius)
+    events = apply_cash(caster, definition, params)
     {:local_effects, caster, [{:player, {:status_events, events}}]}
   end
 
   defp cash_cast(caster, target, definition, params) do
-    with {:ok, type, id, recipient} <- cash_target(caster, target) do
+    with {:ok, type, id} <- cash_target(caster, target) do
       own? = is_struct(caster, PlayerState) and type == :player and id == caster.character_id
       params = Keyword.put(params, :owner_refresh, if(own?, do: :defer, else: :notify))
       result = StatusInterpreter.apply_status_with_events(type, id, definition.status, params)
-      cash_visual(recipient, params, result)
+      cash_visual(caster, target, definition, params, result)
       events = if own?, do: cash_events(result), else: []
 
       case caster do
@@ -124,12 +152,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuff do
 
   defp cash_target(caster, :self) do
     adapter = Caster.for(caster)
-    {:ok, adapter.unit_type(caster), adapter.id(caster), caster}
+    {:ok, adapter.unit_type(caster), adapter.id(caster)}
   end
 
   defp cash_target(_caster, {:unit, {type, id}}) do
     case UnitRegistry.get_unit(type, id) do
-      {:ok, {_module, recipient, _pid}} -> {:ok, type, id, recipient}
+      {:ok, _unit} -> {:ok, type, id}
       {:error, _reason} -> {:error, :target_not_found}
     end
   end
@@ -143,52 +171,40 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuff do
   defp cash_events({:ok, events}), do: events
   defp cash_events({:error, _reason, events}), do: events
 
-  defp cash_visual(_recipient, _params, {:error, :target_dead, _events}), do: :ok
+  defp cash_visual(_caster, _target, _definition, _params, {:error, :target_dead, _events}),
+    do: :ok
 
-  defp cash_visual(recipient, params, result) do
-    case Keyword.get(params, :skill_id) do
-      nil ->
-        :ok
-
-      skill_id ->
-        adapter = Caster.for(recipient)
-        id = adapter.id(recipient)
-        {map, x, y} = adapter.position(recipient)
-
-        Broadcast.to_in_range(map, x, y, Config.view_range(), %SkillEffect{
-          skill_id: skill_id,
-          level: Keyword.fetch!(params, :val1),
-          src_id: if(skill_id == 693, do: Keyword.fetch!(params, :caster_id), else: id),
-          target_id: id,
-          result: if(match?({:ok, _}, result), do: 1, else: 0)
-        })
-    end
-  end
+  defp cash_visual(caster, target, definition, params, result),
+    do: Effect.show(caster, target, Keyword.fetch!(params, :val1), definition, result)
 
   @doc """
-  Applies a cash-party status to online, world-placed members, including the caster.
+  Applies a cash-party skill's status to online, world-placed members, including
+  the caster, and shows the skill's effect on each with its start result (the
+  level is `params[:val1]`).
 
   Missing parties have no recipients. Every member passes the same square-range
   and targeting gates. Only the caster's committed events are returned for inline
   reconciliation; other recipients receive their normal owner notifications.
   The original skill invocation remains active throughout delivery.
   """
-  @spec apply_cash(PlayerState.t(), atom(), keyword(), non_neg_integer()) ::
+  @spec apply_cash(PlayerState.t(), Definition.t(), keyword()) ::
           [StatusInterpreter.status_event()]
-  def apply_cash(caster, status, params, range) do
+  def apply_cash(caster, definition, params) do
     params = Keyword.merge(params, caster_id: caster.character_id, source_type: :player)
 
     with true <- Unit.living?(caster),
          {:ok, party} <- PartyManager.get(caster.party_id) do
       party
       |> PartyState.online_members()
-      |> Enum.flat_map(&apply_cash_member(&1.char_id, caster, status, params, range))
+      |> Enum.flat_map(&apply_cash_member(&1.char_id, caster, definition, params))
     else
       _no_recipients -> []
     end
   end
 
-  defp apply_cash_member(id, caster, status, params, range) do
+  defp apply_cash_member(id, caster, definition, params) do
+    range = definition.splash_radius
+
     with {:ok, {_module, %PlayerState{pending_map_load: nil} = member, _pid}} <-
            UnitRegistry.get_unit(:player, id),
          true <- member.map_name == caster.map_name,
@@ -198,17 +214,18 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuff do
       own? = id == caster.character_id
       params = Keyword.put(params, :owner_refresh, if(own?, do: :defer, else: :notify))
 
-      result = StatusInterpreter.apply_status_with_events(:player, id, status, params)
-      cash_visual(member, params, result)
+      result = StatusInterpreter.apply_status_with_events(:player, id, definition.status, params)
+      cash_visual(caster, {:unit, {:player, id}}, definition, params, result)
       if own?, do: cash_events(result), else: []
     else
       _ineligible -> []
     end
   end
 
-  defp apply_to_member(member, caster, status, params, range, eligible?) do
-    if nearby_and_eligible?(member.char_id, caster, range, eligible?) do
-      StatusInterpreter.apply_status(:player, member.char_id, status, params)
+  defp apply_to_member(%{char_id: id}, caster, definition, level, params, eligible?) do
+    if nearby_and_eligible?(id, caster, definition.splash_radius, eligible?) do
+      outcome = StatusInterpreter.apply_status(:player, id, definition.status, params)
+      Effect.show(caster, {:unit, {:player, id}}, level, definition, outcome)
     end
   end
 
@@ -231,8 +248,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuff do
       {:ok, {_module, %PlayerState{} = candidate, _pid}} ->
         candidate.map_name == caster.map_name and
           Unit.living?(candidate) and
-          not Invincibility.active?(candidate) and
-          not CombatPermissions.blocked?({:player, caster.character_id}, {:player, char_id}) and
+          Targeting.cash_party_recipient?(caster, candidate) and
           Geometry.in_tile_range?(caster.x, caster.y, candidate.x, candidate.y, range) and
           eligible?.(candidate)
 
