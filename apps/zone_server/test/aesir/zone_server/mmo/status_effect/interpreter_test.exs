@@ -945,13 +945,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
       assert is_integer(expires_at)
     end
 
-    test "raises error when player not found" do
-      target_id = 9999
-      status_id = :sc_provoke
-
-      assert_raise RuntimeError, ~r/Cannot apply status effect to non-existent/, fn ->
-        Interpreter.apply_status(:player, target_id, status_id, val1: 0)
-      end
+    test "returns not_found when the player is not in the world" do
+      assert {:error, :not_found} = Interpreter.apply_status(:player, 9999, :sc_provoke, val1: 0)
     end
   end
 

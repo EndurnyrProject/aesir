@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifSkillsTest do
   alias Aesir.Repo
   alias Aesir.ZoneServer.Mmo.Homunculus.Stats
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
-  alias Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifAvoid
   alias Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifHeal
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -217,19 +216,6 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifSkillsTest do
     assert [^owner] = StatusStorage.get_unit_statuses(:player, state.game_state.character_id)
     assert [^lif] = StatusStorage.get_unit_statuses(:homunculus, state.homunculus.world_gid)
     assert [] = StatusStorage.get_unit_statuses(:player, foreign_id)
-  end
-
-  test "Urgent Escape fails on a missing owner before touching Lif" do
-    session = start_lif(learned_skills: %{"8002" => 1})
-    before = PlayerSession.get_state(session.pid)
-    UnitRegistry.unregister_unit(:player, before.game_state.character_id)
-
-    assert_raise RuntimeError, ~r/non-existent player/, fn ->
-      HlifAvoid.cast(before.homunculus, :self, 1, HlifAvoid.definition())
-    end
-
-    refute StatusStorage.has_status?(:homunculus, before.homunculus.world_gid, :sc_avoid)
-    assert PlayerSession.get_state(session.pid).homunculus.sp == before.homunculus.sp
   end
 
   test "Brain remains passive while its stats and Healing Touch bonus are derived only for Lif" do

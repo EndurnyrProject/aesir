@@ -132,14 +132,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Ensemble.Perform do
   end
 
   # The partner is a point-in-time registry read: they may have died, warped or
-  # logged out since. A dead partner yields `{:error, :target_dead}` and a
-  # deregistered one makes the interpreter raise; neither fails the caster's
-  # cast, and the caster's own fatigue was already applied.
+  # logged out since. Their fatigue then fails (`{:error, :target_dead}` or
+  # `{:error, :not_found}`) without failing the caster's cast, and the caster's
+  # own fatigue was already applied.
   defp fatigue_partner(character_id) do
     _ = fatigue(character_id)
     :ok
-  rescue
-    RuntimeError -> :ok
   end
 
   defp fatigue(character_id) do

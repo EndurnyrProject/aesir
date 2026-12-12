@@ -138,9 +138,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Ensemble.PerformTest do
   end
 
   test "a partner who deregistered since selection does not fail the cast or spare the caster" do
-    assert_partner_write_failure_is_survived(fn ->
-      raise "Cannot apply status effect to non-existent player with ID: 2"
-    end)
+    assert_partner_write_failure_is_survived(fn -> {:error, :not_found} end)
   end
 
   describe "maintained field ensembles" do

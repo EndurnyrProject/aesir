@@ -30,18 +30,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StartChecks do
 
   @defense_stats [:str, :agi, :vit, :int, :dex, :luk]
 
-  @doc "The registry info of a status target; a target not in the world raises."
-  @spec entity_info(unit_type(), integer()) :: map()
-  def entity_info(unit_type, unit_id) do
-    case UnitRegistry.get_unit_info(unit_type, unit_id) do
-      {:ok, entity_info} ->
-        entity_info
-
-      {:error, :not_found} ->
-        raise "Cannot apply status effect to non-existent #{unit_type} with ID: #{unit_id}"
-    end
-  end
-
   @doc """
   Whether the definition admits `unit_type` as a target. A monster also needs
   the status to be monster-eligible by its calc flags. A homunculus never takes
@@ -213,7 +201,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StartChecks do
   def check_defended_magic(unit_type, unit_id, status_params) do
     cond do
       Keyword.get(status_params, :no_avoid, false) -> :ok
-      defense_source(unit_type, unit_id, status_params) == :gone -> :ok
+      caster_gone?(status_params) -> :ok
       true -> check_magic_immunity(unit_type, unit_id)
     end
   end
@@ -278,7 +266,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StartChecks do
     roll = Keyword.get(status_params, :resistance_roll, &Resistance.roll_rate/1)
 
     result =
-      case defense_source(unit_type, unit_id, status_params) do
+      case defense_source(unit_type, unit_id, entity_info, status_params) do
         :gone ->
           Resistance.roll_chance(10_000, tick, roll)
 
@@ -322,18 +310,26 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StartChecks do
 
   # The source of a status defense: the caster, or the target without one. A
   # caster that has left the world is `:gone` and defends nothing.
-  defp defense_source(unit_type, unit_id, status_params) do
+  defp defense_source(unit_type, unit_id, entity_info, status_params) do
     case Keyword.get(status_params, :caster_id) do
-      nil ->
-        {:ok, {unit_type, unit_id, entity_info(unit_type, unit_id)}}
+      nil -> {:ok, {unit_type, unit_id, entity_info}}
+      caster_id -> caster_source(caster_id, status_params)
+    end
+  end
 
-      caster_id ->
-        with {:ok, source_type} <- source_type(caster_id, status_params),
-             {:ok, info} <- UnitRegistry.get_unit_info(source_type, caster_id) do
-          {:ok, {source_type, caster_id, info}}
-        else
-          _missing -> :gone
-        end
+  defp caster_gone?(status_params) do
+    case Keyword.get(status_params, :caster_id) do
+      nil -> false
+      caster_id -> caster_source(caster_id, status_params) == :gone
+    end
+  end
+
+  defp caster_source(caster_id, status_params) do
+    with {:ok, source_type} <- source_type(caster_id, status_params),
+         {:ok, info} <- UnitRegistry.get_unit_info(source_type, caster_id) do
+      {:ok, {source_type, caster_id, info}}
+    else
+      _missing -> :gone
     end
   end
 

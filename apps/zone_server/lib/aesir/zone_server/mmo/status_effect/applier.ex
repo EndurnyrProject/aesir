@@ -32,8 +32,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Applier do
   Applies a status effect to a unit.
 
   Returns `:ok` on success (including when the effect's `on_apply` consumed
-  the application), or `{:error, reason}` when the status is unknown or the
-  target is immune, protected or resisted it. Monster admission also rejects
+  the application), or `{:error, reason}` when the status is unknown, the
+  target is not in the world (`:not_found`), or the target is immune,
+  protected or resisted it. Monster admission also rejects
   scripted player bonuses and unsupported mount/custom numeric statuses,
   including loaded applications; restoration never expands target eligibility.
 
@@ -144,9 +145,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Applier do
   # Reference order: boss immunity (BossResist), then EndReturn, then the Fail
   # list, then the status defense (magic immunity first).
   defp apply_new_status(unit_type, unit_id, status_id, status_params, definition) do
-    entity_info = StartChecks.entity_info(unit_type, unit_id)
-
-    with :ok <- StartChecks.check_resisted(entity_info, status_params, definition) do
+    with {:ok, entity_info} <- UnitRegistry.get_unit_info(unit_type, unit_id),
+         :ok <- StartChecks.check_resisted(entity_info, status_params, definition) do
       case Enum.filter(definition.end_return, &StatusStorage.has_status?(unit_type, unit_id, &1)) do
         [] ->
           apply_unreturned_status(
@@ -285,16 +285,28 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Applier do
       expires_at: nil
     }
 
-    instance =
-      if unit_type == :mob and not Keyword.get(status_params, :loaded, false),
-        do:
-          MobParameters.initialize(
-            instance,
-            GameMode.mode(),
-            monster_parameter_context(unit_id, instance)
-          ),
-        else: instance
+    with {:ok, instance} <- initialize_parameters(unit_type, unit_id, instance, status_params) do
+      overlap_and_store(
+        unit_type,
+        unit_id,
+        status_id,
+        status_params,
+        definition,
+        duration,
+        instance
+      )
+    end
+  end
 
+  defp overlap_and_store(
+         unit_type,
+         unit_id,
+         status_id,
+         status_params,
+         definition,
+         duration,
+         instance
+       ) do
     context = %{loaded: Keyword.get(status_params, :loaded, false)}
 
     case definition.module.before_overlap({unit_type, unit_id}, instance, context) do
@@ -320,15 +332,22 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Applier do
   defp resolve_tick(_tick, %{tick_interval: interval}) when is_integer(interval), do: interval
   defp resolve_tick(tick, _definition), do: tick
 
-  defp monster_parameter_context(unit_id, instance) do
-    source_present? =
-      is_integer(instance.source_id) and
-        UnitRegistry.unit_exists?(instance.source_type, instance.source_id)
+  defp initialize_parameters(:mob, unit_id, instance, status_params) do
+    if Keyword.get(status_params, :loaded, false) do
+      {:ok, instance}
+    else
+      with {:ok, entity_info} <- UnitRegistry.get_unit_info(:mob, unit_id) do
+        source_present? =
+          is_integer(instance.source_id) and
+            UnitRegistry.unit_exists?(instance.source_type, instance.source_id)
 
-    :mob
-    |> StartChecks.entity_info(unit_id)
-    |> Map.put(:source_present, source_present?)
+        context = Map.put(entity_info, :source_present, source_present?)
+        {:ok, MobParameters.initialize(instance, GameMode.mode(), context)}
+      end
+    end
   end
+
+  defp initialize_parameters(_unit_type, _unit_id, instance, _status_params), do: {:ok, instance}
 
   defp meet_overlap(unit_type, unit_id, status_id, status_params, definition, duration, instance) do
     definition = %{definition | end_on_start: ended_on_start(unit_type, unit_id, definition)}
