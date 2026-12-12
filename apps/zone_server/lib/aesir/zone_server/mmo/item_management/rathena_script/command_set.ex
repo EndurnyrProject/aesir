@@ -102,6 +102,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.CommandSet do
     "getskilllv" => %{shape: :call, dsl: "getskilllv", args: [:skill]},
     "checkoption" => %{shape: :call, dsl: "checkoption", args: [:option]},
     "checkfalcon" => %{shape: :call, dsl: "checkfalcon", args: []},
+    "getpartnerid" => %{shape: :call, dsl: "getpartnerid", args: []},
     "groupranditem" => %{
       shape: :item_group_optional,
       dsl: "group_rand_item",

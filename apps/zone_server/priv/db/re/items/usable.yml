@@ -1314,6 +1314,12 @@
   buy: 50000
   id: 681
   name: Sweet Memory of Marriage
+  on_use: |-
+    if Rathena.truthy?(getpartnerid(ctx)) do
+      sc_start(ctx, :sc_wedding, 600000, 0)
+    else
+      ctx
+    end
   type: usable
   weight: 10
 - aegis_name: Realgar_Wine

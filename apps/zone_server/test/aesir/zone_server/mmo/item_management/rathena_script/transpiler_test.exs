@@ -104,6 +104,14 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.TranspilerTest do
     end
   end
 
+  test "a partner check reads the player's partner id" do
+    assert {:ok, source} =
+             Transpiler.transpile("if (getpartnerid()) sc_start SC_WEDDING,600000,0;")
+
+    assert source =~ "Rathena.truthy?(getpartnerid(ctx))"
+    assert source =~ "sc_start(ctx, :sc_wedding, 600000, 0)"
+  end
+
   describe "end-to-end through ScriptCompiler" do
     test "Falcon Flute toggles only with Falconry Mastery and no wug" do
       script =
