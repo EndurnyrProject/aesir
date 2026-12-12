@@ -31,10 +31,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmTwilight2 do
     item_cost: [%{id: 7134, amount: 200}],
     cast_time: [renewal: [], pre_renewal: [3_000]],
     fixed_cast_time: [renewal: [3_000], pre_renewal: []],
-    after_cast_delay: [renewal: [], pre_renewal: [10_000]]
+    after_cast_delay: [renewal: [], pre_renewal: [10_000]],
+    shows_own_effect: true
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skills.Alchemist.TwilightAlchemy
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -51,6 +53,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmTwilight2 do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:failed, PlayerState.t(), :skill_failed, :after_effect}
-  def cast(%PlayerState{} = caster, :self, _level, _definition),
-    do: TwilightAlchemy.cast_batch(caster, 547, 200)
+  def cast(%PlayerState{} = caster, :self, level, definition) do
+    Effect.show(caster, :self, level, definition)
+    TwilightAlchemy.cast_batch(caster, 547, 200)
+  end
 end

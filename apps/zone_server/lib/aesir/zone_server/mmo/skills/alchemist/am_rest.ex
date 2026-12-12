@@ -16,7 +16,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmRest do
     target_type: :self,
     sp_cost: [50],
     cooldown: [renewal: [20_000], pre_renewal: []],
-    damage_kind: :none
+    damage_kind: :none,
+    shows_own_effect: true
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Unit.Player.PlayerState

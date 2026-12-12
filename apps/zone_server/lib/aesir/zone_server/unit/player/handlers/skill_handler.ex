@@ -34,6 +34,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Cooldown
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
   alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
@@ -41,6 +42,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonMission
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning, as: Running
+  alias Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Earthscroll
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -186,6 +188,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
         state = Logout.stamp(state)
         sync_cast_start_stats(state, game_state, charged_game_state)
         penalty = cast_cancel_penalty(game_state.casting, level)
+        {:ok, definition} = Catalog.by_id(@cast_cancel_id)
+        Effect.show(charged_game_state, :self, level, definition)
 
         cancelled_state = cancel_cast(%{state | game_state: charged_game_state}, :castcancel)
         zapped_game_state = zap_sp(cancelled_state.game_state, penalty)
@@ -1201,6 +1205,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
             pending.descriptor.level
           )
 
+        show_settled(new_state.game_state, pending.descriptor, absorbed(count))
+
         broadcast_skill_use(
           new_state.game_state,
           pending.descriptor.skill_id,
@@ -1242,30 +1248,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   defp resolve_deferred(
          state,
          game_state,
-         %Interpreter.Deferred{
-           effect: {:potion_delivery, target_ref, potion_descriptor}
-         } = descriptor,
-         _expected_id
-       ),
-       do: resolve_potion(state, game_state, descriptor, target_ref, potion_descriptor, [])
-
-  defp resolve_deferred(
-         state,
-         game_state,
-         %Interpreter.Deferred{
-           effect: {:potion_delivery, target_ref, potion_descriptor, thrower_damages}
-         } = descriptor,
-         _expected_id
-       ),
-       do:
-         resolve_potion(
-           state,
-           game_state,
+         %Interpreter.Deferred{effect: {:potion_delivery, _ref, _potion, _shown, _damages}} =
            descriptor,
-           target_ref,
-           potion_descriptor,
-           thrower_damages
-         )
+         _expected_id
+       ),
+       do: resolve_potion(state, game_state, descriptor)
 
   defp resolve_deferred(
          state,
@@ -1277,6 +1264,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
       {:ok, settled, item_change} ->
         notify_lifecycle_item(settled.connection_pid, item_change)
         settled = send_homunculus_private_state(settled)
+        show_lifecycle(settled.game_state, descriptor)
 
         broadcast_skill_use(
           settled.game_state,
@@ -1304,6 +1292,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
       {:ok, charged} ->
         rewarded = restore_sp(charged, reward)
         new_state = commit_cast(state, rewarded, descriptor.skill_id, descriptor.level)
+        show_settled(rewarded, descriptor, absorbed(reward))
         broadcast_skill_use(rewarded, descriptor.skill_id, descriptor.level, descriptor.target)
         new_state
 
@@ -1378,6 +1367,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
       cancel_staged_action_timer(state)
       MovementHandler.publish_force_stop_movement(state)
       notify_lifecycle_item(settled.connection_pid, item_change)
+      show_lifecycle(settled.game_state, descriptor)
 
       broadcast_skill_use(
         settled.game_state,
@@ -1404,6 +1394,25 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
 
   defp ensure_no_deferred_skill(%{deferred_skill_result: nil}), do: :ok
   defp ensure_no_deferred_skill(_state), do: {:error, :busy}
+
+  # A settled skill shows its effect on the descriptor's target.
+  defp show_settled(game_state, descriptor, outcome) do
+    {:ok, definition} = Catalog.by_id(descriptor.skill_id)
+    Effect.show(game_state, descriptor.target, descriptor.level, definition, outcome)
+  end
+
+  # An absorb that took nothing still shows itself, as a failure.
+  defp absorbed(0), do: {:error, :nothing_absorbed}
+  defp absorbed(_reward), do: :ok
+
+  # Of the homunculus lifecycle skills, only a rest that went through shows itself.
+  defp show_lifecycle(
+         game_state,
+         %Interpreter.Deferred{effect: {:homunculus_lifecycle, :rest}} = descriptor
+       ),
+       do: show_settled(game_state, descriptor, :ok)
+
+  defp show_lifecycle(_game_state, _descriptor), do: :ok
 
   defp cancel_staged_action_timer(%{game_state: %{continuous_attack_timer: timer_ref}})
        when is_reference(timer_ref) do
@@ -1520,15 +1529,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   defp resolve_potion(
          state,
          game_state,
-         descriptor,
-         target_ref,
-         potion_descriptor,
-         thrower_damages
+         %Interpreter.Deferred{
+           effect: {:potion_delivery, target_ref, potion_descriptor, shown, thrower_damages}
+         } = descriptor
        ) do
     with {:ok, charged} <- Interpreter.settle_deferred(game_state, descriptor),
          {:ok, settled} <- settle_potion_inventory(charged) do
       committed = commit_cast(state, settled, descriptor.skill_id, descriptor.level)
       broadcast_skill_use(settled, descriptor.skill_id, descriptor.level, descriptor.target)
+      AmPotionpitcher.show_throw(settled, descriptor.target, descriptor.level, target_ref, shown)
 
       committed
       |> deliver_potion(target_ref, potion_descriptor)

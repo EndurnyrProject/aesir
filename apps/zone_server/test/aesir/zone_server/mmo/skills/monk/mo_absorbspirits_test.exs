@@ -5,6 +5,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoAbsorbspiritsTest do
   import Aesir.TestEtsSetup
 
   alias Aesir.Commons.Models.Character
+  alias Aesir.Net.SkillCastFailed
+  alias Aesir.Net.SkillEffect
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.MobManagement
@@ -191,6 +193,55 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoAbsorbspiritsTest do
                1,
                MoAbsorbspirits.definition()
              )
+  end
+
+  test "a coin-class caster fails on itself: the skill failure and no effect" do
+    test_pid = self()
+    stub_commit()
+    stub(Broadcast, :to_player, fn 1, packet -> send(test_pid, {:to_player, packet}) end)
+
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, packet ->
+      send(test_pid, {:in_range, packet})
+      :ok
+    end)
+
+    game_state =
+      player_state(1, 100)
+      |> with_spheres(2)
+      |> put_in([Access.key!(:stats), Access.key!(:progression), Access.key!(:job_id)], 24)
+      |> put_in([Access.key!(:stats), Access.key!(:granted_skills)], %{262 => 1})
+
+    state = %SessionState{connection_pid: self(), game_state: game_state}
+
+    assert {:noreply, casting} = SkillHandler.handle_use_skill(state, 262, 1, 1)
+    token = casting.game_state.casting.token
+    Process.cancel_timer(casting.game_state.casting.timer_ref)
+
+    assert {:noreply, settled} = SkillHandler.handle_cast_complete(casting, token)
+    assert settled.game_state.stats.current_state.sp == 95
+    assert SpiritSpheres.count(settled.game_state.spirit_spheres) == 2
+    assert_received {:to_player, %SkillCastFailed{skill_id: 262}}
+    refute_received {:in_range, %SkillEffect{}}
+  end
+
+  @tag game_mode: :renewal
+  test "renewal: a Night Watch is a coin class, refused on itself and as a target" do
+    night_watch = put_in(player_state(2, 20).stats.progression.job_id, 4306)
+    stub(TargetResolver, :resolve, fn 2 -> {:ok, self(), night_watch, :player} end)
+    stub(Targeting, :validate_enemy_relation_allow_dead, fn _caster, _target -> :ok end)
+
+    assert {:failed, _caster, :invalid_target} =
+             MoAbsorbspirits.cast(
+               player_state(1, 20),
+               {:unit, 2},
+               1,
+               MoAbsorbspirits.definition()
+             )
+
+    own = put_in(with_spheres(player_state(1, 20), 2).stats.progression.job_id, 4306)
+
+    assert {:failed, _caster, :invalid_target} =
+             MoAbsorbspirits.cast(own, :self, 1, MoAbsorbspirits.definition())
   end
 
   test "a dead enemy player is still absorbed: the reference never checks the target's life" do

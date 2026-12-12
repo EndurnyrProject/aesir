@@ -11,7 +11,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrSlimpitcher do
   thrower's side (`Targeting.ground_allies/4`) in the 7x7 square around the
   cell takes the result scaled by its own VIT, INT and recovery terms. The
   Emperium and battlefield objects take nothing. A monster recipient takes the
-  HP only.
+  HP only. Each recipient shows Heal's number with no source when it takes HP
+  and SP Recovery's when it takes SP; the skill shows no effect of its own.
 
   Renewal: a 1 s cast plus 1 s fixed. Pre-renewal: a 1 s cast. Both cost 30 SP
   with a 1 s delay. No monster casts it.
@@ -30,13 +31,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrSlimpitcher do
     sp_cost: List.duplicate(30, 10),
     cast_time: List.duplicate(1_000, 10),
     fixed_cast_time: [renewal: List.duplicate(1_000, 10), pre_renewal: []],
-    after_cast_delay: List.duplicate(1_000, 10)
+    after_cast_delay: List.duplicate(1_000, 10),
+    shows_own_effect: true
 
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.PotionRecovery
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
@@ -49,6 +52,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrSlimpitcher do
   @potions {545, 545, 545, 545, 545, 546, 546, 546, 546, 547}
   @emperium 1_288
   @slim_pitcher 478
+  @heal 28
+  @sp_recovery 9
 
   @doc "The level's condensed potion, the only item the throw needs."
   @impl Active
@@ -94,8 +99,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrSlimpitcher do
 
   defp deliver(caster, ref, state, pid, thrown) do
     case PotionRecovery.slim_receive(thrown, PotionRecovery.recipient(state, @slim_pitcher)) do
-      {hp, sp} = amounts when hp > 0 or sp > 0 -> send_heal(caster, ref, state, pid, amounts)
-      _nothing -> []
+      {hp, sp} = amounts when hp > 0 or sp > 0 ->
+        if hp > 0, do: Effect.show_as(0, ref, @heal, hp)
+        if sp > 0, do: Effect.show_as(0, ref, @sp_recovery, sp)
+        send_heal(caster, ref, state, pid, amounts)
+
+      _nothing ->
+        []
     end
   end
 

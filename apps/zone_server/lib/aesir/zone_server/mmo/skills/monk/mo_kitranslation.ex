@@ -5,8 +5,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoKitranslation do
 
   The reference checks the party relation when the cast ends, before anything
   is spent, and a self target passes it. The sphere is spent only when the
-  effect gives it away: a coin class or a destination already holding five
-  spheres fails the paid effect with the requirement's items spared, and a self
+  effect gives it away: a Gunslinger-line coin class (the caster's own
+  included) or a destination already holding five spheres fails the paid
+  effect with the requirement's items spared, and a self
   cast returns the sphere the cast held back with a fresh lifetime, so the
   caster's own count is unchanged.
 
@@ -27,9 +28,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoKitranslation do
     fixed_cast_time: [renewal: [1_000], pre_renewal: []],
     after_cast_delay: [1_000],
     quest_skill: true,
-    quest_owner_job: :monk
+    quest_owner_job: :monk,
+    effect_source: :none,
+    shows_own_effect: true
 
-  alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
+  alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Unit
@@ -38,7 +41,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoKitranslation do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @behaviour Active
-  @coin_jobs [:gunslinger, :rebellion, :baby_gunslinger, :baby_rebellion]
   @sphere_cap 5
   @sphere_duration 600_000
 
@@ -65,7 +67,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoKitranslation do
 
   @impl Active
   def cast(%PlayerState{} = caster, :self, _level, _definition) do
-    if SpiritSpheres.count(caster.spirit_spheres) < @sphere_cap,
+    if not coin_job?(caster) and SpiritSpheres.count(caster.spirit_spheres) < @sphere_cap,
       do: {:ok, refresh_own_sphere(caster)},
       else: {:failed, caster, :invalid_target, :spare_items}
   end
@@ -130,7 +132,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoKitranslation do
   defp party_member(%{party_id: party_id}, %{party_id: party_id}) when party_id != 0, do: :ok
   defp party_member(_caster, _target), do: {:error, :invalid_target}
 
-  defp coin_job?(%{stats: %{progression: %{job_id: job_id}}}) do
-    match?({:ok, job} when job in @coin_jobs, AvailableJobs.job_id_to_name(job_id))
-  end
+  defp coin_job?(%{stats: %{progression: %{job_id: job_id}}}),
+    do: JobLineage.gunslinger_classed?(job_id)
 end

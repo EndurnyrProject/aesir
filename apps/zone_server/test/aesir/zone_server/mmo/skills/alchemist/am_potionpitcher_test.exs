@@ -140,7 +140,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcherTest do
     for {level, item_id} <- [{1, 501}, {2, 502}, {3, 503}, {4, 504}, {5, 505}] do
       state = caster(item_id, learned: %{231 => 5})
 
-      assert {:deferred, updated, {:potion_delivery, {:player, 10}, {:potion, hp, sp}}} =
+      assert {:deferred, updated,
+              {:potion_delivery, {:player, 10}, {:potion, hp, sp}, {hp, sp}, []}} =
                AmPotionpitcher.cast(state, :self, level, definition)
 
       assert ItemContainer.held_amount(updated.inventory, item_id) == 1
@@ -159,7 +160,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcherTest do
     hp =
       roll |> Kernel.*(160) |> div(100) |> Kernel.*(130) |> div(100) |> Kernel.*(130) |> div(100)
 
-    assert {:deferred, _updated, {:potion_delivery, {:player, 10}, {:potion, ^hp, 0}}} =
+    assert {:deferred, _updated,
+            {:potion_delivery, {:player, 10}, {:potion, ^hp, 0}, {^hp, 0}, []}} =
              AmPotionpitcher.cast(state, :self, 1, definition)
   end
 
@@ -174,7 +176,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcherTest do
     hp =
       roll |> Kernel.*(110) |> div(100) |> Kernel.*(102) |> div(100) |> Kernel.*(200) |> div(100)
 
-    assert {:deferred, _updated, {:potion_delivery, {:player, 20}, {:potion, ^hp, 0}}} =
+    assert {:deferred, _updated,
+            {:potion_delivery, {:player, 20}, {:potion, ^hp, 0}, {^hp, 0}, []}} =
              AmPotionpitcher.cast(
                caster(501, party_id: 7, learned: %{231 => 1}),
                {:unit, 20},
@@ -200,7 +203,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcherTest do
     test "heals the thrower, not the target", %{definition: definition} do
       source = "ctx |> heal(hp: 20) |> item_heal(hp: 45..45)"
 
-      assert {:deferred, updated, {:potion_delivery, {:player, 10}, {:potion, hp, 0}}} =
+      assert {:deferred, updated,
+              {:potion_delivery, {:player, 10}, {:potion, hp, 0}, {hp, 0}, []}} =
                throw_with_script(source, definition, 50)
 
       assert updated.stats.current_state.hp == 70
@@ -211,7 +215,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcherTest do
          %{definition: definition} do
       source = "ctx |> heal(hp: -10) |> item_heal(hp: 45..45)"
 
-      assert {:deferred, updated, {:potion_delivery, {:player, 10}, {:potion, _, 0}, [{10, 40}]}} =
+      assert {:deferred, updated,
+              {:potion_delivery, {:player, 10}, {:potion, _, 0}, _shown, [{10, 40}]}} =
                throw_with_script(source, definition, 50)
 
       assert updated.stats.current_state.hp == 40

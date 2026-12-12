@@ -9,6 +9,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
   descriptor settles the potion and the cast costs, then the recipient takes the
   result as a plain heal (Frenzy refuses the HP).
 
+  Every throw that reaches its recipient shows itself, then Heal's number with
+  no source unless the throw restores only SP, then SP Recovery's number when
+  it restores SP. The shown SP is counted before Asura recovery cancels it. A
+  player's throw carries the shown amounts in its descriptor and is shown once
+  the potion is settled, just before the recipient takes it, so a settlement
+  that fails shows nothing.
+
   A monster throws its level's table amount on itself or a friend, with no
   potion; a throw at the Emperium heals nothing. A player can never target the
   Emperium (only itself, its allies and its own Homunculus).
@@ -24,13 +31,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
     range: 9,
     sp_cost: List.duplicate(1, 5),
     after_cast_delay: List.duplicate(500, 5),
-    damage_kind: :none
+    damage_kind: :none,
+    shows_own_effect: true
 
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.PotionRecovery
   alias Aesir.ZoneServer.Mmo.ItemManagement.CompiledItemScripts
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Unit
@@ -44,6 +53,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
 
   @potions %{1 => 501, 2 => 502, 3 => 503, 4 => 504, 5 => 505}
   @emperium 1_288
+  @heal 28
+  @sp_recovery 9
 
   # CompiledItemScripts is created at runtime by ScriptCompiler.compile_all!/1.
   @compile {:no_warn_undefined, CompiledItemScripts}
@@ -117,9 +128,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
          {:ok, recipient} <- recipient(caster, target),
          {:ok, potion, thrower, damages} <- run_script(caster, item_id),
          {:ok, inventory, change} <- ItemContainer.remove(caster.inventory, index, 1) do
-      {hp, sp} = PotionRecovery.player_throw(PotionRecovery.thrower(caster), recipient, potion)
+      shown = PotionRecovery.player_shown(PotionRecovery.thrower(caster), recipient, potion)
+      {hp, sp} = PotionRecovery.restored(shown, recipient)
       updated = take_potion(caster, thrower, inventory, change)
-      {:deferred, updated, delivery(recipient.ref, {:potion, hp, sp}, damages)}
+      {:deferred, updated, {:potion_delivery, recipient.ref, {:potion, hp, sp}, shown, damages}}
     else
       :recipient_dead -> {:skipped, caster, :target_dead}
       nil -> {:error, :missing_potion}
@@ -136,6 +148,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
 
       {:ok, recipient} ->
         {hp, sp} = PotionRecovery.monster_throw(level, recipient)
+        show_throw(caster, target, level, recipient.ref, {hp, sp})
         deliver_from_mob(recipient.ref, hp, sp, caster.instance_id)
         {:ok, caster}
 
@@ -164,6 +177,25 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
 
   def cast_at_skill_unit(caster, _level, _definition), do: {:ok, caster}
 
+  @doc """
+  Shows a throw at `target` whose recipient is `ref`: the skill's own effect,
+  then Heal's number with no source unless only SP is shown, then SP
+  Recovery's number when SP is shown.
+  """
+  @spec show_throw(
+          PlayerState.t() | MobState.t(),
+          Active.target(),
+          pos_integer(),
+          Unit.Ref.t(),
+          {non_neg_integer(), non_neg_integer()}
+        ) :: :ok
+  def show_throw(caster, target, level, ref, {hp, sp}) do
+    Effect.show(caster, target, level, definition())
+    if hp > 0 or sp <= 0, do: Effect.show_as(0, ref, @heal, hp)
+    if sp > 0, do: Effect.show_as(0, ref, @sp_recovery, sp)
+    :ok
+  end
+
   # The script's own `heal` heals the thrower, so the throw commits the state
   # it left (and settles any HP damage it dealt after the commit).
   defp take_potion(caster, thrower, inventory, change) do
@@ -188,9 +220,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
   def read_potion(%PlayerState{} = caster, item_id) do
     with {:ok, potion, _thrower, _damages} <- run_script(caster, item_id), do: {:ok, potion}
   end
-
-  defp delivery(ref, potion, []), do: {:potion_delivery, ref, potion}
-  defp delivery(ref, potion, damages), do: {:potion_delivery, ref, potion, damages}
 
   defp run_script(%PlayerState{} = caster, item_id) do
     ctx = %Ctx{

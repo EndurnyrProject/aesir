@@ -4,9 +4,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoAbsorbspirits do
 
   Self and monster targets settle locally. Player targets use the one-shot
   exchange path and are gated by the server's current PvP policy. Every
-  target check is made by the effect, once the SP is spent: a coin class, a
-  player that is not an enemy, or any other kind of unit fails the cast with
-  the skill failure. A dead player still counts by their relation alone, as the
+  target check is made by the effect, once the SP is spent: a Gunslinger-line
+  coin class (the caster's own included), a player that is not an enemy, or
+  any other kind of unit fails the cast with the skill failure. A dead player
+  still counts by their relation alone, as the
   reference never inspects the target's life here. Another player's Homunculus
   is refused silently before the cast begins.
 
@@ -30,11 +31,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoAbsorbspirits do
     range: 9,
     sp_cost: [5],
     cast_time: [renewal: [], pre_renewal: [2_000]],
-    fixed_cast_time: [renewal: [500], pre_renewal: []]
+    fixed_cast_time: [renewal: [500], pre_renewal: []],
+    shows_own_effect: true
 
   alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
-  alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
+  alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
@@ -44,7 +46,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoAbsorbspirits do
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
 
   @behaviour Active
-  @coin_jobs [:gunslinger, :rebellion, :baby_gunslinger, :baby_rebellion]
 
   @doc """
   A player may not absorb from another player's Homunculus; the use is
@@ -74,7 +75,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoAbsorbspirits do
   def cast(caster, :self, _level, _definition) do
     self_ref = {:player, caster.character_id}
 
-    if CombatPermissions.blocked?(self_ref, self_ref) do
+    if coin_job?(caster) or CombatPermissions.blocked?(self_ref, self_ref) do
       {:failed, caster, :invalid_target}
     else
       {spheres, consumed} = SpiritSpheres.clear(caster.spirit_spheres)
@@ -124,7 +125,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoAbsorbspirits do
     end
   end
 
-  defp coin_job?(%{stats: %{progression: %{job_id: job_id}}}) do
-    match?({:ok, job} when job in @coin_jobs, AvailableJobs.job_id_to_name(job_id))
-  end
+  defp coin_job?(%{stats: %{progression: %{job_id: job_id}}}),
+    do: JobLineage.gunslinger_classed?(job_id)
 end

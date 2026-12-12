@@ -1,0 +1,12 @@
+# Casts the player handler settles, or that show themselves before a failure.
+243	am_callhomun	none	-	none	-
+244	am_rest	caster	level	caster	level
+247	am_resurrecthomun	none	-	none	-
+231	am_potionpitcher	caster	level	caster	level
+478	cr_slimpitcher	none	-	none	-
+496	am_twilight1	caster	level	caster	level
+497	am_twilight2	caster	level	caster	level
+498	am_twilight3	caster	level	caster	level
+262	mo_absorbspirits	caster	level	caster	level
+1015	mo_kitranslation	none	-	none	-
+275	sa_castcancel	caster	level	caster	level

@@ -20,8 +20,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
 
   Both then add the thrower's H.Plus (players only), then Critical Wound
   reduces HP and SP. No Recovery replaces that penalty with 100%. In renewal
-  a Homunculus recipient takes three times the remaining HP, and Asura recovery
-  cancels SP. Every step truncates on its own.
+  a Homunculus recipient takes three times the remaining HP. These are the
+  amounts the throw shows; then, in renewal, Asura recovery on the recipient
+  cancels the SP it takes. Every step truncates on its own.
 
   Not modelled, as their statuses do not exist yet: the Soul Link Alchemist
   base-level bonus, Water Insignia and Death Hurt.
@@ -194,7 +195,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
 
   @doc "The `{hp, sp}` a player's throw of `potion` restores on `recipient`."
   @spec player_throw(thrower(), recipient(), potion()) :: {integer(), integer()}
-  def player_throw(thrower, recipient, potion) do
+  def player_throw(thrower, recipient, potion),
+    do: thrower |> player_shown(recipient, potion) |> restored(recipient)
+
+  @doc """
+  The `{hp, sp}` a player's throw of `potion` shows on `recipient`: what it
+  restores before Asura recovery cancels the SP.
+  """
+  @spec player_shown(thrower(), recipient(), potion()) :: {integer(), integer()}
+  def player_shown(thrower, recipient, potion) do
     rate = 100 + 10 * thrower.pitcher + 5 * thrower.learning_potion
 
     {hp, sp} = base(potion, rate, recipient)
@@ -219,6 +228,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
 
     {stat_scaled(hp, recipient.vit, recipient, recipient.hp_recovery), 0}
     |> finish(recipient, 0)
+    |> restored(recipient)
+  end
+
+  @doc "The `{hp, sp}` `recipient` takes from shown amounts: in renewal, Asura recovery cancels the SP."
+  @spec restored({integer(), integer()}, recipient()) :: {integer(), integer()}
+  def restored({hp, sp}, %{ref: {type, id}}) do
+    if GameMode.mode() == :renewal and StatusStorage.has_status?(type, id, :sc_extremityfist),
+      do: {hp, 0},
+      else: {hp, sp}
   end
 
   defp base(%{per_hp: per_hp, per_sp: per_sp}, rate, recipient) when per_hp > 0 or per_sp > 0 do
@@ -248,8 +266,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
   end
 
   defp finish(amounts, recipient, hplus) do
-    renewal? = GameMode.mode() == :renewal
-    {type, id} = recipient.ref
+    {type, _id} = recipient.ref
 
     {hp, sp} =
       amounts
@@ -258,10 +275,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
 
     {hp, sp} = healing_penalty({hp, sp}, recipient.ref)
 
-    hp = if renewal? and type == :homunculus, do: hp * 3, else: hp
-
-    if renewal? and StatusStorage.has_status?(type, id, :sc_extremityfist),
-      do: {hp, 0},
+    if GameMode.mode() == :renewal and type == :homunculus,
+      do: {hp * 3, sp},
       else: {hp, sp}
   end
 

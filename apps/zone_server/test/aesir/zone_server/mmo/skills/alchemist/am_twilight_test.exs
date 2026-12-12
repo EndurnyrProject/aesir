@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmTwilightTest do
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Party.Member
   alias Aesir.ZoneServer.Party.State, as: PartyState
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.ItemContainer
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -25,6 +26,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmTwilightTest do
   @white_slim_materials [{7133, 1}, {504, 200}, {1092, 200}, {1061, 200}]
 
   setup :set_mimic_from_context
+
+  # The caster has no position; the effect the skill shows is not under test here.
+  setup do
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+    :ok
+  end
 
   setup do
     previous_rng = Application.get_env(:zone_server, :forge_rng)

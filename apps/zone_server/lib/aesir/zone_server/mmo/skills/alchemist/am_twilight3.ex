@@ -34,11 +34,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmTwilight3 do
     item_cost: [%{id: 7134, amount: 200}],
     cast_time: [renewal: [], pre_renewal: [3_000]],
     fixed_cast_time: [renewal: [3_000], pre_renewal: []],
-    after_cast_delay: [renewal: [], pre_renewal: [10_000]]
+    after_cast_delay: [renewal: [], pre_renewal: [10_000]],
+    shows_own_effect: true
 
   alias Aesir.ZoneServer.Mmo.ItemManagement.Production.Produce
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skills.Alchemist.TwilightAlchemy
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -60,13 +62,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmTwilight3 do
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, PlayerState.t()} | {:failed, PlayerState.t(), :skill_failed}
-  def cast(%PlayerState{} = caster, :self, _level, _definition) do
+  def cast(%PlayerState{} = caster, :self, level, definition) do
     menu = caster.open_menu_skill_id
 
     with {:ok, alcohol} <- Produce.producible(caster, @alcohol, -1, menu, 100),
          {:ok, acid} <- Produce.producible(caster, @acid_bottle, -1, menu, 50),
          {:ok, fire} <- Produce.producible(caster, @fire_bottle, -1, menu, 50),
          true <- first_stack_amount(caster.inventory, @empty_bottle) >= @empty_bottles_needed do
+      Effect.show(caster, :self, level, definition)
+
       {:ok,
        caster
        |> TwilightAlchemy.add_batch(alcohol, 100)

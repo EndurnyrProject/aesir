@@ -14,7 +14,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaCastcancel do
     max_level: 5,
     target_type: :self,
     damage_kind: :magic,
-    sp_cost: [2, 2, 2, 2, 2]
+    sp_cost: [2, 2, 2, 2, 2],
+    shows_own_effect: true
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
 

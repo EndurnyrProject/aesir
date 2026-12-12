@@ -5,6 +5,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoKitranslationTest do
   import Aesir.TestEtsSetup
 
   alias Aesir.Commons.Models.Character
+  alias Aesir.Net.SkillCastFailed
+  alias Aesir.Net.SkillEffect
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Cost
@@ -133,6 +135,45 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoKitranslationTest do
     assert {:failed, paid, :invalid_target} = Interpreter.cast(source, 1_015, 1, :self)
     assert paid.stats.current_state.sp == source.stats.current_state.sp - 40
     assert SpiritSpheres.count(paid.spirit_spheres) == 5
+  end
+
+  test "a coin-class caster fails on itself: the skill failure, no effect, its sphere kept" do
+    test_pid = self()
+    stub_commit()
+    stub(Broadcast, :to_player, fn 1, packet -> send(test_pid, {:to_player, packet}) end)
+
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, packet ->
+      send(test_pid, {:in_range, packet})
+      :ok
+    end)
+
+    gunslinger = player_state(1, party_id: 0, job_id: 24) |> with_sphere()
+    source = put_in(gunslinger.stats.granted_skills, %{1_015 => 1})
+    state = %SessionState{connection_pid: self(), game_state: source}
+
+    assert {:noreply, casting} = SkillHandler.handle_use_skill(state, 1_015, 1, 1)
+    token = casting.game_state.casting.token
+    Process.cancel_timer(casting.game_state.casting.timer_ref)
+
+    assert {:noreply, settled} = SkillHandler.handle_cast_complete(casting, token)
+    assert settled.game_state.stats.current_state.sp == 60
+    assert SpiritSpheres.count(settled.game_state.spirit_spheres) == 1
+    assert_received {:to_player, %SkillCastFailed{skill_id: 1_015}}
+    refute_received {:in_range, %SkillEffect{}}
+  end
+
+  @tag game_mode: :renewal
+  test "renewal: a Night Watch is a coin class, refused on itself and as a target" do
+    :ok = UnitRegistry.register_player(player_state(2, party_id: 10, job_id: 4306), self())
+    source = player_state(1, party_id: 10) |> with_sphere()
+
+    assert {:failed, _caster, :invalid_target, :spare_items} =
+             MoKitranslation.cast(source, {:unit, 2}, 1, MoKitranslation.definition())
+
+    own = player_state(1, party_id: 0, job_id: 4306) |> with_sphere()
+
+    assert {:failed, _caster, :invalid_target, :spare_items} =
+             MoKitranslation.cast(own, :self, 1, MoKitranslation.definition())
   end
 
   defp player_state(id, opts) do

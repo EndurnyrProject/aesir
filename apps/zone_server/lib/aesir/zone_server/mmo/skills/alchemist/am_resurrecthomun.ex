@@ -16,7 +16,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmResurrecthomun do
     cast_time: List.duplicate(2_000, 5),
     fixed_cast_time: [renewal: List.duplicate(1_000, 5), pre_renewal: []],
     cooldown: [renewal: [140_000, 110_000, 80_000, 50_000, 20_000], pre_renewal: []],
-    damage_kind: :none
+    damage_kind: :none,
+    effect_source: :none,
+    shows_own_effect: true
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
 

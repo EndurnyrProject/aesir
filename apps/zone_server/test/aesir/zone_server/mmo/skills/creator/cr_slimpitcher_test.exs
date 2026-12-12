@@ -111,12 +111,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrSlimpitcherTest do
     :ok = UnitRegistry.register_unit(:homunculus, 500, HomunculusState, companion, self())
     :ok = SpatialIndex.add_unit(:homunculus, 500, 101, 100, "prontera")
 
-    expect(Broadcast, :to_in_range, fn "prontera", 100, 100, _range, packet ->
-      assert %Aesir.Net.GroundSkill{skill_id: 478, src_id: 10, level: 1, x: 100, y: 100} = packet
+    test_pid = self()
+
+    stub(Broadcast, :to_in_range, fn map, x, y, _range, packet ->
+      send(test_pid, {:broadcast, {map, x, y}, packet})
       :ok
     end)
-
-    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
 
     caster = %{
       caster
@@ -131,6 +131,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrSlimpitcherTest do
     assert cast.inventory[0].amount == 1
 
     assert {:homunculus, {:apply_heal, 500, {:potion, homunculus_hp, 0}, {:player, 10}}} in effects
+
+    assert_received {:broadcast, {"prontera", 100, 100},
+                     %Aesir.Net.GroundSkill{skill_id: 478, src_id: 10, level: 1, x: 100, y: 100}}
+
+    assert_received {:broadcast, {"prontera", 101, 100},
+                     %Aesir.Net.SkillEffect{
+                       skill_id: 28,
+                       level: ^homunculus_hp,
+                       src_id: 0,
+                       target_id: 500
+                     }}
   end
 
   defp place_player(state, {x, y}) do
