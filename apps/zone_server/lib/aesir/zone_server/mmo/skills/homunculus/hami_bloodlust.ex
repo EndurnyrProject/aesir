@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiBloodlust do
   @moduledoc "Blood Lust (HAMI_BLOODLUST)."
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 8008,
     name: :hami_bloodlust,
     hit: :normal,
@@ -17,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiBloodlust do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
 
@@ -26,19 +28,21 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiBloodlust do
   @spec cast(HomunculusState.t(), :self, 1..3, map()) ::
           {:ok, HomunculusState.t()} | {:error, atom()}
   def cast(%HomunculusState{} = caster, :self, level, definition) do
-    StatusInterpreter.apply_status(
-      :homunculus,
-      caster.world_gid,
-      :sc_bloodlust,
-      duration: Definition.table_at_level(definition.duration, level),
-      caster_id: caster.world_gid,
-      source_type: :homunculus,
-      val1: level,
-      val2: 20 + 10 * level,
-      val3: 9 * level,
-      val4: 20
-    )
+    started =
+      StatusInterpreter.apply_status(
+        :homunculus,
+        caster.world_gid,
+        :sc_bloodlust,
+        duration: Definition.table_at_level(definition.duration, level),
+        caster_id: caster.world_gid,
+        source_type: :homunculus,
+        val1: level,
+        val2: 20 + 10 * level,
+        val3: 9 * level,
+        val4: 20
+      )
 
+    Effect.show(caster, :self, level, definition, started)
     {:ok, caster}
   end
 end

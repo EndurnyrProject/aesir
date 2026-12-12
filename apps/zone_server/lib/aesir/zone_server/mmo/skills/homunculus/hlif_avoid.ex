@@ -4,11 +4,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifAvoid do
   with the larger bonus applying to Lif.
 
   Both modes: the use checks its owner as `Shared.HomunculusMaster` does; a dead
-  owner does not refuse it, the cast spends its SP and starts nothing on the
-  owner.
+  owner does not refuse it, the cast spends its SP and starts and shows
+  nothing.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 8_002,
     name: :hlif_avoid,
     hit: :normal,
@@ -24,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifAvoid do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skills.Shared.HomunculusMaster
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
@@ -37,6 +39,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifAvoid do
 
   @impl Active
   def cast(%HomunculusState{} = caster, :self, level, definition) do
+    if HomunculusMaster.owner_dead?(caster),
+      do: {:ok, caster},
+      else: start(caster, level, definition)
+  end
+
+  defp start(caster, level, definition) do
     duration = Definition.table_at_level(definition.duration, level)
 
     common = [
@@ -53,12 +61,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifAvoid do
       common |> Keyword.put(:val2, 10 * level) |> Keyword.put(:owner_refresh, :notify)
     )
 
-    StatusInterpreter.apply_status(
-      :homunculus,
-      caster.world_gid,
-      :sc_avoid,
-      Keyword.put(common, :val2, 40 * level)
-    )
+    started =
+      StatusInterpreter.apply_status(
+        :homunculus,
+        caster.world_gid,
+        :sc_avoid,
+        Keyword.put(common, :val2, 40 * level)
+      )
+
+    Effect.show(caster, :self, level, definition, started)
 
     {:ok, caster}
   end

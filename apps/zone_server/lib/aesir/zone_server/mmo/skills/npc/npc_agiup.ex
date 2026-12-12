@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcAgiup do
   player's request as `:self`).
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 350,
     name: :npc_agiup,
     requires: [],
@@ -22,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcAgiup do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -30,20 +32,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcAgiup do
   @flee_rate 100
 
   @impl Active
-  @spec cast(Active.caster(), Active.target(), pos_integer(), struct()) ::
-          {:ok, Active.caster()} | {:error, atom()}
+  @spec cast(Active.caster(), Active.target(), pos_integer(), struct()) :: {:ok, Active.caster()}
   def cast(caster, _target, level, definition) do
     {unit_type, caster_id} = Active.target_unit_ref(caster, :self)
 
-    case StatusInterpreter.apply_status(unit_type, caster_id, :sc_agiup,
-           val1: @move_haste,
-           val2: @flee_rate,
-           duration: Definition.table_at_level(definition.duration, level),
-           caster_id: caster_id,
-           source_id: caster_id
-         ) do
-      :ok -> {:ok, caster}
-      {:error, _reason} = error -> error
-    end
+    started =
+      StatusInterpreter.apply_status(unit_type, caster_id, :sc_agiup,
+        val1: @move_haste,
+        val2: @flee_rate,
+        duration: Definition.table_at_level(definition.duration, level),
+        caster_id: caster_id,
+        source_id: caster_id
+      )
+
+    Effect.show(caster, :self, level, definition, started)
+    {:ok, caster}
   end
 end

@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.HomunculusMaster do
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -40,6 +41,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.HomunculusMaster do
          :ok <- check_concealment(caster, owner, definition),
          :ok <- check_reach(caster, owner) do
       {:ok, owner}
+    end
+  end
+
+  @doc """
+  Whether the owner a cast lands on is dead. Such a cast keeps its cost and
+  does nothing else: no effect, heal or status.
+  """
+  @spec owner_dead?(HomunculusState.t()) :: boolean()
+  def owner_dead?(%HomunculusState{} = caster) do
+    case resolve_owner(caster) do
+      {:ok, owner} -> not Unit.living?(owner)
+      {:error, :owner_not_found} -> false
     end
   end
 

@@ -426,7 +426,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusAmistrSkillsTest do
 
       assert {:noreply, swapped} =
                CommandHandler.local_effect(
-                 {:homunculus, {:castling_swap, homunculus.world_gid}},
+                 {:homunculus, {:castling_swap, homunculus.world_gid, 1}},
                  staged
                )
 

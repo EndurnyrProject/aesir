@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcWidesilence do
   Equipment autocasts and monster casts use the same effect.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 663,
     name: :npc_widesilence,
     display_name: "Wide Silence",

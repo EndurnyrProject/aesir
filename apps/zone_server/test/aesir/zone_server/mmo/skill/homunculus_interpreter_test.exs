@@ -163,7 +163,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.HomunculusInterpreterTest do
              Interpreter.auto_cast(caster, definition.id, 1, {:ground, 12, 10})
   end
 
-  test "Healing Touch returns the exact owner cost marker and owner-only heal" do
+  test "Healing Touch returns the exact owner cost marker, its shown amount and owner-only heal" do
     caster = homunculus(%{level: 20, int: 5, learned_skills: %{8_001 => 5, 8_003 => 3}})
     caster = %{caster | combat_stats: %{caster.combat_stats | matk_min: 77, matk_max: 77}}
     register_active(caster, owner())
@@ -180,6 +180,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.HomunculusInterpreterTest do
 
     assert effects == [
              {:owner_item_cost, 545, 1},
+             {:homunculus,
+              {:show_effect, {:unit, {:player, 100}}, healed, HlifHeal.definition()}},
              {:player, {:apply_heal, healed, {:homunculus, caster.world_gid}}}
            ]
   end
@@ -287,11 +289,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.HomunculusInterpreterTest do
     assert {:error, :skill_not_learned} =
              Interpreter.begin_cast(original, 8_004, 1, :self)
 
-    assert {:instant, updated, []} =
+    assert {:instant, updated, effects} =
              Interpreter.begin_cast(evolved, 8_004, 1, :self)
 
     assert updated.sp == 0
-    assert StatusStorage.has_status?(:homunculus, evolved.world_gid, :sc_change)
+
+    if GameMode.mode() == :renewal do
+      assert effects == []
+      assert StatusStorage.has_status?(:homunculus, evolved.world_gid, :sc_change)
+    else
+      assert List.last(effects) == {:homunculus, {:mental_change, evolved.world_gid, 1}}
+    end
   end
 
   test "completion revalidates definition level and active kind" do

@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiCastle do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 8005,
     name: :hami_castle,
     hit: :normal,
@@ -58,7 +59,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiCastle do
         {:ok, caster}
 
       chance_success?(level, :rand.uniform(100)) ->
-        {:local_effects, caster, [{:homunculus, {:castling_swap, caster.world_gid}}]}
+        {:local_effects, caster, [{:homunculus, {:castling_swap, caster.world_gid, level}}]}
 
       true ->
         {:local_effects, caster, [{:player, {:skill_failed, definition.id}}]}

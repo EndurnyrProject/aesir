@@ -15,7 +15,9 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CastingHandler do
   alias Aesir.ZoneServer.Mmo.Combat.ElementModifiers
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster.Homunculus, as: CasterHomunculus
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
+  alias Aesir.ZoneServer.Mmo.Skills.Homunculus.HvanExplosion
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Homunculus.Clock
   alias Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler
@@ -433,6 +435,8 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CastingHandler do
       session
       |> rearm_cooldown(homunculus)
       |> StateCommit.commit(homunculus)
+
+    Effect.show(homunculus, :self, descriptor.skill_level, HvanExplosion.definition())
 
     Combat.execute_misc_splash(homunculus, descriptor.center, descriptor.radius,
       skill_id: descriptor.skill_id,

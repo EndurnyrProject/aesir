@@ -4,18 +4,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.WideAilment do
 
   Living enemies in the square are affected without a wall check, including
   units sharing the center cell. Every recipient makes its ordinary status
-  defense against a 100% base chance. Player casts use their session's normal
-  skill visual; other casters broadcast the no-damage effect here.
+  defense against a 100% base chance. Every caster shows the skill's effect on
+  its target before the ailments land.
   """
 
-  alias Aesir.Net.SkillEffect
-  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
-  alias Aesir.ZoneServer.Unit.Broadcast
 
   @doc "Applies the declared ailment to the target-centered enemy square."
   @spec cast(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
@@ -34,6 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.WideAilment do
       combatant = caster.__struct__.to_combatant(caster)
       radius = Definition.splash_radius_at_level(definition, level)
       duration = Definition.table_at_level(definition.duration, level)
+      Effect.show(caster, {:unit, target}, level, definition)
 
       for {type, id} <- Combat.splash_targets(map_name, {cx, cy}, radius, combatant) do
         StatusInterpreter.apply_status(type, id, definition.status,
@@ -44,16 +43,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.WideAilment do
           caster_id: combatant.unit_id,
           source_type: combatant.unit_type
         )
-      end
-
-      if combatant.unit_type != :player do
-        Broadcast.to_in_range(map_name, cx, cy, Config.view_range(), %SkillEffect{
-          skill_id: definition.id,
-          level: level,
-          src_id: combatant.unit_id,
-          target_id: target_id(target),
-          result: 1
-        })
       end
 
       {:ok, caster}
@@ -72,7 +61,4 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.WideAilment do
       {:error, _reason} = error -> error
     end
   end
-
-  defp target_id({_type, id}), do: id
-  defp target_id(id), do: id
 end

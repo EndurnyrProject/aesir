@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HvanCaprice do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 8_013,
     name: :hvan_caprice,
     hit: :normal,

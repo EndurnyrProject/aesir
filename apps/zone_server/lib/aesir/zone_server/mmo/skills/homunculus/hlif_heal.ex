@@ -6,11 +6,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifHeal do
   bonuses. The Homunculus is never healed by this skill.
 
   Both modes: the use checks its owner as `Shared.HomunculusMaster` does; a dead
-  owner does not refuse it, the cast spends its SP and potion and heals
-  nothing.
+  owner does not refuse it, the cast spends its SP and potion and shows and
+  heals nothing. Once the potion is paid the effect shows the amount on the
+  owner, then the owner heals; an owner in Berserk, Saturday Night Fever or
+  Hermode, or immune to magic, shows 0 and heals nothing.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 8_001,
     name: :hlif_heal,
     hit: :normal,
@@ -23,11 +26,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifHeal do
     cooldown: List.duplicate(20_000, 5),
     item_cost: [%{id: 545, amount: 1}]
 
+  alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Combat.SkillHeal
-  alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skills.Shared.HomunculusMaster
-  alias Aesir.ZoneServer.Unit
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
 
   @behaviour Active
@@ -42,32 +45,34 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifHeal do
         %HomunculusState{} = caster,
         :self,
         level,
-        %{item_cost: [%{id: item_id, amount: amount}]}
+        %{item_cost: [%{id: item_id, amount: amount}]} = definition
       ) do
     cost = {:owner_item_cost, item_id, amount}
-
-    if owner_dead?(caster),
-      do: {:local_effects, caster, [cost]},
-      else: {:local_effects, caster, [cost, heal(caster, level)]}
-  end
-
-  defp owner_dead?(caster) do
-    case resolve_owner(caster) do
-      {:ok, owner} -> not Unit.living?(owner)
-      {:error, _reason} -> false
-    end
-  end
-
-  defp heal(caster, level) do
     owner = {:player, caster.owner_character_id}
-    restored = SkillHeal.amount(SkillHeal.caster(caster), owner, definition().id, level, true)
-    {:player, {:apply_heal, restored, {:homunculus, caster.world_gid}}}
+
+    if HomunculusMaster.owner_dead?(caster) do
+      {:local_effects, caster, [cost]}
+    else
+      restored = amount(caster, owner, level)
+      shown = {:homunculus, {:show_effect, {:unit, owner}, restored, definition}}
+      {:local_effects, caster, [cost, shown | heal(caster, restored)]}
+    end
   end
 
-  defp resolve_owner(%HomunculusState{owner_character_id: owner_character_id}) do
-    case TargetResolver.resolve({:player, owner_character_id}) do
-      {:ok, _pid, owner, :player} -> {:ok, owner}
-      {:error, _reason} -> {:error, :owner_not_found}
-    end
+  defp heal(_caster, 0), do: []
+
+  defp heal(caster, restored),
+    do: [{:player, {:apply_heal, restored, {:homunculus, caster.world_gid}}}]
+
+  defp heal_voided?({type, id} = owner) do
+    Enum.any?([:sc_hermode, :sc_berserk, :sc_saturdaynightfever], fn status ->
+      StatusStorage.has_status?(type, id, status)
+    end) or MagicDefense.immune?(owner)
+  end
+
+  defp amount(caster, owner, level) do
+    if heal_voided?(owner),
+      do: 0,
+      else: SkillHeal.amount(SkillHeal.caster(caster), owner, definition().id, level, true)
   end
 end

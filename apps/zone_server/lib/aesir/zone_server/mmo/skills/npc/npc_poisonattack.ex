@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcPoisonattack do
   Identical in both modes.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 188,
     name: :npc_poisonattack,
     requires: [],

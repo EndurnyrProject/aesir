@@ -114,6 +114,15 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
   end
 
   @doc """
+  Heals the mob, then shows `skill_id`'s effect on it from `source_id` (0 for
+  none) with the HP it accepted.
+  """
+  @spec heal(pid(), integer(), {non_neg_integer(), integer()}) :: :ok
+  def heal(pid, amount, {_source_id, _skill_id} = shown_as) do
+    GenServer.cast(pid, {:unit, {:heal, amount, shown_as}})
+  end
+
+  @doc """
   Takes `amount` HP from the mob without any source, aggro, damage log or kill.
   Does nothing unless `amount` is below current HP.
   """
@@ -533,6 +542,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
   @impl GenServer
   def handle_cast({:unit, {:heal, amount}}, state) do
     CombatHandler.handle_heal(amount, state)
+  end
+
+  @impl GenServer
+  def handle_cast({:unit, {:heal, amount, shown_as}}, state) do
+    CombatHandler.handle_heal(amount, state, shown_as)
   end
 
   @impl GenServer

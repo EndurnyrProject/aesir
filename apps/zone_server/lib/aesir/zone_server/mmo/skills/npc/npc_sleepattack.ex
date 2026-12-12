@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSleepattack do
   duration, falling back to the status definition's own duration.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 182,
     name: :npc_sleepattack,
     requires: [],

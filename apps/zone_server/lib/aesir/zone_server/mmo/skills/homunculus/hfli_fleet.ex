@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliFleet do
   @moduledoc "Fleeting Move, Filir's ranked ASPD and ATK buff."
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 8010,
     name: :hfli_fleet,
     status: :sc_fleet,
@@ -16,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliFleet do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -31,7 +33,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliFleet do
       duration: Definition.table_at_level(definition.duration, level)
     ]
 
-    StatusInterpreter.apply_status(:homunculus, caster.world_gid, :sc_fleet, params)
+    started = StatusInterpreter.apply_status(:homunculus, caster.world_gid, :sc_fleet, params)
+    Effect.show(caster, :self, level, definition, started)
     {:ok, caster}
   end
 end

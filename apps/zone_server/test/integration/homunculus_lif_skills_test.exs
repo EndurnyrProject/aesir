@@ -46,11 +46,17 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifSkillsTest do
           ) do
       caster = formula_lif(level, int, brain, matk)
 
+      delivered =
+        if expected > 0, do: [{:player, {:apply_heal, expected, {:homunculus, 700}}}], else: []
+
       assert {:local_effects, ^caster,
               [
                 {:owner_item_cost, @red_slim_potion, 1},
-                {:player, {:apply_heal, ^expected, {:homunculus, 700}}}
+                {:homunculus, {:show_effect, {:unit, {:player, 42}}, ^expected, _definition}}
+                | delivery
               ]} = HlifHeal.cast(caster, :self, rank, HlifHeal.definition())
+
+      assert delivery == delivered
     end
   end
 
@@ -256,7 +262,14 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifSkillsTest do
     status = StatusStorage.get_status(:homunculus, state.homunculus.world_gid, :sc_change)
     assert {status.val1, status.val2, status.val3} == {3, 90, 60}
     assert status.expires_at >= before + 300_000 and status.expires_at <= after_ + 300_000
-    assert cast.homunculus.sp == state.homunculus.sp - 100
+
+    if Aesir.Commons.GameMode.mode() == :pre_renewal,
+      do:
+        assert(
+          {cast.homunculus.hp, cast.homunculus.sp} ==
+            {state.homunculus.max_hp, state.homunculus.max_sp}
+        ),
+      else: assert(cast.homunculus.sp == state.homunculus.sp - 100)
 
     assert_in_delta cast.homunculus.cooldowns[8_004] - System.monotonic_time(:millisecond),
                     1_200_000,

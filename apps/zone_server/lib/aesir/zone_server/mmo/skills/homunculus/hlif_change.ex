@@ -2,9 +2,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifChange do
   @moduledoc """
   Mental Change (HLIF_CHANGE). Temporarily increases evolved Lif's VIT and INT.
   Natural expiration is handled by the Homunculus status lifecycle.
+
+  Pre-renewal: the cast first restores Lif's HP and SP to full, then starts
+  the status, whether or not it starts.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 8_004,
     name: :hlif_change,
     hit: :normal,
@@ -18,15 +22,36 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifChange do
     status: :sc_change,
     damage_kind: :none
 
+  alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
 
   @behaviour Active
 
   @impl Active
-  def cast(%HomunculusState{} = caster, :self, level, definition) do
+  def cast(%HomunculusState{world_gid: gid} = caster, :self, level, _definition) do
+    if GameMode.mode() == :pre_renewal do
+      missing = {:potion, caster.max_hp - caster.hp, caster.max_sp - caster.sp}
+
+      {:local_effects, caster,
+       [
+         {:homunculus, {:apply_heal, gid, missing, {:homunculus, gid}}},
+         {:homunculus, {:mental_change, gid, level}}
+       ]}
+    else
+      start(caster, level)
+      {:ok, caster}
+    end
+  end
+
+  @doc "Starts Mental Change on `caster` and shows the start result."
+  @spec start(HomunculusState.t(), pos_integer()) :: :ok
+  def start(%HomunculusState{} = caster, level) do
+    definition = definition()
+
     params = [
       val1: level,
       val2: 30 * level,
@@ -36,7 +61,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifChange do
       duration: Definition.table_at_level(definition.duration, level)
     ]
 
-    StatusInterpreter.apply_status(:homunculus, caster.world_gid, :sc_change, params)
-    {:ok, caster}
+    started = StatusInterpreter.apply_status(:homunculus, caster.world_gid, :sc_change, params)
+    Effect.show(caster, :self, level, definition, started)
   end
 end

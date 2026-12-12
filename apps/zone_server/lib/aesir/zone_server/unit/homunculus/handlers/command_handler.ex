@@ -17,8 +17,11 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
   alias Aesir.ZoneServer.Mmo.Homunculus.Ai.Config, as: AiConfig
   alias Aesir.ZoneServer.Mmo.Homunculus.ExpTable
   alias Aesir.ZoneServer.Mmo.Homunculus.LifecycleSkills
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter, as: SkillInterpreter
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
+  alias Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiCastle
+  alias Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifChange
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit
@@ -212,13 +215,33 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
   @doc "Applies one aggregate-local Homunculus effect without messaging the owner process."
   @spec local_effect(tuple(), SessionState.t()) :: local_effect_result()
   def local_effect(
-        {:homunculus, {:castling_swap, gid}},
+        {:homunculus, {:castling_swap, gid, level}},
         %SessionState{
           game_state: %PlayerState{},
           homunculus: %HomunculusState{world_gid: gid}
         } = session
-      ),
-      do: CastlingHandler.swap(session, gid)
+      ) do
+    with {:noreply, swapped} = result <- CastlingHandler.swap(session, gid) do
+      Effect.show(swapped.homunculus, :self, level, HamiCastle.definition())
+      result
+    end
+  end
+
+  def local_effect(
+        {:homunculus, {:show_effect, target, number, definition}},
+        %SessionState{homunculus: %HomunculusState{} = homunculus} = session
+      ) do
+    Effect.show(homunculus, target, number, definition)
+    {:noreply, session}
+  end
+
+  def local_effect(
+        {:homunculus, {:mental_change, gid, level}},
+        %SessionState{homunculus: %HomunculusState{world_gid: gid} = homunculus} = session
+      ) do
+    HlifChange.start(homunculus, level)
+    {:noreply, session}
+  end
 
   def local_effect({:homunculus, event}, %SessionState{} = session),
     do: CombatHandler.handle(event, session)

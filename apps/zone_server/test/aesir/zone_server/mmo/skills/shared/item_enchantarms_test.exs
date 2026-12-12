@@ -1,6 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Shared.ItemEnchantarmsTest do
   use ExUnit.Case, async: true
   import Mimic
+  import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Shared.ItemEnchantarms
@@ -10,6 +11,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.ItemEnchantarmsTest do
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
+
+  setup do
+    stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
+      :ok
+    end)
+
+    :ok
+  end
 
   # The level selects the element, not the strength: element id = level - 1.
   @elements [
@@ -32,7 +41,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.ItemEnchantarmsTest do
 
   for {level, element} <- @elements do
     test "level #{level} endows the #{element} element" do
-      caster = %{character_id: 42}
+      caster = build(:player_state, character_id: 42)
 
       expect(StatusInterpreter, :apply_status, fn :player, 42, :sc_enchantarms, params ->
         send(self(), {:val1, params[:val1]})
@@ -50,7 +59,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.ItemEnchantarmsTest do
   end
 
   test "the endow lasts 20 minutes at every level" do
-    caster = %{character_id: 42}
+    caster = build(:player_state, character_id: 42)
 
     expect(StatusInterpreter, :apply_status, 10, fn :player, 42, :sc_enchantarms, params ->
       send(self(), {:duration, params[:duration]})
@@ -66,6 +75,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.ItemEnchantarmsTest do
   test "keeps the cast when the status is refused" do
     stub(StatusInterpreter, :apply_status, fn _, _, _, _ -> {:error, :immune} end)
 
-    assert {:ok, _caster} = ItemEnchantarms.cast(%{character_id: 42}, :self, 4, definition())
+    assert {:ok, _caster} =
+             ItemEnchantarms.cast(build(:player_state, character_id: 42), :self, 4, definition())
   end
 end

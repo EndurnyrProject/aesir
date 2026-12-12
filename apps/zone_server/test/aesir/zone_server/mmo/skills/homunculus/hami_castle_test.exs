@@ -43,7 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiCastleTest do
 
     caster = caster()
 
-    assert {:local_effects, ^caster, [{:homunculus, {:castling_swap, @gid}}]} =
+    assert {:local_effects, ^caster, [{:homunculus, {:castling_swap, @gid, 5}}]} =
              HamiCastle.cast(caster, :self, 5, HamiCastle.definition())
   end
 
@@ -59,7 +59,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiCastleTest do
     :rand.seed(:exsss, {1, 2, 3})
     results = for _ <- 1..50, do: HamiCastle.cast(caster, :self, 1, HamiCastle.definition())
     failed = {:local_effects, caster, [{:player, {:skill_failed, 8_005}}]}
-    swapped = {:local_effects, caster, [{:homunculus, {:castling_swap, @gid}}]}
+    swapped = {:local_effects, caster, [{:homunculus, {:castling_swap, @gid, 1}}]}
 
     assert failed in results
     assert Enum.all?(results, &(&1 in [failed, swapped]))

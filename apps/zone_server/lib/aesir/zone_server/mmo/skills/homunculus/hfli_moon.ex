@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliMoon do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 8009,
     name: :hfli_moon,
     hit: :multi_hit,

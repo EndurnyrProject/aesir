@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Mmo.Combat.Endure
   alias Aesir.ZoneServer.Mmo.ItemDrop.LootOwnership
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
+  alias Aesir.ZoneServer.Mmo.Skill.Effect, as: CastEffect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.RichmanKim
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -306,12 +307,14 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
 
   @doc """
   Heals the mob by `amount`, clamped at max HP, and broadcasts the new HP. A
-  dead mob, a mob in Frenzy and non-positive amounts are silent no-ops.
+  dead mob, a mob in Frenzy, a mob already at max HP and non-positive amounts
+  are silent no-ops.
   """
   @spec handle_heal(integer(), MobState.t()) :: {:noreply, MobState.t()}
   def handle_heal(_amount, %{is_dead: true} = state), do: {:noreply, state}
 
-  def handle_heal(amount, state) when is_integer(amount) and amount > 0 do
+  def handle_heal(amount, state)
+      when is_integer(amount) and amount > 0 and state.hp < state.calculated.max_hp do
     if DamageApplication.heal_refused?(:mob, state.instance_id) do
       {:noreply, state}
     else
@@ -322,6 +325,21 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   end
 
   def handle_heal(_amount, state), do: {:noreply, state}
+
+  @doc """
+  Heals the mob as `handle_heal/2` does, then shows `skill_id`'s effect on it
+  from `source_id` with the HP it accepted: 0 in Frenzy or at full HP. A dead
+  mob shows nothing.
+  """
+  @spec handle_heal(integer(), MobState.t(), {non_neg_integer(), integer()}) ::
+          {:noreply, MobState.t()}
+  def handle_heal(_amount, %{is_dead: true} = state, _shown_as), do: {:noreply, state}
+
+  def handle_heal(amount, state, {source_id, skill_id}) do
+    {:noreply, healed} = handle_heal(amount, state)
+    CastEffect.show_as(source_id, {:mob, state.instance_id}, skill_id, healed.hp - state.hp)
+    {:noreply, healed}
+  end
 
   @doc """
   Takes `amount` HP without source, aggro, damage log or kill: applied only

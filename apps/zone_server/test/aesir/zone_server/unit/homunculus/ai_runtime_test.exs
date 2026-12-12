@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.AiRuntimeTest do
   import Mimic
   import Aesir.ZoneServer.Factory
 
+  alias Aesir.Commons.GameMode
   alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Homunculus
@@ -590,7 +591,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.AiRuntimeTest do
 
     {:noreply, cast} = ai_tick(active_session(homunculus: companion))
 
-    assert cast.homunculus.sp == 50
+    assert cast.homunculus.sp == if(GameMode.mode() == :pre_renewal, do: 150, else: 50)
     assert cast.homunculus.action_state == :idle
     assert cast.homunculus.casting == nil
     assert cast.homunculus.cooldowns[8_004] > System.monotonic_time(:millisecond)
@@ -646,7 +647,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.AiRuntimeTest do
     assert blocked.homunculus.cooldowns == %{}
 
     assert {:ok, manually_cast} = CastingHandler.begin(blocked, 8_004, 1, :self)
-    assert manually_cast.homunculus.sp == 0
+    assert manually_cast.homunculus.sp == if(GameMode.mode() == :pre_renewal, do: 120, else: 0)
     assert manually_cast.homunculus.cooldowns[8_004] > System.monotonic_time(:millisecond)
   end
 

@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcEarthquake do
   field's first strike, whichever enemy it reaches, can be blocked by Tumbling.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 653,
     name: :npc_earthquake,
     hit: :multi_hit,

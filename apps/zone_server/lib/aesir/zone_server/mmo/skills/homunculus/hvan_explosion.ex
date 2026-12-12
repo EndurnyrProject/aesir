@@ -1,9 +1,12 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HvanExplosion do
   @moduledoc """
   Bio Explosion stages a destructive descriptor for aggregate-local settlement.
+  Its effect shows once the intimacy reset is saved, just before the blast.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
+    effect_source: :caster,
     id: 8_016,
     name: :hvan_explosion,
     display_name: "Bio Explosion",

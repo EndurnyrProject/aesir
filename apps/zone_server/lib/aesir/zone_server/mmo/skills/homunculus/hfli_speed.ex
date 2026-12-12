@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliSpeed do
   @moduledoc "Speed, Filir's ranked FLEE buff."
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 8011,
     name: :hfli_speed,
     status: :sc_speed,
@@ -16,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliSpeed do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -30,7 +32,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliSpeed do
       duration: Definition.table_at_level(definition.duration, level)
     ]
 
-    StatusInterpreter.apply_status(:homunculus, caster.world_gid, :sc_speed, params)
+    started = StatusInterpreter.apply_status(:homunculus, caster.world_gid, :sc_speed, params)
+    Effect.show(caster, :self, level, definition, started)
     {:ok, caster}
   end
 end

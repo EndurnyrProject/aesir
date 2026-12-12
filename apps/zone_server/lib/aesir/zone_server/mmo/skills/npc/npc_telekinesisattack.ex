@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcTelekinesisattack do
   Identical in both modes.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 191,
     name: :npc_telekinesisattack,
     requires: [],

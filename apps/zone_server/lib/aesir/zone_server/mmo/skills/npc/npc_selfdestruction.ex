@@ -22,6 +22,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction do
   Renewal and pre-renewal agree, at all ten levels.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
+    effect_source: :caster,
     id: 173,
     name: :npc_selfdestruction,
     requires: [],
@@ -44,6 +46,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction do
   alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobSession
@@ -58,6 +61,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction do
   def cast(caster, _target, level, definition)
       when is_struct(caster, MobState) or is_struct(caster, PlayerState) do
     hp = current_hp(caster)
+    Effect.show(caster, :self, level, definition)
 
     SkillAttack.execute_misc_splash(
       caster,

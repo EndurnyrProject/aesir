@@ -4,16 +4,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcAllheal do
 
   Mob-only skill: rows target `self` or `friend`, both of which the Executor
   resolves and adapts to `{:unit, mob_instance_id}` before calling `cast/4`.
-  Unlike `AL_HEAL`, this is a flat full-heal with no stat-derived amount - the
-  heal restores exactly the target's missing HP (`max_hp - hp`) through the
-  shared `Combat.apply_heal/4` path, the same pipeline every other heal (player
-  or mob) uses.
-
-  The caster's own unit id is read generically via `to_combatant/1` (mirroring
-  `AlHeal`), so a non-mob caster would still resolve correctly, though in
-  practice the mob-skill Executor is the only caller.
+  The heal asks the target for its whole max HP; the target shows Heal's
+  effect with the HP it accepted (0 in Frenzy or at full HP) and no source.
+  A target in Hermode or immune to magic is neither healed nor shown.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
+    effect_source: :none,
     id: 687,
     name: :npc_allheal,
     requires: [],
@@ -24,12 +21,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcAllheal do
     is_npc: true,
     damage_kind: :none
 
-  alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @behaviour Active
+
+  @heal_skill_id 28
 
   @impl Active
   @doc """
@@ -39,11 +40,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcAllheal do
   @spec cast(Active.caster(), {:unit, integer()}, pos_integer(), struct()) ::
           {:ok, Active.caster()} | {:error, :target_gone}
   def cast(caster, {:unit, target_id}, _level, _definition) do
-    combatant = caster.__struct__.to_combatant(caster)
+    target = {:mob, target_id}
 
+    if StatusStorage.has_status?(:mob, target_id, :sc_hermode) or MagicDefense.immune?(target),
+      do: {:ok, caster},
+      else: heal(caster, target)
+  end
+
+  defp heal(caster, {:mob, target_id}) do
     case UnitRegistry.get_unit(:mob, target_id) do
-      {:ok, {_module, %MobState{hp: hp, calculated: calculated}, _pid}} ->
-        Combat.apply_heal(:mob, target_id, calculated.max_hp - hp, combatant.unit_id)
+      {:ok, {_module, %MobState{calculated: calculated}, pid}} ->
+        MobSession.heal(pid, calculated.max_hp, {0, @heal_skill_id})
         {:ok, caster}
 
       {:error, :not_found} ->

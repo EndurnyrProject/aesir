@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcWindattack do
   Identical in both modes.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 187,
     name: :npc_windattack,
     requires: [],

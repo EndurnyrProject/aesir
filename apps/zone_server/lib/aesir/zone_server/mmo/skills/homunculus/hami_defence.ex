@@ -3,11 +3,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiDefence do
   Defence (HAMI_DEFENCE). Raises the owner's VIT and Amistr's hard DEF.
 
   Both modes: the use checks its owner as `Shared.HomunculusMaster` does; a dead
-  owner does not refuse it, the cast spends its SP and starts nothing on the
-  owner.
+  owner does not refuse it, the cast spends its SP and starts and shows
+  nothing.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 8006,
     name: :hami_defence,
     hit: :normal,
@@ -23,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiDefence do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skills.Shared.HomunculusMaster
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
@@ -39,6 +41,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiDefence do
   @spec cast(HomunculusState.t(), :self, 1..5, map()) ::
           {:ok, HomunculusState.t()} | {:error, atom()}
   def cast(%HomunculusState{} = caster, :self, level, definition) do
+    if HomunculusMaster.owner_dead?(caster),
+      do: {:ok, caster},
+      else: start(caster, level, definition)
+  end
+
+  defp start(caster, level, definition) do
     params = [
       duration: Definition.table_at_level(definition.duration, level),
       caster_id: caster.world_gid,
@@ -50,7 +58,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiDefence do
 
     StatusInterpreter.apply_status(:player, caster.owner_character_id, :sc_defence, params)
 
-    StatusInterpreter.apply_status(:homunculus, caster.world_gid, :sc_defence, params)
+    started = StatusInterpreter.apply_status(:homunculus, caster.world_gid, :sc_defence, params)
+    Effect.show(caster, :self, level, definition, started)
 
     {:ok, caster}
   end

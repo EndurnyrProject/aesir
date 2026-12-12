@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.ItemEnchantarms do
   attack-element override the damage pipeline reads.
   """
   use Aesir.ZoneServer.Mmo.Skill,
+    shows_own_effect: true,
     id: 492,
     name: :item_enchantarms,
     display_name: "Weapon Enchant",
@@ -27,6 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.ItemEnchantarms do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -39,7 +41,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.ItemEnchantarms do
       duration: Definition.table_at_level(definition.duration, level)
     ]
 
-    StatusInterpreter.apply_status(:player, caster_id, :sc_enchantarms, params)
+    started = StatusInterpreter.apply_status(:player, caster_id, :sc_enchantarms, params)
+    Effect.show(caster, :self, level, definition, started)
     {:ok, caster}
   end
 end

@@ -2,12 +2,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcAllhealTest do
   use ExUnit.Case, async: true
   import Mimic
 
-  alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn.SpawnArea
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Npc.NpcAllheal
+  alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -25,21 +25,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcAllhealTest do
       {:ok, caster: caster, definition: definition}
     end
 
-    test "heals exactly the target's missing HP through Combat.apply_heal",
+    test "asks the target to heal its whole max HP, shown as Heal with no source",
          %{caster: caster, definition: definition} do
       target = mob(@target_id, hp: 400, max_hp: 1000)
+      test_pid = self()
       stub(UnitRegistry, :get_unit, fn :mob, @target_id -> {:ok, {MobState, target, self()}} end)
 
-      expect(Combat, :apply_heal, fn :mob, @target_id, 600, @caster_id -> :ok end)
-
-      assert {:ok, ^caster} = NpcAllheal.cast(caster, {:unit, @target_id}, 1, definition)
-    end
-
-    test "a target already at full HP heals for 0", %{caster: caster, definition: definition} do
-      target = mob(@target_id, hp: 1000, max_hp: 1000)
-      stub(UnitRegistry, :get_unit, fn :mob, @target_id -> {:ok, {MobState, target, self()}} end)
-
-      expect(Combat, :apply_heal, fn :mob, @target_id, 0, @caster_id -> :ok end)
+      expect(MobSession, :heal, fn ^test_pid, 1000, {0, 28} -> :ok end)
 
       assert {:ok, ^caster} = NpcAllheal.cast(caster, {:unit, @target_id}, 1, definition)
     end
@@ -47,7 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcAllhealTest do
     test "an unresolvable target returns :target_gone and never calls apply_heal",
          %{caster: caster, definition: definition} do
       stub(UnitRegistry, :get_unit, fn :mob, @target_id -> {:error, :not_found} end)
-      reject(&Combat.apply_heal/4)
+      reject(&MobSession.heal/3)
 
       assert {:error, :target_gone} = NpcAllheal.cast(caster, {:unit, @target_id}, 1, definition)
     end
