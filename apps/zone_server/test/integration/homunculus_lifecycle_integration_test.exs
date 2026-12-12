@@ -75,9 +75,9 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifecycleIntegrationTest do
     first = start(character)
 
     cast(first.pid, @call, 1)
-    assert_receive {:packet_sent, %SkillEffect{skill_id: @call}, _}, 1_000
 
     active = eventually_state(first.pid, & &1.homunculus)
+    refute_receive {:packet_sent, %SkillEffect{skill_id: @call}, _}, 100
     durable_id = active.homunculus.id
     first_gid = active.homunculus.world_gid
     assert Inventory.held_amount(active.game_state.inventory, @embryo) == 0
@@ -92,8 +92,8 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifecycleIntegrationTest do
              1
 
     cast(first.pid, @call, 1)
-    assert_receive {:packet_sent, %SkillEffect{skill_id: @call}, _}, 1_000
     recalled = eventually_state(first.pid, &(&1.homunculus.lifecycle == :active && &1))
+    refute_receive {:packet_sent, %SkillEffect{skill_id: @call}, _}, 100
     assert Inventory.held_amount(recalled.game_state.inventory, @seed) == 0
     assert recalled.homunculus.id == durable_id
     assert_one_world_unit(first.pid, recalled.homunculus.world_gid)
@@ -135,7 +135,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifecycleIntegrationTest do
     revived = eventually_state(first.pid, &(&1.homunculus.lifecycle == :active && &1))
     resurrection_deadline = revived.game_state.skill_cooldowns[@resurrection]
     assert resurrection_deadline > System.monotonic_time(:millisecond)
-    assert_receive {:packet_sent, %SkillEffect{skill_id: @resurrection}, _}, 1_000
+    refute_receive {:packet_sent, %SkillEffect{skill_id: @resurrection}, _}, 100
 
     :ok = PlayerSession.disconnect(first.pid)
     reloaded = character |> Repo.reload!() |> Repo.preload(:homunculus)

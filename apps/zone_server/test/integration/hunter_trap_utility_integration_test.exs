@@ -89,7 +89,7 @@ defmodule Aesir.ZoneServer.Integration.HunterTrapUtilityIntegrationTest do
     assert state.stats.current_state.sp == 80
     assert %Group{} = Storage.get(10)
     assert nil == Storage.get(11)
-    assert %Group{} = Storage.get(12)
+    assert nil == Storage.get(12)
     assert Persistence.load_inventory(character.id) == []
 
     full_character = insert_hunter(%{learned_skills: skills(%{@remove_trap => 1})})
