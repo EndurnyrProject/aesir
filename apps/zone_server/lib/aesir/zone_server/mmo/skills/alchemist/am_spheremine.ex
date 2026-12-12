@@ -16,7 +16,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmSpheremine do
     display_name: "Sphere Mine",
     max_level: 5,
     target_type: :ground,
-    shows_own_effect: true,
     damage_type: :no_damage,
     range: 1,
     sp_cost: List.duplicate(10, 5),

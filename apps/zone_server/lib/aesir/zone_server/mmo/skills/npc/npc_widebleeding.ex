@@ -7,7 +7,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcWidebleeding do
   Equipment autocasts and monster casts use the same effect.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 665,
     name: :npc_widebleeding,
     display_name: "Wide Bleeding",

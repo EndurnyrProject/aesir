@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkStormkick do
     target_trap: true,
     damage_type: :damage,
     damage_splash: true,
-    shows_own_effect: true,
     range: -2,
     element: :weapon,
     hit_count: -3,

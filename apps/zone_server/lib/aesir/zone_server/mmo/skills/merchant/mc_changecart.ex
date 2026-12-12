@@ -16,7 +16,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McChangecart do
     display_name: "Change Cart",
     max_level: 1,
     target_type: :self,
-    shows_own_effect: true,
     damage_type: :no_damage,
     sp_cost: [40],
     quest_skill: true,

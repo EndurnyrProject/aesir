@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McMammonite do
     display_name: "Mammonite",
     max_level: 10,
     target_type: :target_enemy,
-    shows_own_effect: true,
     damage_type: :damage,
     range: 1,
     sp_cost: [5, 5, 5, 5, 5, 5, 5, 5, 5, 5],

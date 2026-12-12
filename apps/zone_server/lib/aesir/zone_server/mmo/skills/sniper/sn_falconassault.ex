@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnFalconassault do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 381,
     name: :sn_falconassault,
-    shows_own_effect: true,
     hit: :multi_hit,
     requires: [],
     display_name: "Falcon Assault",

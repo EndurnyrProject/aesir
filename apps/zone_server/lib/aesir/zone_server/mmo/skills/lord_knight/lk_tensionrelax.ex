@@ -7,7 +7,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkTensionrelax do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 358,
     name: :lk_tensionrelax,
-    shows_own_effect: true,
     display_name: "Tension Relax",
     max_level: 1,
     target_type: :self,

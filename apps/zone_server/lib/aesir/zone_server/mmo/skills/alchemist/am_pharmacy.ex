@@ -15,7 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPharmacy do
     display_name: "Pharmacy",
     max_level: 10,
     target_type: :self,
-    shows_own_effect: true,
     sp_cost: List.duplicate(5, 10),
     item_cost: [%{id: 7134, amount: 1}],
     damage_kind: :none

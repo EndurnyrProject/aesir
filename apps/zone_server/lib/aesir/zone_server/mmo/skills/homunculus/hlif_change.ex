@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifChange do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 8_004,
     name: :hlif_change,
     hit: :normal,

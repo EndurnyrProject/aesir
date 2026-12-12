@@ -17,7 +17,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrImpositio do
     max_level: 5,
     target_type: [renewal: :self, pre_renewal: :target_ally],
     damage_kind: :magic,
-    shows_own_effect: true,
     effect_source: [renewal: :target, pre_renewal: :caster],
     range: 9,
     splash_radius: [renewal: 18, pre_renewal: 0],

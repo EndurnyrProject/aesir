@@ -20,7 +20,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHeal do
   The Emperium and battlefield-class monsters always receive zero.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 28,
     name: :al_heal,
     requires: [],

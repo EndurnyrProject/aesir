@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifAvoid do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 8_002,
     name: :hlif_avoid,
     hit: :normal,

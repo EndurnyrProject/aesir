@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFrostnova do
   a 4 to 6 s variable cast, and a 1 s delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :caster,
     id: 88,
     name: :wz_frostnova,

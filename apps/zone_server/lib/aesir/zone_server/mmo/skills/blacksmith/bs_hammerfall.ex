@@ -15,7 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsHammerfall do
     display_name: "Hammer Fall",
     max_level: 5,
     target_type: :ground,
-    shows_own_effect: true,
     damage_type: :no_damage,
     range: 1,
     splash_radius: 2,

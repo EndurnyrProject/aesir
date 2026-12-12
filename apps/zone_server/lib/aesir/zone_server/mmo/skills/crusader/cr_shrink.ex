@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShrink do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 1002,
     name: :cr_shrink,
-    shows_own_effect: true,
     status: :sc_shrink,
     toggleable: true,
     display_name: "Shrink",

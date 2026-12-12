@@ -19,7 +19,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkSevenwind do
     requires: [],
     max_level: 7,
     target_type: :self,
-    shows_own_effect: true,
     sp_cost: [20, 20, 20, 20, 50, 50, 50],
     duration: List.duplicate(300_000, 7),
     status: :sc_sevenwind

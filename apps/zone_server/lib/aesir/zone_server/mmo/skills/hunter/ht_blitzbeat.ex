@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtBlitzbeat do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 129,
     name: :ht_blitzbeat,
-    shows_own_effect: true,
     hit: :multi_hit,
     display_name: "Blitz Beat",
     max_level: 5,

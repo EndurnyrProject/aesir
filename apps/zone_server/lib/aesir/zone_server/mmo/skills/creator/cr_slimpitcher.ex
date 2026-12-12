@@ -31,8 +31,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrSlimpitcher do
     sp_cost: List.duplicate(30, 10),
     cast_time: List.duplicate(1_000, 10),
     fixed_cast_time: [renewal: List.duplicate(1_000, 10), pre_renewal: []],
-    after_cast_delay: List.duplicate(1_000, 10),
-    shows_own_effect: true
+    after_cast_delay: List.duplicate(1_000, 10)
 
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication

@@ -16,7 +16,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdSiegfried do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 313,
     name: :bd_siegfried,
-    shows_own_effect: true,
     effect_source: [renewal: :caster, pre_renewal: :none],
     cast_cancel: [renewal: false, pre_renewal: true],
     display_name: "Acoustic Rhythm",

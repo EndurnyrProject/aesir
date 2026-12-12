@@ -21,7 +21,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwMagiccrasher do
   `mob_cast/5`.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 365,
     name: :hw_magiccrasher,
     forced_neutral: true,

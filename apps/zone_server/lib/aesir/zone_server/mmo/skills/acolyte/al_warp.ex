@@ -20,7 +20,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlWarp do
   skill level (or the level of the outstanding item-granted cast).
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 27,
     name: :al_warp,
     active_instance: 3,

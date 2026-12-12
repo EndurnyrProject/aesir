@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Other.CashBlessing do
     display_name: "Party Blessing",
     max_level: 10,
     target_type: :self,
-    shows_own_effect: true,
     effect_source: :target,
     damage_type: :no_damage,
     damage_kind: :magic,

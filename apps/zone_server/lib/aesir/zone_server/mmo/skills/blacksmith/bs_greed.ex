@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsGreed do
     display_name: "Greed",
     max_level: 1,
     target_type: :self,
-    shows_own_effect: true,
     splash_radius: 2,
     sp_cost: [10],
     after_cast_delay: [renewal: [], pre_renewal: [1_000]],

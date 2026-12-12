@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Novice.NvTrickdead do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 143,
     name: :nv_trickdead,
-    shows_own_effect: true,
     status: :sc_trickdead,
     toggleable: true,
     display_name: "Play Dead",

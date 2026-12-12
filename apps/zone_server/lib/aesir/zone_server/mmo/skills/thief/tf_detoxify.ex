@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfDetoxify do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 53,
     name: :tf_detoxify,
-    shows_own_effect: true,
     display_name: "Detoxify",
     max_level: 1,
     target_type: :target_ally,

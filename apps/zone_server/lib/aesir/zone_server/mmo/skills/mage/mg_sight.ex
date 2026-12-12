@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSight do
   live with the status effect.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 10,
     name: :mg_sight,
     requires: [],

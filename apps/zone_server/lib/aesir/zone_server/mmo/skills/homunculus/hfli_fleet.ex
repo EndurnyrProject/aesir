@@ -2,7 +2,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliFleet do
   @moduledoc "Fleeting Move, Filir's ranked ASPD and ATK buff."
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 8010,
     name: :hfli_fleet,
     status: :sc_fleet,

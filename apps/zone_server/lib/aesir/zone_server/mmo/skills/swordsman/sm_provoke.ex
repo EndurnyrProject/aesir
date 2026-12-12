@@ -26,7 +26,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmProvoke do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 6,
     name: :sm_provoke,
-    shows_own_effect: true,
     effect_source: :caster,
     requires: [],
     display_name: "Provoke",

@@ -10,7 +10,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsPoisonreact do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 139,
     name: :as_poisonreact,
-    shows_own_effect: true,
     effect_source: :caster,
     status: :sc_poisonreact,
     display_name: "Poison React",

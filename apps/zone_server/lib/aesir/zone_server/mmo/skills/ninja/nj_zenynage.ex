@@ -18,7 +18,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjZenynage do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 526,
     name: :nj_zenynage,
-    shows_own_effect: true,
     display_name: "Throw Zeny",
     max_level: 10,
     requires: [],

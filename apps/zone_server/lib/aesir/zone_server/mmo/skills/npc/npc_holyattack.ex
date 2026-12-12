@@ -5,7 +5,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcHolyattack do
   Identical in both modes.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 189,
     name: :npc_holyattack,
     requires: [],

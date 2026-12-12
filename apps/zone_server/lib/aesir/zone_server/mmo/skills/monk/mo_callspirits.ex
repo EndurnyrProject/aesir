@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoCallspirits do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 261,
     name: :mo_callspirits,
     cast_cancel: false,

@@ -31,8 +31,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoAbsorbspirits do
     range: 9,
     sp_cost: [5],
     cast_time: [renewal: [], pre_renewal: [2_000]],
-    fixed_cast_time: [renewal: [500], pre_renewal: []],
-    shows_own_effect: true
+    fixed_cast_time: [renewal: [500], pre_renewal: []]
 
   alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver

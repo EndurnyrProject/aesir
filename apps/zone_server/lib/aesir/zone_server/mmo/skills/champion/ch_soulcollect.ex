@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChSoulcollect do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 401,
     name: :ch_soulcollect,
     display_name: "Zen",

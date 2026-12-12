@@ -7,7 +7,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsCracker do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 508,
     name: :gs_cracker,
-    shows_own_effect: true,
     display_name: "Cracker",
     max_level: 1,
     duration2: [renewal: [4500], pre_renewal: [5000]],

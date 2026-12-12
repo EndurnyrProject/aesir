@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcThrowarrow do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 324,
     name: :dc_throwarrow,
-    shows_own_effect: true,
     cast_cancel: [renewal: false, pre_renewal: true],
     requires: [],
     display_name: "Throw Arrow",

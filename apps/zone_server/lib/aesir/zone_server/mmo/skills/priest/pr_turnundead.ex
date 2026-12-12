@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrTurnundead do
   Both modes reach 5 cells for 20 SP with a 3 s delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 77,
     name: :pr_turnundead,
     ignore_atk_card: true,

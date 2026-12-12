@@ -27,7 +27,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmAcidterror do
     max_level: 5,
     duration2: [renewal: List.duplicate(108_000, 5), pre_renewal: List.duplicate(120_000, 5)],
     target_type: :target_enemy,
-    shows_own_effect: true,
     damage_type: :damage,
     ignore_flee: true,
     damage_kind: :weapon,

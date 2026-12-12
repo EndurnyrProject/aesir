@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfDoublecasting do
   2 s cast.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 482,
     name: :pf_doublecasting,
     status: :sc_doublecast,

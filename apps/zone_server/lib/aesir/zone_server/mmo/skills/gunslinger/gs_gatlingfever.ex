@@ -6,7 +6,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsGatlingfever do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 517,
     name: :gs_gatlingfever,
-    shows_own_effect: true,
     display_name: "Gatling Fever",
     max_level: 10,
     target_type: :self,

@@ -21,7 +21,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkMission do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 493,
     name: :tk_mission,
-    shows_own_effect: true,
     requires: [],
     display_name: "Taekwon Mission",
     max_level: 1,

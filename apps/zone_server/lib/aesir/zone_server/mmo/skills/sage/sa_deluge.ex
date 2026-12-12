@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDeluge do
   and a Yellow Gemstone. Both cost 48 down to 40 SP at 2 cells.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :none,
     id: 286,
     name: :sa_deluge,

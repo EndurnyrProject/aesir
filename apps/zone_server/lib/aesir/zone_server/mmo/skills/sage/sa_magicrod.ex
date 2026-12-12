@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaMagicrod do
   Renewal adds a 1 s delay after the cast; pre-renewal has none.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: [renewal: :caster, pre_renewal: :none],
     id: 276,
     name: :sa_magicrod,

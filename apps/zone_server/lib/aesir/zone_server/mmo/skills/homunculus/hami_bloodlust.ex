@@ -2,7 +2,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiBloodlust do
   @moduledoc "Blood Lust (HAMI_BLOODLUST)."
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 8008,
     name: :hami_bloodlust,
     hit: :normal,

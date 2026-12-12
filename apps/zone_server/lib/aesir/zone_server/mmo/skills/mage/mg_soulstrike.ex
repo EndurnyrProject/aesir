@@ -18,7 +18,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSoulstrike do
   than the odd level below it.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 13,
     name: :mg_soulstrike,
     hit: :multi_hit,

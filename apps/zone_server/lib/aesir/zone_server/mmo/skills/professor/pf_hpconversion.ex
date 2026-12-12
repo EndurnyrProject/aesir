@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfHpconversion do
   1 to 1.8 s after-cast delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 373,
     name: :pf_hpconversion,
     display_name: "Indulge",

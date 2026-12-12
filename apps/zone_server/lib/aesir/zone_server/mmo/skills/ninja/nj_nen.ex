@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjNen do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 543,
     name: :nj_nen,
-    shows_own_effect: true,
     requires: [],
     display_name: "Soul",
     max_level: 5,

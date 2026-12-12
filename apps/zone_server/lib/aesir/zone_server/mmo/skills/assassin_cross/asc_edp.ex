@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscEdp do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 378,
     name: :asc_edp,
-    shows_own_effect: true,
     status: :sc_edp,
     display_name: "Enchant Deadly Poison",
     max_level: 5,

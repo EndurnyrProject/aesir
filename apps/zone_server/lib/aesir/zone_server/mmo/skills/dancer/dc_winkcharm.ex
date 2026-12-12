@@ -20,7 +20,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcWinkcharm do
     quest_owner_job: :dancer,
     id: 1011,
     name: :dc_winkcharm,
-    shows_own_effect: true,
     display_name: "Wink of Charm",
     max_level: 1,
     target_type: :target_any,

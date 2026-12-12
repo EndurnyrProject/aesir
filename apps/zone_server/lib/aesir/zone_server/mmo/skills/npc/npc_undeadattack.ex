@@ -5,7 +5,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcUndeadattack do
   Identical in both modes.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 347,
     name: :npc_undeadattack,
     requires: [],

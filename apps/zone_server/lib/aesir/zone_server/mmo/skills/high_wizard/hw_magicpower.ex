@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwMagicpower do
   amplifies final MATK and is spent by the next offensive spell.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 366,
     name: :hw_magicpower,
     status: :sc_magicpower,

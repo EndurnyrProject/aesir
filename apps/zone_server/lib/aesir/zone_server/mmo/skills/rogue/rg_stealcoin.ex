@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgStealcoin do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 211,
     name: :rg_stealcoin,
-    shows_own_effect: true,
     requires: [],
     display_name: "Mug",
     max_level: 10,

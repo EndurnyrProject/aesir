@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzEstimation do
   Renewal and pre-renewal agree: a 9-cell range and 10 SP.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 93,
     name: :wz_estimation,
     display_name: "Sense",

@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrReflectshield do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 252,
     name: :cr_reflectshield,
-    shows_own_effect: true,
     no_add_eff: true,
     requires: [],
     status: :sc_reflectshield,

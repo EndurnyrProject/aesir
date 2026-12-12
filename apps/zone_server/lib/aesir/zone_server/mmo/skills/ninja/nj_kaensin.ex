@@ -15,7 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKaensin do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 535,
     name: :nj_kaensin,
-    shows_own_effect: true,
     effect_source: :none,
     hit: :multi_hit,
     display_name: "Crimson Fire Formation",

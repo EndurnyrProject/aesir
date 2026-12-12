@@ -17,7 +17,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaAutospell do
   chance.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 279,
     name: :sa_autospell,
     status: :sc_autospell,

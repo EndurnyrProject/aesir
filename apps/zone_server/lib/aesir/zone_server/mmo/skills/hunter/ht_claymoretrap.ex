@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtClaymoretrap do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 123,
     name: :ht_claymoretrap,
-    shows_own_effect: true,
     no_reiteration: true,
     no_footset: true,
     unit_range: 1,

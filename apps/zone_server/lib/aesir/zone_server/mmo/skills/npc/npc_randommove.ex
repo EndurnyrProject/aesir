@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcRandommove do
   Speed Up ends the trick cast.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :none,
     id: 331,
     name: :npc_randommove,

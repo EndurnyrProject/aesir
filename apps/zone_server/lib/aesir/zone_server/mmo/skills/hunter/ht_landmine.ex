@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtLandmine do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 116,
     name: :ht_landmine,
-    shows_own_effect: true,
     no_reiteration: true,
     no_footset: true,
     unit_range: 1,

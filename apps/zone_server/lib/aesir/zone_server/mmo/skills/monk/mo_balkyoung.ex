@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoBalkyoung do
   percent for 10 HP and 20 SP with a 5 s stun. The 2 s delay is shared.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 1_016,
     name: :mo_balkyoung,
     ignore_atk_card: [renewal: false, pre_renewal: true],

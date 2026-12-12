@@ -7,7 +7,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaCreatecon do
   Renewal and pre-renewal agree.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 1007,
     name: :sa_createcon,
     display_name: "Create Elemental Converter",

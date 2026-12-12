@@ -6,7 +6,6 @@ defmodule Aesir.ZoneServer.Script.DslNpcskillTest do
 
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.SkillEffect
-  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Dsl
@@ -16,18 +15,6 @@ defmodule Aesir.ZoneServer.Script.DslNpcskillTest do
 
   @char_id 1_001
   @npc_gid 2_001
-
-  defmodule OwnEffectSkill do
-    @moduledoc false
-    alias Aesir.ZoneServer.Mmo.Skill.Effect
-
-    def validate(_caster, _target, _level, _definition), do: :ok
-
-    def cast(caster, target, level, definition) do
-      Effect.show(caster, target, level, definition)
-      {:ok, caster}
-    end
-  end
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
@@ -89,25 +76,12 @@ defmodule Aesir.ZoneServer.Script.DslNpcskillTest do
              StatusStorage.get_status(:player, @char_id, :sc_increaseagi)
   end
 
-  test "a skill that shows its own effect is not shown again by the command" do
+  test "the command shows exactly one effect, the skill's" do
     ctx = register_player()
-    {:ok, incagi} = Catalog.by_id(29)
 
-    stub(Catalog, :by_id, fn
-      29 -> {:ok, %{incagi | shows_own_effect: true}}
-      id -> Mimic.call_original(Catalog, :by_id, [id])
-    end)
+    assert Dsl.npcskill(ctx, :al_heal, 10, 99, 60) == ctx
 
-    stub(Catalog, :active_module_for, fn
-      :al_incagi -> {:ok, OwnEffectSkill}
-      name -> Mimic.call_original(Catalog, :active_module_for, [name])
-    end)
-
-    assert Dsl.npcskill(ctx, 29, 5, 99, 60) == ctx
-
-    assert_received {:packet,
-                     %SkillEffect{skill_id: 29, level: 5, src_id: @npc_gid, target_id: @char_id}}
-
+    assert_received {:packet, %SkillEffect{skill_id: 28, src_id: @npc_gid, target_id: @char_id}}
     refute_received {:packet, %SkillEffect{}}
   end
 

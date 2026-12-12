@@ -10,7 +10,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgRaid do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 214,
     name: :rg_raid,
-    shows_own_effect: true,
     effect_source: :caster,
     requires: [],
     display_name: "Sightless Mind",

@@ -10,7 +10,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StChasewalk do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 389,
     name: :st_chasewalk,
-    shows_own_effect: true,
     effect_level: :unleveled,
     requires: [],
     status: :sc_chasewalk,

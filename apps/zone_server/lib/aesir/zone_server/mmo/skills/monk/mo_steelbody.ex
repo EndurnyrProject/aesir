@@ -7,7 +7,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoSteelbody do
   Both slow the walk to 200 ms per cell, cut attack speed by 25%, and block skills.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 268,
     name: :mo_steelbody,
     cast_cancel: false,

@@ -5,7 +5,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcGroundattack do
   Identical in both modes.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 185,
     name: :npc_groundattack,
     requires: [],

@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsCloaking do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 135,
     name: :as_cloaking,
-    shows_own_effect: true,
     effect_level: :unleveled,
     requires: [],
     status: :sc_cloaking,

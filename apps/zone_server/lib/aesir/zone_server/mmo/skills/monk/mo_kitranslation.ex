@@ -29,8 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoKitranslation do
     after_cast_delay: [1_000],
     quest_skill: true,
     quest_owner_job: :monk,
-    effect_source: :none,
-    shows_own_effect: true
+    effect_source: :none
 
   alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
   alias Aesir.ZoneServer.Mmo.Skill.Active

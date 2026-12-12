@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidence do
     id: 256,
     no_target_self: true,
     name: :cr_providence,
-    shows_own_effect: true,
     status: :sc_providence,
     display_name: "Resistant Souls",
     max_level: 5,

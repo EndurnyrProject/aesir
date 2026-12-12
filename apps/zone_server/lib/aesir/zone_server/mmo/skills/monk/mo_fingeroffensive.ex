@@ -31,7 +31,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoFingeroffensive do
   @hit_count Aesir.ZoneServer.Mmo.Skills.Monk.Formulas.throw_spirit_sphere_hit_count()
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 267,
     name: :mo_fingeroffensive,
     unsplit_on_plant: true,

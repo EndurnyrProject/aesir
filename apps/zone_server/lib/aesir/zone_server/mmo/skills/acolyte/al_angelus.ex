@@ -26,7 +26,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlAngelus do
     max_level: 10,
     target_type: :self,
     damage_kind: :magic,
-    shows_own_effect: true,
     effect_source: :target,
     splash_radius: [renewal: 18, pre_renewal: 14],
     sp_cost: [23, 26, 29, 32, 35, 38, 41, 44, 47, 50],

@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkConcentration do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 357,
     name: :lk_concentration,
-    shows_own_effect: true,
     display_name: "Concentration",
     max_level: 5,
     target_type: :self,

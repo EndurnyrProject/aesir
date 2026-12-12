@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwGanbantein do
   Monsters cast it through `cast/4`, which is caster-generic.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :none,
     id: 483,
     name: :hw_ganbantein,

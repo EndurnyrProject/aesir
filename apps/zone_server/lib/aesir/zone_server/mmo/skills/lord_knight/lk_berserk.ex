@@ -7,7 +7,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkBerserk do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 359,
     name: :lk_berserk,
-    shows_own_effect: true,
     display_name: "Berserk",
     max_level: 1,
     duration2: [10_000],

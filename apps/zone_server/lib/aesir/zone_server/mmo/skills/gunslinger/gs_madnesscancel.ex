@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsMadnesscancel do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 504,
     name: :gs_madnesscancel,
-    shows_own_effect: true,
     requires: [],
     display_name: "Madness Canceller",
     max_level: 1,

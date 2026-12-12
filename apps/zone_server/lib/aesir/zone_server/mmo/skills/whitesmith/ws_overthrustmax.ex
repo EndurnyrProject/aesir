@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WsOverthrustmax do
     display_name: "Maximum Power Thrust",
     max_level: 5,
     target_type: :self,
-    shows_own_effect: true,
     sp_cost: [15, 15, 15, 15, 15],
     zeny_cost: [3_000, 3_500, 4_000, 4_500, 5_000],
     duration: [180_000, 180_000, 180_000, 180_000, 180_000],

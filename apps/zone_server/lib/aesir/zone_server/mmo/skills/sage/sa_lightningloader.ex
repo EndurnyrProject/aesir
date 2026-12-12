@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaLightningloader do
   Both cost 40 SP at 9 cells.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 282,
     name: :sa_lightningloader,
     status: :sc_windweapon,

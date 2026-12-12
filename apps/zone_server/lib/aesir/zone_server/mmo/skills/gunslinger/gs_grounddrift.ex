@@ -24,7 +24,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsGrounddrift do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 521,
     name: :gs_grounddrift,
-    shows_own_effect: true,
     display_name: "Ground Drift",
     max_level: 10,
     duration2: [

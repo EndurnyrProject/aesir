@@ -16,7 +16,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscCdp do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 407,
     name: :asc_cdp,
-    shows_own_effect: true,
     display_name: "Create Deadly Poison",
     max_level: 1,
     target_type: :self,

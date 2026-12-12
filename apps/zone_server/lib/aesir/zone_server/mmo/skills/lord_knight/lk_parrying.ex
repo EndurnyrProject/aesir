@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkParrying do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 356,
     name: :lk_parrying,
-    shows_own_effect: true,
     display_name: "Parrying",
     max_level: 10,
     target_type: :self,

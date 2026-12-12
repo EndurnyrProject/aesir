@@ -5,7 +5,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcWaterattack do
   Identical in both modes.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 184,
     name: :npc_waterattack,
     requires: [],

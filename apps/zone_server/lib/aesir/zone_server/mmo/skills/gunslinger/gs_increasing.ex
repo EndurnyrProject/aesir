@@ -6,7 +6,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsIncreasing do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 506,
     name: :gs_increasing,
-    shows_own_effect: true,
     requires: [],
     display_name: "Increasing Accuracy",
     max_level: 1,

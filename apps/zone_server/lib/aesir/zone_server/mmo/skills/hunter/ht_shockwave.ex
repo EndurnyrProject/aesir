@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtShockwave do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 118,
     name: :ht_shockwave,
-    shows_own_effect: true,
     no_reiteration: true,
     no_footset: true,
     unit_range: 1,

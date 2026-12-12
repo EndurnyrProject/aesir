@@ -15,7 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcConcentration do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 45,
     name: :ac_concentration,
-    shows_own_effect: true,
     status: :sc_concentrate,
     display_name: "Improve Concentration",
     max_level: 10,

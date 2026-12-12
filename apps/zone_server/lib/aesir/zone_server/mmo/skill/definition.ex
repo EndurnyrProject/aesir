@@ -39,10 +39,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   `equip_lock_after_cast: :duration1` holds a player's equipment changes for
   the level's `duration` after the cast (`canequip_tick`, Desperado).
 
-  `shows_own_effect` (default `false`) skips the generic player no-damage
-  `SkillEffect` when the skill handles its own cast visuals or shows none.
-  This is an engine-only flag and does not change cast settlement.
-
   `effect_source` and `effect_level` declare how the skill's own no-damage
   effect shows (see `Skill.Effect`). `effect_source` names the effect's source:
   the caster, the target (a buff that shows from its recipient), or `:none` for
@@ -337,7 +333,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :dummy_unit, boolean(), default: false
     field :defer_ammo, boolean(), default: false
     field :zeny_paid_by_effect, boolean(), default: false
-    field :shows_own_effect, boolean(), default: false
     field :effect_source, effect_source() | nil, default: nil
     field :effect_level, effect_level(), default: :level
     field :keeps_walk, boolean(), default: false
@@ -455,7 +450,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     ranged_single_unit: :boolean,
     defer_ammo: :boolean,
     zeny_paid_by_effect: :boolean,
-    shows_own_effect: :boolean,
     effect_source: {:enum, [:caster, :target, :none]},
     effect_level: {:enum, [:level, :unleveled]},
     keeps_walk: :boolean,

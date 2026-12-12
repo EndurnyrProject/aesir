@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzSightblaster do
   strike. Pre-renewal: 40 SP, a 2 s cast, a 2-minute buff, and a 100% MATK strike.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :caster,
     id: 1006,
     name: :wz_sightblaster,

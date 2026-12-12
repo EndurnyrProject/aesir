@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfSoulchange do
   a 5 s after-cast delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 374,
     no_target_self: true,
     name: :pf_soulchange,

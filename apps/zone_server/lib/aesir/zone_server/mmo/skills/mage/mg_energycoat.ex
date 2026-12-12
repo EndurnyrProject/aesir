@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgEnergycoat do
   DEX shortens them, and the cast is interruptible like any other.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 157,
     name: :mg_energycoat,
     status: :sc_energycoat,

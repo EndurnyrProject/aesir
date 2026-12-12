@@ -2,7 +2,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliSpeed do
   @moduledoc "Speed, Filir's ranked FLEE buff."
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 8011,
     name: :hfli_speed,
     status: :sc_speed,

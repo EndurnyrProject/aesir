@@ -10,7 +10,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersio do
   2 s delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 68,
     name: :pr_aspersio,
     status: :sc_aspersio,

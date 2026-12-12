@@ -16,7 +16,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSanctuary do
   15 to 42 SP and one Blue Gemstone.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 70,
     name: :pr_sanctuary,
     no_heal_matk: true,

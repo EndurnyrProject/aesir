@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcHumming do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 327,
     name: :dc_humming,
-    shows_own_effect: true,
     effect_source: [renewal: :caster, pre_renewal: :none],
     cast_cancel: [renewal: false, pre_renewal: true],
     display_name: "Focus Ballet",

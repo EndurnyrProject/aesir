@@ -19,7 +19,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgLightningbolt do
   A caster under Double Casting may echo the bolt once (`Skills.Shared.BoltEcho`).
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 20,
     name: :mg_lightningbolt,
     hit: :multi_hit,

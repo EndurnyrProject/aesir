@@ -10,7 +10,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHuujin do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 540,
     name: :nj_huujin,
-    shows_own_effect: true,
     hit: :multi_hit,
     display_name: "Wind Blade",
     requires: [],

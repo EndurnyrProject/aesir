@@ -10,7 +10,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcDarkstrike do
   instead of the weapon one.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 340,
     name: :npc_darkstrike,
     hit: :multi_hit,

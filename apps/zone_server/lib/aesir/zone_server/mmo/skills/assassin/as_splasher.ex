@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSplasher do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 141,
     name: :as_splasher,
-    shows_own_effect: true,
     ignore_edp: true,
     ignore_atk_card: true,
     requires: [],

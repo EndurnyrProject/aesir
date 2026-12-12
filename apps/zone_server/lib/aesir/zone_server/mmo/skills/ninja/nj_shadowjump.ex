@@ -20,7 +20,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjShadowjump do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 529,
     name: :nj_shadowjump,
-    shows_own_effect: true,
     requires: [],
     display_name: "Shadow Leap",
     max_level: 5,

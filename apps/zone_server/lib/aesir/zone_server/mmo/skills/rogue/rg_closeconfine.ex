@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgCloseconfine do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 1005,
     name: :rg_closeconfine,
-    shows_own_effect: true,
     requires: [],
     display_name: "Close Confine",
     max_level: 1,

@@ -15,7 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChChaincrush do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 372,
     no_target_self: true,
     name: :ch_chaincrush,

@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtSpringtrap do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 131,
     name: :ht_springtrap,
-    shows_own_effect: true,
     effect_source: :caster,
     display_name: "Spring Trap",
     max_level: 5,

@@ -22,7 +22,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkHighjump do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 426,
     name: :tk_highjump,
-    shows_own_effect: true,
     requires: [],
     display_name: "Taekwon Jump",
     max_level: 5,

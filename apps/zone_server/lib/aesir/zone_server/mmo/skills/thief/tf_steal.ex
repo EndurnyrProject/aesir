@@ -22,7 +22,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfSteal do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 50,
     name: :tf_steal,
-    shows_own_effect: true,
     display_name: "Steal",
     max_level: 10,
     target_type: :target_enemy,

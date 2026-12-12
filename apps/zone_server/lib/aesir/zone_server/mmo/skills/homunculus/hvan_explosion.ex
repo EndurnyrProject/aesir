@@ -5,7 +5,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HvanExplosion do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :caster,
     id: 8_016,
     name: :hvan_explosion,

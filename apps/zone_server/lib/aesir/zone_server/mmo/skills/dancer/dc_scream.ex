@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcScream do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 326,
     name: :dc_scream,
-    shows_own_effect: true,
     requires: [],
     display_name: "Dazzler",
     max_level: 5,

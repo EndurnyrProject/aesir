@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtBlastmine do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 122,
     name: :ht_blastmine,
-    shows_own_effect: true,
     no_reiteration: true,
     no_footset: true,
     unit_range: 1,

@@ -15,7 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcUglydance do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 325,
     name: :dc_uglydance,
-    shows_own_effect: true,
     effect_source: [renewal: :caster, pre_renewal: :none],
     hit: :multi_hit,
     cast_cancel: [renewal: false, pre_renewal: true],

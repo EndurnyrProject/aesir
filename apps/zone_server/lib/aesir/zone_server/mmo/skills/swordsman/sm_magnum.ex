@@ -39,7 +39,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnum do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 7,
     name: :sm_magnum,
-    shows_own_effect: true,
     requires: [],
     display_name: "Magnum Break",
     max_level: 10,

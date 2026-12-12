@@ -18,7 +18,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrFullprotection do
     display_name: "Full Protection",
     max_level: 5,
     target_type: :target_ally,
-    shows_own_effect: true,
     range: 1,
     sp_cost: List.duplicate(40, 5),
     item_cost: [%{id: 7139, amount: 1}],

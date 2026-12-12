@@ -7,7 +7,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcPoison do
   duration, falling back to the status definition's own duration.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 176,
     name: :npc_poison,
     requires: [],

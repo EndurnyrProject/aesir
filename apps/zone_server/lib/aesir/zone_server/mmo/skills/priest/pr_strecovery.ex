@@ -7,7 +7,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
   with a 2 s delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 72,
     name: :pr_strecovery,
     requires: [:player_state],

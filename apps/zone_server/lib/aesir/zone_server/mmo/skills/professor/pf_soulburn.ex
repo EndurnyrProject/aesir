@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfSoulburn do
   level 5). Monsters cast it through `mob_cast/5`.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :caster,
     id: 375,
     name: :pf_soulburn,

@@ -18,7 +18,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsAdrenaline do
     max_level: 5,
     target_type: :self,
     damage_type: :no_damage,
-    shows_own_effect: true,
     effect_source: :target,
     splash_radius: 14,
     sp_cost: [20, 23, 26, 29, 32],

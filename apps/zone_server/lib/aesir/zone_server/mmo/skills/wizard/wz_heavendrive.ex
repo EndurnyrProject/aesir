@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzHeavendrive do
   Renewal: 125% MATK per hit with a fixed cast part, a 0.5 s delay, and a 1 s cooldown. Pre-renewal: 100% MATK per hit, a 1 s per level variable cast, a 1 s delay, and no cooldown.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 91,
     name: :wz_heavendrive,
     hit: :multi_hit,

@@ -15,7 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldboomerang do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 251,
     name: :cr_shieldboomerang,
-    shows_own_effect: true,
     masteries: :none,
     forced_neutral: [renewal: true, pre_renewal: false],
     requires: [],

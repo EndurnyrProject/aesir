@@ -15,7 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlIncagi do
   magnitudes and durations are the same in both modes.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 29,
     name: :al_incagi,
     requires: [],

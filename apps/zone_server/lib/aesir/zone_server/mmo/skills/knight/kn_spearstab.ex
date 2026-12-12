@@ -17,7 +17,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnSpearstab do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 58,
     name: :kn_spearstab,
-    shows_own_effect: true,
     requires: [],
     display_name: "Spear Stab",
     max_level: 10,

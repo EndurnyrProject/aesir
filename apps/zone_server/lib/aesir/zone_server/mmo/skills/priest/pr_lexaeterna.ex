@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexaeterna do
   Destroyer is out of scope until that transcendent skill exists.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 78,
     name: :pr_lexaeterna,
     requires: [],

@@ -22,7 +22,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSelfdestruction do
   Renewal and pre-renewal agree, at all ten levels.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :caster,
     id: 173,
     name: :npc_selfdestruction,

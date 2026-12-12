@@ -25,7 +25,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 369,
     name: :pa_gospel,
-    shows_own_effect: true,
     effect_source: :none,
     requires: [],
     status: :sc_gospel,

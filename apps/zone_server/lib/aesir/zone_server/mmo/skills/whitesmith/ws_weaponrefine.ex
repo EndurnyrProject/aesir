@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WsWeaponrefine do
     display_name: "Upgrade Weapon",
     max_level: 10,
     target_type: :self,
-    shows_own_effect: true,
     effect_source: :none,
     sp_cost: [
       renewal: [30, 30, 30, 30, 30, 30, 30, 30, 30, 30],

@@ -37,7 +37,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBrandishspear do
     display_name: "Brandish Spear",
     max_level: 10,
     target_type: :target_enemy,
-    shows_own_effect: true,
     effect_source: :none,
     damage_type: :no_damage,
     range: 2,

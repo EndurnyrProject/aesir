@@ -10,7 +10,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldcharge do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 250,
     name: :cr_shieldcharge,
-    shows_own_effect: true,
     requires: [],
     display_name: "Shield Charge",
     max_level: 5,

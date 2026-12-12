@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 136,
     name: :as_sonicblow,
-    shows_own_effect: true,
     hit: :multi_hit,
     requires: [],
     display_name: "Sonic Blow",

@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgCleaner do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 222,
     name: :rg_cleaner,
-    shows_own_effect: true,
     requires: [],
     display_name: "Remover",
     max_level: 1,

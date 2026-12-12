@@ -17,7 +17,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmEndure do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 8,
     name: :sm_endure,
-    shows_own_effect: true,
     requires: [],
     status: :sc_endure,
     display_name: "Endure",

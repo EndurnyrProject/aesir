@@ -19,8 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmCallhomun do
     sp_cost: [10],
     duration: [renewal: [1_800_000], pre_renewal: []],
     damage_kind: :none,
-    effect_source: :none,
-    shows_own_effect: true
+    effect_source: :none
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Skill.Active

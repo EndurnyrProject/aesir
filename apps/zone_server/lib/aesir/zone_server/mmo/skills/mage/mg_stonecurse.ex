@@ -20,7 +20,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
   of it.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 16,
     name: :mg_stonecurse,
     requires: [:inventory],

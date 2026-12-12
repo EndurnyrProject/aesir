@@ -31,7 +31,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpBasilica do
   Player-only in both modes; no monster row casts it.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: [renewal: :caster, pre_renewal: :none],
     id: 362,
     name: :hp_basilica,

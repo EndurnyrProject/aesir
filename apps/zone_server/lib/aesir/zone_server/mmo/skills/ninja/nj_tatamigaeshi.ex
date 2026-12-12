@@ -18,7 +18,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjTatamigaeshi do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 527,
     name: :nj_tatamigaeshi,
-    shows_own_effect: true,
     effect_source: :none,
     requires: [],
     display_name: "Improvised Defense",

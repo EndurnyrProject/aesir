@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsMagicalbullet do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 507,
     name: :gs_magicalbullet,
-    shows_own_effect: true,
     display_name: "Magical Bullet",
     max_level: 1,
     requires: [],

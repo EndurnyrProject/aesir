@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaSpellbreaker do
   resistance roll has passed. A mob-only skill absent from the catalog costs 0 SP.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 277,
     name: :sa_spellbreaker,
     requires: [],

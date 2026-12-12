@@ -20,7 +20,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolywater do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 31,
     name: :al_holywater,
     display_name: "Aqua Benedicta",

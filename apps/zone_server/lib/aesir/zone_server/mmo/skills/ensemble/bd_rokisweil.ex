@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdRokisweil do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 311,
     name: :bd_rokisweil,
-    shows_own_effect: true,
     effect_source: [renewal: :caster, pre_renewal: :none],
     cast_cancel: [renewal: false, pre_renewal: true],
     display_name: "Roki's Weil",

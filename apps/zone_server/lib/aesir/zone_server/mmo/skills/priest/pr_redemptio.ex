@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
   next level's base experience for each corpse short of five.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :none,
     id: 1014,
     name: :pr_redemptio,

@@ -10,7 +10,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKouenka do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 534,
     name: :nj_kouenka,
-    shows_own_effect: true,
     hit: :multi_hit,
     display_name: "Crimson Fire Petal",
     requires: [],

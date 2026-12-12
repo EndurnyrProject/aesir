@@ -18,7 +18,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtTalkiebox do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 125,
     name: :ht_talkiebox,
-    shows_own_effect: true,
     unit_range: 1,
     is_trap: true,
     display_name: "Talkie Box",

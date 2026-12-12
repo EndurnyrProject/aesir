@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgLongingfreedom do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 487,
     name: :cg_longingfreedom,
-    shows_own_effect: true,
     effect_source: [renewal: :none, pre_renewal: :caster],
     display_name: "Longing for Freedom",
     max_level: 5,

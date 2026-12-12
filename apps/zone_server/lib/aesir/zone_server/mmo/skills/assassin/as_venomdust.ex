@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomdust do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 140,
     name: :as_venomdust,
-    shows_own_effect: true,
     unit_range: 1,
     requires: [],
     display_name: "Venom Dust",

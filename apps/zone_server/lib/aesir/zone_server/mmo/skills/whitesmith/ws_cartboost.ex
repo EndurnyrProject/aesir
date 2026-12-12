@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WsCartboost do
     display_name: "Cart Boost",
     max_level: 1,
     target_type: :self,
-    shows_own_effect: true,
     sp_cost: [20],
     duration: [60_000],
     status: :sc_cartboost

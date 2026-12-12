@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaPangvoice do
     quest_owner_job: :bard,
     id: 1010,
     name: :ba_pangvoice,
-    shows_own_effect: true,
     display_name: "Pang Voice",
     max_level: 1,
     duration2: [renewal: [10_000], pre_renewal: [0]],

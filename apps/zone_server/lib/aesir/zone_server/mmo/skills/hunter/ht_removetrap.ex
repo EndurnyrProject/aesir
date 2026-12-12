@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtRemovetrap do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 124,
     name: :ht_removetrap,
-    shows_own_effect: true,
     effect_source: :caster,
     display_name: "Remove Trap",
     max_level: 1,

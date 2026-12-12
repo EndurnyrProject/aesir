@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.SkillEffectAcolyteLineTest do
   import Aesir.ZoneServer.Factory
 
   alias Aesir.Net.SkillEffect
+  alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Combat.SkillHeal
@@ -268,6 +269,32 @@ defmodule Aesir.ZoneServer.Mmo.Skills.SkillEffectAcolyteLineTest do
              AlTeleport.cast_with_origin(caster, :self, 3, definition(26), :item)
 
     refute_received {:packet, %SkillEffect{}}
+  end
+
+  test "Teleport shows its effect at the caster's starting cell, then stages the warp", %{
+    caster: caster
+  } do
+    test_pid = self()
+
+    stub(Broadcast, :to_in_range, fn map_name, x, y, _range, packet ->
+      send(test_pid, {:packet_at, map_name, x, y, packet})
+      :ok
+    end)
+
+    stub(Cell, :random_traversable, fn "prontera" -> {:ok, {42, 77}} end)
+    caster = %{caster | map_name: "prontera", x: 150, y: 150}
+
+    assert {:ok, %{pending_warp: {"prontera", 42, 77}}} =
+             AlTeleport.cast(caster, :self, 1, definition(26))
+
+    assert_received {:packet_at, "prontera", 150, 150,
+                     %SkillEffect{
+                       skill_id: 26,
+                       level: 1,
+                       src_id: @caster_id,
+                       target_id: @caster_id,
+                       result: 1
+                     }}
   end
 
   test "Assumptio by a player on a monster reports a failure and shows nothing",

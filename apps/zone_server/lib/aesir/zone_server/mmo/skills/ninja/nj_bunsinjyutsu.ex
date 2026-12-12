@@ -19,7 +19,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjBunsinjyutsu do
     max_level: 10,
     target_type: :self,
     damage_type: :no_damage,
-    shows_own_effect: true,
     damage_kind: :magic,
     status: :sc_bunsinjyutsu,
     sp_cost: [30, 32, 34, 36, 38, 40, 42, 44, 46, 48],

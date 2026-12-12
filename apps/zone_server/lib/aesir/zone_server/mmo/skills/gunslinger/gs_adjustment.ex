@@ -7,7 +7,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsAdjustment do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 505,
     name: :gs_adjustment,
-    shows_own_effect: true,
     requires: [],
     display_name: "Adjustment",
     max_level: 1,

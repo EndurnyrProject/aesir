@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsTracking do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 512,
     name: :gs_tracking,
-    shows_own_effect: true,
     display_name: "Tracking",
     max_level: 10,
     requires: [],

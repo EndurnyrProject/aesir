@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlRuwach do
   mode-specific branch.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 24,
     name: :al_ruwach,
     display_name: "Ruwach",

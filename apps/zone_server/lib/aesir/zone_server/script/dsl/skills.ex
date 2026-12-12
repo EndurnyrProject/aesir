@@ -35,8 +35,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.Skills do
 
   `skill` accepts a catalog name, numeric id, or string name; `level` is
   clamped to the skill's maximum (a non-positive level warns and no-ops). `stat_point` and `npc_level` supply the
-  synthetic caster stats, each clamped to `1..255`. A successful cast sends a
-  skill-effect visual sourced from the NPC, unless the skill shows its own. Unknown or unsupported skills, cast
+  synthetic caster stats, each clamped to `1..255`. The skill shows its own
+  effect, sourced from the NPC. Unknown or unsupported skills, cast
   failures, and a missing NPC leave the context unchanged; a detached ctx halts
   `:no_player`.
   """
@@ -62,25 +62,9 @@ defmodule Aesir.ZoneServer.Script.Dsl.Skills do
              {ctx.game_state.x, ctx.game_state.y},
              ctx.game_state.map_name
            ),
-         {:ok, _} <- SkillInterpreter.npc_cast(caster, definition.id, level, {:unit, ctx.char_id}),
-         false <- definition.shows_own_effect do
-      Broadcast.to_in_range(
-        ctx.game_state.map_name,
-        ctx.game_state.x,
-        ctx.game_state.y,
-        Config.view_range(),
-        %SkillEffect{
-          skill_id: definition.id,
-          level: min(level, definition.max_level),
-          src_id: ctx.npc_gid,
-          target_id: ctx.char_id,
-          result: 1
-        }
-      )
+         {:ok, _} <- SkillInterpreter.npc_cast(caster, definition.id, level, {:unit, ctx.char_id}) do
+      :ok
     else
-      true ->
-        :ok
-
       :error ->
         Logger.warning(
           "npcskill failed for #{inspect(skill)} from NPC #{ctx.npc_gid}: unknown skill"

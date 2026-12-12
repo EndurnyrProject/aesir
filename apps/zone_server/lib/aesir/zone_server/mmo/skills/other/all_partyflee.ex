@@ -16,7 +16,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Other.AllPartyflee do
     display_name: "Party Flee",
     max_level: 1,
     target_type: :self,
-    shows_own_effect: true,
     damage_type: :no_damage,
     damage_kind: :magic,
     is_npc: true,

@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiCastle do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 8005,
     name: :hami_castle,
     hit: :normal,

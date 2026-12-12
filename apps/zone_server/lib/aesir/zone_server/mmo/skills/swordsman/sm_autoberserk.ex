@@ -18,7 +18,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmAutoberserk do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 146,
     name: :sm_autoberserk,
-    shows_own_effect: true,
     status: :sc_autoberserk,
     display_name: "Auto Berserk",
     max_level: 1,

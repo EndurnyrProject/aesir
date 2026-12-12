@@ -16,7 +16,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolylight do
   # NOTE: Aesir has no SC_SPIRIT/SL_PRIEST. When it exists, make the linked-caster
   # Holy Light SP cost five times normal and remove this note.
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 156,
     name: :al_holylight,
     requires: [],

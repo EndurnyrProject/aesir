@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcCallslave do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :none,
     id: 352,
     name: :npc_callslave,

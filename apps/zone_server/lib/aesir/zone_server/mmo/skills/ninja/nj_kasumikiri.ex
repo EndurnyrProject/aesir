@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKasumikiri do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 528,
     name: :nj_kasumikiri,
-    shows_own_effect: true,
     display_name: "Vanishing Slash",
     max_level: 10,
     requires: [],

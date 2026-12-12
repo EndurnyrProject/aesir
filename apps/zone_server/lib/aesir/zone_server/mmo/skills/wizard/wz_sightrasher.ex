@@ -7,7 +7,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzSightrasher do
   Renewal casts in 0.32 s plus 0.08 s fixed with a 2 s delay; pre-renewal in 0.5 s.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :caster,
     id: 81,
     name: :wz_sightrasher,

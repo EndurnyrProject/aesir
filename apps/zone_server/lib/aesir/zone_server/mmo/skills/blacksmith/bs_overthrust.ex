@@ -17,7 +17,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsOverthrust do
     display_name: "Power-Thrust",
     max_level: 5,
     target_type: :self,
-    shows_own_effect: true,
     effect_source: :target,
     splash_radius: 14,
     sp_cost: [18, 16, 14, 12, 10],

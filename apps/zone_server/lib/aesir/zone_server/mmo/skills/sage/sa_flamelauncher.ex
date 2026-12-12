@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaFlamelauncher do
   Both cost 40 SP at 9 cells.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 280,
     name: :sa_flamelauncher,
     status: :sc_fireweapon,

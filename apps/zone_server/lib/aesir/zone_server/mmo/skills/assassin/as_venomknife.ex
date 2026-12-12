@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomknife do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 1004,
     name: :as_venomknife,
-    shows_own_effect: true,
     ignore_edp: true,
     hit: :multi_hit,
     ignore_atk_card: true,

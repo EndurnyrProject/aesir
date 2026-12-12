@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HvanChaotic do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 8_014,
     name: :hvan_chaotic,
     hit: :normal,

@@ -6,7 +6,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoison do
   Renewal and pre-renewal agree: 9-cell range and 6 to 12 SP.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 71,
     name: :pr_slowpoison,
     status: :sc_slowpoison,

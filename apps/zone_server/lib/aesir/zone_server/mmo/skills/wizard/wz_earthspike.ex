@@ -7,7 +7,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzEarthspike do
   level variable cast, and a 1 s plus 0.2 s per level delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 90,
     name: :wz_earthspike,
     hit: :multi_hit,

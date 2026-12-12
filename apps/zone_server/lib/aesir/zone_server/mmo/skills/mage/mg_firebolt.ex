@@ -19,7 +19,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFirebolt do
   A caster under Double Casting may echo the bolt once (`Skills.Shared.BoltEcho`).
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 19,
     name: :mg_firebolt,
     hit: :multi_hit,

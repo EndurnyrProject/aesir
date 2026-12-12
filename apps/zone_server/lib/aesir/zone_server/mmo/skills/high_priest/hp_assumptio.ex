@@ -15,7 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpAssumptio do
   `mob_cast/5`.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 361,
     name: :hp_assumptio,
     requires: [],

@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrBenedictio do
   from the Heal formula itself: 9-cell range, 20 SP, no cast.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :caster,
     id: 69,
     name: :pr_benedictio,

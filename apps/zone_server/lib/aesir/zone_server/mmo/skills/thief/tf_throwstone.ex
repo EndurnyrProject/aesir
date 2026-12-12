@@ -18,7 +18,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfThrowstone do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 152,
     name: :tf_throwstone,
-    shows_own_effect: true,
     requires: [],
     display_name: "Stone Fling",
     max_level: 1,

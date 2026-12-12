@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.LordKnight.LkAurablade do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 355,
     name: :lk_aurablade,
-    shows_own_effect: true,
     display_name: "Aura Blade",
     max_level: 5,
     target_type: :self,

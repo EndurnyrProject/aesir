@@ -6,7 +6,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsFullbuster do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 519,
     name: :gs_fullbuster,
-    shows_own_effect: true,
     display_name: "Full Buster",
     max_level: 10,
     duration2: List.duplicate(10_000, 10),

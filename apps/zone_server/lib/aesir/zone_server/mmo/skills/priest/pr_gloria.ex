@@ -15,7 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrGloria do
     target_type: :self,
     damage_type: :no_damage,
     damage_kind: :magic,
-    shows_own_effect: true,
     effect_source: :target,
     splash_radius: [renewal: 18, pre_renewal: 14],
     cast_time: List.duplicate(0, 5),

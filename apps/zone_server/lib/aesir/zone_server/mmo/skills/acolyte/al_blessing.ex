@@ -19,7 +19,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessing do
   HIT bonus at all.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 34,
     name: :al_blessing,
     requires: [],

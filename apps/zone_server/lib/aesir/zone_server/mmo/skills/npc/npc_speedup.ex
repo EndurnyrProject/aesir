@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcSpeedup do
   keeps the monster walking while the trick cast is kept.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :none,
     id: 332,
     name: :npc_speedup,

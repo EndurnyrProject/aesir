@@ -15,7 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFrostdiver do
   committed opener rather than something to chain.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 15,
     name: :mg_frostdiver,
     requires: [],

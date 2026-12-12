@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdEmergencyMove do
     hit: :normal,
     display_name: "Emergency Move",
     max_level: 1,
-    shows_own_effect: true,
     target_type: :self,
     splash_radius: 15,
     cooldown: [60_000],

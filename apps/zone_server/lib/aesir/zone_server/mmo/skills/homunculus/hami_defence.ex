@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiDefence do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 8006,
     name: :hami_defence,
     hit: :normal,

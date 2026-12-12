@@ -6,7 +6,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnSight do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 380,
     name: :sn_sight,
-    shows_own_effect: true,
     status: :sc_truesight,
     display_name: "True Sight",
     max_level: 10,

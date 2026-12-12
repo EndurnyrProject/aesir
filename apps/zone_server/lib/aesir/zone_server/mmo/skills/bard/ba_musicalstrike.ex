@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaMusicalstrike do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 316,
     name: :ba_musicalstrike,
-    shows_own_effect: true,
     cast_cancel: [renewal: false, pre_renewal: true],
     requires: [],
     display_name: "Musical Strike",

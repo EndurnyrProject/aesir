@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BdEncore do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 305,
     name: :bd_encore,
-    shows_own_effect: true,
     display_name: "Encore",
     max_level: 1,
     target_type: :self,

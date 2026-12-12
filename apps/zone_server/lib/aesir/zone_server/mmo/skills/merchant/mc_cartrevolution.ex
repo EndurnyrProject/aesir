@@ -26,7 +26,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McCartrevolution do
     display_name: "Cart Revolution",
     max_level: 1,
     target_type: :target_enemy,
-    shows_own_effect: true,
     target_trap: true,
     damage_type: :damage,
     range: 1,

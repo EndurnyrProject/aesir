@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsEnchantpoison do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 138,
     name: :as_enchantpoison,
-    shows_own_effect: true,
     status: :sc_encpoison,
     display_name: "Enchant Poison",
     max_level: 10,

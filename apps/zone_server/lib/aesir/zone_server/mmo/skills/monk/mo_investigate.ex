@@ -19,7 +19,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoInvestigate do
   @timing Aesir.ZoneServer.Mmo.Skills.Monk.Formulas.occult_timing()
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 266,
     name: :mo_investigate,
     masteries: :none,

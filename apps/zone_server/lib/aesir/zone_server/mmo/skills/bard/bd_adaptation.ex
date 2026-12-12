@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BdAdaptation do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 304,
     name: :bd_adaptation,
-    shows_own_effect: true,
     status: :sc_adaptation,
     display_name: "Adaptation to Circumstances",
     max_level: 1,

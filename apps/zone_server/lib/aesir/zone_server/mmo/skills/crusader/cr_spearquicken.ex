@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrSpearquicken do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 258,
     name: :cr_spearquicken,
-    shows_own_effect: true,
     status: :sc_spearquicken,
     display_name: "Spear Quicken",
     max_level: 10,

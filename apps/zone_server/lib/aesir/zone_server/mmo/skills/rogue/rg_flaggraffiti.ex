@@ -7,7 +7,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgFlaggraffiti do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 221,
     name: :rg_flaggraffiti,
-    shows_own_effect: true,
     display_name: "Piece",
     max_level: 5,
     target_type: :ground,

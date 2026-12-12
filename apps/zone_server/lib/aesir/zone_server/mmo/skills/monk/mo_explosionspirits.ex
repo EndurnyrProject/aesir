@@ -6,7 +6,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExplosionspirits do
   SP regeneration rate while it lasts; pre-renewal stops natural SP regeneration.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 270,
     name: :mo_explosionspirits,
     status: :sc_explosionspirits,

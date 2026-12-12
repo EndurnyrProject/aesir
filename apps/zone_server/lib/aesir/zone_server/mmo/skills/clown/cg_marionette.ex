@@ -20,7 +20,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgMarionette do
     id: 396,
     no_target_self: true,
     name: :cg_marionette,
-    shows_own_effect: true,
     display_name: "Marionette Control",
     max_level: 1,
     target_type: :target_ally,

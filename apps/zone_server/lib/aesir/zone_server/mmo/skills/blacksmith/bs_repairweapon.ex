@@ -17,7 +17,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsRepairweapon do
     display_name: "Weapon Repair",
     max_level: 1,
     target_type: :target_ally,
-    shows_own_effect: true,
     effect_source: :none,
     damage_type: :no_damage,
     range: 2,

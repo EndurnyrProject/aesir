@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaFrostjoker do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 318,
     name: :ba_frostjoker,
-    shows_own_effect: true,
     requires: [],
     display_name: "Frost Joker",
     max_level: 5,

@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnSharpshooting do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 382,
     name: :sn_sharpshooting,
-    shows_own_effect: true,
     hit: :multi_hit,
     display_name: "Focused Arrow Strike",
     max_level: 5,

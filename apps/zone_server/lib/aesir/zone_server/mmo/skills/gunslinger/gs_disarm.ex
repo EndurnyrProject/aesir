@@ -10,7 +10,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDisarm do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 513,
     name: :gs_disarm,
-    shows_own_effect: true,
     effect_source: :caster,
     display_name: "Disarm",
     max_level: 5,

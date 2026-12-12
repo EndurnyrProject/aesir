@@ -10,7 +10,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfMindbreaker do
   delay. Monsters cast it through `mob_cast/5`.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 402,
     name: :pf_mindbreaker,
     requires: [],

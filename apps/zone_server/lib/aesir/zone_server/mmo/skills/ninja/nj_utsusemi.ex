@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjUtsusemi do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 531,
     name: :nj_utsusemi,
-    shows_own_effect: true,
     requires: [],
     display_name: "Cicada Skin Sheeding",
     max_level: 5,

@@ -5,12 +5,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SkillEffectShapesTest do
   A row is `id, name, renewal source, renewal level, pre-renewal source,
   pre-renewal level`, written from the skill's reference: the source is
   `caster`, `target` or `none`, the level `level`, `unleveled` or `-`, which
-  matches any declared level (a skill showing no effect of its own).
+  matches any declared level (a skill showing no effect of its own). Every
+  active skill has a row.
   """
   use ExUnit.Case, async: true
 
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.TestSupport.EnsembleSkill
 
   @fixtures Path.expand("../../../../support/fixtures/skill_effect_shapes", __DIR__)
 
@@ -65,14 +67,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SkillEffectShapesTest do
     assert mismatches == []
   end
 
-  test "every skill with a row is marked as showing its own effect" do
-    unmarked =
-      for row <- rows(),
-          {:ok, definition} <- [Catalog.by_id(row.id)],
-          not definition.shows_own_effect,
-          do: {row.file, row.name}
+  test "every active catalog skill has a row" do
+    ids = MapSet.new(rows(), & &1.id)
 
-    assert unmarked == []
+    missing =
+      for definition <- Catalog.all(),
+          {:ok, module} <- [Catalog.active_module_for(definition.name)],
+          module != EnsembleSkill,
+          not MapSet.member?(ids, definition.id),
+          do: {definition.id, definition.name}
+
+    assert missing == []
   end
 
   defp shape_matches?({source, _declared_level}, {source, :any}), do: true

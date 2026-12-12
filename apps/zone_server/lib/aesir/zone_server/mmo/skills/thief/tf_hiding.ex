@@ -10,7 +10,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfHiding do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 51,
     name: :tf_hiding,
-    shows_own_effect: true,
     effect_level: :unleveled,
     requires: [],
     status: :sc_hiding,

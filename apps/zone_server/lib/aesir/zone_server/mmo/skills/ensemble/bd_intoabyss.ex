@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdIntoabyss do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 312,
     name: :bd_intoabyss,
-    shows_own_effect: true,
     effect_source: [renewal: :caster, pre_renewal: :none],
     cast_cancel: [renewal: false, pre_renewal: true],
     display_name: "Into the Abyss",

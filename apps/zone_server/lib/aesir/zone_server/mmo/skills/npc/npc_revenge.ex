@@ -6,7 +6,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcRevenge do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :none,
     id: 333,
     name: :npc_revenge,

@@ -20,7 +20,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgThunderstorm do
   decides how usable the higher levels are.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 21,
     name: :mg_thunderstorm,
     hit: :multi_hit,

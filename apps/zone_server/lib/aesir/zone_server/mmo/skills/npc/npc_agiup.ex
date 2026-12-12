@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcAgiup do
   player's request as `:self`).
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 350,
     name: :npc_agiup,
     requires: [],

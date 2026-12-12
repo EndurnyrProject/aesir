@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.Net.SkillCastFailed
   alias Aesir.Net.SkillCasting
   alias Aesir.Net.SkillCooldown
-  alias Aesir.Net.SkillEffect
   alias Aesir.Net.SystemNotice
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Config
@@ -28,7 +27,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Mmo.Homunculus.Stats, as: HomunculusStats
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.Skill.Active
-  alias Aesir.ZoneServer.Mmo.Skill.CastConditions
   alias Aesir.ZoneServer.Mmo.Skill.CastEnd
   alias Aesir.ZoneServer.Mmo.Skill.Caster.Player, as: PlayerCaster
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -195,7 +193,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
         zapped_game_state = zap_sp(cancelled_state.game_state, penalty)
 
         new_state = commit_cast(cancelled_state, zapped_game_state, @cast_cancel_id, level)
-        broadcast_skill_use(new_state.game_state, @cast_cancel_id, level, :self)
+        CastEnd.complete(new_state.game_state, @cast_cancel_id, :self)
         {:noreply, new_state}
 
       {:error, reason, refreshed} ->
@@ -308,7 +306,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
       {:ok, new_game_state} ->
         new_game_state = dispatch_committed_action(state, new_game_state, skill_id)
         new_state = commit_cast(state, new_game_state, skill_id, level)
-        broadcast_skill_use(new_state.game_state, skill_id, level, target)
+        CastEnd.complete(new_state.game_state, skill_id, target)
         {:noreply, new_state}
 
       {:deferred, new_game_state, descriptor} ->
@@ -427,7 +425,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     case result do
       {:ok, new_game_state} ->
         new_state = commit_cast(state, new_game_state, ctx.skill_id, ctx.skill_level)
-        broadcast_skill_use(new_state.game_state, ctx.skill_id, ctx.skill_level, ctx.target)
+        CastEnd.complete(new_state.game_state, ctx.skill_id, ctx.target)
         {:noreply, new_state}
 
       {:local_effects, new_game_state, effects} ->
@@ -436,7 +434,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
           |> commit_local_cast(new_game_state, ctx.skill_id, ctx.skill_level, effects)
           |> settle_local_effects(effects)
 
-        broadcast_skill_use(new_state.game_state, ctx.skill_id, ctx.skill_level, ctx.target)
+        CastEnd.complete(new_state.game_state, ctx.skill_id, ctx.target)
         {:noreply, new_state}
 
       {:deferred, new_game_state, descriptor} ->
@@ -510,11 +508,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
        ),
        do: commit_requirement_only_failure(state, new_game_state, skill_id, level, reason)
 
-  # An effect that shows itself before failing (`:after_effect`): the skill's
-  # effect goes out first, then the cast commits like a spent failure (its staged
-  # production result included) and the failure is reported.
+  # An effect that shows itself before failing (`:after_effect`): the skill has
+  # already shown its effect, so the cast commits like a spent failure (its
+  # staged production result included) and the failure is reported.
   defp commit_shown_failure(state, new_game_state, skill_id, level, target, reason) do
-    broadcast_skill_effect(new_game_state, skill_id, level, target)
     new_state = commit_cast(state, new_game_state, skill_id, level)
     report_cast_failure(skill_id, new_state.game_state.character_id, reason)
     CastEnd.complete(new_state.game_state, skill_id, target)
@@ -1028,9 +1025,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
       {:instant, new_game_state} ->
         sync_cast_start_stats(state, game_state, new_game_state)
         new_state = commit_cast(state, new_game_state, skill_id, level)
-        # Keep the departure snapshot for this visual: commit_cast/5 may drain a
-        # staged warp and move the player before the committed state returns.
-        broadcast_skill_use(new_game_state, skill_id, level, target)
+        # Run the cast-end hooks on the departure snapshot: commit_cast/5 may
+        # drain a staged warp and move the player before the committed state
+        # returns.
+        CastEnd.complete(new_game_state, skill_id, target)
         maybe_replay_encore(new_state, skill_id)
 
       {:instant, new_game_state, effects} ->
@@ -1041,7 +1039,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
           |> commit_local_cast(new_game_state, skill_id, level, effects)
           |> settle_local_effects(effects)
 
-        broadcast_skill_use(new_game_state, skill_id, level, target)
+        CastEnd.complete(new_game_state, skill_id, target)
         maybe_replay_encore(new_state, skill_id)
 
       {:deferred, new_game_state, descriptor} ->
@@ -1208,10 +1206,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
 
         show_settled(new_state.game_state, pending.descriptor, absorbed(count))
 
-        broadcast_skill_use(
+        CastEnd.complete(
           new_state.game_state,
           pending.descriptor.skill_id,
-          pending.descriptor.level,
           pending.descriptor.target
         )
 
@@ -1267,12 +1264,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
         settled = send_homunculus_private_state(settled)
         show_lifecycle(settled.game_state, descriptor)
 
-        broadcast_skill_use(
-          settled.game_state,
-          descriptor.skill_id,
-          descriptor.level,
-          descriptor.target
-        )
+        CastEnd.complete(settled.game_state, descriptor.skill_id, descriptor.target)
 
         settled
 
@@ -1294,7 +1286,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
         rewarded = restore_sp(charged, reward)
         new_state = commit_cast(state, rewarded, descriptor.skill_id, descriptor.level)
         show_settled(rewarded, descriptor, absorbed(reward))
-        broadcast_skill_use(rewarded, descriptor.skill_id, descriptor.level, descriptor.target)
+        CastEnd.complete(rewarded, descriptor.skill_id, descriptor.target)
         new_state
 
       {:error, _reason} ->
@@ -1311,7 +1303,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     case Interpreter.settle_deferred(game_state, descriptor) do
       {:ok, charged} ->
         new_state = commit_cast(state, charged, descriptor.skill_id, descriptor.level)
-        broadcast_skill_use(charged, descriptor.skill_id, descriptor.level, descriptor.target)
+        CastEnd.complete(charged, descriptor.skill_id, descriptor.target)
         SpiritExchangeHandler.transfer(new_state, target_id)
         new_state
 
@@ -1370,12 +1362,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
       notify_lifecycle_item(settled.connection_pid, item_change)
       show_lifecycle(settled.game_state, descriptor)
 
-      broadcast_skill_use(
-        settled.game_state,
-        descriptor.skill_id,
-        descriptor.level,
-        descriptor.target
-      )
+      CastEnd.complete(settled.game_state, descriptor.skill_id, descriptor.target)
 
       {:ok, settled}
     else
@@ -1498,26 +1485,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   defp apply_local_skill_effect({:player, {:status_events, _events}}, state),
     do: {:noreply, state}
 
-  defp apply_local_skill_effect({:player, {:skill_visual, skill_id, level}}, state) do
-    game_state = state.game_state
-
-    Broadcast.to_in_range(
-      game_state.map_name,
-      game_state.x,
-      game_state.y,
-      Config.view_range(),
-      %SkillEffect{
-        skill_id: skill_id,
-        level: level,
-        target_id: game_state.character_id,
-        src_id: game_state.character_id,
-        result: 1
-      }
-    )
-
-    {:noreply, state}
-  end
-
   defp apply_local_skill_effect({:player, {:conditional_cast_cancel}}, state),
     do: {:noreply, interrupt_cast_on_damage(state)}
 
@@ -1537,7 +1504,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     with {:ok, charged} <- Interpreter.settle_deferred(game_state, descriptor),
          {:ok, settled} <- settle_potion_inventory(charged) do
       committed = commit_cast(state, settled, descriptor.skill_id, descriptor.level)
-      broadcast_skill_use(settled, descriptor.skill_id, descriptor.level, descriptor.target)
+      CastEnd.complete(settled, descriptor.skill_id, descriptor.target)
       AmPotionpitcher.show_throw(settled, descriptor.target, descriptor.level, target_ref, shown)
 
       committed
@@ -2423,7 +2390,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     case Interpreter.auto_cast(stamp_cast_context(state, game_state), skill_id, level, target) do
       {:ok, new_game_state} ->
         new_state = commit_cast(state, new_game_state, skill_id, level, false)
-        broadcast_skill_use(new_state.game_state, skill_id, level, target)
+        CastEnd.complete(new_state.game_state, skill_id, target)
         {:noreply, new_state}
 
       {:failed, new_game_state, reason} ->
@@ -2536,7 +2503,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     case result do
       {:ok, new_game_state} ->
         new_state = commit_cast(state, new_game_state, skill_id, level, false)
-        broadcast_skill_use(new_state.game_state, skill_id, level, target)
+        CastEnd.complete(new_state.game_state, skill_id, target)
         HealthHandler.settle_lethal_cost(new_state)
 
       {:failed, new_game_state, reason} ->
@@ -2738,54 +2705,4 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
       _ -> :ok
     end
   end
-
-  # Damage casts broadcast their own ZC_NOTIFY_SKILL from the combat layer, so
-  # the no-damage visual is sent only for a no-damage cast type. Ground casts
-  # emit their own ZC_NOTIFY_GROUNDSKILL visual, so they skip this entirely.
-  # A completed skill use, ordinary or automatic: shows the skill to onlookers
-  # and arms the caster's on-skill procs for a no-damage or ground skill. A
-  # damage skill arms them per damaging hit from the combat layer instead.
-  defp broadcast_skill_use(game_state, skill_id, level, target) do
-    broadcast_skill_effect(game_state, skill_id, level, target)
-    CastEnd.complete(game_state, skill_id, target)
-  end
-
-  defp broadcast_skill_effect(_game_state, _skill_id, _level, {:ground, _x, _y}), do: :ok
-
-  defp broadcast_skill_effect(game_state, skill_id, level, target) do
-    with {:ok, definition} <- Catalog.by_id(skill_id),
-         false <- definition.shows_own_effect,
-         :damage <- Definition.cast_type(definition) do
-      :ok
-    else
-      true ->
-        :ok
-
-      _no_damage_cast ->
-        packet = %SkillEffect{
-          skill_id: skill_id,
-          level: level,
-          target_id: skill_use_target_id(game_state, target),
-          src_id: game_state.character_id,
-          result: 1
-        }
-
-        {map_name, x, y} = effect_origin(game_state, target)
-        Broadcast.to_in_range(map_name, x, y, Config.view_range(), packet)
-    end
-  end
-
-  # The effect reaches the area around its target, a skill unit included.
-  defp effect_origin(game_state, {:unit, ref}) do
-    case CastConditions.resolve_unit_position(ref) do
-      {:ok, {x, y, map_name}} -> {map_name, x, y}
-      {:error, _reason} -> {game_state.map_name, game_state.x, game_state.y}
-    end
-  end
-
-  defp effect_origin(game_state, _target), do: {game_state.map_name, game_state.x, game_state.y}
-
-  defp skill_use_target_id(%{character_id: caster_id}, :self), do: caster_id
-  defp skill_use_target_id(_game_state, {:unit, {_type, id}}), do: id
-  defp skill_use_target_id(_game_state, {:unit, id}), do: id
 end

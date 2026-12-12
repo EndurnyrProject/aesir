@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Novice.NvFirstaid do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 142,
     name: :nv_firstaid,
-    shows_own_effect: true,
     display_name: "First Aid",
     max_level: 1,
     target_type: :self,

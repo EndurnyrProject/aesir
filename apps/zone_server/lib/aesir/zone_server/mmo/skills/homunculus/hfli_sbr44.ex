@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliSbr44 do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 8012,
     name: :hfli_sbr44,
     element_after_defense: true,

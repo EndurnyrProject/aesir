@@ -7,7 +7,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrLexdivina do
   SP, and a 3 s delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 76,
     name: :pr_lexdivina,
     requires: [],

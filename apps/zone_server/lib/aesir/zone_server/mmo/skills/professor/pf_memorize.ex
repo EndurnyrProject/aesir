@@ -6,7 +6,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Professor.PfMemorize do
   Renewal: 2.5 s fixed cast. Pre-renewal: 5 s variable cast. Both modes: 1 SP.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 403,
     name: :pf_memorize,
     hit: :normal,

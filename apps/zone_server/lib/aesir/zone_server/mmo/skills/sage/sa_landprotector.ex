@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaLandprotector do
   Renewal casts in 4 s plus 1 s fixed; pre-renewal in 5 s.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :none,
     id: 288,
     name: :sa_landprotector,

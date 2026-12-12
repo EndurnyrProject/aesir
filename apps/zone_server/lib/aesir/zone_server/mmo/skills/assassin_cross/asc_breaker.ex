@@ -23,7 +23,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscBreaker do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 379,
     name: :asc_breaker,
-    shows_own_effect: true,
     no_add_eff: [renewal: false, pre_renewal: true],
     requires: [],
     display_name: "Soul Destroyer",

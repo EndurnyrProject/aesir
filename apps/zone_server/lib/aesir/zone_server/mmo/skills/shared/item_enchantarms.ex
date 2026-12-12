@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.ItemEnchantarms do
   attack-element override the damage pipeline reads.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 492,
     name: :item_enchantarms,
     display_name: "Weapon Enchant",

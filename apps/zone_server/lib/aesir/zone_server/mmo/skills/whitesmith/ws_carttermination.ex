@@ -21,7 +21,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WsCarttermination do
     max_level: 10,
     duration2: [renewal: List.duplicate(4500, 10), pre_renewal: List.duplicate(5000, 10)],
     target_type: :target_enemy,
-    shows_own_effect: true,
     damage_type: :damage,
     range: -2,
     sp_cost: [15, 15, 15, 15, 15, 15, 15, 15, 15, 15],

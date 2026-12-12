@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcAllheal do
   A target in Hermode or immune to magic is neither healed nor shown.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :none,
     id: 687,
     name: :npc_allheal,

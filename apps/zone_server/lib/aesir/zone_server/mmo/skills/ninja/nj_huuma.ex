@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHuuma do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 525,
     name: :nj_huuma,
-    shows_own_effect: true,
     hit: :multi_hit,
     display_name: "Throw Huuma Shuriken",
     max_level: 5,

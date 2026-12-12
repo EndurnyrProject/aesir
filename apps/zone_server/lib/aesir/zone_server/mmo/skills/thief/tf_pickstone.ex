@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfPickstone do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 151,
     name: :tf_pickstone,
-    shows_own_effect: true,
     display_name: "Find Stone",
     max_level: 1,
     target_type: :self,

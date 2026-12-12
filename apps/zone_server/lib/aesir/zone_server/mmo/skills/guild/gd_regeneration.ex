@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdRegeneration do
     hit: :normal,
     display_name: "Regeneration",
     max_level: 3,
-    shows_own_effect: true,
     duration2: [renewal: [], pre_renewal: List.duplicate(300_000, 3)],
     ignore_dex: true,
     ignore_status_cast: true,

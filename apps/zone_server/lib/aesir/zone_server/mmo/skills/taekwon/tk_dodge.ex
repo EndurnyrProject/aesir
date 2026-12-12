@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkDodge do
     requires: [],
     max_level: 1,
     target_type: :self,
-    shows_own_effect: true,
     sp_cost: [1],
     toggleable: true,
     status: :sc_dodge

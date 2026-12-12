@@ -28,7 +28,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlTeleport do
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 26,
     name: :al_teleport,
     requires: [],

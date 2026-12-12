@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlCure do
   ailments, cost, range and timing in both modes.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 35,
     name: :al_cure,
     requires: [],

@@ -16,7 +16,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sniper.SnWindwalk do
     target_type: :self,
     damage_type: :no_damage,
     damage_kind: :weapon,
-    shows_own_effect: true,
     effect_source: :target,
     splash_radius: 14,
     sp_cost: Enum.map(1..10, &(40 + 6 * &1)),

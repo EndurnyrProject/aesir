@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcCriticalwound do
   cast it through their skill rows; the declared cast range is seven cells.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 673,
     name: :npc_criticalwound,
     display_name: "Critical Wounds",

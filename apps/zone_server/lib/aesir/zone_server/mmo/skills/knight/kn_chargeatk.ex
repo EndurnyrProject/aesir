@@ -26,7 +26,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnChargeatk do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 1001,
     name: :kn_chargeatk,
-    shows_own_effect: true,
     display_name: "Charge Attack",
     max_level: 1,
     target_type: :target_enemy,

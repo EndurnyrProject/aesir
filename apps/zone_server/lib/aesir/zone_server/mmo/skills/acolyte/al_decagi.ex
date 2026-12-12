@@ -15,7 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlDecagi do
   durations are identical in both modes.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 30,
     name: :al_decagi,
     requires: [],

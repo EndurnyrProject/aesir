@@ -27,7 +27,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnSpearboomerang do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 59,
     name: :kn_spearboomerang,
-    shows_own_effect: true,
     requires: [],
     display_name: "Spear Boomerang",
     max_level: 5,

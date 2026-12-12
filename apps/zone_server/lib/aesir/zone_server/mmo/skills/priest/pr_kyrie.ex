@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrKyrie do
   35 SP with a 2 s delay.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     effect_source: :target,
     id: 73,
     name: :pr_kyrie,

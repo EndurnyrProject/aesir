@@ -18,7 +18,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
   built from the caster's base level and INT that ignores magic attack entirely.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 54,
     name: :all_resurrection,
     display_name: "Resurrection",

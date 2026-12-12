@@ -21,7 +21,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgTarotcard do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 489,
     name: :cg_tarotcard,
-    shows_own_effect: true,
     display_name: "Tarot Card of Fate",
     max_level: 5,
     duration2: List.duplicate(30_000, 5),

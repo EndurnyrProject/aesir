@@ -30,7 +30,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstration do
     display_name: "Acid Demonstration",
     max_level: 10,
     target_type: :target_enemy,
-    shows_own_effect: true,
     damage_type: :damage,
     damage_kind: [renewal: :weapon, pre_renewal: :misc],
     ignore_flee: [renewal: false, pre_renewal: true],

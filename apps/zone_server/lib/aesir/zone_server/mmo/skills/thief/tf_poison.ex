@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfPoison do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 52,
     name: :tf_poison,
-    shows_own_effect: true,
     requires: [],
     display_name: "Envenom",
     max_level: 10,

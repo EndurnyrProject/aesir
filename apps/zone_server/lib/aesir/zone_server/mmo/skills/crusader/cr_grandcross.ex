@@ -24,7 +24,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 254,
     name: :cr_grandcross,
-    shows_own_effect: true,
     effect_source: :none,
     self_hit_weapon: true,
     dummy_unit: true,

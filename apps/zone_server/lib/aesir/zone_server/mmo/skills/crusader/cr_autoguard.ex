@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrAutoguard do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 249,
     name: :cr_autoguard,
-    shows_own_effect: true,
     requires: [],
     status: :sc_autoguard,
     toggleable: true,

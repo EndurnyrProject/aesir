@@ -19,7 +19,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkRun do
     target_type: :self,
     damage_type: :no_damage,
     damage_kind: :misc,
-    shows_own_effect: true,
     keeps_walk: true,
     toggleable: true,
     status: :sc_run,

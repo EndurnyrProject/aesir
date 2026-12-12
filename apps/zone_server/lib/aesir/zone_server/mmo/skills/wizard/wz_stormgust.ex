@@ -18,7 +18,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzStormgust do
   deals no damage. Death, leaving the server and buff-clearing effects reset it too.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 89,
     name: :wz_stormgust,
     dummy_unit: true,

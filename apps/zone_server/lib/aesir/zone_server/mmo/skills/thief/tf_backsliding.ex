@@ -16,7 +16,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfBacksliding do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 150,
     name: :tf_backsliding,
-    shows_own_effect: true,
     requires: [:player_state],
     display_name: "Back Slide",
     max_level: 1,

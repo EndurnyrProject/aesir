@@ -20,7 +20,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmBash do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 5,
     name: :sm_bash,
-    shows_own_effect: true,
     requires: [],
     display_name: "Bash",
     max_level: 10,

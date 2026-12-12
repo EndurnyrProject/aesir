@@ -16,7 +16,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McVending do
     display_name: "Vending",
     max_level: 10,
     target_type: :self,
-    shows_own_effect: true,
     effect_source: :none,
     damage_type: :no_damage,
     range: 1,

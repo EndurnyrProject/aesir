@@ -13,7 +13,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmCpWeapon do
     display_name: "Chemical Protection Weapon",
     max_level: 5,
     target_type: :target_ally,
-    shows_own_effect: true,
     range: 1,
     sp_cost: List.duplicate(30, 5),
     item_cost: [%{id: 7139, amount: 1}],

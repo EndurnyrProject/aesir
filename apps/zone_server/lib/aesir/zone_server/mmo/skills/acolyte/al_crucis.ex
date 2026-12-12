@@ -23,7 +23,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlCrucis do
   permanence are identical in both modes.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 32,
     name: :al_crucis,
     display_name: "Signum Crucis",

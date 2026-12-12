@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Stalker.StRejectsword do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 390,
     name: :st_rejectsword,
-    shows_own_effect: true,
     hit: :normal,
     requires: [],
     status: :sc_rejectsword,

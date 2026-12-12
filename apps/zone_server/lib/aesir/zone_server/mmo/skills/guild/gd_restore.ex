@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.GdRestore do
     hit: :normal,
     display_name: "Restoration",
     max_level: 1,
-    shows_own_effect: true,
     duration2: [renewal: [0], pre_renewal: [300_000]],
     ignore_status_cast: true,
     ignore_item_cast: true,

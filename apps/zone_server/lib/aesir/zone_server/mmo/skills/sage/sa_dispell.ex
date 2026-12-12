@@ -10,7 +10,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispell do
   Renewal casts in 1.6 s plus 0.4 s fixed; pre-renewal in 2 s.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 289,
     no_target_self: true,
     name: :sa_dispell,

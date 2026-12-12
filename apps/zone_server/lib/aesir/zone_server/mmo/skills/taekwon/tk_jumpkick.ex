@@ -32,7 +32,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkJumpkick do
     max_level: 7,
     target_type: :target_enemy,
     damage_type: :no_damage,
-    shows_own_effect: true,
     keeps_walk: true,
     range: 9,
     element: :weapon,

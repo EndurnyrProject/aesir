@@ -7,7 +7,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzJupitel do
   0.5 s fixed; pre-renewal in 2.5 to 7 s.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 84,
     name: :wz_jupitel,
     hit: :multi_hit,

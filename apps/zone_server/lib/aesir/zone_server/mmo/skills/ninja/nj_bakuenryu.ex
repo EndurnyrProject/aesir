@@ -22,7 +22,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjBakuenryu do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 536,
     name: :nj_bakuenryu,
-    shows_own_effect: true,
     effect_source: :caster,
     hit: :multi_hit,
     display_name: "Raging Fire Dragon",

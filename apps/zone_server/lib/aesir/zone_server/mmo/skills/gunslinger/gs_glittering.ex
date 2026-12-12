@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsGlittering do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 500,
     name: :gs_glittering,
-    shows_own_effect: true,
     requires: [],
     display_name: "Flip the Coin",
     max_level: 5,

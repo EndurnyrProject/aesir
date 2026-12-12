@@ -24,7 +24,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrDevotion do
     id: 255,
     no_target_self: true,
     name: :cr_devotion,
-    shows_own_effect: true,
     requires: [:party],
     status: :sc_devotion,
     display_name: "Devotion",

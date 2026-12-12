@@ -18,7 +18,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McLoud do
     max_level: 1,
     target_type: :self,
     damage_type: :no_damage,
-    shows_own_effect: true,
     range: 0,
     splash_radius: [renewal: 14, pre_renewal: 0],
     sp_cost: [8],

@@ -16,7 +16,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgNapalmbeat do
   second, so levelling it buys cast rate rather than damage.
   """
   use Aesir.ZoneServer.Mmo.Skill,
-    shows_own_effect: true,
     id: 11,
     name: :mg_napalmbeat,
     requires: [],
