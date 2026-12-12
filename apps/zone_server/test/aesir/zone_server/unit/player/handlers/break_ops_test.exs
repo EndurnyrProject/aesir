@@ -11,7 +11,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOpsTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.BreakOps
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
-  alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
 
   # Real item ids from priv/db/re/items (loaded into :persistent_term at boot).
   # Sword: weapon_level 1, refineable, subtype one_handed_sword.
@@ -56,30 +55,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOpsTest do
   end
 
   describe "break/2" do
-    test "flags the equipped row broken, unequips it, drops its stat contribution, and returns it",
+    test "flags the equipped row broken, unequips it, and returns the persisted inventory",
          %{character: char, stats: stats} do
       seed_inv(char.id, @sword, 1, %{equip: @right_hand})
 
       inventory = inv_map(char.id)
       index = index_of(inventory, @sword)
+      state = build_state(char, stats, inventory)
 
-      equipped_stats = Calculator.calculate_stats(stats, char.id, [Map.get(inventory, index)])
-      atk_equipped = equipped_stats.combat_stats.atk
-      state = build_state(char, equipped_stats, inventory)
-
-      assert {:ok, new_state, %InventoryItem{nameid: @sword} = broken} =
+      assert {:ok, broken_inventory, ^index, %InventoryItem{nameid: @sword} = broken} =
                BreakOps.break(state, :right_hand)
 
       assert broken.attribute == 1
       assert broken.equip == 0
-      assert %{^index => %InventoryItem{attribute: 1, equip: 0}} = new_state.inventory
+      assert %{^index => %InventoryItem{attribute: 1, equip: 0}} = broken_inventory
 
       assert [%InventoryItem{attribute: 1, equip: 0}] =
                InventoryPersistence.load_inventory(char.id) |> Enum.filter(&(&1.nameid == @sword))
-
-      # The broken weapon no longer contributes atk (it was unequipped).
-      assert new_state.stats.combat_stats.atk == stats.combat_stats.atk
-      assert new_state.stats.combat_stats.atk < atk_equipped
     end
 
     test "on an empty slot returns an error and mutates nothing", %{

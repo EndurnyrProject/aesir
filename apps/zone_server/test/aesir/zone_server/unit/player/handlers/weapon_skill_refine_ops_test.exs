@@ -227,7 +227,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WeaponSkillRefineOpsTest do
     :ok = StatusStorage.apply_status(:player, player.character_id, :sc_aspersio)
 
     assert {:noreply, result} =
-             EquipmentHandler.handle_unequip(0, %{game_state: state, connection_pid: self()})
+             EquipmentHandler.handle_unequip(0, %SessionState{
+               game_state: state,
+               connection_pid: self()
+             })
 
     refute StatusStorage.has_status?(:player, player.character_id, :sc_aspersio)
     assert result.game_state.inventory[0].equip == 0

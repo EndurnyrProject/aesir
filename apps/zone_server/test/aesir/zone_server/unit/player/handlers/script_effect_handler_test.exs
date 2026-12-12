@@ -135,7 +135,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
           class: 1
         })
 
-      %{connection_pid: self(), game_state: %{game_state | inventory: %{0 => sword}}}
+      %SessionState{connection_pid: self(), game_state: %{game_state | inventory: %{0 => sword}}}
     end
 
     test "takes the item off, sets the slot and puts it back on in the same position" do
@@ -1234,7 +1234,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
   end
 
   defp base_state(opts \\ []) do
-    %{
+    %SessionState{
       connection_pid: self(),
       game_state: %PlayerState{
         character_id: 1000,

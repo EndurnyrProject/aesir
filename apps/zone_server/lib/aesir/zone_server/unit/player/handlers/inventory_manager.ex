@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager do
   alias Aesir.ZoneServer.Unit.Inventory.Persistence
   alias Aesir.ZoneServer.Unit.ItemContainer
   alias Aesir.ZoneServer.Unit.Player.Handlers.BreakOps
+  alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.InventoryView
   alias Aesir.ZoneServer.Unit.Player.PlayerEvents
@@ -271,19 +272,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager do
   defp settle_give({:error, _reason, unchanged_state}), do: unchanged_state
 
   @doc """
-  Breaks the item equipped in `slot` via the single-writer handler, then
-  notifies the owner (red system message) and syncs the now broken/unequipped
-  row to the client. A break of an empty/invalid slot leaves state untouched
-  and sends nothing.
+  Breaks the item equipped in `slot` via the single-writer handler and takes
+  it off as an unequip does (`EquipmentHandler.committed_unequip/3`), then
+  notifies the owner (red system message) and syncs the now broken row to the
+  client. A break of an empty/invalid slot leaves state untouched and sends
+  nothing.
   """
   @spec handle_break_equip(atom(), SessionState.t()) :: {:noreply, SessionState.t()}
   def handle_break_equip(slot, %{game_state: game_state} = state) do
     case BreakOps.break(game_state, slot) do
-      {:ok, new_game_state, broken_item} ->
-        announce_break(new_game_state.character_id, broken_item)
-        push_broken_item(state.connection_pid, new_game_state, broken_item)
-        state = StateCommit.commit(state, new_game_state)
-        PlayerEvents.inventory_changed(new_game_state.character_id)
+      {:ok, inventory, index, broken_item} ->
+        state = EquipmentHandler.committed_unequip(index, inventory, state)
+        announce_break(game_state.character_id, broken_item)
+        MessageRouter.send_to(state.connection_pid, InventoryView.item_added(broken_item, index))
         {:noreply, state}
 
       {:error, _reason} ->
@@ -396,11 +397,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager do
       style: :LOCAL,
       source_name: ""
     })
-  end
-
-  defp push_broken_item(connection_pid, game_state, %InventoryItem{id: id} = broken_item) do
-    index = Enum.find_value(game_state.inventory, fn {i, item} -> if item.id == id, do: i end)
-    MessageRouter.send_to(connection_pid, InventoryView.item_added(broken_item, index))
   end
 
   defp push_repaired_items(connection_pid, game_state, indices) do

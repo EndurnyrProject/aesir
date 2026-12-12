@@ -12,6 +12,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RecalculationHoldTest do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.RefineOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler
@@ -25,6 +27,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RecalculationHoldTest do
 
   setup :setup_ets_tables
   setup :set_mimic_from_context
+
+  @right_accessory 0x08
 
   setup do
     stub(CharacterPersistence, :update_character, fn _id, _attrs, _opts -> {:ok, %{}} end)
@@ -149,6 +153,38 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RecalculationHoldTest do
     assert destroyed.stats == Calculator.calculate_stats(destroyed.stats, player.character_id, [])
   end
 
+  describe "a worn item's status" do
+    setup do
+      stub(InventoryOps, :apply_change, fn _id, _old, new, _change -> {:ok, new} end)
+      :ok
+    end
+
+    test "ends within the unequip and starts within the equip" do
+      state = wearing_towel()
+
+      {:noreply, unequipped} = EquipmentHandler.handle_unequip(0, state)
+
+      refute StatusStorage.has_status?(:player, state.game_state.character_id, :sc_summer)
+      assert unequipped.applied_equip_statuses == %{}
+
+      {:noreply, equipped} = EquipmentHandler.handle_equip(0, @right_accessory, unequipped)
+
+      assert StatusStorage.has_status?(:player, state.game_state.character_id, :sc_summer)
+      assert Map.has_key?(equipped.applied_equip_statuses, :sc_summer)
+    end
+
+    test "ends within the unequip while landings are pending" do
+      state = wearing_towel()
+      pending_landing(state.game_state)
+
+      {:noreply, unequipped} = EquipmentHandler.handle_unequip(0, state)
+
+      refute StatusStorage.has_status?(:player, state.game_state.character_id, :sc_summer)
+      assert unequipped.applied_equip_statuses == %{}
+      assert unequipped.game_state.stats.equip_statuses == %{}
+    end
+  end
+
   test "a released hold publishes the effective speed a casting Sage loses with Free Cast" do
     player = calculated_player([])
     base = StatusManager.walk_speed_for(player.stats)
@@ -208,6 +244,25 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RecalculationHoldTest do
 
     speed = StatusParams.speed()
     refute_received {^speed, _}
+  end
+
+  # A player wearing the Adventurer's Trusty Towel, whose worn status (Summer)
+  # is already started.
+  defp wearing_towel do
+    towel = Aesir.Factory.build(:inventory_item, id: 79, nameid: 2776, equip: @right_accessory)
+    player = calculated_player([])
+    player = %{player | inventory: %{0 => towel}, clothes_color: 0, sex: "M"}
+
+    player = %{
+      player
+      | stats: Calculator.calculate_stats(player.stats, player.character_id, [towel])
+    }
+
+    {:noreply, state} =
+      EquipProcHandler.reconcile_statuses(build(:session_state, game_state: player))
+
+    assert StatusStorage.has_status?(:player, player.character_id, :sc_summer)
+    state
   end
 
   defp calculated_player(progression) do

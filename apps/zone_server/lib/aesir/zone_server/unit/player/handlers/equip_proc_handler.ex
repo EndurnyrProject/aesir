@@ -144,6 +144,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
     end
   end
 
+  @doc """
+  Ends the applied equipment statuses and starts the ones the current equipment
+  grants, runs the card cleanups whose source left, then recalculates as a
+  status change does: a pending landing holds it.
+  """
   @spec reconcile_statuses(SessionState.t()) :: {:noreply, SessionState.t()}
   def reconcile_statuses(%{game_state: game_state} = state) do
     desired_statuses = game_state.stats.equip_statuses
@@ -174,7 +179,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
         applied_card_unequip_effects: current_cleanups
     }
 
-    {:noreply, recalculate_and_sync_skills(state, previous_granted_skills)}
+    {:noreply,
+     recalculate_and_sync_skills(
+       state,
+       previous_granted_skills,
+       &StatusManager.recalculate_after_status_change/1
+     )}
   end
 
   defp removed_cleanups(previous, current) do
@@ -288,8 +298,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
     end)
   end
 
-  defp recalculate_and_sync_skills(state, previous_granted_skills) do
-    state = StatusManager.force_recalculate(state)
+  # An autobonus activation or expiry recalculates in full even while a pending
+  # landing holds recalculations; a status started or ended is held by one.
+  defp recalculate_and_sync_skills(
+         state,
+         previous_granted_skills,
+         recalculate \\ &StatusManager.force_recalculate/1
+       ) do
+    state = recalculate.(state)
 
     if Stats.granted_skills(state.game_state.stats) != previous_granted_skills do
       MessageRouter.send_to(state.connection_pid, SkillListView.build(state.game_state))

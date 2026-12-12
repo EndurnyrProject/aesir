@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.MaxOverThrustBehaviorTest do
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
+  alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Player.StatusSync
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
@@ -141,7 +142,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.MaxOverThrustBehaviorTest do
     stub(StatusSync, :send_params, fn _, _ -> :ok end)
 
     assert {:noreply, state} =
-             EquipmentHandler.handle_unequip(0, %{connection_pid: self(), game_state: caster})
+             EquipmentHandler.handle_unequip(0, %SessionState{
+               connection_pid: self(),
+               game_state: caster
+             })
 
     assert state.game_state.inventory[0].equip == 0
 

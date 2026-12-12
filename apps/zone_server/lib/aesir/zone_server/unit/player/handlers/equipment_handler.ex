@@ -39,6 +39,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.Pet.Handlers.AccessoryHandler
   alias Aesir.ZoneServer.Unit.Player.Appearance
+  alias Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.InventoryView
@@ -63,7 +64,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   The request first passes `check_equip_request/2`. A pet armor then goes to
   the pet as its accessory; any other item is equipped on the player.
   """
-  @spec handle_equip(integer(), non_neg_integer(), map()) :: {:noreply, map()}
+  @spec handle_equip(integer(), non_neg_integer(), SessionState.t()) ::
+          {:noreply, SessionState.t()}
   def handle_equip(server_index, position, state) do
     case check_equip_request(server_index, state) do
       :ok ->
@@ -179,8 +181,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
           send_packet(state, equip_failure_result(server_index, :fail))
           {:noreply, state}
         else
-          {new_inventory, change} = unequip_incompatible_ammo(new_inventory, change)
-          commit_equip(server_index, new_inventory, change, state)
+          {new_inventory, change, ammo} = unequip_incompatible_ammo(new_inventory, change)
+          commit_equip(server_index, new_inventory, change, ammo, state)
         end
 
       {:error, reason} ->
@@ -193,7 +195,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   Handles an unequip request for the item at `server_index`, after the same
   checks an equip request passes.
   """
-  @spec handle_unequip(non_neg_integer(), map()) :: {:noreply, map()}
+  @spec handle_unequip(non_neg_integer(), SessionState.t()) :: {:noreply, SessionState.t()}
   def handle_unequip(server_index, state) do
     case request_gate(state) do
       :ok -> unequip(server_index, state)
@@ -222,7 +224,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   as a script that rewrites a worn item does. A row that is not worn is left
   alone.
   """
-  @spec force_unequip(non_neg_integer(), map()) :: {:noreply, map()}
+  @spec force_unequip(non_neg_integer(), SessionState.t()) :: {:noreply, SessionState.t()}
   def force_unequip(server_index, %{game_state: game_state} = state) do
     case Inventory.unequip(game_state.inventory, server_index) do
       {:ok, new_inventory, {:unequipped, _index} = change} ->
@@ -231,6 +233,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
       {:error, _reason} ->
         {:noreply, state}
     end
+  end
+
+  @doc """
+  Takes off the item at `server_index`, which another owner already persisted
+  unequipped (an equipment break), as an unequip does: acknowledges the
+  takeoff, ends the statuses the removal ends and recalculates. `persisted` is
+  the committed inventory.
+  """
+  @spec committed_unequip(non_neg_integer(), Inventory.t(), SessionState.t()) ::
+          SessionState.t()
+  def committed_unequip(server_index, persisted, %{game_state: game_state} = state) do
+    acknowledge = unequip_acknowledger([server_index], game_state.inventory, state)
+    sync_committed_inventory(game_state, persisted, [server_index], [], state, acknowledge)
   end
 
   @doc """
@@ -255,7 +270,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
                  indices
                ) do
           acknowledge = unequip_acknowledger(indices, game_state.inventory, state)
-          {:ok, sync_committed_inventory(game_state, persisted, indices, state, acknowledge)}
+          {:ok, sync_committed_inventory(game_state, persisted, indices, [], state, acknowledge)}
         end
 
       {:error, reason} ->
@@ -273,7 +288,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   and reported (`StripCommon.report_outcome/2`), `opts` carrying the status
   options and the outcome fields.
   """
-  @spec handle_strip([atom()], keyword(), map()) :: {:noreply, map()}
+  @spec handle_strip([atom()], keyword(), SessionState.t()) :: {:noreply, SessionState.t()}
   def handle_strip(slots, opts, %{game_state: game_state} = state) do
     id = game_state.character_id
     status_opts = Keyword.take(opts, [:duration, :val1, :caster_id, :source_type])
@@ -331,7 +346,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   Used by the classic Sage endows, whose failed roll unequips the target's
   weapon instead of breaking it. A slot with nothing equipped is a no-op.
   """
-  @spec handle_unequip_slot(atom(), map()) :: {:noreply, map()}
+  @spec handle_unequip_slot(atom(), SessionState.t()) :: {:noreply, SessionState.t()}
   def handle_unequip_slot(slot, %{game_state: game_state} = state) do
     case equipped_item_in_slot(game_state.inventory, slot) do
       {server_index, _item} -> handle_unequip(server_index, state)
@@ -339,6 +354,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
     end
   end
 
+  # Also returns the ammunition the new weapon takes off, which leaves without
+  # its own recalculation.
   defp unequip_incompatible_ammo(inventory, {:equipped, index, mask, removed} = change) do
     {:ok, equipped_def} = ItemManagement.get_item_by_id(inventory[index].nameid)
 
@@ -348,14 +365,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
 
       case Inventory.validate_ammo_weapon(ammo_def, weapon) do
         :ok ->
-          {inventory, change}
+          {inventory, change, []}
 
         {:error, :wrong_ammo} ->
           {:ok, inventory, {:unequipped, ^ammo_index}} = Inventory.unequip(inventory, ammo_index)
-          {inventory, {:equipped, index, mask, [ammo_index | removed]}}
+          {inventory, {:equipped, index, mask, [ammo_index | removed]}, [ammo_index]}
       end
     else
-      _not_a_weapon_or_no_ammo -> {inventory, change}
+      _not_a_weapon_or_no_ammo -> {inventory, change, []}
     end
   end
 
@@ -363,6 +380,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
          server_index,
          new_inventory,
          {:equipped, index, mask, unequipped} = change,
+         ammo,
          state
        ) do
     %{game_state: game_state} = state
@@ -382,7 +400,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
         end
 
         state =
-          sync_committed_inventory(game_state, persisted, unequipped, state, acknowledge)
+          sync_committed_inventory(game_state, persisted, unequipped, ammo, state, acknowledge)
 
         {:noreply, state}
 
@@ -407,7 +425,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
         acknowledge = fn -> send_packet(state, unequip_success_result(server_index, mask)) end
 
         state =
-          sync_committed_inventory(game_state, persisted, [server_index], state, acknowledge)
+          sync_committed_inventory(game_state, persisted, [server_index], [], state, acknowledge)
 
         {:noreply, state}
 
@@ -430,10 +448,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
     end
   end
 
-  defp sync_committed_inventory(game_state, persisted, removed, state, acknowledge) do
+  # The statuses the worn equipment grants or its cards end on removal are
+  # reconciled within the change, before the session serves anything else.
+  defp sync_committed_inventory(game_state, persisted, removed, carried_off, state, acknowledge) do
     old_equipment = game_state.stats.equipment
 
-    updated_game_state = advance_unequipped(game_state, persisted, removed)
+    updated_game_state = advance_unequipped(game_state, persisted, removed, carried_off)
 
     acknowledge.()
     sync_after_change(updated_game_state, state)
@@ -441,7 +461,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
     notify_appearance(state, old_equipment, updated_game_state)
     enforce_weapon_requirements(updated_game_state)
 
-    state = StateCommit.commit(state, updated_game_state)
+    {:noreply, state} =
+      state
+      |> StateCommit.commit(updated_game_state)
+      |> EquipProcHandler.reconcile_inventory_change()
 
     PlayerEvents.inventory_changed(updated_game_state.character_id)
     state
@@ -467,8 +490,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
           item -> Map.put(persisted, index, %{item | equip: 0})
         end
 
-      unequipped =
-        advance_unequipped(previous, taken_off, [index], &StatusManager.force_recalculate_stats/2)
+      unequipped = advance_unequipped(previous, taken_off, [index], [])
 
       enforce_weapon_requirements(unequipped)
 
@@ -476,12 +498,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
     end
   end
 
-  defp advance_unequipped(
-         game_state,
-         persisted,
-         removed,
-         recalculate \\ &StatusManager.recalculate_stats/2
-       ) do
+  # Taking items off recalculates in full even while a pending landing holds
+  # recalculations; ammunition `carried_off` by a new weapon does not. Putting
+  # an item on is then recalculated like any other change, so a landing holds it.
+  defp advance_unequipped(game_state, persisted, removed, carried_off) do
     if weapon_unequipped?(game_state.inventory, removed) do
       remove_statuses_with_flag(game_state.character_id, :remove_on_unequip_weapon)
     end
@@ -494,7 +514,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
       remove_statuses_with_flag(game_state.character_id, :remove_on_unequip_armor)
     end
 
-    updated = advance(game_state, persisted, recalculate)
+    updated =
+      game_state
+      |> take_off(removed -- carried_off)
+      |> put_on(persisted)
 
     if shield_removed?(game_state.inventory, removed, updated.stats.equipment) do
       remove_statuses_with_flag(game_state.character_id, :remove_on_unequip_shield)
@@ -529,6 +552,25 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
     equipped = Map.values(Inventory.equipped_items(persisted))
     updated = recalculate.(game_state, equipped: equipped)
     %{updated | inventory: persisted, walk_speed: StatusManager.walk_speed_for(updated.stats)}
+  end
+
+  defp take_off(game_state, []), do: game_state
+
+  defp take_off(%PlayerState{inventory: inventory} = game_state, indices) do
+    taken_off =
+      Enum.reduce(indices, inventory, fn index, acc ->
+        Map.update!(acc, index, &%{&1 | equip: 0})
+      end)
+
+    advance(game_state, taken_off, &StatusManager.force_recalculate_stats/2)
+  end
+
+  defp put_on(%PlayerState{inventory: before} = game_state, persisted) do
+    if Enum.any?(Inventory.equipped_items(persisted), fn {index, _item} ->
+         match?(%{equip: 0}, Map.get(before, index, %{equip: 0}))
+       end),
+       do: advance(game_state, persisted),
+       else: %{game_state | inventory: persisted}
   end
 
   # Equip/unequip can add or drop an equipment-granted skill (`skill <id>,<lv>`

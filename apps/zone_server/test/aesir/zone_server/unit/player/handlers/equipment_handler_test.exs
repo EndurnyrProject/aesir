@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Player.StatusSync
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -136,7 +137,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
         2 => %InventoryItem{nameid: 90_004, amount: 1, equip: 32, identify: 1}
       }
 
-      state = %{connection_pid: self(), game_state: %{game_state | inventory: inventory}}
+      state = %SessionState{
+        connection_pid: self(),
+        game_state: %{game_state | inventory: inventory}
+      }
+
       assert {:noreply, returned} = EquipmentHandler.handle_equip(0, mask, state)
       assert returned.game_state.inventory[0].equip == mask
       assert returned.game_state.inventory[1].equip == if(kept?, do: 32_768, else: 0)
@@ -160,7 +165,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
       1 => %InventoryItem{nameid: 1101, amount: 1, identify: 1}
     }
 
-    state = %{connection_pid: self(), game_state: %{game_state | inventory: inventory}}
+    state = %SessionState{
+      connection_pid: self(),
+      game_state: %{game_state | inventory: inventory}
+    }
+
     test_pid = self()
 
     stub(InventoryOps, :apply_change, fn 1000, _old, new, _change -> {:ok, new} end)
@@ -200,7 +209,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
   test "sends an equip failure for an unidentified item" do
     game_state = PlayerState.new(%{character() | class: 1, base_level: 99})
     item = %InventoryItem{nameid: 1101, amount: 1, identify: 0}
-    state = %{connection_pid: self(), game_state: %{game_state | inventory: %{0 => item}}}
+
+    state = %SessionState{
+      connection_pid: self(),
+      game_state: %{game_state | inventory: %{0 => item}}
+    }
 
     assert {:noreply, ^state} = EquipmentHandler.handle_equip(0, 2, state)
 
@@ -218,7 +231,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
         visible_players: MapSet.new([1001])
     }
 
-    state = %{connection_pid: self(), game_state: dead}
+    state = %SessionState{connection_pid: self(), game_state: dead}
     stub(UnitRegistry, :get_player_pid, fn 1001 -> {:ok, self()} end)
 
     assert {:noreply, ^state} = EquipmentHandler.handle_equip(0, 2, state)
@@ -239,7 +252,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
         visible_players: MapSet.new([1001])
     }
 
-    state = %{connection_pid: self(), game_state: dead}
+    state = %SessionState{connection_pid: self(), game_state: dead}
     stub(UnitRegistry, :get_player_pid, fn 1001 -> {:ok, self()} end)
 
     assert {:noreply, ^state} =
@@ -254,7 +267,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
     game_state = PlayerState.new(%{character() | class: 1, base_level: 99})
     item = %InventoryItem{nameid: 1101, amount: 1, identify: 1}
 
-    state = %{
+    state = %SessionState{
       connection_pid: self(),
       game_state: %{game_state | inventory: %{0 => item}},
       equip_lock_until: System.monotonic_time(:millisecond) + 60_000
@@ -269,7 +282,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
     game_state = PlayerState.new(%{character() | class: 1, base_level: 99})
     item = %InventoryItem{nameid: 1101, amount: 1, identify: 1}
 
-    state = %{
+    state = %SessionState{
       connection_pid: self(),
       game_state: %{game_state | inventory: %{0 => item}},
       equip_lock_until: System.monotonic_time(:millisecond) - 1
@@ -361,7 +374,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
   defp unidentified_sword_state do
     game_state = PlayerState.new(%{character() | class: 1, base_level: 99})
     item = %InventoryItem{nameid: 1101, amount: 1, identify: 0}
-    %{connection_pid: self(), game_state: %{game_state | inventory: %{0 => item}}}
+    %SessionState{connection_pid: self(), game_state: %{game_state | inventory: %{0 => item}}}
   end
 
   defp in_dialog(state), do: Map.put(state, :interaction_lock, {self(), make_ref(), 0x5000_0001})
@@ -370,7 +383,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
     game_state = PlayerState.new(%{character() | class: 1, base_level: 99})
     sword = %InventoryItem{nameid: 1101, amount: 1, identify: 1}
     game_state = %{game_state | inventory: %{0 => sword}}
-    state = %{connection_pid: self(), game_state: game_state}
+    state = %SessionState{connection_pid: self(), game_state: game_state}
 
     :ok = UnitRegistry.register_player(game_state, self())
 
@@ -514,7 +527,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
     game_state = PlayerState.new(%{character() | class: 12, base_level: 99})
     game_state = %{game_state | inventory: inventory}
     :ok = UnitRegistry.register_player(game_state, self())
-    %{connection_pid: self(), game_state: game_state}
+    %SessionState{connection_pid: self(), game_state: game_state}
   end
 
   defp strip_opts(overrides) do
@@ -544,7 +557,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
     sword = %InventoryItem{nameid: 1101, amount: 1, identify: 1}
     worn = %InventoryItem{nameid: 1101, amount: 1, identify: 1, equip: 2}
 
-    state = %{
+    state = %SessionState{
       connection_pid: self(),
       game_state: %{game_state | inventory: %{0 => sword, 1 => worn}}
     }
@@ -561,7 +574,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
   test "binds an unbound bind-on-equip item and notifies the client" do
     game_state = PlayerState.new(character())
     item = %InventoryItem{nameid: 1101, amount: 1, identify: 1}
-    state = %{connection_pid: self(), game_state: %{game_state | inventory: %{0 => item}}}
+
+    state = %SessionState{
+      connection_pid: self(),
+      game_state: %{game_state | inventory: %{0 => item}}
+    }
 
     stub(UnitRegistry, :update_unit_state, fn :player, 1000, _ -> :ok end)
     stub(StatusSync, :send_stat_updates, fn _connection, _stats -> :ok end)
@@ -598,7 +615,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
   test "keeps the item equipped when bind persistence fails" do
     game_state = PlayerState.new(character())
     item = %InventoryItem{nameid: 1101, amount: 1, identify: 1}
-    state = %{connection_pid: self(), game_state: %{game_state | inventory: %{0 => item}}}
+
+    state = %SessionState{
+      connection_pid: self(),
+      game_state: %{game_state | inventory: %{0 => item}}
+    }
 
     stub(UnitRegistry, :update_unit_state, fn :player, 1000, _ -> :ok end)
     stub(StatusSync, :send_stat_updates, fn _connection, _stats -> :ok end)
@@ -652,7 +673,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
     for {nameid, bound} <- [{1101, 0}, {1102, 1}] do
       game_state = PlayerState.new(character())
       item = %InventoryItem{nameid: nameid, amount: 1, identify: 1, bound: bound}
-      state = %{connection_pid: self(), game_state: %{game_state | inventory: %{0 => item}}}
+
+      state = %SessionState{
+        connection_pid: self(),
+        game_state: %{game_state | inventory: %{0 => item}}
+      }
 
       assert {:noreply, %{game_state: %{inventory: %{0 => %InventoryItem{bound: ^bound}}}}} =
                EquipmentHandler.handle_equip(0, 2, state)
@@ -679,7 +704,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
 
     expect(Calculator, :calculate_stats, fn stats, 1000, [] -> stats end)
 
-    state = %{connection_pid: self(), game_state: game_state}
+    state = %SessionState{connection_pid: self(), game_state: game_state}
     assert {:noreply, _state} = EquipmentHandler.handle_unequip(0, state)
     refute StatusStorage.has_status?(:player, 1000, :sc_parrying)
   end
@@ -715,7 +740,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
 
     expect(Calculator, :calculate_stats, fn stats, 1000, [] -> stats end)
 
-    state = %{connection_pid: self(), game_state: game_state}
+    state = %SessionState{connection_pid: self(), game_state: game_state}
     assert {:noreply, _state} = EquipmentHandler.handle_unequip(0, state)
 
     for status <- weapon_unequip_statuses do
@@ -730,7 +755,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
 
     :ok = StatusStorage.apply_status(:player, 1000, :sc_aspersio, duration: 30_000)
 
-    state = %{connection_pid: self(), game_state: game_state}
+    state = %SessionState{connection_pid: self(), game_state: game_state}
     assert {:noreply, ^state} = EquipmentHandler.handle_unequip(99, state)
     assert {:noreply, ^state} = EquipmentHandler.handle_equip(99, 2, state)
     assert StatusStorage.has_status?(:player, 1000, :sc_aspersio)
@@ -767,7 +792,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
     # remains after the takeoff.
     expect(Calculator, :calculate_stats, fn stats, 1000, [] -> stats end)
 
-    state = %{connection_pid: self(), game_state: game_state}
+    state = %SessionState{connection_pid: self(), game_state: game_state}
     assert {:noreply, _state} = EquipmentHandler.handle_unequip(0, state)
 
     for status <- shield_statuses, do: refute(StatusStorage.has_status?(:player, 1000, status))
@@ -790,12 +815,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
     end)
 
     # A shield still occupies the left hand after the swap, so the real shield?
-    # check reports a shield is worn and the toggle must survive.
+    # check reports a shield is worn and the toggle must survive. Taking the old
+    # shield off and putting the new one on recalculate once each.
     swapped_equipment = %{game_state.stats.equipment | left_hand: 2101}
     swapped_stats = %{game_state.stats | equipment: swapped_equipment}
-    expect(Calculator, :calculate_stats, fn _stats, 1000, _equipped -> swapped_stats end)
+    expect(Calculator, :calculate_stats, 2, fn _stats, 1000, _equipped -> swapped_stats end)
 
-    state = %{connection_pid: self(), game_state: game_state}
+    state = %SessionState{connection_pid: self(), game_state: game_state}
     assert {:noreply, _state} = EquipmentHandler.handle_equip(1, 32, state)
 
     assert StatusStorage.has_status?(:player, 1000, :sc_autoguard)
@@ -845,7 +871,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
       {:ok, %{}}
     end)
 
-    state = %{connection_pid: self(), game_state: game_state}
+    state = %SessionState{connection_pid: self(), game_state: game_state}
 
     assert {:noreply, %{game_state: %{stats: ^recalculated}}} =
              EquipmentHandler.handle_unequip(0, state)
@@ -874,7 +900,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
     expect(InventoryOps, :apply_change, fn 1000, _old, _new, {:unequipped, 0} -> {:ok, %{}} end)
     expect(Calculator, :calculate_stats, fn _stats, 1000, [] -> speeded end)
 
-    state = %{connection_pid: self(), game_state: game_state}
+    state = %SessionState{connection_pid: self(), game_state: game_state}
 
     assert {:noreply, %{game_state: %{walk_speed: 112}}} =
              EquipmentHandler.handle_unequip(0, state)

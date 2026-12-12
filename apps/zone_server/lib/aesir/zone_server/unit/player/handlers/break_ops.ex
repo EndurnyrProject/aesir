@@ -10,12 +10,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOps do
   ## Break
 
   Breaking an equipped item flags its row broken (`attribute = 1`) and unequips
-  it (`equip = 0`) in the same transaction, then recalculates combat stats with
-  `Calculator.calculate_stats/3` - exactly like `EquipmentHandler.advance/2` does
-  after an unequip - because the broken item no longer contributes. The broken
-  row is handed back so the caller can name the item in a system message. This
-  module does not message the client or emit inventory sync; those are the
-  caller's job.
+  it (`equip = 0`) in the same transaction. The caller then runs the unequip
+  lifecycle (`EquipmentHandler.committed_unequip/3`): a break takes the item off
+  as an unequip does. This module does not message the client or recalculate.
 
   ## Repair
 
@@ -40,7 +37,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOps do
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.Inventory.Persistence
   alias Aesir.ZoneServer.Unit.Player.PlayerState
-  alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
 
   @typedoc "Why a break was rejected."
   @type reason :: :no_item | term()
@@ -50,12 +46,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOps do
 
   Resolves the equipped `InventoryItem` whose `equip` bitmask covers `slot` (a
   location atom such as `:right_hand` or `:armor`), sets its `attribute` to `1`
-  and `equip` to `0` in one transaction, recalculates stats from the remaining
-  equipped items, and returns the advanced state plus the broken row. Returns
-  `{:error, :no_item}` when nothing occupies `slot`, without mutating anything.
+  and `equip` to `0` in one transaction, and returns the persisted inventory,
+  the row's index and the broken row. Returns `{:error, :no_item}` when nothing
+  occupies `slot`, without mutating anything.
   """
   @spec break(PlayerState.t(), atom()) ::
-          {:ok, PlayerState.t(), InventoryItem.t()} | {:error, reason()}
+          {:ok, Inventory.t(), non_neg_integer(), InventoryItem.t()} | {:error, reason()}
   def break(%PlayerState{inventory: inventory} = state, slot) when is_atom(slot) do
     case find_equipped(inventory, EquipLocation.location_bit(slot)) do
       {index, item} -> do_break(state, index, item)
@@ -108,7 +104,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOps do
   end
 
   @spec do_break(PlayerState.t(), non_neg_integer(), InventoryItem.t()) ::
-          {:ok, PlayerState.t(), InventoryItem.t()} | {:error, term()}
+          {:ok, Inventory.t(), non_neg_integer(), InventoryItem.t()} | {:error, term()}
   defp do_break(state, index, item) do
     result =
       Persistence.transaction(fn ->
@@ -117,10 +113,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOps do
 
     case result do
       {:ok, broken_row} ->
-        inventory = PlayerState.put_item(state.inventory, index, broken_row)
-        equipped = Map.values(Inventory.equipped_items(inventory))
-        stats = Calculator.calculate_stats(state.stats, state.character_id, equipped)
-        {:ok, %{state | inventory: inventory, stats: stats}, broken_row}
+        {:ok, PlayerState.put_item(state.inventory, index, broken_row), index, broken_row}
 
       {:error, reason} ->
         {:error, reason}

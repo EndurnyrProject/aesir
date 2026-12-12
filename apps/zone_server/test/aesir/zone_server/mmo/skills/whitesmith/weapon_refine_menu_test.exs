@@ -26,6 +26,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WeaponRefineMenuTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.RefineOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -158,6 +160,39 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WeaponRefineMenuTest do
     end
   end
 
+  test "a worn refined weapon's card cleanup runs within the reply", %{caster: caster} do
+    stub(RefineDatabase, :level_info, fn
+      :weapon, 1, 4 ->
+        chance = Factory.build(:refine_chance, rate: 10_000, material_nameid: 1010)
+        Factory.build(:refine_level, chances: %{normal: chance})
+
+      group, item_level, refine ->
+        call_original(RefineDatabase, :level_info, [group, item_level, refine])
+    end)
+
+    item =
+      Repo.insert!(%InventoryItem{
+        char_id: caster.character_id,
+        nameid: 1_101,
+        amount: 1,
+        identify: 1,
+        refine: 3,
+        equip: 2,
+        card0: 4_165
+      })
+
+    ore = Repo.insert!(%InventoryItem{char_id: caster.character_id, nameid: 1_010, amount: 2})
+    stats = Calculator.calculate_stats(caster.stats, caster.character_id, [item])
+    caster = %{caster | inventory: %{0 => item, 1 => ore}, stats: stats}
+    state = %{menu_state(caster) | applied_card_unequip_effects: stats.card_unequip_effects}
+    reply = %SkillMenuReply{src_skill_id: 477, selected_id: 0}
+
+    assert {:noreply, made} = SkillMenuHandler.handle_reply(reply, state)
+
+    assert made.game_state.inventory[0].refine == 4
+    assert made.game_state.stats.current_state.sp == stats.current_state.sp - 5
+  end
+
   test "non_player_refine_cast_is_noop" do
     {:ok, definition} = Catalog.by_id(477)
 
@@ -173,7 +208,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WeaponRefineMenuTest do
   end
 
   defp menu_state(caster) do
-    %{
+    %SessionState{
       connection_pid: self(),
       game_state: caster,
       pending_skill_menu: %{

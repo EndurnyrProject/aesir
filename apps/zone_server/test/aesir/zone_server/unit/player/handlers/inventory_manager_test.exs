@@ -9,12 +9,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManagerTest do
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Net.ItemAddFailed
+  alias Aesir.Net.UnequipResult
   alias Aesir.ZoneServer.Mmo.ItemManagement
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Inventory.Persistence
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.Stats
+  alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @sword 1101
 
@@ -228,6 +232,26 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManagerTest do
 
     assert {:noreply, ^broken} = InventoryManager.handle_break_equip(:right_hand, broken)
     refute_receive :inventory_changed
+  end
+
+  test "a broken weapon is taken off as an unequip takes it off", %{character: char} do
+    {:ok, equipped} =
+      Persistence.insert_item(char.id, %{nameid: @sword, amount: 1, identify: 1, equip: 2})
+
+    game_state = %{PlayerState.new(char) | inventory: %{0 => equipped}}
+    stats = Calculator.calculate_stats(game_state.stats, char.id, [equipped])
+    game_state = %{game_state | stats: stats}
+    session = %SessionState{connection_pid: self(), game_state: game_state}
+
+    :ok = UnitRegistry.register_player(game_state, self())
+    :ok = StatusStorage.apply_status(:player, char.id, :sc_aspersio, duration: 30_000)
+
+    assert {:noreply, broken} = InventoryManager.handle_break_equip(:right_hand, session)
+
+    refute StatusStorage.has_status?(:player, char.id, :sc_aspersio)
+    assert_received {:send, :gameplay, {:unequip_result, %UnequipResult{index: 2}}}
+    assert broken.game_state.stats.worn_items == []
+    assert broken.game_state.stats.combat_stats.atk < game_state.stats.combat_stats.atk
   end
 
   test "repairs one row and rejects a stale repeat", %{character: char, stats: stats} do

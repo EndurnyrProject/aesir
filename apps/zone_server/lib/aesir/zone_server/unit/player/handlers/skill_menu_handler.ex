@@ -37,6 +37,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Network.MessageRouter
+  alias Aesir.ZoneServer.Unit.Inventory
+  alias Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryStaging
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.Invincibility
@@ -266,7 +268,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
   # an unresolvable skill or one lacking the `Skill.Menu` capability is a server
   # bug, not client input, and fails loudly. Only a menu callback returning an
   # error is a real runtime outcome (the selection stopped being valid while the
-  # client was deciding); it leaves the session untouched beyond the clear.
+  # client was deciding); it leaves the session untouched beyond the clear. A
+  # selection that changed the worn equipment (Upgrade Weapon) reconciles the
+  # statuses it grants before the session serves anything else.
   defp accept(
          %{pending_skill_menu: %{skill_id: skill_id, level: level}} = state,
          %{id: selected_id} = selection
@@ -277,7 +281,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
     case menu_reply(module, state, selection, level) do
       {:ok, game_state} ->
         game_state = InventoryStaging.drain(state.connection_pid, game_state)
-        StateCommit.commit(cleared, drain_production_result(state.connection_pid, game_state))
+
+        cleared
+        |> StateCommit.commit(drain_production_result(state.connection_pid, game_state))
+        |> reconcile_worn_change(state.game_state)
 
       {:silent, game_state} ->
         StateCommit.commit(cleared, InventoryStaging.drain(state.connection_pid, game_state))
@@ -303,6 +310,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
         )
 
         cleared
+    end
+  end
+
+  defp reconcile_worn_change(%{game_state: game_state} = state, previous) do
+    if Inventory.equipped_items(game_state.inventory) ==
+         Inventory.equipped_items(previous.inventory) do
+      state
+    else
+      {:noreply, state} = EquipProcHandler.reconcile_inventory_change(state)
+      state
     end
   end
 
