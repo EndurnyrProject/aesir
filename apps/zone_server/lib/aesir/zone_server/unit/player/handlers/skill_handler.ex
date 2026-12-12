@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.CastEnd
   alias Aesir.ZoneServer.Mmo.Skill.Caster.Player, as: PlayerCaster
+  alias Aesir.ZoneServer.Mmo.Skill.CastSettlement
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Cooldown
   alias Aesir.ZoneServer.Mmo.Skill.Definition
@@ -343,6 +344,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
 
   The cast ends, and the ended cast is published, before the effect runs: from
   then on the caster is no longer casting for anyone, its own effect included.
+  A cast aimed at a skill unit whose cell is gone or now belongs to another
+  group ends like one whose target vanished: silently and unpaid.
   """
   @spec handle_cast_complete(SessionState.t(), reference()) :: {:noreply, SessionState.t()}
   def handle_cast_complete(
@@ -394,8 +397,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     game_state = stamp_cast_context(state, game_state)
 
     result =
-      case Map.get(ctx, :origin) do
-        :item ->
+      case {kept_unit_group(ctx), Map.get(ctx, :origin)} do
+        {{:error, :target_replaced}, _origin} ->
+          CastSettlement.castend_failure(
+            game_state,
+            ctx.skill_id,
+            ctx.skill_level,
+            ctx.target,
+            :target_not_found
+          )
+
+        {_kept, :item} ->
           Interpreter.complete_item_cast(
             game_state,
             ctx.skill_id,
@@ -404,7 +416,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
             Map.get(ctx, :keep_requirement?, false)
           )
 
-        :script ->
+        {_kept, :script} ->
           Interpreter.complete_script_cast(
             game_state,
             ctx.skill_id,
@@ -412,10 +424,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
             ctx.target
           )
 
-        :encore ->
+        {_kept, :encore} ->
           Interpreter.complete_encore_replay(game_state, ctx.memory, ctx.target)
 
-        _ ->
+        _normal ->
           Interpreter.complete_cast(game_state, ctx.skill_id, ctx.skill_level, ctx.target)
       end
 
@@ -760,7 +772,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     case ensure_idle_for_cast(state, [ground?: ground?(target)] ++ opts) do
       {:ok, ready} ->
         result =
-          begin_cast(stamp_cast_context(ready, ready.game_state), skill_id, level, target, opts)
+          ready
+          |> stamp_cast_context(ready.game_state)
+          |> begin_cast(skill_id, level, target, opts)
+          |> keep_unit_group(opts)
 
         handle_begin_result(ready, ready.game_state, skill_id, level, target, locked, result)
 
@@ -809,9 +824,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
 
   defp clicked_unit_group(_target), do: nil
 
+  # A timed cast begun by a retried use keeps the group that use was
+  # remembered with; any other reads it when its cast begins.
+  defp keep_unit_group({:casting, game_state, info}, opts) do
+    case Keyword.fetch(opts, :unit_group) do
+      {:ok, group} -> {:casting, game_state, Map.put(info, :unit_group, group)}
+      :error -> {:casting, game_state, info}
+    end
+  end
+
+  defp keep_unit_group(result, _opts), do: result
+
   # A freed cell id can be taken by a later group, so a clicked skill unit is
-  # still the one the use was aimed at only while its cell belongs to the group
-  # it belonged to then. Any other target needs no such check.
+  # still the one a remembered use or a timed cast was aimed at only while its
+  # cell belongs to the group it belonged to then. Any other target needs no
+  # such check.
   defp kept_unit_group(%{target: {:unit, unit_id}} = step) do
     if CombatTarget.target?(unit_id),
       do: same_unit_group(step.unit_group, clicked_unit_group(step.target)),
@@ -2002,7 +2029,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
       homunculus_id: lifecycle_homunculus_id(state, info.skill_id, info.level),
       origin: Map.get(info, :origin, :normal),
       memory: Map.get(info, :memory),
-      keep_requirement?: Map.get(info, :keep_requirement?, false)
+      keep_requirement?: Map.get(info, :keep_requirement?, false),
+      unit_group: Map.get_lazy(info, :unit_group, fn -> clicked_unit_group(info.target) end)
     }
 
     case start_casting(game_state, context) do

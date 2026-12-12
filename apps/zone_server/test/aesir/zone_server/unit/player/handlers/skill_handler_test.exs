@@ -2812,6 +2812,36 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       assert_received {:to_player, %SkillCastFailed{skill_id: 29}}
     end
 
+    test "a timed cast on a clicked trap replaced during the cast ends silently and unpaid" do
+      cell_id = 0x5800_0000 + System.unique_integer([:positive])
+      {casting, token} = timed_cast_on_trap(cell_id)
+      replacement = build(:skill_unit_cell, cell_id: cell_id, group_id: 2, map_name: "prontera")
+      :ok = UnitStorage.delete_cell(cell_id)
+      :ok = UnitStorage.insert_cell(replacement)
+      reject(&Interpreter.complete_cast/4)
+
+      assert {:noreply, completed} = SkillHandler.handle_cast_complete(casting, token)
+
+      assert completed.game_state.action_state == :idle
+      assert completed.game_state.stats.current_state.sp == 45
+      refute_received {:to_player, %SkillCastFailed{}}
+      assert UnitStorage.get_cell(cell_id) == replacement
+    end
+
+    test "a timed cast on a clicked trap still standing completes at that trap" do
+      cell_id = 0x5800_0000 + System.unique_integer([:positive])
+      {casting, token} = timed_cast_on_trap(cell_id)
+      test_pid = self()
+
+      expect(Interpreter, :complete_cast, fn gs, 29, 1, target ->
+        send(test_pid, {:completed, target})
+        {:ok, gs}
+      end)
+
+      assert {:noreply, _completed} = SkillHandler.handle_cast_complete(casting, token)
+      assert_received {:completed, {:unit, ^cell_id}}
+    end
+
     test "a use the reference ends without its effect commits silently" do
       test_pid = self()
       stub(Broadcast, :to_player, fn 1000, packet -> send(test_pid, {:to_player, packet}) end)
@@ -3831,6 +3861,27 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       map_name: "prontera",
       timer: timer
     }
+  end
+
+  # Starts a timed cast at a clicked trap of group 1 and returns the casting
+  # session with its token.
+  defp timed_cast_on_trap(cell_id) do
+    test_pid = self()
+    trap = build(:skill_unit_cell, cell_id: cell_id, group_id: 1, map_name: "prontera")
+    :ok = UnitStorage.insert_cell(trap)
+    on_exit(fn -> UnitStorage.delete_cell(cell_id) end)
+
+    stub(Broadcast, :to_player, fn 1000, packet -> send(test_pid, {:to_player, packet}) end)
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet, _opts -> :ok end)
+    stub(UnitRegistry, :update_unit_state, fn :player, 1000, _ -> :ok end)
+
+    stub(Interpreter, :begin_cast, fn gs, 29, 1, {:unit, ^cell_id} = target ->
+      {:casting, gs,
+       %{skill_id: 29, level: 1, target: target, element: :neutral, fixed: 1_000, total: 1_000}}
+    end)
+
+    {:noreply, casting} = SkillHandler.handle_use_skill(casting_state(45), 29, 1, cell_id)
+    {casting, casting.game_state.casting.token}
   end
 
   # Clicks a trap of `group_id` out of range and returns the walking session
