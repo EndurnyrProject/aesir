@@ -3,7 +3,9 @@ defmodule Aesir.ZoneServer.Integration.PlayerInvincibilityIntegrationTest do
 
   @moduletag :capture_log
 
+  alias Aesir.Net.MapLoaded
   alias Aesir.Net.MoveRequest
+  alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
   alias Aesir.ZoneServer.Unit.Player.Invincibility
 
   setup :set_mimic_from_context
@@ -57,6 +59,28 @@ defmodule Aesir.ZoneServer.Integration.PlayerInvincibilityIntegrationTest do
     send(player.pid, {:invincibility, {:expire, generation}})
 
     assert_eventually(fn -> ai_tick(mob).target_ref == player_ref end)
+  end
+
+  test "a walk queued behind the map-loaded ack lets the ground units act on the arrival" do
+    player = start_player_session(id: 8_655, position: {150, 150})
+    player_ref = {:player, player.character.id}
+    test_pid = self()
+
+    stub(Trigger, :on_appear, fn mover, map, x, y ->
+      send(test_pid, {:appeared, mover, map, x, y})
+    end)
+
+    PlayerSession.warp(player.pid, "prontera", 155, 150)
+    assert get_player_state(player.pid).pending_map_load == :warp
+
+    # Both requests sit in the mailbox before the session handles the ack.
+    :ok = :sys.suspend(player.pid)
+    simulate_incoming_message(player.pid, %MapLoaded{})
+    simulate_incoming_message(player.pid, %MoveRequest{dest_x: 156, dest_y: 150})
+    :ok = :sys.resume(player.pid)
+
+    assert_receive {:appeared, ^player_ref, "prontera", 155, 150}, 1_000
+    refute Invincibility.active?(player_ref)
   end
 
   defp ai_tick(mob) do
