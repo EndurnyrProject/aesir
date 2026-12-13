@@ -313,7 +313,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
 
   def stop_soon(state), do: state
 
-  @doc "Rejects offensive knockback on current castle ground before displacement commit."
+  @doc """
+  Rejects offensive knockback on current castle ground before displacement
+  commit. A knockback a wall keeps on the mob's own cell only stops its walk.
+  """
   @spec handle_knockback(
           integer(),
           integer(),
@@ -323,12 +326,25 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
           MobState.t()
         ) :: {:noreply, MobState.t()}
   def handle_knockback(expected_x, expected_y, map_name, x, y, %MobState{} = state) do
-    if Rules.ground?(state.map_name) do
-      {:noreply, state}
-    else
-      handle_displacement(state, expected_x, expected_y, map_name, x, y)
+    cond do
+      Rules.ground?(state.map_name) ->
+        {:noreply, state}
+
+      {x, y} == {expected_x, expected_y} ->
+        {:noreply, stop_blown_in_place(state, {x, y, map_name})}
+
+      true ->
+        handle_displacement(state, expected_x, expected_y, map_name, x, y)
     end
   end
+
+  defp stop_blown_in_place(%MobState{movement_state: :moving} = state, expected) do
+    if Unit.living?(state) and {state.x, state.y, state.map_name} == expected,
+      do: stop_walk(state),
+      else: state
+  end
+
+  defp stop_blown_in_place(state, _expected), do: state
 
   @doc """
   Resolves a push asked for with `Knockback.request_blow/5` from the cell the

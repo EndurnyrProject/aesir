@@ -53,7 +53,11 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.MovementHandler do
     end
   end
 
-  @doc "Rejects offensive knockback on current castle ground before displacement commit."
+  @doc """
+  Rejects offensive knockback on current castle ground before displacement
+  commit. A knockback a wall keeps on the Homunculus's own cell only stops its
+  walk, keeping its target.
+  """
   @spec knockback(
           SessionState.t(),
           pos_integer(),
@@ -66,10 +70,26 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.MovementHandler do
   def knockback(%SessionState{} = session, gid, expected_x, expected_y, map_name, x, y) do
     current_map = if session.homunculus, do: session.homunculus.map_name
 
-    if is_binary(current_map) and Rules.ground?(current_map) do
-      session
+    cond do
+      is_binary(current_map) and Rules.ground?(current_map) ->
+        session
+
+      {x, y} == {expected_x, expected_y} ->
+        stop_blown_in_place(session, gid, {x, y, map_name})
+
+      true ->
+        displace(session, gid, expected_x, expected_y, map_name, x, y)
+    end
+  end
+
+  defp stop_blown_in_place(session, gid, expected) do
+    with %HomunculusState{world_gid: ^gid, movement_state: :moving} = homunculus <-
+           session.homunculus,
+         true <- HomunculusState.living?(homunculus),
+         true <- {homunculus.x, homunculus.y, homunculus.map_name} == expected do
+      stop(session, false)
     else
-      displace(session, gid, expected_x, expected_y, map_name, x, y)
+      _other -> session
     end
   end
 

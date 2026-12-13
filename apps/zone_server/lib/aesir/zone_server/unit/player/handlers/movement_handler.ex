@@ -1185,7 +1185,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
 
   @doc """
   Rejects offensive knockback on current castle ground before displacement
-  commit. A knockback that lands ends any skill use the player remembered.
+  commit. A knockback that lands ends any skill use the player remembered. A
+  knockback a wall keeps on the player's own cell only ends that skill use
+  and stops the walk, Running included.
   """
   @spec handle_knockback(
           integer(),
@@ -1196,11 +1198,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
           SessionState.t()
         ) :: {:noreply, SessionState.t()}
   def handle_knockback(expected_x, expected_y, map_name, x, y, %SessionState{} = state) do
-    if Rules.ground?(state.game_state.map_name) do
-      {:noreply, state}
-    else
-      handle_displacement(%{state | step_action: nil}, expected_x, expected_y, map_name, x, y)
+    cond do
+      Rules.ground?(state.game_state.map_name) ->
+        {:noreply, state}
+
+      {x, y} == {expected_x, expected_y} ->
+        {:noreply, stop_blown_in_place(state, {x, y, map_name})}
+
+      true ->
+        handle_displacement(%{state | step_action: nil}, expected_x, expected_y, map_name, x, y)
     end
+  end
+
+  defp stop_blown_in_place(%{game_state: game_state} = state, expected) do
+    if Unit.living?(game_state) and {game_state.x, game_state.y, game_state.map_name} == expected,
+      do: stop_blown(state),
+      else: state
   end
 
   @doc """
@@ -1280,11 +1293,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
        ) do
       state
     else
-      %{state | step_action: nil} |> stop_for_action()
+      stop_blown(state)
     end
   end
 
   defp stop_unpushed(state, _distance, _opts), do: state
+
+  defp stop_blown(state), do: stop_for_action(%{state | step_action: nil})
 
   @doc """
   A push the player's own session runs on itself, from the cell it stands on

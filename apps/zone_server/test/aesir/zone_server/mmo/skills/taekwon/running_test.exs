@@ -189,6 +189,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.RunningTest do
       assert StatusStorage.has_status?(:player, id(state), :sc_spurt)
     end
 
+    test "a caster's push a wall keeps on the runner's cell still stops the run" do
+      state = start_run(runner(level: 7, dir: @east))
+      remembered = %{state | step_action: %{skill_id: 419}}
+
+      {:noreply, pushed} = MovementHandler.handle_knockback(10, 10, @map, 10, 10, remembered)
+
+      assert {pushed.game_state.x, pushed.game_state.movement_state} == {10, :standing}
+      assert pushed.step_action == nil
+      refute StatusStorage.has_status?(:player, id(state), :sc_run)
+    end
+
     test "a walk request is ignored while running" do
       state = start_run(runner(level: 7, dir: @east))
 

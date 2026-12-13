@@ -69,6 +69,27 @@ defmodule Aesir.ZoneServer.Mmo.Combat.KnockbackTest do
       assert {:noreply, ^mob} = blow(mob, 0)
       assert Process.read_timer(timer)
     end
+
+    test "a caster's push reaches it and stops it on its cell", %{mob: mob, timer: timer} do
+      assert {:ok, {10, 10}} = Knockback.knockback(:mob, mob.instance_id, 9, 10, 2)
+      assert_received {:"$gen_cast", {:movement, {:knockback, 10, 10, map_name, 10, 10}}}
+
+      assert {:noreply, stopped} =
+               MovementHandler.handle_knockback(10, 10, map_name, 10, 10, mob)
+
+      assert {stopped.x, stopped.y, stopped.movement_state} == {10, 10, :standing}
+      refute Process.read_timer(timer)
+    end
+
+    test "a caster's push of no cells never reaches it", %{mob: mob} do
+      assert {:ok, {10, 10}} = Knockback.knockback(:mob, mob.instance_id, 9, 10, 0)
+      refute_received {:"$gen_cast", _request}
+    end
+
+    test "a stale in-place push leaves it walking", %{mob: mob, timer: timer} do
+      assert {:noreply, ^mob} = MovementHandler.handle_knockback(10, 9, mob.map_name, 10, 9, mob)
+      assert Process.read_timer(timer)
+    end
   end
 
   defp blow(mob, distance) do

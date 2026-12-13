@@ -73,6 +73,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   applies queued pushes in order, each validated against its expected cell).
   `opts[:direction]` fixes the 0..7 direction the unit moves toward, whichever
   side of `{from_x, from_y}` it stands on.
+
+  A push of at least one cell that the unit does not resist reaches its
+  session even when a wall leaves it no cell to move to: the session then only
+  stops its walk. A skill unit a wall holds is left alone.
   """
   @spec knockback(atom(), integer(), integer(), integer(), non_neg_integer(), keyword()) ::
           result()
@@ -83,7 +87,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
          {:ok, {module, state, pid}} <- displacement_owner(unit_type, unit_id),
          :ok <- ensure_living(state),
          {:ok, _map} <- MapCache.get(map_name) do
-      if blown_immune?({unit_type, unit_id}, map_name, module, state, opts) do
+      if distance == 0 or blown_immune?({unit_type, unit_id}, map_name, module, state, opts) do
         {:ok, {x, y}}
       else
         {dx, dy} = push_step(opts, {x, y}, {from_x, from_y})
@@ -333,7 +337,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
     end
   end
 
-  defp request_knockback(_unit_type, _unit_id, _pid, {x, y, _map_name}, {x, y}),
+  defp request_knockback(:skill_unit, _unit_id, _pid, {x, y, _map_name}, {x, y}),
     do: {:ok, {x, y}}
 
   defp request_knockback(:skill_unit, unit_id, pid, expected, destination) do

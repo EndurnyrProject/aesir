@@ -109,6 +109,18 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.AiRuntimeTest do
     assert stopped.homunculus_runtime.movement_timer_ref == nil
   end
 
+  test "a push a wall keeps on its cell stops a walking Homunculus, keeping its target" do
+    walking = active_session() |> MovementHandler.move_to({6, 2})
+    moving = %{walking | homunculus: %{walking.homunculus | target: {:mob, 5}}}
+
+    stopped = MovementHandler.knockback(moving, 700, 2, 2, @map, 2, 2)
+
+    assert {stopped.homunculus.x, stopped.homunculus.y} == {2, 2}
+    assert stopped.homunculus.movement_state == :standing
+    assert stopped.homunculus.target == {:mob, 5}
+    assert stopped.homunculus_runtime.movement_timer_ref == nil
+  end
+
   test "a forced stop leaves the owner's walking Homunculus on its cell, keeping its target" do
     walking = active_session() |> MovementHandler.move_to({6, 2})
     moving = %{walking | homunculus: %{walking.homunculus | target: {:mob, 5}}}

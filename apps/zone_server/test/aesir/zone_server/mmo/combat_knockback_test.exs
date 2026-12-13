@@ -262,6 +262,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatKnockbackTest do
     stub_movable_mob(traversable?: fn _from, _to -> false end)
 
     assert {:ok, {151, 150}} = Knockback.skill(attacker, target, 18, result)
+    assert_received {:"$gen_cast", {:movement, {:knockback, 151, 150, @map_name, 151, 150}}}
     refute_received {:"$gen_cast", {:movement, _movement}}
   end
 
