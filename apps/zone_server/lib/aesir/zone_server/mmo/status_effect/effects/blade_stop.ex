@@ -5,7 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BladeStop do
   The paired lock held by both participants of a caught swing. Each record's
   state carries its peer reference, the shared link id, the Root level, and the
   participant role (`:monk` / `:caught`). Both participants are immobilized,
-  cannot attack, and cannot use skills except the Root-level follow-up set (whose
+  cannot attack, pick up items, sit or stand, and cannot use skills except the Root-level follow-up set (whose
   per-level gate is enforced by `Aesir.ZoneServer.Mmo.Skills.Monk.Root`).
 
   Teardown is edge-triggered plus convergent, with no coordinator:
@@ -38,7 +38,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BladeStop do
     remove_on_map_change: true,
     bypass_resistance: true,
     properties: [:prevents_movement, :prevents_attack, :prevents_skills],
-    flags: [:no_move, :no_attack, :no_skill, :no_interact],
+    flags: [:no_pick_item, :no_interact],
     allow_skills: [266, 267, 271, 272],
     tick_interval: 1_000,
     icon: :bladestop,

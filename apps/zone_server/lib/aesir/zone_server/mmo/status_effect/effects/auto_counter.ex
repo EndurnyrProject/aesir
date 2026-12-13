@@ -7,7 +7,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounter do
   holder's front or side arc, within the holder's own weapon range, is caught by
   `before_weapon_hit/4`: the incoming swing is intercepted (deals nothing), the
   stance is consumed, and the holder answers with a guaranteed critical weapon
-  strike at `100 + 10 * level` percent against the attacker.
+  strike at `100 + 10 * level` percent against the attacker. While the stance
+  holds, the holder cannot move, attack, sit or stand.
 
   Trigger conditions, matching the Renewal source:
 
@@ -31,7 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounter do
     no_dispel: false,
     no_clear_buff: false,
     no_save: true,
-    properties: [:buff],
+    properties: [:buff, :prevents_movement, :prevents_attack],
     flags: [:no_interact]
 
   alias Aesir.ZoneServer.Geometry

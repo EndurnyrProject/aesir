@@ -2,8 +2,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnsembleFatigue do
   @moduledoc """
   Temporary movement and attack-speed penalty after a paired renewal ensemble.
 
-  Skilled Special Singer is the only usable skill while fatigued. Pre-renewal
-  ensembles do not grant fatigue; an explicitly applied status there keeps the
+  In renewal, Special Singer is the only usable skill while fatigued; in
+  pre-renewal no skill is. Pre-renewal ensembles do not grant fatigue; an
+  explicitly applied status there keeps the
   ASPD penalty but not the slow, which only renewal's speed recipe reads.
   """
 
@@ -12,7 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnsembleFatigue do
     no_dispel: false,
     no_clear_buff: false,
     properties: [:debuff, :prevents_skills],
-    allow_skills: [5068],
+    allow_skills: [renewal: [5068], pre_renewal: []],
     calc_flags: [:movement_speed, :aspd_rate],
     duration: 10_000
 

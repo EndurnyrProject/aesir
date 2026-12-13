@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgSpecialsingerTest do
 
   setup :setup_ets_tables
 
+  @tag game_mode: :renewal
   test "fatigue allows its cure, which removes the skill lock" do
     caster =
       PlayerStateFixture.build(%{

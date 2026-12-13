@@ -17,7 +17,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Ankle do
     remove_on_map_change: true,
     bypass_resistance: true,
     properties: [:debuff, :prevents_movement],
-    flags: [:no_move],
     blocked_skills: [26],
     icon: :anklesnare
 end

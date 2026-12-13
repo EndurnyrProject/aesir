@@ -25,7 +25,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SpiderWeb do
     remove_on_death: false,
     bypass_resistance: true,
     properties: [:debuff, :prevents_movement],
-    flags: [:no_move],
     calc_flags: [:flee],
     icon: :spiderweb
 

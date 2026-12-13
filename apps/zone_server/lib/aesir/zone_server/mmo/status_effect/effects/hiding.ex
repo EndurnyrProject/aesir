@@ -3,19 +3,17 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Hiding do
   Hiding (SC_HIDING).
 
   Conceals the character underground. Broken by active damage. Movement while
-  hidden requires Tunnel Drive.
+  hidden requires Tunnel Drive. The holder cannot pick up or use items.
   """
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
     id: :sc_hiding,
     no_dispel: true,
     no_clear_buff: false,
-    properties: [:buff, :conceals, :prevents_movement],
+    properties: [:buff, :conceals, :prevents_movement, :prevents_items],
     calc_flags: [:speed],
     flags: [
       :hide,
-      :no_move,
       :no_pick_item,
-      :no_consume_item,
       :stop_attacking,
       :remove_on_damaged,
       :no_banishing_buster,

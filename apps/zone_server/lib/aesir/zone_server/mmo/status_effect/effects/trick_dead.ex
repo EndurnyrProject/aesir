@@ -2,8 +2,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.TrickDead do
   @moduledoc """
   Play Dead (SC_TRICKDEAD).
 
-  The caster feigns death: cannot move, attack or use skills, and monsters
-  ignore them. Applied by NV_TRICKDEAD as a persistent toggle (no duration) -
+  The caster feigns death: cannot move, attack, use skills, pick up or use
+  items, sit or stand, and monsters ignore them. Applied by NV_TRICKDEAD as a persistent toggle (no duration) -
   re-casting NV_TRICKDEAD removes it. Active damage breaks it, and Provoke also
   cancels it (see Provoke's `end_on_start`). It stops all regeneration.
   """
@@ -13,11 +13,15 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.TrickDead do
     no_dispel: false,
     no_clear_buff: false,
     clear_buff_flags: [:remove_on_hermode],
-    properties: [:prevents_movement, :prevents_skills, :prevents_attack, :untargetable],
+    properties: [
+      :prevents_movement,
+      :prevents_skills,
+      :prevents_attack,
+      :prevents_items,
+      :untargetable
+    ],
     flags: [
-      :no_move,
-      :no_attack,
-      :no_skill,
+      :no_pick_item,
       :no_interact,
       :remove_on_damaged,
       :stop_attacking

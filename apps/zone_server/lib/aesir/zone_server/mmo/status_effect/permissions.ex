@@ -202,7 +202,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Permissions do
   `item?` marks a player's skill cast from an item: casting locks (Silence and
   the other statuses that forbid starting a cast) and skill blocks do not stop
   it, while a stun-like body state, playing dead, Blade Stop, a performance,
-  the caster's own Battle Chant, Hiding and Auto Counter still do.
+  the caster's own Battle Chant, Hiding and Auto Counter still do. A renewal
+  performance forbids starting any other cast; only an item's cast may still
+  start a skill the performance allows.
   """
   @spec can_use_skill?(unit_type(), integer(), integer(), boolean()) :: boolean()
   def can_use_skill?(unit_type, unit_id, skill_id, item? \\ false) do
@@ -210,10 +212,14 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Permissions do
     |> StatusStorage.get_unit_statuses(unit_id)
     |> Enum.all?(fn %StatusEntry{type: type} = entry ->
       (item? and not item_skill_lock?(entry)) or
-        (skill_id not in PropertyChecker.blocked_skills(type) and
+        (not (renewal_performance?(entry) and not item?) and
+           skill_id not in PropertyChecker.blocked_skills(type) and
            skill_allowed?(entry, unit_type, unit_id, skill_id))
     end)
   end
+
+  defp renewal_performance?(%StatusEntry{type: :sc_dancing}), do: GameMode.mode() == :renewal
+  defp renewal_performance?(_entry), do: false
 
   @item_skill_locks [
     :sc_trickdead,

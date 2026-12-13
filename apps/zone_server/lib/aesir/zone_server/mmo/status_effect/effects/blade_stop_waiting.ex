@@ -27,7 +27,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BladeStopWaiting do
     no_save: true,
     remove_on_map_change: true,
     properties: [:buff, :prevents_movement],
-    flags: [:no_move],
     icon: :bladestopready
 
   alias Aesir.Commons.GameMode

@@ -3,7 +3,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Dancing do
   Performing lock for pre-renewal fields and renewal Moonlit Water Mill.
 
   The performer cannot attack and may use only the listed skills unless Longing
-  relaxes an ensemble lock. Ending the lock ends its field, then Longing in
+  relaxes an ensemble lock; a renewal performer starts no skill but from an
+  item, while a listed skill it already began still completes. Ending the lock
+  ends its field, then Longing in
   pre-renewal or Ensemble Fatigue in renewal. The state carries
   `upkeep` in seconds and `upkeep_sp` (default one), tripled under Longing.
   Every `upkeep` seconds a player pays it or stops performing, and stops too

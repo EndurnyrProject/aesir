@@ -14,9 +14,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Noaction do
     no_clear_buff: true,
     properties: [:prevents_movement, :prevents_skills, :prevents_attack],
     flags: [
-      :no_move,
-      :no_attack,
-      :no_skill,
       :no_pick_item,
       :no_interact,
       :stop_attacking,

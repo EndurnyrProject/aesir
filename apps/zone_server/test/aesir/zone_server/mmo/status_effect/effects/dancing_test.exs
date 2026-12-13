@@ -85,6 +85,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DancingTest do
     assert_received {:destroyed, 42}
   end
 
+  @tag game_mode: :pre_renewal
   test "solo lock allows walking but blocks attacks and all but strike, arrow and adaptation" do
     player = player(17)
     :ok = UnitRegistry.register_player(player, self())
@@ -247,6 +248,18 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DancingTest do
     assert %{movement_speed: 0} = Dancing.modifiers(entry, %{unit_type: :player, target_id: 17})
   end
 
+  @tag game_mode: :renewal
+  test "a renewal performer starts an allowed skill only from an item" do
+    :ok = UnitRegistry.register_player(player(17), self())
+    :ok = StatusStorage.apply_status(:player, 17, :sc_dancing, val1: 317)
+
+    refute Interpreter.can_use_skill?(:player, 17, 304)
+    assert Interpreter.can_use_skill?(:player, 17, 304, true)
+    refute Interpreter.can_use_skill?(:player, 17, 305, true)
+    assert Interpreter.performance_allows_skill?(:player, 17, 304)
+  end
+
+  @tag game_mode: :pre_renewal
   test "Longing frees an ensemble but not an always-rooted field" do
     :ok = UnitRegistry.register_player(player(17), self())
 

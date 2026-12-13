@@ -12,6 +12,5 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Stop do
     no_save: true,
     remove_on_map_change: true,
     properties: [:debuff, :prevents_movement],
-    flags: [:no_move],
     icon: :stop
 end

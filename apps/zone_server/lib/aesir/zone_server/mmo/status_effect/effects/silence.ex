@@ -10,7 +10,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Silence do
     no_dispel: false,
     no_clear_buff: false,
     properties: [:debuff, :prevents_skills],
-    flags: [:no_magic],
     prevented_by: [
       renewal: [:sc_refresh, :sc_inspiration, :sc_gvg_silence, :sc_silence, :sc_protection],
       pre_renewal: [:sc_refresh, :sc_inspiration, :sc_gvg_silence, :sc_silence]
