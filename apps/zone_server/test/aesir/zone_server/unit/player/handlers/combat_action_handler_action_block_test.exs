@@ -107,6 +107,60 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandlerActionBlockTe
     assert Process.read_timer(timer) == false
   end
 
+  test "blocking a Free Caster's queued swing ends the attack and keeps the cast in flight", %{
+    state: state,
+    mob: %{instance_id: target_id}
+  } do
+    reject(&Combat.execute_attack/4)
+    cast = %{token: make_ref(), skill_id: 29, skill_level: 1}
+    swing = Process.send_after(self(), :pending_swing, 60_000)
+    %{game_state: player} = put_in(state.game_state.stats.progression.learned_skills, %{278 => 5})
+
+    caster = %{
+      player
+      | action_blocks: 0x002,
+        action_state: :casting,
+        casting: cast,
+        combat_target_id: target_id,
+        combat_action_type: 7,
+        continuous_attack_timer: swing
+    }
+
+    assert {:noreply, %{game_state: stopped}} =
+             CombatActionHandler.handle_auto_attack(%{state | game_state: caster}, target_id)
+
+    assert %{
+             action_state: :casting,
+             casting: ^cast,
+             combat_target_id: nil,
+             continuous_attack_timer: nil
+           } = stopped
+
+    assert Process.read_timer(swing) == false
+  end
+
+  test "a Free Caster's queued swing at a vanished target keeps the cast in flight", %{
+    state: state
+  } do
+    reject(&Combat.execute_attack/4)
+    cast = %{token: make_ref(), skill_id: 29, skill_level: 1}
+    vanished_id = System.unique_integer([:positive])
+    %{game_state: player} = put_in(state.game_state.stats.progression.learned_skills, %{278 => 5})
+
+    caster = %{
+      player
+      | action_state: :casting,
+        casting: cast,
+        combat_target_id: vanished_id,
+        combat_action_type: 7
+    }
+
+    assert {:noreply, %{game_state: stopped}} =
+             CombatActionHandler.handle_auto_attack(%{state | game_state: caster}, vanished_id)
+
+    assert %{action_state: :casting, casting: ^cast, combat_target_id: nil} = stopped
+  end
+
   @tag target_distance: 4
   test "blocking an ongoing pursuit prevents a hit on arrival", %{
     state: state,

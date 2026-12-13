@@ -519,9 +519,16 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   @spec getpcblock(Ctx.t(), integer() | nil) :: integer()
   def getpcblock(ctx, account_id \\ nil)
 
-  def getpcblock(%Ctx{account_id: own, game_state: game_state} = ctx, account_id)
+  def getpcblock(%Ctx{account_id: own, game_state: nil} = ctx, account_id)
       when account_id in [nil, own],
-      do: if(game_state, do: ActionBlocks.mask(game_state), else: no_player!(ctx, "getpcblock"))
+      do: no_player!(ctx, "getpcblock")
+
+  def getpcblock(%Ctx{account_id: own} = ctx, account_id) when account_id in [nil, own] do
+    case UnitRegistry.get_unit(:player, ctx.char_id) do
+      {:ok, {_module, game_state, _pid}} -> ActionBlocks.mask(game_state)
+      {:error, :not_found} -> ActionBlocks.mask(ctx.game_state)
+    end
+  end
 
   def getpcblock(%Ctx{}, account_id) do
     case pc_block_target(account_id) do

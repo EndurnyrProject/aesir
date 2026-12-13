@@ -305,6 +305,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
     {outcome, updated} =
       with :ok <- RequestProtocol.validate_request(request),
            {:ok, command} <- RequestProtocol.decode_command(request.command),
+           :ok <- permit_command(command, session),
            :ok <- require_companion(session) do
         case execute(command, session) do
           {:ok, next} -> {{:ok, nil}, next}
@@ -336,6 +337,17 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
       {:stop, reason, stopped} -> {:stop, reason, {:error, reason}, stopped}
     end
   end
+
+  defp permit_command({:cast_skill, _skill_id, _level, _target}, session) do
+    if ActionBlocks.blocked?(session.game_state, :skill) do
+      MessageRouter.send_to(session.connection_pid, %SystemNotice{id: :SYSTEM_NOTICE_ID_BUSY})
+      {:error, :busy}
+    else
+      :ok
+    end
+  end
+
+  defp permit_command(_command, _session), do: :ok
 
   defp require_companion(%SessionState{} = session) do
     if match?(%HomunculusState{}, session.homunculus),
@@ -381,8 +393,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
   end
 
   defp execute({:cast_skill, skill_id, level, wire_target}, session) do
-    with false <- ActionBlocks.blocked?(session.game_state, :skill),
-         :ok <- require_living(session),
+    with :ok <- require_living(session),
          :ok <- SkillInterpreter.preflight_skill(session.homunculus, skill_id, level),
          {:ok, target} <- cast_target(session, wire_target) do
       case CastingHandler.begin(session, skill_id, level, target) do
@@ -391,12 +402,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
         {:stop, reason, stopped} -> {:stop, reason, stopped}
       end
     else
-      true ->
-        MessageRouter.send_to(session.connection_pid, %SystemNotice{id: :SYSTEM_NOTICE_ID_BUSY})
-        {:error, :busy, session}
-
-      {:error, reason} ->
-        {:error, reason, session}
+      {:error, reason} -> {:error, reason, session}
     end
   end
 

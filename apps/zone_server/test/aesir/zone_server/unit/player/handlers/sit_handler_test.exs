@@ -87,6 +87,40 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SitHandlerTest do
     end
   end
 
+  test "a sit request ends the attack first, then sits or refuses the blocked player" do
+    for {id, blocks, posture} <- [{1, 0, :sitting}, {3, 0x040, :idle}] do
+      swing = Process.send_after(self(), :pending_swing, 60_000)
+
+      attacker = %{
+        player(id, :attacking)
+        | action_blocks: blocks,
+          pending_map_load: nil,
+          combat_target_id: id + 1,
+          combat_action_type: 7,
+          continuous_attack_timer: swing
+      }
+
+      attacker = put_in(attacker.stats.progression.learned_skills, %{1 => 3})
+      state = %SessionState{game_state: register(attacker), connection_pid: self()}
+
+      assert {:noreply, %{game_state: stopped}} =
+               PacketHandler.handle_message(%ActionRequest{action: 2}, state)
+
+      assert %{action_state: ^posture, combat_target_id: nil, continuous_attack_timer: nil} =
+               stopped
+
+      assert Process.read_timer(swing) == false
+
+      if blocks == 0,
+        do: refute_received({:send, :world, {:chat_notice, %ChatNotice{}}}),
+        else:
+          assert_received(
+            {:send, :world,
+             {:chat_notice, %ChatNotice{text: "This action is currently blocked."}}}
+          )
+    end
+  end
+
   test "a status that prevents sitting takes precedence over the posture block" do
     player = register(%{player(1, :idle) | action_blocks: 0x040})
     :ok = StatusStorage.apply_status(:player, 1, :sc_dancing, val1: 1)

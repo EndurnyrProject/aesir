@@ -771,9 +771,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
   # struct (e.g. pre-spawn), so an early client action never crashes the session.
   # NV_BASIC >= 3 gate.
   # NOTE: also bypass when SU_BASIC_SKILL >= 1 is implemented.
-  # A sit or stand request stops a walk in progress first, whatever follows.
+  # A sit or stand request stops a walk in progress and ends the attack first,
+  # whatever follows.
   defp handle_posture_request(%ActionRequest{action: 2}, state) do
-    state = MovementHandler.stop_for_action(state)
+    state = state |> MovementHandler.stop_for_action() |> CombatActionHandler.end_attack()
 
     case nv_basic_gate(state, :sit) do
       :ok ->
@@ -788,7 +789,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
   # Standing up is gated the same as sitting in rAthena (DMG_SIT_DOWN path
   # checks NV_BASIC < 3); a player who can't sit can't stand either.
   defp handle_posture_request(%ActionRequest{action: 3}, state) do
-    state = MovementHandler.stop_for_action(state)
+    state = state |> MovementHandler.stop_for_action() |> CombatActionHandler.end_attack()
 
     case nv_basic_gate(state, :sit) do
       :ok ->

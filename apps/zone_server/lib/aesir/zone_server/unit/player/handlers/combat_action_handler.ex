@@ -64,7 +64,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
     if can_attack?(state.game_state) do
       do_handle_attack_request(state, target_id, action_type)
     else
-      block_attack_request(state)
+      {:noreply, end_attack(state)}
     end
   end
 
@@ -73,16 +73,25 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
       Interpreter.can_attack?(:player, game_state.character_id)
   end
 
-  defp block_attack_request(%{game_state: %{action_state: :combat_moving} = game_state} = state) do
+  @doc """
+  Ends the player's attack: the target and its pending swing are dropped, a
+  chase goes on as a plain walk or ends where the player stands, an attacking
+  player goes idle, and a cast in flight keeps running.
+  """
+  @spec end_attack(SessionState.t()) :: SessionState.t()
+  def end_attack(%{game_state: %{action_state: :combat_moving} = game_state} = state) do
     next_action = if game_state.movement_state == :moving, do: :moving, else: :idle
 
     {:ok, disengaged} =
       game_state |> PlayerState.clear_combat_intent() |> PlayerState.transition_to(next_action)
 
-    {:noreply, StateCommit.commit(state, disengaged)}
+    StateCommit.commit(state, disengaged)
   end
 
-  defp block_attack_request(state), do: handle_stop_attack(state)
+  def end_attack(state) do
+    {:noreply, stopped} = handle_stop_attack(state)
+    stopped
+  end
 
   defp do_handle_attack_request(state, target_id, action_type) do
     Logger.debug(
@@ -201,7 +210,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
           {:noreply, cancel_combat_intent(state)}
       end
     else
-      {:noreply, cancel_combat_intent(state)}
+      {:noreply, end_attack(state)}
     end
   end
 
@@ -225,7 +234,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
         {:noreply, StateCommit.commit(state, PlayerState.stop_attack(game_state))}
 
       not can_attack?(game_state) ->
-        {:noreply, cancel_combat_intent(state)}
+        {:noreply, end_attack(state)}
 
       true ->
         continue_auto_attack(state, target_id)
@@ -246,7 +255,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
         )
 
       {:error, _reason} ->
-        {:noreply, cancel_combat_intent(state)}
+        {:noreply, end_attack(state)}
     end
   end
 

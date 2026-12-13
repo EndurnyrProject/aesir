@@ -93,6 +93,29 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandlerTest do
     refute_received {:send, _, {:system_notice, %SystemNotice{id: :SYSTEM_NOTICE_ID_BUSY}}}
   end
 
+  test "a skill-blocked owner without a companion is refused as busy" do
+    owner = build(:player_state, action_blocks: 0x004)
+    session = build(:session_state, game_state: owner, homunculus: nil)
+
+    request = %HomunculusRequest{
+      request_id: 4,
+      command:
+        {:cast_skill,
+         %HomunculusCastSkillCommand{skill_id: 8_002, level: 1, target: {:self, true}}}
+    }
+
+    assert {:noreply, _session} = CommandHandler.request(request, session)
+    assert_received {:send, _, {:system_notice, %SystemNotice{id: :SYSTEM_NOTICE_ID_BUSY}}}
+
+    assert_received {:send, _,
+                     {:homunculus_result,
+                      %HomunculusResult{
+                        request_id: 4,
+                        success: false,
+                        error: :HOMUNCULUS_ERROR_BUSY
+                      }}}
+  end
+
   test "clear_companion_runtime cancels and clears every transient ref and stale event" do
     refs = for _field <- 1..9, do: :erlang.start_timer(60_000, self(), :stale)
 

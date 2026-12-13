@@ -50,6 +50,15 @@ defmodule Aesir.ZoneServer.Script.DslPcBlockTest do
     assert Dsl.getpcblock(updated) == 0x58D
   end
 
+  test "reads the attached player's current blocks, not the script's snapshot" do
+    ctx = attached_player()
+
+    {:ok, _changed} = PlayerSession.script_apply(ctx.session_pid, {:set_pc_block, 0x58D, true})
+
+    assert ActionBlocks.mask(ctx.game_state) == 0
+    assert Dsl.getpcblock(ctx) == 0x58D
+  end
+
   test "a positive state sets immunity and a nonpositive state clears it" do
     ctx = attached_player()
 
