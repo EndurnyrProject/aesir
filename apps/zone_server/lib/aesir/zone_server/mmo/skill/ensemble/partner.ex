@@ -4,7 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Ensemble.Partner do
 
   Both modes search the square one cell around the caster. A partner is a
   living party member of the opposite performer job who knows the skill, wields
-  an instrument or whip, is not sitting, can move and cast, and is not already
+  an instrument or whip, is not sitting, can move (no status or script block holds it) and cast, and is not already
   performing. The partner's own skill level never changes the ensemble's level.
   """
 
@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Ensemble.Partner do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -67,6 +68,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Ensemble.Partner do
 
   defp available?(%PlayerState{character_id: id} = candidate) do
     candidate.action_state != :sitting and
+      not ActionBlocks.blocked?(candidate, :move) and
       not StatusStorage.has_status?(:player, id, :sc_dancing) and
       StatusInterpreter.can_move?(:player, id) and
       StatusInterpreter.can_use_skill?(:player, id) and

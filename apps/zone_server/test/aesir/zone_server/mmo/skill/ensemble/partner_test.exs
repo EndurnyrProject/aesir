@@ -82,6 +82,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Ensemble.PartnerTest do
     assert :none = Partner.find(caster, @skill_id)
   end
 
+  test "rejects a candidate whose moves are blocked" do
+    caster = player(1, :bard, 7, @violin)
+    register(%{player(2, :dancer, 4, @whip) | action_blocks: 0x001})
+
+    assert :none = Partner.find(caster, @skill_id)
+  end
+
   test "rejects a candidate who cannot cast" do
     caster = player(1, :bard, 7, @violin)
     register(player(2, :dancer, 4, @whip))

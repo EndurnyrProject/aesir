@@ -120,6 +120,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfistTest do
       assert :ok = MoExtremityfist.validate(caster(sp: 1), {:unit, @target_id}, 5, definition())
     end
 
+    test "a caster whose moves are blocked fails without a combo and passes with one" do
+      apply_fury(@caster_id)
+      target = {:unit, @target_id}
+
+      assert {:error, :cannot_move} =
+               MoExtremityfist.begin_attempt(
+                 %{caster(sp: 100) | action_blocks: 0x001},
+                 target,
+                 5,
+                 definition()
+               )
+
+      assert {:ok, _caster} =
+               MoExtremityfist.begin_attempt(
+                 %{combo_caster(sp: 100) | action_blocks: 0x001},
+                 target,
+                 5,
+                 definition()
+               )
+    end
+
     test "a rooted caster below Root level five is refused silently and at the cast end" do
       apply_fury(@caster_id)
       link_pair(@caster_id, {:mob, @target_id}, 4)

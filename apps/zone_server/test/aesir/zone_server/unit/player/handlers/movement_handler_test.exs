@@ -39,6 +39,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  @move_block 0x001
+
   setup :set_mimic_from_context
 
   setup do
@@ -267,6 +269,107 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
 
       assert waiting.game_state.movement_state == :standing
       assert_receive {:movement, {:delayed_walk, 51, 50}}, 500
+    end
+  end
+
+  describe "handle_walk_request/3 ending the attack" do
+    test "a move-blocked walk with a path to its destination ends the attack" do
+      state = put_in(attacking_state().game_state.action_blocks, @move_block)
+      ref = state.game_state.continuous_attack_timer
+
+      {:noreply, refused} = MovementHandler.handle_walk_request(state, 51, 50)
+
+      assert refused.game_state.movement_state == :standing
+      assert refused.game_state.combat_target_id == nil
+      assert refused.game_state.action_state == :idle
+      assert Process.read_timer(ref) == false
+      refute_received {:send, _channel, _message}
+    end
+
+    test "a chase blocked mid-walk ends the attack and walks on as a plain walk" do
+      game_state =
+        character()
+        |> PlayerState.new()
+        |> PlayerState.set_combat_intent(2000, 7, {60, 60})
+
+      {:ok, chasing} = PlayerState.transition_to(game_state, :combat_moving)
+      chasing = %{PlayerState.set_path(chasing, [{51, 50}]) | action_blocks: @move_block}
+
+      {:noreply, refused} =
+        MovementHandler.handle_walk_request(
+          %{game_state: chasing, connection_pid: self()},
+          51,
+          50
+        )
+
+      assert refused.game_state.movement_state == :moving
+      assert refused.game_state.walk_path == [{51, 50}]
+      assert refused.game_state.walk_target == nil
+      assert refused.game_state.combat_target_id == nil
+      assert refused.game_state.action_state == :moving
+    end
+
+    test "a move-blocked walk to an unreachable destination keeps the attack" do
+      stub(Pathfinding, :walk_path, fn _map, {50, 50}, {90, 90} -> {:error, :no_path} end)
+      state = put_in(attacking_state().game_state.action_blocks, @move_block)
+      ref = state.game_state.continuous_attack_timer
+
+      {:noreply, refused} = MovementHandler.handle_walk_request(state, 90, 90)
+
+      assert refused.game_state.combat_target_id == 2000
+      assert refused.game_state.action_state == :attacking
+      assert is_integer(Process.read_timer(ref))
+    end
+
+    test "an accepted walk ends the attack and walks as a plain move" do
+      state = attacking_state()
+      ref = state.game_state.continuous_attack_timer
+
+      {:noreply, walking} = MovementHandler.handle_walk_request(state, 51, 50)
+
+      assert walking.game_state.movement_state == :moving
+      assert walking.game_state.action_state == :moving
+      assert walking.game_state.combat_target_id == nil
+      assert Process.read_timer(ref) == false
+    end
+
+    test "an unreachable walk under a short walk delay is never re-issued and keeps the attack" do
+      stub(Pathfinding, :walk_path, fn _map, {50, 50}, {90, 90} -> {:error, :no_path} end)
+      mono = System.monotonic_time(:millisecond)
+      state = put_in(attacking_state().game_state.walk_delay_until, mono + 30)
+      ref = state.game_state.continuous_attack_timer
+
+      assert MovementHandler.handle_walk_request(state, 90, 90) == {:noreply, state}
+      refute_receive {:movement, {:delayed_walk, 90, 90}}, 150
+      assert is_integer(Process.read_timer(ref))
+    end
+
+    test "a walk under a short walk delay ends the attack and is re-issued when the delay ends" do
+      mono = System.monotonic_time(:millisecond)
+      state = put_in(attacking_state().game_state.walk_delay_until, mono + 30)
+      ref = state.game_state.continuous_attack_timer
+
+      {:noreply, waiting} = MovementHandler.handle_walk_request(state, 51, 50)
+
+      assert waiting.game_state.movement_state == :standing
+      assert waiting.game_state.combat_target_id == nil
+      assert waiting.game_state.action_state == :idle
+      assert Process.read_timer(ref) == false
+      assert_receive {:movement, {:delayed_walk, 51, 50}}, 500
+    end
+
+    test "a walk refused by a status ends the attack" do
+      stub(Interpreter, :can_move?, fn :player, 1 -> false end)
+      state = attacking_state()
+      ref = state.game_state.continuous_attack_timer
+
+      {:noreply, refused} = MovementHandler.handle_walk_request(state, 51, 50)
+
+      assert refused.game_state.movement_state == :standing
+      assert refused.game_state.combat_target_id == nil
+      assert refused.game_state.action_state == :idle
+      assert Process.read_timer(ref) == false
+      assert_received {:send, :gameplay, {:move_stop, %MoveStop{gid: 1, x: 50, y: 50}}}
     end
   end
 

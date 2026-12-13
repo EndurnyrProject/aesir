@@ -60,6 +60,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   alias Aesir.ZoneServer.Unit.MovementEngine
   alias Aesir.ZoneServer.Unit.Pet.Handlers.MovementHandler, as: PetMovementHandler
   alias Aesir.ZoneServer.Unit.Pet.SpawnView, as: PetSpawnView
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.Handlers.NavigationHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
@@ -503,7 +504,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   def handle_request_move(%{game_state: game_state} = state, dest_x, dest_y, opts) do
     if Running.active?(game_state),
       do: {:noreply, state},
-      else: state |> stop_ended_run() |> request_move(dest_x, dest_y, opts)
+      else: state |> stop_ended_run() |> move_unless_blocked(dest_x, dest_y, opts)
+  end
+
+  # A blocked walk is refused without a reply; a walk under way goes on.
+  defp move_unless_blocked(%{game_state: game_state} = state, dest_x, dest_y, opts) do
+    if ActionBlocks.blocked?(game_state, :move),
+      do: {:noreply, state},
+      else: request_move(state, dest_x, dest_y, opts)
   end
 
   defp stop_ended_run(%{game_state: %PlayerState{running: nil}} = state), do: state
@@ -560,29 +568,69 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   @walk_delay_retry_window 2000
 
   @doc """
-  Handles the client's walk request: a running player's is ignored; a request
-  while the walk delay has less than 2 s left is re-issued one millisecond
-  after the delay ends (`{:movement, {:delayed_walk, x, y}}`,
-  `handle_delayed_walk/3`); otherwise it is `handle_request_move/3`. The delay
-  left is read at the request's arrival (`SessionState.input_time/1`).
+  Handles the client's walk request: a running player's, or one with no path to
+  its destination, does nothing. Any other request ends the player's attack,
+  even when the walk is then delayed or refused. A request while the walk delay
+  has less than 2 s left is re-issued one millisecond after the delay ends
+  (`{:movement, {:delayed_walk, x, y}}`, `handle_delayed_walk/3`); otherwise it
+  is `handle_request_move/3`. The delay left is read at the request's arrival
+  (`SessionState.input_time/1`).
   """
   @spec handle_walk_request(map(), integer(), integer()) :: {:noreply, map()}
   def handle_walk_request(%{game_state: game_state} = state, dest_x, dest_y) do
+    if Running.active?(game_state) or not reachable?(game_state, {dest_x, dest_y}) do
+      {:noreply, state}
+    else
+      {:noreply, state} = walk_or_retry(state, dest_x, dest_y)
+      {:noreply, end_attack_for_walk(state)}
+    end
+  end
+
+  # A walk that set out from an attack already dropped it; a target still held
+  # (a delayed or refused walk, a target kept outside an attack) is dropped here.
+  defp end_attack_for_walk(%{game_state: game_state} = state) do
+    if attacking?(game_state),
+      do: StateCommit.commit(state, end_attack(game_state)),
+      else: state
+  end
+
+  defp attacking?(%PlayerState{action_state: action, combat_target_id: target_id}),
+    do: action in [:attacking, :combat_moving] or target_id != nil
+
+  defp reachable?(game_state, destination) do
+    case MapCache.get(game_state.map_name) do
+      {:ok, map_data} ->
+        match?(
+          {:ok, _path},
+          Pathfinding.walk_path(map_data, {game_state.x, game_state.y}, destination)
+        )
+
+      {:error, :not_found} ->
+        false
+    end
+  end
+
+  # A chase walk under way goes on as a plain walk.
+  defp end_attack(%PlayerState{action_state: action} = game_state)
+       when action in [:attacking, :combat_moving] do
+    next = if game_state.movement_state == :moving, do: :moving, else: :idle
+    clear_intent(game_state, &PlayerState.clear_combat_intent/1, next)
+  end
+
+  defp end_attack(game_state), do: PlayerState.stop_attack(game_state)
+
+  defp walk_or_retry(%{game_state: game_state} = state, dest_x, dest_y) do
     arrived_at = SessionState.input_time(state)
     remaining = (game_state.walk_delay_until || 0) - arrived_at
 
-    cond do
-      Running.active?(game_state) ->
-        {:noreply, state}
-
-      Interpreter.can_move?(:player, game_state.character_id) and
-        PlayerState.walk_delayed?(game_state, arrived_at) and remaining < @walk_delay_retry_window ->
-        retry_in = game_state.walk_delay_until + 1 - System.monotonic_time(:millisecond)
-        Process.send_after(self(), {:movement, {:delayed_walk, dest_x, dest_y}}, max(retry_in, 0))
-        {:noreply, state}
-
-      true ->
-        handle_request_move(state, dest_x, dest_y)
+    if Interpreter.can_move?(:player, game_state.character_id) and
+         PlayerState.walk_delayed?(game_state, arrived_at) and
+         remaining < @walk_delay_retry_window do
+      retry_in = game_state.walk_delay_until + 1 - System.monotonic_time(:millisecond)
+      Process.send_after(self(), {:movement, {:delayed_walk, dest_x, dest_y}}, max(retry_in, 0))
+      {:noreply, state}
+    else
+      handle_request_move(state, dest_x, dest_y)
     end
   end
 
@@ -593,6 +641,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   @spec handle_delayed_walk(map(), integer(), integer()) :: {:noreply, map()}
   def handle_delayed_walk(%{game_state: game_state} = state, dest_x, dest_y) do
     if Interpreter.can_move?(:player, game_state.character_id) and
+         not ActionBlocks.blocked?(game_state, :move) and
          not PlayerState.walk_delayed?(game_state, System.monotonic_time(:millisecond)),
        do: do_request_move(state, game_state, dest_x, dest_y, []),
        else: {:noreply, state}
@@ -751,15 +800,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   end
 
   @doc """
-  Whether the player can move now: no status holds it in place, its walk delay
-  is over, it is neither seated nor vending, and no cast is in flight unless it
-  knows Free Cast.
+  Whether the player can move now: no status or script block holds it in
+  place, its walk delay is over, it is neither seated nor vending, and no cast
+  is in flight unless it knows Free Cast.
   """
   @spec can_move?(PlayerState.t()) :: boolean()
   def can_move?(%PlayerState{} = game_state) do
     game_state.action_state != :sitting and not PlayerState.vending?(game_state) and
       (is_nil(game_state.casting) or SaFreecast.known?(game_state)) and
       Interpreter.can_move?(:player, game_state.character_id) and
+      not ActionBlocks.blocked?(game_state, :move) and
       not PlayerState.walk_delayed?(game_state, HitStop.now())
   end
 

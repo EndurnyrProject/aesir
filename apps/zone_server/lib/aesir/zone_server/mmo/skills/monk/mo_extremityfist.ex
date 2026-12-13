@@ -114,6 +114,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfist do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
 
@@ -166,6 +167,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoExtremityfist do
 
   defp can_move?(%PlayerState{character_id: caster_id, action_state: action_state} = caster, now) do
     action_state != :sitting and not PlayerState.vending?(caster) and
+      not ActionBlocks.blocked?(caster, :move) and
       StatusInterpreter.can_move?(:player, caster_id) and
       not PlayerState.walk_delayed?(caster, now)
   end
