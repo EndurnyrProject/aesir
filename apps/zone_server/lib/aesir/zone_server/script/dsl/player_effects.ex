@@ -3,12 +3,12 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   Player-state effect buildins for the script DSL: HP/SP heals, status effect
   application/removal, Homunculus effect staging, save point, experience
   grants, job changes, storage, cart/mount/falcon toggles, and script
-  re-attachment to another player.
+  re-attachment to another player, and player action blocks.
 
   Imported into scripts via the `Aesir.ZoneServer.Script.Dsl` facade.
   """
 
-  import Aesir.ZoneServer.Script.Dsl.Internal, only: [apply_op: 2]
+  import Aesir.ZoneServer.Script.Dsl.Internal, only: [apply_op: 2, apply_op: 3, no_player!: 2]
   import Bitwise, only: [band: 2]
 
   require Logger
@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Rathena
   alias Aesir.ZoneServer.Script.Todo
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.ScriptVitals
@@ -484,6 +485,72 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
     do: stage_session_effect(ctx, {:falcon, Rathena.truthy?(flag)})
 
   def setfalcon(%Ctx{} = ctx, flag), do: apply_op(ctx, {:set_falcon, Rathena.truthy?(flag)})
+
+  @doc """
+  Sets selected player action blocks when `state` is positive, or clears them otherwise.
+
+  Defaults to the attached player. Without an explicit account and no player
+  attached, the script ends. An explicit offline account is logged and skipped.
+  """
+  @spec setpcblock(Ctx.t(), integer(), integer(), integer() | nil) :: Ctx.t()
+  def setpcblock(ctx, mask, state, account_id \\ nil)
+
+  def setpcblock(%Ctx{account_id: own} = ctx, mask, state, account_id)
+      when account_id in [nil, own],
+      do: apply_op(ctx, {:set_pc_block, mask, state > 0}, :halt)
+
+  def setpcblock(%Ctx{} = ctx, mask, state, account_id) do
+    with {:ok, {_module, _game_state, pid}} <- pc_block_target(account_id),
+         :ok <- apply_remote_pc_block(pid, {:set_pc_block, mask, state > 0}) do
+      ctx
+    else
+      {:error, :not_found} ->
+        Logger.error("setpcblock: player with account id #{account_id} is not online")
+        ctx
+    end
+  end
+
+  @doc """
+  Returns the attached player's action block mask, including attack immunity.
+
+  An explicit account reads that player instead; an offline account is logged
+  and returns `0`. Without an explicit account and no player attached, the script ends.
+  """
+  @spec getpcblock(Ctx.t(), integer() | nil) :: integer()
+  def getpcblock(ctx, account_id \\ nil)
+
+  def getpcblock(%Ctx{account_id: own, game_state: game_state} = ctx, account_id)
+      when account_id in [nil, own],
+      do: if(game_state, do: ActionBlocks.mask(game_state), else: no_player!(ctx, "getpcblock"))
+
+  def getpcblock(%Ctx{}, account_id) do
+    case pc_block_target(account_id) do
+      {:ok, {_module, game_state, _pid}} ->
+        ActionBlocks.mask(game_state)
+
+      {:error, :not_found} ->
+        Logger.error("getpcblock: player with account id #{account_id} is not online")
+        0
+    end
+  end
+
+  defp apply_remote_pc_block(pid, op) do
+    PlayerSession.script_apply(pid, op)
+    :ok
+  catch
+    :exit, {reason, {GenServer, :call, _}} when reason in [:noproc, :normal, :shutdown] ->
+      {:error, :not_found}
+  end
+
+  defp pc_block_target(account_id) do
+    with {:ok, char_id} <- UnitRegistry.get_char_id_by_account(account_id),
+         {:ok, {_module, _game_state, pid}} = unit when is_pid(pid) <-
+           UnitRegistry.get_unit(:player, char_id) do
+      unit
+    else
+      _ -> {:error, :not_found}
+    end
+  end
 
   @doc """
   Attaches the script to the online player with `account_id` (rAthena

@@ -18,7 +18,7 @@ defmodule Aesir.ZoneServer.Script.Dsl do
 
   - `Dsl.Dialog` — mes/next/select/prompt/input/close, sleep, sleep2, progressbar
   - `Dsl.PlayerEffects` — heal/sc_*, homunculus staging, exp, job, mounts,
-    savepoint, storage, attachrid
+    savepoint, storage, attachrid, setpcblock, getpcblock
   - `Dsl.Skills` — npcskill, skilleffect, itemskill, produce, skill grants/reset
   - `Dsl.Visuals` — looks, effects, viewpoint, questinfo, cutin, sound,
     readbook, navigation, emotes, nude
@@ -88,6 +88,8 @@ defmodule Aesir.ZoneServer.Script.Dsl do
   defdelegate setfalcon(ctx, flag), to: PlayerEffects
   defdelegate attachrid(ctx, account_id), to: PlayerEffects
   defdelegate attachrid(ctx, account_id, force), to: PlayerEffects
+  defdelegate setpcblock(ctx, mask, state, account_id \\ nil), to: PlayerEffects
+  defdelegate getpcblock(ctx, account_id \\ nil), to: PlayerEffects
 
   # -- Dialog (Dsl.Dialog) -----------------------------------------------------
 
