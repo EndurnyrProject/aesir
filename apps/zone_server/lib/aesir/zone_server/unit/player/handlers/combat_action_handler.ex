@@ -348,12 +348,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
     end
   end
 
-  defp permit_target(game_state, target, position) do
+  defp permit_target(game_state, {type, id} = target, position) do
     source = {:player, game_state.character_id}
 
-    if CombatPermissions.blocked?(source, target) or CombatPermissions.immune?(source, target),
-      do: {:error, :invalid_target},
-      else: {:ok, position}
+    if CombatPermissions.blocked?(source, target) or CombatPermissions.immune?(source, target) or
+         not Interpreter.targetable?(type, id),
+       do: {:error, :invalid_target},
+       else: {:ok, position}
   end
 
   defp execute_immediate_attack(state, target_id) do

@@ -2059,8 +2059,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   defp validate_homunculus_target(attacker, target, :skill_unit),
     do: validate_combat_permissions(attacker, target)
 
-  defp validate_homunculus_target(attacker, target, _type),
-    do: Targeting.validate_enemy(attacker, target)
+  defp validate_homunculus_target(attacker, %{unit_type: type, unit_id: id} = target, _type) do
+    if StatusInterpreter.targetable?(type, id),
+      do: Targeting.validate_enemy(attacker, target),
+      else: {:error, :invalid_target}
+  end
 
   defp validate_combat_permissions(attacker, target) do
     if CombatPermissions.blocked?(attacker, target) or CombatPermissions.immune?(attacker, target),

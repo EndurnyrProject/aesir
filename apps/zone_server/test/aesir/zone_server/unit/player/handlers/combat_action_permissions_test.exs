@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionPermissionsTest do
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Pathfinding
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler
@@ -44,6 +45,34 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionPermissionsTest do
              CombatActionHandler.handle_auto_attack(
                %{state | game_state: %{chasing | action_state: :attacking}},
                mob.instance_id
+             )
+
+    assert {:noreply, %{game_state: %{action_state: :idle, combat_target_id: nil}}} =
+             CombatActionHandler.handle_reached_attack_position(%{
+               state
+               | game_state: %{chasing | action_state: :combat_moving}
+             })
+  end
+
+  test "an attack order, the auto-attack loop and arrival refuse a player playing dead" do
+    player = build(:player_state)
+    :ok = UnitRegistry.register_player(player, self())
+    target = build(:player_state, x: player.x + 4, y: player.y)
+    :ok = UnitRegistry.register_player(target, self())
+    :ok = SpatialIndex.add_unit(:player, target.character_id, target.x, target.y, target.map_name)
+    :ok = StatusStorage.apply_status(:player, target.character_id, :sc_trickdead, [])
+    state = build(:session_state, game_state: player)
+    stub(MapCache, :get, fn _map -> flunk("refused target reached combat pathfinding") end)
+
+    assert {:noreply, %{game_state: %{action_state: :idle, combat_target_id: nil}}} =
+             CombatActionHandler.handle_attack_request(state, target.character_id, 7)
+
+    chasing = %{player | combat_target_id: target.character_id, combat_action_type: 7}
+
+    assert {:noreply, %{game_state: %{action_state: :idle, combat_target_id: nil}}} =
+             CombatActionHandler.handle_auto_attack(
+               %{state | game_state: %{chasing | action_state: :attacking}},
+               target.character_id
              )
 
     assert {:noreply, %{game_state: %{action_state: :idle, combat_target_id: nil}}} =

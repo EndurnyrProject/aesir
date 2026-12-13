@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
   setup :disable_delay
   import ExUnit.CaptureLog
   import Aesir.ZoneServer.Factory
+  import Aesir.TestEtsSetup, only: [setup_ets_tables: 1]
 
   alias Aesir.Net.DamageDealt
   alias Aesir.Net.SkillDamage
@@ -23,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Skill.Passives
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobSession
@@ -1147,6 +1149,43 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
       end)
 
       assert_received {:damage_applied, 50}
+    end
+  end
+
+  describe "execute_homunculus_attack/2 target validation" do
+    setup :setup_ets_tables
+
+    test "refuses a player playing dead without calculating the swing" do
+      {_stats, target_state} = dagger_player()
+      target_state = %{target_state | character_id: 3001}
+
+      attacker_state =
+        build(:homunculus_state,
+          owner_character_id: 1001,
+          lifecycle: :active,
+          world_gid: 4001,
+          map_name: "prontera",
+          x: 150,
+          y: 150
+        )
+
+      stub(MapFlags, :get, fn
+        "prontera", :pvp -> true
+        _map_name, _flag -> false
+      end)
+
+      stub(UnitRegistry, :get_player_pid, fn 3001 -> {:ok, self()} end)
+
+      stub(UnitRegistry, :get_unit, fn :player, 3001 ->
+        {:ok, {PlayerState, target_state, self()}}
+      end)
+
+      :ok = StatusStorage.apply_status(:player, 3001, :sc_trickdead, [])
+      reject(&DamageCalculator.calculate_damage/2)
+      reject(&PlayerSession.apply_damage/4)
+
+      assert {:error, :invalid_target} =
+               AutoAttack.execute_homunculus_attack(attacker_state, {:player, 3001})
     end
   end
 

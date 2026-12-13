@@ -251,6 +251,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Permissions do
 
   @doc """
   Returns whether a unit may be targeted, i.e. carries no `untargetable` status.
+
+  A player playing dead is untargetable: no normal attack starts or swings at
+  it and monsters do not pick it, while skills may still target it.
   """
   @spec targetable?(unit_type(), integer()) :: boolean()
   def targetable?(unit_type, unit_id),
