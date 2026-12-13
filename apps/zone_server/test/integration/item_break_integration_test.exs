@@ -129,22 +129,15 @@ defmodule Aesir.ZoneServer.Integration.ItemBreakIntegrationTest do
       seed_inventory(master.id, nameid: @sword, amount: 1, equip: @right_hand)
       master_session = start_session(master)
 
-      victim =
-        insert_character(%{
-          base_level: 1,
-          agi: 1,
-          vit: 1,
-          luk: 0,
-          hp: 1_000_000,
-          max_hp: 1_000_000
-        })
-
-      _victim_session = start_session(victim, {152, 150})
+      # A summon's targets follow its master's: a player in a town is never one.
+      victim = start_undodgeable_mob({152, 150})
 
       summond = start_mob()
       summon_state = %{summond.mob_state | owner_player_id: master.id, summon_kind: :flora}
 
-      Enum.each(1..20, fn _ -> Combat.execute_mob_attack(summon_state, victim.id) end)
+      Enum.each(1..20, fn _ ->
+        Combat.execute_mob_attack(summon_state, {:mob, victim.unit_id})
+      end)
 
       assert %InventoryItem{attribute: 1, equip: 0} = wait_for_break(master_session.pid)
     end
@@ -241,11 +234,11 @@ defmodule Aesir.ZoneServer.Integration.ItemBreakIntegrationTest do
     session
   end
 
-  defp start_mob do
+  defp start_mob(position \\ @mob_pos) do
     mob =
       start_mob_session(
         map_name: @map,
-        position: @mob_pos,
+        position: position,
         hp: 1_000_000,
         max_hp: 1_000_000,
         level: 1
@@ -262,8 +255,8 @@ defmodule Aesir.ZoneServer.Integration.ItemBreakIntegrationTest do
   # (via `update_unit_state`, preserving its module and pid) so every unrelated
   # `get_unit` lookup still hits the real implementation; the resolver, Config,
   # and BreakOps stay real.
-  defp start_undodgeable_mob do
-    mob = start_mob()
+  defp start_undodgeable_mob(position \\ @mob_pos) do
+    mob = start_mob(position)
 
     stats = %{mob.mob_state.mob_data.stats | luk: 0}
     mob_data = %{mob.mob_state.mob_data | stats: stats}
