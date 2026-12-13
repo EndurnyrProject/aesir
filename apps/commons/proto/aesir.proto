@@ -2974,6 +2974,10 @@ enum SkillCastFailureReason {
   SKILL_CAST_FAILURE_REASON_COINS = 22;
   // The equipped bullet, grenade or shell stack is shorter than the skill needs.
   SKILL_CAST_FAILURE_REASON_NEED_MORE_BULLET = 23;
+  // The action needs a higher Basic Skill level; also the reply to a refused
+  // emote (muted or flooding). `detail` names the action, as the classic
+  // client numbers it: 1 = emotion.
+  SKILL_CAST_FAILURE_REASON_BASIC_SKILL_LEVEL = 24;
 }
 
 // Server -> client, caster-only feedback when an attempted skill cast is rejected.

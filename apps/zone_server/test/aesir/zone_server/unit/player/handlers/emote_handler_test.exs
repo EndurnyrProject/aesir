@@ -3,6 +3,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EmoteHandlerTest do
   import Aesir.ZoneServer.Factory
   import Mimic
 
+  alias Aesir.Net.SkillCastFailed
   alias Aesir.ZoneServer.Mmo.Emotion
   alias Aesir.ZoneServer.Unit.Emote
   alias Aesir.ZoneServer.Unit.Player.Handlers.EmoteHandler
@@ -12,6 +13,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EmoteHandlerTest do
 
   @char_id 42
   @nv_basic_id 1
+  @refusal %SkillCastFailed{
+    skill_id: 1,
+    reason: :SKILL_CAST_FAILURE_REASON_BASIC_SKILL_LEVEL,
+    detail: 1
+  }
 
   defp state(attrs \\ [], basic_level \\ 2) do
     player =
@@ -45,9 +51,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EmoteHandlerTest do
       reject(&Emote.show/2)
 
       now = System.monotonic_time(:millisecond)
-      st = state(last_emote_at: now)
+      st = arrive(state(last_emote_at: now), now)
 
       assert {:noreply, ^st} = EmoteHandler.handle_emote(Emotion.id(:surprise), st)
+      assert_received {:send, _channel, {_tag, @refusal}}
     end
 
     test "emote after the flood window passes" do
@@ -102,5 +109,60 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EmoteHandlerTest do
       assert_received {:shown, type}
       assert type in Emotion.id(:dice1)..Emotion.id(:dice6)
     end
+
+    test "the flood check counts whole clock seconds: the next one is refused, the one after passes" do
+      start = second_start()
+      expect(Emote, :show, fn {:player, @char_id}, _type -> :ok end)
+
+      refused = arrive(state(last_emote_at: start), start + 1_999)
+      assert {:noreply, _} = EmoteHandler.handle_emote(Emotion.id(:surprise), refused)
+      assert_received {:send, _channel, {_tag, @refusal}}
+
+      passing = arrive(state(last_emote_at: start), start + 2_000)
+      assert {:noreply, shown} = EmoteHandler.handle_emote(Emotion.id(:surprise), passing)
+      assert shown.game_state.last_emote_at == start + 2_000
+    end
+
+    test "a flood refusal restarts the flood check from the refused attempt" do
+      start = second_start()
+      reject(&Emote.show/2)
+
+      first = arrive(state(last_emote_at: start), start + 1_500)
+      {:noreply, refused} = EmoteHandler.handle_emote(Emotion.id(:surprise), first)
+      assert refused.game_state.last_emote_at == start + 1_500
+
+      {:noreply, _} =
+        EmoteHandler.handle_emote(Emotion.id(:surprise), arrive(refused, start + 2_500))
+
+      assert_received {:send, _channel, {_tag, @refusal}}
+      assert_received {:send, _channel, {_tag, @refusal}}
+    end
+
+    test "the Basic Skill gate and the muted emote are refused with the emotion level notice" do
+      reject(&Emote.show/2)
+
+      EmoteHandler.handle_emote(Emotion.id(:surprise), state([], 1))
+      EmoteHandler.handle_emote(Emotion.id(:chat_prohibit), state())
+
+      assert_received {:send, _channel, {_tag, @refusal}}
+      assert_received {:send, _channel, {_tag, @refusal}}
+    end
+
+    test "an out-of-range emote is dropped silently, before the Basic Skill gate" do
+      reject(&Emote.show/2)
+
+      EmoteHandler.handle_emote(Emotion.id(:max), state([], 1))
+
+      refute_received {:send, _channel, _message}
+    end
   end
+
+  # The monotonic ms at which the current wall-clock second began.
+  defp second_start do
+    offset = System.time_offset(:millisecond)
+    wall = System.monotonic_time(:millisecond) + offset
+    Integer.floor_div(wall, 1000) * 1000 - offset
+  end
+
+  defp arrive(state, at), do: %{state | input_at: at}
 end

@@ -2,42 +2,58 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EmoteHandler do
   @moduledoc """
   Handles player emote requests (protobuf analogue of CZ_REQ_EMOTION 0x00BF).
 
-  All rejects are silent drops (no error packet), applied in order: the
-  learned Basic Skill gate (level >= 2), out-of-range ids, the muted
-  `:chat_prohibit` emote, and a 1-second flood window. A dice emote is
-  reshuffled to a random face before display. On pass the bubble is
-  broadcast to view range (which includes the sender) via `Unit.Emote.show/2`,
-  and the flood timestamp is stamped on the player state.
+  Checks, in order:
 
-  The Basic Skill gate level and the fact that emoting is gated at all are
-  mode-independent (identical in renewal and pre-renewal).
+    * an id past the last emotion is dropped silently;
+    * a player below Basic Skill level 2, and the muted `:chat_prohibit`
+      emote, are refused;
+    * the flood check, in whole clock seconds: an emote in the same second as
+      the last stamp, or the one after, is refused and stamps the refused
+      attempt, so holding the key keeps it refused.
+
+  Each refusal sends the emotion Basic Skill notice (`SkillCastFailed`
+  `BASIC_SKILL_LEVEL`, detail 1). A passing emote is stamped, a dice emote is
+  reshuffled to a random face, and the bubble is broadcast to view range
+  (sender included) via `Unit.Emote.show/2`. The stamp is the monotonic ms the
+  request arrived (`SessionState.input_time/1`).
+
+  Identical in renewal and pre-renewal.
   """
 
+  alias Aesir.Net.SkillCastFailed
   alias Aesir.ZoneServer.Mmo.Emotion
   alias Aesir.ZoneServer.Mmo.Skills.Novice.NvBasic
+  alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Emote
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.Stats
 
-  @flood_window_ms 1000
   @max Emotion.id(:max)
   @chat_prohibit Emotion.id(:chat_prohibit)
   @dice_low Emotion.id(:dice1)
   @dice_high Emotion.id(:dice6)
+  @emotion_action 1
 
   @doc """
   Processes an emote request, returning the (possibly updated) session state.
   """
   @spec handle_emote(integer(), SessionState.t()) :: {:noreply, SessionState.t()}
-  def handle_emote(type, %{game_state: game_state} = state) do
-    now = System.monotonic_time(:millisecond)
+  def handle_emote(type, state) when type >= @max, do: {:noreply, state}
 
-    if nv_basic_allows?(game_state) and allowed?(type, game_state.last_emote_at, now) do
-      Emote.show({:player, game_state.character_id}, resolve(type))
-      {:noreply, %{state | game_state: %{game_state | last_emote_at: now}}}
-    else
-      {:noreply, state}
+  def handle_emote(type, %{game_state: game_state} = state) do
+    arrived_at = SessionState.input_time(state)
+
+    cond do
+      not nv_basic_allows?(game_state) or type == @chat_prohibit ->
+        refuse(state)
+
+      flooding?(game_state.last_emote_at, arrived_at) ->
+        state |> stamp(arrived_at) |> refuse()
+
+      true ->
+        Emote.show({:player, game_state.character_id}, resolve(type))
+        {:noreply, stamp(state, arrived_at)}
     end
   end
 
@@ -48,12 +64,24 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EmoteHandler do
 
   defp nv_basic_allows?(_game_state), do: true
 
-  defp allowed?(type, _last_emote_at, _now) when type >= @max, do: false
-  defp allowed?(type, _last_emote_at, _now) when type == @chat_prohibit, do: false
-  defp allowed?(_type, nil, _now), do: true
+  defp flooding?(nil, _now), do: false
+  defp flooding?(last_emote_at, now), do: clock_second(last_emote_at) + 1 >= clock_second(now)
 
-  defp allowed?(_type, last_emote_at, now) do
-    now - last_emote_at >= @flood_window_ms
+  # The wall-clock second a monotonic ms falls in.
+  defp clock_second(monotonic_ms),
+    do: Integer.floor_div(monotonic_ms + System.time_offset(:millisecond), 1000)
+
+  defp stamp(%{game_state: game_state} = state, at),
+    do: %{state | game_state: %{game_state | last_emote_at: at}}
+
+  defp refuse(state) do
+    MessageRouter.send_to(state.connection_pid, %SkillCastFailed{
+      skill_id: NvBasic.definition().id,
+      reason: :SKILL_CAST_FAILURE_REASON_BASIC_SKILL_LEVEL,
+      detail: @emotion_action
+    })
+
+    {:noreply, state}
   end
 
   defp resolve(type) when type in @dice_low..@dice_high do
