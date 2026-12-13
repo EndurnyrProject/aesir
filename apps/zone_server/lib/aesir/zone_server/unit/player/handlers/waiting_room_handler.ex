@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomHandler do
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Skills.Novice.NvBasic
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.WaitingRoom
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Npc.Events, as: NpcEvents
@@ -36,6 +37,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomHandler do
   alias Aesir.ZoneServer.Npc.Proximity
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
@@ -209,6 +211,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomHandler do
     {:noreply, StateCommit.commit(state, leave_if_in_room(game_state))}
   end
 
+  @doc "Broadcasts a line to room members unless the sender is muted or chat-blocked."
   @spec chat(session_state(), String.t()) :: {:noreply, session_state()}
   def chat(%{game_state: %PlayerState{waiting_room: nil}} = state, _message),
     do: {:noreply, state}
@@ -217,14 +220,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomHandler do
         %{game_state: %PlayerState{waiting_room: room_id} = game_state} = state,
         message
       ) do
-    packet = %WaitingRoomChat{
-      room_id: room_id,
-      char_id: game_state.character_id,
-      name: game_state.character_name,
-      message: message
-    }
+    char_id = game_state.character_id
 
-    Broadcast.to_players(member_char_ids(room_id), packet)
+    if Interpreter.can_chat?(:player, char_id) and not ActionBlocks.blocked?(game_state, :chat) do
+      packet = %WaitingRoomChat{
+        room_id: room_id,
+        char_id: char_id,
+        name: game_state.character_name,
+        message: message
+      }
+
+      Broadcast.to_players(member_char_ids(room_id), packet)
+    end
+
     {:noreply, state}
   end
 

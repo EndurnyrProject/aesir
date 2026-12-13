@@ -112,6 +112,36 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
     end
   end
 
+  test "drops chat on every channel without replying while chat is blocked" do
+    party_id = unique_id()
+    guild_id = unique_id()
+    text = "Blocked chat #{unique_id()}"
+    Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{party_id}")
+    Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{guild_id}")
+    ServerPubSub.subscribe_to_announcements()
+
+    {:ok, pid} = MockOtherPlayerSession.start_link(self())
+    stub(UnitRegistry, :get_player_pid, fn 2 -> {:ok, pid} end)
+    stub(UnitRegistry, :find_char_id_by_name, fn "Friend" -> {:ok, 2} end)
+
+    state =
+      state_for(
+        action_blocks: 0x010,
+        visible_players: MapSet.new([2]),
+        party_id: party_id,
+        guild_id: guild_id
+      )
+
+    for channel <- [:CHAT_LOCAL, :CHAT_WHISPER, :CHAT_PARTY, :CHAT_GUILD, :CHAT_TRADE] do
+      say(state, channel: channel, text: text, whisper_to: "Friend")
+    end
+
+    refute_received {:send, _channel, _payload}
+    refute_received {:social, {:chat_line, %ChatLine{text: ^text}}}
+    refute_received {:announcement, %ChatLine{text: ^text}}
+    refute_receive {:mock_cast_received, {:send_packet, %ChatLine{text: ^text}}}, 50
+  end
+
   describe "rejected text" do
     @describetag :capture_log
 

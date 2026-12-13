@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomHandlerTest do
   alias Aesir.Net.WaitingRoomRemoved
   alias Aesir.Net.WaitingRoomRoleChanged
   alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.WaitingRoom
   alias Aesir.ZoneServer.Npc.Placement
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
@@ -183,6 +184,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomHandlerTest do
       assert_receive {:mock_cast_received,
                       {:send_packet, %WaitingRoomChat{room_id: @room_gid, message: "hello"}}}
     end
+  end
+
+  test "does not deliver room chat while the sender is chat-blocked or muted" do
+    assert :ok = create_room()
+    {:noreply, joined} = WaitingRoomHandler.join(session(), @room_gid, "")
+    assert {:ok, _} = WaitingRoom.join(@room_gid, member(2), 50, 0, "", [])
+
+    {:ok, mock_pid} = MockSession.start_link(self())
+    stub(UnitRegistry, :get_player_pid, fn char_id when char_id in [1, 2] -> {:ok, mock_pid} end)
+
+    blocked = put_in(joined.game_state.action_blocks, 0x010)
+    assert {:noreply, ^blocked} = WaitingRoomHandler.chat(blocked, "blocked chat")
+    refute_receive {:mock_cast_received, {:send_packet, %WaitingRoomChat{}}}, 50
+
+    :ok = StatusStorage.apply_status(:player, joined.game_state.character_id, :sc_berserk)
+    assert {:noreply, ^joined} = WaitingRoomHandler.chat(joined, "muted chat")
+    refute_receive {:mock_cast_received, {:send_packet, %WaitingRoomChat{}}}, 50
   end
 
   defp player(opts \\ []) do

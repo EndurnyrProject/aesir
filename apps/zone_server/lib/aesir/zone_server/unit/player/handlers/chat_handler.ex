@@ -4,8 +4,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ChatHandler do
 
   The client sends the words only; the server knows who is speaking and stamps
   the sender on the `ChatLine` it delivers. A line is checked in this order:
-  length and blankness, the sender's mute status, then its item links. A line
-  that passes is delivered by channel:
+  length and blankness, the sender's mute status and chat block, then its item
+  links. A line that passes is delivered by channel:
 
   - `CHAT_LOCAL`: the sender and every player that sees it.
   - `CHAT_PARTY` / `CHAT_GUILD`: the party or guild PubSub topic every member
@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ChatHandler do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.InventoryView
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -40,8 +41,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ChatHandler do
   @doc """
   Processes one `ChatSend`. Rejected lines are dropped; the state never changes.
 
-  A muted sender's message is dropped without a reply on every channel, as in
-  rAthena for global, whisper, party and guild messages.
+  A muted or chat-blocked sender's message is dropped without a reply on
+  every channel.
   """
   @spec handle_chat(ChatSend.t(), map()) :: {:noreply, map()}
   def handle_chat(%ChatSend{text: text} = msg, %{game_state: game_state} = state) do
@@ -51,8 +52,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ChatHandler do
           "Player #{game_state.character_id} sent a blank or oversized chat message."
         )
 
-      not Interpreter.can_chat?(:player, game_state.character_id) ->
-        Logger.debug("Chat blocked by status for player #{game_state.character_id}")
+      not Interpreter.can_chat?(:player, game_state.character_id) or
+          ActionBlocks.blocked?(game_state, :chat) ->
+        Logger.debug("Chat blocked for player #{game_state.character_id}")
 
       true ->
         say(msg, state)
