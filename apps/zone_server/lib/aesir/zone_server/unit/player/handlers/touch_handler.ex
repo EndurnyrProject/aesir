@@ -21,7 +21,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler do
 
   A dead player triggers nothing, and neither does a player whose NPC clicks
   are blocked: no warp fires and no area is touched or entered, though the
-  areas it has left are still dropped. Fired, claimed and queued areas join
+  areas it has left are still dropped. The one exception is an NPC or warp
+  that appears over the player (enabled, unhidden or uncloaked): it touches
+  them on its own, without the block check (`appeared_warp/2`,
+  `touch_appeared/2`). Fired, claimed and queued areas join
   `PlayerState.inside_npc_areas`; `leave_areas/1` drops the ones the player
   has left before each scan and `leave_all/1` drops them all on warp and
   logout. Leaving an `OnTouch_` area the player holds releases the claim and
@@ -60,11 +63,24 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler do
   def warp_underfoot(%{map_name: map, x: x, y: y, character_id: char_id} = game_state) do
     if ActionBlocks.blocked?(game_state, :npc_click),
       do: nil,
-      else: warp_at(map, x, y, char_id)
+      else: map |> warps_for_map() |> warp_at(x, y, char_id)
   end
 
-  defp warp_at(map, x, y, char_id) do
-    warps = map |> warps_for_map() |> Enum.filter(&NpcSession.touchable?/1)
+  @doc """
+  The warp `gid` when it has just appeared over the player and would fire for
+  them under `warp_underfoot/1`'s rules, whose NPC-click block it skips; `nil`
+  otherwise. The caller has ruled out a dead player.
+  """
+  @spec appeared_warp(PlayerState.t(), non_neg_integer()) :: Warp.t() | nil
+  def appeared_warp(%{map_name: map, x: x, y: y, character_id: char_id}, gid) do
+    case Warps.fetch(gid) do
+      {:ok, %Warp{map: ^map} = warp} -> warp_at([warp], x, y, char_id)
+      _elsewhere -> nil
+    end
+  end
+
+  defp warp_at(warps, x, y, char_id) do
+    warps = Enum.filter(warps, &NpcSession.touchable?/1)
 
     case Warp.Registry.hit?(warps, x, y) do
       %Warp{trigger_on_hidden: false} = warp ->
@@ -107,12 +123,31 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler do
   def scan(%{game_state: %{action_state: :dead}} = state), do: state
 
   def scan(%{game_state: game_state} = state) do
-    if ActionBlocks.blocked?(game_state, :npc_click), do: state, else: touch_cell(state)
+    if ActionBlocks.blocked?(game_state, :npc_click),
+      do: state,
+      else: touch_cell(state, NpcRegistry.touch_rects(game_state.map_name))
   end
 
-  defp touch_cell(%{game_state: game_state} = state) do
-    game_state.map_name
-    |> NpcRegistry.touch_rects()
+  @doc """
+  Touches the trigger area of `gid` alone, when that NPC has just appeared
+  over the player (enabled, unhidden or uncloaked), whose cell it contains
+  and who has not entered it yet. Unlike `scan/1` it runs for a player whose
+  NPC clicks are blocked: a touch label still enters and claims, with its run
+  refused (`NpcEventQueue.dispatch/4`), and the click fallback answers busy.
+  The caller has ruled out a dead player.
+  """
+  @spec touch_appeared(SessionState.t(), non_neg_integer()) :: SessionState.t()
+  def touch_appeared(%{game_state: game_state} = state, gid) do
+    rects =
+      game_state.map_name
+      |> NpcRegistry.touch_rects()
+      |> Enum.filter(&match?({^gid, _xs, _ys}, &1))
+
+    touch_cell(state, rects)
+  end
+
+  defp touch_cell(%{game_state: game_state} = state, rects) do
+    rects
     |> Enum.filter(fn {gid, xs, ys} ->
       game_state.x in xs and game_state.y in ys and
         not MapSet.member?(game_state.inside_npc_areas, gid) and NpcSession.touchable?(gid)

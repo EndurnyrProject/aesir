@@ -323,19 +323,41 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
 
   @doc """
   Re-runs the touch check of the cell the player stands on after an OnTouch
-  status (Hiding, Cloaking, Chase Walk) ended there, or after an NPC whose
-  area contains it became visible: the warp underfoot first, else the NPC
-  trigger areas (`TouchHandler.scan/1`). Skipped while a warp or map load is
-  pending, when the player has moved on since `{map, x, y}`, or when it is
-  dead.
+  status (Hiding, Cloaking, Chase Walk) ended there, or after the NPC or warp
+  `appeared_gid`, whose area contains it, was enabled, unhidden or uncloaked:
+  the warp underfoot first, else the NPC trigger areas (`TouchHandler.scan/1`).
+  A player whose NPC clicks are blocked is touched by `appeared_gid` alone,
+  without the block check: its warp fires, or its trigger area is touched
+  (`TouchHandler.touch_appeared/2`); the status-end check touches nothing.
+  Skipped while a warp or map load is pending, when the player has moved on
+  since `{map, x, y}`, or when it is dead.
   """
-  @spec recheck_touch(map(), {String.t(), integer(), integer()}) :: {:noreply, map()}
-  def recheck_touch(%{game_state: %{map_name: map, x: x, y: y} = game_state} = state, {map, x, y})
+  @spec recheck_touch(map(), {String.t(), integer(), integer()}, non_neg_integer() | nil) ::
+          {:noreply, map()}
+  def recheck_touch(state, position, appeared_gid \\ nil)
+
+  def recheck_touch(
+        %{game_state: %{map_name: map, x: x, y: y} = game_state} = state,
+        {map, x, y},
+        appeared_gid
+      )
       when game_state.action_state != :dead and is_nil(game_state.pending_map_load) do
-    {:noreply, retouch(state, &elem(&1, 1))}
+    if is_integer(appeared_gid) and ActionBlocks.blocked?(game_state, :npc_click),
+      do: {:noreply, touch_appeared(state, appeared_gid)},
+      else: {:noreply, retouch(state, &elem(&1, 1))}
   end
 
-  def recheck_touch(state, _position), do: {:noreply, state}
+  def recheck_touch(state, _position, _appeared_gid), do: {:noreply, state}
+
+  defp touch_appeared(%{game_state: game_state} = state, gid) do
+    case game_state |> TouchHandler.appeared_warp(gid) |> trigger_warp(game_state) do
+      {:warp_fired, marked_state, warp} ->
+        fire_warp(%{state | game_state: marked_state}, warp, :queue)
+
+      :no_warp ->
+        TouchHandler.touch_appeared(state, gid)
+    end
+  end
 
   @typedoc """
   What runs once a touch check is over: `{:warped, state}` when the check
@@ -404,24 +426,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   # re-trigger cooldown guards the same-map-destination instant re-fire loop;
   # within the cooldown this is a no-op and the walk continues.
   @spec maybe_trigger_warp(PlayerState.t()) :: {:warp_fired, PlayerState.t(), Warp.t()} | :no_warp
-  defp maybe_trigger_warp(game_state) do
-    case TouchHandler.warp_underfoot(game_state) do
-      %Warp{} = warp ->
-        if PlayerState.within_warp_cooldown?(game_state) do
-          :no_warp
-        else
-          marked =
-            game_state
-            |> PlayerState.mark_warp()
-            |> PlayerState.stop_walking()
+  defp maybe_trigger_warp(game_state),
+    do: game_state |> TouchHandler.warp_underfoot() |> trigger_warp(game_state)
 
-          Movement.set_position(:player, marked.character_id, marked, marked.map_name)
+  defp trigger_warp(nil, _game_state), do: :no_warp
 
-          {:warp_fired, marked, warp}
-        end
+  defp trigger_warp(%Warp{} = warp, game_state) do
+    if PlayerState.within_warp_cooldown?(game_state) do
+      :no_warp
+    else
+      marked =
+        game_state
+        |> PlayerState.mark_warp()
+        |> PlayerState.stop_walking()
 
-      nil ->
-        :no_warp
+      Movement.set_position(:player, marked.character_id, marked, marked.map_name)
+
+      {:warp_fired, marked, warp}
     end
   end
 

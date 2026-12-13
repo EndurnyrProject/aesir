@@ -874,31 +874,32 @@ defmodule Aesir.ZoneServer.Npc.Session do
 
   # Enabling, unhiding or uncloaking an NPC re-runs the touch check for every
   # player standing in its trigger area, whether or not the change made it
-  # visible: the player's own check reads the flags again.
+  # visible: the player's own check reads the flags again. The NPC is named so
+  # a player whose NPC clicks are blocked is still touched by it alone.
   @spec recheck_touch_area(non_neg_integer()) :: :ok
   defp recheck_touch_area(gid) do
     case resolve(gid) do
       {:npc, {_module, %Placement{trigger: {xs, ys}} = placement}} ->
-        recheck_area(placement.map, placement.x, placement.y, xs, ys)
+        recheck_area(gid, placement.map, placement.x, placement.y, xs, ys)
 
       {:warp, %Warp{} = warp} ->
-        recheck_area(warp.map, warp.x, warp.y, warp.xs, warp.ys)
+        recheck_area(gid, warp.map, warp.x, warp.y, warp.xs, warp.ys)
 
       _no_area ->
         :ok
     end
   end
 
-  defp recheck_area(map, x, y, xs, ys) do
+  defp recheck_area(gid, map, x, y, xs, ys) do
     map
     |> SpatialIndex.get_players_in_area(x - xs, y - ys, x + xs, y + ys)
-    |> Enum.each(&recheck_player_touch/1)
+    |> Enum.each(&recheck_player_touch(&1, gid))
   end
 
-  defp recheck_player_touch(char_id) do
+  defp recheck_player_touch(char_id, gid) do
     case UnitRegistry.get_unit(:player, char_id) do
       {:ok, {_module, %{map_name: map, x: x, y: y}, pid}} when is_pid(pid) ->
-        PlayerSession.recheck_touch(pid, {map, x, y})
+        PlayerSession.recheck_touch(pid, {map, x, y}, gid)
 
       _gone ->
         :ok

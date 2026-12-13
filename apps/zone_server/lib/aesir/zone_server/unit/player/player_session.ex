@@ -740,12 +740,22 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   @doc """
   Re-runs the touch check of the cell this player stood on (`{map, x, y}`) when
-  an OnTouch status ended there or an NPC covering it became visible; skipped
-  while a warp is pending, once it has moved on, or when it is dead.
+  an OnTouch status ended there; skipped while a warp is pending, once it has
+  moved on, or when it is dead.
   """
   @spec recheck_touch(pid(), {String.t(), integer(), integer()}) :: :ok
   def recheck_touch(pid, position),
     do: GenServer.cast(pid, {:movement, {:recheck_touch, position}})
+
+  @doc """
+  Re-runs the touch check of the cell this player stood on (`{map, x, y}`)
+  when the NPC or warp `gid`, whose area covers it, was enabled, unhidden or
+  uncloaked; a player whose NPC clicks are blocked is touched by `gid` alone.
+  Skipped like `recheck_touch/2`.
+  """
+  @spec recheck_touch(pid(), {String.t(), integer(), integer()}, non_neg_integer()) :: :ok
+  def recheck_touch(pid, position, gid),
+    do: GenServer.cast(pid, {:movement, {:recheck_touch, position, gid}})
 
   @doc """
   Runs `label` on `gid` as an attached NPC event for this player, or queues
@@ -1517,6 +1527,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @impl true
   def handle_cast({:movement, {:recheck_touch, position}}, state) do
     MovementHandler.recheck_touch(state, position)
+  end
+
+  def handle_cast({:movement, {:recheck_touch, position, gid}}, state) do
+    MovementHandler.recheck_touch(state, position, gid)
   end
 
   @impl true
