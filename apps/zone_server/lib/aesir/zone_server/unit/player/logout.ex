@@ -45,7 +45,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Logout do
   """
   @spec refuse_char_select?(SessionState.t()) :: boolean()
   def refuse_char_select?(%{game_state: %{character_id: character_id}} = state) do
-    now = Map.get(state, :input_at) || now_ms()
+    now = SessionState.input_time(state)
     concealed?(character_id) or within_window?(Map.get(state, :canlog_at), now)
   end
 

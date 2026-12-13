@@ -110,7 +110,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   @spec handle_use_skill(SessionState.t(), integer(), non_neg_integer(), integer() | tuple()) ::
           {:noreply, SessionState.t()}
   def handle_use_skill(state, skill_id, level, target_id) do
-    now = System.monotonic_time(:millisecond)
+    now = SessionState.input_time(state)
 
     case SkillRequest.targeted(state, skill_id, level, target_id, now) do
       {:refuse, reply} -> send_request_reply(state, skill_id, reply)
@@ -240,7 +240,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
         ) ::
           {:noreply, SessionState.t()}
   def handle_use_skill_ground(state, skill_id, level, x, y) do
-    now = System.monotonic_time(:millisecond)
+    now = SessionState.input_time(state)
 
     case SkillRequest.ground(state, skill_id, level, {x, y}, now) do
       {:refuse, reply} -> send_request_reply(state, skill_id, reply)

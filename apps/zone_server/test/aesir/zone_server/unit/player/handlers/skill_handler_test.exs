@@ -3351,6 +3351,26 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
                        }}
     end
 
+    test "a request replayed behind a parked swing is judged by the delays at its arrival" do
+      reject(&Interpreter.begin_cast/4)
+      arrived_at = now() - 1_000
+      cooling = put_in(casting_state(45).game_state.skill_cooldowns, %{29 => arrived_at + 500})
+
+      replayed = %{
+        cooling
+        | input_at: arrived_at,
+          game_state: %{cooling.game_state | show_delay: true}
+      }
+
+      SkillHandler.handle_use_skill(replayed, 29, 1, 1000)
+
+      assert_received {:to_player,
+                       %SkillCastFailed{
+                         skill_id: 29,
+                         reason: :SKILL_CAST_FAILURE_REASON_ON_COOLDOWN
+                       }}
+    end
+
     test "a request that passes ends the invincibility even when it casts nothing" do
       expect(Invincibility, :stop, fn state -> state end)
       reject(&Interpreter.begin_cast/4)

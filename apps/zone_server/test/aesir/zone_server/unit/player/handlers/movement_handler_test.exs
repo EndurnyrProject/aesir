@@ -245,6 +245,29 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
 
       assert walking.game_state.movement_state == :moving
     end
+
+    test "a request replayed behind a parked swing is refused by the delay left at its arrival" do
+      mono = System.monotonic_time(:millisecond)
+      state = put_in(idle_state().game_state.walk_delay_until, mono + 1_100)
+
+      {:noreply, refused} =
+        MovementHandler.handle_walk_request(Map.put(state, :input_at, mono - 1_000), 51, 50)
+
+      assert refused.game_state.movement_state == :standing
+      assert_received {:send, :gameplay, {:move_stop, %MoveStop{}}}
+      refute_received {:movement, {:delayed_walk, 51, 50}}
+    end
+
+    test "a replayed request delayed at its arrival is re-issued when the delay ends, not later" do
+      mono = System.monotonic_time(:millisecond)
+      state = put_in(idle_state().game_state.walk_delay_until, mono + 30)
+
+      {:noreply, waiting} =
+        MovementHandler.handle_walk_request(Map.put(state, :input_at, mono - 1_000), 51, 50)
+
+      assert waiting.game_state.movement_state == :standing
+      assert_receive {:movement, {:delayed_walk, 51, 50}}, 500
+    end
   end
 
   describe "handle_request_move/4 combat disengage" do

@@ -120,7 +120,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
   """
   @spec ends_invincibility?(SessionState.t(), :targeted | :ground, integer()) :: boolean()
   def ends_invincibility?(state, kind, skill_id) do
-    now = System.monotonic_time(:millisecond)
+    now = SessionState.input_time(state)
     %PlayerState{character_id: id, x: x, y: y} = state.game_state
 
     decision =

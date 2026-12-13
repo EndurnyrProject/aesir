@@ -361,6 +361,14 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
   end
 
   @doc """
+  The monotonic ms the owner input being handled arrived: its recorded arrival
+  when it is replayed behind a parked swing, otherwise now. Request checks
+  against a delay or a window read it, so a replay is judged as it arrived.
+  """
+  @spec input_time(map()) :: integer()
+  def input_time(state), do: Map.get(state, :input_at) || System.monotonic_time(:millisecond)
+
+  @doc """
   Whether a work in progress blocks the player's skill, item and NPC requests:
   a script's progress bar or a labelled skill menu still awaiting its answer.
   """

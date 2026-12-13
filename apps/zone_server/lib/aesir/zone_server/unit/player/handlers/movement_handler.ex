@@ -548,7 +548,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
          opts
        ) do
     if Interpreter.can_move?(:player, game_state.character_id) and
-         not PlayerState.walk_delayed?(game_state, System.monotonic_time(:millisecond)) do
+         not PlayerState.walk_delayed?(game_state, SessionState.input_time(state)) do
       do_request_move(state, game_state, dest_x, dest_y, opts)
     else
       packet = %MoveStop{gid: game_state.character_id, x: game_state.x, y: game_state.y}
@@ -563,20 +563,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   Handles the client's walk request: a running player's is ignored; a request
   while the walk delay has less than 2 s left is re-issued one millisecond
   after the delay ends (`{:movement, {:delayed_walk, x, y}}`,
-  `handle_delayed_walk/3`); otherwise it is `handle_request_move/3`.
+  `handle_delayed_walk/3`); otherwise it is `handle_request_move/3`. The delay
+  left is read at the request's arrival (`SessionState.input_time/1`).
   """
   @spec handle_walk_request(map(), integer(), integer()) :: {:noreply, map()}
   def handle_walk_request(%{game_state: game_state} = state, dest_x, dest_y) do
-    mono = System.monotonic_time(:millisecond)
-    remaining = (game_state.walk_delay_until || 0) - mono
+    arrived_at = SessionState.input_time(state)
+    remaining = (game_state.walk_delay_until || 0) - arrived_at
 
     cond do
       Running.active?(game_state) ->
         {:noreply, state}
 
       Interpreter.can_move?(:player, game_state.character_id) and
-        PlayerState.walk_delayed?(game_state, mono) and remaining < @walk_delay_retry_window ->
-        Process.send_after(self(), {:movement, {:delayed_walk, dest_x, dest_y}}, remaining + 1)
+        PlayerState.walk_delayed?(game_state, arrived_at) and remaining < @walk_delay_retry_window ->
+        retry_in = game_state.walk_delay_until + 1 - System.monotonic_time(:millisecond)
+        Process.send_after(self(), {:movement, {:delayed_walk, dest_x, dest_y}}, max(retry_in, 0))
         {:noreply, state}
 
       true ->
