@@ -2683,6 +2683,41 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.CodegenTest do
     refute src =~ "Todo.call!(:is_party_leader"
   end
 
+  test "setpcblock enables the combined NPC action mask" do
+    src = gen!("setpcblock PCBLOCK_NPC, true;")
+
+    assert src =~ "setpcblock(ctx, 1421, 1)"
+    refute src =~ "todo("
+  end
+
+  test "setpcblock clears an action mask computed with XOR" do
+    src = gen!("setpcblock (PCBLOCK_NPC ^ PCBLOCK_MOVE), false;")
+
+    assert src =~ "setpcblock(ctx, :erlang.bxor(1421, 1), 0)"
+  end
+
+  test "getpcblock reads the attached player's mask or the mask of a named account ID" do
+    src =
+      gen!("""
+      if (getpcblock() & PCBLOCK_IMMUNE)
+        mes "immune";
+      if (getpcblock(.@aid))
+        mes "blocked";
+      close;
+      """)
+
+    assert src =~ ":erlang.band(getpcblock(ctx), 32)"
+    assert src =~ "getpcblock(ctx, get_local(ctx, :aid, 0))"
+    refute src =~ "Todo.call!(:getpcblock"
+  end
+
+  test "setpcblock uses an indexed account ID as the optional target" do
+    src = gen!("setpcblock PCBLOCK_MOVE, false, .@account_id[.@i];")
+
+    assert src =~
+             ~r/setpcblock\(\s*ctx,\s*1,\s*0,\s*Enum.at\(get_local\(ctx, :account_id, \[\]\), get_local\(ctx, :i, 0\), 0\)\s*\)/
+  end
+
   test "getmapxy writes its three output variables in the reference order" do
     src =
       gen!("""

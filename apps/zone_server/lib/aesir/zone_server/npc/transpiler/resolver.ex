@@ -106,6 +106,20 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Resolver do
   # The only monster-info selector currently used by the imported corpus.
   def constant("MOB_NAME"), do: {:ok, "1"}
 
+  def constant("PCBLOCK_MOVE"), do: {:ok, "1"}
+  def constant("PCBLOCK_ATTACK"), do: {:ok, "2"}
+  def constant("PCBLOCK_SKILL"), do: {:ok, "4"}
+  def constant("PCBLOCK_USEITEM"), do: {:ok, "8"}
+  def constant("PCBLOCK_CHAT"), do: {:ok, "16"}
+  def constant("PCBLOCK_IMMUNE"), do: {:ok, "32"}
+  def constant("PCBLOCK_SITSTAND"), do: {:ok, "64"}
+  def constant("PCBLOCK_COMMANDS"), do: {:ok, "128"}
+  def constant("PCBLOCK_NPCCLICK"), do: {:ok, "256"}
+  def constant("PCBLOCK_EMOTION"), do: {:ok, "512"}
+  def constant("PCBLOCK_EQUIP"), do: {:ok, "1024"}
+  def constant("PCBLOCK_NPC"), do: {:ok, "1421"}
+  def constant("PCBLOCK_ALL"), do: {:ok, "2047"}
+
   def constant(symbol) do
     case Rathena.date_constant(symbol) do
       {:ok, value} -> {:ok, Integer.to_string(value)}
