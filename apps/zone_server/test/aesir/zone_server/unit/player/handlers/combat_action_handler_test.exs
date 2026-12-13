@@ -258,15 +258,36 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandlerTest do
       refute_received {:send, :gameplay, {:move_stop, %MoveStop{}}}
     end
 
-    test "a no_attack player approaching a target is halted with a MoveStop and dropped to idle" do
+    test "a no_attack player drops the attack intent but keeps walking without a MoveStop" do
       stub(Interpreter, :can_attack?, fn :player, 1000 -> false end)
-      state = restricted_state(:combat_moving)
+      swing = Process.send_after(self(), :pending_swing, 60_000)
+      path = [{11, 10}, {12, 10}]
 
-      assert {:noreply, returned} = CombatActionHandler.handle_attack_request(state, 2000, 7)
+      game_state = %{
+        restricted_state(:combat_moving).game_state
+        | movement_state: :moving,
+          movement_intent: :combat,
+          walk_path: path,
+          combat_target_id: 2000,
+          continuous_attack_timer: swing
+      }
 
-      assert returned.game_state.action_state == :idle
-      assert returned.game_state.combat_target_id == nil
-      assert_received {:send, :gameplay, {:move_stop, %MoveStop{gid: 1000, x: 10, y: 10}}}
+      state = %{game_state: game_state, connection_pid: self()}
+
+      assert {:noreply, %{game_state: walked}} =
+               CombatActionHandler.handle_attack_request(state, 2001, 7)
+
+      assert %{
+               action_state: :moving,
+               movement_state: :moving,
+               movement_intent: :normal,
+               walk_path: ^path,
+               combat_target_id: nil,
+               continuous_attack_timer: nil
+             } = walked
+
+      assert Process.read_timer(swing) == false
+      refute_received {:send, :gameplay, {:move_stop, %MoveStop{}}}
     end
 
     test "an unafflicted player proceeds to the range check as before" do

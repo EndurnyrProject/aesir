@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.Inventory.Ammo
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
@@ -59,23 +60,29 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
     # An attack request ends any skill use remembered during a walk. It keeps an
     # open combo window: only another skill attack ends one.
     state = Map.put(state, :step_action, nil)
-    game_state = state.game_state
 
-    if Interpreter.can_attack?(:player, game_state.character_id) do
+    if can_attack?(state.game_state) do
       do_handle_attack_request(state, target_id, action_type)
     else
       block_attack_request(state)
     end
   end
 
-  defp block_attack_request(%{game_state: game_state} = state)
-       when game_state.action_state in [:combat_moving, :moving, :moving_to_item] do
-    packet = %MoveStop{gid: game_state.character_id, x: game_state.x, y: game_state.y}
-    MessageRouter.send_to(state.connection_pid, packet)
-    {:noreply, cancel_combat_intent(state)}
+  defp can_attack?(game_state) do
+    not ActionBlocks.blocked?(game_state, :attack) and
+      Interpreter.can_attack?(:player, game_state.character_id)
   end
 
-  defp block_attack_request(state), do: {:noreply, state}
+  defp block_attack_request(%{game_state: %{action_state: :combat_moving} = game_state} = state) do
+    next_action = if game_state.movement_state == :moving, do: :moving, else: :idle
+
+    {:ok, disengaged} =
+      game_state |> PlayerState.clear_combat_intent() |> PlayerState.transition_to(next_action)
+
+    {:noreply, StateCommit.commit(state, disengaged)}
+  end
+
+  defp block_attack_request(state), do: handle_stop_attack(state)
 
   defp do_handle_attack_request(state, target_id, action_type) do
     Logger.debug(
@@ -164,19 +171,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   defp refuse_attack_order(state), do: handle_stop_attack(state)
 
   @doc """
-  Handles reaching the attack position after combat movement.
-  Called by MovementHandler when a combat movement completes.
+  Handles reaching the attack position after combat movement. The attack only
+  resumes if the player is still allowed to attack.
   """
   @spec handle_reached_attack_position(map()) :: {:noreply, map()}
+  def handle_reached_attack_position(%{game_state: %{combat_target_id: nil}} = state) do
+    Logger.warning("Reached attack position but no combat_target_id set")
+    {:noreply, state}
+  end
+
   def handle_reached_attack_position(%{game_state: game_state} = state) do
-    if game_state.combat_target_id do
-      # Verify target is still in range and execute attack
+    if can_attack?(game_state) do
       case check_attack_range(state, game_state.combat_target_id) do
         {:in_range, _distance} ->
           execute_immediate_attack(state, game_state.combat_target_id)
 
         {:out_of_range, target_pos} ->
-          # Target moved away, need to move again
           Logger.debug("Target moved out of range to #{inspect(target_pos)}, recalculating path")
 
           initiate_combat_movement(
@@ -187,15 +197,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
           )
 
         {:error, reason} ->
-          # Target disappeared, clear combat intent
           Logger.debug("Target no longer available: #{reason}")
-          updated_game_state = PlayerState.clear_combat_intent(game_state)
-          {:ok, transitioned_state} = PlayerState.transition_to(updated_game_state, :idle)
-          {:noreply, StateCommit.commit(state, transitioned_state)}
+          {:noreply, cancel_combat_intent(state)}
       end
     else
-      Logger.warning("Reached attack position but no combat_target_id set")
-      {:noreply, state}
+      {:noreply, cancel_combat_intent(state)}
     end
   end
 
@@ -204,8 +210,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   fired by the `{:combat, {:auto_attack, target_id}}` timer.
 
   Only proceeds while the target is still the locked one and the player may
-  attack (no stun/freeze status). In range it swings and re-arms the next
-  timer; out of range it re-approaches (the loop resumes from
+  attack (no attack block or disabling status). In range it swings and re-arms the
+  next timer; out of range it re-approaches (the loop resumes from
   `handle_reached_attack_position/1`); otherwise it disengages.
   """
   @spec handle_auto_attack(map(), integer()) :: {:noreply, map()}
@@ -218,7 +224,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
       game_state.casting != nil and not SaFreecast.known?(game_state) ->
         {:noreply, StateCommit.commit(state, PlayerState.stop_attack(game_state))}
 
-      not Interpreter.can_attack?(:player, game_state.character_id) ->
+      not can_attack?(game_state) ->
         {:noreply, cancel_combat_intent(state)}
 
       true ->
