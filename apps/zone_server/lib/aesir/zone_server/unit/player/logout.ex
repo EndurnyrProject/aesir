@@ -39,10 +39,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Logout do
   def within_window?(nil, _now), do: false
   def within_window?(at, now), do: now - at <= @window_ms
 
-  @doc "Whether a request to return to character select is refused."
+  @doc """
+  Whether a request to return to character select is refused, judged when the
+  request arrived (`input_at` for one replayed behind a parked swing).
+  """
   @spec refuse_char_select?(SessionState.t()) :: boolean()
   def refuse_char_select?(%{game_state: %{character_id: character_id}} = state) do
-    concealed?(character_id) or within_window?(Map.get(state, :canlog_at), now_ms())
+    now = Map.get(state, :input_at) || now_ms()
+    concealed?(character_id) or within_window?(Map.get(state, :canlog_at), now)
   end
 
   defp concealed?(character_id),

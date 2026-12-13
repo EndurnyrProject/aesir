@@ -30,6 +30,10 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
   `Aesir.ZoneServer.Unit.Player.Logout`), `nil` before any. `lingering` is the
   token of the pending disconnect linger, `nil` while connected.
 
+  `input_at` is the monotonic ms an owner input queued behind a parked swing
+  arrived, set only while that input is replayed, so the time checks it meets
+  read its arrival rather than the replay; `nil` otherwise.
+
   `regen_timing` is the natural regeneration timing (`NaturalHeal.Timing`), and
   `castle_regen_map` the guild castle map on which the player's last landing or
   warp granted the castle regeneration bonus (their guild owned it), `nil` when
@@ -166,6 +170,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
     field :pet_runtime, PetRuntime.t(), default: %PetRuntime{}
     field :navigation, NavigationSession.t()
     field :canlog_at, integer()
+    field :input_at, integer()
     field :lingering, reference()
     field :npc_event_queue, [{non_neg_integer(), String.t()}], default: []
     field :npc_timer, NpcTimerHandler.slot()

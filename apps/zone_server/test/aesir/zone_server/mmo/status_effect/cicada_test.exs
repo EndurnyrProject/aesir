@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
   alias Aesir.Commons.SessionManager
   alias Aesir.Net.ActionRequest
   alias Aesir.Net.Respawn
+  alias Aesir.Net.RespawnResult
   alias Aesir.TestMob
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.CombatTestHelper
@@ -626,6 +627,19 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
 
       assert {:stop, :normal, %{parked_swing: nil}} = resume(holder, waiting)
       assert_received {:"$gen_cast", {:unit, {:apply_damage, 3, _, _}}}
+    end
+
+    test "a character select is judged by the logout window at its arrival, not at replay" do
+      stub(AttackSpeed, :amotion_from_stats, fn _stats -> 60_000 end)
+      {holder, dead, _launched} = dead_parked_attacker()
+      closes_at = System.monotonic_time(:millisecond) + 50
+      open = %{dead | canlog_at: closes_at - 10_000}
+
+      assert {:noreply, waiting} = PlayerSession.handle_info({:message, %Respawn{type: 1}}, open)
+      assert eventually(fn -> System.monotonic_time(:millisecond) > closes_at end)
+
+      assert {:noreply, %{parked_swing: nil, input_at: nil}} = resume(holder, waiting)
+      assert_received {:send, _channel, {_tag, %RespawnResult{type: 1, ok: false}}}
     end
 
     test "a hit already due when its swing resumes lands before the next message" do

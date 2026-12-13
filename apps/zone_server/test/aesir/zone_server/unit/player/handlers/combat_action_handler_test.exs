@@ -1130,6 +1130,54 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandlerTest do
       assert returned.game_state.action_state == :attacking
       assert_receive {:combat, {:auto_attack, 2000}}, 500
     end
+
+    test "an attack requested during the attack delay retargets and swings once the delay ends" do
+      stub(Stats, :weapon_type, fn _equipment -> :dagger end)
+
+      stub(SpatialIndex, :get_unit_position, fn
+        :player, 2001 -> {:error, :not_found}
+        :mob, 2001 -> {:ok, {10, 11, "prontera"}}
+      end)
+
+      reject(&Combat.execute_attack/4)
+      old_ref = Process.send_after(self(), :never, 60_000)
+
+      state =
+        locked_state(%{
+          combat_target_id: 2000,
+          action_state: :attacking,
+          last_attack_timestamp: System.monotonic_time(:millisecond),
+          continuous_attack_timer: old_ref
+        })
+
+      {:noreply, returned} = CombatActionHandler.handle_attack_request(state, 2001, 0)
+
+      assert Process.read_timer(old_ref) == false
+      assert returned.game_state.combat_target_id == 2001
+      assert returned.game_state.combat_action_type == 0
+      assert Process.read_timer(returned.game_state.continuous_attack_timer) > 0
+      assert_receive {:combat, {:auto_attack, 2001}}, 500
+    end
+
+    test "a single attack whose target left range at its delayed swing approaches as a single attack" do
+      stub(SpatialIndex, :get_unit_position, fn
+        :player, 2000 -> {:error, :not_found}
+        :mob, 2000 -> {:ok, {30, 30, "prontera"}}
+      end)
+
+      reject(&Combat.execute_attack/4)
+      stub(Aesir.ZoneServer.Map.Cell, :traversable?, fn "prontera", _x, _y -> true end)
+      stub(MapCache, :get, fn "prontera" -> {:ok, :map_data} end)
+      stub(Pathfinding, :rewalk_path, fn _map, _from, _to -> {:ok, [{29, 29}]} end)
+      stub(MovementHandler, :handle_request_move, fn s, _x, _y, _opts -> {:noreply, s} end)
+
+      state = locked_state(%{combat_target_id: 2000, combat_action_type: 0})
+
+      {:noreply, returned} = CombatActionHandler.handle_auto_attack(state, 2000)
+
+      assert returned.game_state.action_state == :combat_moving
+      assert returned.game_state.combat_action_type == 0
+    end
   end
 
   describe "logout window" do

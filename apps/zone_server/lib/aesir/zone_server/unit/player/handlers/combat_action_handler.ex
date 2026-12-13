@@ -128,7 +128,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
     state = %{state | game_state: %{state.game_state | combat_action_type: action_type}}
 
     # Only the attack delay and a combo window's hold gate a requested attack:
-    # the after-cast skill delay never does.
+    # the after-cast skill delay never does. A request inside them takes the
+    # target now and swings, or walks, once they end.
     attack_delay = compute_attack_delay(state.game_state)
 
     wait =
@@ -147,10 +148,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
           {:noreply, state}
       end
     else
-      # Attack is too soon, rate limited
-      Logger.debug("Attack rate limited for player #{state.game_state.character_id}")
-      # NOTE: Send error packet to client about attack cooldown
-      {:noreply, state}
+      timer_ref = Process.send_after(self(), {:combat, {:auto_attack, target_id}}, wait)
+
+      game_state =
+        %{state.game_state | combat_target_id: target_id}
+        |> PlayerState.set_continuous_timer(timer_ref)
+
+      {:noreply, StateCommit.commit(state, game_state)}
     end
   end
 
@@ -228,7 +232,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
         swing_or_wait(state, target_id)
 
       {:out_of_range, target_pos} ->
-        initiate_combat_movement(state, target_id, 7, target_pos)
+        initiate_combat_movement(
+          state,
+          target_id,
+          state.game_state.combat_action_type,
+          target_pos
+        )
 
       {:error, _reason} ->
         {:noreply, cancel_combat_intent(state)}
@@ -602,17 +611,25 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
     do:
       {:noreply, %{state | parked_swing: %{parked | inputs: parked.inputs ++ Enum.reverse(rest)}}}
 
-  defp replay([{_at, entry} | rest], {:noreply, state}), do: replay(rest, run_entry(entry, state))
+  defp replay([{at, entry} | rest], {:noreply, state}),
+    do: replay(rest, run_entry(entry, at, state))
+
   defp replay(_rest, result), do: result
 
   # A hit not yet due lands on its own timer, armed when it was recorded.
-  defp run_entry({:land_hits, at}, state) do
+  defp run_entry({:land_hits, at}, _stamp, state) do
     if at <= System.monotonic_time(:millisecond),
       do: land_hits(state, at),
       else: {:noreply, state}
   end
 
-  defp run_entry(input, state), do: input.(state)
+  # An owner input is judged at its arrival.
+  defp run_entry(input, arrived_at, state) do
+    case input.(%{state | input_at: arrived_at}) do
+      {:noreply, state} -> {:noreply, %{state | input_at: nil}}
+      {:stop, reason, state} -> {:stop, reason, %{state | input_at: nil}}
+    end
+  end
 
   # A target status caught this swing before Trifecta and damage: no damage, no
   # combo, no ammo consumed. The attacker's normal cadence continues, and the
