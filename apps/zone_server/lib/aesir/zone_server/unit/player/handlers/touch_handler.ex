@@ -19,7 +19,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler do
   - `OnTouch`: fires for every player entering, concealed or not.
   - neither: the click fallback (`on_talk/1`), skipped for a busy player.
 
-  A dead player triggers nothing. Fired, claimed and queued areas join
+  A dead player triggers nothing, and neither does a player whose NPC clicks
+  are blocked: no warp fires and no area is touched or entered, though the
+  areas it has left are still dropped. Fired, claimed and queued areas join
   `PlayerState.inside_npc_areas`; `leave_areas/1` drops the ones the player
   has left before each scan and `leave_all/1` drops them all on warp and
   logout. Leaving an `OnTouch_` area the player holds releases the claim and
@@ -34,6 +36,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler do
   alias Aesir.ZoneServer.Npc.Warp
   alias Aesir.ZoneServer.Npc.Warps
   alias Aesir.ZoneServer.Unit.Concealment
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
@@ -43,8 +46,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @doc """
-  The warp whose area contains the player's cell, or `nil`. A dead player
-  triggers no warp, nor does a disabled or cloaked one
+  The warp whose area contains the player's cell, or `nil`. A dead player or
+  one whose NPC clicks are blocked triggers no warp, nor does a disabled or
+  cloaked one
   (`Npc.Session.touchable?/1`; a hidden warp still fires); a concealed player
   triggers only warps that fire for hidden players, so an ordinary warp
   underfoot yields to a hidden-trigger warp sharing the cell. Concealment is
@@ -53,7 +57,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler do
   @spec warp_underfoot(PlayerState.t()) :: Warp.t() | nil
   def warp_underfoot(%{action_state: :dead}), do: nil
 
-  def warp_underfoot(%{map_name: map, x: x, y: y, character_id: char_id}) do
+  def warp_underfoot(%{map_name: map, x: x, y: y, character_id: char_id} = game_state) do
+    if ActionBlocks.blocked?(game_state, :npc_click),
+      do: nil,
+      else: warp_at(map, x, y, char_id)
+  end
+
+  defp warp_at(map, x, y, char_id) do
     warps = map |> warps_for_map() |> Enum.filter(&NpcSession.touchable?/1)
 
     case Warp.Registry.hit?(warps, x, y) do
@@ -91,12 +101,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler do
   Evaluates every touchable trigger area (`Npc.Session.touchable?/1`: enabled
   and not cloaked; hidden NPCs can still trigger) containing the player's cell
   that the player has not entered yet. The caller has already ruled out a warp
-  underfoot.
+  underfoot. A player whose NPC clicks are blocked touches nothing.
   """
   @spec scan(SessionState.t()) :: SessionState.t()
   def scan(%{game_state: %{action_state: :dead}} = state), do: state
 
   def scan(%{game_state: game_state} = state) do
+    if ActionBlocks.blocked?(game_state, :npc_click), do: state, else: touch_cell(state)
+  end
+
+  defp touch_cell(%{game_state: game_state} = state) do
     game_state.map_name
     |> NpcRegistry.touch_rects()
     |> Enum.filter(fn {gid, xs, ys} ->
@@ -110,7 +124,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler do
   Receives an `OnTouch_` handoff for `gid`. The player claims and runs (or
   queues) it when it is still inside the area, alive, not concealed and not
   warping; otherwise the handoff moves on to the next player in the area,
-  skipping `excluded` and this player.
+  skipping `excluded` and this player. A player whose NPC clicks are blocked
+  still claims the NPC and enters the area, but the script does not run
+  (`NpcEventQueue.dispatch/4`).
   """
   @spec handle_handoff(SessionState.t(), non_neg_integer(), MapSet.t()) :: SessionState.t()
   def handle_handoff(%{game_state: game_state} = state, gid, excluded) do

@@ -6,7 +6,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandler do
   `Script.Interaction` coroutine and takes no `interaction_lock`. `open_window/2`
   gates the player against the shop cell with the NPC talk range, builds both the
   buy and sell lists through the pure `Unit.Shop` core, and sends one
-  `NpcShopOpen`. Out of range (or on another map) it is a silent no-op.
+  `NpcShopOpen`. Out of range (or on another map) it is a silent no-op; in range,
+  a player whose NPC clicks are blocked gets the busy notice and no window.
 
   The handler runs inside a `PlayerSession` cast/call: it takes and returns the
   session `state` map and returns `{:noreply, state}`, matching the `NpcTalk`
@@ -23,6 +24,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandler do
   alias Aesir.Net.NpcShopBuyItem
   alias Aesir.Net.NpcShopOpen
   alias Aesir.Net.NpcShopSellItem
+  alias Aesir.Net.SystemNotice
   alias Aesir.Repo
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Config
@@ -37,6 +39,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandler do
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.ItemContainer
   alias Aesir.ZoneServer.Unit.Pet.Persistence, as: PetPersistence
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.InventoryView
@@ -63,6 +66,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandler do
 
   @doc """
   Opens `shop`'s window for the player when in talk range, otherwise a no-op.
+  A player in range whose NPC clicks are blocked gets the busy notice instead.
 
   On success it builds the buy/sell lists via `Unit.Shop.build_open/2`, maps them
   to their wire structs, and sends one `NpcShopOpen` keyed by the shop's synthetic
@@ -70,19 +74,25 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandler do
   """
   @spec open_window(state(), ShopData.t()) :: {:noreply, state()}
   def open_window(%{game_state: gs, connection_pid: connection_pid} = state, %ShopData{} = shop) do
-    if in_talk_range?(gs, shop) do
-      {buy_items, sell_items} = ShopCore.build_open(shop, gs)
-      unit_id = ShopRegistry.entity_id(shop)
+    cond do
+      not in_talk_range?(gs, shop) ->
+        {:noreply, state}
 
-      MessageRouter.send_to(connection_pid, %NpcShopOpen{
-        unit_id: unit_id,
-        buy_items: Enum.map(buy_items, &to_buy_item/1),
-        sell_items: Enum.map(sell_items, &to_sell_item/1)
-      })
+      ActionBlocks.blocked?(gs, :npc_click) ->
+        MessageRouter.send_to(connection_pid, %SystemNotice{id: :SYSTEM_NOTICE_ID_BUSY})
+        {:noreply, state}
 
-      {:noreply, Map.put(state, :npc_shop, unit_id)}
-    else
-      {:noreply, state}
+      true ->
+        {buy_items, sell_items} = ShopCore.build_open(shop, gs)
+        unit_id = ShopRegistry.entity_id(shop)
+
+        MessageRouter.send_to(connection_pid, %NpcShopOpen{
+          unit_id: unit_id,
+          buy_items: Enum.map(buy_items, &to_buy_item/1),
+          sell_items: Enum.map(sell_items, &to_sell_item/1)
+        })
+
+        {:noreply, Map.put(state, :npc_shop, unit_id)}
     end
   end
 

@@ -40,6 +40,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
   alias Aesir.ZoneServer.Npc.Shop.Registry, as: ShopRegistry
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Interaction
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandler
   alias Aesir.ZoneServer.Unit.Player.SessionState
@@ -79,7 +80,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
   than `Config.view_range/0` + 1 cells away), one that is
   currently hidden (which `disablenpc` also sets) or client-invisible, or a
   player already held by a script is a no-op. Only the hide blocks a click
-  on a visible NPC, so a cloaked NPC can still be talked to.
+  on a visible NPC, so a cloaked NPC can still be talked to. A player whose
+  NPC clicks are blocked gets the busy notice, in both modes, and no
+  interaction starts.
 
   Public so `TouchHandler`'s click fallback (a trigger area whose module
   declares no touch label, the reference warper behaviour) can start the same
@@ -92,7 +95,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
          {:ok, {module, placement}} <- NpcRegistry.module_for_unit(gid),
          true <- near?(game_state, placement),
          false <- NpcSession.hidden?(gid),
-         true <- NpcPackets.visible?({module, placement}) do
+         true <- NpcPackets.visible?({module, placement}),
+         :ok <- click_allowed(game_state, state) do
       base_ctx =
         Ctx.from_session(
           %{game_state: game_state, connection_pid: state.connection_pid},
@@ -106,6 +110,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
       {:noreply, SessionState.hold_npc_dialog(state, {pid, ref, gid})}
     else
       _not_visible_or_no_module -> {:noreply, state}
+    end
+  end
+
+  defp click_allowed(game_state, %{connection_pid: connection_pid}) do
+    if ActionBlocks.blocked?(game_state, :npc_click) do
+      MessageRouter.send_to(connection_pid, %SystemNotice{id: :SYSTEM_NOTICE_ID_BUSY})
+      :blocked
+    else
+      :ok
     end
   end
 

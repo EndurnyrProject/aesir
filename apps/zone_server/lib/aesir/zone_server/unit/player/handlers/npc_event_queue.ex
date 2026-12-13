@@ -5,15 +5,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
 
   `dispatch/3` is the entry point: a free player starts the event's attached
   `Script.Interaction` at once; a busy one (a script holds its interaction
-  lock) queues it. The queue holds two events; a third is logged and
+  lock) queues it. A touch label (`OnTouch_`, `OnTouch`) for a free player
+  whose NPC clicks are blocked does not start: it is dropped and the next
+  queued event is released. The queue holds two events; a third is logged and
   dropped. The session drains it one event at a time: when the lock releases
   (`release/1`), the head is popped and run 100 ms later (`run_queued/3`),
   where it is re-queued at the back if the player is busy again, dropped
-  when its NPC is disabled or, for a touch label, when the NPC is cloaked or
-  the player has left its area (which pops the next one), and otherwise
-  started. The reference checks whether the NPC is disabled for every event,
-  plus the area and whether it is cloaked for that player for `OnTouch`/`OnTouch_`;
-  `hidden` blocks neither.
+  when its NPC is disabled or, for a touch label, when the NPC is cloaked,
+  the player has left its area or its NPC clicks are blocked (which pops the
+  next one), and otherwise started. The reference checks whether the NPC is
+  disabled for every event, plus the area, the block and whether it is
+  cloaked for that player for `OnTouch`/`OnTouch_`; `hidden` blocks neither.
   """
 
   require Logger
@@ -23,6 +25,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
   alias Aesir.ZoneServer.Npc.Session, as: NpcSession
   alias Aesir.ZoneServer.Script.Ctx
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.SessionState
 
   @max_queued 2
@@ -36,18 +39,24 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
   Runs `label` on `gid` for this player now, or queues it while the player is
   busy. `module` is the NPC module when the caller already resolved it;
   otherwise it is looked up in the registry. A label the module does not
-  declare is logged and ignored.
+  declare is logged and ignored. A touch label for a player whose NPC clicks
+  are blocked does not start, and the next queued event is released.
   """
   @spec dispatch(SessionState.t(), non_neg_integer(), String.t(), module() | nil) ::
           SessionState.t()
   def dispatch(state, gid, label, module \\ nil) do
-    if SessionState.in_script?(state) do
-      enqueue(state, gid, label)
-    else
-      case start_attached(state, gid, label, module) do
-        {:ok, state} -> state
-        {:error, _reason} -> state
-      end
+    cond do
+      SessionState.in_script?(state) ->
+        enqueue(state, gid, label)
+
+      touch_blocked?(state.game_state, label) ->
+        release(state)
+
+      true ->
+        case start_attached(state, gid, label, module) do
+          {:ok, state} -> state
+          {:error, _reason} -> state
+        end
     end
   end
 
@@ -141,7 +150,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
     with {:ok, {_module, placement}} <- NpcRegistry.module_for_unit(gid),
          true <- NpcSession.enabled?(gid) do
       label not in @touch_labels or
-        (not NpcSession.cloaked?(gid) and
+        (not ActionBlocks.blocked?(game_state, :npc_click) and not NpcSession.cloaked?(gid) and
            Placement.touch_area_contains?(
              placement,
              game_state.map_name,
@@ -152,6 +161,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
       _gone_or_disabled -> false
     end
   end
+
+  defp touch_blocked?(game_state, label),
+    do: label in @touch_labels and ActionBlocks.blocked?(game_state, :npc_click)
 
   defp queue(state), do: Map.get(state, :npc_event_queue, [])
 end
