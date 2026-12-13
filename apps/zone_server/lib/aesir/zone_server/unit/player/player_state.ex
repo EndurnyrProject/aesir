@@ -229,9 +229,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     # (`@showdelay`); off by default, ephemeral.
     field :show_delay, boolean(), default: false
 
-    # Login-time bans and session-only immunity are never persisted.
+    # Login-time bans, immunity, and action blocks are never persisted.
     field :combat_bans, MapSet.t(PortalAccess.combat_ban()), default: MapSet.new()
     field :attack_immune, boolean(), default: false
+    # Scripts set these action blocks for the lifetime of the session.
+    field :action_blocks, non_neg_integer(), default: 0
 
     # Inventory keyed by stable session index
     field :inventory, %{non_neg_integer() => InventoryItem.t()}, default: %{}

@@ -42,6 +42,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
   alias Aesir.ZoneServer.Unit.Pet.Handlers.CatchHandler
   alias Aesir.ZoneServer.Unit.Pet.Handlers.HatchHandler
   alias Aesir.ZoneServer.Unit.Pet.Persistence, as: PetPersistence
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.DieCounter
   alias Aesir.ZoneServer.Unit.Player.Handlers.BreakOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.CartHandler
@@ -74,6 +75,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.StatusSync
   alias Aesir.ZoneServer.Unit.Rental
+  alias Aesir.ZoneServer.Unit.UnitRegistry
   alias Aesir.ZoneServer.Unit.Zeny
 
   @max_cart_type 13
@@ -100,6 +102,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
           | {:failedrefitem, non_neg_integer(), integer()}
           | {:disable_items}
           | {:enable_items}
+          | {:set_pc_block, integer(), boolean()}
           | {:progressbar, non_neg_integer(), non_neg_integer(), pos_integer()}
           | {:nude}
           | {:stand}
@@ -461,6 +464,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
     do: {{:ok, state.game_state}, put_item_flag(state, false)}
 
   def apply_op({:enable_items}, state), do: {{:ok, state.game_state}, put_item_flag(state, true)}
+
+  def apply_op({:set_pc_block, mask, on?}, %{game_state: before} = state) do
+    updated = ActionBlocks.set(before, mask, on?)
+
+    if updated.attack_immune != before.attack_immune do
+      UnitRegistry.put_combat_flags(
+        updated.character_id,
+        self(),
+        PlayerState.combat_flags(updated)
+      )
+    end
+
+    commit(state, updated)
+  end
 
   # `progressbar`: the bar holds the work flag until the client reports it full.
   def apply_op({:progressbar, npc_gid, color, seconds}, state) do
