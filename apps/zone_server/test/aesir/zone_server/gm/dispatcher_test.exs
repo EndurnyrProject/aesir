@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Gm.DispatcherTest do
   use Aesir.DataCase, async: true
   use Mimic
 
+  alias Aesir.Commons.Auth
   alias Aesir.Commons.Models.Account
   alias Aesir.Net.ChatNotice
   alias Aesir.ZoneServer.Gm.Dispatcher
@@ -85,6 +86,28 @@ defmodule Aesir.ZoneServer.Gm.DispatcherTest do
 
     Dispatcher.dispatch("nope 1 2", ctx, %{})
 
+    assert %ChatNotice{kind: :ERROR, text: "Unknown command"} = receive_notice()
+  end
+
+  test "a blocked GM gets a failure with the command as typed without an account lookup" do
+    ctx = put_in(ctx_for(seed_account(99)).game_state.action_blocks, 0x080)
+    reject(&Auth.get_account!/1)
+
+    Dispatcher.dispatch("Warp prontera", ctx)
+    assert %ChatNotice{kind: :ERROR, text: "@Warp failed."} = receive_notice()
+
+    Dispatcher.dispatch("@Warp prontera 100 100", ctx)
+    assert %ChatNotice{kind: :ERROR, text: "@@Warp failed."} = receive_notice()
+    refute_received {:"$gen_cast", {:movement, {:warp, _, _, _}}}
+  end
+
+  test "blocked unknown commands get the block reply, but an empty line is still unknown" do
+    ctx = put_in(ctx_for(seed_account(99)).game_state.action_blocks, 0x080)
+
+    Dispatcher.dispatch("  NoSuchCommand\targ", ctx)
+    assert %ChatNotice{kind: :ERROR, text: "@NoSuchCommand failed."} = receive_notice()
+
+    Dispatcher.dispatch("  ", ctx)
     assert %ChatNotice{kind: :ERROR, text: "Unknown command"} = receive_notice()
   end
 

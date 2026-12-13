@@ -110,6 +110,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandlerTest do
     %{
       game_state: %PlayerState{
         character_id: 1000,
+        map_name: "prontera",
+        x: 150,
+        y: 150,
         stats: %Stats{progression: progression}
       }
     }

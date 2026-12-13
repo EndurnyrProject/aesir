@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerTest do
   alias Aesir.Net.ActionRequest
   alias Aesir.Net.CardComposeRequest
   alias Aesir.Net.CardComposeResult
+  alias Aesir.Net.ChatNotice
   alias Aesir.Net.DamageDealt
   alias Aesir.Net.GuildSkillUpRequest
   alias Aesir.Net.MoveRequest
@@ -174,6 +175,40 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerTest do
 
     assert {:noreply, ^state} = PacketHandler.handle_message(%ActionRequest{action: 2}, state)
     assert {:noreply, ^state} = PacketHandler.handle_message(%ActionRequest{action: 3}, state)
+  end
+
+  test "a blocked player who is already seated gets no block notice for sitting again" do
+    state = %SessionState{
+      connection_pid: self(),
+      game_state: %PlayerState{
+        character_id: System.unique_integer([:positive]),
+        action_state: :sitting,
+        action_blocks: 0x040,
+        map_name: "prontera",
+        x: 100,
+        y: 100
+      }
+    }
+
+    assert {:noreply, %{game_state: %{action_state: :sitting}}} =
+             PacketHandler.handle_message(%ActionRequest{action: 2}, state)
+
+    refute_received {:send, :world, {:chat_notice, %ChatNotice{}}}
+  end
+
+  test "a blocked player with a cast in progress gets no block notice for sitting" do
+    state = %SessionState{
+      connection_pid: self(),
+      game_state: %PlayerState{
+        character_id: System.unique_integer([:positive]),
+        action_state: :casting,
+        casting: %{skill_id: 19},
+        action_blocks: 0x040
+      }
+    }
+
+    assert {:noreply, ^state} = PacketHandler.handle_message(%ActionRequest{action: 2}, state)
+    refute_received {:send, :world, {:chat_notice, %ChatNotice{}}}
   end
 
   test "drops a forged server-authoritative message without touching state or the session" do

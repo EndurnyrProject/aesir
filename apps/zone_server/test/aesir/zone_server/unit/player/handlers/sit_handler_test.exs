@@ -4,11 +4,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SitHandlerTest do
   import Aesir.TestEtsSetup
 
   alias Aesir.Commons.Models.Character
+  alias Aesir.Net.ActionRequest
+  alias Aesir.Net.ChatNotice
   alias Aesir.Net.DamageDealt
+  alias Aesir.Net.UnitDespawn
+  alias Aesir.ZoneServer.Constants.DespawnReason
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SitHandler
   alias Aesir.ZoneServer.Unit.Player.NaturalHeal.Timing
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -59,6 +65,59 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SitHandlerTest do
              SitHandler.handle_sit(%{game_state: player})
 
     refute_receive {:"$gen_cast", {:send_packet, %DamageDealt{}}}
+  end
+
+  test "blocked posture requests leave the player in place and send an info notice" do
+    requests = [
+      {1, :idle, &SitHandler.handle_sit_request/1},
+      {2, :sitting, &SitHandler.handle_stand_request/1}
+    ]
+
+    for {id, posture, request} <- requests do
+      player = register(%{player(id, posture) | action_blocks: 0x040})
+      state = %{game_state: player, connection_pid: self(), regen_timing: %Timing{}}
+
+      assert {:noreply, ^state} = request.(state)
+
+      assert_received {:send, :world,
+                       {:chat_notice,
+                        %ChatNotice{kind: :INFO, text: "This action is currently blocked."}}}
+
+      refute_received {:"$gen_cast", {:send_packet, %DamageDealt{}}}
+    end
+  end
+
+  test "a status that prevents sitting takes precedence over the posture block" do
+    player = register(%{player(1, :idle) | action_blocks: 0x040})
+    :ok = StatusStorage.apply_status(:player, 1, :sc_dancing, val1: 1)
+    state = %{game_state: player, connection_pid: self()}
+
+    assert {:noreply, ^state} = SitHandler.handle_sit_request(state)
+    refute_received {:send, :world, {:chat_notice, %ChatNotice{}}}
+  end
+
+  test "a dead player's posture requests only refresh the death despawn" do
+    observer = register(player(2, :idle))
+
+    dead = %{
+      player(1, :dead)
+      | pending_map_load: nil,
+        visible_players: MapSet.new([observer.character_id])
+    }
+
+    dead = put_in(dead.stats.progression.learned_skills, %{1 => 3})
+    reason = DespawnReason.died()
+
+    for blocks <- [0x040, 0], action <- [3, 2] do
+      state = %SessionState{game_state: %{dead | action_blocks: blocks}, connection_pid: self()}
+
+      assert {:noreply, ^state} =
+               PacketHandler.handle_message(%ActionRequest{action: action}, state)
+
+      refute_received {:"$gen_cast", {:send_packet, %DamageDealt{}}}
+      assert_received {:"$gen_cast", {:send_packet, %UnitDespawn{gid: 1, reason: ^reason}}}
+      refute_received {:send, :world, {:chat_notice, %ChatNotice{}}}
+    end
   end
 
   defp player(id, action_state),

@@ -21,10 +21,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SitHandler do
   """
 
   alias Aesir.Commons.Utils.ServerTick
+  alias Aesir.Net.ChatNotice
   alias Aesir.Net.DamageDealt
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
+  alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
@@ -55,6 +58,55 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SitHandler do
     if Interpreter.can_stand?(game_state.character_id),
       do: transition(state, game_state, :idle, :settle_rest),
       else: {:noreply, state}
+  end
+
+  @doc "Handles a client's sit request, rejecting an otherwise valid change if blocked."
+  @spec handle_sit_request(SessionState.t()) :: {:noreply, SessionState.t()}
+  def handle_sit_request(%{game_state: %{action_state: :sitting}} = state),
+    do: refresh_posture(state)
+
+  def handle_sit_request(%{game_state: player} = state) do
+    cond do
+      not is_nil(player.casting) or not Interpreter.can_sit?(player.character_id) ->
+        {:noreply, state}
+
+      blocked_transition?(player, :sitting) ->
+        refuse_posture(state)
+
+      true ->
+        __MODULE__.handle_sit(state)
+    end
+  end
+
+  @doc "Handles a client's stand request, rejecting an otherwise valid change if blocked."
+  @spec handle_stand_request(SessionState.t()) :: {:noreply, SessionState.t()}
+  def handle_stand_request(%{game_state: %{action_state: :sitting} = player} = state) do
+    cond do
+      not Interpreter.can_stand?(player.character_id) -> {:noreply, state}
+      blocked_transition?(player, :idle) -> refuse_posture(state)
+      true -> __MODULE__.handle_stand(state)
+    end
+  end
+
+  def handle_stand_request(state), do: refresh_posture(state)
+
+  defp blocked_transition?(player, posture) do
+    match?({:ok, _}, PlayerState.transition_to(player, posture)) and
+      ActionBlocks.blocked?(player, :sit_stand)
+  end
+
+  defp refresh_posture(%{game_state: player} = state) do
+    broadcast_posture(player)
+    {:noreply, state}
+  end
+
+  defp refuse_posture(state) do
+    MessageRouter.send_to(state.connection_pid, %ChatNotice{
+      kind: :INFO,
+      text: "This action is currently blocked."
+    })
+
+    {:noreply, state}
   end
 
   @doc """

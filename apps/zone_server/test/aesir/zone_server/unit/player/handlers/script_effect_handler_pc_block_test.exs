@@ -27,6 +27,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerPcBlockTest d
     refute_received {:send, _, {_, %ChatNotice{}}}
   end
 
+  test "a script stands a seated player with a posture block without sending a notice" do
+    player = build(:player_state, action_state: :sitting, action_blocks: 0x040)
+    state = build(:session_state, game_state: player, connection_pid: self())
+    :ok = UnitRegistry.register_player(player, self())
+
+    assert {:reply, {:ok, stood}, %{game_state: stood}} =
+             ScriptEffectHandler.handle_script_apply({:stand}, state)
+
+    assert stood.action_state == :idle
+    assert ActionBlocks.blocked?(stood, :sit_stand)
+    refute_received {:send, :world, {:chat_notice, %ChatNotice{}}}
+  end
+
   test "publishes and removes immunity without clearing the combat bans" do
     bans = MapSet.new([:pvm])
     player = build(:player_state, combat_bans: bans)

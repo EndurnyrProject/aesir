@@ -287,12 +287,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
     |> CombatActionHandler.handle_attack_request(target_id, action)
   end
 
-  # A status that forbids interaction (Play Dead, Auto Counter, Root, No Action)
-  # drops a sit or stand request before anything else, the walk stop included.
+  # Death is refreshed first. Statuses that forbid interaction otherwise drop
+  # the posture request before it stops a walk.
   def handle_message(%ActionRequest{action: action} = request, state) when action in [2, 3] do
-    if StatusInterpreter.has_active_flag?(:player, state.game_state.character_id, :no_interact),
-      do: {:noreply, state},
-      else: handle_posture_request(request, state)
+    with :ok <- EquipmentHandler.check_alive(state),
+         false <-
+           StatusInterpreter.has_active_flag?(
+             :player,
+             state.game_state.character_id,
+             :no_interact
+           ) do
+      handle_posture_request(request, state)
+    else
+      _refused -> {:noreply, state}
+    end
   end
 
   def handle_message(%ActionRequest{action: action}, state) do
@@ -769,7 +777,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
 
     case nv_basic_gate(state, :sit) do
       :ok ->
-        SitHandler.handle_sit(state)
+        SitHandler.handle_sit_request(state)
 
       {:error, _} ->
         Logger.warning("Player blocked from sitting: NV_BASIC level too low")
@@ -784,7 +792,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
 
     case nv_basic_gate(state, :sit) do
       :ok ->
-        SitHandler.handle_stand(state)
+        SitHandler.handle_stand_request(state)
 
       {:error, _} ->
         Logger.warning("Player blocked from standing: NV_BASIC level too low")

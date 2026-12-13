@@ -9,7 +9,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EmoteHandler do
       emote, are refused;
     * the flood check, in whole clock seconds: an emote in the same second as
       the last stamp, or the one after, is refused and stamps the refused
-      attempt, so holding the key keeps it refused.
+      attempt, so holding the key keeps it refused;
+    * an emotion block refuses the emote but still stamps the attempt.
 
   Each refusal sends the emotion Basic Skill notice (`SkillCastFailed`
   `BASIC_SKILL_LEVEL`, detail 1). A passing emote is stamped, a dice emote is
@@ -25,6 +26,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EmoteHandler do
   alias Aesir.ZoneServer.Mmo.Skills.Novice.NvBasic
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Emote
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -48,7 +50,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EmoteHandler do
       not nv_basic_allows?(game_state) or type == @chat_prohibit ->
         refuse(state)
 
-      flooding?(game_state.last_emote_at, arrived_at) ->
+      flooding?(game_state.last_emote_at, arrived_at) or
+          ActionBlocks.blocked?(game_state, :emotion) ->
         state |> stamp(arrived_at) |> refuse()
 
       true ->

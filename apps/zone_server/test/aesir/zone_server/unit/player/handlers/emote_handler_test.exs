@@ -123,6 +123,24 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EmoteHandlerTest do
       assert shown.game_state.last_emote_at == start + 2_000
     end
 
+    test "a blocked emote stamps the flood window even though no emote is shown" do
+      start = second_start()
+      st = arrive(state(action_blocks: 0x200), start)
+      reject(&Emote.show/2)
+
+      assert {:noreply, refused} = EmoteHandler.handle_emote(Emotion.id(:surprise), st)
+      assert refused.game_state.last_emote_at == start
+      assert_received {:send, _channel, {_tag, @refusal}}
+
+      unblocked = put_in(refused.game_state.action_blocks, 0)
+
+      assert {:noreply, flooded} =
+               EmoteHandler.handle_emote(Emotion.id(:surprise), arrive(unblocked, start + 1_000))
+
+      assert flooded.game_state.last_emote_at == start + 1_000
+      assert_received {:send, _channel, {_tag, @refusal}}
+    end
+
     test "a flood refusal restarts the flood check from the refused attempt" do
       start = second_start()
       reject(&Emote.show/2)

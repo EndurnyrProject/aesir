@@ -97,6 +97,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerGmTest do
     refute_received {:send, _channel, {:chat_line, _line}}
   end
 
+  test "a blocked GM command restores the client prefix without changing the wire token" do
+    state = state_for(seed_account(99), action_blocks: 0x080)
+
+    for {payload, refusal} <- [
+          {"Warp prontera 100 100", "@Warp failed."},
+          {"@Warp prontera 100 100", "@@Warp failed."}
+        ] do
+      assert {:noreply, ^state} =
+               PacketHandler.handle_message(%GmCommand{command: payload}, state)
+
+      assert %ChatNotice{kind: :ERROR, text: ^refusal} = receive_notice()
+    end
+
+    refute_received {:"$gen_cast", {:movement, {:warp, _, _, _}}}
+  end
+
   test "a non-GM issuing item is denied and nothing is given" do
     state = state_for(seed_account(0))
 

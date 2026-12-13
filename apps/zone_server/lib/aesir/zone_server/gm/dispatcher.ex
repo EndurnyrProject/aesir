@@ -1,16 +1,18 @@
 defmodule Aesir.ZoneServer.Gm.Dispatcher do
   @moduledoc """
-  Parses a GM command line (a leading `@` is optional), looks up the command
-  module, gates on the caller's account `gm_level`, and executes it. Replies
-  are private `ChatNotice` messages: `INFO` on success or `ERROR` on failure,
-  unknown commands, or insufficient permission. When a command returns `:ok`,
-  it owns the reply and the dispatcher sends nothing.
+  Parses a GM command line (a leading `@` is optional) and checks the caller's
+  command block before lookup or authorization. A blocked command restores the
+  client prefix before echoing the first word of the wire payload. An allowed
+  command executes if the caller's account `gm_level` is high enough. Replies are
+  private `ChatNotice` messages: `INFO` on success or `ERROR` on failure. When a
+  command returns `:ok`, it owns the reply and the dispatcher sends nothing.
   """
 
   alias Aesir.Commons.Auth
   alias Aesir.Net.ChatNotice
   alias Aesir.ZoneServer.Gm.Commands.MonsterIgnore
   alias Aesir.ZoneServer.Network.MessageRouter
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
 
   # Registered commands keyed by their lowercase token.
   @commands %{
@@ -48,11 +50,23 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
         [] -> {"", []}
       end
 
-    with {:ok, module} <- lookup(commands, token),
+    with :ok <- allow_command(rest, ctx.game_state),
+         {:ok, module} <- lookup(commands, token),
          :ok <- authorize(module, ctx) do
       reply(ctx, module.execute(args, ctx))
     else
       {:error, _reason} = error -> reply(ctx, error)
+    end
+  end
+
+  defp allow_command(rest, player) do
+    if ActionBlocks.blocked?(player, :commands) do
+      case String.split(rest) do
+        [word | _] -> {:error, "@#{word} failed."}
+        [] -> :ok
+      end
+    else
+      :ok
     end
   end
 
