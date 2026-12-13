@@ -35,7 +35,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
       `:prevents_items`, `:prevents_chat`, and `:prevents_equip_change` block
       the corresponding player actions while the status is active
     - `:calc_flags` - stat recalculation flags
-    - `:flags` - behavior flags (`:no_move`, `:no_attack`, ...); `:failed_mado`
+    - `:flags` - behavior flags (`:no_move`, `:no_attack`, ...); `:no_interact`
+      drops a player holder's sit and stand requests; `:failed_mado`
       refuses a no-avoid start while the target carries the Madogear option;
       `:stop_attacking`
       stops the holder's attack when the status starts, `:on_touch` re-runs

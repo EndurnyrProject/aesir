@@ -96,6 +96,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
   alias Aesir.Net.WaitingRoomLeaveRequest
   alias Aesir.ZoneServer.Gm.Dispatcher, as: GmDispatcher
   alias Aesir.ZoneServer.Mmo.Skills.Novice.NvBasic
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler, as: HomunculusCommandHandler
   alias Aesir.ZoneServer.Unit.Pet.Handlers.CommandHandler, as: PetCommandHandler
@@ -286,35 +287,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
     |> CombatActionHandler.handle_attack_request(target_id, action)
   end
 
-  # NV_BASIC >= 3 gate.
-  # NOTE: also bypass when SU_BASIC_SKILL >= 1 is implemented.
-  # A sit or stand request stops a walk in progress first, whatever follows.
-  def handle_message(%ActionRequest{action: 2}, state) do
-    state = MovementHandler.stop_for_action(state)
-
-    case nv_basic_gate(state, :sit) do
-      :ok ->
-        SitHandler.handle_sit(state)
-
-      {:error, _} ->
-        Logger.warning("Player blocked from sitting: NV_BASIC level too low")
-        {:noreply, state}
-    end
-  end
-
-  # Standing up is gated the same as sitting in rAthena (DMG_SIT_DOWN path
-  # checks NV_BASIC < 3); a player who can't sit can't stand either.
-  def handle_message(%ActionRequest{action: 3}, state) do
-    state = MovementHandler.stop_for_action(state)
-
-    case nv_basic_gate(state, :sit) do
-      :ok ->
-        SitHandler.handle_stand(state)
-
-      {:error, _} ->
-        Logger.warning("Player blocked from standing: NV_BASIC level too low")
-        {:noreply, state}
-    end
+  # A status that forbids interaction (Play Dead, Auto Counter, Root, No Action)
+  # drops a sit or stand request before anything else, the walk stop included.
+  def handle_message(%ActionRequest{action: action} = request, state) when action in [2, 3] do
+    if StatusInterpreter.has_active_flag?(:player, state.game_state.character_id, :no_interact),
+      do: {:noreply, state},
+      else: handle_posture_request(request, state)
   end
 
   def handle_message(%ActionRequest{action: action}, state) do
@@ -784,6 +762,37 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
   # Reads the player's learned NV_BASIC level and gates the action via
   # `NvBasic.allows_action?/2`. Returns `:ok` when the player lacks a stats
   # struct (e.g. pre-spawn), so an early client action never crashes the session.
+  # NV_BASIC >= 3 gate.
+  # NOTE: also bypass when SU_BASIC_SKILL >= 1 is implemented.
+  # A sit or stand request stops a walk in progress first, whatever follows.
+  defp handle_posture_request(%ActionRequest{action: 2}, state) do
+    state = MovementHandler.stop_for_action(state)
+
+    case nv_basic_gate(state, :sit) do
+      :ok ->
+        SitHandler.handle_sit(state)
+
+      {:error, _} ->
+        Logger.warning("Player blocked from sitting: NV_BASIC level too low")
+        {:noreply, state}
+    end
+  end
+
+  # Standing up is gated the same as sitting in rAthena (DMG_SIT_DOWN path
+  # checks NV_BASIC < 3); a player who can't sit can't stand either.
+  defp handle_posture_request(%ActionRequest{action: 3}, state) do
+    state = MovementHandler.stop_for_action(state)
+
+    case nv_basic_gate(state, :sit) do
+      :ok ->
+        SitHandler.handle_stand(state)
+
+      {:error, _} ->
+        Logger.warning("Player blocked from standing: NV_BASIC level too low")
+        {:noreply, state}
+    end
+  end
+
   defp nv_basic_gate(%{game_state: %PlayerState{stats: %Stats{} = stats}}, action),
     do: NvBasic.allows_action?(Stats.effective_skills(stats), action)
 

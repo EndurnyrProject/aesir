@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerTest do
   alias Aesir.Net.WaitingRoomCreateRequest
   alias Aesir.Net.WaitingRoomJoinRequest
   alias Aesir.Net.WaitingRoomKickRequest
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler
@@ -155,6 +156,24 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerTest do
       assert {:noreply, ^free} =
                PacketHandler.handle_message(%MoveRequest{dest_x: 50, dest_y: 50}, free)
     end
+  end
+
+  test "a player playing dead ignores sit and stand requests without stopping its walk" do
+    id = System.unique_integer([:positive])
+    :ok = StatusStorage.apply_status(:player, id, :sc_trickdead)
+    on_exit(fn -> StatusStorage.remove_status(:player, id, :sc_trickdead) end)
+
+    state = %SessionState{
+      connection_pid: self(),
+      game_state: %PlayerState{character_id: id, movement_state: :moving}
+    }
+
+    reject(MovementHandler, :stop_for_action, 1)
+    reject(SitHandler, :handle_sit, 1)
+    reject(SitHandler, :handle_stand, 1)
+
+    assert {:noreply, ^state} = PacketHandler.handle_message(%ActionRequest{action: 2}, state)
+    assert {:noreply, ^state} = PacketHandler.handle_message(%ActionRequest{action: 3}, state)
   end
 
   test "drops a forged server-authoritative message without touching state or the session" do

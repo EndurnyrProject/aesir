@@ -38,7 +38,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BladeStop do
     remove_on_map_change: true,
     bypass_resistance: true,
     properties: [:prevents_movement, :prevents_attack, :prevents_skills],
-    flags: [:no_move, :no_attack, :no_skill],
+    flags: [:no_move, :no_attack, :no_skill, :no_interact],
     allow_skills: [266, 267, 271, 272],
     tick_interval: 1_000,
     icon: :bladestop,

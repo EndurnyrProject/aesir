@@ -31,7 +31,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounter do
     no_dispel: false,
     no_clear_buff: false,
     no_save: true,
-    properties: [:buff]
+    properties: [:buff],
+    flags: [:no_interact]
 
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Mmo.Combat
