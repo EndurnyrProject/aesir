@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
   alias Aesir.Net.HomunculusPrivateState
   alias Aesir.Net.HomunculusRequest
   alias Aesir.Net.SpecialEffect
+  alias Aesir.Net.SystemNotice
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
@@ -43,6 +44,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
   alias Aesir.ZoneServer.Unit.Homunculus.SpawnView
   alias Aesir.ZoneServer.Unit.Homunculus.StateCommit
   alias Aesir.ZoneServer.Unit.Homunculus.StateRestore
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.InventoryView
@@ -379,7 +381,8 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
   end
 
   defp execute({:cast_skill, skill_id, level, wire_target}, session) do
-    with :ok <- require_living(session),
+    with false <- ActionBlocks.blocked?(session.game_state, :skill),
+         :ok <- require_living(session),
          :ok <- SkillInterpreter.preflight_skill(session.homunculus, skill_id, level),
          {:ok, target} <- cast_target(session, wire_target) do
       case CastingHandler.begin(session, skill_id, level, target) do
@@ -388,7 +391,12 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
         {:stop, reason, stopped} -> {:stop, reason, stopped}
       end
     else
-      {:error, reason} -> {:error, reason, session}
+      true ->
+        MessageRouter.send_to(session.connection_pid, %SystemNotice{id: :SYSTEM_NOTICE_ID_BUSY})
+        {:error, :busy, session}
+
+      {:error, reason} ->
+        {:error, reason, session}
     end
   end
 

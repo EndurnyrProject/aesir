@@ -55,6 +55,18 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequestTest do
     end
   end
 
+  test "the skill block refuses targeted requests, even in a dialog or from an item", %{
+    state: state
+  } do
+    blocked = put_in(state.game_state.action_blocks, 0x004)
+    busy = {:refuse, {:notice, :SYSTEM_NOTICE_ID_BUSY}}
+
+    assert targeted(blocked, @fire_bolt) == busy
+    assert targeted(in_dialog(blocked), @fire_bolt) == busy
+    assert targeted(with_item_skill(blocked, @fire_bolt, 4), @fire_bolt) == busy
+    assert targeted(blocked, @sword_mastery) == {:refuse, :silent}
+  end
+
   describe "a Trap target type ground skill" do
     test "is aimed at a unit or at a cell", %{state: state} do
       for skill_id <- [@remove_trap, @spring_trap] do
@@ -372,6 +384,16 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequestTest do
   describe "ground/5" do
     test "a skill that is not a ground skill is refused silently", %{state: state} do
       assert ground(state, @fire_bolt) == {:refuse, :silent}
+    end
+
+    test "the skill block refuses ground requests before the work flag", %{state: state} do
+      blocked = put_in(state.game_state.action_blocks, 0x004)
+      working = %{blocked | pending_skill_menu: %{kind: :OPTIONS}}
+      busy = {:refuse, {:notice, :SYSTEM_NOTICE_ID_BUSY}}
+
+      assert ground(blocked, @thunderstorm) == busy
+      assert ground(working, @thunderstorm) == busy
+      assert ground(blocked, @fire_bolt) == {:refuse, :silent}
     end
 
     @tag game_mode: :renewal

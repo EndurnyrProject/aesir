@@ -6,7 +6,8 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
 
   A request aimed at a unit (`targeted/5`) is refused, in order: for a ground
   skill that takes no unit (a Trap target type skill does),
-  passive or unknown skill; while an NPC dialog holds the player, unless its
+  passive or unknown skill; while the skill block is on (busy notice in both
+  modes); while an NPC dialog holds the player, unless its
   script lets items be used, no work flag is held and the skill targets the
   user (renewal shows the busy notice, pre-renewal stays silent); while a
   trade, chat room, vending stall, storage window or a body state other than
@@ -19,17 +20,19 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
   ends its own Basilica; and while a skill menu other than Autospell or the pet
   egg list is open. The handler closes the pet egg list for a request that
   gets past the open-menu check.
-  Every refusal but `not_ok/3`'s and the act delay's is silent. A skill that
-  targets the user is then aimed at the user whatever the client named.
+  Except for the busy notices above and any replies from `not_ok/3` or the act
+  delay, refusals are silent. A skill that targets the user is then aimed at
+  the user whatever the client named.
 
   A request aimed at the ground (`ground/5`) is refused, in order: while the
   player cannot act (an NPC dialog, chat room, trade, vending stall or its
   preparation, storage window, NPC shop, or a body state other than Burning)
-  or sits; for a skill that is not a ground skill; while a work flag is held
-  (renewal shows the busy notice); by `not_ok/3`; while casting; while the act
-  delay runs (unless the skill comes from an item); by a costume; by Basilica; and by an open
-  menu. Every refusal but the work flag's, `not_ok/3`'s and the act delay's is
-  silent.
+  or sits; for a skill that is not a ground skill; while the skill block is on
+  (busy notice in both modes); while a work flag is held (renewal shows the
+  busy notice); by `not_ok/3`; while casting; while the act delay runs (unless
+  the skill comes from an item); by a costume; by Basilica; and by an open
+  menu. Except for the busy notices above and any replies from `not_ok/3` or
+  the act delay, refusals are silent.
 
   A request that passes ends the player's invincibility, except a targeted
   item skill aimed at the user. An item skill then runs at the item's level;
@@ -49,6 +52,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
   alias Aesir.ZoneServer.Mmo.Skill.UseRestrictions
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.Appearance
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
@@ -84,6 +88,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
     inf = inf(skill_id)
 
     with :ok <- check(inf in [:self, :target, :trap], :silent),
+         :ok <- check_skill_block(state),
          :ok <- check_dialog(state, inf),
          :ok <- check(act_allowed?(state, inf), :silent),
          :ok <- check(is_nil(Map.get(state, :vending_setup)), busy_notice()),
@@ -104,6 +109,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
     with :ok <- check(can_act?(state), :silent),
          :ok <- check(state.game_state.action_state != :sitting, :silent),
          :ok <- check(inf(skill_id) in [:ground, :trap], :silent),
+         :ok <- check_skill_block(state),
          :ok <- check(not SessionState.work_in_progress?(state), busy_notice()),
          :ok <- not_ok(state, skill_id, now),
          :ok <- check_ready(state, skill_id, now, []),
@@ -148,6 +154,13 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
 
     check(allowed, busy_notice())
   end
+
+  defp check_skill_block(state),
+    do:
+      check(
+        not ActionBlocks.blocked?(state.game_state, :skill),
+        {:notice, :SYSTEM_NOTICE_ID_BUSY}
+      )
 
   defp busy_notice do
     if GameMode.mode() == :renewal, do: {:notice, :SYSTEM_NOTICE_ID_BUSY}, else: :silent

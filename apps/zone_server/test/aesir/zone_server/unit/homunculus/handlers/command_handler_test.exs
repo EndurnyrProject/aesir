@@ -1,10 +1,97 @@
 defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandlerTest do
   use ExUnit.Case, async: true
 
+  import Aesir.ZoneServer.Factory
+
+  alias Aesir.Net.HomunculusAttackCommand
+  alias Aesir.Net.HomunculusCastSkillCommand
+  alias Aesir.Net.HomunculusMoveCommand
+  alias Aesir.Net.HomunculusRequest
+  alias Aesir.Net.HomunculusResult
+  alias Aesir.Net.SystemNotice
   alias Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler
   alias Aesir.ZoneServer.Unit.Homunculus.Runtime
+  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.UnitRegistry
+
+  test "the owner's skill block refuses homunculus casts but allows attack and move" do
+    Aesir.TestEtsSetup.setup_ets_tables(%{})
+    owner = build(:player_state, action_blocks: 0x004, walk_speed: PlayerState.base_walk_speed())
+
+    companion =
+      build(:homunculus_state,
+        owner_character_id: owner.character_id,
+        owner_session_pid: self(),
+        lifecycle: :active,
+        world_gid: 3_000_001,
+        map_name: owner.map_name,
+        x: owner.x,
+        y: owner.y,
+        hp: 100,
+        max_hp: 100,
+        sp: 100,
+        max_sp: 100,
+        learned_skills: %{8_002 => 1}
+      )
+
+    session = build(:session_state, game_state: owner, homunculus: companion)
+
+    request = %HomunculusRequest{
+      request_id: 1,
+      command:
+        {:cast_skill,
+         %HomunculusCastSkillCommand{skill_id: 8_002, level: 1, target: {:self, true}}}
+    }
+
+    assert {:noreply, updated} = CommandHandler.request(request, session)
+    assert_received {:send, _, {:system_notice, %SystemNotice{id: :SYSTEM_NOTICE_ID_BUSY}}}
+
+    assert_received {:send, _,
+                     {:homunculus_result,
+                      %HomunculusResult{
+                        request_id: 1,
+                        success: false,
+                        error: :HOMUNCULUS_ERROR_BUSY
+                      }}}
+
+    assert updated.homunculus.casting == nil
+    assert updated.homunculus_runtime.cast_timer_ref == nil
+    assert updated.homunculus.sp == companion.sp
+
+    mob =
+      build(:mob_state,
+        instance_id: System.unique_integer([:positive]),
+        x: owner.x,
+        y: owner.y + 1
+      )
+
+    :ok = UnitRegistry.register_unit(:mob, mob.instance_id, MobState, mob, self())
+
+    attack = %HomunculusRequest{
+      request_id: 2,
+      command: {:attack, %HomunculusAttackCommand{target_id: mob.instance_id}}
+    }
+
+    assert {:noreply, attacked} = CommandHandler.request(attack, updated)
+
+    assert_received {:send, _,
+                     {:homunculus_result, %HomunculusResult{request_id: 2, success: true}}}
+
+    move = %HomunculusRequest{
+      request_id: 3,
+      command: {:move, %HomunculusMoveCommand{x: owner.x + 1, y: owner.y}}
+    }
+
+    assert {:noreply, moved} = CommandHandler.request(move, attacked)
+
+    assert_received {:send, _,
+                     {:homunculus_result, %HomunculusResult{request_id: 3, success: true}}}
+
+    assert moved.homunculus.movement_state == :moving
+    refute_received {:send, _, {:system_notice, %SystemNotice{id: :SYSTEM_NOTICE_ID_BUSY}}}
+  end
 
   test "clear_companion_runtime cancels and clears every transient ref and stale event" do
     refs = for _field <- 1..9, do: :erlang.start_timer(60_000, self(), :stale)
