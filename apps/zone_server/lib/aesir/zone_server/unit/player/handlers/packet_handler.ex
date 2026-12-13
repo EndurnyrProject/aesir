@@ -340,22 +340,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
   # EquipItem - Player equips an item (protobuf analogue of CZ_REQ_WEAR_EQUIP 0x0998).
   # `index` is the client index (server index + 2); the router subtracts the offset.
   def handle_message(%EquipItem{index: index, position: position}, state) do
-    EquipmentHandler.handle_equip(PlayerState.server_index(index), position, state)
+    EquipmentHandler.handle_client_equip(PlayerState.server_index(index), position, state)
   end
 
   # UnequipItem - Player unequips an item (protobuf analogue of CZ_REQ_TAKEOFF_EQUIP 0x00AB).
-  # A dead player is refused here only; internal unequips do not check death.
   def handle_message(%UnequipItem{index: index}, state) do
-    case EquipmentHandler.check_alive(state) do
-      :ok -> EquipmentHandler.handle_unequip(PlayerState.server_index(index), state)
-      :refused -> {:noreply, state}
-    end
+    EquipmentHandler.handle_client_unequip(PlayerState.server_index(index), state)
   end
 
   # UseItem - Player uses a consumable (protobuf analogue of CZ_USE_ITEM 0x0439).
   # `index` is the client index (server index + 2); the handler subtracts the offset.
   def handle_message(%UseItem{index: index}, state) do
-    ItemHandler.handle_use_item(index, state)
+    case EquipmentHandler.check_alive(state) do
+      :ok -> ItemHandler.handle_use_item(index, state)
+      :refused -> {:noreply, state}
+    end
   end
 
   def handle_message(%CardComposeRequest{} = request, state) do

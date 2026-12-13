@@ -37,6 +37,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Unit.Homunculus.Handlers.ItemEffectHandler
   alias Aesir.ZoneServer.Unit.Pet.Handlers.CatchHandler
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.Handlers.CardHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.FalconHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler
@@ -60,11 +61,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
 
   `client_index` is the client-side inventory index (server index + 2).
 
-  A player trading or vending outside an NPC dialog, or in a chat room, is
-  refused with the busy notice and no result. Inside an NPC dialog, a running
-  progress bar is cancelled instead of using the item; otherwise the dialog
-  refuses the item unless its script allows item use and no work is in
-  progress (renewal shows the busy notice). Both send a failed result.
+  A player blocked from using items, in a chat room, or trading or vending
+  outside an NPC dialog is refused with the busy notice and no result.
+  Inside an NPC dialog, a running progress bar is cancelled instead of using
+  the item; otherwise the dialog refuses the item unless its script allows
+  item use and no work is in progress (renewal shows the busy notice). Both
+  send a failed result.
   """
   @spec handle_use_item(non_neg_integer(), map()) :: {:noreply, map()}
   def handle_use_item(client_index, %{game_state: game_state} = state) do
@@ -91,9 +93,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
   defp not_busy(%{game_state: game_state} = state) do
     trading? = Map.get(state, :trade) != nil or PlayerState.vending?(game_state)
 
-    if (trading? and not SessionState.npc_dialog?(state)) or game_state.waiting_room != nil,
-      do: :busy,
-      else: :ok
+    if (trading? and not SessionState.npc_dialog?(state)) or game_state.waiting_room != nil or
+         ActionBlocks.blocked?(game_state, :use_item),
+       do: :busy,
+       else: :ok
   end
 
   # A delayed-consume (or no-consume) item cannot be used while sitting, nor

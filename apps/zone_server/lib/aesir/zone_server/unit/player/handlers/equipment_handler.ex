@@ -38,6 +38,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.Pet.Handlers.AccessoryHandler
+  alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.Appearance
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
@@ -57,6 +58,43 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
 
   @unequip_result_success 0
   @unequip_result_failure 1
+
+  @doc """
+  Handles a client equip request. Dead players and out-of-range indices are
+  refused before the check for a client equipment block.
+  """
+  @spec handle_client_equip(integer(), non_neg_integer(), SessionState.t()) ::
+          {:noreply, SessionState.t()}
+  def handle_client_equip(server_index, position, state) do
+    if check_alive(state) == :ok and valid_equip_index?(server_index) and
+         check_equip_block(state) == :ok do
+      handle_equip(server_index, position, state)
+    else
+      {:noreply, state}
+    end
+  end
+
+  @doc """
+  Handles a client unequip request, refusing dead players before checking for
+  a client equipment block. Internal unequips do not make either check.
+  """
+  @spec handle_client_unequip(integer(), SessionState.t()) :: {:noreply, SessionState.t()}
+  def handle_client_unequip(server_index, state) do
+    if check_alive(state) == :ok and check_equip_block(state) == :ok do
+      handle_unequip(server_index, state)
+    else
+      {:noreply, state}
+    end
+  end
+
+  defp check_equip_block(%{game_state: game_state} = state) do
+    if ActionBlocks.blocked?(game_state, :equip) do
+      send_packet(state, %SystemNotice{id: :SYSTEM_NOTICE_ID_CAN_NOT_EQUIP_ITEM})
+      :refused
+    else
+      :ok
+    end
+  end
 
   @doc """
   Handles an equip request for the item at `server_index` into `position`.
@@ -110,7 +148,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
       check_alive(state) == :refused ->
         :refused
 
-      server_index not in 0..(Inventory.capacity() - 1)//1 ->
+      not valid_equip_index?(server_index) ->
         :refused
 
       request_gate(state) == :refused ->
@@ -124,6 +162,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
         :ok
     end
   end
+
+  defp valid_equip_index?(server_index), do: server_index in 0..(Inventory.capacity() - 1)//1
 
   defp identified?(%InventoryItem{} = item), do: InventoryItem.identified?(item)
   defp identified?(nil), do: false
