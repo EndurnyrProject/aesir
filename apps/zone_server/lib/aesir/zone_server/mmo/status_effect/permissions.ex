@@ -109,19 +109,24 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Permissions do
   def can_deal_skill_damage?(_unit_type, _unit_id, _skill_id, _autocast?), do: true
 
   @doc """
-  `can_deal_skill_damage?/4` for an attacking combatant, read with its live
-  autocast flag in the calling process: `:ok` to calculate the hit, `:suppressed`
-  to skip it entirely. Every attack calculation entry calls it right after the
-  delivery check.
+  Whether `attacker`'s skill hit on `target` may be calculated: `:ok` to
+  calculate it, `:suppressed` to skip it entirely. Every attack calculation
+  entry calls it right after the delivery check.
+
+  A target playing dead takes no skill hit, although a skill may still target
+  it; then `can_deal_skill_damage?/4` decides for the attacker, read with its
+  live autocast flag in the calling process.
   """
   @spec authorize_skill_damage(
           %{:unit_type => unit_type(), :unit_id => integer(), optional(atom()) => any()},
+          %{:unit_type => unit_type(), :unit_id => integer(), optional(atom()) => any()},
           integer()
         ) :: :ok | :suppressed
-  def authorize_skill_damage(%{unit_type: type, unit_id: id}, skill_id) do
-    if can_deal_skill_damage?(type, id, skill_id, Origin.autocast?({type, id})),
-      do: :ok,
-      else: :suppressed
+  def authorize_skill_damage(%{unit_type: type, unit_id: id}, target, skill_id) do
+    if not StatusStorage.has_status?(target.unit_type, target.unit_id, :sc_trickdead) and
+         can_deal_skill_damage?(type, id, skill_id, Origin.autocast?({type, id})),
+       do: :ok,
+       else: :suppressed
   end
 
   # A pre-renewal Gravitation Field caster cannot use items; its field occupants can.

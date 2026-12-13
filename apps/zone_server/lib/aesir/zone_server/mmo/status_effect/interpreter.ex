@@ -523,8 +523,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Interpreter do
   @doc "Whether a skill hit may be calculated; see `StatusEffect.Permissions.can_deal_skill_damage?/4`."
   defdelegate can_deal_skill_damage?(unit_type, unit_id, skill_id, autocast?), to: Permissions
 
-  @doc "`can_deal_skill_damage?/4` for a combatant; see `StatusEffect.Permissions.authorize_skill_damage/2`."
-  defdelegate authorize_skill_damage(combatant, skill_id), to: Permissions
+  @doc "Whether a skill hit may be calculated on a target; see `StatusEffect.Permissions.authorize_skill_damage/3`."
+  defdelegate authorize_skill_damage(attacker, target, skill_id), to: Permissions
 
   @doc "Whether a player may sit; see `StatusEffect.Permissions.can_sit?/1`."
   defdelegate can_sit?(unit_id), to: Permissions

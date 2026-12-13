@@ -75,4 +75,27 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.TrickDeadTest do
       refute StatusStorage.has_status?(:player, 11, :sc_trickdead)
     end
   end
+
+  describe "skill damage" do
+    @bash 5
+
+    test "a skill hit on a player playing dead is not calculated" do
+      attacker = %{unit_type: :mob, unit_id: 20}
+      :ok = StatusStorage.apply_status(:player, 12, :sc_trickdead, [])
+
+      assert Interpreter.authorize_skill_damage(
+               attacker,
+               %{unit_type: :player, unit_id: 12},
+               @bash
+             ) ==
+               :suppressed
+
+      assert Interpreter.authorize_skill_damage(
+               attacker,
+               %{unit_type: :player, unit_id: 13},
+               @bash
+             ) ==
+               :ok
+    end
+  end
 end

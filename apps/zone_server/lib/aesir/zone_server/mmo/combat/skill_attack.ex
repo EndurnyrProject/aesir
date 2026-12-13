@@ -425,7 +425,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
          :ok <- AttackValidator.validate(attacker, target, validator_opts),
          :ok <- Targeting.validate_enemy(attacker, target),
          :ok <- Rules.validate_target(attacker, target, %{skill_id: skill_id}),
-         :ok <- StatusInterpreter.authorize_skill_damage(attacker, skill_id) do
+         :ok <- StatusInterpreter.authorize_skill_damage(attacker, target, skill_id) do
       Origin.mark_skill_attack()
 
       prepare_staged_skill_hit(
@@ -601,7 +601,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
              skill_id,
              Keyword.get(opts, :delivery, :direct)
            ),
-         :ok <- StatusInterpreter.authorize_skill_damage(attacker, skill_id) do
+         :ok <- StatusInterpreter.authorize_skill_damage(attacker, target, skill_id) do
       mark_skill_attack(Keyword.get(opts, :delivery, :direct))
       calc_opts = Keyword.replace_lazy(calc_opts, :skill_ratio, &target_term(&1, target))
 
@@ -1054,7 +1054,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
              skill_id,
              Map.get(result_opts, :delivery, :direct)
            ),
-         :ok <- StatusInterpreter.authorize_skill_damage(attacker, skill_id) do
+         :ok <- StatusInterpreter.authorize_skill_damage(attacker, target, skill_id) do
       mark_skill_attack(Map.get(result_opts, :delivery, :direct))
 
       hit_opts = %{
@@ -1463,7 +1463,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
          :ok <- misc_opts.authorize_target.(attacker, target),
          :ok <- Rules.validate_target(attacker, target, %{skill_id: skill_id}),
          :ok <- Targeting.validate_delivery(attacker, target, skill_id, misc_opts.delivery),
-         :ok <- StatusInterpreter.authorize_skill_damage(attacker, skill_id),
+         :ok <- StatusInterpreter.authorize_skill_damage(attacker, target, skill_id),
          range = SkillRange.classify(attacker, target, skill_id, skill_level),
          attack_flag = misc_attack_flag(range, misc_opts),
          {:ok, %{damage: damage}} <-

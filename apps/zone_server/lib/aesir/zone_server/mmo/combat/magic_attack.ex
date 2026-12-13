@@ -128,7 +128,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
          :ok <- AttackValidator.validate(attacker, target, opts),
          :ok <- Targeting.validate_enemy(attacker, target),
          :ok <- Rules.validate_target(attacker, target, %{skill_id: skill_id}),
-         :ok <- StatusInterpreter.authorize_skill_damage(attacker, skill_id) do
+         :ok <- StatusInterpreter.authorize_skill_damage(attacker, target, skill_id) do
       mark_skill_attack(Keyword.get(opts, :delivery, :direct))
 
       damage =
@@ -423,7 +423,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
          target <- target_state.__struct__.to_combatant(target_state),
          :ok <- Rules.validate_target(caster, target, %{skill_id: skill_id}),
          :ok <- Targeting.validate_delivery(caster, target, skill_id, delivery),
-         :ok <- StatusInterpreter.authorize_skill_damage(caster, skill_id),
+         :ok <- StatusInterpreter.authorize_skill_damage(caster, target, skill_id),
          {:ok, position} <- SpatialIndex.get_unit_position(unit_type, target_id) do
       {:ok,
        %{
@@ -771,7 +771,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
          target_id <- target.unit_id,
          :ok <- AttackValidator.validate(attacker, target, opts),
          :ok <- validate_relation(relation, attacker, target, skill_id),
-         :ok <- StatusInterpreter.authorize_skill_damage(attacker, skill_id) do
+         :ok <- StatusInterpreter.authorize_skill_damage(attacker, target, skill_id) do
       mark_skill_attack(Keyword.get(opts, :delivery, :direct))
       range = SkillRange.classify(attacker, target, skill_id, skill_level)
 
@@ -1350,7 +1350,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
              skill_id,
              Map.get(splash, :delivery, :direct)
            ),
-         :ok <- StatusInterpreter.authorize_skill_damage(attacker, skill_id),
+         :ok <- StatusInterpreter.authorize_skill_damage(attacker, target, skill_id),
          range = SkillRange.classify(attacker, target, skill_id, skill_level),
          {:ok, %{damage: damage}} <-
            MagicDamageCalculator.calculate_magic_damage(attacker, target,
