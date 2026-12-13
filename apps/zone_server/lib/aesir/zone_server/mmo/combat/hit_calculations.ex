@@ -9,15 +9,21 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
     80 + attacker.hit - target.flee in pre-renewal
   - Perfect dodge: rand(1000) < target.perfect_dodge
   - Perfect hit: rand(100) < attacker.perfect_hit, ignoring the target's flee
-  - Hit rate is clamped to 0-100% range, then an optional relative
-    `hit_rate_bonus_pct` scales that clamped rate (e.g. a skill's own
-    accuracy bonus), and the result is clamped again
+  - Body state: a target that is petrified, frozen, stunned, asleep or
+    imprisoned is always hit; one still petrifying or burning is not
+  - The relative bonuses scale the raw rate, which is then clamped once to
+    the 5-100% range
   """
 
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Mechanics
+  alias Aesir.ZoneServer.Mmo.Opt1
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
+  alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
+
+  @min_hit_rate 5
+  @max_hit_rate 100
 
   @typedoc """
   Result of a hit calculation.
@@ -30,7 +36,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
   `perfect_hit` is the equipment-granted percent chance to bypass the accuracy
   roll; call sites that carry no equipment context may omit it and it reads
   as 0. `skill_hit_rate_bonus_pct` and `hit_rate_bonus_pct` are relative percent
-  bonuses applied in that order to the already-clamped base hit rate: the first
+  bonuses applied in that order to the raw hit rate, before the clamp: the first
   is the cast skill's own accuracy bonus, the second the attacker's standing
   bonus from passives and gear. They compound; omitted call sites read as 0.
   `raw_hit_rate_bonus` is the cast skill's own flat bonus, added to the raw
@@ -56,6 +62,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
           :flee => non_neg_integer(),
           :perfect_dodge => non_neg_integer(),
           :unit_id => integer(),
+          optional(:body_state) => non_neg_integer(),
           optional(:hit_rate_taken_flat) => integer()
         }
 
@@ -70,7 +77,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
      precedence over everything else
   2. Critical — the attacker's `critical` decision; a critical always hits
   3. Perfect hit check — bypasses the accuracy roll entirely
-  4. Regular hit/miss calculation
+  4. Body state — a target held in a body state other than petrifying or
+     burning (`:body_state`, see `body_state/1`) is always hit
+  5. Regular hit/miss calculation
 
   ## Parameters
     - attacker_stats: Map containing attacker's hit stat, char_id and optional
@@ -90,9 +99,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
       :hit
 
       iex> attacker = %{hit: 0, char_id: 1}
-      iex> target = %{flee: 200, perfect_dodge: 0, unit_id: 2}
-      iex> Aesir.ZoneServer.Mmo.Combat.HitCalculations.calculate_hit_result(attacker, target)
-      :miss
+      iex> stunned = %{flee: 200, perfect_dodge: 0, unit_id: 2, body_state: 3}
+      iex> Aesir.ZoneServer.Mmo.Combat.HitCalculations.calculate_hit_result(attacker, stunned)
+      :hit
   """
   @spec calculate_hit_result(attacker_stats(), target_stats()) :: hit_result()
   def calculate_hit_result(attacker_stats, target_stats) do
@@ -100,6 +109,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
       perfect_dodge_triggered?(target_stats) -> :perfect_dodge
       Map.get(attacker_stats, :critical, fn -> false end).() -> :critical
       perfect_hit_triggered?(attacker_stats) -> :hit
+      always_hit_body_state?(Map.get(target_stats, :body_state, 0)) -> :hit
       hit_successful?(calculate_hit_rate(attacker_stats, target_stats)) -> :hit
       true -> :miss
     end
@@ -110,13 +120,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
 
   ## Formula
   hit_rate = mode_base + attacker.hit - target.flee + raw_hit_rate_bonus
+             - hit_rate_taken_flat
 
   The mode base is `0` in renewal and `80` in pre-renewal.
 
-  The result is clamped to 0-100% range to prevent impossible values, then
-  scaled by the attacker's two optional relative bonuses and clamped again.
-  Both are percentages applied to the clamped rate rather than additions to the
-  raw `hit` stat: `skill_hit_rate_bonus_pct` is the cast skill's own accuracy
+  The raw rate is scaled by the attacker's two optional relative bonuses,
+  clamped to the 5-100% range, and only then raised by the flat
+  `hit_rate_bonus_flat` (capped at 100). The relative bonuses are percentages
+  of the raw rate rather than additions to the `hit` stat:
+  `skill_hit_rate_bonus_pct` is the cast skill's own accuracy
   bonus (a skill's `+5%` per level) and applies first, `hit_rate_bonus_pct` is
   the attacker's standing bonus from passives and gear and applies to that
   already-boosted rate. The two therefore **compound**: `+50%` and `+20%` give
@@ -126,14 +138,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
     - attacker_stats: Map containing attacker's hit stat and the optional
       raw_hit_rate_bonus (a skill's flat bonus to the raw rate, before the
       clamp), skill_hit_rate_bonus_pct, hit_rate_bonus_pct, and hit_rate_bonus_flat (a
-      flat addition applied after the clamp and the relative bonuses, e.g.
-      Rapid Smiting's +20)
+      flat addition applied after the clamp, e.g. Rapid Smiting's +20)
     - target_stats: Map containing target's flee stat and the optional
-      hit_rate_taken_flat (a defender-side flat penalty subtracted inside the
-      final clamp, e.g. Blinding Mist against normal ranged attacks)
+      hit_rate_taken_flat (a defender-side flat penalty subtracted from the raw
+      rate, e.g. Blinding Mist against normal ranged attacks)
 
   ## Returns
-    - Integer between 0 and 100 representing hit rate percentage
+    - Integer between 5 and 100 representing hit rate percentage
 
   ## Examples
       iex> attacker = %{hit: 220}
@@ -143,26 +154,35 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
 
   With HIT 170 and FLEE 110, the rate is 60% in Renewal and 100% in classic.
   With HIT 180, FLEE 150 and a 50% relative bonus, the rate is 45% in Renewal
-  and 100% in classic.
+  and 100% in classic. A rate at or below 5% stays at 5%.
   """
-  @spec calculate_hit_rate(attacker_stats(), target_stats()) :: 0..100
+  @spec calculate_hit_rate(attacker_stats(), target_stats()) :: 5..100
   def calculate_hit_rate(attacker_stats, target_stats) do
     raw_hit_rate =
       Mechanics.player_formulas().hit_rate_base() + attacker_stats.hit - target_stats.flee +
-        Map.get(attacker_stats, :raw_hit_rate_bonus, 0)
+        Map.get(attacker_stats, :raw_hit_rate_bonus, 0) -
+        Map.get(target_stats, :hit_rate_taken_flat, 0)
 
-    clamped_hit_rate = max(0, min(100, raw_hit_rate))
-
-    scaled_hit_rate =
-      clamped_hit_rate
+    clamped_hit_rate =
+      raw_hit_rate
       |> scale_by(Map.get(attacker_stats, :skill_hit_rate_bonus_pct, 0))
       |> scale_by(Map.get(attacker_stats, :hit_rate_bonus_pct, 0))
+      |> max(@min_hit_rate)
+      |> min(@max_hit_rate)
 
-    flat_bonus = Map.get(attacker_stats, :hit_rate_bonus_flat, 0)
-    taken_flat = Map.get(target_stats, :hit_rate_taken_flat, 0)
-
-    max(0, min(100, scaled_hit_rate + flat_bonus - taken_flat))
+    min(@max_hit_rate, clamped_hit_rate + Map.get(attacker_stats, :hit_rate_bonus_flat, 0))
   end
+
+  @doc """
+  Returns the target's current body state (petrified, frozen, stunned, ...),
+  for `target_stats` as `:body_state`.
+  """
+  @spec body_state(Combatant.t()) :: non_neg_integer()
+  def body_state(%Combatant{unit_type: unit_type, unit_id: unit_id}),
+    do: StatusDisplay.spawn_state(unit_type, unit_id).body_state
+
+  defp always_hit_body_state?(body_state),
+    do: body_state not in [Opt1.id(:none), Opt1.id(:stonewait), Opt1.id(:burning)]
 
   @doc """
   Flat hit-rate penalty a defender's statuses impose on a normal (skill-less)

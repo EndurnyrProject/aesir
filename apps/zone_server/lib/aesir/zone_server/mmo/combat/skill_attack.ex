@@ -2480,7 +2480,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   defp target_hp(_target_state), do: nil
 
   # The cast skill's own accuracy bonus and the attacker's standing bonus stay
-  # separate: they compound on the clamped hit rate rather than summing.
+  # separate: they compound on the raw hit rate rather than summing.
   defp hit_stats(attacker, hit_opts) do
     %{
       hit: attacker.combat_stats.hit,
@@ -2501,7 +2501,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
           do: target.combat_stats.perfect_dodge,
           else: 0
         ),
-      unit_id: target.unit_id
+      unit_id: target.unit_id,
+      body_state: HitCalculations.body_state(target)
     }
   end
 end

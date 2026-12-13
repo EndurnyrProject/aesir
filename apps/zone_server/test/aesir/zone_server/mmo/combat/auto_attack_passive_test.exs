@@ -369,6 +369,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttackPassiveTest do
       target_state = living_mob_state(target, 150, 150)
 
       stub(UnitRegistry, :get_unit, fn :mob, 2001 -> {:ok, {FakeUnit, target_state, self()}} end)
+      stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :miss end)
       reject(&Passives.after_normal_hit/2)
       reject(&MobSession.apply_damage/4)
 

@@ -418,7 +418,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     target_stats = %{
       flee: TargetedPenalty.flee(target),
       perfect_dodge: 0,
-      unit_id: target.unit_id
+      unit_id: target.unit_id,
+      body_state: HitCalculations.body_state(target)
     }
 
     case HitCalculations.calculate_hit_result(attacker_stats, target_stats) do
@@ -2083,6 +2084,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       flee: TargetedPenalty.flee(defender_combatant),
       perfect_dodge: defender_combatant.combat_stats.perfect_dodge,
       unit_id: defender_combatant.unit_id,
+      body_state: HitCalculations.body_state(defender_combatant),
       hit_rate_taken_flat:
         HitCalculations.normal_attack_hit_taken_flat(attacker_combatant, defender_combatant)
     }

@@ -364,10 +364,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HandedAttackTest do
 
       stub(ModifierCalculator, :get_battle_modifiers, fn
         type, id when type == defender.unit_type and id == defender.unit_id ->
-          %{normal_ranged_hit_taken_flat: 100}
+          %{normal_ranged_hit_taken_flat: 300}
 
         _type, _id ->
           %{}
+      end)
+
+      # The penalty comes off the raw rate: 200 - 0 - 300 sits on the 5% floor in
+      # both modes, while the melee swing keeps its full 100%.
+      stub(HitCalculations, :calculate_hit_result, fn attacker, target ->
+        if HitCalculations.calculate_hit_rate(attacker, target) == 100, do: :hit, else: :miss
       end)
 
       ranged = put_in(accurate_player(), [Access.key!(:weapon), Access.key!(:type)], :bow)

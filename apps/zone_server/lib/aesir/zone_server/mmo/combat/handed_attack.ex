@@ -99,6 +99,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HandedAttack do
         flee: TargetedPenalty.flee(defender),
         perfect_dodge: defender.combat_stats.perfect_dodge,
         unit_id: defender.unit_id,
+        body_state: HitCalculations.body_state(defender),
         hit_rate_taken_flat: HitCalculations.normal_attack_hit_taken_flat(attacker, defender)
       }
     )

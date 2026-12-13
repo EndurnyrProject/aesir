@@ -1074,6 +1074,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
       }
 
       stub(MobState, :to_combatant, fn ^target_state -> high_flee_target end)
+      stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :miss end)
 
       stub(Passives, :attack_replacement, fn _player ->
         {:skill_attack,
@@ -1811,6 +1812,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
       target_state = living_mob_state(target, 150, 150)
 
       stub(UnitRegistry, :get_unit, fn :mob, 2001 -> {:ok, {FakeUnit, target_state, self()}} end)
+      stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :miss end)
       reject(&DamageCalculator.calculate_damage/3)
       reject(&MobSession.apply_damage/4)
 
@@ -1862,7 +1864,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
       stub(UnitRegistry, :get_unit, fn :mob, 2001 -> {:ok, {FakeUnit, target_state, self()}} end)
 
       expect(HitCalculations, :calculate_hit_result, fn attacker_stats, _defender_stats ->
-        # Kept apart so the two compound on the clamped rate instead of summing.
+        # Kept apart so the two compound on the raw rate instead of summing.
         assert attacker_stats.skill_hit_rate_bonus_pct == 35
         assert attacker_stats.hit_rate_bonus_pct == 20
         :miss
@@ -1876,30 +1878,33 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
                )
     end
 
-    test "a relative bonus cannot rescue a hit rate already clamped to 0" do
-      # hit 0, flee 1000 -> 80 + 0 - 1000 clamps to 0%; any relative percent
-      # bonus scales 0 by (100 + bonus) / 100, which is still 0.
+    test "a stunned target is hit at a hopeless hit rate" do
+      setup_ets_tables(%{})
       attacker = combatant(1001, :player, hit: 0)
       target = combatant(2001, :mob, flee: 1000)
       player_state = %FakeUnit{combatant: attacker, x: 150, y: 150}
       target_state = living_mob_state(target, 150, 150)
 
       stub(UnitRegistry, :get_unit, fn :mob, 2001 -> {:ok, {FakeUnit, target_state, self()}} end)
-      reject(&DamageCalculator.calculate_damage/3)
-      reject(&MobSession.apply_damage/4)
 
-      assert {:ok, %{hit?: false}} =
+      stub(DamageCalculator, :calculate_damage, fn _a, _d, _opts ->
+        {:ok, %{damage: 50, is_critical: false}}
+      end)
+
+      expect(MobSession, :apply_damage, fn _pid, _damage, _attacker_id, _metadata -> :ok end)
+      :ok = StatusStorage.apply_status(:mob, 2001, :sc_stun, [])
+
+      assert {:ok, %{hit?: true}} =
                Combat.execute_skill_attack(player_state, 2001,
                  skill_id: 7,
                  skill_level: 1,
                  skill_ratio: 100,
-                 hit_rate_bonus_pct: 2000,
                  report_hit: true
                )
     end
 
-    test "a relative bonus scales a nonzero clamped hit rate up to a guaranteed hit" do
-      # hit 180, flee 160 -> 20% clamped; a +400% relative bonus scales it to
+    test "a relative bonus scales a nonzero raw hit rate up to a guaranteed hit" do
+      # hit 180, flee 160 -> 20% raw; a +400% relative bonus scales it to
       # 20 * (100 + 400) / 100 = 100%, a guaranteed hit.
       attacker = combatant(1001, :player, hit: 180)
       target = combatant(2001, :mob, flee: 160)
