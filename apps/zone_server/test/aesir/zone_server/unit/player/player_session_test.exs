@@ -1766,10 +1766,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       assert repaired_caster.inventory == %{}
       assert PlayerSession.get_state(target_pid).game_state.inventory[0].attribute == 0
 
-      assert {:error, :repair_failed} =
+      # The row is no longer broken, so a repeated reply settles silently and
+      # charges nothing.
+      assert {:silent, ^caster} =
                BsRepairweapon.on_menu_reply(caster, %{id: 0, extras: []}, 1)
-
-      assert caster.inventory == %{3 => material}
     end
 
     test "repair_item repairs once and rejects a stale repeat", %{character: character} do
