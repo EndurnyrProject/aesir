@@ -36,7 +36,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RentalExpiry do
 
   defp unequip_if_worn(index, item, state) do
     if InventoryItem.equipped?(item) do
-      {:noreply, state} = EquipmentHandler.handle_unequip(index, state)
+      {:noreply, state} = EquipmentHandler.force_unequip(index, state)
       false = InventoryItem.equipped?(Map.fetch!(state.game_state.inventory, index))
       state
     else

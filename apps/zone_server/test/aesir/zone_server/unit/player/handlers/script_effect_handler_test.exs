@@ -33,7 +33,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
   alias Aesir.ZoneServer.Unit.Inventory.Persistence
   alias Aesir.ZoneServer.Unit.Player.DieCounter
   alias Aesir.ZoneServer.Unit.Player.Handlers.CartHandler
-  alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.GuildStorageHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler
@@ -729,16 +728,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
 
   describe "{:delequip, index, nameid}" do
     test "unequips then removes the item, emits ItemRemoved, returns the new game_state" do
-      sword = %InventoryItem{id: 1, nameid: 1201, equip: 2, amount: 1}
-      state = base_state(inventory: %{0 => sword})
+      state = %{sword_state([]) | npc_shop: 1}
+      stub(InventoryOps, :apply_change, fn 1000, _old, new, _change -> {:ok, new} end)
 
-      expect(EquipmentHandler, :handle_unequip, fn 0, st -> {:noreply, st} end)
-
-      expect(InventoryOps, :remove, fn 1000, %{0 => ^sword}, 0, 1 ->
+      expect(InventoryOps, :remove, fn 1000, %{0 => %InventoryItem{equip: 0}}, 0, 1 ->
         {:ok, %{}, {:removed, 0}}
       end)
 
-      {reply, new_state} = ScriptEffectHandler.apply_op({:delequip, 0, 1201}, state)
+      {reply, new_state} = ScriptEffectHandler.apply_op({:delequip, 0, 1101}, state)
 
       assert {:ok, game_state} = reply
       assert game_state.inventory == %{}
@@ -789,35 +786,29 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
   end
 
   describe "{:nude}" do
-    test "unequips every worn slot by folding the single-item unequip, skipping bare items" do
-      test_pid = self()
+    test "unequips every worn slot even during trade, skipping bare items" do
+      stub(InventoryOps, :apply_change, fn 1000, _old, new, _change -> {:ok, new} end)
 
-      state =
-        base_state(
-          inventory: %{
-            0 => %InventoryItem{nameid: 1201, equip: 2},
-            1 => %InventoryItem{nameid: 2301, equip: 16},
-            2 => %InventoryItem{nameid: 909, equip: 0}
-          }
-        )
+      state = sword_state([])
+      armor = %InventoryItem{nameid: 2301, equip: 16, amount: 1}
+      bare = %InventoryItem{nameid: 909, equip: 0, amount: 1}
+      state = update_in(state.game_state.inventory, &Map.merge(&1, %{1 => armor, 2 => bare}))
 
-      expect(EquipmentHandler, :handle_unequip, 2, fn index, st ->
-        send(test_pid, {:unequipped, index})
-        {:noreply, st}
-      end)
+      {{:ok, player}, _state} =
+        ScriptEffectHandler.apply_op({:nude}, %{state | trade: %{pid: nil}})
 
-      {reply, _new_state} = ScriptEffectHandler.apply_op({:nude}, state)
-
-      assert {:ok, _game_state} = reply
-      assert_received {:unequipped, 0}
-      assert_received {:unequipped, 1}
-      refute_received {:unequipped, 2}
+      assert player.inventory[0].equip == 0
+      assert player.inventory[1].equip == 0
+      assert player.inventory[2] == bare
+      assert_received {:send, :gameplay, {:unequip_result, %{index: 2, result: 0}}}
+      assert_received {:send, :gameplay, {:unequip_result, %{index: 3, result: 0}}}
+      refute_received {:send, :gameplay, {:unequip_result, _}}
     end
 
     test "is a no-op when nothing is equipped" do
       state = base_state(inventory: %{0 => %InventoryItem{nameid: 909, equip: 0}})
 
-      reject(&EquipmentHandler.handle_unequip/2)
+      reject(&InventoryOps.apply_change/4)
 
       {reply, new_state} = ScriptEffectHandler.apply_op({:nude}, state)
 

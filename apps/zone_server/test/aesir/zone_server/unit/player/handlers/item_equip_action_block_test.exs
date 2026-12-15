@@ -61,7 +61,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemEquipActionBlockTest do
     end
   end
 
-  test "a worn rental expires while client equipment changes are blocked" do
+  test "a worn rental expires with an NPC shop open and client equipment changes blocked" do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
 
     rental = %InventoryItem{
@@ -79,7 +79,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemEquipActionBlockTest do
         stats: %{progression: %{base_level: 1, job_level: 1}}
       )
 
-    state = build(:session_state, game_state: player)
+    state = build(:session_state, game_state: player, npc_shop: 0x5800_0001)
     :ok = UnitRegistry.register_player(player, self())
 
     stub(InventoryOps, :apply_change, fn _id, _old, new, _change -> {:ok, new} end)

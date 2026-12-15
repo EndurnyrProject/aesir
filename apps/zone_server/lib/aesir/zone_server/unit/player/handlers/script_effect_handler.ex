@@ -383,7 +383,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
   def apply_op({:delequip, index, nameid}, %{game_state: gs} = state) do
     case Map.get(gs.inventory, index) do
       %InventoryItem{nameid: ^nameid, equip: equip} when equip > 0 ->
-        {:noreply, unequipped_state} = EquipmentHandler.handle_unequip(index, state)
+        {:noreply, unequipped_state} = EquipmentHandler.force_unequip(index, state)
         new_gs = unequipped_state.game_state
 
         case InventoryOps.remove(new_gs.character_id, new_gs.inventory, index, 1) do
@@ -510,7 +510,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
       |> Inventory.equipped_items()
       |> Map.keys()
       |> Enum.reduce(state, fn index, acc ->
-        {:noreply, next} = EquipmentHandler.handle_unequip(index, acc)
+        {:noreply, next} = EquipmentHandler.force_unequip(index, acc)
         next
       end)
 

@@ -19,11 +19,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Inventory.Persistence
   alias Aesir.ZoneServer.Unit.Inventory.Weight
-  alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
   alias Aesir.ZoneServer.Unit.Player.InventoryView
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
 
@@ -396,24 +396,20 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionInventoryTest do
   end
 
   describe "equip/unequip inbound dispatch" do
-    test "an EquipItem dispatches handle_equip with the server index/position" do
-      state = %{game_state: %PlayerState{character_id: 1000}}
-      server_index = PlayerState.server_index(7)
-
-      expect(EquipmentHandler, :handle_equip, fn ^server_index, 2, st -> {:noreply, st} end)
+    test "equipping an empty slot returns failure at the client index" do
+      state = %SessionState{game_state: %PlayerState{character_id: 1000}, connection_pid: self()}
 
       assert {:noreply, ^state} =
                PacketHandler.handle_message(%EquipItem{index: 7, position: 2}, state)
+
+      assert_received {:send, :gameplay, {:equip_result, %EquipResult{index: 7, result: 2}}}
     end
 
-    test "an UnequipItem dispatches handle_unequip with the server index" do
-      state = %{game_state: %PlayerState{character_id: 1000}}
-      server_index = PlayerState.server_index(7)
+    test "unequipping an empty slot returns failure at the client index" do
+      state = %SessionState{game_state: %PlayerState{character_id: 1000}, connection_pid: self()}
 
-      expect(EquipmentHandler, :handle_unequip, fn ^server_index, st -> {:noreply, st} end)
-
-      assert {:noreply, ^state} =
-               PacketHandler.handle_message(%UnequipItem{index: 7}, state)
+      assert {:noreply, ^state} = PacketHandler.handle_message(%UnequipItem{index: 7}, state)
+      assert_received {:send, :gameplay, {:unequip_result, %UnequipResult{index: 7, result: 1}}}
     end
   end
 

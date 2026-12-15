@@ -34,7 +34,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RentalExpiryTest do
     inventory = %{0 => expired, 1 => live}
     state = state(inventory)
 
-    reject(&EquipmentHandler.handle_unequip/2)
+    reject(&EquipmentHandler.force_unequip/2)
 
     expect(InventoryOps, :remove, fn 1000, ^inventory, 0, 1 ->
       {:ok, %{1 => live}, {:removed, 0}}
@@ -51,7 +51,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RentalExpiryTest do
     recalculated_stats = %{recomputed: true}
     state = state(%{0 => expired})
 
-    expect(EquipmentHandler, :handle_unequip, fn 0, unequip_state ->
+    expect(EquipmentHandler, :force_unequip, fn 0, unequip_state ->
       send(self(), :unequipped)
 
       unequipped = %{expired | equip: 0}
@@ -83,7 +83,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RentalExpiryTest do
     live = item(1, expire_time: ~N[2026-08-10 12:00:01])
     state = state(%{0 => live})
 
-    reject(&EquipmentHandler.handle_unequip/2)
+    reject(&EquipmentHandler.force_unequip/2)
     reject(&InventoryOps.remove/4)
     reject(&UnitRegistry.update_unit_state/3)
 

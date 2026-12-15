@@ -260,9 +260,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   end
 
   @doc """
-  Takes off the item at `server_index` whatever the wearer's statuses forbid,
-  as a script that rewrites a worn item does. A row that is not worn is left
-  alone.
+  Takes off the item at `server_index` for a server-driven removal, bypassing
+  client request checks and status restrictions. An unworn item is left alone.
   """
   @spec force_unequip(non_neg_integer(), SessionState.t()) :: {:noreply, SessionState.t()}
   def force_unequip(server_index, %{game_state: game_state} = state) do
@@ -389,7 +388,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   @spec handle_unequip_slot(atom(), SessionState.t()) :: {:noreply, SessionState.t()}
   def handle_unequip_slot(slot, %{game_state: game_state} = state) do
     case equipped_item_in_slot(game_state.inventory, slot) do
-      {server_index, _item} -> handle_unequip(server_index, state)
+      {server_index, _item} -> force_unequip(server_index, state)
       nil -> {:noreply, state}
     end
   end
