@@ -581,8 +581,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   defp cast_cancel_immune?(_game_state), do: false
 
   @doc """
-  Forced cancel, phase-agnostic (used by movement). Cancels any in-flight cast;
-  a player with no cast in flight is returned unchanged.
+  Cancels an in-flight cast regardless of phase. A player with no cast in
+  flight is returned unchanged.
 
   A standing cast returns the player to idle. A cast overlaid on a walking or
   attacking Free Caster leaves that action running — only the cast is cancelled

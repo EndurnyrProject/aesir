@@ -3123,7 +3123,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       assert SkillHandler.interrupt_cast_on_damage(state) == state
     end
 
-    test "movement cancels the cast regardless of phase" do
+    test "an explicit interruption cancels the cast regardless of phase" do
       test_pid = self()
       stub(Broadcast, :to_player, fn 1000, packet -> send(test_pid, {:to_player, packet}) end)
       stub(Broadcast, :to_in_range, fn "prontera", 150, 150, _range, _packet, _opts -> :ok end)
@@ -3131,7 +3131,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       state = interrupting_state(45, fixed_offset: 60_000)
       timer_ref = state.game_state.state_context.timer_ref
 
-      result = SkillHandler.cancel_cast(state, :move)
+      {:noreply, result} = SkillHandler.interrupt_cast(state)
 
       assert result.game_state.action_state == :idle
       assert_received {:to_player, %CastCancel{gid: 1000}}
@@ -3143,7 +3143,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
 
       state = casting_state(45, :idle)
 
-      assert SkillHandler.cancel_cast(state, :move) == state
+      assert SkillHandler.cancel_cast(state, :interrupted) == state
     end
 
     test "interrupt_cast cancels a cast in any phase and clears the descriptor" do
@@ -3183,7 +3183,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       assert {:noreply, casting} = SkillHandler.handle_use_skill(casting_state(45), 29, 1, 1000)
       assert_received {:snapshot, %{skill_id: 29, skill_level: 1}}
 
-      SkillHandler.cancel_cast(casting, :move)
+      SkillHandler.cancel_cast(casting, :interrupted)
       assert_received {:snapshot, nil}
     end
   end
@@ -3815,13 +3815,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       refute_receive {:combat, {:auto_attack, _}}
     end
 
-    test "a manual-move cancel drops the lock and does not resume" do
+    test "an explicit interruption drops the lock and does not resume" do
       stub(Broadcast, :to_player, fn 1000, _packet -> :ok end)
       stub(Broadcast, :to_in_range, fn "prontera", 150, 150, _range, _packet, _opts -> :ok end)
 
       state = interrupting_state(45, fixed_offset: 60_000, combat_target_id: 2000)
 
-      result = SkillHandler.cancel_cast(state, :move)
+      {:noreply, result} = SkillHandler.interrupt_cast(state)
 
       assert result.game_state.action_state == :idle
       assert result.game_state.combat_target_id == nil

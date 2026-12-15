@@ -1013,8 +1013,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
 
   # `:moving` and `:attacking` are Free Cast's overlay edges: the caster walks or
   # swings and the cast keeps running (see `Mmo.Skills.Sage.SaFreecast`).
-  # `MovementHandler`/`CombatActionHandler` only take them for a caster who knows
-  # the skill; everyone else is hard-cancelled or refused first.
+  # The movement and attack handlers check permission before taking these edges.
   defp valid_from_casting?(to), do: to in [:idle, :moving, :attacking]
   defp valid_from_sitting?(to), do: to == :idle
   defp valid_from_trading?(to), do: to == :idle

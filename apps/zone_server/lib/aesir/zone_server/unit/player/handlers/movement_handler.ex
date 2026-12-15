@@ -528,7 +528,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
 
   # A blocked walk is refused without a reply; a walk under way goes on.
   defp move_unless_blocked(%{game_state: game_state} = state, dest_x, dest_y, opts) do
-    if ActionBlocks.blocked?(game_state, :move),
+    if ActionBlocks.blocked?(game_state, :move) or not cast_allows_walk?(game_state),
       do: {:noreply, state},
       else: request_move(state, dest_x, dest_y, opts)
   end
@@ -543,30 +543,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   defp stop_ended_run(%{game_state: game_state} = state),
     do: StateCommit.commit(state, %{game_state | running: nil})
 
-  # Moving mid-cast. Free Cast turns the cast into an overlay: transition to
-  # `:moving` keeping the `casting` descriptor, so the timer keeps running and the
-  # skill fires mid-walk (`Mmo.Skills.Sage.SaFreecast`). Without it, moving is still a
-  # hard cancel. An invalid transition can only mean the state machine and this
-  # clause have drifted apart, so fall back to the cancel rather than walking with
-  # a cast nothing will ever resolve. A player who stood up from a ground cast
-  # started while seated is idle with the cast in flight, and moves the same way.
-  defp request_move(
-         %{game_state: %{action_state: action_state, casting: casting} = game_state} = state,
-         dest_x,
-         dest_y,
-         opts
-       )
-       when action_state == :casting or (action_state == :idle and casting != nil) do
-    with true <- SaFreecast.known?(game_state),
-         {:ok, moving_game_state} <- PlayerState.transition_to(game_state, :moving) do
-      request_move(%{state | game_state: moving_game_state}, dest_x, dest_y, opts)
-    else
-      _ ->
-        state
-        |> SkillHandler.cancel_cast(:move)
-        |> request_move(dest_x, dest_y, opts)
-    end
-  end
+  @exceed_break 2316
+  @guild_skills 10_000..10_019
+
+  defp cast_allows_walk?(%{casting: nil}), do: true
+  defp cast_allows_walk?(%{casting: %{skill_id: @exceed_break}}), do: true
+  defp cast_allows_walk?(%{casting: %{skill_id: id}}) when id in @guild_skills, do: false
+  defp cast_allows_walk?(game_state), do: SaFreecast.known?(game_state)
 
   defp request_move(
          %{game_state: game_state, connection_pid: connection_pid} = state,
@@ -659,11 +642,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   """
   @spec handle_delayed_walk(map(), integer(), integer()) :: {:noreply, map()}
   def handle_delayed_walk(%{game_state: game_state} = state, dest_x, dest_y) do
-    if Interpreter.can_move?(:player, game_state.character_id) and
-         not ActionBlocks.blocked?(game_state, :move) and
-         not PlayerState.walk_delayed?(game_state, System.monotonic_time(:millisecond)),
-       do: do_request_move(state, game_state, dest_x, dest_y, []),
-       else: {:noreply, state}
+    if can_move?(game_state),
+      do: do_request_move(state, game_state, dest_x, dest_y, []),
+      else: {:noreply, state}
   end
 
   # A vendor never walks.
@@ -806,6 +787,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
     end
   end
 
+  # A caster who stood up during a seated ground cast is idle but still casting.
+  defp maybe_clear_action_intent(
+         %{action_state: action, casting: cast} = game_state,
+         _opts,
+         :moving
+       )
+       when action in [:casting, :idle] and not is_nil(cast) do
+    {:ok, moving} = PlayerState.transition_to(game_state, :moving)
+    moving
+  end
+
   defp maybe_clear_action_intent(game_state, _opts, _next), do: game_state
 
   defp clear_intent(game_state, clear_fun, next) do
@@ -820,13 +812,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
 
   @doc """
   Whether the player can move now: no status or script block holds it in
-  place, its walk delay is over, it is neither seated nor vending, and no cast
-  is in flight unless it knows Free Cast.
+  place, its walk delay is over and it is neither seated nor vending. During
+  a cast only Exceed Break or Free Cast with a non-guild skill allows walking.
   """
   @spec can_move?(PlayerState.t()) :: boolean()
   def can_move?(%PlayerState{} = game_state) do
     game_state.action_state != :sitting and not PlayerState.vending?(game_state) and
-      (is_nil(game_state.casting) or SaFreecast.known?(game_state)) and
+      cast_allows_walk?(game_state) and
       Interpreter.can_move?(:player, game_state.character_id) and
       not ActionBlocks.blocked?(game_state, :move) and
       not PlayerState.walk_delayed?(game_state, HitStop.now())

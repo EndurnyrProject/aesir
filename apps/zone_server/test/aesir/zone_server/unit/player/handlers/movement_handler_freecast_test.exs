@@ -1,11 +1,8 @@
 defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerFreecastTest do
   @moduledoc """
   Free Cast (SA_FREECAST) as seen from the movement engine: a caster who knows it
-  walks with the cast still in flight, at a walk-speed cost; a caster who does
-  not is hard-cancelled exactly as before.
-
-  `MovementHandlerTest`'s "cancels an in-flight cast before starting to move"
-  pins the no-Free-Cast path from the other side.
+  walks with the cast still in flight, at a walk-speed cost. A refused walk
+  leaves the cast running.
   """
   use ExUnit.Case, async: true
   use Mimic
@@ -77,34 +74,54 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerFreecastTest do
   end
 
   describe "a caster who does not know Free Cast" do
-    test "still hard-cancels the cast on move" do
-      test_pid = self()
-      stub(Broadcast, :to_player, fn 1, packet -> send(test_pid, {:to_player, packet}) end)
-
+    test "a delayed walk is refused if a cast is running when the delay ends" do
       state = casting_state(freecast_level: 0)
 
-      {:noreply, moved} = MovementHandler.handle_request_move(state, 51, 50)
-
-      assert moved.game_state.casting == nil
-      assert moved.game_state.movement_state == :moving
-      assert_received {:to_player, %CastCancel{gid: 1}}
+      assert {:noreply, ^state} = MovementHandler.handle_delayed_walk(state, 51, 50)
+      assert is_integer(Process.read_timer(state.game_state.casting.timer_ref))
+      refute_received {:send, :gameplay, _}
     end
   end
 
   describe "a player who stood up from a ground cast started while seated" do
-    test "is idle with the cast in flight and cancels it on move without Free Cast" do
+    test "stays idle with the cast in flight on a walk request without Free Cast" do
       test_pid = self()
       stub(Broadcast, :to_player, fn 1, packet -> send(test_pid, {:to_player, packet}) end)
 
       state = casting_state(freecast_level: 0)
       stood = put_in(state.game_state.action_state, :idle)
 
-      {:noreply, moved} = MovementHandler.handle_request_move(stood, 51, 50)
-
-      assert moved.game_state.casting == nil
-      assert moved.game_state.movement_state == :moving
-      assert_received {:to_player, %CastCancel{gid: 1}}
+      assert {:noreply, ^stood} = MovementHandler.handle_request_move(stood, 51, 50)
+      assert is_integer(Process.read_timer(stood.game_state.casting.timer_ref))
+      refute_received {:to_player, %CastCancel{}}
     end
+  end
+
+  test "Free Cast allows a delayed walk without losing the cast" do
+    state = casting_state(freecast_level: 5)
+
+    {:noreply, moved} = MovementHandler.handle_delayed_walk(state, 51, 50)
+
+    assert moved.game_state.action_state == :moving
+    assert moved.game_state.movement_state == :moving
+    assert moved.game_state.casting == state.game_state.casting
+  end
+
+  test "Free Cast does not allow walking while casting Urgent Call" do
+    state = casting_state(freecast_level: 5, skill_id: 10_013)
+
+    refute MovementHandler.can_move?(state.game_state)
+    assert {:noreply, ^state} = MovementHandler.handle_request_move(state, 51, 50)
+  end
+
+  @tag game_mode: :renewal
+  test "Exceed Break allows walking without Free Cast" do
+    state = casting_state(freecast_level: 0, skill_id: 2316)
+
+    {:noreply, moved} = MovementHandler.handle_request_move(state, 51, 50)
+
+    assert moved.game_state.movement_state == :moving
+    assert moved.game_state.casting == state.game_state.casting
   end
 
   describe "step_delay/3 while a cast is in flight" do
@@ -187,7 +204,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerFreecastTest do
     timer_ref = Process.send_after(self(), {:cast_complete, token}, 60_000)
 
     context = %{
-      skill_id: @storm_gust_id,
+      skill_id: Keyword.get(opts, :skill_id, @storm_gust_id),
       skill_level: 10,
       target: {:ground, 60, 60},
       element: :water,

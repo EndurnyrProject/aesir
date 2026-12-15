@@ -77,14 +77,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandlerTest do
   end
 
   describe "handle_request_move/4" do
-    test "cancels an in-flight cast before starting to move" do
+    test "a reachable walk is silently refused while a cast is in flight" do
       test_pid = self()
       stub(Broadcast, :to_player, fn 1, packet -> send(test_pid, {:to_player, packet}) end)
 
-      {:noreply, new_state} = MovementHandler.handle_request_move(casting_state(), 51, 50)
+      state = casting_state()
 
-      assert new_state.game_state.movement_state == :moving
-      assert_received {:to_player, %CastCancel{gid: 1}}
+      assert {:noreply, ^state} = MovementHandler.handle_walk_request(state, 51, 50)
+      assert is_integer(Process.read_timer(state.game_state.casting.timer_ref))
+      refute_received {:to_player, %CastCancel{}}
+      refute_received {:send, :gameplay, _}
     end
 
     test "sends the mover a SelfMove on the gameplay channel" do
