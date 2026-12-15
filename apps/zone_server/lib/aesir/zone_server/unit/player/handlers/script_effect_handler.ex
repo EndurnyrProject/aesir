@@ -563,10 +563,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
   end
 
   def apply_op({:reset_skills}, state) do
-    case ProgressionHandler.reset_skills(state) do
-      {:ok, new_state} -> {{:ok, new_state.game_state}, new_state}
-      {:error, reason} -> {{:error, reason}, state}
-    end
+    {:ok, new_state} = ProgressionHandler.reset_skills(state)
+    {{:ok, new_state.game_state}, new_state}
   end
 
   def apply_op({:reset_level, type}, state) do

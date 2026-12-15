@@ -9,10 +9,7 @@ defmodule Aesir.ZoneServer.Gm.Commands.ResetSkill do
   """
   @behaviour Aesir.ZoneServer.Gm.Command
 
-  alias Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler
   alias Phoenix.PubSub
-
-  @cart_active "Remove your cart before resetting skills"
 
   @impl true
   def name, do: "resetskill"
@@ -22,16 +19,12 @@ defmodule Aesir.ZoneServer.Gm.Commands.ResetSkill do
 
   @impl true
   def execute(_args, ctx) do
-    if ProgressionHandler.cart_blocks_reset?(ctx.game_state) do
-      {:error, @cart_active}
-    else
-      PubSub.broadcast(
-        Aesir.PubSub,
-        "player:#{ctx.game_state.character_id}",
-        {:progression, {:reset_skills}}
-      )
+    PubSub.broadcast(
+      Aesir.PubSub,
+      "player:#{ctx.game_state.character_id}",
+      {:progression, {:reset_skills}}
+    )
 
-      {:ok, "Skills reset"}
-    end
+    {:ok, "Skills reset"}
   end
 end

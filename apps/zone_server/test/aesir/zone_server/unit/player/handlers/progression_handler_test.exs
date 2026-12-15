@@ -581,36 +581,31 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandlerTest do
     end
   end
 
-  describe "apply_job_change/2 cart guard" do
-    test "blocks the change (empty cart) when it would drop MC_PUSHCART, mutating nothing" do
-      reject(&CharacterPersistence.update_character/3)
-      reject(&Broadcast.to_player/2)
+  describe "apply_job_change/2 cart cleanup" do
+    test "keeps the mounted cart when the new job retains Push Cart" do
+      {:ok, blacksmith_id} = AvailableJobs.job_name_to_id(:blacksmith)
+      skills = %{catalog_id(:mc_pushcart) => 5}
+      state = state_with_gs([job_id: @merchant_id, learned_skills: skills], cart_type: 1)
 
-      state =
-        state_with_gs(
-          [job_id: @novice_id, learned_skills: %{catalog_id(:mc_pushcart) => 5}],
-          cart_type: 1,
-          cart: %{}
-        )
-
-      reject(&EquipmentHandler.recheck_requirements/2)
-      assert {:error, :cart_active} = ProgressionHandler.apply_job_change(@swordman_id, state)
-      refute_received {:send, :bulk, {:skill_list, _}}
+      assert {:ok, changed} = ProgressionHandler.apply_job_change(blacksmith_id, state)
+      assert changed.game_state.cart_type == 1
+      assert changed.game_state.stats.progression.learned_skills == skills
     end
 
-    test "blocks the change (loaded cart) when it would drop MC_PUSHCART" do
-      reject(&CharacterPersistence.update_character/3)
-
+    test "unmounts a loaded cart when the new job drops Push Cart" do
       cart = %{0 => %InventoryItem{id: 9, nameid: 501, amount: 3}}
 
       state =
         state_with_gs(
-          [job_id: @novice_id, learned_skills: %{catalog_id(:mc_pushcart) => 5}],
+          [job_id: @merchant_id, learned_skills: %{catalog_id(:mc_pushcart) => 5}],
           cart_type: 1,
           cart: cart
         )
 
-      assert {:error, :cart_active} = ProgressionHandler.apply_job_change(@swordman_id, state)
+      assert {:ok, changed} = ProgressionHandler.apply_job_change(@swordman_id, state)
+      assert changed.game_state.stats.progression.job_id == @swordman_id
+      assert changed.game_state.cart_type == 0
+      assert changed.game_state.cart == cart
     end
 
     test "proceeds when no cart is mounted even though MC_PUSHCART is dropped" do
@@ -818,17 +813,24 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandlerTest do
       assert {:ok, _new_state} = ProgressionHandler.reset_skills(state)
     end
 
-    test "is blocked while a cart is mounted, mutating nothing" do
-      reject(&CharacterPersistence.update_character/3)
+    test "refunds Push Cart and removes the mounted cart" do
+      :ok = StatusStorage.apply_status(:player, 1000, :sc_push_cart, val1: 5, val2: 1)
+      on_exit(fn -> StatusStorage.remove_status(:player, 1000, :sc_push_cart) end)
 
       state =
         state_with_gs(
-          [job_id: @merchant_id, learned_skills: %{catalog_id(:mc_pushcart) => 5}],
+          [
+            job_id: @merchant_id,
+            skill_point: 2,
+            learned_skills: %{catalog_id(:mc_pushcart) => 5}
+          ],
           cart_type: 1
         )
 
-      assert {:error, :cart_active} = ProgressionHandler.reset_skills(state)
-      refute_received {:send, :bulk, {:skill_list, _}}
+      assert {:ok, reset} = ProgressionHandler.reset_skills(state)
+      assert reset.game_state.stats.progression.skill_point == 7
+      assert reset.game_state.cart_type == 0
+      refute StatusStorage.has_status?(:player, 1000, :sc_push_cart)
     end
   end
 
@@ -1286,11 +1288,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandlerTest do
       end
     end
 
-    test "rejects invalid types and skill-reset types while a cart is active" do
-      state = state_with_gs([job_id: @merchant_id], cart_type: 1)
-      reject(&EquipmentHandler.recheck_requirements/2)
+    test "only unmounts the cart for types that reset skills" do
+      skills = %{catalog_id(:mc_pushcart) => 5}
+      state = state_with_gs([job_id: @merchant_id, learned_skills: skills], cart_type: 1)
 
-      assert {:error, :cart_active} = ProgressionHandler.reset_level(1, state)
+      for type <- [1, 2, 4] do
+        assert {:ok, reset} = ProgressionHandler.reset_level(type, state)
+        assert reset.game_state.cart_type == 0
+      end
+
+      assert {:ok, base_only} = ProgressionHandler.reset_level(3, state)
+      assert base_only.game_state.cart_type == 1
+
+      reject(&EquipmentHandler.recheck_requirements/2)
       assert {:error, :invalid_reset_type} = ProgressionHandler.reset_level(0, state)
     end
   end

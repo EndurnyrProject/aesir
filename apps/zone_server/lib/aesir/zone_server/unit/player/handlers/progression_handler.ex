@@ -14,16 +14,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   a transcendent class adds or takes back 52 status points, and entering or
   leaving a trait job adds 7 trait points or empties them; when too few points
   are left to take back, the stats are reset instead (which also ends a held
-  TaeKwon Mission). A change (or `reset_skills/1` refund) that would drop
-  `MC_PUSHCART` while a cart is mounted is rejected with `{:error, :cart_active}`
-  before any mutation, so the player unloads and removes the cart first. A job
-  change into one half of a sex-paired job (Bard/Dancer, Clown/Gypsy, and so on)
+  TaeKwon Mission). Losing Push Cart unmounts the cart but preserves its contents.
+  A change into one half of a sex-paired job (Bard/Dancer, Clown/Gypsy, and so on)
   resolves to the half matching the character's sex (`sex_adjusted_job/2`), so a
-  female character sent to Bard becomes a Dancer. Unlike the cart, a mounted Peco-Peco never blocks a
-  change or reset that drops
-  `KN_RIDING`: `MountHandler.force_dismount/1` runs up front instead, before the
-  stats recompute, so the new job's derived stats never carry the riding ASPD
-  buyback. Dropping `HT_FALCON` is treated the same way: `FalconHandler.force_dismiss/1`
+  female character sent to Bard becomes a Dancer. Dropping `KN_RIDING` also
+  dismounts a mounted Peco-Peco before stats are recomputed, so the new job's
+  derived stats never carry the riding ASPD buyback. Dropping `HT_FALCON` is treated the same way: `FalconHandler.force_dismiss/1`
   clears the durable option bit and its display mirror before the recompute.
   `reset_skills/1` implements the separate `resetskill` refund and `reset_stats/1`
   the separate `resetstate` stat reset.
@@ -58,6 +54,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.LookType
   alias Aesir.ZoneServer.Unit.Player.Appearance
+  alias Aesir.ZoneServer.Unit.Player.Handlers.CartHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.FalconHandler
@@ -136,18 +133,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   Routes a `:progression`-enveloped session message to its handler.
   `PlayerSession`'s `handle_info({:progression, msg}, state)` clause delegates
   here for job changes and stat/skill resets; each head returns the
-  GenServer-native `{:noreply, state}` tuple, unwrapping the `{:ok, _}` /
-  `{:error, _}` cores of `reset_skills/1` and `reset_stats/1`.
+  GenServer-native `{:noreply, state}` tuple.
   """
   @spec info(term(), map()) :: {:noreply, map()}
   def info({:change_job, job_id}, state), do: handle_change_job(job_id, state)
   def info({:give_all_skills}, state), do: SkillLearningHandler.give_all_skills(state)
 
   def info({:reset_skills}, state) do
-    case reset_skills(state) do
-      {:ok, new_state} -> {:noreply, new_state}
-      {:error, _reason} -> {:noreply, state}
-    end
+    {:ok, new_state} = reset_skills(state)
+    {:noreply, new_state}
   end
 
   def info({:reset_stats}, state) do
@@ -184,10 +178,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
 
   A change to the current job is a no-op returning `{:ok, state}` unchanged
   (rAthena rejects an unchanged job). Returns `{:error, :unknown_job}` without
-  mutating `state` when `job_id` does not resolve to a known job. Returns
-  `{:error, :cart_active}` without mutating `state` when the change would drop
-  `MC_PUSHCART` (the new job's tree lacks it) while a cart is mounted — the
-  player must unload and remove the cart first. A sex-paired `job_id` is first
+  mutating `state` when `job_id` does not resolve to a known job.
+  A sex-paired `job_id` is first
   resolved to the half matching the character's sex (`sex_adjusted_job/2`).
   """
   @spec apply_job_change(non_neg_integer(), map()) :: {:ok, map()} | {:error, term()}
@@ -200,24 +192,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
         {:error, :unknown_job}
     end
   end
-
-  @doc """
-  Whether a change to `job_id` is blocked by a mounted cart: the player has an
-  active cart (`cart_type > 0`) and the new job's tree does not include
-  `MC_PUSHCART`, so the change would drop the cart-gating skill. Used by the core
-  and by `@job` to reject before any mutation.
-  """
-  @spec cart_blocks_job_change?(map(), non_neg_integer()) :: boolean()
-  def cart_blocks_job_change?(%{cart_type: cart_type}, job_id) do
-    cart_type > 0 and McPushcart.definition().id not in Map.keys(SkillTree.tree_for(job_id))
-  end
-
-  @doc """
-  Whether a skill reset is blocked by a mounted cart: a reset refunds
-  `MC_PUSHCART`, so any active cart (`cart_type > 0`) blocks it.
-  """
-  @spec cart_blocks_reset?(map()) :: boolean()
-  def cart_blocks_reset?(%{cart_type: cart_type}), do: cart_type > 0
 
   @doc """
   The job a character of `sex` (`"M"` or `"F"`) actually gets when changing to
@@ -251,18 +225,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   full stat/param set, persists `learned_skills`/`skill_point`/vitals, and updates
   the `UnitRegistry`.
 
-  Returns `{:error, :cart_active}` without mutating `state` when a cart is mounted
-  (a reset refunds `MC_PUSHCART`) — the player must remove the cart first.
+  Refunding Push Cart removes the cart but keeps the items stored in it.
   A TaeKwon ranker (`TaekwonRanker.eligible?/3`) is not reset at all: `state`
   is returned as it is, before anything else is checked.
   """
-  @spec reset_skills(map()) :: {:ok, map()} | {:error, :cart_active}
+  @spec reset_skills(map()) :: {:ok, map()}
   def reset_skills(%{game_state: game_state} = state) do
-    cond do
-      taekwon_ranker?(game_state) -> {:ok, state}
-      cart_blocks_reset?(game_state) -> {:error, :cart_active}
-      true -> do_reset_skills(state, game_state)
-    end
+    if taekwon_ranker?(game_state), do: {:ok, state}, else: do_reset_skills(state, game_state)
   end
 
   @doc """
@@ -308,28 +277,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   @doc """
   Applies the four `resetlvl` action types through the player-session writer.
 
-  Types `1`, `2`, and `4` reset learned skills and therefore reject an active
-  cart rather than discard its contents; a TaeKwon ranker keeps its skills.
+  Types `1`, `2`, and `4` reset learned skills; a TaeKwon ranker keeps its skills.
   Type `3` changes only base level and base experience. Invalid types return
   `{:error, :invalid_reset_type}`.
   """
   @spec reset_level(integer(), map()) ::
           {:ok, map()} | {:error, term()}
   def reset_level(type, %{game_state: game_state} = state) when type in 1..4 do
-    if type != 3 and cart_blocks_reset?(game_state) do
-      {:error, :cart_active}
-    else
-      target = reset_level_progression(game_state.stats.progression, type)
+    target = reset_level_progression(game_state.stats.progression, type)
+    context = %{job_id: target.job_id, base_level: target.base_level, sex: game_state.sex}
 
-      context = %{
-        job_id: target.job_id,
-        base_level: target.base_level,
-        sex: game_state.sex
-      }
-
-      with {:ok, preflight_state} <- EquipmentHandler.recheck_requirements(context, state) do
-        do_reset_level(type, preflight_state, preflight_state.game_state)
-      end
+    with {:ok, preflight_state} <- EquipmentHandler.recheck_requirements(context, state) do
+      do_reset_level(type, preflight_state, preflight_state.game_state)
     end
   end
 
@@ -350,8 +309,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
 
     state =
       state
-      |> dismount_if_losing_riding(dropped_ids)
-      |> dismiss_falcon_if_losing_mastery(dropped_ids)
+      |> clear_lost_mounts(dropped_ids)
       |> clear_reset_options(type)
 
     progression = progression |> reset_level_progression(type) |> grant_rebirth_skills(type)
@@ -491,8 +449,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
     new_progression = SkillTree.reset_skills(progression)
     dropped_ids = Map.keys(progression.learned_skills) -- Map.keys(new_progression.learned_skills)
 
-    dismounted_state = dismount_if_losing_riding(state, dropped_ids)
-    dismissed_state = dismiss_falcon_if_losing_mastery(dismounted_state, dropped_ids)
+    dismissed_state = clear_lost_mounts(state, dropped_ids)
     game_state = dismissed_state.game_state
 
     stats =
@@ -520,9 +477,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
       TraitJobs.change_allowed?(progression, job_id) != :ok ->
         {:error, :requirements_not_met}
 
-      cart_blocks_job_change?(game_state, job_id) ->
-        {:error, :cart_active}
-
       true ->
         context = %{
           job_id: job_id,
@@ -549,8 +503,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
     {kept_skills, dropped_ids} = prune_skills(progression.learned_skills, job_id)
     old_job_id = progression.job_id
 
-    dismounted_state = dismount_if_losing_riding(closed_state, dropped_ids)
-    dismissed_state = dismiss_falcon_if_losing_mastery(dismounted_state, dropped_ids)
+    dismissed_state = clear_lost_mounts(closed_state, dropped_ids)
     game_state = dismissed_state.game_state
 
     new_progression = %{
@@ -699,11 +652,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
     end
   end
 
-  # Force-dismounts a mounted Peco-Peco when KN_RIDING is among the dropped
-  # skills, shared by job change (dropped via prune_skills/2 against the new
-  # job's tree) and skill reset (dropped via SkillTree.reset_skills/1's
-  # refund). Unlike the cart gate this never blocks the change/reset - it only
-  # runs the dismount side effect before the caller's stats recompute.
+  defp clear_lost_mounts(state, dropped_ids) do
+    state =
+      state
+      |> dismount_if_losing_riding(dropped_ids)
+      |> dismiss_falcon_if_losing_mastery(dropped_ids)
+
+    if McPushcart.definition().id in dropped_ids,
+      do: CartHandler.force_unmount(state),
+      else: state
+  end
+
   @spec dismount_if_losing_riding(map(), [non_neg_integer()]) :: map()
   defp dismount_if_losing_riding(state, dropped_ids) do
     if KnRiding.definition().id in dropped_ids and MountHandler.riding?(state) do
@@ -726,9 +685,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   end
 
   # Ends the statuses granted by the dropped/refunded skills, on the player only,
-  # shared by job change and skill reset. Cart handling is not needed here: a
-  # change/reset that would drop MC_PUSHCART while a cart is mounted is rejected
-  # up front (see `cart_blocks_job_change?/2` / `cart_blocks_reset?/1`).
+  # shared by job change and skill reset.
   defp cleanup_dropped_skills(%{game_state: gs} = state, dropped_ids) do
     end_dropped_statuses(gs.character_id, dropped_ids)
     DyeHandler.reconcile(state)

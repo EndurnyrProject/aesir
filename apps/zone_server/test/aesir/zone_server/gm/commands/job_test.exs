@@ -62,13 +62,11 @@ defmodule Aesir.ZoneServer.Gm.Commands.JobTest do
     assert_receive {:progression, {:change_job, 7}}
   end
 
-  test "is rejected with a message when a mounted cart would be dropped, broadcasting nothing" do
+  test "requests a job change even when it would drop a mounted cart" do
     PubSub.subscribe(Aesir.PubSub, "player:#{@char_id}")
 
-    assert {:error, "Remove your cart before changing job"} =
-             Job.execute(["7"], ctx(cart_type: 1))
-
-    refute_receive {:progression, {:change_job, 7}}
+    assert {:ok, "Changed job to knight (7)"} = Job.execute(["7"], ctx(cart_type: 1))
+    assert_receive {:progression, {:change_job, 7}}
   end
 
   test "is rejected with a message when 4th-job requirements are not met, broadcasting nothing" do

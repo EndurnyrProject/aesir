@@ -14,7 +14,6 @@ defmodule Aesir.ZoneServer.Gm.Commands.Job do
   alias Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler
 
   @usage "Usage: @job <job_id | job_name>"
-  @cart_active "Remove your cart before changing job"
   @requirements_not_met "You do not meet the requirements for that job"
 
   @impl true
@@ -28,12 +27,10 @@ defmodule Aesir.ZoneServer.Gm.Commands.Job do
     with {:ok, requested_id} <- resolve(arg),
          job_id = ProgressionHandler.sex_adjusted_job(requested_id, ctx.game_state.sex),
          {:ok, job_name} <- AvailableJobs.job_id_to_name(job_id),
-         :ok <- TraitJobs.change_allowed?(ctx.game_state.stats.progression, job_id),
-         false <- ProgressionHandler.cart_blocks_job_change?(ctx.game_state, job_id) do
+         :ok <- TraitJobs.change_allowed?(ctx.game_state.stats.progression, job_id) do
       JobChange.request(ctx.game_state.character_id, job_id)
       {:ok, "Changed job to #{job_name} (#{job_id})"}
     else
-      true -> {:error, @cart_active}
       {:error, :requirements_not_met} -> {:error, @requirements_not_met}
       {:error, reason} -> {:error, reason}
     end

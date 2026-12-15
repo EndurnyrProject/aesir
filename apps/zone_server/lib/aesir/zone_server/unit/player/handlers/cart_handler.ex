@@ -108,7 +108,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandler do
   @doc """
   Unmounts the cart.
 
-  Rejected unless the cart is empty so no items can be lost. On success it clears
+  Manual removal requires an empty cart. On success it clears
   `cart_type`, persists `character.cart = 0`, removes `SC_PUSHCART`, and broadcasts
   the cleared sprite.
   """
@@ -123,7 +123,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandler do
         {:noreply, state}
 
       true ->
-        do_unmount(state)
+        {:noreply, do_unmount(state)}
+    end
+  end
+
+  @doc "Unmounts a cart on loss of Push Cart, keeping its stock for the next mount."
+  @spec force_unmount(map()) :: map()
+  def force_unmount(%{game_state: %{cart_type: 0}} = state), do: state
+
+  def force_unmount(state) do
+    if VendingHandler.cart_locked?(state) do
+      {:ok, closed} = VendingHandler.close_shop(state, :invalidated)
+      do_unmount(closed)
+    else
+      do_unmount(state)
     end
   end
 
@@ -131,10 +144,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandler do
   Moves `amount` of the inventory item at the client `index` into the cart.
 
   Rejected (no state change, no client delta) during vending preparation or an
-  open shop, when the cart is not mounted, or when the source item is equipped: the server is authoritative and must not trust a
-  client requesting an illegal move. Favourite and rental items may be moved. An unmounted move would otherwise
-  commit a `cart_inventory` row that orphans against `character.cart = 0` and is
-  lost on relog (`load_on_spawn/2` short-circuits when the character has no cart).
+  open shop, when the cart is not mounted, or when the source item is equipped.
+  Favourite and rental items may be moved.
   Otherwise it delegates the atomic cross-container move to `CartOps`, commits
   both container maps, and emits the paired client deltas (inventory `ItemRemoved`
   + cart `CartItemAdded`). A weight/availability error from `CartOps` is handled
@@ -288,6 +299,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandler do
   @spec do_mount(map(), pos_integer()) :: {:noreply, map()}
   defp do_mount(%{game_state: game_state} = state, tier) do
     char_id = game_state.character_id
+    # A skill reset can leave stored items behind while the cart is unmounted.
+    cart = load_cart_map(char_id)
     params = [val1: pushcart_level(game_state), val2: tier]
     forced = %{state | game_state: force_slow_cart_recalculation(game_state)}
 
@@ -296,7 +309,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandler do
         persist_cart_type(char_id, tier)
 
         committed =
-          StateCommit.commit(applied, %{applied.game_state | cart_type: tier})
+          StateCommit.commit(applied, %{applied.game_state | cart_type: tier, cart: cart})
 
         StatusDisplay.broadcast_state(:player, char_id)
 
@@ -315,7 +328,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandler do
     end
   end
 
-  @spec do_unmount(map()) :: {:noreply, map()}
+  @spec do_unmount(map()) :: map()
   defp do_unmount(%{game_state: game_state} = state) do
     char_id = game_state.character_id
 
@@ -326,7 +339,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandler do
     committed = StateCommit.commit(removed, %{removed.game_state | cart_type: 0})
     StatusDisplay.broadcast_state(:player, char_id)
 
-    {:noreply, committed}
+    committed
   end
 
   @spec do_load_on_spawn(pos_integer(), map()) :: map()

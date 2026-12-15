@@ -254,6 +254,37 @@ defmodule Aesir.ZoneServer.Integration.CartIntegrationTest do
   end
 
   describe "relog" do
+    test "a skill reset unmounts the cart and its contents return on remount after relog" do
+      session = start_merchant(pushcart_level: 1, inventory: [{@potion, 4}])
+      %{pid: pid, character: char} = session
+      mount!(pid)
+
+      index = client_index_of(get_player_state(pid).inventory, @potion)
+      simulate_incoming_message(pid, %MoveToCartRequest{inventory_index: index, amount: 4})
+      assert_receive {:packet_sent, %CartItemAdded{}, _}, 1_000
+
+      send(pid, {:progression, {:reset_skills}})
+      reset = get_player_state(pid)
+      assert reset.cart_type == 0
+      assert reset.walk_speed == @base_walk_speed
+      refute StatusStorage.has_status?(:player, char.id, @status_id)
+      end_player_session(session)
+
+      reloaded = Repo.get!(Character, char.id)
+      assert reloaded.cart == 0
+
+      relog =
+        start_player_session(character: reloaded, map_name: "prontera", position: {150, 150})
+
+      on_exit(fn -> end_player_session(relog) end)
+
+      flush_packets()
+      learn_levels(relog.pid, :mc_inccarry, 5)
+      learn_levels(relog.pid, :mc_pushcart, 1)
+      mount!(relog.pid)
+      assert held(get_player_state(relog.pid).cart, @potion) == 4
+    end
+
     test "re-spawning with character.cart > 0 restores cart contents, tier and status" do
       session = start_merchant(pushcart_level: 1, inventory: [{@potion, 10}])
       %{pid: pid, character: char} = session

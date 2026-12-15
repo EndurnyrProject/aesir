@@ -31,12 +31,10 @@ defmodule Aesir.ZoneServer.Gm.Commands.ResetSkillTest do
     assert_receive {:progression, {:reset_skills}}
   end
 
-  test "is rejected with a message while a cart is mounted, broadcasting nothing" do
+  test "requests a skill reset even with a mounted cart" do
     PubSub.subscribe(Aesir.PubSub, "player:#{@char_id}")
 
-    assert {:error, "Remove your cart before resetting skills"} =
-             ResetSkill.execute([], ctx(cart_type: 1))
-
-    refute_receive {:progression, {:reset_skills}}
+    assert {:ok, "Skills reset"} = ResetSkill.execute([], ctx(cart_type: 1))
+    assert_receive {:progression, {:reset_skills}}
   end
 end
