@@ -189,19 +189,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkJumpkick do
 
   defp ratio(caster, level, running?, now) do
     cond do
-      tumbled?(caster, now) -> 4 * base_level(caster)
+      TaekwonCombo.tumble_armed?(caster, now) -> 4 * base_level(caster)
       running? -> 4 * base_level(caster) * if(spurt?(caster), do: 2, else: 1)
       true -> 30 + 10 * level
     end
   end
 
-  defp tumbled?(%PlayerState{} = caster, now), do: TaekwonCombo.tumble_armed?(caster, now)
-  defp tumbled?(_caster, _now), do: false
-
   defp spurt?(%PlayerState{character_id: id}),
     do: StatusStorage.has_status?(:player, id, :sc_spurt)
 
   defp base_level(%PlayerState{stats: %{progression: %{base_level: level}}}), do: level
+  defp base_level(%MobState{} = caster), do: MobState.get_level(caster)
 
   defp notice({:player, _id} = ref), do: [notify_on_survive: {self(), __MODULE__, ref}]
   defp notice(_ref), do: []

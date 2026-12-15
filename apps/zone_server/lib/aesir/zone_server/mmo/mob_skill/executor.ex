@@ -48,10 +48,12 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   alias Aesir.ZoneServer.Mmo.MobSkill.Selector
   alias Aesir.ZoneServer.Mmo.Skill.CastConditions
   alias Aesir.ZoneServer.Mmo.Skill.CastEnd
+  alias Aesir.ZoneServer.Mmo.Skill.Caster.Mob, as: MobCaster
   alias Aesir.ZoneServer.Mmo.Skill.CastExecution
   alias Aesir.ZoneServer.Mmo.Skill.Catalog, as: SkillCatalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Origin
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.Skill.Unit.PlacementCheck
@@ -134,7 +136,8 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   def resolve_target(%MobState{casting: %{row: row, ground_target: cell}}, row), do: {:ok, cell}
 
   def resolve_target(%MobState{} = state, row) do
-    with {:ok, _anchor_cell, target} <- select_target(state, row), do: {:ok, target}
+    with {:ok, _anchor_cell, target} <- select_target(state, row),
+         do: combo_target(state, row, target)
   end
 
   @doc """
@@ -155,8 +158,29 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   def cast_target(%MobState{} = state, row) do
     with {:ok, definition} <- definition(row),
          {:ok, anchor_cell, target} <- select_target(state, row),
-         :ok <- check_cast_range(state, row, anchor_cell, target) do
+         :ok <- check_cast_range(state, row, anchor_cell, target),
+         {:ok, target} <- combo_target(state, row, target) do
       check_self_target(state, definition, target)
+    end
+  end
+
+  # The row's anchor must pass its own range check before a combo redirects it.
+  # An ongoing attack waives only the second range check, not placement.
+  defp combo_target(%MobState{taekwon_combo: nil}, _row, target), do: {:ok, target}
+
+  defp combo_target(state, row, target) do
+    now = System.monotonic_time(:millisecond)
+
+    with {type, id} = attacker <- TaekwonCombo.tumble_target(state, row.skill_id, now),
+         true <- living_ref?(attacker),
+         {:ok, cell} <- anchor_cell(state, attacker),
+         {:ok, range} <- skill_cast_range(row) do
+      if MobState.attacking?(state) or in_cast_range?(state, cell, range),
+        do: {:ok, {:unit, type, id}},
+        else: {:error, :out_of_range}
+    else
+      nil -> {:ok, target}
+      _ -> {:error, :no_target}
     end
   end
 
@@ -578,13 +602,26 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
 
   defp invoke(module, state, raw_target, adapted_target, row, definition) do
     Origin.with_skill(definition.name, {:mob, state.instance_id}, @mob_scope, fn ->
-      result = run_effect(module, state, raw_target, adapted_target, row, definition)
+      result =
+        settle_attack(state, definition, fn ->
+          run_effect(module, state, raw_target, adapted_target, row, definition)
+        end)
 
       unless match?({:error, _reason}, result),
         do: CastEnd.complete_unit({:mob, state.instance_id}, definition, raw_target)
 
       result
     end)
+  end
+
+  defp settle_attack(%MobState{taekwon_combo: nil}, _definition, effect), do: effect.()
+
+  defp settle_attack(state, definition, effect) do
+    case Origin.collect_skill_attacks(effect) do
+      {:ok, true} -> {:ok, MobCaster.on_skill_attack(state, state, definition)}
+      {{:ok, changed}, true} -> {:ok, MobCaster.on_skill_attack(changed, state, definition)}
+      {result, _attacked?} -> result
+    end
   end
 
   defp run_effect(module, state, raw_target, adapted_target, row, definition) do

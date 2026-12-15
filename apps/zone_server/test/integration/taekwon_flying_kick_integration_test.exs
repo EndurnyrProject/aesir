@@ -12,6 +12,8 @@ defmodule Aesir.ZoneServer.Integration.TaekwonFlyingKickIntegrationTest do
   alias Aesir.Net.SkillCast
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Npc.Warp
   alias Aesir.ZoneServer.Npc.Warps
 
@@ -84,6 +86,26 @@ defmodule Aesir.ZoneServer.Integration.TaekwonFlyingKickIntegrationTest do
            end)
 
     assert eventually(fn -> get_mob_state(mob.pid).hp < 1_000 end)
+  end
+
+  test "a monster's Tumbling block arms Flying Kick against the attacker for two seconds" do
+    mob = start_mob_session(position: {154, 150}, hp: 1_000, max_hp: 1_000)
+    {character, _player} = kicker()
+    attacker = {:player, character.id}
+    :ok = StatusStorage.apply_status(:mob, mob.unit_id, :sc_dodge, val1: 1)
+    hit = %{dmg_type: :physical, is_short: false, skill_id: nil, attacker: attacker}
+
+    :rand.seed(:exsss, {141, 141, 141})
+    before = System.monotonic_time(:millisecond)
+    assert {0, :hit} = Interpreter.absorb_hit(:mob, mob.unit_id, 100, hit)
+    after_block = System.monotonic_time(:millisecond)
+
+    assert %TaekwonCombo{target: ^attacker, deadline: deadline, generation: token} =
+             get_mob_state(mob.pid).taekwon_combo
+
+    assert deadline in (before + 2_000)..(after_block + 2_000)
+    send(mob.pid, {:taekwon_combo_timeout, token})
+    assert get_mob_state(mob.pid).taekwon_combo == nil
   end
 
   defp kicker do

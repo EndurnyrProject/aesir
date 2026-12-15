@@ -92,6 +92,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
     GenServer.cast(pid, {:combat, {:apply_coma, source, metadata}})
   end
 
+  @doc "Arms a Flying Kick counter from the time of a Tumbling block."
+  @spec tumble_block(pid(), Ref.t() | nil, integer()) :: :ok
+  def tumble_block(pid, attacker, at),
+    do: GenServer.cast(pid, {:combat, {:tumble_block, attacker, at}})
+
   @doc """
   Records the attack-type classification (`:melee | :ranged | :magic`) and the
   skill id (`nil` for a basic attack) of the hit `attacker` is about to land, so
@@ -506,6 +511,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
     CombatHandler.handle_master_death(master_id, state)
   end
 
+  def handle_cast({:combat, {:tumble_block, attacker, at}}, state) do
+    CombatHandler.handle_tumble_block(attacker, at, state)
+  end
+
   def handle_cast({:combat, {:apply_damage, damage, attacker_id, metadata}}, state) do
     CombatHandler.handle_apply_damage(damage, attacker_id, metadata, state)
   end
@@ -588,6 +597,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
 
   def handle_info({:attack_intent, target_ref}, state) do
     AiHandler.handle_attack_intent(state, target_ref)
+  end
+
+  def handle_info({:taekwon_combo_timeout, token}, state) do
+    CombatHandler.handle_combo_timeout(token, state)
   end
 
   # Casting: the self-armed cast-timer resolution.

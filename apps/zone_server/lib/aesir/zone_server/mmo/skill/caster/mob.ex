@@ -34,6 +34,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Mob do
   @impl true
   def deduct_sp(%MobState{} = caster, amount), do: %{caster | sp: caster.sp - amount}
 
+  @impl true
+  def on_skill_attack(%MobState{} = caster, _previous, _definition),
+    do: %{caster | taekwon_combo: nil}
+
   @doc "Returns effective battle stats and held cast statuses for a monster cast."
   @spec cast_stats(MobState.t(), integer()) :: CastTime.inputs()
   def cast_stats(%MobState{} = caster, _skill_id) do

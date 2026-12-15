@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Mmo.ItemDrop.LootOwnership
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.Skill.Effect, as: CastEffect
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.RichmanKim
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -39,6 +40,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Unit.Mob.StateCommit
   alias Aesir.ZoneServer.Unit.Mob.Stats
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.UnitRegistry
   alias Phoenix.PubSub
 
@@ -47,6 +49,16 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   # A dead monster's session lingers this long after its death and after its
   # last pending landing.
   @cleanup_window_ms 1_000
+
+  @doc "Arms the monster's counter against the attacker it blocked."
+  @spec handle_tumble_block(Ref.t() | nil, integer(), MobState.t()) :: {:noreply, MobState.t()}
+  def handle_tumble_block(attacker, at, state),
+    do: {:noreply, StateCommit.commit(TaekwonCombo.open_from_tumble(state, attacker, at))}
+
+  @doc "Expires the counter unless another block replaced it."
+  @spec handle_combo_timeout(reference(), MobState.t()) :: {:noreply, MobState.t()}
+  def handle_combo_timeout(token, state),
+    do: {:noreply, StateCommit.commit(TaekwonCombo.expire(state, token))}
 
   @doc """
   Applies `damage` to the mob, from `attacker_id` if known.

@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkJumpkickTest do
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
+  alias Aesir.ZoneServer.Mmo.MobSkill.Executor
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skills.Taekwon.TkJumpkick
@@ -295,6 +296,90 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkJumpkickTest do
 
     assert {landed.x, landed.y} == {14, 10}
     assert_received {:area, %SkillDamage{skill_id: 421, damage: 60}}
+  end
+
+  test "a monster's Tumbling kick targets the attacker and uses four times its runtime level" do
+    target = kicker(x: 12)
+    attacker = kicker(x: 15).character_id
+    caster = monster(target)
+    row = build(:mob_skill_row, skill: "TK_JUMPKICK", skill_id: 421, level: 3)
+    armed = TaekwonCombo.open_from_tumble(caster, {:player, attacker}, now())
+
+    assert {:ok, {:unit, :player, ^attacker} = aimed} = Executor.cast_target(armed, row)
+
+    assert {:ok, landed} =
+             Executor.execute(%{armed | casting: %{row: row, unit_target: aimed}}, row)
+
+    assert {landed.x, landed.y} == {15, 10}
+    assert_received {:area, %SkillDamage{skill_id: 421, target_id: ^attacker, damage: 240}}
+    refute TaekwonCombo.tumble_armed?(landed, now())
+  end
+
+  test "expiry during a monster cast keeps the pinned attacker but loses the bonus" do
+    target = kicker(x: 12)
+    attacker = kicker(x: 15).character_id
+    caster = monster(target)
+    row = build(:mob_skill_row, skill: "TK_JUMPKICK", skill_id: 421, level: 3, cast_time: 3000)
+    armed = TaekwonCombo.open_from_tumble(caster, {:player, attacker}, now())
+    assert {:ok, aimed} = Executor.cast_target(armed, row)
+    expired = put_in(armed.taekwon_combo.deadline, now())
+    assert {:ok, {:unit, :player, id}} = Executor.cast_target(expired, row)
+    assert id == target.character_id
+
+    assert {:ok, _landed} =
+             Executor.execute(
+               %{expired | casting: %{row: row, unit_target: aimed}},
+               row,
+               :cast_end
+             )
+
+    assert_received {:area, %SkillDamage{skill_id: 421, target_id: ^attacker, damage: 60}}
+  end
+
+  test "a monster's non-attacking cast leaves the window open but another skill attack ends it" do
+    target = kicker(x: 11)
+    caster = monster(target)
+    armed = TaekwonCombo.open_from_tumble(caster, {:player, target.character_id}, now())
+    toggle = build(:mob_skill_row, skill: "TK_DODGE", skill_id: 420, target: :self)
+    assert :ok = Executor.execute(armed, toggle)
+
+    bash = build(:mob_skill_row, skill: "SM_BASH", skill_id: 5)
+    assert {:ok, changed} = Executor.execute(armed, bash)
+    assert changed.taekwon_combo == nil
+  end
+
+  test "a monster still checks its row's range and refuses a missing counter target" do
+    target = kicker(x: 12)
+    attacker = kicker(x: 22).character_id
+    caster = monster(target)
+    row = build(:mob_skill_row, skill: "TK_JUMPKICK", skill_id: 421)
+    armed = TaekwonCombo.open_from_tumble(caster, {:player, attacker}, now())
+    assert {:error, :out_of_range} = Executor.cast_target(armed, row)
+    attacking = MobState.arm_attack_timer(armed, System.system_time(:millisecond))
+    assert {:ok, {:unit, :player, ^attacker}} = Executor.cast_target(attacking, row)
+
+    assert {:error, :out_of_range} =
+             Executor.cast_target(%{attacking | target_ref: {:player, attacker}}, row)
+
+    SpatialIndex.remove_player(attacker)
+    assert {:error, :no_target} = Executor.cast_target(attacking, row)
+  end
+
+  defp monster(target) do
+    caster =
+      build(:mob_state,
+        instance_id: 9_721,
+        x: 10,
+        y: 10,
+        map_name: @map,
+        level: 60,
+        target_ref: {:player, target.character_id}
+      )
+      |> TestMob.publish()
+
+    :ok = UnitRegistry.register_unit(:mob, 9_721, MobState, caster, self())
+    :ok = SpatialIndex.add_unit(:mob, 9_721, 10, 10, @map)
+    caster
   end
 
   test "a Rogue copies it from a kick and casts it at its ordinary ratio" do

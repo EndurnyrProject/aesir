@@ -9,9 +9,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Dodge do
   of the time. Earthquake is the exception: only the first strike of an
   Earthquake field can be blocked (`:earthquake_flag?` on that hit).
 
-  A blocked hit deals nothing and counts as a miss. The holder shows Tumbling,
-  and a player holder's session stands it up if seated, then arms Flying Kick
-  against the attacker for 2000 ms (`HealthHandler.handle_tumble_block/3`).
+  A blocked hit deals nothing and counts as a miss. The holder shows Tumbling.
+  Players and monsters arm Flying Kick against the attacker for 2000 ms;
+  a seated player stands up first.
   """
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
     id: :sc_dodge,
@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Dodge do
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -51,9 +52,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Dodge do
   defp tumble({type, id} = holder, attacker) do
     show(holder)
 
-    with :player <- type,
-         {:ok, {_module, _state, pid}} <- UnitRegistry.get_unit(:player, id) do
-      PlayerSession.tumble_block(pid, attacker, System.monotonic_time(:millisecond))
+    with true <- type in [:player, :mob],
+         {:ok, {_module, _state, pid}} <- UnitRegistry.get_unit(type, id) do
+      session = if type == :player, do: PlayerSession, else: MobSession
+      session.tumble_block(pid, attacker, System.monotonic_time(:millisecond))
     end
   end
 

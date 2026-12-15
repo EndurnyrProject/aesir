@@ -1,6 +1,6 @@
 defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
   @moduledoc """
-  Ordered stance chances and the player's transient kick opportunity.
+  Ordered stance chances and the kick windows of players and monsters.
 
   A window arms one kick until its deadline. A stance window arms its stance's
   kick and locks normal attacks until it ends. A Tumbling block arms Flying Kick
@@ -30,6 +30,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonRanker
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit
+  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Ref
@@ -133,9 +135,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
   Tumbling block, replacing any open window and leaving normal attacks
   unlocked. Runs in the holder's session; a dead holder opens nothing.
   """
-  @spec open_from_tumble(PlayerState.t(), Ref.t() | nil, integer()) :: PlayerState.t()
-  def open_from_tumble(%PlayerState{} = player, attacker, now) do
-    if PlayerState.living?(player) do
+  @spec open_from_tumble(holder, Ref.t() | nil, integer()) :: holder
+        when holder: PlayerState.t() | MobState.t()
+  def open_from_tumble(holder, attacker, now) do
+    if Unit.living?(holder) do
       deadline = now + @tumble_duration
       generation = make_ref()
       remaining = max(deadline - System.monotonic_time(:millisecond), 0)
@@ -149,18 +152,26 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
         target: attacker
       }
 
-      %{player | taekwon_combo: window}
+      %{holder | taekwon_combo: window}
     else
-      player
+      holder
     end
   end
 
   @doc "Whether a Tumbling block's Flying Kick window is open at `now`."
-  @spec tumble_armed?(PlayerState.t(), integer()) :: boolean()
-  def tumble_armed?(%PlayerState{taekwon_combo: %__MODULE__{skill_id: @jump_kick} = w}, now),
+  @spec tumble_armed?(PlayerState.t() | MobState.t(), integer()) :: boolean()
+  def tumble_armed?(%{taekwon_combo: %__MODULE__{skill_id: @jump_kick} = w}, now),
     do: now < w.deadline
 
-  def tumble_armed?(%PlayerState{}, _now), do: false
+  def tumble_armed?(%{taekwon_combo: _}, _now), do: false
+
+  @doc "The blocked attacker a monster's Flying Kick locks onto when the cast begins."
+  @spec tumble_target(MobState.t(), non_neg_integer(), integer()) :: Ref.t() | nil
+  def tumble_target(%MobState{} = mob, @jump_kick, now) do
+    if tumble_armed?(mob, now), do: mob.taekwon_combo.target
+  end
+
+  def tumble_target(%MobState{}, _skill_id, _now), do: nil
 
   @doc """
   Whether the client shows Flying Kick aimed at no target: from a Tumbling
@@ -171,11 +182,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
   def tumble_aim?(%PlayerState{}), do: false
 
   @doc "Drops only the window identified by the expired timer."
-  @spec expire(PlayerState.t(), reference()) :: PlayerState.t()
-  def expire(%PlayerState{taekwon_combo: %__MODULE__{generation: token}} = player, token),
-    do: %{player | taekwon_combo: nil}
+  @spec expire(holder, reference()) :: holder when holder: PlayerState.t() | MobState.t()
+  def expire(%{taekwon_combo: %__MODULE__{generation: token}} = holder, token),
+    do: %{holder | taekwon_combo: nil}
 
-  def expire(%PlayerState{} = player, _token), do: player
+  def expire(%{taekwon_combo: _} = holder, _token), do: holder
 
   @doc "Requires an unexpired window that allows `skill_id` for a player's ordinary kick attempt."
   @spec kick_attempt(Active.caster(), pos_integer()) ::

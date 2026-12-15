@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
   alias Aesir.ZoneServer.Mmo.MobManagement.MobMode
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.HitStop
   alias Aesir.ZoneServer.Unit.Mob.Calculated
@@ -149,6 +150,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
     # to its summoner's instance id.
     field :skill_cooldowns, %{optional(integer()) => integer()}, default: %{}
     field :casting, map() | nil, default: nil
+    field :taekwon_combo, TaekwonCombo.t() | nil, default: nil
     field :master_id, integer() | nil, default: nil
     field :last_linktime, integer(), default: 0
     field :can_summon, boolean(), default: false
@@ -979,6 +981,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
       | is_dead: true,
         hp: 0,
         skill_state: :dead,
+        taekwon_combo: nil,
         chase_target: nil,
         target_ref: nil,
         aggro_list: %{},
