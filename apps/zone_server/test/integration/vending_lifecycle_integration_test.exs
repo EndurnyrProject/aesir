@@ -234,6 +234,7 @@ defmodule Aesir.ZoneServer.Integration.VendingLifecycleIntegrationTest do
         class: @merchant_class,
         zeny: 1_000,
         skill_point: 20,
+        learned_skills: %{"1" => 9},
         sp: 100,
         max_sp: 100
       )

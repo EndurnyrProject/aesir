@@ -267,6 +267,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandlerTest do
                        {:sprite_change, %SpriteChange{gid: 1000, val: @knight_id}}}
     end
 
+    test "preserves the outgoing job level across promotion and login" do
+      test_pid = self()
+
+      expect(CharacterPersistence, :update_character, fn 1000, attrs, async: false ->
+        send(test_pid, {:persisted, attrs})
+        {:ok, %{}}
+      end)
+
+      state = state_with(job_id: @swordman_id, job_level: 40)
+      assert {:ok, promoted} = ProgressionHandler.apply_job_change(@knight_id, state)
+      assert promoted.game_state.stats.progression.job_change_levels == %{"second" => 40}
+      assert_received {:persisted, %{job_level: 1, job_change_levels: %{"second" => 40}} = attrs}
+      reloaded = PlayerState.new(struct(character(), attrs))
+      assert reloaded.stats.progression.job_change_levels == %{"second" => 40}
+    end
+
     test "sends a refreshed SkillList built from the new progression" do
       ProgressionHandler.apply_job_change(@knight_id, state())
 

@@ -68,6 +68,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
       field :base_exp, non_neg_integer()
       field :job_exp, non_neg_integer()
       field :job_id, non_neg_integer()
+      field :job_change_levels, %{String.t() => pos_integer()}, default: %{}
       field :skill_point, non_neg_integer()
       field :status_point, non_neg_integer()
       field :trait_point, non_neg_integer(), default: 0
@@ -281,6 +282,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
       base_exp: character.base_exp,
       job_exp: character.job_exp,
       job_id: character.class || 0,
+      job_change_levels: character.job_change_levels,
       skill_point: character.skill_point,
       status_point: character.status_point,
       trait_point: character.trait_point,

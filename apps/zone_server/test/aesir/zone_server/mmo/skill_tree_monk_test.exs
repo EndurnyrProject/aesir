@@ -142,11 +142,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeMonkTest do
     {:ok, monk_id} = AvailableJobs.job_name_to_id(:monk)
     total_points = @learning_order |> Enum.map(&elem(&1, 1)) |> Enum.sum()
 
-    progression =
-      monk_progression(monk_id,
-        skill_point: total_points,
-        learned_skills: %{catalog_id(:al_demonbane) => 10, catalog_id(:al_dp) => 10}
-      )
+    progression = monk_progression(monk_id, skill_point: total_points)
 
     final =
       Enum.reduce(@learning_order, progression, fn {name, max_level}, acc ->
@@ -158,7 +154,9 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeMonkTest do
       end)
 
     assert final.skill_point == 0
-    assert map_size(final.learned_skills) == length(@learning_order) + 2
+
+    assert map_size(final.learned_skills) ==
+             length(@learning_order) + map_size(progression.learned_skills)
 
     for {name, max_level} <- @learning_order do
       assert final.learned_skills[catalog_id(name)] == max_level
@@ -204,7 +202,14 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeMonkTest do
         job_id: monk_id,
         skill_point: 0,
         status_point: 0,
-        learned_skills: %{}
+        job_change_levels: %{"second" => 40},
+        learned_skills: %{
+          catalog_id(:nv_basic) => 9,
+          catalog_id(:al_dp) => 10,
+          catalog_id(:al_demonbane) => 10,
+          catalog_id(:al_heal) => 10,
+          catalog_id(:al_blessing) => 9
+        }
       },
       Map.new(attrs)
     )

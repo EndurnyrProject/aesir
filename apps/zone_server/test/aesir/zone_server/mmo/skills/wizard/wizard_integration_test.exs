@@ -259,8 +259,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WizardIntegrationTest do
     {:ok, sage_id} = AvailableJobs.job_name_to_id(:sage)
     {:ok, definition} = Catalog.by_name(:wz_estimation)
 
-    wizard = %PlayerProgression{job_id: wizard_id, skill_point: 1, learned_skills: %{}}
-    sage = %PlayerProgression{job_id: sage_id, skill_point: 1, learned_skills: %{}}
+    wizard = promoted_mage_progression(wizard_id)
+    sage = promoted_mage_progression(sage_id)
 
     refute definition.quest_skill
 
@@ -274,7 +274,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WizardIntegrationTest do
     {:ok, wizard_id} = AvailableJobs.job_name_to_id(:wizard)
     {:ok, definition} = Catalog.by_name(:wz_sightblaster)
     skill_id = definition.id
-    progression = %PlayerProgression{job_id: wizard_id, skill_point: 1, learned_skills: %{}}
+    progression = promoted_mage_progression(wizard_id)
 
     assert definition.quest_skill
     assert definition.quest_owner_job == :wizard
@@ -289,33 +289,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WizardIntegrationTest do
     :ok = SkillTree.reload()
     {:ok, wizard_id} = AvailableJobs.job_name_to_id(:wizard)
 
-    learned_skills =
-      for skill_name <- [
-            :mg_firewall,
-            :mg_lightningbolt,
-            :mg_thunderstorm,
-            :mg_coldbolt,
-            :mg_stonecurse,
-            :mg_frostdiver,
-            :mg_napalmbeat,
-            :mg_sight
-          ],
-          into: %{} do
-        {:ok, definition} = Catalog.by_name(skill_name)
-        {definition.id, 1}
-      end
-
+    progression = promoted_mage_progression(wizard_id)
     {:ok, meteor} = Catalog.by_name(:wz_meteor)
 
     assert {:error, :missing_prerequisite} =
-             SkillTree.can_learn(
-               %PlayerProgression{
-                 job_id: wizard_id,
-                 skill_point: 50,
-                 learned_skills: learned_skills
-               },
-               meteor.id
-             )
+             SkillTree.can_learn(progression, meteor.id)
 
     learned_skills =
       [
@@ -332,17 +310,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WizardIntegrationTest do
         {:wz_heavendrive, 1},
         {:wz_quagmire, 1}
       ]
-      |> Enum.reduce(learned_skills, fn {skill_name, levels}, learned ->
+      |> Enum.reduce(progression.learned_skills, fn {skill_name, levels}, learned ->
         {:ok, definition} = Catalog.by_name(skill_name)
 
         Enum.reduce(1..levels, learned, fn _level, learned ->
-          progression = %PlayerProgression{
-            job_id: wizard_id,
-            skill_point: 50,
-            learned_skills: learned
-          }
+          assert :ok =
+                   SkillTree.can_learn(%{progression | learned_skills: learned}, definition.id)
 
-          assert :ok = SkillTree.can_learn(progression, definition.id)
           Map.update(learned, definition.id, 1, &(&1 + 1))
         end)
       end)
@@ -351,6 +325,35 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WizardIntegrationTest do
              {:ok, definition} = Catalog.by_id(skill_id)
              String.starts_with?(Atom.to_string(definition.name), "wz_")
            end) == 12
+  end
+
+  defp promoted_mage_progression(job_id) do
+    ranks = [
+      nv_basic: 9,
+      mg_firebolt: 4,
+      mg_fireball: 5,
+      mg_firewall: 5,
+      mg_lightningbolt: 4,
+      mg_thunderstorm: 1,
+      mg_coldbolt: 5,
+      mg_frostdiver: 1,
+      mg_stonecurse: 3,
+      mg_napalmbeat: 10,
+      mg_sight: 1
+    ]
+
+    %PlayerProgression{
+      job_id: job_id,
+      base_level: 99,
+      job_level: 50,
+      job_change_levels: %{"second" => 40},
+      skill_point: 1,
+      learned_skills:
+        Map.new(ranks, fn {name, rank} ->
+          {:ok, definition} = Catalog.by_name(name)
+          {definition.id, rank}
+        end)
+    }
   end
 
   @tag integration_pre_re: false

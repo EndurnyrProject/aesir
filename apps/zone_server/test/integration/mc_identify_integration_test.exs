@@ -140,6 +140,7 @@ defmodule Aesir.ZoneServer.Integration.McIdentifyIntegrationTest do
       base_level: 20,
       job_level: 20,
       skill_point: 1,
+      learned_skills: %{"1" => 9},
       last_map: "prontera",
       last_x: 150,
       last_y: 150,

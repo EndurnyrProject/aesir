@@ -151,7 +151,9 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeKnightTest do
       end)
 
     assert final.skill_point == 0
-    assert map_size(final.learned_skills) == length(@learning_order) + 4
+
+    assert map_size(final.learned_skills) ==
+             length(@learning_order) + map_size(progression.learned_skills)
 
     for {name, max_level} <- @learning_order do
       assert final.learned_skills[catalog_id(name)] == max_level
@@ -181,14 +183,21 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeKnightTest do
       catalog_id(:kn_autocounter) => 5
     }
 
-    for {dropped_id, _level} <- full_prereqs do
-      partial = Map.delete(full_prereqs, dropped_id)
-      progression = knight_progression(knight_id, skill_point: 1, learned_skills: partial)
+    progression =
+      knight_progression(knight_id,
+        skill_point: 1,
+        learned_skills: Map.put(full_prereqs, catalog_id(:sm_endure), 1)
+      )
 
-      assert {:error, :missing_prerequisite} = SkillTree.can_learn(progression, bowlingbash_id)
+    for {dropped_id, _level} <- full_prereqs do
+      partial = %{
+        progression
+        | learned_skills: Map.delete(progression.learned_skills, dropped_id)
+      }
+
+      assert {:error, :missing_prerequisite} = SkillTree.can_learn(partial, bowlingbash_id)
     end
 
-    progression = knight_progression(knight_id, skill_point: 1, learned_skills: full_prereqs)
     assert :ok = SkillTree.can_learn(progression, bowlingbash_id)
   end
 
@@ -220,6 +229,16 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeKnightTest do
   end
 
   defp knight_progression(knight_id, attrs) do
+    {learned, attrs} = Keyword.pop(attrs, :learned_skills, %{})
+
+    prior_ranks = %{
+      catalog_id(:nv_basic) => 9,
+      catalog_id(:sm_sword) => 10,
+      catalog_id(:sm_recovery) => 10,
+      catalog_id(:sm_provoke) => 10,
+      catalog_id(:sm_endure) => 9
+    }
+
     Map.merge(
       %PlayerProgression{
         base_level: 99,
@@ -229,7 +248,8 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeKnightTest do
         job_id: knight_id,
         skill_point: 0,
         status_point: 0,
-        learned_skills: %{}
+        job_change_levels: %{"second" => 40},
+        learned_skills: Map.merge(prior_ranks, learned)
       },
       Map.new(attrs)
     )

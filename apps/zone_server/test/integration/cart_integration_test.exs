@@ -387,6 +387,7 @@ defmodule Aesir.ZoneServer.Integration.CartIntegrationTest do
             dex: 10,
             luk: 10,
             skill_point: 20,
+            learned_skills: %{"1" => 9},
             last_map: "prontera",
             last_x: 150,
             last_y: 150,

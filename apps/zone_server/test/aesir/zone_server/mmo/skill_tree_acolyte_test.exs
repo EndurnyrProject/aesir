@@ -36,10 +36,9 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeAcolyteTest do
         job_exp: 0,
         job_id: @acolyte_id,
         skill_point: 1,
-        status_point: 0,
-        learned_skills: %{}
+        status_point: 0
       },
-      Map.new(attrs)
+      Map.new(Keyword.update!(attrs, :learned_skills, &Map.put(&1, catalog_id(:nv_basic), 9)))
     )
   end
 

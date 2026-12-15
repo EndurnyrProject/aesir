@@ -75,19 +75,18 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeHunterTest do
 
   test "every canonical entry opens exactly on its own prerequisite set" do
     {:ok, hunter_id} = AvailableJobs.job_name_to_id(:hunter)
-    progression = hunter_progression(hunter_id)
 
     for {name, _max_level, requires} <- @hunter_entries do
       skill_id = catalog_id(atomize(name))
       satisfied = Map.new(requires, fn {req, level} -> {catalog_id(atomize(req)), level} end)
 
-      assert SkillTree.can_learn(%{progression | learned_skills: satisfied}, skill_id) == :ok,
+      assert SkillTree.can_learn(hunter_progression(hunter_id, satisfied), skill_id) == :ok,
              "#{name} should be learnable with its full prerequisite set"
 
       for dropped <- Map.keys(satisfied) do
         partial = Map.delete(satisfied, dropped)
 
-        assert SkillTree.can_learn(%{progression | learned_skills: partial}, skill_id) ==
+        assert SkillTree.can_learn(hunter_progression(hunter_id, partial), skill_id) ==
                  {:error, :missing_prerequisite},
                "#{name} should stay gated without every prerequisite"
       end
@@ -96,7 +95,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeHunterTest do
 
   test "Hunter prerequisite gates match the approved branch" do
     {:ok, hunter_id} = AvailableJobs.job_name_to_id(:hunter)
-    progression = hunter_progression(hunter_id, learned_skills: %{})
+    progression = hunter_progression(hunter_id)
 
     assert :ok = SkillTree.can_learn(progression, catalog_id(:ht_landmine))
     assert :ok = SkillTree.can_learn(progression, catalog_id(:ht_skidtrap))
@@ -107,7 +106,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeHunterTest do
 
     assert :ok =
              SkillTree.can_learn(
-               %{progression | learned_skills: %{catalog_id(:ht_beastbane) => 1}},
+               hunter_progression(hunter_id, %{catalog_id(:ht_beastbane) => 1}),
                catalog_id(:ht_falcon)
              )
 
@@ -122,25 +121,22 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeHunterTest do
 
     assert :ok =
              SkillTree.can_learn(
-               %{progression | learned_skills: %{catalog_id(:ht_blitzbeat) => 5}},
+               hunter_progression(hunter_id, %{catalog_id(:ht_blitzbeat) => 5}),
                catalog_id(:ht_steelcrow)
              )
 
     assert {:error, :missing_prerequisite} =
              SkillTree.can_learn(
-               %{progression | learned_skills: %{catalog_id(:ac_concentration) => 1}},
+               hunter_progression(hunter_id, %{catalog_id(:ac_concentration) => 1}),
                catalog_id(:ht_detecting)
              )
 
     assert :ok =
              SkillTree.can_learn(
-               %{
-                 progression
-                 | learned_skills: %{
-                     catalog_id(:ac_concentration) => 1,
-                     catalog_id(:ht_falcon) => 1
-                   }
-               },
+               hunter_progression(hunter_id, %{
+                 catalog_id(:ac_concentration) => 1,
+                 catalog_id(:ht_falcon) => 1
+               }),
                catalog_id(:ht_detecting)
              )
 
@@ -149,25 +145,22 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeHunterTest do
 
     assert :ok =
              SkillTree.can_learn(
-               %{progression | learned_skills: %{catalog_id(:ht_landmine) => 1}},
+               hunter_progression(hunter_id, %{catalog_id(:ht_landmine) => 1}),
                catalog_id(:ht_removetrap)
              )
 
     assert {:error, :missing_prerequisite} =
              SkillTree.can_learn(
-               %{progression | learned_skills: %{catalog_id(:ht_removetrap) => 1}},
+               hunter_progression(hunter_id, %{catalog_id(:ht_removetrap) => 1}),
                catalog_id(:ht_springtrap)
              )
 
     assert :ok =
              SkillTree.can_learn(
-               %{
-                 progression
-                 | learned_skills: %{
-                     catalog_id(:ht_removetrap) => 1,
-                     catalog_id(:ht_falcon) => 1
-                   }
-               },
+               hunter_progression(hunter_id, %{
+                 catalog_id(:ht_removetrap) => 1,
+                 catalog_id(:ht_falcon) => 1
+               }),
                catalog_id(:ht_springtrap)
              )
   end
@@ -225,20 +218,26 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeHunterTest do
     end)
   end
 
-  defp hunter_progression(hunter_id, attrs \\ []) do
-    Map.merge(
-      %PlayerProgression{
-        base_level: 99,
-        job_level: 50,
-        base_exp: 0,
-        job_exp: 0,
-        job_id: hunter_id,
-        skill_point: 99,
-        status_point: 0,
-        learned_skills: %{}
-      },
-      Map.new(attrs)
-    )
+  defp hunter_progression(hunter_id, learned \\ %{}) do
+    prior_ranks = %{
+      catalog_id(:nv_basic) => 9,
+      catalog_id(:ac_owl) => 10,
+      catalog_id(:ac_vulture) => 10,
+      catalog_id(:ac_double) => 10,
+      catalog_id(:ac_shower) => 9
+    }
+
+    %PlayerProgression{
+      base_level: 99,
+      job_level: 50,
+      base_exp: 0,
+      job_exp: 0,
+      job_id: hunter_id,
+      skill_point: 99,
+      status_point: 0,
+      job_change_levels: %{"second" => 40},
+      learned_skills: Map.merge(prior_ranks, learned)
+    }
   end
 
   defp catalog_name(skill_id) do

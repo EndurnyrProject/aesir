@@ -58,7 +58,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListViewTest do
         job_level: 1,
         job_id: @swordman_job_id,
         skill_point: 0,
-        learned_skills: %{}
+        learned_skills: %{1 => 9}
       },
       fields
     )
@@ -79,7 +79,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListViewTest do
   end
 
   describe "build/1" do
-    test "a Swordman with no points lists its tree entries at level 0, not upgradable" do
+    test "a Swordman with no points lists its own skills at level 0, not upgradable" do
       %SkillList{skills: skills} = SkillListView.build(progression(skill_point: 0))
 
       # The Swordman tree's point-learnable entries are 7 SM_* skills plus
@@ -89,7 +89,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListViewTest do
       assert length(skills) == 8
       assert Enum.count(skills, &String.starts_with?(&1.name, "SM_")) == 7
       assert Enum.count(skills, &String.starts_with?(&1.name, "NV_")) == 1
-      assert Enum.all?(skills, &(&1.level == 0))
+      assert Enum.all?(skills, &(&1.level == if(&1.skill_id == 1, do: 9, else: 0)))
       assert Enum.all?(skills, &(&1.upgradable == false))
     end
 
@@ -141,7 +141,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListViewTest do
 
     test "a learned skill reports its level and the cast cost for that level" do
       # SM_BASH at level 6 casts for sp_cost[5] == 15.
-      list = SkillListView.build(progression(learned_skills: %{@sm_bash_id => 6}))
+      list = SkillListView.build(progression(learned_skills: %{1 => 9, @sm_bash_id => 6}))
       bash = by_id(list, @sm_bash_id)
       assert bash.level == 6
       assert bash.sp == 15
@@ -239,7 +239,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListViewTest do
     test "an equipment grant above the learned level bumps the tree entry in place" do
       state = %PlayerState{
         stats: %{
-          progression: progression(learned_skills: %{@sm_bash_id => 1}),
+          progression: progression(learned_skills: %{1 => 9, @sm_bash_id => 1}),
           granted_skills: %{@sm_bash_id => 3}
         },
         plagiarized: nil
@@ -254,7 +254,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListViewTest do
     test "an equipment grant at or below the learned level keeps the level but blocks raising it" do
       state = %PlayerState{
         stats: %{
-          progression: progression(skill_point: 1, learned_skills: %{@sm_sword_id => 3}),
+          progression: progression(skill_point: 1, learned_skills: %{1 => 9, @sm_sword_id => 3}),
           granted_skills: %{@sm_sword_id => 1}
         },
         plagiarized: nil

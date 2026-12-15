@@ -237,10 +237,13 @@ defmodule Aesir.ZoneServer.Integration.RidingLifecycleTest do
 
   describe "learning Cavalier Mastery while mounted" do
     test "raises the learned level through the real SkillTree gate and shrinks the ASPD penalty immediately" do
+      swordman_skills = %{"1" => 9, "2" => 10, "3" => 10, "4" => 3, "5" => 10}
+
       character =
         insert_knight(%{
           option: @riding_bit,
-          learned_skills: riding_learned_skills()
+          job_change_levels: %{"second" => 40},
+          learned_skills: Map.merge(swordman_skills, riding_learned_skills())
         })
 
       session = start_knight_session(character, {150, 150})

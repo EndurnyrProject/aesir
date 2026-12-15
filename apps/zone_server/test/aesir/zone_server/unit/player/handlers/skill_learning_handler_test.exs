@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
   alias Aesir.ZoneServer.Mmo.Option
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Learned
   alias Aesir.ZoneServer.Mmo.SkillTree
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Party.Manager
@@ -48,6 +49,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
 
   defp swordman_state(skill_point, learned_skills) do
     player_state(@swordman_id, skill_point, learned_skills)
+  end
+
+  defp wizard_state do
+    mage = %{1 => 9, 9 => 10, 11 => 10, 14 => 9, 19 => 10, 20 => 10}
+    player_state(@wizard_id, 1, mage)
   end
 
   defp player_state(job_id, skill_point, learned_skills) do
@@ -92,7 +98,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
   describe "handle_learn_skill/2 valid request" do
     test "decrements the point, raises the level, persists, and syncs the list + skill_point" do
       sword_id = catalog_id(:sm_sword)
-      state = swordman_state(3, %{sword_id => 2})
+      state = swordman_state(3, %{1 => 9, sword_id => 2})
       test_pid = self()
 
       stub(Calculator, :calculate_stats, fn stats, 1000 -> stats end)
@@ -126,7 +132,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
       assert_received {:persisted, attrs}
 
       assert attrs == %{
-               learned_skills: %{Integer.to_string(sword_id) => 3},
+               learned_skills: %{"1" => 9, Integer.to_string(sword_id) => 3},
                skill_point: 2,
                hp: stats.current_state.hp,
                max_hp: stats.derived_stats.max_hp,
@@ -141,7 +147,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
 
     test "publishes party-visible maxima changed by learned-skill recalculation" do
       sword_id = catalog_id(:sm_sword)
-      state = swordman_state(1, %{})
+      state = swordman_state(1, %{1 => 9})
       game_state = %{state.game_state | party_id: 7}
       state = %{state | game_state: game_state}
       max_hp = game_state.stats.derived_stats.max_hp + 100
@@ -168,7 +174,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
   describe "handle_learn_skill/2 invalid request" do
     test "sends LearnSkillResult{ok: false}, spends no point, leaves state unchanged" do
       sword_id = catalog_id(:sm_sword)
-      state = swordman_state(0, %{})
+      state = swordman_state(0, %{1 => 9})
 
       reject(&CharacterPersistence.update_character/3)
 
@@ -180,7 +186,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
     end
 
     test "rejects the Sight Blaster permanent grant from ordinary learning" do
-      state = player_state(@wizard_id, 1, %{})
+      state = wizard_state()
       skill_id = catalog_id(:wz_sightblaster)
 
       reject(&CharacterPersistence.update_character/3)
@@ -194,7 +200,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
 
     test "drops a raise while worn equipment grants the skill, even at a lower level" do
       sword_id = catalog_id(:sm_sword)
-      state = swordman_state(3, %{sword_id => 3})
+      state = swordman_state(3, %{1 => 9, sword_id => 3})
       state = put_in(state.game_state.stats.granted_skills, %{sword_id => 1})
 
       reject(&CharacterPersistence.update_character/3)
@@ -204,7 +210,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
     end
 
     test "learns Estimation from the Wizard tree" do
-      state = player_state(@wizard_id, 1, %{})
+      state = wizard_state()
       skill_id = catalog_id(:wz_estimation)
 
       stub(Calculator, :calculate_stats, fn stats, 1000 -> stats end)
@@ -213,7 +219,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
 
       expect(CharacterPersistence, :update_character, fn 1000, attrs, async: true ->
         assert attrs.skill_point == 0
-        assert attrs.learned_skills == %{Integer.to_string(skill_id) => 1}
+        assert attrs.learned_skills[Integer.to_string(skill_id)] == 1
+
+        assert Map.delete(attrs.learned_skills, Integer.to_string(skill_id)) ==
+                 Learned.dump(state.game_state.stats.progression.learned_skills)
+
         {:ok, %{}}
       end)
 
@@ -246,7 +256,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
       stub(StatusSync, :send_params, fn _conn, _params -> :ok end)
       stub(CharacterPersistence, :update_character, fn 1000, _attrs, _opts -> {:ok, %{}} end)
 
-      base = swordman_state(1, %{})
+      base = swordman_state(1, %{1 => 9})
 
       game_state =
         put_in(
@@ -315,7 +325,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
 
       :ok = StatusStorage.apply_status(:player, 1000, :sc_riding, val1: 5)
 
-      state = swordman_state(1, %{})
+      state = swordman_state(1, %{1 => 9})
       state = put_in(state.game_state.option, riding_bit)
 
       assert {:noreply, _new_state} = SkillLearningHandler.handle_learn_skill(sword_id, state)

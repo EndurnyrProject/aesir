@@ -252,7 +252,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkJumpkickTest do
     end
 
     test "the client sees Flying Kick aimed at no target only while the window is open" do
-      player = kicker()
+      player = kicker(learned: %{1 => 9, 421 => 7})
 
       assert jump_kick_type(player) == 1
 

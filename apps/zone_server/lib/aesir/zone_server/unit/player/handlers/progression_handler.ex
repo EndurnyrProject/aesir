@@ -49,6 +49,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   alias Aesir.ZoneServer.Mmo.Skills.Knight.KnRiding
   alias Aesir.ZoneServer.Mmo.Skills.Merchant.McPushcart
   alias Aesir.ZoneServer.Mmo.SkillTree
+  alias Aesir.ZoneServer.Mmo.SkillTree.LearningJob
   alias Aesir.ZoneServer.Mmo.StatPoint
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
@@ -555,6 +556,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
     new_progression = %{
       progression
       | job_id: job_id,
+        job_change_levels: LearningJob.on_change(progression, job_id),
         learned_skills: kept_skills,
         job_level: 1,
         job_exp: 0
@@ -784,7 +786,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
         state,
         game_state,
         progression,
-        [class: job_id, learned_skills: Learned.dump(progression.learned_skills)] ++
+        [
+          class: job_id,
+          job_change_levels: progression.job_change_levels,
+          learned_skills: Learned.dump(progression.learned_skills)
+        ] ++
           mission_persist
       )
 

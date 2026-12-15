@@ -47,7 +47,6 @@ defmodule Aesir.ZoneServer.Integration.PriestSkillsTest do
     {:al_heal, 1},
     {:al_holywater, 1},
     {:al_ruwach, 1},
-    {:al_dp, 3},
     {:al_angelus, 2},
     {:mg_srecovery, 4},
     {:pr_macemastery, 1},
@@ -82,15 +81,26 @@ defmodule Aesir.ZoneServer.Integration.PriestSkillsTest do
   end
 
   test "a real Priest session learns every ordinary branch and exercises Mace Mastery" do
+    character = %Character{
+      id: 24_001,
+      account_id: 1,
+      name: "CompletePriest",
+      class: @priest_class,
+      base_level: 99,
+      job_level: 50,
+      job_change_levels: %{"second" => 40},
+      skill_point: 49,
+      learned_skills: %{
+        catalog_id(:nv_basic) => 9,
+        catalog_id(:al_dp) => 9,
+        catalog_id(:al_blessing) => 10,
+        catalog_id(:al_demonbane) => 10,
+        catalog_id(:al_crucis) => 10
+      }
+    }
+
     priest =
-      start_player_session(
-        id: 24_001,
-        name: "CompletePriest",
-        class: @priest_class,
-        base_level: 99,
-        job_level: 50,
-        skill_point: 60
-      )
+      start_player_session(character: character, map_name: "prontera", position: {150, 150})
 
     flush_packets()
 

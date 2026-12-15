@@ -116,8 +116,9 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
 
     progression = %PlayerProgression{
       job_id: assassin_job_id,
+      job_change_levels: %{"second" => 40},
       skill_point: 10,
-      learned_skills: %{}
+      learned_skills: %{1 => 9, 48 => 10, 49 => 10, 50 => 10, 51 => 9}
     }
 
     for quest_id <- [1_003, 1_004] do

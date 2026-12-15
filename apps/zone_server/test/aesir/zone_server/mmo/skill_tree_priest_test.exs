@@ -119,7 +119,14 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreePriestTest do
       job_id: priest_id,
       skill_point: 1,
       status_point: 0,
-      learned_skills: %{}
+      job_change_levels: %{"second" => 40},
+      learned_skills: %{
+        catalog_id(:nv_basic) => 9,
+        catalog_id(:al_dp) => 10,
+        catalog_id(:al_heal) => 10,
+        catalog_id(:al_incagi) => 10,
+        catalog_id(:al_blessing) => 9
+      }
     }
 
     assert {:error, :not_in_tree} = SkillTree.can_learn(progression, redemptio_id)

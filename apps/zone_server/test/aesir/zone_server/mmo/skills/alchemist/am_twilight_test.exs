@@ -269,18 +269,35 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmTwilightTest do
   end
 
   test "Twilight Alchemy is never learned with points, only granted" do
+    prior_ranks = [
+      nv_basic: 9,
+      mc_inccarry: 10,
+      mc_discount: 10,
+      mc_overcharge: 9,
+      mc_pushcart: 10,
+      am_learningpotion: 5,
+      am_pharmacy: 10
+    ]
+
+    learned =
+      Map.new(prior_ranks, fn {name, rank} ->
+        {:ok, definition} = Catalog.by_name(name)
+        {definition.id, rank}
+      end)
+
     progression = %PlayerProgression{
       job_id: 4019,
       base_level: 99,
       job_level: 50,
       skill_point: 10,
-      learned_skills: %{228 => 10}
+      job_change_levels: %{"second" => 40},
+      learned_skills: learned
     }
 
     for skill_id <- [496, 497, 498],
         do: assert({:error, _} = SkillTree.can_learn(progression, skill_id))
 
-    granted = %{progression | learned_skills: %{228 => 10, 496 => 1}}
+    granted = %{progression | learned_skills: Map.put(learned, 496, 1)}
     listed = SkillTree.available_for(granted) |> Enum.map(& &1.skill_id)
     assert 496 in listed
     refute 497 in listed

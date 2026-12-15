@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Integration.JobChangeIntegrationTest do
   alias Aesir.Net.SkillList
   alias Aesir.Repo
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.Skill.Learned
   alias Aesir.ZoneServer.Mmo.SkillTree
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -161,15 +162,21 @@ defmodule Aesir.ZoneServer.Integration.JobChangeIntegrationTest do
       cp_shield = catalog_id(:am_cp_shield)
       cp_armor = catalog_id(:am_cp_armor)
 
+      merchant_skills = %{
+        catalog_id(:nv_basic) => 9,
+        discount => 5,
+        inccarry => 5,
+        catalog_id(:mc_overcharge) => 10,
+        catalog_id(:mc_mammonite) => 10,
+        catalog_id(:mc_pushcart) => 9
+      }
+
       character =
         insert_novice(%{
           class: @merchant_class,
-          skill_point: 50,
-          learned_skills: %{
-            Integer.to_string(discount) => 5,
-            Integer.to_string(inccarry) => 3,
-            Integer.to_string(bash) => 3
-          }
+          job_level: 40,
+          skill_point: 1,
+          learned_skills: merchant_skills |> Map.put(bash, 3) |> Learned.dump()
         })
 
       session =
@@ -189,12 +196,11 @@ defmodule Aesir.ZoneServer.Integration.JobChangeIntegrationTest do
       progression = state.stats.progression
 
       assert progression.job_id == @alchemist_class
-      assert progression.learned_skills == %{discount => 5, inccarry => 3}
+      assert progression.learned_skills == merchant_skills
 
-      assert Repo.get(Character, character.id).learned_skills == %{
-               Integer.to_string(discount) => 5,
-               Integer.to_string(inccarry) => 3
-             }
+      persisted = Repo.get(Character, character.id)
+      assert persisted.job_change_levels == %{"second" => 40}
+      assert persisted.learned_skills == Learned.dump(merchant_skills)
 
       assert {:error, :missing_prerequisite} = SkillTree.can_learn(progression, demonstration)
 

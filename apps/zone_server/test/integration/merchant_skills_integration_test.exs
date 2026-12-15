@@ -164,7 +164,7 @@ defmodule Aesir.ZoneServer.Integration.MerchantSkillsIntegrationTest do
   defp start_merchant(opts \\ []) do
     zeny = Keyword.get(opts, :zeny, 1_000)
 
-    character = insert_merchant(zeny: zeny, skill_point: 20)
+    character = insert_merchant(zeny: zeny, skill_point: 20, learned_skills: %{"1" => 9})
 
     session =
       start_player_session(character: character, map_name: "prontera", position: {150, 150})

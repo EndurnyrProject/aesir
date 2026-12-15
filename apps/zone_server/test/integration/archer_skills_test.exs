@@ -78,6 +78,7 @@ defmodule Aesir.ZoneServer.Integration.ArcherSkillsTest do
           base_level: 50,
           job_level: 50,
           dex: 30,
+          learned_skills: %{"1" => 9},
           skill_point: 20
         )
 
@@ -95,7 +96,7 @@ defmodule Aesir.ZoneServer.Integration.ArcherSkillsTest do
                       }, _},
                      1_000
 
-      assert get_player_state(player.pid).stats.progression.learned_skills == %{}
+      assert get_player_state(player.pid).stats.progression.learned_skills == %{1 => 9}
 
       # Owl's Eye has no prerequisite; raise it to level 3 to unlock Vulture's Eye.
       for _ <- 1..3, do: learn(player.pid, owl)
@@ -120,6 +121,7 @@ defmodule Aesir.ZoneServer.Integration.ArcherSkillsTest do
       progression = get_player_state(player.pid).stats.progression
 
       assert progression.learned_skills == %{
+               1 => 9,
                owl => 3,
                vulture => 1,
                concentration => 1,
@@ -146,6 +148,7 @@ defmodule Aesir.ZoneServer.Integration.ArcherSkillsTest do
           base_level: 50,
           job_level: 50,
           dex: 30,
+          learned_skills: %{"1" => 9},
           skill_point: 20
         )
 

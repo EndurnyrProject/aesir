@@ -75,23 +75,33 @@ defmodule Aesir.ZoneServer.Integration.SkillLearningTest do
       |> put_in([Access.key!(:progression), Access.key!(:base_exp)], 0)
       |> put_in([Access.key!(:progression), Access.key!(:job_exp)], 0)
       |> put_in([Access.key!(:progression), Access.key!(:skill_point)], 0)
-      |> put_in([Access.key!(:progression), Access.key!(:learned_skills)], %{})
+      |> put_in([Access.key!(:progression), Access.key!(:learned_skills)], %{1 => 9})
 
     %{connection_pid: self(), game_state: %{base | stats: stats}}
   end
 
   defp fresh_priest_state do
-    base = PlayerState.new(%{character() | class: @priest_id, name: "Priesty"})
+    prior_skills = %{
+      catalog_id(:nv_basic) => 9,
+      catalog_id(:al_dp) => 9,
+      catalog_id(:al_blessing) => 10,
+      catalog_id(:al_demonbane) => 10,
+      catalog_id(:al_crucis) => 10
+    }
 
-    stats =
-      base.stats
-      |> put_in([Access.key!(:progression), Access.key!(:job_id)], @priest_id)
-      |> put_in([Access.key!(:progression), Access.key!(:base_level)], 99)
-      |> put_in([Access.key!(:progression), Access.key!(:job_level)], 50)
-      |> put_in([Access.key!(:progression), Access.key!(:skill_point)], 60)
-      |> put_in([Access.key!(:progression), Access.key!(:learned_skills)], %{})
+    base =
+      PlayerState.new(%{
+        character()
+        | class: @priest_id,
+          name: "Priesty",
+          base_level: 99,
+          job_level: 50,
+          job_change_levels: %{"second" => 40},
+          skill_point: 49,
+          learned_skills: prior_skills
+      })
 
-    %{connection_pid: self(), game_state: %{base | stats: stats}}
+    %{connection_pid: self(), game_state: base}
   end
 
   defp character do
@@ -159,7 +169,7 @@ defmodule Aesir.ZoneServer.Integration.SkillLearningTest do
                          skill_point: persisted_points
                        }}
 
-      assert learned_dump == %{Integer.to_string(sword_id) => 1}
+      assert learned_dump == %{"1" => 9, Integer.to_string(sword_id) => 1}
       assert persisted_points == points_before - 1
     end
 
@@ -173,7 +183,6 @@ defmodule Aesir.ZoneServer.Integration.SkillLearningTest do
           {:al_heal, 1},
           {:al_holywater, 1},
           {:al_ruwach, 1},
-          {:al_dp, 3},
           {:al_angelus, 2},
           {:mg_srecovery, 4},
           {:pr_macemastery, 1},

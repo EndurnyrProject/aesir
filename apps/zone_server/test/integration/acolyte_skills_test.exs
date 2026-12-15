@@ -115,6 +115,7 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
           base_level: 50,
           job_level: 50,
           int: 40,
+          learned_skills: %{"1" => 9},
           skill_point: 10
         )
 
@@ -133,7 +134,7 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
                      1_000
 
       progression = get_player_state(player.pid).stats.progression
-      assert progression.learned_skills == %{}
+      assert progression.learned_skills == %{1 => 9}
       assert progression.skill_point == 10
 
       # Heal has no prerequisite; raise it to level 3.
@@ -148,6 +149,7 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
       progression = get_player_state(player.pid).stats.progression
 
       assert progression.learned_skills == %{
+               1 => 9,
                heal => 3,
                incagi => 1,
                decagi => 1,
@@ -221,6 +223,8 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
           base_level: 50,
           int: 40,
           position: {150, 150},
+          job_level: 2,
+          learned_skills: %{"1" => 9},
           skill_point: 1
         )
 
@@ -306,6 +310,8 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
           base_level: 60,
           str: 40,
           dex: 30,
+          job_level: 21,
+          learned_skills: %{"1" => 9},
           skill_point: 20
         )
 
@@ -315,6 +321,7 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
           name: "Plain",
           class: @acolyte_class,
           base_level: 60,
+          job_level: 21,
           str: 40,
           dex: 30
         )
@@ -366,6 +373,8 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
           class: @acolyte_class,
           base_level: 60,
           vit: 30,
+          job_level: 21,
+          learned_skills: %{"1" => 9},
           skill_point: 20
         )
 
@@ -375,6 +384,7 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
           name: "Bare",
           class: @acolyte_class,
           base_level: 60,
+          job_level: 21,
           vit: 30
         )
 
@@ -538,6 +548,8 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
           class: @acolyte_class,
           base_level: 60,
           position: {150, 150},
+          job_level: 6,
+          learned_skills: %{"1" => 9},
           skill_point: 5
         )
 
@@ -577,6 +589,8 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
           class: @acolyte_class,
           base_level: 60,
           position: {180, 200},
+          job_level: 6,
+          learned_skills: %{"1" => 9},
           skill_point: 5
         )
 
@@ -616,6 +630,8 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
           name: "Pupil",
           class: @acolyte_class,
           base_level: 60,
+          job_level: 11,
+          learned_skills: %{"1" => 9},
           skill_point: 10
         )
 
@@ -634,7 +650,7 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
                      1_000
 
       progression = get_player_state(player.pid).stats.progression
-      assert progression.learned_skills == %{}
+      assert progression.learned_skills == %{1 => 9}
       assert progression.skill_point == 10
 
       # Divine Protection has no prerequisite; raise it to 3, then Demon Bane unlocks.
@@ -642,7 +658,7 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
       learn(player.pid, demonbane)
 
       progression = get_player_state(player.pid).stats.progression
-      assert progression.learned_skills == %{dp => 3, demonbane => 1}
+      assert progression.learned_skills == %{1 => 9, dp => 3, demonbane => 1}
       assert progression.skill_point == 6
     end
   end
@@ -674,6 +690,7 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
         hp: 500,
         max_sp: 200,
         sp: 200,
+        learned_skills: %{"1" => 9},
         skill_point: 5,
         last_map: "prontera",
         last_x: 150,

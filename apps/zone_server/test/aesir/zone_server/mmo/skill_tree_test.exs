@@ -82,7 +82,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeTest do
         job_id: @swordman_id,
         skill_point: 1,
         status_point: 0,
-        learned_skills: %{}
+        learned_skills: %{1 => 9}
       },
       Map.new(attrs)
     )
@@ -286,6 +286,62 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeTest do
     end
   end
 
+  test "a reset Knight has to spend the Swordman points again before learning Spear Mastery" do
+    spear = catalog_id(:kn_spearmastery)
+    {:ok, knight} = AvailableJobs.job_name_to_id(:knight)
+
+    reset =
+      swordman_progression(job_id: knight, learned_skills: %{1 => 9, spear => 1}, skill_point: 0)
+      |> SkillTree.reset_skills()
+
+    assert {:error, :not_in_tree} = SkillTree.learn(reset, spear)
+    refute Enum.any?(SkillTree.available_for(reset), &(&1.skill_id == spear))
+    assert :ok = SkillTree.can_learn(reset, catalog_id(:sm_sword))
+  end
+
+  test "only the ninth spent point opens the first job, not a quest grant" do
+    sword = catalog_id(:sm_sword)
+
+    before =
+      swordman_progression(
+        skill_point: 2,
+        learned_skills: %{1 => 8, catalog_id(:nv_firstaid) => 1}
+      )
+
+    assert {:error, :not_in_tree} = SkillTree.learn(before, sword)
+    assert {:ok, ready} = SkillTree.learn(before, 1)
+    assert :ok = SkillTree.can_learn(ready, sword)
+    assert Enum.any?(SkillTree.available_for(ready), &(&1.skill_id == sword and &1.upgradable))
+  end
+
+  test "promotion at job 40 unlocks Knight at 48 spent, missing history requires 58" do
+    {:ok, knight} = AvailableJobs.job_name_to_id(:knight)
+    spear = catalog_id(:kn_spearmastery)
+    learned = %{1 => 9, 2 => 10, 3 => 10, 4 => 10, 5 => 8}
+
+    early =
+      swordman_progression(
+        job_id: knight,
+        job_change_levels: %{"second" => 40},
+        learned_skills: learned,
+        skill_point: 12
+      )
+
+    assert {:error, :not_in_tree} = SkillTree.learn(early, spear)
+    assert {:ok, ready} = SkillTree.learn(early, 5)
+    assert :ok = SkillTree.can_learn(ready, spear)
+
+    legacy = %{
+      ready
+      | job_change_levels: %{},
+        learned_skills: Map.put(ready.learned_skills, 6, 9)
+    }
+
+    assert {:error, :not_in_tree} = SkillTree.learn(legacy, spear)
+    assert {:ok, ready} = SkillTree.learn(legacy, 6)
+    assert :ok = SkillTree.can_learn(ready, spear)
+  end
+
   describe "can_learn/2" do
     test "returns :ok for a learnable tree skill with a point and met levels" do
       progression = swordman_progression(skill_point: 1)
@@ -309,7 +365,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeTest do
     end
 
     test "returns :missing_prerequisite when a required skill is not high enough" do
-      progression = swordman_progression(learned_skills: %{})
+      progression = swordman_progression([])
 
       assert {:error, :missing_prerequisite} =
                SkillTree.can_learn(progression, catalog_id(:sm_twohand))
@@ -331,7 +387,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeTest do
 
     test "a satisfied prerequisite unlocks the dependent skill" do
       sword_id = catalog_id(:sm_sword)
-      progression = swordman_progression(learned_skills: %{sword_id => 1})
+      progression = swordman_progression(learned_skills: %{1 => 9, sword_id => 1})
       assert :ok = SkillTree.can_learn(progression, catalog_id(:sm_twohand))
     end
   end
@@ -339,7 +395,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeTest do
   describe "learn/2" do
     test "valid request bumps the level by one and spends a point" do
       sword_id = catalog_id(:sm_sword)
-      progression = swordman_progression(skill_point: 3, learned_skills: %{sword_id => 2})
+      progression = swordman_progression(skill_point: 3, learned_skills: %{1 => 9, sword_id => 2})
 
       {:ok, updated} = SkillTree.learn(progression, sword_id)
 
@@ -375,7 +431,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeTest do
     end
 
     test "annotates a level-0 skill with an unmet prerequisite as not upgradable" do
-      progression = swordman_progression(skill_point: 1, learned_skills: %{})
+      progression = swordman_progression(skill_point: 1)
       view = SkillTree.available_for(progression)
 
       entry = Enum.find(view, &(&1.skill_id == catalog_id(:sm_twohand)))
@@ -404,7 +460,11 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeTest do
     test "annotates each entry with the job that owns the skill" do
       {:ok, novice_id} = AvailableJobs.job_name_to_id(:novice)
       first_aid_id = catalog_id(:nv_firstaid)
-      view = SkillTree.available_for(swordman_progression(learned_skills: %{first_aid_id => 1}))
+
+      view =
+        SkillTree.available_for(
+          swordman_progression(learned_skills: %{1 => 9, first_aid_id => 1})
+        )
 
       sword = Enum.find(view, &(&1.skill_id == catalog_id(:sm_sword)))
       assert sword.owner_job_id == @swordman_id

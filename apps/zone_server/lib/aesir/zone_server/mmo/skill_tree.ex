@@ -33,16 +33,15 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
   alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
-  alias Aesir.ZoneServer.Mmo.JobManagement.Jobs
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Learned
   alias Aesir.ZoneServer.Mmo.SkillTree.Entry
+  alias Aesir.ZoneServer.Mmo.SkillTree.LearningJob
   alias Aesir.ZoneServer.Unit.Player.Stats.PlayerProgression
 
   @pt_key __MODULE__
   @basic_skill 1
-  @baby_novice 4023
 
   @typedoc "Temporary skill levels held on top of the learned ones, `%{skill_id => level}`."
   @type overlay :: %{pos_integer() => pos_integer()}
@@ -110,7 +109,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
   @doc """
   Authoritative gate for learning/raising a skill by one level.
 
-  Reads the player's job tree from `tree_for/1` and checks, in this order:
+  Uses the tree reached by spent points and checks, in this order:
 
     1. the skill is in the job's tree (else `{:error, :not_in_tree}`);
     2. the player has a skill point to spend (else `{:error, :no_skill_points}`);
@@ -120,8 +119,8 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
     5. the player meets the base/job level minimums (else `{:error, :level_too_low}`).
   """
   @spec can_learn(PlayerProgression.t(), non_neg_integer()) :: :ok | {:error, reason()}
-  def can_learn(%PlayerProgression{job_id: job_id} = progression, skill_id) do
-    case {entry(job_id, skill_id), Catalog.by_id(skill_id)} do
+  def can_learn(%PlayerProgression{} = progression, skill_id) do
+    case {entry(reached_job(progression), skill_id), Catalog.by_id(skill_id)} do
       {{:ok, _entry}, {:ok, %Definition{quest_skill: true}}} -> {:error, :not_in_tree}
       {{:ok, entry}, _definition} -> can_learn_entry(progression, entry)
       {:error, _definition} -> {:error, :not_in_tree}
@@ -138,7 +137,8 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
       progression.skill_point <= 0 ->
         {:error, :no_skill_points}
 
-      Learned.learned_level(progression.learned_skills, entry.skill_id) >= entry.max_level ->
+      Learned.learned_level(progression.learned_skills, entry.skill_id) >=
+          cap(progression.job_id, entry) ->
         {:error, :max_level}
 
       not requirements_met?(progression.learned_skills, entry.requires) ->
@@ -170,13 +170,13 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
   end
 
   @doc """
-  The player's full job tree as a list of `view_entry` maps, each annotated with
+  The tree reached by spent points as a list of `view_entry` maps, each annotated with
   the current level and an `upgradable` flag (`true` iff `can_learn/2` for that
   skill returns `:ok`). Drives the client skill list.
   """
   @spec available_for(PlayerProgression.t()) :: [view_entry()]
   def available_for(%PlayerProgression{job_id: job_id} = progression) do
-    tree = tree_for(job_id)
+    tree = tree_for(reached_job(progression))
 
     tree_entries =
       tree
@@ -211,7 +211,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
             skill_id: entry.skill_id,
             owner_job_id: entry.owner_job_id,
             level: Learned.learned_level(progression.learned_skills, entry.skill_id),
-            max_level: entry.max_level,
+            max_level: cap(progression.job_id, entry),
             requires: entry.requires,
             base_level: entry.base_level,
             job_level: entry.job_level,
@@ -319,26 +319,13 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
   defp quest_skill?(skill_id),
     do: match?({:ok, %Definition{quest_skill: true}}, Catalog.by_id(skill_id))
 
-  defp reached_job(%PlayerProgression{job_id: job_id, learned_skills: learned}) do
-    {:ok, novice} = Jobs.by_id(0)
-
+  defp reached_job(progression) do
     spent =
-      learned
-      |> Enum.reject(fn {skill_id, _level} -> quest_skill?(skill_id) end)
-      |> Enum.map(fn {_skill_id, level} -> level end)
-      |> Enum.sum()
+      for {id, level} <- progression.learned_skills, not quest_skill?(id), reduce: 0 do
+        total -> total + level
+      end
 
-    cond do
-      spent >= novice.max_job_level - 1 -> job_id
-      baby?(job_id) -> @baby_novice
-      true -> 0
-    end
-  end
-
-  defp baby?(job_id) do
-    {:ok, baby} = JobMapid.constant("EAJL_BABY")
-    mapid = JobMapid.from_job(job_id)
-    mapid >= 0 and band(mapid, baby) != 0
+    LearningJob.reached(progression, spent)
   end
 
   @doc "Returns learned skill IDs whose catalog definitions mark them as permanent quest skills."

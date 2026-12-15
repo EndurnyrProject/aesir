@@ -43,8 +43,8 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeDancerTest do
     {:ac_owl, 10},
     {:ac_vulture, 10},
     {:ac_concentration, 10},
-    {:ac_double, 10},
-    {:ac_shower, 10}
+    {:ac_double, 8},
+    {:ac_shower, 1}
   ]
 
   @dancer_order [
@@ -114,12 +114,13 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeDancerTest do
     for {name, _max_level, requires} <- @dancer_entries,
         name != "DC_WINKCHARM" do
       skill_id = catalog_id(atomize(name))
-      satisfied = Map.new(requires, fn {req, level} -> {catalog_id(atomize(req)), level} end)
+      prerequisites = Map.new(requires, fn {req, level} -> {catalog_id(atomize(req)), level} end)
+      satisfied = Map.merge(progression.learned_skills, prerequisites)
 
       assert SkillTree.can_learn(%{progression | learned_skills: satisfied}, skill_id) == :ok,
              "#{name} should be learnable with its full prerequisite set"
 
-      for dropped <- Map.keys(satisfied) do
+      for dropped <- Map.keys(prerequisites) do
         assert SkillTree.can_learn(
                  %{progression | learned_skills: Map.delete(satisfied, dropped)},
                  skill_id
@@ -148,12 +149,13 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeDancerTest do
     total_points = order |> Enum.map(&elem(&1, 1)) |> Enum.sum()
 
     final =
-      progression(novice_id)
+      progression(novice_id, [])
       |> Map.put(:skill_point, total_points)
       |> learn_all(@novice_order)
       |> Map.put(:job_id, archer_id)
       |> learn_all(@archer_order)
       |> Map.put(:job_id, dancer_id)
+      |> Map.put(:job_change_levels, %{"second" => 40})
       |> learn_all(@dancer_order)
 
     assert final.skill_point == 0
@@ -215,7 +217,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeDancerTest do
     end)
   end
 
-  defp progression(job_id) do
+  defp progression(job_id, prior_ranks \\ @novice_order ++ @archer_order) do
     %PlayerProgression{
       base_level: 99,
       job_level: 50,
@@ -224,7 +226,8 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeDancerTest do
       job_id: job_id,
       skill_point: 99,
       status_point: 0,
-      learned_skills: %{}
+      job_change_levels: if(prior_ranks == [], do: %{}, else: %{"second" => 40}),
+      learned_skills: Map.new(prior_ranks, fn {name, rank} -> {catalog_id(name), rank} end)
     }
   end
 

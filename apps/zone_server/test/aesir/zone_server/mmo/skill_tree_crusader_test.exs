@@ -155,11 +155,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeCrusaderTest do
     {:ok, crusader_id} = AvailableJobs.job_name_to_id(:crusader)
     total_points = @learning_order |> Enum.map(&elem(&1, 1)) |> Enum.sum()
 
-    progression =
-      crusader_progression(crusader_id,
-        skill_point: total_points,
-        learned_skills: %{catalog_id(:sm_endure) => 1}
-      )
+    progression = crusader_progression(crusader_id, skill_point: total_points)
 
     final =
       Enum.reduce(@learning_order, progression, fn {name, max_level}, acc ->
@@ -171,7 +167,9 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeCrusaderTest do
       end)
 
     assert final.skill_point == 0
-    assert map_size(final.learned_skills) == length(@learning_order) + 1
+
+    assert map_size(final.learned_skills) ==
+             length(@learning_order) + map_size(progression.learned_skills)
 
     for {name, max_level} <- @learning_order do
       assert final.learned_skills[catalog_id(name)] == max_level
@@ -259,6 +257,17 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeCrusaderTest do
   end
 
   defp crusader_progression(crusader_id, attrs) do
+    {learned, attrs} = Keyword.pop(attrs, :learned_skills, %{})
+
+    prior_ranks = %{
+      catalog_id(:nv_basic) => 9,
+      catalog_id(:sm_sword) => 10,
+      catalog_id(:sm_recovery) => 10,
+      catalog_id(:sm_provoke) => 10,
+      catalog_id(:sm_bash) => 8,
+      catalog_id(:sm_endure) => 1
+    }
+
     Map.merge(
       %PlayerProgression{
         base_level: 99,
@@ -268,7 +277,8 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeCrusaderTest do
         job_id: crusader_id,
         skill_point: 0,
         status_point: 0,
-        learned_skills: %{}
+        job_change_levels: %{"second" => 40},
+        learned_skills: Map.merge(prior_ranks, learned)
       },
       Map.new(attrs)
     )

@@ -53,20 +53,22 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeAssassinTest do
   end
 
   test "every Assassin skill opens exactly at its complete prerequisite boundary" do
-    progression = progression()
-
     for {name, _max_level, requires} <- @assassin_entries do
       skill_id = catalog_id(atomize(name))
 
       satisfied =
         Map.new(requires, fn {required, level} -> {catalog_id(atomize(required)), level} end)
 
-      assert :ok = SkillTree.can_learn(%{progression | learned_skills: satisfied}, skill_id)
+      progression = progression(learned_skills: satisfied)
+      assert :ok = SkillTree.can_learn(progression, skill_id)
 
       for required_id <- Map.keys(satisfied) do
         assert {:error, :missing_prerequisite} =
                  SkillTree.can_learn(
-                   %{progression | learned_skills: Map.delete(satisfied, required_id)},
+                   %{
+                     progression
+                     | learned_skills: Map.delete(progression.learned_skills, required_id)
+                   },
                    skill_id
                  )
       end
@@ -126,6 +128,17 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeAssassinTest do
   end
 
   defp progression(attrs \\ []) do
+    {learned, attrs} = Keyword.pop(attrs, :learned_skills, %{})
+
+    prior_ranks = %{
+      catalog_id(:nv_basic) => 9,
+      catalog_id(:tf_double) => 10,
+      catalog_id(:tf_miss) => 10,
+      catalog_id(:tf_steal) => 10,
+      catalog_id(:tf_hiding) => 9,
+      catalog_id(:tf_poison) => 10
+    }
+
     Map.merge(
       %PlayerProgression{
         base_level: 99,
@@ -135,7 +148,8 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeAssassinTest do
         job_id: job_id(:assassin),
         skill_point: 99,
         status_point: 0,
-        learned_skills: %{}
+        job_change_levels: %{"second" => 40},
+        learned_skills: Map.merge(prior_ranks, learned)
       },
       Map.new(attrs)
     )

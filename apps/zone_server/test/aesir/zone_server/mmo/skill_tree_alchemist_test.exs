@@ -59,7 +59,23 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeAlchemistTest do
     assert bioethics.quest_owner_job == :alchemist
     assert Map.has_key?(tree, bioethics_id)
 
-    progression = %PlayerProgression{job_id: alchemist_id, skill_point: 1, learned_skills: %{}}
+    learned =
+      Map.new(
+        [nv_basic: 9, mc_inccarry: 10, mc_discount: 10, mc_overcharge: 9, mc_pushcart: 10],
+        fn
+          {name, rank} ->
+            {:ok, definition} = Catalog.by_name(name)
+            {definition.id, rank}
+        end
+      )
+
+    progression = %PlayerProgression{
+      job_id: alchemist_id,
+      skill_point: 1,
+      job_change_levels: %{"second" => 40},
+      learned_skills: learned
+    }
+
     assert {:error, :not_in_tree} = SkillTree.can_learn(progression, bioethics_id)
     assert {:ok, %{^bioethics_id => 1}} = Grant.grant(%{}, bioethics_id, 1)
     refute log =~ ~s(references unimplemented skill "AM_BIOETHICS")

@@ -36,6 +36,7 @@ defmodule Aesir.Commons.Models.Character do
           status_point: integer(),
           skill_point: integer(),
           learned_skills: map(),
+          job_change_levels: map(),
           vars: map(),
           option: integer(),
           cart: integer(),
@@ -127,6 +128,7 @@ defmodule Aesir.Commons.Models.Character do
     field :status_point, :integer, default: 0
     field :skill_point, :integer, default: 0
     field :learned_skills, :map, default: %{}
+    field :job_change_levels, :map, default: %{}
     field :vars, :map, default: %{}
     field :option, :integer, default: 0
     field :cart, :integer, default: 0
@@ -217,6 +219,7 @@ defmodule Aesir.Commons.Models.Character do
       :status_point,
       :skill_point,
       :learned_skills,
+      :job_change_levels,
       :vars,
       :option,
       :cart,

@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Integration.HunterProgressionIntegrationTest do
   alias Aesir.Repo
   alias Aesir.ZoneServer.Mmo.Option
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.Skill.Learned
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
 
@@ -75,7 +76,12 @@ defmodule Aesir.ZoneServer.Integration.HunterProgressionIntegrationTest do
     falcon = catalog_id(:ht_falcon)
     land_mine = catalog_id(:ht_landmine)
 
-    character = insert_hunter(%{skill_point: 30})
+    character =
+      insert_hunter(%{
+        job_change_levels: %{"second" => 40},
+        skill_point: 30,
+        learned_skills: Learned.dump(prior_archer_skills())
+      })
 
     session =
       start_player_session(character: character, map_name: "prontera", position: {150, 150})
@@ -93,7 +99,6 @@ defmodule Aesir.ZoneServer.Integration.HunterProgressionIntegrationTest do
                     }, _},
                    1_000
 
-    for _ <- 1..3, do: learn(session.pid, catalog_id(:ac_owl))
     learn(session.pid, catalog_id(:ac_vulture))
     learn(session.pid, catalog_id(:ac_concentration))
     for _ <- 1..5, do: learn(session.pid, land_mine)
@@ -113,26 +118,31 @@ defmodule Aesir.ZoneServer.Integration.HunterProgressionIntegrationTest do
 
     progression = get_player_state(session.pid).stats.progression
 
-    assert progression.learned_skills == %{
-             catalog_id(:ac_owl) => 3,
-             catalog_id(:ac_vulture) => 1,
-             catalog_id(:ac_concentration) => 1,
-             land_mine => 5,
-             catalog_id(:ht_beastbane) => 1,
-             falcon => 1,
-             catalog_id(:ht_blitzbeat) => 5,
-             catalog_id(:ht_steelcrow) => 1,
-             catalog_id(:ht_detecting) => 1,
-             catalog_id(:ht_removetrap) => 1,
-             catalog_id(:ht_springtrap) => 1
-           }
+    assert progression.learned_skills ==
+             Map.merge(prior_archer_skills(), %{
+               catalog_id(:ac_vulture) => 10,
+               catalog_id(:ac_concentration) => 1,
+               land_mine => 5,
+               catalog_id(:ht_beastbane) => 1,
+               falcon => 1,
+               catalog_id(:ht_blitzbeat) => 5,
+               catalog_id(:ht_steelcrow) => 1,
+               catalog_id(:ht_detecting) => 1,
+               catalog_id(:ht_removetrap) => 1,
+               catalog_id(:ht_springtrap) => 1
+             })
   end
 
   test "the trap branch is gated by learning order and publishes exactly the 17 Hunter skills" do
     skid_trap = catalog_id(:ht_skidtrap)
     ankle_snare = catalog_id(:ht_anklesnare)
 
-    character = insert_hunter(%{skill_point: 30})
+    character =
+      insert_hunter(%{
+        job_change_levels: %{"second" => 40},
+        skill_point: 30,
+        learned_skills: Learned.dump(prior_archer_skills())
+      })
 
     session =
       start_player_session(character: character, map_name: "prontera", position: {150, 150})
@@ -154,7 +164,10 @@ defmodule Aesir.ZoneServer.Integration.HunterProgressionIntegrationTest do
     skill_list = learn(session.pid, ankle_snare)
 
     progression = get_player_state(session.pid).stats.progression
-    assert progression.learned_skills == %{skid_trap => 1, ankle_snare => 1}
+
+    assert progression.learned_skills ==
+             Map.merge(prior_archer_skills(), %{skid_trap => 1, ankle_snare => 1})
+
     assert progression.skill_point == 28
 
     assert hunter_owned_names(skill_list) == @published_hunter_skills
@@ -169,8 +182,9 @@ defmodule Aesir.ZoneServer.Integration.HunterProgressionIntegrationTest do
 
     character =
       insert_hunter(%{
+        job_change_levels: %{"second" => 40},
         skill_point: 5,
-        learned_skills: %{Integer.to_string(phantasmic) => 1},
+        learned_skills: prior_archer_skills() |> Map.put(phantasmic, 1) |> Learned.dump(),
         last_x: x,
         last_y: y,
         save_x: x,
@@ -200,8 +214,8 @@ defmodule Aesir.ZoneServer.Integration.HunterProgressionIntegrationTest do
 
     reset = get_player_state(session.pid).stats.progression
 
-    assert reset.learned_skills == %{phantasmic => 1}
-    assert reset.skill_point == 5
+    assert reset.learned_skills == %{catalog_id(:nv_basic) => 9, phantasmic => 1}
+    assert reset.skill_point == 44
   end
 
   test "skill reset drops Falconry and clears the Falcon option, status, and persistence" do
@@ -337,6 +351,16 @@ defmodule Aesir.ZoneServer.Integration.HunterProgressionIntegrationTest do
       |> Repo.insert()
 
     character
+  end
+
+  defp prior_archer_skills do
+    %{
+      catalog_id(:nv_basic) => 9,
+      catalog_id(:ac_owl) => 10,
+      catalog_id(:ac_vulture) => 9,
+      catalog_id(:ac_double) => 10,
+      catalog_id(:ac_shower) => 10
+    }
   end
 
   defp falcon_learned_skills do

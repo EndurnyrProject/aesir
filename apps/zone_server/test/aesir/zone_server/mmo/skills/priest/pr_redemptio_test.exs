@@ -149,6 +149,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptioTest do
   end
 
   test "is catalogued but unavailable through ordinary Priest skill-point learning" do
+    prior_ranks = [nv_basic: 9, al_dp: 10, al_heal: 10, al_incagi: 10, al_blessing: 9]
+
+    learned =
+      Map.new(prior_ranks, fn {name, rank} ->
+        {:ok, definition} = Catalog.by_name(name)
+        {definition.id, rank}
+      end)
+
     progression = %PlayerProgression{
       base_level: 99,
       job_level: 50,
@@ -157,7 +165,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptioTest do
       job_id: 8,
       skill_point: 1,
       status_point: 0,
-      learned_skills: %{}
+      job_change_levels: %{"second" => 40},
+      learned_skills: learned
     }
 
     assert {:error, :not_in_tree} = SkillTree.can_learn(progression, 1014)
