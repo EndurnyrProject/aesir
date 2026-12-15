@@ -25,9 +25,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SitHandler do
   alias Aesir.Net.DamageDealt
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.ActionBlocks
+  alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
@@ -47,6 +50,36 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SitHandler do
   # Peaceful Break and Happy Break, and their one-cell splash.
   @breaks [422, 423]
   @rest_range 1
+
+  @doc "Settles a forced sit on application and stands the player when the last hold ends."
+  @spec settle_events(SessionState.t(), [Interpreter.status_event()]) :: SessionState.t()
+  def settle_events(state, events) do
+    holds = Registry.statuses_with_flag(:force_sit)
+
+    Enum.reduce(events, state, fn {id, event}, state ->
+      if id in holds, do: settle_hold(state, id, event), else: state
+    end)
+  end
+
+  defp settle_hold(%{game_state: player} = state, id, :apply) do
+    if player.action_state != :sitting and PlayerState.living?(player) and
+         StatusStorage.has_status?(:player, player.character_id, id) do
+      stopped = MovementHandler.stop_for_action(%{state | step_action: nil})
+      {:ok, idle} = PlayerState.transition_to(stopped.game_state, :idle)
+      # Sitting stops a walk and an attack, not a cast already in flight.
+      ready = PlayerState.clear_pickup_intent(%{idle | casting: player.casting})
+      {:noreply, seated} = transition(stopped, ready, :sitting, :settle_rest)
+      seated
+    else
+      state
+    end
+  end
+
+  defp settle_hold(%{game_state: player} = state, _id, :removed) do
+    if Interpreter.has_active_flag?(:player, player.character_id, :force_sit),
+      do: state,
+      else: stand_and_settle(state)
+  end
 
   def handle_sit(%{game_state: game_state} = state) do
     if Interpreter.can_sit?(game_state.character_id),

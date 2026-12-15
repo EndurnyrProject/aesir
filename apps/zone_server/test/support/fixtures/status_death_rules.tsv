@@ -37,6 +37,7 @@ sc_autoberserk	ends	ends
 sc_autoguard	ends	ends
 sc_autospell	survives	survives
 sc_avoid	ends	ends
+sc_banana_bomb_sitdown	ends	ends
 sc_basilica	ends	ends
 sc_basilica_buff	ends	ends
 sc_basilica_caster	ends	ends
@@ -258,6 +259,7 @@ sc_sightblaster	ends	ends
 sc_signumcrucis	ends	ends
 sc_silence	ends	ends
 sc_siroma_ice_tea	survives	survives
+sc_sitdown_force	ends	ends
 sc_skf_aspd	survives	absent
 sc_skf_cast	survives	absent
 sc_sleep	ends	ends

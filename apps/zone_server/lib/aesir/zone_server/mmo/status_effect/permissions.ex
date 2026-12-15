@@ -143,21 +143,21 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Permissions do
   """
   @spec can_sit?(integer()) :: boolean()
   def can_sit?(unit_id) do
-    can_stand?(unit_id) and
+    not body_locked?(unit_id) and
       not match?(%StatusEntry{}, StatusStorage.get_status(:player, unit_id, :sc_dancing)) and
       not channeling_gravitation?(:player, unit_id)
   end
 
   @doc """
-  Returns whether a player may stand up: no body state (stone, freeze, stun,
-  sleep) holds them. The petrification wait phase does not.
+  A player can stand voluntarily unless held by a forced sit or a locking
+  body state (stone, freeze, stun, sleep). The petrification wait does not lock.
   """
   @spec can_stand?(integer()) :: boolean()
-  def can_stand?(unit_id) do
-    :player
-    |> StatusStorage.get_unit_statuses(unit_id)
-    |> Enum.all?(&(not locking_body_state?(&1)))
-  end
+  def can_stand?(unit_id),
+    do: not body_locked?(unit_id) and not has_active_flag?(:player, unit_id, :force_sit)
+
+  defp body_locked?(unit_id),
+    do: Enum.any?(StatusStorage.get_unit_statuses(:player, unit_id), &locking_body_state?/1)
 
   defp locking_body_state?(%StatusEntry{type: type}) do
     case Registry.get_definition(type) do

@@ -38,8 +38,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
     - `:flags` - behavior flags; `:no_pick_item` stops a player holder picking
       up items and `:no_interact` drops its sit and stand requests; `:failed_mado`
       refuses a no-avoid start while the target carries the Madogear option;
-      `:stop_attacking`
-      stops the holder's attack when the status starts, `:on_touch` re-runs
+      `:force_sit` seats the player and prevents voluntary standing until the
+      last such status ends; `:stop_attacking` stops the holder's attack when
+      the status starts, `:on_touch` re-runs
       the touch check of a player's cell when the status ends, and
       `:remove_on_move` ends the status on every position change on the
       holder's map, its own cell included, but not on a warp; `:send_look`

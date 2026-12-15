@@ -39,6 +39,7 @@ sc_autoberserk	-	-
 sc_autoguard	-	-
 sc_autospell	-	-
 sc_avoid	-	-
+sc_banana_bomb_sitdown	-	-
 sc_basilica	-	-
 sc_batkfood	-	-
 sc_battleorder	-	-
@@ -257,6 +258,7 @@ sc_sightblaster	-	-
 sc_signumcrucis	sc_signumcrucis	sc_signumcrucis
 sc_silence	sc_gvg_silence,sc_inspiration,sc_protection,sc_refresh,sc_silence	sc_gvg_silence,sc_inspiration,sc_refresh,sc_silence
 sc_siroma_ice_tea	-	-
+sc_sitdown_force	-	-
 sc_skf_aspd	-	absent
 sc_skf_cast	-	absent
 sc_sleep	sc_gvg_sleep,sc_inspiration,sc_protection,sc_refresh,sc_sleep	sc_gvg_sleep,sc_inspiration,sc_refresh,sc_sleep

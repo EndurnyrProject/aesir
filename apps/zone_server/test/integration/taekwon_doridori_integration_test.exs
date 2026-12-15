@@ -9,8 +9,10 @@ defmodule Aesir.ZoneServer.Integration.TaekwonDoridoriIntegrationTest do
 
   alias Aesir.Net.ActionRequest
   alias Aesir.Net.DoridoriRequest
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Player.PlayerSession
 
   @moduletag :capture_log
 
@@ -46,6 +48,26 @@ defmodule Aesir.ZoneServer.Integration.TaekwonDoridoriIntegrationTest do
            end)
 
     refute :sys.get_state(first_player.pid).regen_timing.doridori
+  end
+
+  test "a forced sit shares rest with a neighbor and damage ends it despite the hold" do
+    {first, neighbor} = taekwon({150, 150})
+    {character, player} = taekwon({151, 150})
+    PlayerSession.sit(neighbor.pid)
+    assert get_player_state(neighbor.pid).action_state == :sitting
+
+    :ok = Interpreter.apply_status(:player, character.id, :sc_sitdown_force, duration: 10_000)
+
+    assert eventually(fn ->
+             get_player_state(player.pid).taekwon_rest and
+               get_player_state(neighbor.pid).taekwon_rest
+           end)
+
+    PlayerSession.apply_damage(player.pid, 1, {:player, first.id})
+    assert get_player_state(player.pid).action_state == :idle
+    refute get_player_state(player.pid).taekwon_rest
+    assert eventually(fn -> not get_player_state(neighbor.pid).taekwon_rest end)
+    assert StatusStorage.has_status?(:player, character.id, :sc_sitdown_force)
   end
 
   defp taekwon(position) do

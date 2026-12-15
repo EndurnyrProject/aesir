@@ -40,6 +40,7 @@ sc_autoberserk	-	-
 sc_autoguard	-	-
 sc_autospell	-	-
 sc_avoid	-	-
+sc_banana_bomb_sitdown	-	-
 sc_basilica	-	NoMoveCond,NoAttack
 sc_batkfood	-	-
 sc_battleorder	-	-
@@ -258,6 +259,7 @@ sc_sightblaster	-	-
 sc_signumcrucis	-	-
 sc_silence	NoCast	NoCast
 sc_siroma_ice_tea	-	-
+sc_sitdown_force	-	-
 sc_skf_aspd	-	absent
 sc_skf_cast	-	absent
 sc_sleep	NoMove,NoCast,NoAttack	NoMove,NoCast,NoAttack
