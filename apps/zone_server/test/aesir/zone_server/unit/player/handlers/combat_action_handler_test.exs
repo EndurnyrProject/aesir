@@ -68,30 +68,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandlerTest do
                PacketHandler.handle_message(%ActionRequest{target_id: 0, action: 2}, state)
     end
 
-    test "a sit ActionRequest is blocked when NV_BASIC < 3" do
-      state = sit_state(%{})
-
+    test "a sit request below Basic Skill level 3 reports the sit failure" do
       reject(&CombatActionHandler.handle_attack_request/3)
 
-      log =
-        capture_log(fn ->
-          assert {:noreply, ^state} =
-                   PacketHandler.handle_message(%ActionRequest{target_id: 0, action: 2}, state)
-        end)
+      for skills <- [%{}, %{@nv_basic_id => 2}] do
+        state = sit_state(skills)
 
-      assert log =~ "NV_BASIC"
-    end
+        assert {:noreply, ^state} =
+                 PacketHandler.handle_message(%ActionRequest{target_id: 0, action: 2}, state)
 
-    test "a sit ActionRequest is blocked at NV_BASIC level 2" do
-      state = sit_state(%{@nv_basic_id => 2})
-
-      log =
-        capture_log(fn ->
-          assert {:noreply, ^state} =
-                   PacketHandler.handle_message(%ActionRequest{target_id: 0, action: 2}, state)
-        end)
-
-      assert log =~ "NV_BASIC"
+        assert_received {:send, :gameplay,
+                         {:skill_cast_failed,
+                          %SkillCastFailed{
+                            skill_id: 1,
+                            reason: :SKILL_CAST_FAILURE_REASON_BASIC_SKILL_LEVEL,
+                            detail: 2
+                          }}}
+      end
     end
 
     test "a stand ActionRequest passes when NV_BASIC >= 3" do
@@ -108,6 +101,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandlerTest do
     progression = %PlayerProgression{learned_skills: learned_skills}
 
     %{
+      connection_pid: self(),
       game_state: %PlayerState{
         character_id: 1000,
         map_name: "prontera",

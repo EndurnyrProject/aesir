@@ -11,7 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Novice.NvBasic do
     |-----------------|-------------------|
     | >= 1            | trade             |
     | >= 2            | emotions          |
-    | >= 3            | sit / stand       |
+    | >= 3            | sit down          |
     | >= 4            | create chat room  |
     | >= 7            | create/join party |
 

@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SitHandlerTest do
   alias Aesir.Net.ActionRequest
   alias Aesir.Net.ChatNotice
   alias Aesir.Net.DamageDealt
+  alias Aesir.Net.SkillCastFailed
   alias Aesir.Net.UnitDespawn
   alias Aesir.ZoneServer.Constants.DespawnReason
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -36,6 +37,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SitHandlerTest do
              SitHandler.handle_stand(%{game_state: player})
 
     assert_receive {:"$gen_cast", {:send_packet, %DamageDealt{src_id: 1, type: 3}}}
+  end
+
+  test "a seated player can request to stand without Basic Skill" do
+    seated = %{player(1, :sitting) | pending_map_load: nil}
+    seated = put_in(seated.stats.progression.learned_skills, %{})
+
+    state = %SessionState{
+      game_state: register(seated),
+      connection_pid: self(),
+      regen_timing: %Timing{}
+    }
+
+    assert {:noreply, %{game_state: %{action_state: :idle}}} =
+             PacketHandler.handle_message(%ActionRequest{action: 3}, state)
+
+    assert_receive {:"$gen_cast", {:send_packet, %DamageDealt{src_id: 1, type: 3}}}
+    refute_received {:send, _, {_, %SkillCastFailed{}}}
   end
 
   test "a forced stand ends Tension Relax and restarts the sitting regeneration" do

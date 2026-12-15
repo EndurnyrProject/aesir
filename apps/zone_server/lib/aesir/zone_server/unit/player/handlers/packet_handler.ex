@@ -67,6 +67,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
   alias Aesir.Net.RankingRequest
   alias Aesir.Net.Respawn
   alias Aesir.Net.SkillCast
+  alias Aesir.Net.SkillCastFailed
   alias Aesir.Net.SkillMenuReply
   alias Aesir.Net.SkillTextInputReply
   alias Aesir.Net.StatUp
@@ -297,6 +298,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
              state.game_state.character_id,
              :no_interact
            ) do
+      state = state |> MovementHandler.stop_for_action() |> CombatActionHandler.end_attack()
       handle_posture_request(request, state)
     else
       _refused -> {:noreply, state}
@@ -766,40 +768,25 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
     )
   end
 
-  # Reads the player's learned NV_BASIC level and gates the action via
-  # `NvBasic.allows_action?/2`. Returns `:ok` when the player lacks a stats
-  # struct (e.g. pre-spawn), so an early client action never crashes the session.
-  # NV_BASIC >= 3 gate.
-  # NOTE: also bypass when SU_BASIC_SKILL >= 1 is implemented.
-  # A sit or stand request stops a walk in progress and ends the attack first,
-  # whatever follows.
+  # Only sitting down requires Basic Skill. Standing up is always skill-free.
   defp handle_posture_request(%ActionRequest{action: 2}, state) do
-    state = state |> MovementHandler.stop_for_action() |> CombatActionHandler.end_attack()
-
     case nv_basic_gate(state, :sit) do
       :ok ->
         SitHandler.handle_sit_request(state)
 
-      {:error, _} ->
-        Logger.warning("Player blocked from sitting: NV_BASIC level too low")
+      {:error, :basic_skill_level} ->
+        MessageRouter.send_to(state.connection_pid, %SkillCastFailed{
+          skill_id: NvBasic.definition().id,
+          reason: :SKILL_CAST_FAILURE_REASON_BASIC_SKILL_LEVEL,
+          detail: 2
+        })
+
         {:noreply, state}
     end
   end
 
-  # Standing up is gated the same as sitting in rAthena (DMG_SIT_DOWN path
-  # checks NV_BASIC < 3); a player who can't sit can't stand either.
-  defp handle_posture_request(%ActionRequest{action: 3}, state) do
-    state = state |> MovementHandler.stop_for_action() |> CombatActionHandler.end_attack()
-
-    case nv_basic_gate(state, :sit) do
-      :ok ->
-        SitHandler.handle_stand_request(state)
-
-      {:error, _} ->
-        Logger.warning("Player blocked from standing: NV_BASIC level too low")
-        {:noreply, state}
-    end
-  end
+  defp handle_posture_request(%ActionRequest{action: 3}, state),
+    do: SitHandler.handle_stand_request(state)
 
   defp nv_basic_gate(%{game_state: %PlayerState{stats: %Stats{} = stats}}, action),
     do: NvBasic.allows_action?(Stats.effective_skills(stats), action)
