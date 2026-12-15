@@ -3,9 +3,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler do
   NPC trigger areas for a player session: entering, leaving, and the
   `OnTouch_` one-toucher rule.
 
-  The scan (`scan/1`) runs whenever the player lands on a cell: each walk
-  step, a knockback, the map-load acknowledgement, the end of a concealing
-  status, and an NPC in whose area the player stands becoming visible. The
+  The scan (`scan/1`) runs on each walk step, a knockback, the map-load
+  acknowledgement and the end of a concealing status. The
   caller resolves the warp under the player first (`warp_underfoot/1`); a
   fired warp ends the scan. For every visible trigger area containing the
   player and not yet entered, the NPC's labels decide what fires:
@@ -73,10 +72,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler do
   """
   @spec appeared_warp(PlayerState.t(), non_neg_integer()) :: Warp.t() | nil
   def appeared_warp(%{map_name: map, x: x, y: y, character_id: char_id}, gid) do
-    case Warps.fetch(gid) do
-      {:ok, %Warp{map: ^map} = warp} -> warp_at([warp], x, y, char_id)
-      _elsewhere -> nil
-    end
+    map
+    |> warps_for_map()
+    |> Enum.filter(&(Warp.Registry.entity_id(&1) == gid))
+    |> warp_at(x, y, char_id)
   end
 
   defp warp_at(warps, x, y, char_id) do
@@ -138,21 +137,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler do
   """
   @spec touch_appeared(SessionState.t(), non_neg_integer()) :: SessionState.t()
   def touch_appeared(%{game_state: game_state} = state, gid) do
-    rects =
-      game_state.map_name
-      |> NpcRegistry.touch_rects()
-      |> Enum.filter(&match?({^gid, _xs, _ys}, &1))
-
-    touch_cell(state, rects)
+    if still_inside?(gid, game_state) and can_enter?(gid, game_state),
+      do: touch(state, gid),
+      else: state
   end
 
   defp touch_cell(%{game_state: game_state} = state, rects) do
     rects
     |> Enum.filter(fn {gid, xs, ys} ->
-      game_state.x in xs and game_state.y in ys and
-        not MapSet.member?(game_state.inside_npc_areas, gid) and NpcSession.touchable?(gid)
+      game_state.x in xs and game_state.y in ys and can_enter?(gid, game_state)
     end)
     |> Enum.reduce(state, fn {gid, _xs, _ys}, acc -> touch(acc, gid) end)
+  end
+
+  defp can_enter?(gid, game_state) do
+    not MapSet.member?(game_state.inside_npc_areas, gid) and NpcSession.touchable?(gid)
   end
 
   @doc """

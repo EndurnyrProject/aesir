@@ -872,10 +872,8 @@ defmodule Aesir.ZoneServer.Npc.Session do
   defp effectively_visible?(%{enabled?: enabled?, hidden?: hidden?, cloaked?: cloaked?}),
     do: enabled? and not hidden? and not cloaked?
 
-  # Enabling, unhiding or uncloaking an NPC re-runs the touch check for every
-  # player standing in its trigger area, whether or not the change made it
-  # visible: the player's own check reads the flags again. The NPC is named so
-  # a player whose NPC clicks are blocked is still touched by it alone.
+  # Each player in the area checks this NPC alone, reading its flags again
+  # in case enabling, unhiding or uncloaking it left it untouchable.
   @spec recheck_touch_area(non_neg_integer()) :: :ok
   defp recheck_touch_area(gid) do
     case resolve(gid) do

@@ -376,6 +376,16 @@ defmodule Aesir.ZoneServer.Npc.OnTouchTest do
   end
 
   describe "overlapping trigger rects" do
+    test "only the appearing NPC touches a player standing in both areas" do
+      state = walking_state(81, 50, [])
+      gid = gid_for(OverlapNpcB)
+
+      {:noreply, touched} = MovementHandler.recheck_touch(state, {@map, 81, 50}, gid)
+
+      assert touched.game_state.inside_npc_areas == MapSet.new([gid])
+      assert_receive {:touched, OverlapNpcB}
+    end
+
     test "both placements are entered once each; staying in the overlap fires nothing new" do
       gid_a = gid_for(OverlapNpcA)
       gid_b = gid_for(OverlapNpcB)

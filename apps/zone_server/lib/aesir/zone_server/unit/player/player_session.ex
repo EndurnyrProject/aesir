@@ -748,10 +748,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     do: GenServer.cast(pid, {:movement, {:recheck_touch, position}})
 
   @doc """
-  Re-runs the touch check of the cell this player stood on (`{map, x, y}`)
-  when the NPC or warp `gid`, whose area covers it, was enabled, unhidden or
-  uncloaked; a player whose NPC clicks are blocked is touched by `gid` alone.
-  Skipped like `recheck_touch/2`.
+  Checks only the NPC or warp `gid` enabled, unhidden or uncloaked over
+  this player, even if NPC clicks are blocked. Skipped like `recheck_touch/2`.
   """
   @spec recheck_touch(pid(), {String.t(), integer(), integer()}, non_neg_integer()) :: :ok
   def recheck_touch(pid, position, gid),

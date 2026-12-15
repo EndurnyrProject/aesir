@@ -322,13 +322,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   end
 
   @doc """
-  Re-runs the touch check of the cell the player stands on after an OnTouch
-  status (Hiding, Cloaking, Chase Walk) ended there, or after the NPC or warp
-  `appeared_gid`, whose area contains it, was enabled, unhidden or uncloaked:
-  the warp underfoot first, else the NPC trigger areas (`TouchHandler.scan/1`).
-  A player whose NPC clicks are blocked is touched by `appeared_gid` alone,
-  without the block check: its warp fires, or its trigger area is touched
-  (`TouchHandler.touch_appeared/2`); the status-end check touches nothing.
+  When an NPC or warp is enabled, unhidden or uncloaked, checks only
+  `appeared_gid`, even if the player's NPC clicks are blocked. When a
+  concealing status ends, checks the whole cell instead: the warp underfoot
+  first, then the NPC trigger areas if no warp fired. Blocked players skip
+  the status-end check.
   Skipped while a warp or map load is pending, when the player has moved on
   since `{map, x, y}`, or when it is dead.
   """
@@ -342,7 +340,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
         appeared_gid
       )
       when game_state.action_state != :dead and is_nil(game_state.pending_map_load) do
-    if is_integer(appeared_gid) and ActionBlocks.blocked?(game_state, :npc_click),
+    if is_integer(appeared_gid),
       do: {:noreply, touch_appeared(state, appeared_gid)},
       else: {:noreply, retouch(state, &elem(&1, 1))}
   end
