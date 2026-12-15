@@ -443,6 +443,48 @@ defmodule Aesir.ZoneServer.Npc.OnTouchTest do
     end
   end
 
+  describe "event start for a free player" do
+    test "a disabled NPC releases just the next event" do
+      gid = gid_for(TouchNpc)
+      next = gid_for(OnceNpc)
+      NpcSession.set_enabled(gid, false)
+
+      state =
+        walking_state(60, 50, [])
+        |> NpcEventQueue.enqueue(next, "OnTouch_")
+        |> NpcEventQueue.enqueue(gid, "OnTouch")
+
+      dropped = NpcEventQueue.dispatch(state, gid, "OnTouch", TouchNpc)
+
+      assert dropped.interaction_lock == nil
+      assert dropped.npc_event_queue == [{gid, "OnTouch"}]
+      assert_receive {:npc, {:run_queued_event, ^next, "OnTouch_"}}, 500
+    end
+
+    test "a direct touch outside the trigger area releases the next event" do
+      gid = gid_for(TouchNpc)
+      next = gid_for(OnceNpc)
+      state = NpcEventQueue.enqueue(walking_state(90, 50, []), next, "OnTouch_")
+
+      dropped = NpcEventQueue.dispatch(state, gid, "OnTouch")
+
+      assert dropped.interaction_lock == nil
+      assert_receive {:npc, {:run_queued_event, ^next, "OnTouch_"}}, 500
+    end
+
+    test "a cloaked handoff keeps the claim but does not start the script" do
+      gid = gid_for(OnceNpc)
+      state = walking_state(90, 50, [])
+      NpcSession.set_cloaked(gid, true)
+
+      handed = TouchHandler.handle_handoff(state, gid, MapSet.new())
+
+      assert Touch.toucher(gid) == @char_id
+      assert MapSet.member?(handed.game_state.inside_npc_areas, gid)
+      assert handed.interaction_lock == nil
+    end
+  end
+
   describe "OnTouch_ and concealment" do
     test "a concealed player skips OnTouch_ without marking it, and OnTouch still fires" do
       gid = gid_for(OnceNpc)

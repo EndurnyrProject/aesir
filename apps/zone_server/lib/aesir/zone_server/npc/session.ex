@@ -135,6 +135,7 @@ defmodule Aesir.ZoneServer.Npc.Session do
   alias Aesir.ZoneServer.Npc.Packets, as: NpcPackets
   alias Aesir.ZoneServer.Npc.Placement
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
+  alias Aesir.ZoneServer.Npc.Shop
   alias Aesir.ZoneServer.Npc.Warp
   alias Aesir.ZoneServer.Npc.Warps
   alias Aesir.ZoneServer.Unit.Broadcast
@@ -186,10 +187,9 @@ defmodule Aesir.ZoneServer.Npc.Session do
   @typep timer_callback :: (non_neg_integer(), String.t() -> term())
 
   @typedoc """
-  The NPC a flag read is about: its gid, or a warp portal itself, whose
-  starting state then needs no lookup.
+  The NPC's gid, or a shop or warp whose starting state needs no lookup.
   """
-  @type view_target :: non_neg_integer() | Warp.t()
+  @type view_target :: non_neg_integer() | Shop.t() | Warp.t()
   @typep start_options :: [gid: non_neg_integer(), on_fire: timer_callback()]
 
   @typedoc "Per-NPC timer, visibility, and appearance state."
@@ -798,19 +798,17 @@ defmodule Aesir.ZoneServer.Npc.Session do
   @typep flags :: {enabled? :: boolean(), hidden? :: boolean(), cloaked? :: boolean()}
 
   @spec flags(view_target()) :: flags()
-  defp flags(%Warp{} = warp) do
-    gid = Warp.Registry.entity_id(warp)
+  defp flags(%Shop{} = shop), do: stored_flags(Shop.Registry.entity_id(shop)) || state_flags(nil)
 
+  defp flags(%Warp{} = warp),
+    do: stored_flags(Warp.Registry.entity_id(warp)) || state_flags(warp.state)
+
+  defp flags(gid), do: stored_flags(gid) || initial_flags(gid)
+
+  defp stored_flags(gid) do
     case :ets.lookup(@flags_table, gid) do
       [{^gid, enabled?, hidden?, cloaked?}] -> {enabled?, hidden?, cloaked?}
-      [] -> state_flags(warp.state)
-    end
-  end
-
-  defp flags(gid) do
-    case :ets.lookup(@flags_table, gid) do
-      [{^gid, enabled?, hidden?, cloaked?}] -> {enabled?, hidden?, cloaked?}
-      [] -> initial_flags(gid)
+      [] -> nil
     end
   end
 

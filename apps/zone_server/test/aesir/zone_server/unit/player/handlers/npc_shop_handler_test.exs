@@ -62,6 +62,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandlerTest do
     }
   end
 
+  test "a hidden shop neither opens nor answers busy when clicked" do
+    shop = shop()
+    gid = Shop.Registry.entity_id(shop)
+    stub(Shops, :all, fn -> %{"prontera" => [shop]} end)
+    :ets.insert(:npc_session_flags, {gid, true, true, false})
+    on_exit(fn -> :ets.delete(:npc_session_flags, gid) end)
+
+    for blocks <- [0x100, 0] do
+      player = put_in(state(150, 150).game_state.action_blocks, blocks)
+      assert {:noreply, ^player} = PacketHandler.handle_message(%NpcTalk{npc_id: gid}, player)
+      refute_received {:send, _, _}
+    end
+  end
+
   test "clicking a shop in range opens the window without taking the interaction lock" do
     shop = shop()
     gid = Shop.Registry.entity_id(shop)

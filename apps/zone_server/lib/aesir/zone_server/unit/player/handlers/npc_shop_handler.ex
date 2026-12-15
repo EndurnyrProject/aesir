@@ -6,8 +6,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandler do
   `Script.Interaction` coroutine and takes no `interaction_lock`. `open_window/2`
   gates the player against the shop cell with the NPC talk range, builds both the
   buy and sell lists through the pure `Unit.Shop` core, and sends one
-  `NpcShopOpen`. Out of range (or on another map) it is a silent no-op; in range,
-  a player whose NPC clicks are blocked gets the busy notice and no window.
+  `NpcShopOpen`. Hidden or out-of-range shops ignore clicks. Otherwise a
+  player whose NPC clicks are blocked gets the busy notice and no window.
 
   The handler runs inside a `PlayerSession` cast/call: it takes and returns the
   session `state` map and returns `{:noreply, state}`, matching the `NpcTalk`
@@ -34,6 +34,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandler do
   alias Aesir.ZoneServer.Mmo.PetManagement.Catalog
   alias Aesir.ZoneServer.Mmo.PetManagement.Egg
   alias Aesir.ZoneServer.Network.MessageRouter
+  alias Aesir.ZoneServer.Npc.Session, as: NpcSession
   alias Aesir.ZoneServer.Npc.Shop, as: ShopData
   alias Aesir.ZoneServer.Npc.Shop.Registry, as: ShopRegistry
   alias Aesir.ZoneServer.Unit.Inventory
@@ -65,7 +66,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandler do
         }
 
   @doc """
-  Opens `shop`'s window for the player when in talk range, otherwise a no-op.
+  Opens `shop`'s window unless the shop is hidden or out of talk range.
   A player in range whose NPC clicks are blocked gets the busy notice instead.
 
   On success it builds the buy/sell lists via `Unit.Shop.build_open/2`, maps them
@@ -75,7 +76,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandler do
   @spec open_window(state(), ShopData.t()) :: {:noreply, state()}
   def open_window(%{game_state: gs, connection_pid: connection_pid} = state, %ShopData{} = shop) do
     cond do
-      not in_talk_range?(gs, shop) ->
+      not in_talk_range?(gs, shop) or NpcSession.hidden?(shop) ->
         {:noreply, state}
 
       ActionBlocks.blocked?(gs, :npc_click) ->
