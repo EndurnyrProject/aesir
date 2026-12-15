@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.ItemEffectHandler do
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.Player.InventoryView
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Rental
 
   @type effect :: :homunculus_evolution | {:homunculus_intimacy, pos_integer()}
   @type opts :: [roll: (non_neg_integer(), non_neg_integer() -> non_neg_integer())]
@@ -26,9 +27,9 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.ItemEffectHandler do
           {:noreply, SessionState.t()}
   def handle(client_index, server_index, effect, %SessionState{} = session, opts \\ []) do
     case transition(server_index, effect, session, opts) do
-      {:ok, inventory, homunculus} ->
+      {:ok, inventory, homunculus, change} ->
         committed = commit(session, inventory, homunculus, effect)
-        publish_success(committed, client_index, server_index)
+        publish_success(committed, client_index, server_index, change)
         {:noreply, clear_private_dirty(committed)}
 
       {:error, {:persistence, reason}} ->
@@ -104,15 +105,21 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.ItemEffectHandler do
   defp transition(server_index, effect, session, opts) do
     homunculus = session.homunculus
     character_id = session.game_state.character_id
+    inventory = session.game_state.inventory
 
     with %Homunculus{id: id} = row <- Persistence.load_for_character(character_id),
          true <- is_struct(homunculus, HomunculusState) and id == homunculus.id,
          {:ok, updated} <- apply_effect(effect, homunculus, opts),
-         {:ok, inventory, change} <-
-           Inventory.remove(session.game_state.inventory, server_index, 1),
+         {:ok, change} <- item_change(inventory, server_index),
          {:ok, persisted_inventory, _row} <-
-           persist(character_id, row, updated, session.game_state.inventory, inventory, change) do
-      {:ok, persisted_inventory, updated}
+           Persistence.transition_with_item(
+             character_id,
+             row,
+             ProgressionHandler.persistence_attrs(updated),
+             inventory,
+             change
+           ) do
+      {:ok, persisted_inventory, updated, change}
     else
       {:error, {operation, reason}} -> {:error, {:persistence, {operation, reason}}}
       {:error, reason} -> {:error, reason}
@@ -142,19 +149,15 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.ItemEffectHandler do
 
   defp require_active_living(%HomunculusState{}), do: {:error, :invalid_lifecycle}
 
-  defp persist(character_id, row, updated, old_inventory, inventory, change) do
-    case Persistence.transition_with_item(
-           character_id,
-           row,
-           ProgressionHandler.persistence_attrs(updated),
-           old_inventory,
-           {inventory, change}
-         ) do
-      {:ok, persisted_inventory, persisted_row} ->
-        {:ok, persisted_inventory, persisted_row}
+  defp item_change(inventory, index) do
+    item = inventory[index]
 
-      {:error, reason} ->
-        {:error, reason}
+    if item && item.amount > 0 && Rental.rented?(item) do
+      {:ok, nil}
+    else
+      with {:ok, updated, change} <- Inventory.remove(inventory, index, 1) do
+        {:ok, {updated, change}}
+      end
     end
   end
 
@@ -170,8 +173,10 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.ItemEffectHandler do
     |> StateCommit.commit(homunculus)
   end
 
-  defp publish_success(session, client_index, server_index) do
-    MessageRouter.send_to(session.connection_pid, InventoryView.item_removed(server_index, 1))
+  defp publish_success(session, client_index, server_index, change) do
+    if change do
+      MessageRouter.send_to(session.connection_pid, InventoryView.item_removed(server_index, 1))
+    end
 
     MessageRouter.send_to(session.connection_pid, %ItemUseResult{
       index: client_index,

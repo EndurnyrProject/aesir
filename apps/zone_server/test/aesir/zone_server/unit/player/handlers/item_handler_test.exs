@@ -85,6 +85,26 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
     assert_received {:send, :gameplay, {:item_use_result, %ItemUseResult{ok: false, reason: 4}}}
   end
 
+  test "a rental teleport item opens the menu without spending the item" do
+    source = "ItemDialogs.stage(ctx, :cash_city, [1])"
+    ScriptCompiler.compile_all!([item_def(14582, source)])
+    definition = %{usable_definition(14582, source) | type: :usable}
+    stub(Items, :by_id, fn 14582 -> {:ok, definition} end)
+    reject(&InventoryOps.remove/4)
+    state = state_with_potion(14582)
+    state = put_in(state.game_state.inventory[0].expire_time, ~N[2099-01-01 00:00:00])
+
+    expect(Interaction, :start, fn _, _, ctx, _ ->
+      assert ctx.game_state.inventory == state.game_state.inventory
+      {:ok, self()}
+    end)
+
+    assert {:noreply, updated} = ItemHandler.handle_use_item(@red_potion_client_index, state)
+    assert updated.interaction_lock
+    assert_received {:send, :gameplay, {:item_use_result, %ItemUseResult{ok: true}}}
+    refute_received {:send, :gameplay, {:item_removed, _}}
+  end
+
   test "a failed item removal never starts a destination interaction" do
     source = "ItemDialogs.stage(ctx, :cash_city, [1])"
     ScriptCompiler.compile_all!([item_def(14582, source)])
@@ -166,6 +186,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
       assert_received {:send, :gameplay,
                        {:item_use_result,
                         %ItemUseResult{index: @red_potion_client_index, ok: true, reason: 0}}}
+    end
+
+    test "a rental potion heals on each use without spending it or changing its expiry" do
+      stub_potion()
+      reject(&InventoryOps.remove/4)
+      state = state_with_potion()
+
+      state =
+        put_in(state.game_state.inventory[@red_potion_slot].expire_time, ~N[2099-01-01 00:00:00])
+
+      assert {:noreply, first} = ItemHandler.handle_use_item(@red_potion_client_index, state)
+      assert {:noreply, second} = ItemHandler.handle_use_item(@red_potion_client_index, first)
+
+      assert second.game_state.stats.current_state.hp == 200
+      assert second.game_state.inventory == state.game_state.inventory
+      assert_received {:send, :gameplay, {:item_use_result, %ItemUseResult{ok: true}}}
+      refute_received {:send, :gameplay, {:item_removed, _}}
     end
 
     test "a used potion plays its effect to the area" do

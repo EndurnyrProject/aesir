@@ -210,6 +210,34 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.ItemEffectHandlerTest do
              )
   end
 
+  test "a rental supplement persists intimacy without spending the supplement", %{
+    character: character
+  } do
+    session = session(character, @supplement_id)
+    expiry = ~N[2099-01-01 00:00:00]
+    item = session.game_state.inventory[@server_index]
+    rental = item |> InventoryItem.changeset(%{expire_time: expiry}) |> Repo.update!()
+    session = put_in(session.game_state.inventory[@server_index], rental)
+
+    assert {:noreply, updated} =
+             ItemEffectHandler.handle(
+               @client_index,
+               @server_index,
+               {:homunculus_intimacy, 100},
+               session
+             )
+
+    assert updated.homunculus.intimacy_hundredths == 2_200
+    assert Persistence.load_for_character(character.id).intimacy_hundredths == 2_200
+    assert updated.game_state.inventory == session.game_state.inventory
+
+    assert [%InventoryItem{amount: 2, expire_time: ^expiry}] =
+             InventoryPersistence.load_inventory(character.id)
+
+    assert_received {:send, :gameplay, {:item_use_result, %ItemUseResult{ok: true}}}
+    refute_received {:send, :gameplay, {:item_removed, _}}
+  end
+
   test "inventory persistence failure rolls back before the Homunculus update", %{
     character: character
   } do

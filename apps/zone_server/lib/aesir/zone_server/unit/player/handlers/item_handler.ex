@@ -5,13 +5,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
   Cards open stateless target discovery without running or consuming anything.
   The existing consumable path validates other items, runs the effect
   synchronously inside the player session and commits the resulting state.
-  Teleport-menu scripts only stage their helper here; the item is spent before
-  the helper starts in the ordinary monitored interaction process.
-  Ordinary items consume one unit on success. A `delay_consume` item stays in
-  inventory until a staged skill claims it; branches that do not stage a skill
-  keep it. A `no_consume` item is never consumed.
+  Teleport-menu scripts stage their helper here and start the monitored
+  interaction only after item use is committed.
+  Ordinary items consume one unit on success unless rented. Rentals stay in
+  inventory until they expire. A `delay_consume` item is only spent when a
+  staged skill claims it. A `no_consume` item is never consumed.
   A taming item on a `nopetcapture` map is refused with message 669 and kept;
-  a script's catch or egg list starts after the item is spent.
+  a script's catch or egg list starts after successful use.
   `ItemUseResult` acknowledges the item use and `ItemRemoved` reports the actual
   consumption. A failed item-use check leaves inventory unchanged.
   """
@@ -51,6 +51,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.StateCommit
+  alias Aesir.ZoneServer.Unit.Rental
 
   # CompiledItemScripts is created at runtime by ScriptCompiler.compile_all!/1, so
   # it has no source file at compile time; silence the undefined-module warning.
@@ -79,7 +80,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
          :ok <- item_use_allowed?(game_state),
          :ok <- seated_item_use_allowed?(definition, game_state),
          :ok <- delayed_item_use_allowed?(definition, game_state) do
-      use_definition(definition, client_index, server_index, state)
+      use_definition(definition, client_index, {server_index, item}, state)
     else
       :busy ->
         MessageRouter.send_to(state.connection_pid, %SystemNotice{id: :SYSTEM_NOTICE_ID_BUSY})
@@ -129,11 +130,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
   defp delayed_item?(%{type: :delay_consume}), do: true
   defp delayed_item?(definition), do: Map.get(definition, :no_consume, false)
 
-  defp use_definition(%{type: :card}, _client_index, server_index, state) do
+  defp use_definition(%{type: :card}, _client_index, {server_index, _item}, state) do
     CardHandler.open_picker(server_index, state)
   end
 
-  defp use_definition(definition, client_index, server_index, state) do
+  defp use_definition(definition, client_index, slot, state) do
     context = %{
       job_id: state.game_state.stats.progression.job_id,
       base_level: state.game_state.stats.progression.base_level,
@@ -146,7 +147,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
          :ok <- map_allows?(definition, state.game_state),
          :ok <- pet_capture_allowed?(definition, state),
          :ok <- item_dialog_allowed?(definition, state) do
-      run_effect(client_index, server_index, definition, state)
+      run_effect(client_index, slot, definition, state)
     else
       {:error, reason} -> reject(client_index, reason, state)
     end
@@ -158,11 +159,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
       else: :ok
   end
 
-  # A Homunculus effect commits the inventory removal and the homunculus row in
-  # one DB transaction (Homunculus.Persistence.transition_with_item/5), so it
-  # bypasses consume/4 and must be the only thing the script did. Every other
-  # staged effect is applied to the session in script order, then consumed here.
-  defp run_effect(client_index, server_index, %{id: item_id} = definition, state) do
+  # A Homunculus effect commits its row and any inventory cost together, so
+  # it owns consumption and must be the only thing the script did.
+  defp run_effect(client_index, {server_index, _item} = slot, %{id: item_id} = definition, state) do
     original = Ctx.from_session(state, {:item, item_id})
     ctx = CompiledItemScripts.on_use(item_id, original)
     state = ctx.session_state || state
@@ -174,7 +173,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
           ctx.session_effects,
           definition,
           client_index,
-          server_index,
+          slot,
           state
         )
 
@@ -182,7 +181,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
         reject(client_index, reason, state)
 
       %Ctx{session_effects: [{:item_dialog, _helper, _args}]} ->
-        consume_item_dialog(ctx, original, definition, client_index, server_index, state)
+        consume_item_dialog(ctx, original, definition, client_index, slot, state)
 
       %Ctx{session_effects: [{:homunculus, effect}]} ->
         if %{ctx | session_effects: []} == original do
@@ -192,7 +191,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
         end
 
       %Ctx{session_effects: effects} ->
-        apply_item_effects(ctx, effects, definition, client_index, server_index, state)
+        apply_item_effects(ctx, effects, definition, client_index, slot, state)
     end
   end
 
@@ -201,16 +200,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
          original,
          %{id: item_id} = definition,
          client_index,
-         server_index,
+         slot,
          state
        ) do
     if %{ctx | session_effects: []} == original and
          match?(%{type: :usable, no_consume: false}, definition) and
          CompiledItemScripts.interactive?(item_id) and
          match?({:ok, _}, ItemDialogs.target({helper, args})) do
-      client_index
-      |> remove_consumed_item(server_index, ctx, state, nil, {item_id, helper, args})
-      |> settle_removal()
+      case consume(client_index, slot, definition, ctx, state, nil) do
+        {:not_removed, reply} -> reply
+        {:noreply, committed} -> ItemDialogHandler.start(committed, item_id, helper, args)
+      end
     else
       reject_invalid_script(client_index, item_id, state)
     end
@@ -221,7 +221,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
          effects,
          definition,
          client_index,
-         server_index,
+         {server_index, _item} = slot,
          state
        ) do
     %{id: item_id} = definition
@@ -243,7 +243,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
         else
           consume(
             client_index,
-            server_index,
+            slot,
             definition,
             %{ctx | game_state: updated.game_state},
             updated,
@@ -251,7 +251,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
           )
         end
 
-      # The script's follow-up effects run only once the item is spent.
+      # Follow-up effects run only after successful use.
       case consumed do
         {:not_removed, reply} ->
           reply
@@ -268,23 +268,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
     end
   end
 
-  defp settle_removal({:not_removed, reply}), do: reply
-  defp settle_removal(reply), do: reply
-
-  # A `unitskilluseid` script cast starts once the item is spent or claimed, as
-  # the reference runs the item's script after its own use acknowledgement.
+  # A `unitskilluseid` cast starts after the item use acknowledgement.
   defp start_script_cast({:noreply, state}, nil), do: {:noreply, state}
 
   defp start_script_cast({:noreply, state}, {skill_id, level}),
     do: {:noreply, SkillHandler.start_script_cast(state, skill_id, level)}
 
-  # A `produce` list opens after the item is spent, as the reference runs the
-  # item's script after removing it.
   defp open_production_lists({:noreply, state}, triggers),
     do: {:noreply, Enum.reduce(triggers, state, &SkillMenuHandler.open_produce(&2, &1))}
 
-  # A taming item's catch and the incubator's egg list start after the item is
-  # spent, as the reference runs the item's script after removing it.
   defp apply_pet_ops({:noreply, state}, ops) do
     {:noreply,
      Enum.reduce(ops, state, fn op, acc -> op |> ScriptEffectHandler.apply_op(acc) |> elem(1) end)}
@@ -364,15 +356,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
     {:noreply, staged}
   end
 
-  defp consume(client_index, server_index, definition, ctx, state, pending) do
-    if delayed_item?(definition) do
+  defp consume(client_index, {server_index, item}, definition, ctx, state, pending) do
+    if delayed_item?(definition) or Rental.rented?(item) do
       acknowledge_kept_item(client_index, ctx, state, pending)
     else
       remove_consumed_item(client_index, server_index, ctx, state, pending)
     end
   end
 
-  defp remove_consumed_item(client_index, server_index, ctx, state, pending, dialog \\ nil) do
+  defp remove_consumed_item(client_index, server_index, ctx, state, pending) do
     char_id = state.game_state.character_id
 
     case InventoryOps.remove(char_id, ctx.game_state.inventory, server_index, 1) do
@@ -394,10 +386,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
 
         committed = SkillHandler.drain_warp(committed)
 
-        case dialog do
-          nil -> {:noreply, stage_consumed_item_skill(committed, pending)}
-          {item_id, helper, args} -> ItemDialogHandler.start(committed, item_id, helper, args)
-        end
+        {:noreply, stage_consumed_item_skill(committed, pending)}
 
       {:error, reason} ->
         Logger.warning(
@@ -408,7 +397,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
     end
   end
 
-  # A no-consume item stays in the inventory after its script ran.
   defp acknowledge_kept_item(client_index, ctx, state, pending) do
     committed = commit_used_item(state, ctx.game_state)
 
