@@ -93,7 +93,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
   Updates current HP, pushes an SP_HP update to the client, persists the new
   HP and triggers death handling when HP reaches 0. Dead players ignore damage.
-  HP damage from a source opens the logout window; death moves it into the past.
+  HP damage from a source stands a seated player and opens the logout window;
+  death moves the window into the past.
   Active zero-damage notifications reach statuses without changing HP. A hit
   carrying a `:proc_event` runs this player's when-hit equipment procs once its
   HP changed, unless the hit killed them.
@@ -124,10 +125,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
     updated_stats = %{stats | current_state: %{stats.current_state | hp: new_hp}}
     game_state = %{state.game_state | stats: updated_stats}
-    state = state |> StateCommit.commit(game_state) |> stamp_if_sourced(attacker_id, metadata)
+    state = StateCommit.commit(state, game_state)
 
     StatusSync.send_param(state.connection_pid, StatusParams.hp(), new_hp)
     CharacterPersistence.update_stats(char_id, %{hp: new_hp}, async: true)
+    state = settle_sourced_damage(state, attacker_id, metadata)
 
     damage_info =
       metadata
@@ -173,11 +175,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
   def apply_damage(_damage, _attacker_id, _metadata, state), do: {:noreply, state}
 
-  # A coma stamps for the damage of the hit that caused it (`apply_coma/3`), not
-  # for the HP it takes.
-  defp stamp_if_sourced(state, nil, _metadata), do: state
-  defp stamp_if_sourced(state, _attacker_id, %{coma?: true}), do: state
-  defp stamp_if_sourced(state, _attacker_id, _metadata), do: Logout.stamp(state)
+  # Coma settles the triggering hit in apply_coma/3, not the HP it takes.
+  defp settle_sourced_damage(state, nil, _metadata), do: state
+  defp settle_sourced_damage(state, _source, %{coma?: true}), do: state
+  defp settle_sourced_damage(state, _source, _metadata), do: stand_and_stamp(state)
+
+  defp stand_and_stamp(state), do: state |> SitHandler.stand_and_settle() |> Logout.stamp()
 
   defp dispatch_when_hit(%{game_state: game_state}, attacker, %{proc_event: event}),
     do:
@@ -379,7 +382,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
     state =
       if source != nil and Map.get(metadata, :hit_damage, 0) > 0,
-        do: Logout.stamp(state),
+        do: stand_and_stamp(state),
         else: state
 
     state = if current_sp(state) == 1, do: state, else: put_sp(state, 1)

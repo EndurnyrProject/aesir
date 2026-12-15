@@ -10,8 +10,10 @@ defmodule Aesir.ZoneServer.Unit.Player.TaekwonRestTest do
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
 
+  alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Mmo.Skill.Passives
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SitHandler
   alias Aesir.ZoneServer.Unit.Player.NaturalHeal
   alias Aesir.ZoneServer.Unit.Player.NaturalHeal.Inputs
@@ -119,6 +121,16 @@ defmodule Aesir.ZoneServer.Unit.Player.TaekwonRestTest do
       state = SitHandler.stand_for_removal(session(seated_breaker()))
 
       assert state.game_state.action_state == :idle
+      refute state.game_state.taekwon_rest
+      assert_receive {:cast, ^neighbor, {:action, {:taekwon_rest, :end}}}
+    end
+
+    test "damage ends the rest of the player and its last seated neighbor" do
+      stub(CharacterPersistence, :update_stats, fn _, _, _ -> :ok end)
+      neighbor = neighbor(breaker(x: 151, action_state: :sitting, taekwon_rest: true))
+
+      {:noreply, state} = HealthHandler.apply_damage(10, {:mob, 2}, session(seated_breaker()))
+
       refute state.game_state.taekwon_rest
       assert_receive {:cast, ^neighbor, {:action, {:taekwon_rest, :end}}}
     end

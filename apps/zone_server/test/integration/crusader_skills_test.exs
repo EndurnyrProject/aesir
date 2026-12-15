@@ -90,6 +90,25 @@ defmodule Aesir.ZoneServer.Integration.CrusaderSkillsTest do
       assert current_hp(devotee.pid) == devotee_hp
     end
 
+    test "a redirected swing stands both seated players but only hurts the protector" do
+      %{crusader: crusader, devotee: devotee} = devoted_pair()
+      mob = spawn_mob(9_610, {151, 150})
+
+      for player <- [crusader, devotee] do
+        PlayerSession.sit(player.pid)
+        assert get_player_state(player.pid).action_state == :sitting
+      end
+
+      before = current_hp(crusader.pid)
+      protected_hp = current_hp(devotee.pid)
+      assert :ok = Combat.execute_mob_attack(mob_state(mob), devotee.character.id)
+
+      assert eventually(fn -> current_hp(crusader.pid) < before end)
+      assert get_player_state(crusader.pid).action_state == :idle
+      assert get_player_state(devotee.pid).action_state == :idle
+      assert current_hp(devotee.pid) == protected_hp
+    end
+
     test "the link breaks when the Crusader walks out of range and the devotee takes the hit" do
       %{crusader: crusader, devotee: devotee} = devoted_pair()
 

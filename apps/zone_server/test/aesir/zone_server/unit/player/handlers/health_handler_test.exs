@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Commons.StatusParams
   alias Aesir.Net.CastCancel
+  alias Aesir.Net.DamageDealt
   alias Aesir.Net.ItemRemoved
   alias Aesir.Net.ParamChange
   alias Aesir.Net.RespawnResult
@@ -99,6 +100,58 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
     test "subtracts damage and clamps at 0" do
       assert HealthHandler.damaged_hp(100, 30) == 70
       assert HealthHandler.damaged_hp(20, 50) == 0
+    end
+  end
+
+  describe "standing on damage" do
+    test "sourced HP damage stands the player, ends Tension Relax and resets sitting recovery" do
+      timing = %Timing{sitting_hp_acc: 900, sitting_sp_acc: 400, skill_hp_acc: 300}
+      state = %{build_state(100, :sitting) | regen_timing: timing}
+      :ok = StatusStorage.apply_status(:player, 1, :sc_tensionrelax, val1: 1)
+
+      expect(Broadcast, :to_in_range, fn "prontera",
+                                         50,
+                                         50,
+                                         _,
+                                         %DamageDealt{src_id: 1, type: 3} ->
+        :ok
+      end)
+
+      assert {:noreply, hit} = HealthHandler.apply_damage(30, {:mob, 2}, state)
+      assert hit.game_state.action_state == :idle
+      assert hit.game_state.stats.current_state.hp == 70
+      assert hit.regen_timing == %{timing | sitting_hp_acc: 0, sitting_sp_acc: 0}
+      refute StatusStorage.has_status?(:player, 1, :sc_tensionrelax)
+    end
+
+    test "a lethal hit broadcasts the stand before death" do
+      stub(Broadcast, :to_in_range, fn _, _, _, _, packet -> send(self(), packet) end)
+
+      assert {:noreply, dead} =
+               HealthHandler.apply_damage(100, {:mob, 2}, build_state(100, :sitting))
+
+      assert dead.game_state.action_state == :dead
+      assert_received %DamageDealt{src_id: 1, type: 3}
+    end
+
+    test "zero damage and sourceless HP loss leave the player seated" do
+      state = build_state(100, :sitting)
+      assert {:noreply, blocked} = HealthHandler.apply_damage(0, {:mob, 2}, state)
+      assert blocked.game_state.action_state == :sitting
+      assert {:noreply, drained} = HealthHandler.apply_damage(10, nil, blocked)
+      assert drained.game_state.action_state == :sitting
+    end
+
+    test "coma uses the hit amount, not the HP lost to the one-HP floor" do
+      assert {:noreply, missed} =
+               HealthHandler.apply_coma({:mob, 2}, %{hit_damage: 0}, build_state(100, :sitting))
+
+      assert missed.game_state.action_state == :sitting
+
+      assert {:noreply, hit} =
+               HealthHandler.apply_coma({:mob, 2}, %{hit_damage: 10}, build_state(1, :sitting))
+
+      assert hit.game_state.action_state == :idle
     end
   end
 

@@ -922,6 +922,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   defp dispatch_reroute(target_id, damage, hit_info, attacker_id, cell) do
     case redirect_target(target_id, cell) do
       {:ok, crusader_id} ->
+        stand_protected_player(target_id, damage, hit_info)
         {:rerouted, redirect_damage(crusader_id, damage, hit_info, attacker_id)}
 
       :stale ->
@@ -930,6 +931,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
       :none ->
         :not_rerouted
+    end
+  end
+
+  # A swing or a skill with attack motion stands the protected player now,
+  # not when the zero-damage impact arrives. An instant skill skips that step.
+  defp stand_protected_player(id, damage, hit) do
+    with true <- damage > 0,
+         true <- hit[:basic_attack?] == true or match?(%{proc: %{immediate?: false}}, hit),
+         {:ok, pid} <- UnitRegistry.get_player_pid(id) do
+      PlayerSession.stand_on_damage(pid)
     end
   end
 

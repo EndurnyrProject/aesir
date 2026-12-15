@@ -11,8 +11,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SitHandler do
   TaeKwon rest (`PlayerState.taekwon_rest?/1`). A player who knows either Break
   and sits down, with another seated Break holder within one cell, grants the
   rest to every seated Break holder within one cell of it, itself included.
-  When such a player stands up through a sit or stand request, or by leaving
-  the map while seated (a warp or a logout), every player within one cell of
+  When such a player stands by request, from damage, or on leaving the map
+  while seated (a warp or a logout), every player within one cell of
   it keeps its rest only while two seated Break holders are within one cell of
   that player; the others lose it. A forced stand (Tumbling, Auto Guard) and
   death leave the rest as it is, and a player who knows no Break changes no one's
@@ -125,12 +125,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SitHandler do
   not sitting is left as it is.
   """
   @spec stand_for_removal(SessionState.t()) :: SessionState.t()
-  def stand_for_removal(%{game_state: %{action_state: :sitting} = game_state} = state) do
+  def stand_for_removal(state), do: stand_and_settle(state)
+
+  @doc "Forces a seated player to stand and settles nearby sitting bonuses."
+  @spec stand_and_settle(SessionState.t()) :: SessionState.t()
+  def stand_and_settle(%{game_state: %{action_state: :sitting} = game_state} = state) do
     {:noreply, state} = transition(state, game_state, :idle, :settle_rest)
     state
   end
 
-  def stand_for_removal(state), do: state
+  def stand_and_settle(state), do: state
 
   @doc """
   Applies a neighbor's settlement of this player's TaeKwon rest. A grant holds

@@ -291,6 +291,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @spec sit(pid()) :: :ok
   def sit(pid), do: GenServer.cast(pid, {:action, :sit})
 
+  @doc "Stands a protected player when Devotion redirects a hit before it lands."
+  @spec stand_on_damage(pid()) :: :ok
+  def stand_on_damage(pid), do: GenServer.cast(pid, {:action, :stand_on_damage})
+
   @doc "Stands this player up if seated, whatever keeps it seated (Guard's block)."
   @spec force_stand(pid()) :: :ok
   def force_stand(pid), do: GenServer.cast(pid, {:action, :force_stand})
@@ -1748,6 +1752,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @impl true
   def handle_cast({:action, :sit}, state) do
     SitHandler.handle_sit(state)
+  end
+
+  @impl true
+  def handle_cast({:action, :stand_on_damage}, state) do
+    {:noreply, SitHandler.stand_and_settle(state)}
   end
 
   @impl true

@@ -130,6 +130,39 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DevotionRerouteTest do
     assert_receive {:crusader, 0, {:player, @attacker_id}}
   end
 
+  test "only positive hits with attack motion stand the protected player at redirection" do
+    arm_devotion(make_ref())
+    stub_positions(in_range_pos())
+
+    for id <- [@devotee_id, @crusader_id] do
+      player = build(:player_state, character_id: id, action_state: :sitting)
+      :ok = UnitRegistry.register_unit(:player, id, PlayerState, player, self())
+    end
+
+    for {amount, instant?} <- [{10, true}, {0, false}] do
+      info = %{skill_id: 5, dmg_type: :physical, proc: %{immediate?: instant?}}
+
+      assert {0, %{devotion_rerouted?: true}} =
+               DamageApplication.forward_devotion(
+                 :player,
+                 @devotee_id,
+                 amount,
+                 info,
+                 @attacker_id,
+                 nil
+               )
+
+      refute_received {:"$gen_cast", {:action, :stand_on_damage}}
+    end
+
+    info = %{skill_id: 5, dmg_type: :physical, proc: %{immediate?: false}}
+
+    assert {0, %{devotion_rerouted?: true}} =
+             DamageApplication.forward_devotion(:player, @devotee_id, 10, info, @attacker_id, nil)
+
+    assert_received {:"$gen_cast", {:action, :stand_on_damage}}
+  end
+
   describe "devotion damage reroute" do
     test "redirects one dual-component aggregate and zeroes the devotee components" do
       devotee = spawn_session(:devotee)
