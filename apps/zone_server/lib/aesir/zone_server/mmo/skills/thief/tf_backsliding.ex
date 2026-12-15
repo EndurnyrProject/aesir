@@ -2,12 +2,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfBacksliding do
   @moduledoc """
   Back Slide (TF_BACKSLIDING). Blows the caster 5 cells backward, no damage.
 
-  self-targeted, SP 7. Synthesizes the knockback "from" cell as one
-  step in front of the caster (its facing direction), so
-  `Combat.knockback/5` slides it 5 cells opposite the direction it faces,
-  wall-clamped by the existing `blow_path` logic.
-
-  Renewal and pre-renewal agree: the caster slides five cells straight back from the facing direction, ignoring knockback immunity; only the client animation differs between modes.
+  In both modes the caster spends 7 SP to slide away from the cell directly
+  ahead. Siege and battleground restrictions and no-knockback gear do not
+  prevent the slide. Walls and a pre-renewal Basilica still stop it.
 
   Before sliding, a caster that does not already show endure becomes
   unstoppable by damage for 200 ms. The effect shows around the cell the caster
@@ -26,8 +23,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfBacksliding do
     quest_owner_job: :thief
 
   alias Aesir.ZoneServer.Geometry
-  alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.Endure
+  alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Effect
 
@@ -42,8 +39,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfBacksliding do
 
     {dx, dy} = Geometry.facing_delta(dir)
 
+    opts = [offensive: false, ignore_knockback_gear: true]
+
     landed =
-      case Combat.knockback(:player, caster_id, x + dx, y + dy, definition.knockback) do
+      case Knockback.knockback(:player, caster_id, x + dx, y + dy, definition.knockback, opts) do
         {:ok, {landed_x, landed_y}} -> %{caster | x: landed_x, y: landed_y}
         {:error, _reason} -> caster
       end

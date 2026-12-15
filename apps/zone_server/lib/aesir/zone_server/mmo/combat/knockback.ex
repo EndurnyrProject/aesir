@@ -66,6 +66,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   @doc """
   Requests collision-aware movement away from `{from_x, from_y}`.
 
+  `offensive: false` marks a self-push, which bypasses siege and battleground
+  restrictions. Only a self-push can also set `ignore_knockback_gear: true`
+  to bypass the player's no-knockback equipment.
+
   `opts[:source_boss?]` marks the push as coming from a boss: a pre-renewal
   Basilica caster resists every other source. `opts[:position]` names the cell
   the unit stands on when the caller already requested an earlier push of it in
@@ -244,14 +248,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
     end
   end
 
-  # A push the unit makes on itself (`offensive: false`) passes siege ground and
-  # a monster's knockback immunity; a player's no-knockback gear and a classic
-  # Basilica still hold.
   defp blown_immune?({unit_type, unit_id}, map_name, module, state, opts) do
     offensive? = Keyword.get(opts, :offensive, true)
+    check_gear? = unit_type == :player and not Keyword.get(opts, :ignore_knockback_gear, false)
 
     (offensive? and Rules.ground?(map_name)) or
-      ((offensive? or unit_type == :player) and knockback_immune?(module, state)) or
+      ((offensive? or check_gear?) and knockback_immune?(module, state)) or
       anchored_by_basilica?(unit_type, unit_id, opts)
   end
 
