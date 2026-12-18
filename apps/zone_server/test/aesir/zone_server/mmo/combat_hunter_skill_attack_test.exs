@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatHunterSkillAttackTest do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
+  alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Unit.Broadcast
@@ -148,6 +149,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatHunterSkillAttackTest do
       [{:mob, @target_id}]
     end)
 
+    expect(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :miss end)
     reject(&DamageCalculator.calculate_damage/3)
     reject(&MobSession.apply_damage/4)
 
