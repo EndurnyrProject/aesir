@@ -270,9 +270,13 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
   end
 
   def local_effect({:prepared_external_hit, prepared, counter}, %SessionState{} = session) do
-    case SkillAttack.deliver_prepared_skill_hit(prepared, report_hit: true) do
-      {:ok, %{hit?: true}} -> apply_hit_counter(counter, session)
-      {:ok, _stopped} -> {:noreply, session}
+    id = session.homunculus.id
+    apply_counter = &apply_hit_counter(&1, id, counter)
+    opts = [report_hit: true, delayed_counter: apply_counter]
+
+    case SkillAttack.deliver_prepared_skill_hit(prepared, opts) do
+      {:ok, %{hit?: true, landed?: true}} -> {:noreply, apply_counter.(session)}
+      {:ok, _pending_or_stopped} -> {:noreply, session}
     end
   end
 
@@ -567,21 +571,23 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
 
   # The caster's counter effect of a prepared hit that connected. The hit is
   # already dealt, so a failed persistence keeps the committed state and logs.
-  defp apply_hit_counter(%{intimacy: intimacy}, %SessionState{} = session) do
-    homunculus = session.homunculus
-
+  defp apply_hit_counter(%SessionState{homunculus: %{id: id} = homunculus} = session, id, %{
+         intimacy: intimacy
+       }) do
     case persist_fields(homunculus, %{intimacy_hundredths: intimacy}) do
       :ok ->
-        {:noreply, StateCommit.commit(session, %{homunculus | intimacy_hundredths: intimacy})}
+        StateCommit.commit(session, %{homunculus | intimacy_hundredths: intimacy})
 
       {:error, reason} ->
         Logger.warning(
           "homunculus #{homunculus.id} hit counter intimacy not persisted: #{inspect(reason)}"
         )
 
-        {:noreply, session}
+        session
     end
   end
+
+  defp apply_hit_counter(session, _gone, _counter), do: session
 
   defp persist_fields(%HomunculusState{} = homunculus, attrs) do
     case Persistence.load_for_character(homunculus.owner_character_id) do

@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
 
   import Aesir.ZoneServer.Factory
 
+  alias Aesir.Commons.GameMode
   alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Homunculus
@@ -74,11 +75,8 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
       assert definition.duration == [60_000, 55_000, 50_000, 45_000, 40_000]
     end
 
-    assert_definition(@sbr44, :hfli_sbr44, 3, :target_enemy, 15, [1, 1, 1], [
-      1_000,
-      1_000,
-      1_000
-    ])
+    cooldown = if GameMode.mode() == :renewal, do: [1_000, 1_000, 1_000], else: []
+    assert_definition(@sbr44, :hfli_sbr44, 3, :target_enemy, 15, [1, 1, 1], cooldown)
 
     assert {:ok, %{requires: [%{skill_id: @moon, level: 3}], form: :any}} =
              SkillTree.entry(6003, @fleet)
@@ -293,7 +291,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
     refute_receive {:"$gen_cast", {:combat, {:apply_damage, _, _, _metadata}}}
     assert cast.homunculus.intimacy_hundredths == 40_000
     assert cast.homunculus.sp == 99
-    assert cast.homunculus.cooldowns[@sbr44] > System.monotonic_time(:millisecond)
+    assert_sbr44_cooldown(cast.homunculus)
   end
 
   test "a Guard-blocked S.B.R.44 lands for nothing after its roll and keeps intimacy" do
@@ -327,7 +325,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
     assert_receive {:"$gen_cast", {:combat, {:apply_damage, 0, {:homunculus, @gid}, _metadata}}}
     assert cast.homunculus.intimacy_hundredths == 40_000
     assert cast.homunculus.sp == 99
-    assert cast.homunculus.cooldowns[@sbr44] > System.monotonic_time(:millisecond)
+    assert_sbr44_cooldown(cast.homunculus)
     clear_units()
   end
 
@@ -362,7 +360,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
                     {:combat, {:apply_damage, ^damage, {:homunculus, @gid}, _metadata}}}
 
     assert cast.homunculus.sp == 99
-    assert cast.homunculus.cooldowns[@sbr44] > System.monotonic_time(:millisecond)
+    assert_sbr44_cooldown(cast.homunculus)
     assert cast.homunculus.intimacy_hundredths == 40_000
     assert Repo.get!(Homunculus, row.id).intimacy_hundredths == 40_000
   end
@@ -403,6 +401,13 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
     assert Repo.get!(Homunculus, row.id).intimacy_hundredths == 100
     assert {:ok, {HomunculusState, committed, _pid}} = UnitRegistry.get_unit(:homunculus, @gid)
     assert committed.intimacy_hundredths == 100
+  end
+
+  defp assert_sbr44_cooldown(filir) do
+    case GameMode.mode() do
+      :renewal -> assert Map.fetch!(filir.cooldowns, @sbr44) > System.monotonic_time(:millisecond)
+      :pre_renewal -> refute Map.has_key?(filir.cooldowns, @sbr44)
+    end
   end
 
   defp assert_definition(id, name, max_level, target_type, range, costs, cooldowns) do

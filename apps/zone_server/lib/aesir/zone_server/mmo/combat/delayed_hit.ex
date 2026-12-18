@@ -46,6 +46,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   @typedoc "The unit whose session owns a landing."
   @type caster :: {:player | :mob | :homunculus, integer()}
 
+  @typedoc "A landed Homunculus hit's effect on its owning session."
+  @type counter :: (SessionState.t() -> SessionState.t())
+
   typedstruct module: Impact, enforce: true do
     @typedoc "The target a hit was scheduled against and how far it may travel."
     field :token, reference()
@@ -59,13 +62,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
     @typedoc """
     A scheduled landing: when (monotonic ms), whose, against what, and what
     landing does. `land` receives the caster's unit state at landing and the
-    live target state, and returns the caster's updated unit state. `orphan`,
+    live target state, and returns the caster's updated unit state or a
+    Homunculus counter to apply to its owner's current session. `orphan`,
     when set, lands the hit at its due time once its caster is gone.
     """
     field :at, integer()
     field :caster, DelayedHit.caster()
     field :impact, Impact.t()
-    field :land, (struct(), struct() -> struct())
+    field :land, (struct(), struct() -> struct() | {:counter, DelayedHit.counter()})
     field :orphan, (-> any()) | nil, enforce: false, default: nil
   end
 
@@ -273,11 +277,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
     with {:ok, homunculus, active?} <- homunculus_view(state, gid),
          {:ok, _pid, target, _kind} <- resolve(landing.impact, homunculus),
          {:ok, target} <- batch_view(landing.impact.target, target) do
-      landed = landing.land.(homunculus, target)
+      case landing.land.(homunculus, target) do
+        {:counter, counter} ->
+          counter.(state)
 
-      if active? and landed != homunculus,
-        do: HomunculusStateCommit.commit(state, landed),
-        else: state
+        landed when active? and landed != homunculus ->
+          HomunculusStateCommit.commit(state, landed)
+
+        _unchanged ->
+          state
+      end
     else
       _discarded -> state
     end

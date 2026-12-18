@@ -96,10 +96,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillLanding do
   result): Devotion decides from the pushed cell, then the hit lands now or
   after `attacker`'s attack motion. A hit that landed or was settled reports
   its `delivery` and `coma?`; `taken` and `survives?` are the target's.
+  A Homunculus's `delayed_counter` runs in its owner's session only if
+  the scheduled hit connects and delivery succeeds.
   """
-  @spec settle(Combatant.t(), map(), term()) :: map()
-  def settle(attacker, hit, push) do
-    case settle_delivery(attacker, hit, push) do
+  @spec settle(Combatant.t(), map(), term(), DelayedHit.counter() | nil) :: map()
+  def settle(attacker, hit, push, delayed_counter \\ nil) do
+    case settle_delivery(attacker, hit, push, delayed_counter) do
       %{drain_target: target, damage: damage} = settled ->
         EquipDrain.on_hit(attacker, target, damage)
         Map.delete(settled, :drain_target)
@@ -109,7 +111,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillLanding do
     end
   end
 
-  defp settle_delivery(attacker, %{pending: %{} = p} = hit, push) do
+  defp settle_delivery(attacker, %{pending: %{} = p} = hit, push, delayed_counter) do
     cell =
       case push do
         {:ok, {_x, _y} = cell} -> cell
@@ -126,19 +128,27 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillLanding do
         cell
       )
 
+    class = DamageShared.hit_class(hit_info, damage, p.immediate?)
+
+    p =
+      case {delayed_counter, class, attacker.unit_type} do
+        {counter, :hit, :homunculus} when is_function(counter, 1) -> Map.put(p, :counter, counter)
+        _other -> p
+      end
+
     delivery = settle_hit(p.mode, attacker, p, {damage, hit_info}, cell)
 
     hit
     |> Map.merge(%{
       pending: nil,
       taken: damage,
-      class: DamageShared.hit_class(hit_info, damage, p.immediate?),
+      class: class,
       survives?: damage == 0 or survives?(p.target_state, damage)
     })
     |> put_delivery(delivery)
   end
 
-  defp settle_delivery(_attacker, hit, _push), do: hit
+  defp settle_delivery(_attacker, hit, _push, _counter), do: hit
 
   @doc """
   Rolls a missed hit's coma (`roll`, given both combatants) when the hit would
@@ -261,8 +271,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillLanding do
           caster: {attacker.unit_type, attacker.unit_id},
           impact: impact,
           land: fn caster, target_state ->
-            _ = p.land.(damage, hit_info, target_state, caster.__struct__.to_combatant(caster))
-            caster
+            live = caster.__struct__.to_combatant(caster)
+            result = p.land.(damage, hit_info, target_state, live)
+
+            case {result, p} do
+              {{:ok, _coma?}, %{counter: counter}} -> {:counter, counter}
+              _other -> caster
+            end
           end
         })
 

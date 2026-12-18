@@ -2,9 +2,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliSbr44 do
   @moduledoc """
   S.B.R.44, Filir's intimacy-powered evolved physical attack.
 
-  The damage is the pre-cast intimacy at the skill ratio. The intimacy reset to
-  100 (Hate with passion) is the hit's counter effect: it applies once the hit
-  connects, so a miss, or a hit Guard, Safety Wall or Pneuma stops, keeps it.
+  Damage uses Filir's intimacy at cast. Intimacy resets to 100 when the hit
+  lands, even on a kill. Misses, blocked hits and discarded hits keep it.
+  Renewal has a one-second cooldown; pre-renewal has none.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
@@ -17,7 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliSbr44 do
     damage_type: :damage,
     range: 15,
     sp_cost: List.duplicate(1, 3),
-    cooldown: List.duplicate(1_000, 3)
+    cooldown: [renewal: List.duplicate(1_000, 3), pre_renewal: []]
 
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active

@@ -226,6 +226,12 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.StateCommit do
         do: copy_owner_walk_speed(homunculus, session),
         else: homunculus
 
+    session =
+      case homunculus do
+        %HomunculusState{lifecycle: :rested} -> remember_departure(session)
+        _other -> session
+      end
+
     homunculus = synchronize_presence(session.homunculus, homunculus, :step)
 
     %{

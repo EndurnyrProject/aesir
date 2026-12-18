@@ -115,6 +115,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     * `connected?` - it reached delivery (no miss or flee).
     * `damage` - the settled total before Devotion forwarding.
     * `target_survives?`, `coma?` - the target's logical survival and coma.
+    * `landed?` - prepared hits only: delivery succeeded before returning.
     * `calculated` - misc hits only: the calculated amount after divisions and
       `:max_damage`, before settlement, so a blocked hit still reports it, as does
       a capped hit lost after calculation; a suppressed hit reports 0.
@@ -126,6 +127,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
           required(:damage) => non_neg_integer(),
           required(:target_survives?) => boolean(),
           required(:coma?) => boolean(),
+          optional(:landed?) => boolean(),
           optional(:calculated) => non_neg_integer()
         }
 
@@ -455,9 +457,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   caster whose Gravitation Field started since still lands it. A `:suppressed`
   preparation delivers nothing, nor does one whose target is gone.
 
-  With `report_hit: true` returns `{:ok, t:hit_report/0}` of the settled hit,
-  so the caster can run the counter effects a hit stopped in its damage stage
-  (Guard, Safety Wall, Pneuma) must not run; an undelivered hit reports a miss.
+  With `report_hit: true` returns `{:ok, t:hit_report/0}`. A scheduled hit
+  reports its class at cast but only an already delivered hit sets `landed?`.
+  `:delayed_counter` updates a Homunculus's owning session when a scheduled
+  hit lands, even if the target dies.
   """
   @spec deliver_prepared_skill_hit(PreparedHit.t() | :suppressed, keyword()) ::
           :ok | {:ok, hit_report()}
@@ -513,14 +516,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         push =
           maybe_apply_skill_knockback(attacker, target, skill_id, hit, result, knockback_options)
 
-        {:delivered, SkillLanding.settle(attacker, hit, push), result}
+        hit = SkillLanding.settle(attacker, hit, push, opts[:delayed_counter])
+        {:delivered, hit, result}
       end
 
     prepared_delivery_result(delivery, Keyword.get(opts, :report_hit, false))
   end
 
   defp prepared_delivery_result({:delivered, hit, result}, true),
-    do: {:ok, hit_report(hit, result)}
+    do: {:ok, Map.put(hit_report(hit, result), :landed?, match?(%{delivery: :ok}, hit))}
 
   defp prepared_delivery_result(_undelivered, true), do: suppressed_result(true)
   defp prepared_delivery_result(_delivery, false), do: :ok
