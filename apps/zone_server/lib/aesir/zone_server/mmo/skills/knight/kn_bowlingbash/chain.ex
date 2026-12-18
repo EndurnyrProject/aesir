@@ -136,7 +136,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnBowlingbash.Chain do
   # A boss caster's push moves even a Basilica caster.
   defp push(ctx, {unit_type, unit_id} = ref, {dx, dy}, state) do
     with {:ok, {x, y}} <- position(ref, state),
-         opts = [position: {x, y}, source_boss?: ctx.caster.class == :boss],
+         opts = [
+           position: {x, y},
+           source_boss?: ctx.caster.class == :boss,
+           skill_unit_landing: :confirmed
+         ],
          {:ok, landing} <- Knockback.knockback(unit_type, unit_id, x - dx, y - dy, 1, opts) do
       %{state | moved: Map.put(state.moved, ref, landing)}
     else

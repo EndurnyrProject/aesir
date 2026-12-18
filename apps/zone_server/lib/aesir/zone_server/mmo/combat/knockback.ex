@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell, as: SkillUnitCell
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.Woe.Rules
@@ -78,6 +79,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   `opts[:direction]` fixes the 0..7 direction the unit moves toward, whichever
   side of `{from_x, from_y}` it stands on.
 
+  `skill_unit_landing: :confirmed` waits for the owning manager to finish moving
+  a skill unit and returns its live cell before the caller scans for collisions.
+  Character pushes always return the requested landing without waiting.
+
   A push of at least one cell that the unit does not resist reaches its
   session even when a wall leaves it no cell to move to: the session then only
   stops its walk. A skill unit a wall holds is left alone.
@@ -96,7 +101,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
       else
         {dx, dy} = push_step(opts, {x, y}, {from_x, from_y})
         destination = blow_path(map_name, x, y, dx, dy, distance)
-        request_knockback(unit_type, unit_id, pid, {x, y, map_name}, destination)
+        request_knockback(unit_type, unit_id, pid, {x, y, map_name}, destination, opts)
       end
     end
   end
@@ -339,20 +344,27 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
     end
   end
 
-  defp request_knockback(:skill_unit, _unit_id, _pid, {x, y, _map_name}, {x, y}),
+  defp request_knockback(:skill_unit, _unit_id, _pid, {x, y, _map_name}, {x, y}, _opts),
     do: {:ok, {x, y}}
 
-  defp request_knockback(:skill_unit, unit_id, pid, expected, destination) do
+  defp request_knockback(:skill_unit, unit_id, pid, expected, destination, opts) do
     GenServer.cast(pid, {:displace_cell, unit_id, expected, destination})
-    {:ok, destination}
+
+    if opts[:skill_unit_landing] == :confirmed do
+      # Call the same pid after the cast: the registry entry disappears during the move.
+      with {:ok, cell} <- SkillUnitManager.targetable_cell(pid, unit_id),
+           do: {:ok, {cell.x, cell.y}}
+    else
+      {:ok, destination}
+    end
   end
 
-  defp request_knockback(:homunculus, unit_id, pid, {x, y, map_name}, {dst_x, dst_y}) do
+  defp request_knockback(:homunculus, unit_id, pid, {x, y, map_name}, {dst_x, dst_y}, _opts) do
     PlayerSession.knockback_homunculus(pid, unit_id, x, y, map_name, dst_x, dst_y)
     {:ok, {dst_x, dst_y}}
   end
 
-  defp request_knockback(_unit_type, _unit_id, pid, {x, y, map_name}, {dst_x, dst_y}) do
+  defp request_knockback(_unit_type, _unit_id, pid, {x, y, map_name}, {dst_x, dst_y}, _opts) do
     GenServer.cast(pid, {:movement, {:knockback, x, y, map_name, dst_x, dst_y}})
     {:ok, {dst_x, dst_y}}
   end

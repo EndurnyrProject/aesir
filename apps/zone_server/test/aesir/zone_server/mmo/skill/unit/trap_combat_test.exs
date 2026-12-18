@@ -387,6 +387,59 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTest do
 
       assert {:ok, %{x: 14, y: 10, hp: 3_500}} = Manager.targetable_cell(manager, cell.cell_id)
     end
+
+    test "a rolling mine stops at its first landing before it can bowl the next player", %{
+      manager: manager,
+      player: player
+    } do
+      assert {:ok, group} = Unit.place(player, :ht_landmine, 1, {13, 10})
+      [cell] = Storage.get_cells_by_group(group.group_id)
+      target = %{player | character_id: 2, x: 16, y: 10}
+      UnitRegistry.register_unit(:player, 2, PlayerState, target, self())
+      :ok = SpatialIndex.add_unit(:player, 2, 16, 10, @map)
+      caster = %{register_mob(3, {12, 10}) | dir: 6}
+      pause_first_move(manager)
+
+      bowl(caster, %{unit_type: :skill_unit, unit_id: cell.cell_id}, 10, fn 8 -> 6 end)
+
+      assert {:ok, %{x: 14, y: 10}} = Manager.targetable_cell(manager, cell.cell_id)
+      assert struck() == List.duplicate({{:skill_unit, cell.cell_id}, :ok}, 2)
+    end
+  end
+
+  # Hold the mine off the index until the caster asks for its landing or scans without it.
+  defp pause_first_move(manager) do
+    caster = self()
+    pending = make_ref()
+    Process.put(pending, true)
+
+    stub(SpatialIndex, :remove_skill_unit, fn id ->
+      :ok = call_original(SpatialIndex, :remove_skill_unit, [id])
+
+      if self() == manager and is_nil(Process.put(pending, true)) do
+        send(caster, :off_index)
+        assert_receive :resume_move, 1_000
+      end
+
+      :ok
+    end)
+
+    stub(Manager, :targetable_cell, fn pid, id ->
+      if Process.delete(pending), do: send(manager, :resume_move)
+      call_original(Manager, :targetable_cell, [pid, id])
+    end)
+
+    stub(SpatialIndex, :get_all_units_in_range, fn map, x, y, radius ->
+      if self() == caster and x == 14, do: assert_receive(:off_index, 1_000)
+      refs = call_original(SpatialIndex, :get_all_units_in_range, [map, x, y, radius])
+
+      if self() == caster and Process.delete(pending) do
+        send(manager, :resume_move)
+        :sys.get_state(manager)
+      end
+
+      refs
+    end)
   end
 
   defp place_ice_wall(player) do
