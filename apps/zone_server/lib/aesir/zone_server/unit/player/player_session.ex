@@ -1166,7 +1166,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   @impl true
   def handle_info({:combat, {:restore_sp, amount}}, state) do
-    HealthHandler.restore_sp(amount, state)
+    HealthHandler.apply_script_vitals({:heal, 0, amount}, state)
   end
 
   @impl true

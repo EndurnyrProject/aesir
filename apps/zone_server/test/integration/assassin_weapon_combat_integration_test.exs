@@ -657,9 +657,8 @@ defmodule Aesir.ZoneServer.Integration.AssassinWeaponCombatIntegrationTest do
     assert :ok = DevotedBy.link(crusader.character.id, devotee.character.id, link_id)
   end
 
-  # HP drain rolls exactly once per landed swing, over the aggregate settled
-  # damage (packet.damage + packet.damage2), never once per hand — proving the
-  # dual-dagger swing settles a single drain. `Combat.execute_attack` runs in
+  # The hat rolls once over the primary hand, not the combined swing.
+  # `Combat.execute_attack` runs in
   # the test process (same as combat_test.exs), so a Mimic spy on the real
   # HpDrain seam is deterministic and free of the natural-regen HP noise that a
   # sleep+HP-delta measurement would suffer. The proc chance / heal amount
@@ -676,7 +675,8 @@ defmodule Aesir.ZoneServer.Integration.AssassinWeaponCombatIntegrationTest do
 
     assert_received {:drain_roll, drain_damage}
     refute_received {:drain_roll, _}
-    assert drain_damage == packet.damage + packet.damage2
+    assert packet.damage2 > 0
+    assert drain_damage == packet.damage
     true
   end
 

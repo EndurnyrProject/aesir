@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillLanding do
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Combat.EquipComa
+  alias Aesir.ZoneServer.Mmo.Combat.EquipDrain
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
   alias Aesir.ZoneServer.Unit.Ref
 
@@ -64,7 +65,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillLanding do
   Devotion link lands here, before its push.
   """
   @spec pending(map(), pending()) :: map()
-  def pending(hit, %{immediate?: true} = p) do
+  def pending(hit, p) do
+    hit = if EquipDrain.eligible?(p), do: Map.put(hit, :drain_target, p.target), else: hit
+    prepare_landing(hit, p)
+  end
+
+  defp prepare_landing(hit, %{immediate?: true} = p) do
     if DamageApplication.devotion_deferred?(p.target_type, p.target.unit_id, p.hit_info, p.source) do
       forwarded = DamageApplication.forwarded(Map.delete(p.hit_info, :defer_devotion?), p.damage)
       {delivery, coma?} = p.land.(0, forwarded, p.target_state, p.attacker)
@@ -83,7 +89,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillLanding do
     end
   end
 
-  def pending(hit, p), do: Map.put(hit, :pending, Map.put(p, :mode, :land))
+  defp prepare_landing(hit, p), do: Map.put(hit, :pending, Map.put(p, :mode, :land))
 
   @doc """
   Settles a `pending/2` hit after its push (`push` is `Knockback.skill/5`'s
@@ -92,7 +98,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillLanding do
   its `delivery` and `coma?`; `taken` and `survives?` are the target's.
   """
   @spec settle(Combatant.t(), map(), term()) :: map()
-  def settle(attacker, %{pending: %{} = p} = hit, push) do
+  def settle(attacker, hit, push) do
+    case settle_delivery(attacker, hit, push) do
+      %{drain_target: target, damage: damage} = settled ->
+        EquipDrain.on_hit(attacker, target, damage)
+        Map.delete(settled, :drain_target)
+
+      settled ->
+        settled
+    end
+  end
+
+  defp settle_delivery(attacker, %{pending: %{} = p} = hit, push) do
     cell =
       case push do
         {:ok, {_x, _y} = cell} -> cell
@@ -121,7 +138,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillLanding do
     |> put_delivery(delivery)
   end
 
-  def settle(_attacker, hit, _push), do: hit
+  defp settle_delivery(_attacker, hit, _push), do: hit
 
   @doc """
   Rolls a missed hit's coma (`roll`, given both combatants) when the hit would

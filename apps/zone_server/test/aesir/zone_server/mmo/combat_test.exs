@@ -287,7 +287,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
 
       expect(StatusInterpreter, :on_dealt_damage, fn :player, 1001, _hit -> [] end)
       expect(OnHitEffects, :after_hit, fn _attacker, ^target, %{damage: 350}, _opts -> :ok end)
-      expect(HpDrain, :roll, fn _attacker, 350 -> 0 end)
+      expect(HpDrain, :roll, fn _attacker, 250 -> 0 end)
 
       stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, packet ->
         send(test_pid, {:packet, packet})

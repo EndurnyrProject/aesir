@@ -48,10 +48,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HpDrainTest do
       assert drained < 1_200
     end
 
-    test "a drain smaller than one HP recovers nothing" do
+    test "a successful drain smaller than one HP recovers one" do
       attacker = attacker(%{hp_drain_rate: 1_000, hp_drain_percent: 1})
 
-      assert HpDrain.roll(attacker, 50) == 0
+      assert HpDrain.roll(attacker, 50) == 1
     end
   end
 end

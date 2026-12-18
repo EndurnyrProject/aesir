@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
   alias Aesir.ZoneServer.Unit.Player.GuildSync
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.FameHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.VisibilityHandler
   alias Aesir.ZoneServer.Unit.Player.PartySync
@@ -67,6 +68,15 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
       Process.delete(@performing_script_effects)
       performed
     end
+  end
+
+  def commit(session, %PlayerState{pending_drain_damages: [_ | _] = damages} = game_state) do
+    committed = commit(session, %{game_state | pending_drain_damages: []})
+
+    Enum.reduce(Enum.reverse(damages), committed, fn damage, state ->
+      {:noreply, settled} = HealthHandler.settle_script_damage(damage, state)
+      settled
+    end)
   end
 
   def commit(%{game_state: %PlayerState{} = previous} = session, %PlayerState{} = game_state) do

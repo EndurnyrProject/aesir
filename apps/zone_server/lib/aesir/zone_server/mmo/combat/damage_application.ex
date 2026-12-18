@@ -521,7 +521,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     case reroute_to_crusader(target_type, target_id, final_damage, hit_info, attacker) do
       {:rerouted, :ok} when is_map_key(hit_info, :swing_impact) ->
         release_swing(
-          settle_components(settled, 0),
+          forwarded_swing(settled),
           target_type,
           target_pid,
           target_id,
@@ -533,7 +533,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
       {:rerouted, delivery} ->
         rerouted_hit = forwarded(hit_info, final_damage)
         dispatch_swing_procs(delivery, rerouted_hit, 0)
-        {with_stages(settle_components(settled, 0), rerouted_hit, 0), delivery}
+        {with_stages(forwarded_swing(settled), rerouted_hit, 0), delivery}
 
       :not_rerouted ->
         prepared_hit = Map.put(hit_info, :pre_delivery_prepared?, true)
@@ -548,6 +548,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
           attacker
         )
     end
+  end
+
+  defp forwarded_swing(settled) do
+    settle_components(%{settled | forwarded_primary: settled.primary.damage}, 0)
   end
 
   defp release_swing(swing, type, pid, id, damage, %{settlement_error: _} = info, source),
@@ -718,9 +722,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   end
 
   @doc """
-  Restores SP to a player through that player's session.
+  Applies signed passive SP drain through the player's session.
   """
-  @spec apply_sp_heal(:player, integer(), non_neg_integer()) :: :ok
+  @spec apply_sp_heal(:player, integer(), integer()) :: :ok
   def apply_sp_heal(:player, unit_id, amount) do
     PubSub.broadcast(Aesir.PubSub, "player:#{unit_id}", {:combat, {:restore_sp, amount}})
   end
@@ -751,7 +755,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   """
   @type heal_amount ::
           non_neg_integer()
-          | {:passive, non_neg_integer()}
+          | {:passive, integer()}
           | {:potion, non_neg_integer(), non_neg_integer()}
 
   @doc """

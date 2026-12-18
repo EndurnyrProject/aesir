@@ -19,7 +19,9 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.BonusDestinationReadersTest do
     unbreakable unbreakable_weapon unbreakable_armor unbreakable_helm unbreakable_shield
     unbreakable_garment unbreakable_shoes break_weapon_rate break_armor_rate class_change
     hp_regen sp_regen no_regen movement_speed movement_speed_add
-    hp_drain_rate hp_drain_percent sp_drain_rate sp_drain_percent sp_drain_value
+    hp_drain_rate hp_drain_percent hp_drain_value sp_drain_rate sp_drain_percent sp_drain_value
+    left_hp_drain_rate left_hp_drain_percent left_hp_drain_value
+    left_sp_drain_rate left_sp_drain_percent left_sp_drain_value
     hp_gain_value sp_gain_value magic_hp_gain_value magic_sp_gain_value long_sp_gain_value
     intravision short_weapon_damage_return magic_damage_return reduce_damage_return
     no_magic_damage atk_ele def_ele get_zeny add_steal_rate
@@ -31,7 +33,9 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.BonusDestinationReadersTest do
     arrow_addele arrow_addsize arrow_addrace arrow_addclass addrace2 left_addrace2
     subrace subele subsize subclass subrace2 sub_def_ele sub_skill res_eff
     magic_addrace magic_addele magic_addsize magic_addclass magic_addrace2 magic_atk_ele
-    magic_subsize magic_sub_def_ele coma_class coma_race critical_add_race sp_drain_race
+    magic_subsize magic_sub_def_ele coma_class coma_race critical_add_race
+    hp_drain_race sp_drain_race hp_drain_class sp_drain_class
+    left_hp_drain_race left_sp_drain_race left_hp_drain_class left_sp_drain_class
     add_damage_class left_add_damage_class add_def_monster add_skill_blow
     ignore_def_class ignore_def_class_flag ignore_def_race ignore_def_race_flag
     left_ignore_def_class_flag left_ignore_def_race_flag ignore_mdef_class ignore_mdef_race

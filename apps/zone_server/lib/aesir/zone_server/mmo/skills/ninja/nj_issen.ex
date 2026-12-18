@@ -28,6 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjIssen do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.DamageInputs
+  alias Aesir.ZoneServer.Mmo.Combat.EquipDrain
   alias Aesir.ZoneServer.Mmo.Combat.SkillRange
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
@@ -93,18 +94,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjIssen do
     base =
       40 * DamageInputs.effective_stat(attacker, :str) + div(current_hp(caster) * 8 * level, 100)
 
-    _ =
-      Combat.execute_skill_attack(caster, target,
-        skill_id: 544,
-        skill_level: level,
-        base_damage: base,
-        element: :neutral,
-        ignore_flee: true,
-        skip_crit: true,
-        skip_range: true,
-        ignore_size: true,
-        refine_atk: refine_atk(caster)
-      )
+    caster =
+      strike(caster, fn ->
+        Combat.execute_skill_attack(caster, target,
+          skill_id: 544,
+          skill_level: level,
+          base_damage: base,
+          element: :neutral,
+          ignore_flee: true,
+          skip_crit: true,
+          skip_range: true,
+          ignore_size: true,
+          refine_atk: refine_atk(caster)
+        )
+      end)
 
     slide(finish(caster, attacker, 1), landing, [])
   end
@@ -155,16 +158,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjIssen do
     hp = current_hp(caster)
     shadows = shadows(attacker)
 
-    _ =
-      Combat.execute_misc_attack(caster, target,
-        skill_id: 544,
-        skill_level: level,
-        element: :neutral,
-        weapon_flag: true,
-        same_map: true,
-        hit_divisions: if(shadows > 0, do: -(shadows + 2), else: 1),
-        base_damage: {:target, &base(attacker, hp, level, shadows, &1)}
-      )
+    caster =
+      strike(caster, fn ->
+        Combat.execute_misc_attack(caster, target,
+          skill_id: 544,
+          skill_level: level,
+          element: :neutral,
+          weapon_flag: true,
+          same_map: true,
+          hit_divisions: if(shadows > 0, do: -(shadows + 2), else: 1),
+          base_damage: {:target, &base(attacker, hp, level, shadows, &1)}
+        )
+      end)
 
     {:ok, finish(caster, attacker, max(div(attacker.max_hp, 100), 1))}
   end
@@ -196,6 +201,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjIssen do
 
   defp current_hp(%PlayerState{stats: stats}), do: stats.current_state.hp
   defp current_hp(%MobState{hp: hp}), do: hp
+
+  # The strike's recovery precedes the HP reset, including after a slide.
+  defp strike(caster, attack) do
+    {_result, drains} = EquipDrain.collect(caster, attack)
+    EquipDrain.settle(caster, drains)
+  end
 
   defp finish(caster, attacker, hp) do
     caster = Caster.set_hp(caster, hp)

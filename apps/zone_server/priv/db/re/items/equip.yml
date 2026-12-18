@@ -74806,6 +74806,11 @@
   locations:
     - right_hand
   name: Solar Sword
+  on_equip: |-
+    ctx = set(ctx, :atk_ele, :fire)
+    ctx = bonus(ctx, :hp_drain_value, 1)
+    ctx = bonus(ctx, {:sp_loss_bonus, 10000}, 15)
+    ctx
   range: 1
   subtype: one_handed_sword
   type: weapon

@@ -3821,26 +3821,30 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
       assert both.modifiers.equipment.splash_range == 1
     end
 
-    test "both bHPDrainRate halves sum across items" do
+    test "both bHPDrainRate halves stack on ordinary gear but ignore a shield's script" do
       weapon =
         scripted_item(90_224,
           on_equip: [{:bonus, :hp_drain_rate, 50}, {:bonus, :hp_drain_percent, 5}]
         )
 
-      shield =
+      other =
         scripted_item(90_225,
           on_equip: [{:bonus, :hp_drain_rate, 30}, {:bonus, :hp_drain_percent, 1}]
         )
 
       stub(ItemManagement, :get_item_by_id, fn
         90_224 -> {:ok, weapon}
-        90_225 -> {:ok, shield}
+        90_225 -> {:ok, other}
       end)
 
-      both = with_equipped_items([equipped(90_224, @right_hand), equipped(90_225, @left_hand)])
-
+      weapon = equipped(90_224, @right_hand)
+      both = with_equipped_items([weapon, equipped(90_225, @armor_pos)])
       assert both.modifiers.equipment.hp_drain_rate == 80
       assert both.modifiers.equipment.hp_drain_percent == 6
+
+      shield = with_equipped_items([weapon, equipped(90_225, @left_hand)])
+      assert shield.modifiers.equipment.hp_drain_rate == 50
+      assert shield.modifiers.equipment.hp_drain_percent == 5
     end
 
     test "magic reflect and immunity bonuses sum across worn items" do

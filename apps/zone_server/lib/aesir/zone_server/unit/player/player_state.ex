@@ -292,6 +292,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     # Passive HP loss a cast staged (a failed Create Deadly Poison), applied by
     # SkillHandler after the cast commits.
     field :pending_hp_loss, pos_integer()
+    # Negative equipment drain already changed HP. Settle its passive damage
+    # reactions in hit order when the caster's session commits the cast.
+    field :pending_drain_damages, [{pos_integer(), non_neg_integer()}], default: []
     # In-flight timed-cast descriptor (mirrors MobState.casting). Written by
     # transition_to/3 on entering :casting and cleared on leaving it; nil when
     # no cast is in flight. Cast handlers key off this field, not state_context.

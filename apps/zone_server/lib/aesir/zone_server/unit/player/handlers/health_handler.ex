@@ -558,10 +558,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   An integer is a heal whose amount is already final (a skill's recipe, a
   drain, a percentage restore): it takes no rate here, and a player in Frenzy
   takes none of it. `{:passive, amount}` is a heal Frenzy does not stop (an HP
-  drain). `{:potion, hp, sp}` is a thrown potion's final HP and SP: Frenzy
-  refuses a positive HP, and a negative amount is passive damage that can kill
-  (or drains SP). No-op when the player is dead or the amount is
-  non-positive. Does not trigger death or cast-interrupt logic.
+  drain), or passive damage if negative. `{:potion, hp, sp}` is a thrown
+  potion's final HP and SP: Frenzy refuses positive HP. Negative amounts
+  cause passive damage that can kill or drain SP. A dead player is untouched.
   """
   @spec apply_heal(DamageApplication.heal_amount(), integer() | nil, SessionState.t()) ::
           {:noreply, SessionState.t()}
@@ -574,7 +573,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     apply_script_vitals({:heal, if(refused?, do: 0, else: hp), sp}, state)
   end
 
-  def apply_heal({:passive, amount}, _source_id, state), do: restore_hp(amount, state)
+  def apply_heal({:passive, amount}, _source_id, state),
+    do: apply_script_vitals({:heal, amount, 0}, state)
 
   def apply_heal(amount, _source_id, state) when is_integer(amount) do
     if DamageApplication.heal_refused?(:player, state.game_state.character_id),

@@ -77,7 +77,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
   @type param_schema :: %{
           family: atom(),
           param: param(),
-          unit: :percent | :ms | :sp | :per10k | :cells
+          unit: :percent | :ms | :hp | :sp | :per10k | :cells
         }
   @type value_schema :: %{dest: destination(), param: param()}
   @type pair_schema :: %{first: destination(), second: destination()}
@@ -163,6 +163,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
     "bmagichpgainvalue" => :magic_hp_gain_value,
     "bmagicspgainvalue" => :magic_sp_gain_value,
     "blongspgainvalue" => :long_sp_gain_value,
+    "bhpdrainvalue" => :hp_drain_value,
     "bspdrainvalue" => :sp_drain_value,
     "bnosizefix" => :no_size_fix,
     "bintravision" => :intravision,
@@ -221,12 +222,26 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
     addsize: {:left_addsize, :arrow_addsize}
   }
 
-  # Per-hand DEF-ignore flags: an ordinary item's land on the right hand, a
+  # Per-hand drains and DEF-ignore flags: an ordinary item's land on the right hand, a
   # left-hand weapon's (and its cards') on the left hand; a shield's own script
   # and the ammunition set none.
-  @hand_flag_families %{
+  @weapon_families %{
+    hp_drain_race: :left_hp_drain_race,
+    sp_drain_race: :left_sp_drain_race,
+    hp_drain_class: :left_hp_drain_class,
+    sp_drain_class: :left_sp_drain_class,
     ignore_def_race_flag: :left_ignore_def_race_flag,
     ignore_def_class_flag: :left_ignore_def_class_flag
+  }
+
+  @weapon_destinations %{
+    weapon_atk: :left_weapon_atk,
+    hp_drain_value: :left_hp_drain_value,
+    sp_drain_value: :left_sp_drain_value,
+    hp_drain_rate: :left_hp_drain_rate,
+    hp_drain_percent: :left_hp_drain_percent,
+    sp_drain_rate: :left_sp_drain_rate,
+    sp_drain_percent: :left_sp_drain_percent
   }
 
   @destination_scales %{perfect_dodge: 10}
@@ -295,7 +310,10 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
     "badddamageclass" => %{family: :add_damage_class, param: :monster, unit: :percent},
     "badddefmonster" => %{family: :add_def_monster, param: :monster, unit: :percent},
     "bspgainrace" => %{family: :sp_gain_race, param: :race, unit: :sp},
+    "bhpdrainvaluerace" => %{family: :hp_drain_race, param: :race, unit: :hp},
     "bspdrainvaluerace" => %{family: :sp_drain_race, param: :race, unit: :sp},
+    "bhpdrainvalueclass" => %{family: :hp_drain_class, param: :class, unit: :hp},
+    "bspdrainvalueclass" => %{family: :sp_drain_class, param: :class, unit: :sp},
     "bexpaddclass" => %{family: :exp_add_class, param: :class, unit: :percent},
     "bsubskill" => %{family: :sub_skill, param: :skill, unit: :percent},
     "bsubdefele" => %{family: :sub_def_ele, param: :element, unit: :percent},
@@ -523,8 +541,9 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
   @spec slot_destination(destination() | tuple(), lr_flag()) :: destination() | tuple() | nil
   def slot_destination(dest, nil), do: dest
 
-  def slot_destination(:weapon_atk, :weapon), do: :left_weapon_atk
-  def slot_destination(:weapon_atk, _shield_or_arrow), do: nil
+  def slot_destination(dest, lr_flag) when is_map_key(@weapon_destinations, dest) do
+    if lr_flag == :weapon, do: Map.fetch!(@weapon_destinations, dest)
+  end
 
   def slot_destination({family, param}, lr_flag) when is_map_key(@hand_families, family) do
     case {lr_flag, Map.fetch!(@hand_families, family)} do
@@ -534,9 +553,9 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
     end
   end
 
-  def slot_destination({family, param}, lr_flag) when is_map_key(@hand_flag_families, family) do
+  def slot_destination({family, param}, lr_flag) when is_map_key(@weapon_families, family) do
     case lr_flag do
-      :weapon -> {Map.fetch!(@hand_flag_families, family), param}
+      :weapon -> {Map.fetch!(@weapon_families, family), param}
       _shield_or_arrow -> nil
     end
   end

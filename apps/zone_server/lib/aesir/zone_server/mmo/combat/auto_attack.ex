@@ -24,19 +24,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Combat.EquipComa
+  alias Aesir.ZoneServer.Mmo.Combat.EquipDrain
   alias Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
   alias Aesir.ZoneServer.Mmo.Combat.EquipVanish
   alias Aesir.ZoneServer.Mmo.Combat.HandedAttack
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
-  alias Aesir.ZoneServer.Mmo.Combat.HpDrain
   alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Combat.SkillHitDisplay
   alias Aesir.ZoneServer.Mmo.Combat.SkillLanding
-  alias Aesir.ZoneServer.Mmo.Combat.SpDrain
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Combat.TargetedPenalty
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
@@ -1060,7 +1059,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     broadcast_weapon_swing(attacker, target, settled, override)
     launch_damage = if settled.stages, do: settled.stages.damage, else: settled_damage(settled)
     impact = push_delayed_blast_mine(impact, attacker, target, launch_damage)
-    run_launch_effects(attacker, target_context, launch_damage, settled.primary_element)
+    run_launch_effects(attacker, target_context, launch_damage, settled)
 
     {:launched, player_state,
      landing(impact, attacker.amotion, attacker, fn player, target_state ->
@@ -1141,23 +1140,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       )
 
     OnHitEffects.after_hit(attacker, target, stages, attack_flag: attack_flag)
-    resolve_inline_launch({delivery, damage}, attacker, target_context, settled.primary_element)
+    if delivery == :now, do: run_launch_effects(attacker, target_context, damage, settled)
     {:snatcher, open_stance_window(updated_player_state, stages)}
   end
 
   defp finish_landed_swing({_settled, error}, _player, _attacker, _target, _state, _flag),
     do: error
 
-  defp resolve_inline_launch({:impact, _damage}, _attacker, _destination, _element), do: :ok
-
-  defp resolve_inline_launch({:now, damage}, attacker, destination, element),
-    do: run_launch_effects(attacker, destination, damage, element)
-
-  defp run_launch_effects(attacker, {type, id, _pid, target}, damage, element) do
+  defp run_launch_effects(attacker, {type, id, _pid, target}, damage, settled) do
     splash_attack(attacker, target, damage)
-    dispatch_dealt_damage(attacker, type, id, damage, element)
-    drain_hp(attacker, damage)
-    drain_sp(attacker, target, damage)
+    dispatch_dealt_damage(attacker, type, id, damage, settled.primary_element)
+    EquipDrain.on_hit(attacker, target, settled.forwarded_primary || settled.primary.damage)
   end
 
   defp open_stance_window(%PlayerState{} = player, stages) do
@@ -1241,38 +1234,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   defp normal_attack_flag(attacker) do
     range = if long_range_attack?(attacker), do: :long, else: :short
     BattleFlags.build(:weapon, range, false)
-  end
-
-  # Recovers HP from the damage a landed swing dealt, when the attacker's
-  # equipment carries the drain bonus. Rolled once per swing over the swing's
-  # total damage (multi-hit included), never per delivered hit, so a multi-hit
-  # proc does not multiply the number of rolls.
-  #
-  # The heal is a broadcast to the attacker's own session rather than a direct
-  # state write: `execute_attack/3` runs inside that session, so it lands as an
-  # ordinary message the single writer applies after the current one.
-  defp drain_hp(attacker, damage) do
-    case HpDrain.roll(attacker, damage) do
-      0 ->
-        :ok
-
-      heal ->
-        DamageApplication.apply_heal(
-          :player,
-          attacker.unit_id,
-          {:passive, heal},
-          attacker.unit_id
-        )
-    end
-  end
-
-  defp drain_sp(attacker, target, damage) do
-    sp = max(SpDrain.roll(attacker, damage) + SpDrain.race_value(attacker, target), 0)
-
-    case sp do
-      0 -> :ok
-      sp -> DamageApplication.apply_sp_heal(:player, attacker.unit_id, sp)
-    end
   end
 
   # Extends a landed normal attack to every other valid enemy within the

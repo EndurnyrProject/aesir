@@ -429,10 +429,23 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses do
     strongest + Map.get(attacker.equip_modifiers, :perfect_hit, 0)
   end
 
-  @doc """
-  Per-mille chance the attacker's equipment grants to drain HP from the damage
-  a normal attack deals (`bonus2 bHPDrainRate,rate,per` first argument).
-  """
+  @doc "A successful percentage roll yields at least one point in its signed direction."
+  @spec roll_drain(integer(), integer(), integer()) :: integer()
+  def roll_drain(damage, rate, percent) when damage > 0 and percent != 0 do
+    if rate > 1_000 or :rand.uniform(1_000) <= rate do
+      drain_amount(div(damage * percent, 100), percent)
+    else
+      0
+    end
+  end
+
+  def roll_drain(_damage, _rate, _percent), do: 0
+
+  defp drain_amount(0, percent) when percent > 0, do: 1
+  defp drain_amount(0, _percent), do: -1
+  defp drain_amount(amount, _percent), do: amount |> max(-2_147_483_648) |> min(2_147_483_647)
+
+  @doc "Per-mille chance the primary hand drains HP on a weapon hit."
   @spec hp_drain_rate(Combatant.t()) :: rate()
   def hp_drain_rate(%Combatant{} = attacker) do
     Map.get(attacker.equip_modifiers, :hp_drain_rate, 0)
@@ -447,10 +460,22 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses do
     Map.get(attacker.equip_modifiers, :hp_drain_percent, 0)
   end
 
-  @doc "Flat SP restored by a normal attack against the defender's race."
+  @doc "Flat HP drain for both hands against the target's race and class."
+  @spec hp_drain_value(Combatant.t(), Combatant.t()) :: integer()
+  def hp_drain_value(attacker, defender) do
+    hand_sum(attacker, :hp_drain_race, defender.race, :weapon) +
+      hand_sum(attacker, :hp_drain_class, defender.class, :weapon)
+  end
+
+  @doc "Flat SP drain for both hands against the target's class."
+  @spec sp_drain_class_value(Combatant.t(), Combatant.t()) :: integer()
+  def sp_drain_class_value(attacker, defender),
+    do: hand_sum(attacker, :sp_drain_class, defender.class, :weapon)
+
+  @doc "Flat SP drain for both hands against the target's race."
   @spec sp_drain_race_value(Combatant.t(), Combatant.t()) :: integer()
   def sp_drain_race_value(%Combatant{} = attacker, %Combatant{race: race}) do
-    read(attacker, :sp_drain_race, race)
+    hand_sum(attacker, :sp_drain_race, race, :weapon)
   end
 
   @doc """

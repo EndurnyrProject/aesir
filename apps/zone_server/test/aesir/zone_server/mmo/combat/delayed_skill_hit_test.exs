@@ -60,6 +60,44 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
     assert_received {:"$gen_cast", {:combat, {:apply_damage, 20, _, _}}}
   end
 
+  test "Bash drains HP and SP at cast even when the landing is discarded" do
+    caster = caster()
+    mob = mob(9351)
+    id = caster.character_id
+    :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{id}")
+
+    bonuses = %{hp_drain_rate: 1_000, hp_drain_percent: 25, sp_drain_value: 3}
+    caster = put_in(caster.stats.modifiers.equipment, bonuses)
+    assert {:ok, %{hit?: true}} = bash(caster, mob)
+    assert_received {:combat, {:apply_heal, {:passive, 5}, ^id}}
+    assert_received {:combat, {:restore_sp, 3}}
+
+    assert_receive {:combat, {:land_hits, at}}, 2_000
+    land(%{caster | pending_map_load: %{map_name: "geffen"}}, at)
+    refute_received {:combat, {:apply_heal, _, _}}
+    refute_received {:combat, {:restore_sp, _}}
+    refute_received {:"$gen_cast", {:combat, {:apply_damage, _, _, _}}}
+  end
+
+  test "a divided hit drains once on the total; a mixed misc hit drains but a plain one does not" do
+    stub(Config, :delay_battle_damage?, fn -> false end)
+    bonuses = %{hp_drain_rate: 1_000, hp_drain_percent: 10, sp_drain_value: 1}
+    caster = put_in(caster().stats.modifiers.equipment, bonuses)
+    mob = mob(9352)
+    id = caster.character_id
+    :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{id}")
+
+    assert {:ok, %{hit?: true}} = bash(caster, mob, hit_divisions: 2)
+    assert_received {:combat, {:apply_heal, {:passive, 4}, ^id}}
+    assert_received {:combat, {:restore_sp, 1}}
+    assert :ok = throw_stone(caster, mob, weapon_flag: true)
+    assert_received {:combat, {:apply_heal, {:passive, 5}, ^id}}
+    assert_received {:combat, {:restore_sp, 1}}
+    assert :ok = throw_stone(caster, mob, [])
+    refute_received {:combat, {:apply_heal, _, _}}
+    refute_received {:combat, {:restore_sp, _}}
+  end
+
   test "a caster who warps before landing deals no damage and starts no rider" do
     caster = caster()
     mob = mob(9302)
@@ -357,6 +395,24 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
         )
 
       %{devotee: devotee}
+    end
+
+    test "an immediate hit drains the total before forwarding to the Crusader", %{
+      devotee: devotee
+    } do
+      caster =
+        put_in(caster().stats.modifiers.equipment, %{hp_drain_rate: 1_000, hp_drain_percent: 25})
+
+      id = caster.character_id
+      :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{id}")
+
+      assert {:ok, _report} = bash(caster, devotee, [delivery: :unit], {:player, 9_401})
+
+      assert_received {:"$gen_cast",
+                       {:unit, {:apply_damage, 20, {:player, _}, %{redirected: true}}}}
+
+      assert_received {:combat, {:apply_heal, {:passive, 5}, ^id}}
+      refute_received {:combat, {:apply_heal, _, _}}
     end
 
     test "a delayed devotee hit settles 0 as a block at landing", %{devotee: devotee} do

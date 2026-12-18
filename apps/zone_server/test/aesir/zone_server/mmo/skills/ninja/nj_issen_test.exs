@@ -68,6 +68,28 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjIssenTest do
       else: assert(result == {:error, :skill_failed})
   end
 
+  test "Final Strike drains before resetting HP and keeps the SP gain", %{
+    caster: caster,
+    mob: mob
+  } do
+    caster = put_in(caster.stats.derived_stats.max_sp, 100)
+    caster = put_in(caster.stats.current_state.sp, 10)
+    caster = put_in(caster.stats.modifiers.equipment, %{hp_drain_value: 20, sp_drain_value: 7})
+    :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{caster.character_id}")
+    UnitRegistry.update_unit_state(:player, caster.character_id, caster)
+    StatusStorage.apply_status(:player, caster.character_id, :sc_nen)
+
+    {expected_hp, {:ok, spent}} =
+      case GameMode.mode() do
+        :renewal -> {60, strike(caster, mob)}
+        :pre_renewal -> {1, NjIssen.cast(caster, {:unit, {:mob, mob.instance_id}}, 10, nil)}
+      end
+
+    assert spent.stats.current_state.hp == expected_hp
+    assert spent.stats.current_state.sp == 17
+    refute_received {:combat, {:apply_heal, _, _}}
+  end
+
   describe "renewal" do
     @describetag game_mode: :renewal
 

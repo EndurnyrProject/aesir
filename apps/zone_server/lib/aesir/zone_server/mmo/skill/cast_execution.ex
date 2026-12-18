@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastExecution do
   alias Aesir.Commons.Utils.ServerTick
   alias Aesir.Net.GroundSkill
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.Mmo.Combat.EquipDrain
   alias Aesir.ZoneServer.Mmo.MobSkill.Event, as: MobSkillEvent
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.CastConditions
@@ -130,7 +131,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastExecution do
     do: invoke_cast(module, caster, target, level, definition, unflagged_scope(origin))
 
   defp invoke_and_settle(caster, adapter, definition, invoke) do
-    {result, attacked?} = Origin.collect_skill_attacks(invoke)
+    {{result, attacked?}, drains} =
+      EquipDrain.collect(caster, fn -> Origin.collect_skill_attacks(invoke) end)
+
+    result = if drains == [], do: result, else: map_caster(result, &EquipDrain.settle(&1, drains))
 
     if attacked? and function_exported?(adapter, :on_skill_attack, 3),
       do: map_caster(result, &adapter.on_skill_attack(&1, caster, definition)),
