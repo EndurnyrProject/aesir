@@ -1219,9 +1219,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   @doc """
   Attacks `target_ref` once if it is in attack range, without changing the
   mob's target (an attack order such as Poison React's counter); the mob
-  enters its attack state. An order that records a target marks it as a single
-  swing: the mob's slaves follow neither its attack nor its chase, a swing
-  re-arms no attack timer, and a chase walk reaching its target stops there.
+  enters its attack state. An immediate swing stops the walk without releasing
+  the chase target. A delayed order lets the walk continue, but reaching the
+  chase target stops the walk without attacking it. The mob's slaves follow
+  neither the single attack nor its chase, and the swing re-arms no attack timer.
   """
   @spec attack_once(MobState.t(), Ref.t()) :: MobState.t()
   def attack_once(%MobState{} = state, target_ref) do
@@ -1235,9 +1236,17 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   # attack motion and, for a continuing attack, re-arms the attack timer; a
   # refused one drops the timer.
   defp execute_mob_attack(state, target_ref, now) do
+    stop_walk? = state.single_attack and walking?(state)
+    assist? = Assist.ready?(state, now)
+
+    on_swing = fn mob ->
+      mob = if stop_walk?, do: elem(MovementHandler.handle_force_stop(mob), 1), else: mob
+      if assist?, do: Assist.call(mob, target_ref, now), else: mob
+    end
+
     {result, state} =
-      if Assist.ready?(state, now) do
-        Combat.execute_mob_attack(state, target_ref, &Assist.call(&1, target_ref, now))
+      if stop_walk? or assist? do
+        Combat.execute_mob_attack(state, target_ref, on_swing)
       else
         {Combat.execute_mob_attack(state, target_ref), state}
       end

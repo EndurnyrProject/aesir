@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.ChaseWalkTest do
   alias Aesir.ZoneServer.Map.LineOfSight
   alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.AttackValidator
   alias Aesir.ZoneServer.Mmo.MobManagement
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
@@ -77,6 +78,64 @@ defmodule Aesir.ZoneServer.Unit.Mob.ChaseWalkTest do
     assert rude?
     assert result.attacked_count == 2
     assert result.attacked_ref == nil
+  end
+
+  describe "a counter during a chase" do
+    setup :verify_on_exit!
+
+    setup do
+      for {id, x} <- [{17, 110}, {18, 99}] do
+        player = PlayerState.new(%Character{id: id, last_map: "prontera", last_x: x, last_y: 100})
+        UnitRegistry.register_player(player, self())
+        SpatialIndex.add_player(id, x, 100, "prontera")
+      end
+
+      mob = chasing_mob()
+      UnitRegistry.register_unit(:mob, 919, MobState, mob, self())
+      SpatialIndex.add_unit(:mob, 919, 100, 100, "prontera")
+      {:noreply, moving} = MovementHandler.handle_move_to(mob, 109, 100, chase: true)
+      {:ok, moving: moving}
+    end
+
+    test "an immediate swing stops on the current cell before interception", %{moving: moving} do
+      {_, _, timer} = moving.pending_step
+
+      expect(Interpreter, :before_weapon_hit, fn :player, 18, _info ->
+        {:ok, {MobState, mob, _pid}} = UnitRegistry.get_unit(:mob, 919)
+        assert mob.movement_state == :standing
+        {:intercept, :caught}
+      end)
+
+      stopped = AIStateMachine.attack_once(moving, {:player, 18})
+
+      assert is_integer(stopped.last_attack_time)
+      assert {stopped.x, stopped.y, stopped.movement_state} == {100, 100, :standing}
+      assert stopped.chase_target == {:player, 17}
+      assert stopped.pending_step == nil
+      assert stopped.walk_path == []
+      assert {:noreply, ^stopped} = MovementHandler.handle_step(timer, stopped)
+    end
+
+    test "waiting for the attack delay keeps the pending step", %{moving: moving} do
+      ready_at = System.system_time(:millisecond) + 10_000
+
+      waiting =
+        AIStateMachine.attack_once(%{moving | attack_delay_until: ready_at}, {:player, 18})
+
+      assert waiting.attack_timer_at == ready_at
+      assert waiting.pending_step == moving.pending_step
+      HitStop.cancel(waiting.pending_step)
+    end
+
+    test "a counter refused at swing validation keeps the pending step", %{moving: moving} do
+      expect(AttackValidator, :validate_mob_attack, fn _, _ -> {:error, :projectile_blocked} end)
+
+      refused = AIStateMachine.attack_once(moving, {:player, 18})
+
+      assert refused.last_attack_time == nil
+      assert refused.pending_step == moving.pending_step
+      HitStop.cancel(refused.pending_step)
+    end
   end
 
   test "a refused attack keeps walking, while a vanished target unlocks without repathing" do
