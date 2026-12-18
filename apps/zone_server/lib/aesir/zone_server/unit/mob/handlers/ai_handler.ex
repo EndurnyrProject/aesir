@@ -213,6 +213,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler do
   A mob without a target takes the source as its target while its event rows
   are picked at `tick`. The previous target comes back when no row fired or
   the source is not its enemy. A dead or casting mob picks nothing.
+
+  After the pick, a living mob that senses the cast targets the enemy caster
+  even if no row fired. This does not redirect an already selected skill.
   """
   @spec handle_skill_event(MobState.t(), Ref.t(), MobSkillSelector.event(), integer()) ::
           {:noreply, MobState.t()}
@@ -226,12 +229,27 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler do
   defp skill_event(%MobState{target_ref: previous} = state, source_ref, event, tick) do
     candidate = if previous == nil, do: MobState.set_target(state, source_ref), else: state
 
-    case event_skill(candidate, event, tick) do
-      {:used, used} ->
-        if enemy_source?(used, source_ref), do: used, else: MobState.set_target(used, previous)
+    {result, updated} = event_skill(candidate, event, tick)
+    sensed? = event == :casttargeted and senses_cast?(updated)
+    keep_target? = (result == :used or sensed?) and enemy_source?(updated, source_ref)
 
-      {:none, unused} ->
-        MobState.set_target(unused, previous)
+    cond do
+      not keep_target? -> MobState.set_target(updated, previous)
+      sensed? -> %{updated | target_ref: source_ref, aggressive: MobState.mode?(updated, :angry)}
+      true -> updated
+    end
+  end
+
+  defp senses_cast?(state) do
+    case MobState.skill_state(state) do
+      skill_state when skill_state in [:idle, :walk] ->
+        MobState.mode?(state, :cast_sensor_idle)
+
+      skill_state when skill_state in [:rush, :follow] ->
+        MobState.mode?(state, :cast_sensor_chase)
+
+      _other ->
+        false
     end
   end
 
