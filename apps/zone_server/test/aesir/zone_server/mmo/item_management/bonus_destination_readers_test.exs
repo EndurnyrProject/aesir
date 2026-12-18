@@ -39,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.BonusDestinationReadersTest do
     add_damage_class left_add_damage_class add_def_monster add_skill_blow
     ignore_def_class ignore_def_class_flag ignore_def_race ignore_def_race_flag
     left_ignore_def_class_flag left_ignore_def_race_flag
+    def_ratio_atk_class left_def_ratio_atk_class
     ignore_mdef_class ignore_mdef_race ignore_mdef_race_flag
     skill_atk skill_heal skill_heal2 skill_cooldown skill_delay skill_use_sp skill_use_sp_rate
     skill_varcast_rate skill_variable_cast skill_fixed_cast skill_fixcast_rate
@@ -54,9 +55,6 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.BonusDestinationReadersTest do
     no_recover_race_rate no_recover_race_duration
   )a
 
-  # This list only shrinks as missing consumers are wired.
-  @allowed [{:def_ratio_atk_class, :param}]
-
   test "each declared flat or parameterized destination has an engine reader" do
     source = BonusKeys.module_info(:compile)[:source]
     ast = source |> File.read!() |> Code.string_to_quoted!()
@@ -69,7 +67,6 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.BonusDestinationReadersTest do
           dest = BonusKeys.slot_destination(key, slot),
           not is_nil(dest),
           not read?(dest),
-          dest not in @allowed,
           uniq: true,
           do: dest
 

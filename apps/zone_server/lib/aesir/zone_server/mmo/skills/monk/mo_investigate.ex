@@ -12,7 +12,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoInvestigate do
   Renewal: 100 per level percent, plus half again against a rooted target, the
   weapon element followed by a forced neutral attribute step, a 0.5 s cast plus
   0.5 s fixed. Pre-renewal: 100 plus 75 per level percent with no Root bonus,
-  neutral element, and a 1 s cast. Both ignore flee.
+  neutral element, and a 1 s cast. Both ignore flee and pierce DEF without
+  equipment. Renewal adds half the target's hard DEF scaled by the skill
+  ratio; pre-renewal scales damage by twice the target's combined DEF.
   """
 
   @sp_costs Enum.map(1..5, &Aesir.ZoneServer.Mmo.Skills.Monk.Formulas.occult_sp_cost/1)
@@ -22,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoInvestigate do
     id: 266,
     name: :mo_investigate,
     masteries: :none,
+    def_piercing: :innate,
     forced_neutral: [renewal: true, pre_renewal: false],
     cast_cancel: false,
     # Player-coupled at runtime (character_id), but accepted by the previous mob gate.

@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaShieldchain do
     id: 480,
     name: :pa_shieldchain,
     masteries: :none,
+    def_piercing: :never,
     forced_neutral: [renewal: true, pre_renewal: false],
     hit: :multi_hit,
     requires: [],

@@ -34,6 +34,14 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.Defense.PreRenewal do
   end
 
   @impl true
+  def pierce(damage, _defense, _ratio, :ignored), do: trunc(damage)
+
+  def pierce(damage, %{hard_def: hard, soft_def: vit}, _ratio, source) do
+    strength = if source == :innate, do: 2, else: 1
+    div(trunc(damage) * strength * (min(hard, 100) + vit), 100)
+  end
+
+  @impl true
   @spec apply_mdef(number(), Defense.magic_context()) :: integer()
   def apply_mdef(damage, %{hard_mdef: hard_mdef, soft_mdef: soft_mdef}) do
     div(trunc(damage) * (100 - hard_mdef), 100) - soft_mdef

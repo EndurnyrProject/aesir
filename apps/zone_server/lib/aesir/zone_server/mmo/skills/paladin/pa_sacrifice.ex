@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaSacrifice do
     id: 368,
     name: :pa_sacrifice,
     masteries: :none,
+    def_piercing: :never,
     ignore_status_skill_ratio: true,
     ignore_atk_percent: [renewal: true, pre_renewal: false],
     element_after_defense: true,

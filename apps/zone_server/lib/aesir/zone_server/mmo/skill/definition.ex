@@ -156,6 +156,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     `:none` takes no mastery, refine, Star Crumb or spirit sphere bonus and,
     for a player, no ATK percent; `:refine_and_star` keeps only the refine and
     Star Crumb bonuses.
+  - `def_piercing` (default `:equipment`): a weapon hit can gain damage from
+    the target's DEF through equipment. `:never` blocks it and `:innate`
+    pierces without gear, at double strength in pre-renewal.
   - `ignore_status_skill_ratio`: the skill ratio takes no status adds (Over
     Thrust, Frenzy). `ignore_atk_percent`: no caster's ATK percent applies.
   - `ignore_hilt_binding`, `ignore_weapon_element_rate`, `ignore_edp` and
@@ -337,6 +340,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :effect_level, effect_level(), default: :level
     field :keeps_walk, boolean(), default: false
     field :masteries, :all | :none | :refine_and_star, default: :all
+    field :def_piercing, :equipment | :never | :innate, default: :equipment
     field :ignore_status_skill_ratio, boolean(), default: false
     field :ignore_atk_percent, boolean(), default: false
     field :ignore_hilt_binding, boolean(), default: false
@@ -454,6 +458,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     effect_level: {:enum, [:level, :unleveled]},
     keeps_walk: :boolean,
     masteries: {:enum, [:all, :none, :refine_and_star]},
+    def_piercing: {:enum, [:equipment, :never, :innate]},
     ignore_status_skill_ratio: :boolean,
     ignore_atk_percent: :boolean,
     ignore_hilt_binding: :boolean,
@@ -555,6 +560,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     :ammo_qty,
     :max_level,
     :masteries,
+    :def_piercing,
     :ignore_status_skill_ratio,
     :ignore_atk_percent,
     :ignore_hilt_binding,

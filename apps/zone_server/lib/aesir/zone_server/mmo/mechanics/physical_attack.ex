@@ -87,7 +87,13 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack do
   shield-sourced hit never takes.
   """
   @type context :: %{
-          optional(:defense_mode) => :normal | :simple | :ignore | :soft_only,
+          optional(:defense_mode) =>
+            :normal
+            | :simple
+            | :ignore
+            | :ignore_status
+            | :soft_only
+            | {:pierce, Defense.piercing()},
           optional(:flat_bonus) => integer(),
           optional(:post_card_equip_atk) => integer(),
           optional(:post_card_weapon_atk) => non_neg_integer(),
@@ -193,6 +199,11 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack do
   def apply_defense(damage, %{defense_mode: mode}, _implementation)
       when mode in [:ignore, :soft_only],
       do: damage
+
+  def apply_defense(damage, %{defense_mode: {:pierce, source}} = context, implementation) do
+    ratio = skill_ratio(context) + Map.get(context, :atk_rate, 0)
+    implementation.pierce(damage, context.defense, ratio, source)
+  end
 
   def apply_defense(damage, context, implementation) do
     implementation.apply_def(damage, context.defense)

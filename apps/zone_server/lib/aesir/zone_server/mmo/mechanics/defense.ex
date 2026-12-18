@@ -21,5 +21,12 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.Defense do
   @callback vit_def(integer(), atom(), boolean(), (pos_integer() -> pos_integer())) :: integer()
 
   @callback apply_def(number(), physical_context()) :: number()
+
+  @typedoc "Piercing from gear or a skill, or a hand that both pierces and ignores DEF."
+  @type piercing :: :equipment | :innate | :ignored
+
+  @doc "Converts prepared DEF into damage instead of reducing the hit."
+  @callback pierce(number(), physical_context(), integer(), piercing()) :: integer()
+
   @callback apply_mdef(number(), magic_context()) :: number()
 end

@@ -509,8 +509,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
            ),
          total_atk = modified_atk + scalar_banes(attacker, defender, classic_player?),
          total_atk = apply_res_reduction(total_atk, defender),
+         mode = hand_defense_mode(defense_mode, attacker, defender, attack_path, opts[:skill_id]),
          {:ok, defended, defense} <-
-           scalar_defense_stage(total_atk, defender, attacker, defense_mode) do
+           scalar_defense_stage(total_atk, defender, attacker, mode, ratio) do
       hit = %{
         attacker: attacker,
         defender: defender,
@@ -569,9 +570,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   # DEF and the post-defense stage run only for an attack with damage before
   # them; one with nothing stays at 0 and prepares no defense.
-  defp scalar_defense_stage(0, _defender, _attacker, _mode), do: {:ok, 0, %{}}
+  defp scalar_defense_stage(0, _defender, _attacker, _mode, _ratio), do: {:ok, 0, %{}}
 
-  defp scalar_defense_stage(total_atk, defender, attacker, mode),
+  defp scalar_defense_stage(total_atk, defender, attacker, {:pierce, source}, ratio) do
+    defense = player_defense_context(defender, attacker, :normal)
+    {:ok, Mechanics.defense().pierce(total_atk, defense, ratio, source), defense}
+  end
+
+  defp scalar_defense_stage(total_atk, defender, attacker, mode, _ratio),
     do: scalar_defense(total_atk, defender, attacker, mode)
 
   defp scalar_post_defense(damage, _hit, _classic_player?, 0), do: damage
@@ -1561,19 +1567,35 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   defp right_weapon_element(_attacker), do: :neutral
 
-  # A hand that reduces by the normal formula skips it when the attacker's
-  # equipment flags ignore the target's DEF for that hand. The simple defense
-  # always subtracts.
+  # Explicit skill defense rules take precedence over equipment.
   defp hand_defense_mode(mode, _attacker, _defender, _path, _skill_id)
        when mode in [:simple, :ignore, :soft_only],
        do: mode
 
-  defp hand_defense_mode(_mode, attacker, defender, attack_path, skill_id) do
+  defp hand_defense_mode(mode, attacker, defender, attack_path, skill_id) do
     hand = attack_hand(attacker, attack_path, skill_id)
+    ignore? = EquipmentBonuses.hand_ignores_def?(attacker, defender, hand, skill_id)
+    piercing = hand_piercing(attacker, defender, hand, skill_id)
 
-    if EquipmentBonuses.hand_ignores_def?(attacker, defender, hand, skill_id),
-      do: :ignore,
-      else: :normal
+    cond do
+      ignore? and not is_nil(piercing) -> {:pierce, :ignored}
+      ignore? -> :ignore
+      piercing -> {:pierce, piercing}
+      true -> mode
+    end
+  end
+
+  defp hand_piercing(attacker, defender, hand, skill_id) do
+    case skill_id && Catalog.by_id(skill_id) do
+      {:ok, %{def_piercing: :innate}} ->
+        :innate
+
+      {:ok, %{def_piercing: :never}} ->
+        nil
+
+      _ ->
+        if EquipmentBonuses.hand_pierces_def?(attacker, defender, hand, skill_id), do: :equipment
+    end
   end
 
   # The hand dealing this calculation: the left hand on the second hand's call

@@ -564,6 +564,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses do
         :left_ignore_def_class_flag
       )
 
+    hand_flag?(attacker, hand, skill_id, right?, left?)
+  end
+
+  @doc "Whether this hand's weapon or gear converts the target's DEF into damage."
+  @spec hand_pierces_def?(Combatant.t(), Combatant.t(), :right_hand | :left_hand, integer() | nil) ::
+          boolean()
+  def hand_pierces_def?(%Combatant{} = attacker, %Combatant{class: class}, hand, skill_id) do
+    right? = read(attacker, :def_ratio_atk_class, class) > 0
+    left? = read(attacker, :left_def_ratio_atk_class, class) > 0
+    hand_flag?(attacker, hand, skill_id, right?, left?)
+  end
+
+  defp hand_flag?(attacker, hand, skill_id, right?, left?) do
     right_handed? = skill_id != nil or attacker.right_hand != nil or attacker.left_hand == nil
 
     case hand do

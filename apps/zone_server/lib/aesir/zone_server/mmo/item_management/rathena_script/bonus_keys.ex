@@ -225,7 +225,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
     addsize: {:left_addsize, :arrow_addsize}
   }
 
-  # Per-hand drains and DEF-ignore flags: an ordinary item's land on the right hand, a
+  # Per-hand drains, DEF-ignore and piercing: an ordinary item's land on the right hand, a
   # left-hand weapon's (and its cards') on the left hand; a shield's own script
   # and the ammunition set none.
   @weapon_families %{
@@ -234,7 +234,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
     hp_drain_class: :left_hp_drain_class,
     sp_drain_class: :left_sp_drain_class,
     ignore_def_race_flag: :left_ignore_def_race_flag,
-    ignore_def_class_flag: :left_ignore_def_class_flag
+    ignore_def_class_flag: :left_ignore_def_class_flag,
+    def_ratio_atk_class: :left_def_ratio_atk_class
   }
 
   @weapon_destinations %{
@@ -537,8 +538,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
   Weapon ATK (bAtk, `:weapon_atk`) is the reference's per-hand `SP_ATK1`: an
   ordinary item adds it to the right hand, a left-hand weapon to the left hand
   (`:left_weapon_atk`), and a shield's own script and the ammunition add none.
-  The DEF-ignore flags (bIgnoreDefRace, bIgnoreDefClass) split the same way
-  (`left_ignore_def_*_flag`). MDEF-ignore flags and rates count from every
+  The DEF-ignore flags (bIgnoreDefRace, bIgnoreDefClass) and DEF piercing
+  (bDefRatioAtkClass) split the same way. MDEF-ignore flags and rates count from every
   slot except ammunition.
   """
   @spec slot_destination(destination() | tuple(), lr_flag()) :: destination() | tuple() | nil

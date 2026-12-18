@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SkillCombatFlagsTest do
 
   @fields [
     :masteries,
+    :def_piercing,
     :ignore_status_skill_ratio,
     :ignore_atk_percent,
     :ignore_hilt_binding,
@@ -83,6 +84,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SkillCombatFlagsTest do
           values(@no_masteries, :none),
           if(renewal?, do: %{}, else: %{397 => :refine_and_star})
         ),
+      def_piercing:
+        Map.merge(values([266, 2553], :innate), values([254, 339, 368, 480, 3007], :never)),
       ignore_status_skill_ratio: flags([368]),
       ignore_atk_percent: flags(if renewal?, do: [368], else: []),
       ignore_hilt_binding: flags([153]),

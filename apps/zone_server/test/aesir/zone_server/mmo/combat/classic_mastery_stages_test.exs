@@ -63,8 +63,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.ClassicMasteryStagesTest do
 
     # 156 + 7 refine + 4 mastery, + 10 Star Crumb + 6 spheres, + 10 research.
     assert damage(attacker, []) == 193
-    # Investigate takes no refine, mastery, Star Crumb or sphere bonus.
-    assert damage(attacker, skill_id: @investigate) == 166
+    # Investigate pierces at twice the combined DEF, then adds only research:
+    # 175 * 2 * (10 + 1) / 100 = 38, + 10 research.
+    assert damage(attacker, skill_id: @investigate) == 48
   end
 
   test "a dual wielder's left hand takes its own masteries and Star Crumb" do

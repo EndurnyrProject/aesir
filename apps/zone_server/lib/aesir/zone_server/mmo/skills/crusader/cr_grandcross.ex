@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
     name: :cr_grandcross,
     effect_source: :none,
     self_hit_weapon: true,
+    def_piercing: :never,
     dummy_unit: true,
     cast_cancel: false,
     cast_defense_reduction: 33,
