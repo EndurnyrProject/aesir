@@ -54,15 +54,15 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   run after skill selection and before the state's own step. Returns the
   updated state and whether the rude-attacked event skill use fires.
 
-  A mob that cannot attack keeps the event pending. When the attacker is the
+  A mob without attack mode keeps the event pending. When the attacker is the
   current (valid) target and the mob can neither hit it from where it stands
   nor reach it within its chase range, it counts a rude attack. Otherwise,
   when the mob has no valid target or may change it (`can_change_target?/2`),
   an attacker it cannot fight back (off its map, beyond the visual area, not an
   enemy, or out of range and unreachable) counts a rude attack, unless the hit
-  was self-inflicted; an attacker it can see is adopted as the target, taking
-  one rude attack back off the count. A count above 1 fires the event. The
-  event is consumed either way.
+  was self-inflicted. A visible attacker is adopted only if the mob can attack,
+  taking one rude attack back off the count. A count above 1 fires the event.
+  The event is consumed either way.
   """
   @spec process_attacked(MobState.t()) :: {MobState.t(), boolean()}
   def process_attacked(%MobState{attacked_ref: nil} = state), do: {state, false}
@@ -100,7 +100,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
       not can_fight_back?(state, attacker) ->
         count_rude_attack(state)
 
-      not attack_visible?(state, attacker) ->
+      not can_attack?(state) or not attack_visible?(state, attacker) ->
         {state, false}
 
       true ->
@@ -477,13 +477,17 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   defp session_alive?(nil), do: true
   defp session_alive?(pid), do: Process.alive?(pid)
 
-  defp valid_target?(state, {:skill_unit, _id} = target), do: kept_enemy?(state, target)
+  defp valid_target?(state, target) do
+    kept_on_map?(state, target) and
+      (MobState.attacking?(state) or (can_attack?(state) and attack_visible?(state, target)))
+  end
 
-  defp valid_target?(state, {type, id} = target) do
+  defp kept_on_map?(state, {:skill_unit, _id} = target), do: kept_enemy?(state, target)
+
+  defp kept_on_map?(state, {type, id} = target) do
     case SpatialIndex.get_unit_position(type, id) do
       {:ok, {_x, _y, map_name}} when map_name == state.map_name ->
-        kept_enemy?(state, target) and not gangster_protected?(state, target) and
-          (MobState.attacking?(state) or attack_visible?(state, target))
+        kept_enemy?(state, target) and not gangster_protected?(state, target)
 
       _other ->
         false
@@ -549,6 +553,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
       else: state
   end
 
+  defp search_candidates(state, range),
+    do: if(can_attack?(state), do: units_in_range(state, range), else: [])
+
   # Takes the closest enemy in view the mob can see, attack and path to; the
   # current target is kept unless a candidate is strictly closer.
   defp active_search(state, view_range) do
@@ -557,7 +564,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
 
     {target, _distance} =
       state
-      |> units_in_range(view_range)
+      |> search_candidates(view_range)
       |> Enum.reject(&(&1 == current))
       |> Enum.filter(&search_candidate?(state, &1))
       |> Enum.reduce({current, current_distance}, fn candidate, {best, best_distance} ->
@@ -626,7 +633,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   # such in block order.
   defp change_chase(state, range) do
     state
-    |> units_in_range(range)
+    |> search_candidates(range)
     |> Enum.filter(fn candidate ->
       candidate != state.target_ref and can_target?(state, candidate) and
         not immune?(state, candidate) and

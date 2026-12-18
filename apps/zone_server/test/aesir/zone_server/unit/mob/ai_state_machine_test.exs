@@ -423,6 +423,19 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineTest do
   end
 
   describe "attack status gating" do
+    test "an attack block drops a held target unless an attack timer or walk is in progress" do
+      stub(Interpreter, :can_attack?, fn :mob, 1 -> false end)
+      stub(SpatialIndex, :get_unit_position, fn :player, 2 -> {:ok, {101, 100, "prontera"}} end)
+      now = System.system_time(:millisecond)
+      mob = combat_mob_state()
+      armed = %{mob | attack_target: mob.target_ref, attack_timer_at: now + 500}
+      walking = %{chase_mob_state() | movement_state: :moving}
+
+      assert think(armed, now).target_ref == mob.target_ref
+      assert think(walking, now).target_ref == mob.target_ref
+      assert think(mob, now).target_ref == nil
+    end
+
     test "a no_attack mob does not attack and last_attack_time is unchanged" do
       test_pid = self()
       stub(Interpreter, :can_attack?, fn :mob, 1 -> false end)
@@ -476,6 +489,16 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineTest do
   end
 
   describe "target search filter" do
+    test "an aggressive mob needs both attack mode and permission to acquire a target" do
+      stub(SpatialIndex, :units_in_area, fn "prontera", _x1, _y1, _x2, _y2 -> [{:player, 2}] end)
+      stub(SpatialIndex, :get_unit_position, fn :player, 2 -> {:ok, {101, 100, "prontera"}} end)
+
+      assert think(aggressive_idle_mob_state(modes: [:aggressive])).target_ref == nil
+
+      stub(Interpreter, :can_attack?, fn :mob, 1 -> false end)
+      assert think(aggressive_idle_mob_state()).target_ref == nil
+    end
+
     test "an untargetable (trick-dead) player is not acquired by an idle aggressive mob" do
       stub(Interpreter, :targetable?, fn :player, 2 -> false end)
 
@@ -581,7 +604,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineTest do
       stub(SpatialIndex, :units_in_area, fn "prontera", _x1, _y1, _x2, _y2 -> [{:player, 2}] end)
       stub(SpatialIndex, :get_unit_position, fn :player, 2 -> {:ok, {105, 105, "prontera"}} end)
 
-      result = think(aggressive_idle_mob_state(modes: [:aggressive, :angry, :can_move]))
+      result =
+        think(aggressive_idle_mob_state(modes: [:aggressive, :angry, :can_move, :can_attack]))
 
       assert {result.target_ref, result.skill_state, result.aggressive} ==
                {{:player, 2}, :follow, true}
@@ -608,15 +632,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineTest do
         :player, 3 -> {:ok, {104, 100, "prontera"}}
       end)
 
-      assert think(aggressive_idle_mob_state(modes: [:aggressive, :can_move])).target_ref ==
-               {:player, 3}
+      mob = aggressive_idle_mob_state(modes: [:aggressive, :can_move, :can_attack])
+      assert think(mob).target_ref == {:player, 3}
 
-      following = %{
-        aggressive_idle_mob_state(modes: [:aggressive, :can_move])
-        | skill_state: :follow,
-          target_ref: {:player, 2},
-          aggressive: true
-      }
+      following = %{mob | skill_state: :follow, target_ref: {:player, 2}, aggressive: true}
 
       assert think(following).target_ref == {:player, 3}
 
@@ -631,7 +650,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineTest do
     test "a target-weak mob skips candidates within five levels of it, out of sight or out of path" do
       stub(SpatialIndex, :units_in_area, fn "prontera", _x1, _y1, _x2, _y2 -> [{:player, 2}] end)
       stub(SpatialIndex, :get_unit_position, fn :player, 2 -> {:ok, {104, 100, "prontera"}} end)
-      weak = aggressive_idle_mob_state(modes: [:aggressive, :target_weak, :can_move])
+      weak = aggressive_idle_mob_state(modes: [:aggressive, :target_weak, :can_move, :can_attack])
 
       stub(UnitRegistry, :get_unit, fn :player, 2 ->
         {:ok, {PlayerState, leveled_player(20), nil}}
@@ -666,7 +685,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineTest do
       end)
 
       following = %{
-        aggressive_idle_mob_state(modes: [:aggressive, :can_move])
+        aggressive_idle_mob_state(modes: [:aggressive, :can_move, :can_attack])
         | skill_state: :follow,
           target_ref: {:homunculus, 501},
           aggressive: true
@@ -1199,6 +1218,15 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineTest do
                {{:player, 2}, :idle, 0}
 
       assert {result.attacked_ref, result.norm_attacked_ref} == {nil, nil}
+    end
+
+    test "an attack block consumes a reachable hit without adopting the attacker or counting it rude" do
+      stub(Interpreter, :can_attack?, fn :mob, 1 -> false end)
+      state = %{attacked_mob(:idle, {:player, 2}) | attacked_count: 1}
+
+      {result, false} = AIStateMachine.process_attacked(state)
+
+      assert {result.target_ref, result.attacked_ref, result.attacked_count} == {nil, nil, 1}
     end
 
     test "a charmed mob adopts its charmer when the charmer hits it" do
