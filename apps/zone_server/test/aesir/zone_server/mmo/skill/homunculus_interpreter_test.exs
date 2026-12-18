@@ -250,7 +250,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.HomunculusInterpreterTest do
     end
   end
 
-  test "restricted begin rejects caster, species, rank, SP, cooldown, passive, and target errors" do
+  test "restricted begin rejects caster, species, rank, cooldown, passive, and target errors" do
     now = System.monotonic_time(:millisecond)
     caster = homunculus()
 
@@ -259,7 +259,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.HomunculusInterpreterTest do
           {%{caster | action_state: :attacking}, :busy},
           {%{caster | class_id: 6_002}, :wrong_species},
           {%{caster | learned_skills: %{}}, :skill_not_learned},
-          {%{caster | sp: 12}, :insufficient_sp},
           {%{caster | cooldowns: %{8_001 => now + 10_000}}, :on_cooldown}
         ] do
       assert {:error, ^expected} =
@@ -282,17 +281,22 @@ defmodule Aesir.ZoneServer.Mmo.Skill.HomunculusInterpreterTest do
   end
 
   test "learned Mental Change remains castable after intimacy falls but requires evolved form" do
-    original = homunculus(%{learned_skills: %{8_004 => 1}, sp: 100, intimacy_hundredths: 0})
+    original =
+      homunculus(%{learned_skills: %{8_004 => 1}, sp: 101, max_sp: 101, intimacy_hundredths: 0})
+
     evolved = %{original | class_id: 6_009}
     register_active(evolved, owner())
 
     assert {:error, :skill_not_learned} =
              Interpreter.begin_cast(original, 8_004, 1, :self)
 
+    assert {:error, :insufficient_sp} =
+             Interpreter.begin_cast(%{evolved | sp: 100}, 8_004, 1, :self)
+
     assert {:instant, updated, effects} =
              Interpreter.begin_cast(evolved, 8_004, 1, :self)
 
-    assert updated.sp == 0
+    assert updated.sp == 1
 
     if GameMode.mode() == :renewal do
       assert effects == []
@@ -343,7 +347,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.HomunculusInterpreterTest do
              Interpreter.begin_cast(caster, 8_001, 1, :self)
   end
 
-  test "Homunculus module validation follows status cooldown and SP gates" do
+  test "Homunculus module validation follows status and cooldown checks but precedes SP" do
     caster = %{homunculus() | class_id: 6_002, learned_skills: %{8_005 => 1}}
 
     StatusStorage.apply_status(:homunculus, caster.world_gid, :sc_stun)
@@ -362,7 +366,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.HomunculusInterpreterTest do
                :self
              )
 
-    assert {:error, :insufficient_sp} =
+    assert {:error, :owner_not_found} =
              Interpreter.begin_cast(%{caster | sp: 0}, 8_005, 1, :self)
   end
 
@@ -413,13 +417,43 @@ defmodule Aesir.ZoneServer.Mmo.Skill.HomunculusInterpreterTest do
       assert StatusStorage.get_status(:homunculus, 1_500_001, :sc_avoid)
     end
 
-    test "keeps walking when its cast is refused before it starts" do
+    test "stops and drops its target before insufficient SP prevents the effect" do
       session = walking_session()
-      session = %{session | homunculus: %{session.homunculus | sp: 0}}
+      session = %{session | homunculus: %{session.homunculus | sp: 29}}
       register_active(session.homunculus, session.game_state)
 
-      assert {:error, :insufficient_sp, ^session} = CastingHandler.begin(session, 8_002, 3, :self)
+      assert {:error, :insufficient_sp, failed} = CastingHandler.begin(session, 8_002, 3, :self)
+      assert failed.homunculus.movement_state == :standing
+      assert failed.homunculus.action_state == :idle
+      assert failed.homunculus.target == nil
+      assert failed.homunculus_runtime.movement_timer_ref == nil
+      assert failed.homunculus_runtime.movement_path == []
+      assert failed.homunculus.sp == 29
+      assert failed.homunculus.cooldowns == %{}
+      refute StatusStorage.has_status?(:homunculus, failed.homunculus.world_gid, :sc_avoid)
     end
+
+    test "keeps walking when a cooldown refuses the cast before it starts" do
+      session = walking_session()
+      cooldowns = %{8_002 => System.monotonic_time(:millisecond) + 10_000}
+      session = %{session | homunculus: %{session.homunculus | cooldowns: cooldowns}}
+      register_active(session.homunculus, session.game_state)
+
+      assert {:error, :on_cooldown, ^session} = CastingHandler.begin(session, 8_002, 3, :self)
+    end
+  end
+
+  test "a timed cast can use SP recovered during the cast" do
+    definition = %{HlifAvoid.definition() | cast_time: [1_000]}
+    stub(Catalog, :by_id, fn 8_002 -> {:ok, definition} end)
+    caster = homunculus(%{sp: 19})
+    register_active(caster, owner())
+
+    assert {:casting, started, _info} = Interpreter.begin_cast(caster, 8_002, 1, :self)
+    casting = %{started | action_state: :casting}
+    assert {:error, :insufficient_sp} = Interpreter.complete_cast(casting, 8_002, 1, :self)
+    assert {:ok, paid} = Interpreter.complete_cast(%{casting | sp: 21}, 8_002, 1, :self)
+    assert paid.sp == 1
   end
 
   test "cancel clears a lower-level timed-cast setup without settling resources" do

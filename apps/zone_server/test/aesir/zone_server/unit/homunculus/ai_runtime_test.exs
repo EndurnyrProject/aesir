@@ -648,18 +648,18 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.AiRuntimeTest do
     companion = %{
       homunculus()
       | class_id: 6_009,
-        sp: 100,
+        sp: 101,
         max_sp: 120,
         learned_skills: %{8_004 => 1},
         ai_config: skill_config
     }
 
     {:noreply, blocked} = ai_tick(active_session(homunculus: companion))
-    assert blocked.homunculus.sp == 100
+    assert blocked.homunculus.sp == 101
     assert blocked.homunculus.cooldowns == %{}
 
     assert {:ok, manually_cast} = CastingHandler.begin(blocked, 8_004, 1, :self)
-    assert manually_cast.homunculus.sp == if(GameMode.mode() == :pre_renewal, do: 120, else: 0)
+    assert manually_cast.homunculus.sp == if(GameMode.mode() == :pre_renewal, do: 120, else: 1)
     assert manually_cast.homunculus.cooldowns[8_004] > System.monotonic_time(:millisecond)
   end
 

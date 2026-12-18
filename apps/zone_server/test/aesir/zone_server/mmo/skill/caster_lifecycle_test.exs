@@ -313,24 +313,23 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CasterLifecycleTest do
       assert Caster.Homunculus.cost_before_validation?()
     end
 
-    test "mirrors SP cost preparation and failures" do
-      assert {:ok, %{sp_cost: 5}} =
-               Caster.Homunculus.cost(
-                 homunculus(sp: 10),
+    test "prepares SP at begin but checks positive costs only at cast end" do
+      caster = homunculus(sp: 4)
+      skill = definition(sp_cost: [5])
+
+      assert {:ok, %{sp_cost: 5}} = Caster.Homunculus.cost(caster, DynamicCost, :self, skill, 1)
+
+      assert {:error, :insufficient_sp} =
+               Caster.Homunculus.castend_cost(caster, DynamicCost, :self, skill, 1)
+
+      assert {:ok, %{sp_cost: 0}} =
+               Caster.Homunculus.castend_cost(
+                 homunculus(sp: 0),
                  DynamicCost,
                  :self,
-                 definition(sp_cost: [5]),
+                 definition(sp_cost: [0]),
                  1
                )
-
-      assert Caster.Homunculus.cost(
-               homunculus(sp: 4),
-               DynamicCost,
-               :self,
-               definition(sp_cost: [5]),
-               1
-             ) ==
-               {:error, :insufficient_sp}
     end
 
     test "mirrors SP commitment" do

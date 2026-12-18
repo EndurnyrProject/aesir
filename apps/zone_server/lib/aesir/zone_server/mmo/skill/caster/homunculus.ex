@@ -140,8 +140,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Homunculus do
 
   @impl true
   def cost(caster, module, _target, definition, level) do
-    with {:ok, sp_cost} <- homunculus_sp_cost(caster, definition, level),
-         :ok <- check_sp(caster, sp_cost) do
+    with {:ok, sp_cost} <- homunculus_sp_cost(caster, definition, level) do
       {:ok,
        %{
          definition: definition,
@@ -150,6 +149,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Homunculus do
          deferred_error: :unsupported_homunculus_deferred,
          instant_effects: []
        }}
+    end
+  end
+
+  @doc "A positive SP cost must leave at least one SP when the cast ends."
+  @impl true
+  def castend_cost(caster, module, target, definition, level) do
+    case cost(caster, module, target, definition, level) do
+      {:ok, %{sp_cost: sp}} when sp > 0 and caster.sp <= sp -> {:error, :insufficient_sp}
+      result -> result
     end
   end
 
@@ -227,7 +235,4 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Homunculus do
       _invalid -> {:error, :invalid_cost}
     end
   end
-
-  defp check_sp(%HomunculusState{sp: sp}, cost) when sp >= cost, do: :ok
-  defp check_sp(%HomunculusState{}, _cost), do: {:error, :insufficient_sp}
 end
