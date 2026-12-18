@@ -439,6 +439,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
     state
   end
 
+  defp register_corpse(id) do
+    stats = build(:player_state).stats
+    register_player(id, %{action_state: :dead, stats: put_in(stats.current_state.hp, 0)})
+  end
+
   defp resurrection_game_state do
     %{
       game_state(100, %{54 => 1})
@@ -1684,7 +1689,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
     test "an enemy skill still accepts a mob target routed through Combat.resolve_target_position" do
       stub(Catalog, :by_id, fn 6 -> {:ok, enemy_definition(9)} end)
       stub_provoke_target(9999)
-      stub(Combat, :resolve_target_position, fn 9999 -> {:ok, :mob, {14, 10, "prontera"}} end)
+      :ok = SpatialIndex.add_unit(:mob, 9999, 14, 10, "prontera")
       stub(StatusInterpreter, :apply_status, fn _type, _id, _status, _params -> :ok end)
 
       gs = game_state(100, %{6 => 1})
@@ -1819,8 +1824,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
 
   test "ally skill cast on another unit proceeds to behavior" do
     stub(Catalog, :by_id, fn 6 -> {:ok, unit_definition(:target_ally, 9)} end)
-    stub_provoke_target(9999)
-    stub(SpatialIndex, :get_unit_position, fn :player, 9999 -> {:ok, {14, 10, "prontera"}} end)
+    register_player(9999)
     stub(StatusInterpreter, :apply_status, fn _type, _id, _status, _params -> :ok end)
 
     gs = game_state(100, %{6 => 1})
@@ -2993,13 +2997,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
     end
 
     test "Into the Abyss waives a Blue Gemstone for Resurrection" do
-      corpse = put_in(build(:player_state, action_state: :dead).stats.current_state.hp, 0)
+      register_corpse(2_000)
       gs = %{resurrection_game_state() | inventory: %{}}
 
       :ok = StatusStorage.apply_status(:player, 1000, :sc_intoabyss)
       stub(UnitRegistry, :get_unit_info, fn :player, 1000 -> {:ok, %{stats: %{}}} end)
-      stub(TargetResolver, :resolve, fn 2_000 -> {:ok, self(), corpse, :player} end)
-      stub(Combat, :resolve_target_position, fn 2_000 -> {:ok, :player, {14, 10, "prontera"}} end)
       stub(PlayerSession, :resurrect, fn _pid, 1_000, 10 -> :ok end)
 
       assert {:ok, updated} = Interpreter.complete_cast(gs, 54, 1, {:unit, 2_000})
@@ -3080,10 +3082,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterTest do
     end
 
     test "a successful corpse Resurrection charges SP and its Blue Gemstone" do
-      corpse = put_in(build(:player_state, action_state: :dead).stats.current_state.hp, 0)
-
-      stub(TargetResolver, :resolve, fn 2_000 -> {:ok, self(), corpse, :player} end)
-      stub(Combat, :resolve_target_position, fn 2_000 -> {:ok, :player, {14, 10, "prontera"}} end)
+      register_corpse(2_000)
       stub(PlayerSession, :resurrect, fn _pid, 1_000, 10 -> :ok end)
 
       assert {:ok, updated} =
