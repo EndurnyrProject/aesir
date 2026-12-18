@@ -74,45 +74,24 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
   def build_attack_packet(attacker, defender, damage_result, hits \\ 1)
 
   def build_attack_packet(attacker, defender, damage_result, 1) do
-    attacker_id = attacker.unit_id
-    defender_id = defender.unit_id
-
     type = if damage_result.is_critical, do: @dmg_critical, else: @dmg_normal
 
-    %DamageDealt{
-      src_id: attacker_id,
-      target_id: defender_id,
-      server_tick: ServerTick.now(),
-      src_speed: attacker.attack_delay_ms,
-      dmg_speed: 500,
+    attack_packet(attacker, defender, %DamageDealt{
       damage: damage_result.damage,
       div: 1,
-      type: type,
-      damage2: 0,
-      is_sp_damage: false
-    }
+      type: type
+    })
   end
 
   # Multi-hit attack (e.g. Double Attack): `damage_result.damage` is the per-hit
   # value; the packet carries the combined total and `div = hits`, so the client
   # divides it back into the individual hit numbers.
   def build_attack_packet(attacker, defender, damage_result, hits) when hits > 1 do
-    attacker_id = attacker.unit_id
-    defender_id = defender.unit_id
-    total_damage = damage_result.damage * hits
-
-    %DamageDealt{
-      src_id: attacker_id,
-      target_id: defender_id,
-      server_tick: ServerTick.now(),
-      src_speed: attacker.attack_delay_ms,
-      dmg_speed: 500,
-      damage: total_damage,
+    attack_packet(attacker, defender, %DamageDealt{
+      damage: damage_result.damage * hits,
       div: hits,
-      type: @dmg_multi_hit,
-      damage2: 0,
-      is_sp_damage: false
-    }
+      type: @dmg_multi_hit
+    })
   end
 
   @doc """
@@ -145,18 +124,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
   @spec build_weapon_swing_packet(Combatant.t(), Combatant.t(), HandedAttack.t(), keyword()) ::
           DamageDealt.t()
   def build_weapon_swing_packet(attacker, defender, %HandedAttack{} = swing, opts \\ []) do
-    %DamageDealt{
-      src_id: attacker.unit_id,
-      target_id: defender.unit_id,
-      server_tick: ServerTick.now(),
-      src_speed: attacker.attack_delay_ms,
-      dmg_speed: 500,
+    attack_packet(attacker, defender, %DamageDealt{
       damage: swing.primary.damage,
       div: Keyword.get(opts, :div, swing.display_divisions),
       type: weapon_swing_type(swing),
       damage2: secondary_damage(swing.secondary),
       is_sp_damage: Keyword.get(opts, :is_sp_damage, false)
-    }
+    })
   end
 
   @doc """
@@ -312,10 +286,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
   """
   @spec build_miss_packet(Combatant.t(), Combatant.t()) :: struct()
   def build_miss_packet(attacker, defender) do
-    attacker_id = attacker.unit_id
-    defender_id = defender.unit_id
-
-    build_miss(attacker_id, defender_id, attacker.attack_delay_ms, @dmg_normal)
+    attack_packet(attacker, defender, %DamageDealt{div: 1, type: @dmg_normal})
   end
 
   @doc """
@@ -332,11 +303,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
   """
   @spec build_perfect_dodge_packet(Combatant.t(), Combatant.t()) :: struct()
   def build_perfect_dodge_packet(attacker, defender) do
-    attacker_id = attacker.unit_id
-    defender_id = defender.unit_id
-
-    # Perfect dodge uses the same packet structure as miss, shown as a lucky dodge.
-    build_miss(attacker_id, defender_id, attacker.attack_delay_ms, @dmg_lucky_dodge)
+    attack_packet(attacker, defender, %DamageDealt{div: 1, type: @dmg_lucky_dodge})
   end
 
   @doc """
@@ -348,19 +315,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
     build_attack_packet(attacker, defender, %{damage: 0, is_critical: false})
   end
 
-  @spec build_miss(integer(), integer(), integer(), non_neg_integer()) :: DamageDealt.t()
-  defp build_miss(src_id, target_id, delay_ms, type) do
-    %DamageDealt{
-      src_id: src_id,
-      target_id: target_id,
-      server_tick: ServerTick.now(),
-      src_speed: delay_ms,
-      dmg_speed: 0,
-      damage: 0,
-      div: 1,
-      type: type,
-      damage2: 0,
-      is_sp_damage: false
+  defp attack_packet(attacker, defender, %DamageDealt{} = packet) do
+    %{
+      packet
+      | src_id: attacker.unit_id,
+        target_id: defender.unit_id,
+        server_tick: ServerTick.now(),
+        src_speed: attacker.amotion || 0,
+        dmg_speed: if(packet.damage + packet.damage2 > 0, do: defender.dmotion, else: 0)
     }
   end
 

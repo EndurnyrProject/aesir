@@ -1156,6 +1156,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
       attack_range: PlayerStats.attack_range(state.stats),
       attack_delay_ms: AttackSpeed.calculate_delay_from_stats(state.stats),
       amotion: AttackSpeed.amotion_from_stats(state.stats),
+      dmotion:
+        Combatant.damage_motion(
+          PlayerStats.get_effective_stat(state.stats, :agi),
+          Config.player_damage_delay_rate()
+        ),
       position: {state.x, state.y},
       map_name: state.map_name,
       divine_protection_level: PlayerStats.skill_level(state.stats, 22),

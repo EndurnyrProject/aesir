@@ -229,6 +229,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.HomunculusState do
       attack_range: state.attack_range,
       attack_delay_ms: state.attack_delay_ms,
       amotion: state.attack_delay_ms,
+      dmotion: Combatant.damage_motion(state.agi),
       position: {state.x, state.y},
       map_name: state.map_name,
       class: :normal,

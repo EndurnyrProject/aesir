@@ -35,7 +35,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Combatant do
   - Identity: unit_id, unit_type, social_root, reward_root
   - Stats: base_stats, combat_stats (physical atk/def plus magic matk/mdef/soft_mdef), progression
   - Combat modifiers: element, race, size, weapon
-  - Timing: attack_range, attack_delay_ms
+  - Timing: attack_range, attack_delay_ms, amotion, dmotion
   - Positioning: position, map_name
 
   `arrow_element` is the unpromoted ammo element, used only by ammo-using hits.
@@ -82,15 +82,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Combatant do
     field :left_hand, WeaponHand.t()
     field :attack_range, integer(), enforce: true
 
-    # Attack cadence in milliseconds: the delay the combat loop uses to gate
-    # attacks. Sent to the client as ZC_NOTIFY_ACT src_speed so the swing
-    # animation duration matches real attack speed.
+    # Attack cadence in milliseconds, independent of the swing animation.
     field :attack_delay_ms, integer(), enforce: true
 
     # The attack animation length in milliseconds (status amotion): half the
     # attack delay for a player, the whole delay for a Homunculus, the
     # monster's own attack motion for a monster.
     field :amotion, non_neg_integer()
+
+    # Flinch duration in milliseconds when this unit takes damage.
+    field :dmotion, non_neg_integer(), default: 0
 
     field :position, {integer(), integer()}
     field :map_name, String.t()
@@ -160,6 +161,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Combatant do
   @weapon_long BattleFlags.type_bit(:weapon) ||| BattleFlags.range_bit(:long)
   @magic BattleFlags.type_bit(:magic)
   @misc BattleFlags.type_bit(:misc)
+
+  @doc "Flinch duration from effective AGI in milliseconds, scaled after clamping."
+  @spec damage_motion(integer(), non_neg_integer()) :: non_neg_integer()
+  def damage_motion(agi, rate \\ 100) do
+    motion = (800 - 4 * agi) |> max(400) |> min(800)
+    div(motion * rate, 100)
+  end
 
   @doc "The monster modes that grant infinite defense."
   @spec ignore_modes() :: [ignore_mode()]

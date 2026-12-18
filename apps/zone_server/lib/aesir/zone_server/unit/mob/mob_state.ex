@@ -471,6 +471,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
       attack_range: mob_data.attack_range,
       attack_delay_ms: get_attack_delay(mob_state),
       amotion: get_attack_motion(mob_state),
+      dmotion: calculated.dmotion,
       position: {mob_state.x, mob_state.y},
       map_name: mob_state.map_name,
       class: calculated.class,

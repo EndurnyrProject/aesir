@@ -194,6 +194,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget do
       weapon: %{type: :fist, element: :neutral, size: :medium},
       attack_range: 0,
       attack_delay_ms: 0,
+      dmotion: 2000,
       position: {cell.x, cell.y},
       map_name: cell.map_name,
       hp: if(Map.get(cell.state, :trap_target, false), do: max(cell.hp, 1), else: cell.hp)

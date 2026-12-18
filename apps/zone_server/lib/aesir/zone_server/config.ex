@@ -95,6 +95,11 @@ defmodule Aesir.ZoneServer.Config do
   @spec delay_battle_damage?() :: boolean()
   def delay_battle_damage?, do: Application.get_env(:zone_server, :delay_battle_damage, true)
 
+  @doc "Percentage of the normal flinch duration shown when a player takes damage."
+  @spec player_damage_delay_rate() :: non_neg_integer()
+  def player_damage_delay_rate,
+    do: Application.get_env(:zone_server, :player_damage_delay_rate, 100)
+
   @doc "Runtime vending price, listing balance, tax and buyer-name policy."
   @spec vending_rules() :: Vending.rules()
   def vending_rules do

@@ -1,13 +1,19 @@
 defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactoryTest do
   use ExUnit.Case, async: true
+  use Mimic
 
   import Aesir.ZoneServer.Factory
 
   alias Aesir.Net.DamageDealt
   alias Aesir.Net.SkillDamage
-  alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
+  alias Aesir.TestMob
+  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Combat.HandedAttack
   alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
+  alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   describe "endure_type/2" do
     test "every damaging kind shows its endure form" do
@@ -31,6 +37,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactoryTest do
       assert PacketFactory.endure_type(7, 1) == 4
       assert PacketFactory.endure_type(7, 2) == 9
     end
+  end
+
+  test "a mob hitting a skill unit shows the mob's swing and the cell's damage motion" do
+    data = TestMob.definition(attack_delay: 900, attack_motion: 320)
+    attacker = MobState.to_combatant(build(:mob_state, instance_id: 44, mob_data: data))
+    defender = Cell.to_combatant(build(:skill_unit_cell))
+
+    assert %DamageDealt{src_speed: 320, dmg_speed: 2000} =
+             PacketFactory.build_attack_packet(attacker, defender, %{
+               damage: 1,
+               is_critical: false
+             })
   end
 
   describe "build_miss_packet/2 and build_perfect_dodge_packet/2" do
@@ -127,34 +145,35 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactoryTest do
     end
   end
 
-  describe "src_speed / src_delay carry the attacker's attack cadence" do
+  describe "normal attacks show motion independently of attack cadence" do
     setup do
-      attacker = build(:player_combatant, attack_delay_ms: 500)
-      defender = build(:mob_combatant)
+      attacker = build(:player_combatant, attack_delay_ms: 500, amotion: 250)
+      data = TestMob.definition(damage_motion: 280)
+      defender = MobState.to_combatant(build(:mob_state, instance_id: 44, mob_data: data))
       {:ok, attacker: attacker, defender: defender}
     end
 
-    test "single-hit attack uses attack_delay_ms as src_speed", %{
+    test "a single hit uses the target's calculated damage motion", %{
       attacker: attacker,
       defender: defender
     } do
       packet =
         PacketFactory.build_attack_packet(attacker, defender, %{damage: 100, is_critical: false})
 
-      assert %DamageDealt{src_speed: 500} = packet
+      assert %DamageDealt{src_speed: 250, dmg_speed: 280} = packet
     end
 
-    test "critical attack uses attack_delay_ms as src_speed", %{
+    test "a critical hit uses both motions", %{
       attacker: attacker,
       defender: defender
     } do
       packet =
         PacketFactory.build_attack_packet(attacker, defender, %{damage: 200, is_critical: true})
 
-      assert %DamageDealt{src_speed: 500} = packet
+      assert %DamageDealt{src_speed: 250, dmg_speed: 280} = packet
     end
 
-    test "multi-hit attack uses attack_delay_ms as src_speed", %{
+    test "a multi-hit attack does not multiply either motion", %{
       attacker: attacker,
       defender: defender
     } do
@@ -166,7 +185,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactoryTest do
           2
         )
 
-      assert %DamageDealt{src_speed: 500, div: 2} = packet
+      assert %DamageDealt{src_speed: 250, dmg_speed: 280, div: 2} = packet
     end
 
     test "skill damage uses attack_delay_ms as src_delay", %{
@@ -182,16 +201,60 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactoryTest do
       assert %SkillDamage{src_delay: 500} = packet
     end
 
-    test "miss uses attack_delay_ms as src_speed", %{attacker: attacker, defender: defender} do
-      assert %DamageDealt{src_speed: 500} = PacketFactory.build_miss_packet(attacker, defender)
+    test "a miss shows only the swing", %{attacker: attacker, defender: defender} do
+      assert %DamageDealt{src_speed: 250, dmg_speed: 0} =
+               PacketFactory.build_miss_packet(attacker, defender)
     end
 
-    test "perfect dodge uses attack_delay_ms as src_speed", %{
+    test "a perfect dodge shows only the swing", %{
       attacker: attacker,
       defender: defender
     } do
-      assert %DamageDealt{src_speed: 500} =
+      assert %DamageDealt{src_speed: 250, dmg_speed: 0} =
                PacketFactory.build_perfect_dodge_packet(attacker, defender)
+    end
+
+    test "only positive combined damage causes flinching", %{
+      attacker: attacker,
+      defender: defender
+    } do
+      assert %DamageDealt{src_speed: 250, dmg_speed: 280} =
+               PacketFactory.build_weapon_swing_packet(
+                 attacker,
+                 defender,
+                 swing(0, secondary: 15)
+               )
+
+      assert %DamageDealt{src_speed: 250, dmg_speed: 0} =
+               PacketFactory.build_weapon_swing_packet(attacker, defender, swing(0))
+    end
+
+    test "players use effective AGI and the player rate; homunculi use capped AGI motion", %{
+      attacker: attacker
+    } do
+      stub(Config, :player_damage_delay_rate, fn -> 75 end)
+
+      player =
+        build(:player_state,
+          stats: %{
+            base_stats: %{agi: 30},
+            modifiers: %{equipment: %{agi: 10}},
+            derived_stats: %{aspd: 180}
+          }
+        )
+
+      homunculus = build(:homunculus_state, world_gid: 42, agi: 120)
+      hit = %{damage: 1, is_critical: false}
+
+      assert %DamageDealt{dmg_speed: 480} =
+               PacketFactory.build_attack_packet(attacker, PlayerState.to_combatant(player), hit)
+
+      assert %DamageDealt{dmg_speed: 400} =
+               PacketFactory.build_attack_packet(
+                 attacker,
+                 HomunculusState.to_combatant(homunculus),
+                 hit
+               )
     end
   end
 
@@ -217,15 +280,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactoryTest do
 
   describe "attack speed is no longer inverted" do
     test "a higher-ASPD attacker emits a smaller src_speed than a lower-ASPD one" do
-      fast =
-        build(:player_combatant,
-          attack_delay_ms: AttackSpeed.calculate_delay(193)
-        )
-
-      slow =
-        build(:player_combatant,
-          attack_delay_ms: AttackSpeed.calculate_delay(150)
-        )
+      fast = PlayerState.to_combatant(build(:player_state, stats: %{derived_stats: %{aspd: 193}}))
+      slow = PlayerState.to_combatant(build(:player_state, stats: %{derived_stats: %{aspd: 150}}))
 
       defender = build(:mob_combatant)
 
