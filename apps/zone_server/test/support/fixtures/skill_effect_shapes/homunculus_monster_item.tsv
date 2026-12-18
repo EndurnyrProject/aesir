@@ -5,6 +5,7 @@
 177	NPC_BLINDATTACK	none	-	none	-
 178	NPC_SILENCEATTACK	none	-	none	-
 179	NPC_STUNATTACK	none	-	none	-
+180	NPC_PETRIFYATTACK	none	-	none	-
 181	NPC_CURSEATTACK	none	-	none	-
 182	NPC_SLEEPATTACK	none	-	none	-
 184	NPC_WATERATTACK	none	-	none	-
@@ -16,6 +17,7 @@
 190	NPC_DARKNESSATTACK	none	-	none	-
 191	NPC_TELEKINESISATTACK	none	-	none	-
 196	NPC_SUMMONSLAVE	none	-	none	-
+199	NPC_BLOODDRAIN	none	-	none	-
 331	NPC_RANDOMMOVE	none	-	none	-
 332	NPC_SPEEDUP	none	-	none	-
 333	NPC_REVENGE	none	-	none	-
