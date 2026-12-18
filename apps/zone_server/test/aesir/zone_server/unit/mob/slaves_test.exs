@@ -11,6 +11,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.SlavesTest do
   alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItem
+  alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore
+  alias Aesir.ZoneServer.Mmo.MobManagement.MobMode
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn.SpawnArea
@@ -76,6 +79,46 @@ defmodule Aesir.ZoneServer.Unit.Mob.SlavesTest do
     idle_again = %{adopted | target_ref: nil}
     assert {:cont, waiting} = Slaves.process(idle_again, 1_999)
     assert waiting.target_ref == nil
+  end
+
+  test "a loot walk does not hide the master's new combat target or its cast target" do
+    item = GroundItem.new(501, 1, 24, 20)
+    GroundItemStore.put(@map, item)
+    master = AIStateMachine.process_ai(looter(1, 20, 20), 1_000)
+    register(master)
+    register_player(10)
+    register_player(11)
+    slave = %{mob(2, 22, 20) | master_id: 1}
+
+    assert {:noreply, changed} = AiHandler.handle_set_target(master, {:player, 10})
+    assert changed.chase_target == {:item, item.id}
+    assert {:halt, %{target_ref: {:player, 10}}} = Slaves.process(slave, 1_000)
+
+    casting = %{changed | casting: %{unit_target: {:unit, :player, 11}}}
+    :ok = UnitRegistry.update_unit_state(:mob, 1, casting)
+    assert {:halt, %{target_ref: {:player, 11}}} = Slaves.process(slave, 1_000)
+  end
+
+  test "a live loot target starts the link cooldown, but only a looter able to attack adopts it" do
+    item = GroundItem.new(501, 1, 24, 20)
+    GroundItemStore.put(@map, item)
+    register(%{looter(1, 20, 20) | loot_target_id: item.id})
+    slave = %{mob(2, 22, 20) | master_id: 1}
+    collector = %{looter(3, 21, 20) | master_id: 1}
+    blocked = put_in(collector.calculated.mode, MobMode.mask([:looter]))
+
+    for ineligible <- [slave, blocked] do
+      assert {:cont, %{target_ref: nil, loot_target_id: nil, last_linktime: 1_000}} =
+               Slaves.process(ineligible, 1_000)
+    end
+
+    assert {:halt, linked} = Slaves.process(collector, 1_000)
+    assert linked.loot_target_id == item.id
+    assert linked.target_ref == nil
+    assert linked.last_linktime == 1_000
+
+    GroundItemStore.claim(@map, item.id)
+    assert {:cont, ^collector} = Slaves.process(collector, 1_000)
   end
 
   test "a busy slave keeps its target instead of returning or teleporting to a distant master" do
@@ -276,6 +319,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.SlavesTest do
     data = %{data | modes: [:can_move, :can_attack, :no_random_walk]}
     spawn = %MobSpawn{mob: 1002, amount: 1, respawn_time: 0, spawn_area: %SpawnArea{x: x, y: y}}
     MobState.new(id, data, spawn, @map, x, y)
+  end
+
+  defp looter(id, x, y) do
+    mob = mob(id, x, y)
+    put_in(mob.calculated.mode, MobMode.mask([:looter | MobState.modes(mob)]))
   end
 
   defp register(mob) do

@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Slaves do
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
@@ -170,17 +171,26 @@ defmodule Aesir.ZoneServer.Unit.Mob.Slaves do
 
   defp inherit_target(%MobState{target_ref: nil, loot_target_id: nil} = state, master, now)
        when now - state.last_linktime >= 1_000 do
-    with {origin, {_, _} = target} <- master_target(master),
+    with {origin, {_, id} = target} <- master_target(master),
          {:ok, linkable?} <- link_eligibility(state, target, origin) do
       state = %{state | last_linktime: now}
 
-      if linkable?, do: {:halt, %{state | target_ref: target}}, else: {:cont, state}
+      cond do
+        not linkable? -> {:cont, state}
+        origin == :loot -> {:halt, %{state | loot_target_id: id}}
+        true -> {:halt, %{state | target_ref: target}}
+      end
     else
       _missing -> {:cont, state}
     end
   end
 
   defp inherit_target(state, _master, _now), do: {:cont, state}
+
+  defp link_eligibility(state, {map_name, id}, :loot) do
+    with {:ok, _item} <- GroundItemStore.get(map_name, id),
+         do: {:ok, AIStateMachine.can_attack?(state) and MobState.mode?(state, :looter)}
+  end
 
   defp link_eligibility(state, {:skill_unit, _} = target, :attack) do
     with {:ok, _cell} <- CombatTarget.present(target),
@@ -215,14 +225,18 @@ defmodule Aesir.ZoneServer.Unit.Mob.Slaves do
        when not is_nil(target),
        do: {:attack, target}
 
-  defp master_target(%MobState{chase_target: target, single_attack: false})
-       when not is_nil(target),
+  defp master_target(%MobState{chase_target: {type, _} = target, single_attack: false})
+       when type != :item,
        do: {:attack, target}
 
   defp master_target(%MobState{casting: %{unit_target: {:unit, type, id}}}),
     do: {:skill, {type, id}}
 
   defp master_target(%PlayerState{} = owner), do: UnitRegistry.link_target(owner)
+
+  defp master_target(%MobState{target_ref: nil, loot_target_id: id, map_name: map_name})
+       when is_integer(id),
+       do: {:loot, {map_name, id}}
 
   defp master_target(%MobState{target_ref: target}), do: {:attack, target}
 
