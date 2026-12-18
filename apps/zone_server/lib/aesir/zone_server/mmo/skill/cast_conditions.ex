@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
   alias Aesir.ZoneServer.Mmo.Combat.SkillRange
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
+  alias Aesir.ZoneServer.Mmo.MobSkill.Executor, as: MobSkillExecutor
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Castability
   alias Aesir.ZoneServer.Mmo.Skill.Caster
@@ -778,7 +779,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   @cast_on_dead_skills [:all_resurrection, :pr_redemptio]
 
   @doc "Whether the cast end ends without its effect because the target is a dead player."
-  @spec dead_target_skip?(Definition.t(), Active.target()) :: boolean()
+  @spec dead_target_skip?(Definition.t(), Active.target() | MobSkillExecutor.target()) ::
+          boolean()
   def dead_target_skip?(%{name: name}, _target) when name in @cast_on_dead_skills, do: false
 
   def dead_target_skip?(%{target_type: type}, _target)
