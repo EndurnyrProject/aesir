@@ -3,6 +3,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
   use Mimic
 
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.Factory
 
   alias Aesir.Commons.Auth
   alias Aesir.Commons.Models.Account
@@ -19,7 +20,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
-  alias Aesir.ZoneServer.Pathfinding
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Inventory.Persistence
   alias Aesir.ZoneServer.Unit.Lifecycle
@@ -437,33 +437,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
 
   describe "movement handling" do
     test "request_move calculates path and starts movement", %{character: character} do
-      expect(MapCache, :get, fn "prontera" ->
-        {:ok, %{width: 200, height: 200}}
-      end)
-
-      expect(Pathfinding, :walk_path, fn _map_data, {50, 50}, {60, 60} ->
-        {:ok,
-         [
-           {51, 50},
-           {52, 50},
-           {53, 50},
-           {54, 50},
-           {55, 50},
-           {56, 50},
-           {57, 50},
-           {58, 50},
-           {59, 50},
-           {60, 60}
-         ]}
-      end)
+      map = build(:map_data, name: "prontera", width: 200, height: 200)
+      stub(MapCache, :get, fn "prontera" -> {:ok, map} end)
 
       game_state = %{PlayerState.new(character) | pending_map_load: nil}
-
-      state = %{
-        character: character,
-        game_state: game_state,
-        connection_pid: self()
-      }
+      state = build(:session_state, game_state: game_state)
 
       {:noreply, new_state} =
         PlayerSession.handle_info(
@@ -472,10 +450,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
         )
 
       assert new_state.game_state.movement_state == :moving
-      assert length(new_state.game_state.walk_path) > 0
-      assert new_state.game_state.movement_state == :moving
+      assert List.last(new_state.game_state.walk_path) == {60, 60}
 
-      assert_receive {:send, :gameplay, {:self_move, %Aesir.Net.SelfMove{}}}
+      assert_receive {:send, :gameplay,
+                      {:self_move,
+                       %Aesir.Net.SelfMove{src_x: 50, src_y: 50, dst_x: 60, dst_y: 60}}}
     end
 
     test "movement_tick updates position along path", %{character: character} do

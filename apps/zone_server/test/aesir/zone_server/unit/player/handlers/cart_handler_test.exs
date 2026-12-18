@@ -43,6 +43,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandlerTest do
   @cart1_bit Option.id(:cart1)
 
   setup do
+    stub(Cart, :load_cart, fn @char_id -> [] end)
+
     stub(UnitRegistry, :get_unit_info, fn _unit_type, unit_id ->
       {:ok,
        %{

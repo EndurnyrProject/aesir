@@ -177,15 +177,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
     %SessionState{connection_pid: self(), game_state: game_state}
   end
 
-  # Real Swordman PlayerState carrying one learned SM_SWORD level, used to drive
-  # the on-enter skill-tree send through handle_map_loaded.
+  # Basic Skill 9 accounts for the Novice points needed to show the Swordman tree.
   defp map_loaded_state do
     base = PlayerState.new(%{character() | class: 1})
 
     stats =
       base.stats
       |> put_in([Access.key!(:progression), Access.key!(:job_id)], 1)
-      |> put_in([Access.key!(:progression), Access.key!(:learned_skills)], %{2 => 3})
+      |> put_in([Access.key!(:progression), Access.key!(:learned_skills)], %{1 => 9, 2 => 3})
 
     %SessionState{connection_pid: self(), game_state: %{base | stats: stats}}
   end

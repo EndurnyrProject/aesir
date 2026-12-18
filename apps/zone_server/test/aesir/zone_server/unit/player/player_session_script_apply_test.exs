@@ -9,10 +9,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionScriptApplyTest do
   use ExUnit.Case, async: false
   use Mimic
 
+  import Aesir.ZoneServer.Factory
+
   alias Aesir.Commons.Models.Character
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
-  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @zeny_param 20
@@ -59,17 +60,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionScriptApplyTest do
     assert new_state == state
   end
 
-  defp base_state(opts) do
-    %{
-      connection_pid: self(),
-      game_state: %PlayerState{
-        character_id: 1000,
-        account_id: 2000,
-        zeny: Keyword.get(opts, :zeny, 0),
-        vars: %{},
-        temp_vars: %{},
-        inventory: %{}
-      }
-    }
+  defp base_state(zeny: zeny) do
+    player = build(:player_state, character_id: 1000, account_id: 2000, zeny: zeny)
+    build(:session_state, game_state: player)
   end
 end
