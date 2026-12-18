@@ -166,6 +166,7 @@
 177	NPC_BLINDATTACK	Attack	none	none	none	Attack	none	none	none
 178	NPC_SILENCEATTACK	Attack	none	none	none	Attack	none	none	none
 179	NPC_STUNATTACK	Attack	none	none	none	Attack	none	none	none
+180	NPC_PETRIFYATTACK	Attack	none	none	none	Attack	none	none	none
 181	NPC_CURSEATTACK	Attack	none	none	none	Attack	none	none	none
 182	NPC_SLEEPATTACK	Attack	none	none	none	Attack	none	none	none
 184	NPC_WATERATTACK	Attack	none	none	none	Attack	none	none	none
@@ -177,6 +178,7 @@
 190	NPC_DARKNESSATTACK	Attack	none	none	none	Attack	none	none	none
 191	NPC_TELEKINESISATTACK	Attack	none	none	none	Attack	none	none	none
 196	NPC_SUMMONSLAVE	Self	none	none	none	Self	none	none	none
+199	NPC_BLOODDRAIN	Attack	none	none	none	Attack	none	none	none
 210	RG_SNATCHER	Passive	none	none	none	Passive	none	none	none
 211	RG_STEALCOIN	Attack	none	none	none	Attack	none	none	none
 212	RG_BACKSTAP	Attack	none	none	none	Attack	none	none	AllowWhenHidden

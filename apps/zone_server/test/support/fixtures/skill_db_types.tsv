@@ -171,6 +171,7 @@
 177	NPC_BLINDATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 178	NPC_SILENCEATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 179	NPC_STUNATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
+180	NPC_PETRIFYATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 181	NPC_CURSEATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 182	NPC_SLEEPATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 184	NPC_WATERATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
@@ -182,6 +183,7 @@
 190	NPC_DARKNESSATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 191	NPC_TELEKINESISATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 196	NPC_SUMMONSLAVE	Magic	true	Magic	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
+199	NPC_BLOODDRAIN	Weapon	false	Weapon	false	IgnoreFlee	IgnoreFlee	none	0	none	0
 210	RG_SNATCHER	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 211	RG_STEALCOIN	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 212	RG_BACKSTAP	Weapon	false	Weapon	false	none	IgnoreFlee	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
