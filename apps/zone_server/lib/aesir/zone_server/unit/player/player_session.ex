@@ -96,10 +96,15 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @timer_quit_timeout_ms 5_000
 
   @doc """
-  Starts a player session linked to a connection process.
+  Claims the character before initialization and holds it through logout cleanup,
+  even after the player row has been removed from the unit registry.
   """
   def start_link(args) do
-    GenServer.start_link(__MODULE__, args)
+    key = {:player_session, args[:character].id}
+
+    GenServer.start_link(__MODULE__, args,
+      name: {:via, Registry, {Aesir.ZoneServer.ProcessRegistry, key}}
+    )
   end
 
   @doc """

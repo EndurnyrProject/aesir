@@ -23,13 +23,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
   end
 
   @doc """
-  Starts a new player session process.
+  Starts a player session, replacing the current owner on re-entry.
+  If another connection wins the retry, leave its session alone.
   """
   def start_player(args) do
     character = args[:character] || args["character"]
     connection_pid = args[:connection_pid] || args["connection_pid"]
-
-    terminate_existing_session(character.id)
 
     child_spec = {
       Aesir.ZoneServer.Unit.Player.PlayerSession,
@@ -39,7 +38,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
       ]
     }
 
-    case DynamicSupervisor.start_child(__MODULE__, child_spec) do
+    case start_or_replace(child_spec, character.id) do
       {:ok, pid} ->
         Logger.info(
           "Started player session for #{character.name} (#{character.id}) with PID #{inspect(pid)}"
@@ -60,19 +59,15 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
     UnitRegistry.get_player_pid(char_id)
   end
 
-  @spec terminate_existing_session(integer()) :: :ok
-  defp terminate_existing_session(char_id) do
-    case UnitRegistry.get_player_pid(char_id) do
-      {:ok, pid} ->
-        Logger.warning(
-          "Terminating existing player session #{inspect(pid)} for char_id #{char_id} before re-entry"
-        )
+  defp start_or_replace(child_spec, char_id) do
+    with {:error, {:already_started, pid}} <-
+           DynamicSupervisor.start_child(__MODULE__, child_spec) do
+      Logger.warning(
+        "Terminating existing player session #{inspect(pid)} for char_id #{char_id} before re-entry"
+      )
 
-        DynamicSupervisor.terminate_child(__MODULE__, pid)
-        :ok
-
-      {:error, :not_found} ->
-        :ok
+      DynamicSupervisor.terminate_child(__MODULE__, pid)
+      DynamicSupervisor.start_child(__MODULE__, child_spec)
     end
   end
 
