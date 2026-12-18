@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.EmperiumDamageProfileTest do
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.HandedAttack
+  alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.Skill.Passives
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -82,22 +83,14 @@ defmodule Aesir.ZoneServer.Mmo.Woe.EmperiumDamageProfileTest do
     end
   end
 
-  test "misses and perfect dodge remain zero-damage swing outcomes" do
-    miss_attacker =
-      build(:player_combatant)
-      |> then(fn attacker ->
-        # A critical skips the hit roll, so the miss needs no critical rate.
-        combat_stats =
-          attacker.combat_stats
-          |> Map.put(:hit_rate_bonus_pct, -100)
-          |> Map.put(:critical_rate, 0)
-
-        %{attacker | combat_stats: combat_stats}
-      end)
+  test "a miss deals no damage to the Emperium" do
+    stub(HitCalculations, :calculate_hit_result, fn _attacker, _target -> :miss end)
 
     assert {:ok, %{outcome: :miss, raw_total: 0}} =
-             HandedAttack.calculate(player(), miss_attacker, emperium())
+             HandedAttack.calculate(player(), build(:player_combatant), emperium())
+  end
 
+  test "a perfect dodge deals no damage to the Emperium" do
     perfect_dodge =
       emperium()
       |> then(fn defender ->

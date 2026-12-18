@@ -99,7 +99,7 @@ defmodule Aesir.ZoneServer.Integration.ItemDropTest do
 
   describe "expiry" do
     test "an item past its lifetime is swept and a nearby player sees it vanish" do
-      player = start_looter(position: {150, 150})
+      start_looter(position: {150, 150})
 
       stale =
         build(:ground_item,

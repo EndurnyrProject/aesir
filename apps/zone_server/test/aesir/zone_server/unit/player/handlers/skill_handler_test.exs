@@ -2831,6 +2831,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       cell_id = 0x5800_0000 + System.unique_integer([:positive])
       {casting, token} = timed_cast_on_trap(cell_id)
       test_pid = self()
+      stub(CharacterPersistence, :update_character, fn 1000, _attrs, [async: true] -> :ok end)
 
       expect(Interpreter, :complete_cast, fn gs, 29, 1, target ->
         send(test_pid, {:completed, target})

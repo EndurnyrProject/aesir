@@ -52,6 +52,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WalkStopTest do
   end
 
   test "a Free Cast walker stops as its cast ends, before the effect" do
+    stub(CharacterPersistence, :update_character, fn _id, _attrs, [async: true] -> :ok end)
     player = walker(%{@increase_agi => 10, @free_cast => 5})
     now = System.monotonic_time(:millisecond)
     token = make_ref()
