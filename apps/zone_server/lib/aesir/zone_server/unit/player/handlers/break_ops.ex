@@ -29,33 +29,26 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOps do
   > broken-but-equipped row and would require repair to recalc.
   """
 
-  import Bitwise
-
   alias Aesir.Commons.Models.InventoryItem
-  alias Aesir.ZoneServer.Mmo.ItemManagement.EquipLocation
   alias Aesir.ZoneServer.Mmo.PetManagement.Egg
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.Inventory.Persistence
+  alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @typedoc "Why a break was rejected."
   @type reason :: :no_item | term()
 
   @doc """
-  Breaks the item equipped in `slot`.
-
-  Resolves the equipped `InventoryItem` whose `equip` bitmask covers `slot` (a
-  location atom such as `:right_hand` or `:armor`), sets its `attribute` to `1`
-  and `equip` to `0` in one transaction, and returns the persisted inventory,
-  the row's index and the broken row. Returns `{:error, :no_item}` when nothing
-  occupies `slot`, without mutating anything.
+  Breaks and unequips all matching items in one transaction, returning the
+  committed inventory and affected indices, or `{:error, :no_item}` if empty.
   """
   @spec break(PlayerState.t(), atom()) ::
-          {:ok, Inventory.t(), non_neg_integer(), InventoryItem.t()} | {:error, reason()}
-  def break(%PlayerState{inventory: inventory} = state, slot) when is_atom(slot) do
-    case find_equipped(inventory, EquipLocation.location_bit(slot)) do
-      {index, item} -> do_break(state, index, item)
-      nil -> {:error, :no_item}
+          {:ok, Inventory.t(), [non_neg_integer()]} | {:error, reason()}
+  def break(%PlayerState{inventory: inventory}, slot) when is_atom(slot) do
+    case EquipmentHandler.worn_indices(inventory, slot) do
+      [] -> {:error, :no_item}
+      indices -> do_break(inventory, indices)
     end
   end
 
@@ -92,31 +85,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOps do
     end
   end
 
-  @spec find_equipped(Inventory.t(), non_neg_integer()) ::
-          {non_neg_integer(), InventoryItem.t()} | nil
-  defp find_equipped(_inventory, 0), do: nil
-
-  defp find_equipped(inventory, bit) do
-    Enum.find_value(Inventory.equipped_items(inventory), fn {index,
-                                                             %InventoryItem{equip: equip} = item} ->
-      if (equip &&& bit) != 0, do: {index, item}
-    end)
-  end
-
-  @spec do_break(PlayerState.t(), non_neg_integer(), InventoryItem.t()) ::
-          {:ok, Inventory.t(), non_neg_integer(), InventoryItem.t()} | {:error, term()}
-  defp do_break(state, index, item) do
+  @spec do_break(Inventory.t(), [non_neg_integer()]) ::
+          {:ok, Inventory.t(), [non_neg_integer()]} | {:error, reason()}
+  defp do_break(inventory, indices) do
     result =
       Persistence.transaction(fn ->
-        Persistence.update_item(item, %{attribute: 1, equip: 0})
+        Enum.reduce_while(indices, {:ok, inventory}, &break_row/2)
       end)
 
-    case result do
-      {:ok, broken_row} ->
-        {:ok, PlayerState.put_item(state.inventory, index, broken_row), index, broken_row}
+    with {:ok, persisted} <- result, do: {:ok, persisted, indices}
+  end
 
-      {:error, reason} ->
-        {:error, reason}
+  @spec break_row(non_neg_integer(), {:ok, Inventory.t()}) ::
+          {:cont, {:ok, Inventory.t()}} | {:halt, {:error, term()}}
+  defp break_row(index, {:ok, inventory}) do
+    case Persistence.update_item(inventory[index], %{attribute: 1, equip: 0}) do
+      {:ok, broken} -> {:cont, {:ok, PlayerState.put_item(inventory, index, broken)}}
+      {:error, reason} -> {:halt, {:error, reason}}
     end
   end
 

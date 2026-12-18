@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOpsTest do
   @sword 1101
 
   @right_hand 0x000002
+  @left_hand 0x000020
 
   setup :verify_on_exit!
   setup :set_mimic_from_context
@@ -63,15 +64,59 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOpsTest do
       index = index_of(inventory, @sword)
       state = build_state(char, stats, inventory)
 
-      assert {:ok, broken_inventory, ^index, %InventoryItem{nameid: @sword} = broken} =
-               BreakOps.break(state, :right_hand)
+      assert {:ok, broken_inventory, [^index]} = BreakOps.break(state, :weapon)
 
-      assert broken.attribute == 1
-      assert broken.equip == 0
-      assert %{^index => %InventoryItem{attribute: 1, equip: 0}} = broken_inventory
+      assert %{^index => %InventoryItem{nameid: @sword, attribute: 1, equip: 0}} =
+               broken_inventory
 
       assert [%InventoryItem{attribute: 1, equip: 0}] =
                InventoryPersistence.load_inventory(char.id) |> Enum.filter(&(&1.nameid == @sword))
+    end
+
+    test "a weapon break leaves the shield equipped", %{character: char, stats: stats} do
+      seed_inv(char.id, @sword, 1, %{equip: @right_hand})
+      seed_inv(char.id, 2101, 1, %{equip: @left_hand})
+      inventory = inv_map(char.id)
+      sword = index_of(inventory, @sword)
+      shield = index_of(inventory, 2101)
+
+      assert {:ok, broken, [^sword]} =
+               BreakOps.break(build_state(char, stats, inventory), :weapon)
+
+      assert broken[shield] == inventory[shield]
+    end
+
+    test "a two-handed weapon breaks only once", %{character: char, stats: stats} do
+      seed_inv(char.id, 1116, 1, %{equip: @right_hand + @left_hand})
+      inventory = inv_map(char.id)
+      index = index_of(inventory, 1116)
+
+      assert {:ok, broken, [^index]} =
+               BreakOps.break(build_state(char, stats, inventory), :weapon)
+
+      assert %{attribute: 1, equip: 0} = broken[index]
+    end
+
+    test "a failed right-hand write rolls back the left-hand break", %{
+      character: char,
+      stats: stats
+    } do
+      seed_inv(char.id, 1201, 1, %{equip: @right_hand})
+      seed_inv(char.id, 1201, 1, %{equip: @left_hand})
+      inventory = inv_map(char.id)
+
+      expect(InventoryPersistence, :update_item, 2, fn
+        %{equip: @left_hand} = item, attrs ->
+          Mimic.call_original(InventoryPersistence, :update_item, [item, attrs])
+
+        %{equip: @right_hand}, _attrs ->
+          {:error, :forced_failure}
+      end)
+
+      assert {:error, :forced_failure} =
+               BreakOps.break(build_state(char, stats, inventory), :weapon)
+
+      assert inv_map(char.id) == inventory
     end
 
     test "on an empty slot returns an error and mutates nothing", %{
@@ -80,7 +125,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOpsTest do
     } do
       state = build_state(char, stats, %{})
 
-      assert {:error, _reason} = BreakOps.break(state, :right_hand)
+      assert {:error, :no_item} = BreakOps.break(state, :weapon)
       assert InventoryPersistence.load_inventory(char.id) == []
     end
   end

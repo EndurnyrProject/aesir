@@ -275,16 +275,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   end
 
   @doc """
-  Takes off the item at `server_index`, which another owner already persisted
-  unequipped (an equipment break), as an unequip does: acknowledges the
-  takeoff, ends the statuses the removal ends and recalculates. `persisted` is
-  the committed inventory.
+  Acknowledges each item already persisted as unequipped, ends the
+  statuses the removal ends and recalculates from the committed inventory.
   """
-  @spec committed_unequip(non_neg_integer(), Inventory.t(), SessionState.t()) ::
+  @spec committed_unequip([non_neg_integer()], Inventory.t(), SessionState.t()) ::
           SessionState.t()
-  def committed_unequip(server_index, persisted, %{game_state: game_state} = state) do
-    acknowledge = unequip_acknowledger([server_index], game_state.inventory, state)
-    sync_committed_inventory(game_state, persisted, [server_index], [], state, acknowledge)
+  def committed_unequip(indices, persisted, %{game_state: game_state} = state) do
+    acknowledge = unequip_acknowledger(indices, game_state.inventory, state)
+    sync_committed_inventory(game_state, persisted, indices, [], state, acknowledge)
   end
 
   @doc """
@@ -308,8 +306,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
                  game_state.inventory,
                  indices
                ) do
-          acknowledge = unequip_acknowledger(indices, game_state.inventory, state)
-          {:ok, sync_committed_inventory(game_state, persisted, indices, [], state, acknowledge)}
+          {:ok, committed_unequip(indices, persisted, state)}
         end
 
       {:error, reason} ->
@@ -352,9 +349,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
       else: {:noreply, state}
   end
 
-  # A weapon strip takes the left-hand weapon, then the right-hand one (a
-  # two-handed weapon is one row); a shield strip needs a non-weapon there.
-  defp worn_indices(inventory, :right_hand) do
+  @doc """
+  Worn rows affected by a break or strip. Weapon breaks and right-hand strips
+  take the left weapon then the right, counting a two-handed weapon once.
+  """
+  @spec worn_indices(Inventory.t(), atom()) :: [non_neg_integer()]
+  def worn_indices(inventory, slot) when slot in [:weapon, :right_hand] do
     [:left_hand, :right_hand]
     |> Enum.flat_map(&List.wrap(equipped_item_in_slot(inventory, &1)))
     |> Enum.filter(fn {_index, item} -> weapon?(item) end)
@@ -362,14 +362,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
     |> Enum.uniq()
   end
 
-  defp worn_indices(inventory, :left_hand) do
+  def worn_indices(inventory, :left_hand) do
     case equipped_item_in_slot(inventory, :left_hand) do
       {index, item} -> if weapon?(item), do: [], else: [index]
       nil -> []
     end
   end
 
-  defp worn_indices(inventory, slot) do
+  def worn_indices(inventory, slot) do
     case equipped_item_in_slot(inventory, slot) do
       {index, _item} -> [index]
       nil -> []

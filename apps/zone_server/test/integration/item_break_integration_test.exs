@@ -13,7 +13,7 @@ defmodule Aesir.ZoneServer.Integration.ItemBreakIntegrationTest do
        rAthena); re-equipping restores the weapon's atk.
     3. With `natural_break_rate == 0` repeated confirmed hits NEVER break gear.
 
-  The natural break casts `{:break_equip, :right_hand}` to `self()` from inside
+  The natural break casts `{:break_equip, :weapon}` to `self()` from inside
   `Combat.execute_attack/3`, so the attack MUST run inside the attacker's
   `PlayerSession`. Tests 1 and 2 therefore drive the real client attack packet
   (`%ActionRequest{action: 0}`) into the session rather than calling

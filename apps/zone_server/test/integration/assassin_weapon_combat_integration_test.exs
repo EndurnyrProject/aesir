@@ -315,7 +315,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinWeaponCombatIntegrationTest do
              |> player_state()
              |> Map.fetch!(:inventory)
              |> Map.values()
-             |> Enum.count(&(&1.attribute == 1)) == 1
+             |> Enum.count(&(&1.attribute == 1 and &1.equip == 0)) == 2
            end)
 
     stub(Config, :natural_break_rate, fn -> 0 end)

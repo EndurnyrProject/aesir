@@ -199,12 +199,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipBreak do
   end
 
   @doc """
-  The equipped location a broken `slot` names to its wearer's session: the
-  weapon is the right hand's item, a shield the left hand's, a helm the upper
-  headgear.
+  The break target sent to the wearer's session. A weapon break stays a
+  single decision covering every weapon in either hand.
   """
   @spec equipped_location(:weapon | :shield | :armor | :helm) :: atom()
-  def equipped_location(:weapon), do: :right_hand
+  def equipped_location(:weapon), do: :weapon
   def equipped_location(:shield), do: :left_hand
   def equipped_location(:armor), do: :armor
   def equipped_location(:helm), do: :head_top

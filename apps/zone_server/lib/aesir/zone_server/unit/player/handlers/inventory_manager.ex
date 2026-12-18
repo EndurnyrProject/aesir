@@ -272,19 +272,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager do
   defp settle_give({:error, _reason, unchanged_state}), do: unchanged_state
 
   @doc """
-  Breaks the item equipped in `slot` via the single-writer handler and takes
-  it off as an unequip does (`EquipmentHandler.committed_unequip/3`), then
-  notifies the owner (red system message) and syncs the now broken row to the
-  client. A break of an empty/invalid slot leaves state untouched and sends
-  nothing.
+  Takes off the items broken by one successful roll and notifies the owner
+  of each broken item. An empty or invalid slot leaves state untouched.
   """
   @spec handle_break_equip(atom(), SessionState.t()) :: {:noreply, SessionState.t()}
   def handle_break_equip(slot, %{game_state: game_state} = state) do
     case BreakOps.break(game_state, slot) do
-      {:ok, inventory, index, broken_item} ->
-        state = EquipmentHandler.committed_unequip(index, inventory, state)
-        announce_break(game_state.character_id, broken_item)
-        MessageRouter.send_to(state.connection_pid, InventoryView.item_added(broken_item, index))
+      {:ok, inventory, indices} ->
+        state = EquipmentHandler.committed_unequip(indices, inventory, state)
+
+        Enum.each(indices, fn index ->
+          item = inventory[index]
+          announce_break(game_state.character_id, item)
+          MessageRouter.send_to(state.connection_pid, InventoryView.item_added(item, index))
+        end)
+
         {:noreply, state}
 
       {:error, _reason} ->

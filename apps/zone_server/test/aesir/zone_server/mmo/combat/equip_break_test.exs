@@ -56,8 +56,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipBreakTest do
                []
     end
 
-    test "every broken slot names a real equipped location" do
-      for slot <- [:weapon, :shield, :armor, :helm],
+    test "only weapon breaks leave hand selection to the wearer" do
+      assert EquipBreak.equipped_location(:weapon) == :weapon
+
+      for slot <- [:shield, :armor, :helm],
           do: assert(EquipLocation.location_bit(EquipBreak.equipped_location(slot)) > 0)
     end
   end

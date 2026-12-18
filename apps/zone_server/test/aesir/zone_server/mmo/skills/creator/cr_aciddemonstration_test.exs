@@ -104,7 +104,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrAciddemonstrationTest do
       expect(PlayerSession, :break_equip, 2, fn _pid, slot -> send(test_pid, {:broke, slot}) end)
 
       strike(definition, @player_target)
-      assert_received {:broke, :right_hand}
+      assert_received {:broke, :weapon}
       assert_received {:broke, :armor}
     end
 

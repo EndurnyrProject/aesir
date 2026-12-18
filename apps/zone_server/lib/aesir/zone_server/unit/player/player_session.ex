@@ -713,9 +713,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @doc """
-  Breaks the equipment worn in `slot` on this player: a natural break on the
-  attacker's own weapon, or (once PvP enables the enemy-break path) a landed
-  break roll on the target.
+  Applies a successful equipment break to this player. A `:weapon` break
+  affects every weapon held in either hand.
   """
   @spec break_equip(pid(), atom()) :: :ok
   def break_equip(pid, slot) do

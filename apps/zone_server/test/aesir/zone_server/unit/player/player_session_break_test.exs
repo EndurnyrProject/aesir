@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionBreakTest do
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.Announcement, as: AnnouncementMsg
   alias Aesir.Net.ItemAdded
+  alias Aesir.ZoneServer.Mmo.Combat.EquipBreak
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -95,6 +96,36 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionBreakTest do
       assert added.attribute == 1
       assert added.location == 0
       assert added.index == PlayerState.client_index(server_index)
+    end
+
+    test "one weapon break takes off both daggers even when they are the same model", %{
+      character: character
+    } do
+      seed_equipped(character.id, 1201, 2)
+      seed_equipped(character.id, 1201, 32)
+
+      {:ok, state} =
+        PlayerSession.init(%{character: %{character | class: 12}, connection_pid: self()})
+
+      slot = EquipBreak.equipped_location(:weapon)
+      expect(Broadcast, :to_player, 2, fn _id, %AnnouncementMsg{} -> :ok end)
+
+      {:noreply, broken} = PlayerSession.handle_cast({:inventory, {:break_equip, slot}}, state)
+
+      for inventory <- [broken.game_state.inventory, reload(character.id)] do
+        assert map_size(inventory) == 2
+        for {_index, item} <- inventory, do: assert(%{attribute: 1, equip: 0} = item)
+      end
+
+      assert broken.game_state.stats.worn_items == []
+
+      for index <- Map.keys(state.game_state.inventory) do
+        client_index = PlayerState.client_index(index)
+
+        assert_received {:send, _,
+                         {:item_added,
+                          %ItemAdded{index: ^client_index, attribute: 1, location: 0}}}
+      end
     end
 
     test "leaves state unchanged and sends nothing for an empty slot", %{character: character} do

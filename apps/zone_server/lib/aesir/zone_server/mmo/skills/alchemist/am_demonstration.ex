@@ -157,7 +157,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmDemonstration do
 
   @spec dispatch_break({:target, :weapon}, pid()) :: :ok
   defp dispatch_break({:target, :weapon}, target_pid),
-    do: PlayerSession.break_equip(target_pid, :right_hand)
+    do: PlayerSession.break_equip(target_pid, :weapon)
 
   @spec skill_ratio(pos_integer()) :: pos_integer()
   defp skill_ratio(level), do: 100 + 20 * level

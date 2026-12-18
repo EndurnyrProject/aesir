@@ -615,7 +615,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatchTest do
                  @triple_attack
                )
 
-      assert_received {:"$gen_cast", {:inventory, {:break_equip, :right_hand}}}
+      assert_received {:"$gen_cast", {:inventory, {:break_equip, :weapon}}}
     end
 
     test "non-weapon, unconnected and non-surviving hits never roll" do
@@ -694,7 +694,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatchTest do
                  nil
                )
 
-      assert_received {:"$gen_cast", {:inventory, {:break_equip, :right_hand}}}
+      assert_received {:"$gen_cast", {:inventory, {:break_equip, :weapon}}}
     end
 
     test "the natural self break aims at the wearer and honors the configured rate" do
@@ -709,7 +709,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatchTest do
                  nil
                )
 
-      assert_received {:"$gen_cast", {:inventory, {:break_equip, :right_hand}}}
+      assert_received {:"$gen_cast", {:inventory, {:break_equip, :weapon}}}
     end
 
     test "the pinned default natural break rate never breaks the wearer" do
@@ -738,7 +738,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatchTest do
                  nil
                )
 
-      assert_received {:"$gen_cast", {:inventory, {:break_equip, :right_hand}}}
+      assert_received {:"$gen_cast", {:inventory, {:break_equip, :weapon}}}
     end
 
     test "a summon's self break reads the summon's Over Thrust, not its master's" do

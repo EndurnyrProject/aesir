@@ -103,7 +103,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.WhitesmithBreakDispatchTest do
       assert :ok = dispatch(summon, player_target)
 
       if original? do
-        assert_received {:"$gen_cast", {:inventory, {:break_equip, :right_hand}}}
+        assert_received {:"$gen_cast", {:inventory, {:break_equip, :weapon}}}
         assert_received {:"$gen_cast", {:inventory, {:break_equip, :armor}}}
       else
         refute_received {:"$gen_cast", {:inventory, {:break_equip, _}}}
@@ -129,7 +129,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.WhitesmithBreakDispatchTest do
     for skill <- [nil, 5] do
       seed()
       assert :ok = dispatch(attacker, target, hit(skill_id: skill), weapon(), skill)
-      assert_received {:"$gen_cast", {:inventory, {:break_equip, :right_hand}}}
+      assert_received {:"$gen_cast", {:inventory, {:break_equip, :weapon}}}
       assert_received {:"$gen_cast", {:inventory, {:break_equip, :armor}}}
       refute_received {:"$gen_cast", {:inventory, {:break_equip, _}}}
     end
@@ -165,7 +165,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.WhitesmithBreakDispatchTest do
 
     for id <- [485] do
       assert :ok = dispatch(wearer, target, hit(skill_id: id), weapon(), id)
-      assert_received {:"$gen_cast", {:inventory, {:break_equip, :right_hand}}}
+      assert_received {:"$gen_cast", {:inventory, {:break_equip, :weapon}}}
       refute_received {:"$gen_cast", {:inventory, {:break_equip, _}}}
     end
   end

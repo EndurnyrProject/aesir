@@ -192,7 +192,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmDemonstrationTest do
       stub(EquipBreak, :resolve_slot, fn rate, {:player, 2_000, nil}, :weapon ->
         assert rate == mode_value(900, 300)
         send(test_pid, :break_rolled)
-        []
+        [{:target, :weapon}]
       end)
 
       assert {:ok, %Group{}} =
@@ -201,6 +201,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmDemonstrationTest do
       refute_received :break_rolled
       assert :ok = AmDemonstration.deferred({{:player, 2_000}, 3}, caster)
       assert_received :break_rolled
+      assert_received {:"$gen_cast", {:inventory, {:break_equip, :weapon}}}
     end
 
     test "breaks nothing on a monster's notice" do

@@ -1248,7 +1248,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
       %{player_state: player_state, stats: stats, target_state: target_state}
     end
 
-    test "a {:self, :weapon} decision casts {:break_equip, :right_hand} to the attacker session",
+    test "a {:self, :weapon} decision casts {:break_equip, :weapon} to the attacker session",
          %{player_state: player_state, stats: stats} do
       stub(EquipBreak, :resolve, fn _attacker, _target -> [{:self, :weapon}] end)
 
@@ -1256,7 +1256,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
         assert Combat.execute_attack(stats, player_state, 2001) == :ok
       end)
 
-      assert_received {:"$gen_cast", {:inventory, {:break_equip, :right_hand}}}
+      assert_received {:"$gen_cast", {:inventory, {:break_equip, :weapon}}}
       refute_received {:"$gen_cast", {:inventory, {:break_equip, _}}}
     end
 
@@ -1278,7 +1278,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
 
       assert_received {:damage_applied, 100}
       refute_received {:damage_applied, _}
-      assert_received {:"$gen_cast", {:inventory, {:break_equip, :right_hand}}}
+      assert_received {:"$gen_cast", {:inventory, {:break_equip, :weapon}}}
       refute_received {:"$gen_cast", {:inventory, {:break_equip, _}}}
     end
 
@@ -1457,7 +1457,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
       assert_receive {:relayed,
                       {:"$gen_cast", {:unit, {:apply_damage, 50, {:player, 1001}, _metadata}}}}
 
-      assert_receive {:relayed, {:"$gen_cast", {:inventory, {:break_equip, :right_hand}}}}
+      assert_receive {:relayed, {:"$gen_cast", {:inventory, {:break_equip, :weapon}}}}
     end
   end
 
@@ -1602,7 +1602,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
         assert Combat.execute_attack(stats, player_state, 2001) == :ok
       end)
 
-      assert_receive {:"$gen_cast", {:inventory, {:break_equip, :right_hand}}}
+      assert_receive {:"$gen_cast", {:inventory, {:break_equip, :weapon}}}
     end
   end
 
