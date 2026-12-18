@@ -589,7 +589,8 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
     end
   end
 
-  defp castend_relation?(_state, _ref, _definition), do: true
+  defp castend_relation?(state, ref, definition),
+    do: Targeting.mob_support_allowed?(state, ref, definition)
 
   defp allowed_relation?(state, {type, id} = ref, unit, name) do
     cond do

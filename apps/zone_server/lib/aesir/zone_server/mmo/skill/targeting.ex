@@ -573,7 +573,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
       when name in @party_or_guild_only_support do
     with {:ok, {:skill_unit, id} = ref} <- skill_unit_ref(target),
          true <- CombatTarget.target?(id) do
-      not (CombatTarget.ice_wall?(ref) and placer_on_side?(caster, ref, support_reach(name)))
+      not (CombatTarget.ice_wall?(ref) and
+             on_support_side?(caster, CombatTarget.placer(ref), name))
     else
       _not_skill_unit -> false
     end
@@ -581,20 +582,31 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
 
   def skill_unit_relation_refused?(_caster, _target, %Definition{}), do: false
 
+  @doc """
+  A monster's party- or guild-only support must still reach the target when the
+  cast completes. Self-casts and unrestricted support need no relation check.
+  """
+  @spec mob_support_allowed?(MobState.t(), Ref.t(), Definition.t()) :: boolean()
+  def mob_support_allowed?(%MobState{instance_id: id} = caster, target, %Definition{name: name})
+      when name in @party_or_guild_only_support,
+      do: target == {:mob, id} or on_support_side?(caster, target, name)
+
+  def mob_support_allowed?(_caster, _target, _definition), do: true
+
   defp support_reach(name) when name in @party_only_support, do: [:party]
   defp support_reach(_name), do: [:party, :guild]
 
-  defp placer_on_side?(caster, cell_ref, reach) do
-    with {type, id} <- CombatTarget.placer(cell_ref),
-         {:ok, {_module, placer, _pid}} <- UnitRegistry.get_unit(type, id) do
+  defp on_support_side?(caster, target, name) do
+    with {type, id} <- target,
+         {:ok, {_module, unit, _pid}} <- UnitRegistry.get_unit(type, id) do
       Relationship.on_side?(
         caster |> relationship_combatant() |> owner_affiliation(),
-        placer |> relationship_combatant() |> owner_affiliation(),
+        unit |> relationship_combatant() |> owner_affiliation(),
         versus_context(Map.get(caster, :map_name)),
-        reach
+        support_reach(name)
       )
     else
-      _placer_gone -> false
+      _unit_gone -> false
     end
   end
 

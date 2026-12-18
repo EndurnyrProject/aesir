@@ -5,12 +5,16 @@ defmodule Aesir.ZoneServer.Unit.Mob.CastFailureSkillTest do
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
 
+  alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.MobSkill.Executor
   alias Aesir.ZoneServer.Mmo.MobSkill.Selector
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher
+  alias Aesir.ZoneServer.Mmo.Skills.Assassin.AsEnchantpoison
   alias Aesir.ZoneServer.Mmo.Skills.Assassin.AsSplasher
+  alias Aesir.ZoneServer.Mmo.Skills.Priest.PrKyrie
   alias Aesir.ZoneServer.Mmo.Skills.Professor.PfSoulburn
   alias Aesir.ZoneServer.Mmo.Skills.Sage.SaDispell
   alias Aesir.ZoneServer.Mmo.StatusEffect.Dispel
@@ -267,6 +271,61 @@ defmodule Aesir.ZoneServer.Unit.Mob.CastFailureSkillTest do
 
     assert cast(%{caster | target_ref: {:mob, enemy.instance_id}}, row).last_skill_id == 289
     assert cast(%{caster | target_ref: {:homunculus, companion}}, row).last_skill_id == 289
+  end
+
+  test "a summon's Potion Pitcher fails without healing a friend who left the party during the cast" do
+    stub(Catalog, :by_id, fn 231 -> {:ok, AmPotionpitcher.definition()} end)
+    stub(Catalog, :active_module_for, fn :am_potionpitcher -> {:ok, AmPotionpitcher} end)
+    stub(Combat, :apply_heal, fn _type, _id, _amount, _source -> send(self(), :healed) end)
+    owner = placed_player(party_id: 23)
+    member = placed_player(party_id: 23, stats: %{current_state: %{hp: 30}})
+    caster = placed_mob(owner_player_id: owner.character_id)
+    row = %{row(231, 500, :friend) | condition: %{type: :friendhpltmaxrate, value: 60}}
+
+    {:ok, started} = CastingHandler.begin_cast(caster, row, 0)
+    assert started.casting.unit_target == {:unit, :player, member.character_id}
+    UnitRegistry.update_unit_state(:player, member.character_id, %{member | party_id: 0})
+
+    assert complete(started, row).last_skill_id == nil
+    refute_received :healed
+  end
+
+  test "a summon's party-only support excludes guildmates who qualify for Potion Pitcher" do
+    stub(Catalog, :by_id, fn
+      138 -> {:ok, AsEnchantpoison.definition()}
+      231 -> {:ok, AmPotionpitcher.definition()}
+    end)
+
+    stub(Catalog, :active_module_for, fn _skill -> {:ok, FailingEffect} end)
+    owner = placed_player(party_id: 23, guild_id: 47)
+    caster = placed_mob(owner_player_id: owner.character_id)
+    guildmate = placed_player(guild_id: 47)
+    member = placed_player(party_id: 23)
+    at_guildmate = %{caster | target_ref: {:player, guildmate.character_id}}
+    at_member = %{caster | target_ref: {:player, member.character_id}}
+
+    assert cast(at_guildmate, row(231, 0, :target)).last_skill_id == 231
+    assert cast(at_guildmate, row(138, 0, :target)).last_skill_id == nil
+    assert cast(at_member, row(138, 0, :target)).last_skill_id == 138
+  end
+
+  test "Potion Pitcher reaches self and friendly monsters, while Kyrie also reaches enemies" do
+    stub(Catalog, :by_id, fn
+      231 -> {:ok, AmPotionpitcher.definition()}
+      73 -> {:ok, PrKyrie.definition()}
+    end)
+
+    stub(Catalog, :active_module_for, fn _skill -> {:ok, FailingEffect} end)
+    enemy = placed_player([])
+    friend = placed_mob(x: 101, y: 100)
+    caster = placed_mob(target_ref: {:player, enemy.character_id})
+
+    at_friend = %{caster | target_ref: {:mob, friend.instance_id}}
+
+    assert cast(caster, row(231, 0)).last_skill_id == 231
+    assert cast(at_friend, row(231, 0, :target)).last_skill_id == 231
+    assert cast(caster, row(231, 0, :target)).last_skill_id == nil
+    assert cast(caster, row(73, 0, :target)).last_skill_id == 73
   end
 
   test "an interrupted cast keeps its skill as current skill" do
