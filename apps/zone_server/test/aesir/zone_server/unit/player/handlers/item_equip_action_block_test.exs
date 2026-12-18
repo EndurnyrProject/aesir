@@ -19,6 +19,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemEquipActionBlockTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.RentalExpiry
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
+
   test "blocked item use sends the busy notice without consuming the item or sending a result" do
     inventory = %{0 => %InventoryItem{nameid: 501, amount: 5, identify: 1}}
     player = build(:player_state, action_blocks: 0x008, inventory: inventory)

@@ -17,6 +17,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.EffectTest do
 
   @target_id 2_000
 
+  setup :set_mimic_from_context
+
   setup do
     test_pid = self()
 

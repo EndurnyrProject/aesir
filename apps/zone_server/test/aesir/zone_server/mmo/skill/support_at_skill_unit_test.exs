@@ -51,6 +51,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SupportAtSkillUnitTest do
   @party 7
   @guild 9
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do

@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipDrainTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.SessionState
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   test "each hand rolls and rounds independently, ignoring ammunition and shield scripts" do

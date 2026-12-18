@@ -15,6 +15,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactoryTest do
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
+
   describe "endure_type/2" do
     test "every damaging kind shows its endure form" do
       assert PacketFactory.endure_type(0, 1) == 4

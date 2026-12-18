@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.BlastMinePushTest do
   use Mimic
 
   import Aesir.TestEtsSetup
+  import Aesir.TestWait
   import Aesir.ZoneServer.DelayedHitTestHelper
   import Aesir.ZoneServer.Factory
 
@@ -135,8 +136,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.BlastMinePushTest do
     motion = PlayerState.to_combatant(attacker).amotion
 
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet ->
-      send(self(), {:broadcast_started, System.monotonic_time(:millisecond)})
-      Process.sleep(10)
+      started = System.monotonic_time(:millisecond)
+      send(self(), {:broadcast_started, started})
+      assert_eventually(fn -> System.monotonic_time(:millisecond) > started end, 1_000, 1)
+      :ok
     end)
 
     before_swing = System.monotonic_time(:millisecond)
