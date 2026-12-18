@@ -1171,9 +1171,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       longer placed on any map (a warp detached it) (default `false`: a trap
       fires wherever its owner stands)
     - `:fix_damage` - deal it as a straight fixed hit, at once (default
-      `false`): the base is dealt as is, without the misc card, skill-rate and element steps; it
-      stops no walking target and runs no additional or counter effects, so it
-      carries no equipment procs
+      `false`): the target takes the base amount without card, skill-rate,
+      element, absorption, siege or Devotion adjustments. It can cause coma,
+      but not equipment vanish, walk delay, additional or counter effects
     - `:base_distance`, `:origin`, `:native_enabled`, `:native_target_types`, and
       `:native_requires_survival` - combined knockback options documented by
       `execute_skill_attack/3`
@@ -1478,13 +1478,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
                misc_opts
              )
            ) do
-      mark_misc_attack(misc_opts)
       {damage, divisions} = DamageShared.normalize_damage_divisions(damage, hit_divisions)
       calculated = cap_damage(damage, Map.get(misc_opts, :max_damage))
 
-      immediate? =
-        Map.get(misc_opts, :fix_damage?, false) or
-          EquipProcDispatch.immediate?(skill_id, misc_opts.delivery)
+      source = misc_damage_source(misc_opts, attacker, target_type)
+      fixed? = Map.get(misc_opts, :fix_damage?, false)
+      immediate? = fixed? or EquipProcDispatch.immediate?(skill_id, misc_opts.delivery)
 
       hit_info = %{
         dmg_type: :misc,
@@ -1493,8 +1492,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
         skill_id: skill_id,
         skill_level: skill_level,
         coma?: false,
-        defer_devotion?: true,
-        bypass_reductions: Map.get(misc_opts, :bypass_reductions?, false),
         div: divisions
       }
 
@@ -1504,33 +1501,40 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
           else: hit_info
 
       hit_info =
-        if Map.get(misc_opts, :fix_damage?, false),
-          do: Map.merge(hit_info, %{walk_delay?: false, div: 0}),
-          else:
-            Map.put(
-              hit_info,
-              :proc,
-              EquipProcDispatch.spec(attacker, target, target_state, attack_flag,
-                divisions: divisions,
-                skill_id: skill_id,
-                immediate?: immediate?
-              )
+        if fixed? do
+          Map.merge(hit_info, %{walk_delay?: false, div: 0, pre_delivery_prepared?: true})
+        else
+          mark_skill_attack(misc_opts.delivery)
+
+          proc =
+            EquipProcDispatch.spec(attacker, target, target_state, attack_flag,
+              divisions: divisions,
+              skill_id: skill_id,
+              immediate?: immediate?
             )
 
-      source = misc_damage_source(misc_opts, attacker, target_type)
+          Map.merge(hit_info, %{
+            proc: proc,
+            defer_devotion?: true,
+            bypass_reductions: Map.get(misc_opts, :bypass_reductions?, false)
+          })
+        end
 
-      if calculated > 1 do
+      if not fixed? and calculated > 1 do
         EquipVanish.after_hit(attacker, target, target_pid, attack_flag)
       end
 
       {damage, hit_info} =
-        DamageApplication.prepare_unit_damage(
-          target_type,
-          target_id,
-          calculated,
-          hit_info,
-          source
-        )
+        if fixed?,
+          do: {calculated, hit_info},
+          else:
+            DamageApplication.prepare_unit_damage(
+              target_type,
+              target_id,
+              calculated,
+              hit_info,
+              source
+            )
 
       shown_divisions = DamageShared.display_divisions(attacker, hit_info, damage, divisions)
 
@@ -1580,40 +1584,53 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
           {&1, &2, &3}
         )
 
-      hit =
-        damage
-        |> SkillLanding.connected_hit(hit_info, divisions, immediate?)
-        |> SkillLanding.pending(%{
-          target_type: target_type,
-          target_pid: target_pid,
-          target: target,
-          target_state: target_state,
-          damage: damage,
-          hit_info: hit_info,
-          source: source,
-          skill_id: skill_id,
-          delivery: misc_opts.delivery,
-          immediate?: immediate?,
-          land: land,
-          attacker: attacker
-        })
+      hit = SkillLanding.connected_hit(damage, hit_info, divisions, immediate?)
 
-      result = logical_skill_result(hit, target_state, Map.get(hit, :coma?, false))
+      landing = %{
+        target_type: target_type,
+        target_pid: target_pid,
+        target: target,
+        target_state: target_state,
+        damage: damage,
+        hit_info: hit_info,
+        source: source,
+        skill_id: skill_id,
+        delivery: misc_opts.delivery,
+        immediate?: immediate?,
+        land: land,
+        attacker: attacker
+      }
 
-      push =
-        maybe_apply_skill_knockback(
-          attacker,
-          target,
-          skill_id,
-          hit,
-          result,
-          misc_opts.knockback_options
-        )
-
-      hit = SkillLanding.settle(attacker, hit, push)
-      delivery = Map.get_lazy(hit, :delivery, fn -> settled_delivery(hit_info) end)
-      misc_hit_result(delivery, misc_opts, hit_report(hit, result), calculated)
+      {delivery, report} = settle_misc_hit(hit, landing, misc_opts)
+      misc_hit_result(delivery, misc_opts, report, calculated)
     end
+  end
+
+  defp settle_misc_hit(hit, landing, %{fix_damage?: true}) do
+    {delivery, coma?} =
+      landing.land.(landing.damage, landing.hit_info, landing.target_state, landing.attacker)
+
+    result = logical_skill_result(hit, landing.target_state, coma?)
+    {delivery, hit_report(hit, result)}
+  end
+
+  defp settle_misc_hit(hit, landing, misc_opts) do
+    hit = SkillLanding.pending(hit, landing)
+    result = logical_skill_result(hit, landing.target_state, Map.get(hit, :coma?, false))
+
+    push =
+      maybe_apply_skill_knockback(
+        landing.attacker,
+        landing.target,
+        landing.skill_id,
+        hit,
+        result,
+        misc_opts.knockback_options
+      )
+
+    hit = SkillLanding.settle(landing.attacker, hit, push)
+    delivery = Map.get_lazy(hit, :delivery, fn -> settled_delivery(landing.hit_info) end)
+    {delivery, hit_report(hit, result)}
   end
 
   # A misc hit's landing against the target as it stands when it lands.
@@ -1750,12 +1767,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   # so it does not end it.
   defp mark_skill_attack(:unit), do: :ok
   defp mark_skill_attack(_delivery), do: Origin.mark_skill_attack()
-
-  defp mark_misc_attack(misc_opts) do
-    if Map.get(misc_opts, :fix_damage?, false),
-      do: :ok,
-      else: mark_skill_attack(misc_opts.delivery)
-  end
 
   defp misc_target_combatant(%SkillUnitCell{} = cell, true) do
     if SkillUnitCell.flag?(cell, :icewall),

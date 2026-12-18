@@ -5,7 +5,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
 
+  alias Aesir.Net.SkillDamage
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Combat.EquipComa
@@ -15,6 +18,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage, as: SkillUnitStorage
+  alias Aesir.ZoneServer.Mmo.Skills.Clown.Tarot
   alias Aesir.ZoneServer.Mmo.Skills.Ninja.NjKasumikiri
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -397,6 +403,22 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
       %{devotee: devotee}
     end
 
+    test "Devil hits the devotee directly and reports lethal damage" do
+      assert {:ok, %{damage: 6_666, target_survives?: false}} =
+               SkillAttack.execute_misc_attack(caster(), {:player, 9_401},
+                 skill_id: 489,
+                 skill_level: 5,
+                 base_damage: 6_666,
+                 fix_damage: true,
+                 report_hit: true
+               )
+
+      assert_received {:"$gen_cast", {:unit, {:apply_damage, 6_666, {:player, _}, hit}}}
+      refute hit[:redirected]
+      refute_received {:"$gen_cast", {:unit, {:apply_damage, _, _, _}}}
+      assert StatusStorage.has_status?(:player, 9_401, :sc_devotion)
+    end
+
     test "an immediate hit drains the total before forwarding to the Crusader", %{
       devotee: devotee
     } do
@@ -660,6 +682,49 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
       assert_received {:"$gen_cast",
                        {:combat, {:apply_damage, _, _, %{notify_on_survive: ^notice}}}}
     end
+  end
+
+  test "a nearby mob's Tower hits without spending Kyrie or Safety Wall" do
+    target = caster()
+    id = target.character_id
+    attacker = mob(9323)
+    manager = start_supervised!({Manager, name: nil, schedule_tick: fn _, _ -> :ok end})
+    Process.put({Manager, :server}, manager)
+
+    wall =
+      build(:skill_unit_group,
+        skill_id: 12,
+        skill_name: :mg_safetywall,
+        map_name: target.map_name,
+        cells: [{target.x, target.y}],
+        state: %{hits_remaining: 3, shield_hp: 9_000}
+      )
+
+    :ok = SkillUnitStorage.insert(wall)
+    :ok = StatusInterpreter.apply_status(:player, id, :sc_safetywall, val2: wall.group_id)
+    :ok = StatusInterpreter.apply_status(:player, id, :sc_kyrie, val2: 8_000, val3: 4)
+
+    assert :ok = Tarot.apply(:tower, attacker, {:player, id}, 5)
+
+    assert_received {:"$gen_cast", {:unit, {:apply_damage, 4_444, {:mob, 9323}, _}}}
+    assert SkillUnitStorage.get(wall.group_id).state == wall.state
+
+    assert %{state: %{shield_hp: 8_000, hits_remaining: 4}} =
+             StatusStorage.get_status(:player, id, :sc_kyrie)
+  end
+
+  test "Chariot shows and deals its full damage on siege ground without equipment vanish" do
+    stub(MapFlags, :gvg2?, fn "prontera" -> true end)
+    flag = BattleFlags.build(:misc, :long, true)
+    bonuses = %{{:hp_vanish_rate, flag} => 1_000, {:hp_vanish_percent, flag} => 10}
+    attacker = put_in(caster().stats.modifiers.equipment, bonuses)
+    target = mob(9324, hp: 2_000)
+
+    assert :ok = Tarot.apply(:chariot, attacker, {:mob, target.instance_id}, 5)
+
+    assert_received {:"$gen_cast", {:send_packet, %SkillDamage{skill_id: 489, damage: 1_000}}}
+    assert_received {:"$gen_cast", {:combat, {:apply_damage, 1_000, _, _}}}
+    refute_received {:"$gen_cast", {:combat, {:apply_vanish, _, _}}}
   end
 
   test "fixed damage lands at cast" do
