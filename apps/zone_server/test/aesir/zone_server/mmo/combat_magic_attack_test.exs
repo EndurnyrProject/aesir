@@ -1632,6 +1632,87 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
     end
   end
 
+  describe "field hit defenses" do
+    @direct_shots [{86, 4, :water, 220, 1}, {24, 1, :holy, 145, 10}]
+
+    setup context do
+      caster = build_player(@caster_id, 150, %{}, %{})
+      target = build_player(@target_id, 151, Map.get(context, :defenses, %{}), %{})
+
+      for unit <- [caster, target] do
+        :ok = UnitRegistry.register_player(unit, self())
+        :ok = SpatialIndex.add_player(unit.character_id, unit.x, unit.y, @map_name)
+      end
+
+      :ok = StatusStorage.apply_status(:player, @target_id, :sc_magicrod, val1: 5, val2: 100)
+      {:ok, caster: PlayerState.to_combatant(caster)}
+    end
+
+    test "Magic Rod catches each Water Ball shot and the Ruwach reveal hit", %{caster: caster} do
+      for {id, level, element, ratio, refund} <- @direct_shots do
+        expect(Broadcast, :to_in_range, fn _, _, _, _, packet ->
+          assert %SkillDamage{skill_id: ^id, damage: 0, missed: true} = packet
+          :ok
+        end)
+
+        assert {:ok, %{hit?: false, damage: 0}} =
+                 Combat.apply_skill_unit_damage(
+                   caster,
+                   :player,
+                   @target_id,
+                   id,
+                   level,
+                   element,
+                   ratio,
+                   delivery: :direct,
+                   report_hit: true
+                 )
+
+        assert_received {:"$gen_cast", {:unit, {:restore_sp, ^refund}}}
+      end
+    end
+
+    @tag defenses: %{magic_damage_return: 100}
+    test "reflection returns each shot once before Magic Rod", %{caster: caster} do
+      for {id, level, element, ratio, _refund} <- @direct_shots do
+        expect(Broadcast, :to_in_range, fn _, _, _, _, packet ->
+          assert %SkillDamage{skill_id: ^id, src_id: @target_id, target_id: @caster_id} = packet
+          :ok
+        end)
+
+        assert :ok =
+                 Combat.apply_skill_unit_damage(
+                   caster,
+                   :player,
+                   @target_id,
+                   id,
+                   level,
+                   element,
+                   ratio,
+                   delivery: :direct
+                 )
+
+        assert_received {:"$gen_cast",
+                         {:unit,
+                          {:apply_damage, damage, {:player, @target_id}, %{reflected: true}}}}
+
+        assert damage > 0
+        refute_received {:"$gen_cast", {:unit, {:apply_damage, _, _, _}}}
+        refute_received {:"$gen_cast", {:unit, {:restore_sp, _}}}
+      end
+    end
+
+    @tag defenses: %{magic_damage_return: 100}
+    test "a placed Storm Gust still hits through Magic Rod and reflection", %{caster: caster} do
+      assert :ok =
+               Combat.apply_skill_unit_damage(caster, :player, @target_id, 89, 10, :water, 600)
+
+      assert_received {:"$gen_cast", {:unit, {:apply_damage, damage, {:player, @caster_id}, _}}}
+      assert damage > 0
+      refute_received {:"$gen_cast", {:unit, {:restore_sp, _}}}
+    end
+  end
+
   describe "apply_skill_unit_damage/8" do
     test "dispatches a ground magic proc to the source player session once despite divisions" do
       flag = BattleFlags.build(:magic, :long, true)

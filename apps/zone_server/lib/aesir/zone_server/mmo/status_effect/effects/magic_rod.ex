@@ -6,21 +6,15 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.MagicRod do
   reductions and converts it to SP. It restores `spell_sp * val2 / 100` SP,
   where `spell_sp` is the skill's raw SP cost and `val2 = 20 * level`.
 
-  Interception is narrow: only a `:magic`
-  hit flagged `from_caster?` is caught. `src == dsrc` asks whether the damage
-  came straight from the caster rather than from a placed skill unit, so a
-  directly-cast spell is absorbed **including its splash** (Fireball), while a
-  ground unit's tick (Storm Gust, Fire Wall) and status DoTs are not. Physical
+  Only a `:magic` hit flagged `from_caster?` is caught. This includes direct
+  splash (Fireball), each Water Ball shot and Ruwach's reveal hit, but not a
+  placed unit's tick (Storm Gust, Fire Wall) or status damage over time. Physical
   and misc hits pass through untouched. Over-absorbing is far worse than
   under-absorbing, so the hook fails closed: any hit whose `hit_info` does not
   positively assert both conditions is ignored.
 
-  Water Ball is special-cased exactly as rAthena does: the skill's SP cost pays
-  for the whole barrage, so above level 1 the gain is divided by
-  `(lv ||| 1) * (lv ||| 1)` to estimate the cost of the single ball absorbed.
-
-  Water Ball currently arrives through a skill unit in Aesir, so the split
-  applies when it is delivered directly by its caster.
+  Water Ball's SP cost pays for the whole barrage, so above level 1 the gain is
+  divided by `(lv ||| 1) * (lv ||| 1)` per ball absorbed.
   """
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
     id: :sc_magicrod,
