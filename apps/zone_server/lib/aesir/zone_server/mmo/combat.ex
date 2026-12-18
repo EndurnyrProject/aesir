@@ -37,12 +37,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat do
   defdelegate execute_attack(stats, player_state, target_id), to: AutoAttack
   defdelegate execute_attack(stats, player_state, target_id, recalculate), to: AutoAttack
 
-  @doc """
-  Executes a basic attack from mob to player.
+  @doc "Executes a monster's basic attack against a unit or a player id."
+  defdelegate execute_mob_attack(mob_state, target), to: AutoAttack
 
-  See `Aesir.ZoneServer.Mmo.Combat.AutoAttack.execute_mob_attack/2`.
-  """
-  defdelegate execute_mob_attack(mob_state, target_id), to: AutoAttack
+  @doc "Runs the monster's swing effects only when the attack passes validation."
+  defdelegate execute_mob_attack(mob_state, target, on_swing), to: AutoAttack
 
   @doc """
   Deals a player's uncalculated zero-damage weapon hit on a monster.

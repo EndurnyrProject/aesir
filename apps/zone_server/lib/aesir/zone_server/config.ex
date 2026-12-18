@@ -67,6 +67,7 @@ defmodule Aesir.ZoneServer.Config do
   @default_boss_respawn_reconcile_on_boot true
   @default_woe_castle_mobs_on_boot true
   @default_monster_class_change_full_recover true
+  @default_assist_range 11
   @default_dead_branch_active true
   @default_exp_rate 100
   @default_item_rate 100
@@ -315,6 +316,15 @@ defmodule Aesir.ZoneServer.Config do
         :monster_class_change_full_recover,
         @default_monster_class_change_full_recover
       )
+
+  @doc "Range in cells of a monster's call for help."
+  @spec assist_range() :: 1..32
+  def assist_range do
+    case Application.get_env(:zone_server, :assist_range, @default_assist_range) do
+      range when range in 1..32 -> range
+      _ -> @default_assist_range
+    end
+  end
 
   @doc """
   Whether a monster summoned from a random group (Dead Branch, Poring Box, ...)

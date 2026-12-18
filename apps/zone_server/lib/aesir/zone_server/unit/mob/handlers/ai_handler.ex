@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler do
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Mob.AIStateMachine
+  alias Aesir.ZoneServer.Unit.Mob.Assist
   alias Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Mob.Slaves
@@ -386,6 +387,16 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler do
 
   def handle_set_target(state, target_ref),
     do: {:noreply, state |> AIStateMachine.lock_target(target_ref, false) |> StateCommit.commit()}
+
+  @doc "Takes an ally's target without a taunt or a path check. The next think acts on it."
+  @spec handle_assist(MobState.t(), integer(), Ref.t(), integer()) :: {:noreply, MobState.t()}
+  def handle_assist(state, mob_id, target_ref, tick) do
+    if Assist.eligible?(state, mob_id, tick) do
+      {:noreply, StateCommit.commit(%{state | target_ref: target_ref, last_linktime: tick})}
+    else
+      {:noreply, state}
+    end
+  end
 
   @doc """
   Cuts short the mob's cancelable cast (`CastingHandler.interrupt_cancelable/1`),

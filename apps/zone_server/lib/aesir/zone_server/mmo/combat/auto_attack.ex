@@ -428,26 +428,22 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   end
 
   @doc """
-  Executes an attack from mob to player.
-
-  Flow:
-  1. Validate attack (range, target exists, cooldowns)
-  2. Convert unit states to combatants
-  3. Check hit/miss and calculate damage
-  4. Apply damage to player
-  5. Broadcast combat packets
-
-  ## Parameters
-    - mob_state: Mob state containing all required combat information
-    - target_id: ID of the target player
-
-  ## Returns
-    - :ok if attack was successful
-    - {:error, reason} if attack failed
+  Executes a monster's basic attack against a unit or a player id.
   """
-  @spec execute_mob_attack(map(), integer() | Ref.t()) ::
+  @spec execute_mob_attack(MobState.t(), integer() | Ref.t()) ::
           :ok | :intercepted | {:error, atom()}
   def execute_mob_attack(mob_state, target) do
+    {result, _state} = execute_mob_attack(mob_state, target, &Function.identity/1)
+    result
+  end
+
+  @doc """
+  Runs `on_swing` after validation but before interception or the hit roll.
+  A refused attack returns the original state without invoking it.
+  """
+  @spec execute_mob_attack(MobState.t(), integer() | Ref.t(), (MobState.t() -> MobState.t())) ::
+          {:ok | :intercepted | {:error, atom()}, MobState.t()}
+  def execute_mob_attack(mob_state, target, on_swing) do
     attacker_combatant = mob_state.__struct__.to_combatant(mob_state)
     target = typed_mob_target(target)
 
@@ -457,14 +453,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          target_combatant <- target_state.__struct__.to_combatant(target_state),
          :ok <- validate_mob_target(mob_state, attacker_combatant, target_combatant, target),
          :ok <- AttackValidator.validate_mob_attack(attacker_combatant, target_combatant) do
-      resolve_mob_attack_or_intercept(
-        attacker_combatant,
-        target_combatant,
-        {target_type, target_combatant.unit_id, target_pid, target_state}
-      )
+      state = on_swing.(mob_state)
+      destination = {target_type, target_combatant.unit_id, target_pid, target_state}
+      {resolve_mob_attack_or_intercept(attacker_combatant, target_combatant, destination), state}
     else
-      false -> {:error, :invalid_target}
-      error -> error
+      false -> {{:error, :invalid_target}, mob_state}
+      error -> {error, mob_state}
     end
   end
 

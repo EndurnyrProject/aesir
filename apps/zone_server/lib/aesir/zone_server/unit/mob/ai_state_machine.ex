@@ -28,6 +28,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   alias Aesir.ZoneServer.Pathfinding
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.HitStop
+  alias Aesir.ZoneServer.Unit.Mob.Assist
   alias Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Mob.Looting
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -1240,7 +1241,14 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   # attack motion and, for a continuing attack, re-arms the attack timer; a
   # refused one drops the timer.
   defp execute_mob_attack(state, target_ref, now) do
-    case Combat.execute_mob_attack(state, target_ref) do
+    {result, state} =
+      if Assist.ready?(state, now) do
+        Combat.execute_mob_attack(state, target_ref, &Assist.call(&1, target_ref, now))
+      else
+        {Combat.execute_mob_attack(state, target_ref), state}
+      end
+
+    case result do
       result when result in [:ok, :intercepted] ->
         state =
           %{state | last_skill_id: nil} |> MobState.start_attack_delay(now) |> MobState.rest(now)

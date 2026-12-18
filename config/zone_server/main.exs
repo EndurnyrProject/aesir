@@ -95,7 +95,7 @@ config :zone_server, death_penalty_maxlv: 0
 # Zeny lost on death in 1/10000 of the zeny held; skipped on nozenypenalty maps.
 config :zone_server, zeny_penalty: 0
 
-# Natural equipment-break rate rolled on a confirmed hit, in 1/10000 units. 
+# Natural equipment-break rate rolled on a confirmed hit, in 1/10000 units.
 # Default 0 disables natural breaking
 config :zone_server, natural_break_rate: 0
 
@@ -106,6 +106,9 @@ config :zone_server, boss_respawn_delay_percentage: 100
 # Whether a monster class change fully recovers its HP. Disabled, the new form
 # keeps the pre-change HP percentage, never below 1 HP.
 config :zone_server, monster_class_change_full_recover: true
+
+# How far monsters can call their own kind for help, in cells (1 to 32).
+config :zone_server, assist_range: 11
 
 # Require a valid single-use zone-entry token (issued by the char server on
 # character selection) in SessionAuth before admitting a client to the zone.

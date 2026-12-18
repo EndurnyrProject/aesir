@@ -189,6 +189,12 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
     GenServer.cast(pid, {:ai, {:set_target, target_ref}})
   end
 
+  @doc "Passes a monster's call for help to a nearby ally."
+  @spec assist(pid(), integer(), Ref.t(), integer()) :: :ok
+  def assist(pid, mob_id, target_ref, tick) do
+    GenServer.cast(pid, {:ai, {:assist, mob_id, target_ref, tick}})
+  end
+
   @doc """
   Runs one hard AI think for `player_id`, who has the mob within the active
   range (the map's per-player pass).
@@ -437,6 +443,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
 
   def handle_cast({:ai, {:set_target, target_ref}}, state) do
     AiHandler.handle_set_target(state, target_ref)
+  end
+
+  def handle_cast({:ai, {:assist, mob_id, target_ref, tick}}, state) do
+    AiHandler.handle_assist(state, mob_id, target_ref, tick)
   end
 
   def handle_cast({:ai, {:provoke, target_ref}}, state) do
