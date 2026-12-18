@@ -315,6 +315,45 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachineTest do
     end
   end
 
+  describe "a blocked shot at the edge of attack range" do
+    setup do
+      :ok = SpatialIndex.add_player(2, 102, 100, "prontera")
+      stub(Cell, :blocks_projectiles?, fn "prontera", x, y -> {x, y} == {101, 100} end)
+      :ok
+    end
+
+    test "a mobile mob chases the held target until the shot clears" do
+      chasing = think(chase_mob_state())
+
+      assert {chasing.movement_state, chasing.chase_target} == {:moving, {:player, 2}}
+      assert chasing.attack_target == nil
+
+      stub(Cell, :blocks_projectiles?, fn _, _, _ -> false end)
+      attacking = think(chasing)
+
+      assert attacking.attack_target == {:player, 2}
+      assert MobState.attacking?(attacking)
+    end
+
+    test "a new attacker counts as rude only if the mob cannot walk to it either" do
+      state = attacked_mob(:idle, {:player, 2})
+      {reachable, false} = AIStateMachine.process_attacked(state)
+      assert reachable.target_ref == {:player, 2}
+
+      stub_paths(fn _, _ -> {:error, :no_path} end)
+      {blocked, false} = AIStateMachine.process_attacked(state)
+      assert {blocked.target_ref, blocked.attacked_count} == {nil, 1}
+    end
+
+    test "an immobile mob idles and releases the target after two seconds" do
+      state = %{combat_mob_state(modes: [:can_attack]) | last_canmove: 8000}
+
+      waiting = think(state, 10_000)
+      assert {waiting.skill_state, waiting.target_ref} == {:idle, {:player, 2}}
+      assert think(waiting, 10_001).target_ref == nil
+    end
+  end
+
   describe "immobile mob with a target out of range" do
     setup do
       stub(SpatialIndex, :units_in_area, fn "prontera", _x1, _y1, _x2, _y2 -> [] end)

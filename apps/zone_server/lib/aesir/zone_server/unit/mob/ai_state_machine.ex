@@ -139,7 +139,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
         distance = Geometry.chebyshev_distance(state.x, state.y, x, y)
 
         distance <= @area_size and enemy?(state, attacker) and not immune?(state, attacker) and
-          (distance <= MobState.get_attack_range(state) or
+          (in_attack_range?(state, {x, y}, distance) or
              reachable?(state, attacker, distance + MobState.get_chase_range(state)))
 
       _other ->
@@ -362,19 +362,19 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
   end
 
   defp target_in_attack_range?(state, target_ref) do
-    attack_range = MobState.get_attack_range(state)
-    target_in_range?(state, target_ref, attack_range)
-  end
-
-  defp target_in_range?(state, target_ref, range) do
     case target_position(target_ref) do
-      {:ok, {target_x, target_y, map_name}} when map_name == state.map_name ->
-        distance = Geometry.chebyshev_distance(state.x, state.y, target_x, target_y)
-        distance <= range
+      {:ok, {x, y, map}} when map == state.map_name ->
+        distance = Geometry.chebyshev_distance(state.x, state.y, x, y)
+        in_attack_range?(state, {x, y}, distance)
 
       _ ->
         false
     end
+  end
+
+  defp in_attack_range?(state, cell, distance) do
+    distance <= min(MobState.get_attack_range(state), @area_size) and
+      (distance < 2 or LineOfSight.clear?(state.map_name, {state.x, state.y}, cell))
   end
 
   defp target_position({:skill_unit, _id} = target) do
@@ -787,20 +787,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.AIStateMachine do
 
   defp pick_attack_target(state, candidates) do
     chosen = Enum.random(candidates)
-    if shoot_range?(state, chosen), do: chosen
-  end
-
-  defp shoot_range?(state, target) do
-    case target_position(target) do
-      {:ok, {x, y, map}} when map == state.map_name ->
-        distance = Geometry.chebyshev_distance(state.x, state.y, x, y)
-
-        distance < 2 or
-          (distance <= @area_size and LineOfSight.clear?(map, {state.x, state.y}, {x, y}))
-
-      _ ->
-        false
-    end
+    if target_in_attack_range?(state, chosen), do: chosen
   end
 
   defp order_selected_attack(state, target, now, continuity) do
