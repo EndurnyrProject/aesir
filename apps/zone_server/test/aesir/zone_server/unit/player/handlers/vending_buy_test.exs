@@ -129,6 +129,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingBuyTest do
       assert [] = InventoryPersistence.load_inventory(buyer.id)
     end
 
+    @tag :capture_log
     test "a forced failure on the buyer insert rolls back all four writes", ctx do
       %{seller: seller, buyer: buyer} = ctx
       seller_state = vending_state(seller, [{@potion, 10}], [{0, 10, 100}])

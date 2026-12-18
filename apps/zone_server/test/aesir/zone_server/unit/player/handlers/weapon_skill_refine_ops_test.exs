@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WeaponSkillRefineOpsTest do
   alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.InventoryItem
+  alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Factory
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemCraft
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items
@@ -269,6 +270,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WeaponSkillRefineOpsTest do
   end
 
   test "equipped_refine_runs_card_on_unequip_cleanup", %{player: player} do
+    stub(CharacterPersistence, :update_stats, fn _id, %{sp: _sp}, [async: true] -> :ok end)
+
     state = holding(player, refine: 9, equip: 2, card0: 4_165)
 
     session = %SessionState{

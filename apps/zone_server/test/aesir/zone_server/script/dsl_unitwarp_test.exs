@@ -91,6 +91,7 @@ defmodule Aesir.ZoneServer.Script.DslUnitwarpTest do
       assert_received {:player_warp, "izlude", 20, 21}
     end
 
+    @tag :capture_log
     test "a unit that is not found fails the command and returns 0", %{mob_ctx: ctx} do
       assert {%Ctx{status: :ok, failures: [{:unitwarp, :unit_not_found}]}, 0} =
                Dsl.unitwarp(%{ctx | attached_unit: nil}, 0, "this", 20, 21)
@@ -99,6 +100,7 @@ defmodule Aesir.ZoneServer.Script.DslUnitwarpTest do
                Dsl.unitwarp(ctx, 4_242, "this", 20, 21)
     end
 
+    @tag :capture_log
     test "a map that is not loaded fails the command and returns 0", %{mob_ctx: ctx} do
       assert {%Ctx{failures: [{:unitwarp, :unknown_map}]}, 0} =
                Dsl.unitwarp(ctx, 0, "nowhere", 20, 21)
@@ -138,11 +140,13 @@ defmodule Aesir.ZoneServer.Script.DslUnitwarpTest do
       refute_received {:script_apply, _op}
     end
 
+    @tag :capture_log
     test "a monster warp to another map fails with 1", %{mob_ctx: ctx} do
       assert {%Ctx{failures: [{:unitwarp, :cross_map_mob_warp_unsupported}]}, 1} =
                Dsl.unitwarp(ctx, 0, "izlude", 20, 21)
     end
 
+    @tag :capture_log
     test "a refused warp of the attached player returns 1", %{player_ctx: ctx} do
       stub(PlayerSession, :script_apply, fn _pid, _op -> {:error, :warp_refused} end)
 

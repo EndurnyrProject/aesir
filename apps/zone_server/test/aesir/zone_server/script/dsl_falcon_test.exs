@@ -86,6 +86,7 @@ defmodule Aesir.ZoneServer.Script.DslFalconTest do
       assert_received {:script_apply, {:set_falcon, true}}
     end
 
+    @tag :capture_log
     test "normalizes zero to dismissal and fails the command on a handler failure" do
       session = start_session(fn {:set_falcon, false} -> {:error, :falcon_skill_not_learned} end)
 

@@ -105,6 +105,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
     refute_received {:send, :gameplay, {:item_removed, _}}
   end
 
+  @tag :capture_log
   test "a failed item removal never starts a destination interaction" do
     source = "ItemDialogs.stage(ctx, :cash_city, [1])"
     ScriptCompiler.compile_all!([item_def(14582, source)])
@@ -117,6 +118,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
     assert_received {:send, :gameplay, {:item_use_result, %ItemUseResult{ok: false}}}
   end
 
+  @tag :capture_log
   test "startup receives committed inventory without inline authority and failure does not refund" do
     source = "ItemDialogs.stage(ctx, :cash_city, [1])"
     ScriptCompiler.compile_all!([item_def(14582, source)])
@@ -678,6 +680,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
                ItemHandler.handle_use_item(@red_potion_client_index, state)
     end
 
+    @tag :capture_log
     test "rejects mixed player mutation before inventory or Homunculus persistence" do
       source = "ctx = heal(ctx, hp: 50)\nhomevolution(ctx)"
       ScriptCompiler.compile_all!([item_def(@red_potion_id, source)])
@@ -695,6 +698,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
       refute_receive {:send, :bulk, {:homunculus_private_state, _}}
     end
 
+    @tag :capture_log
     test "rejects a staged effect when the script halts" do
       source = ~s|ctx = homevolution(ctx)\nwarp(ctx, "nowhere", 0, 0)|
       ScriptCompiler.compile_all!([item_def(@red_potion_id, source)])
@@ -712,6 +716,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
       refute_receive {:send, _, _}
     end
 
+    @tag :capture_log
     test "rejects a second staged effect before inventory or Homunculus persistence" do
       source = "ctx = homevolution(ctx)\nadd_homunculus_intimacy(ctx, 100)"
       ScriptCompiler.compile_all!([item_def(@red_potion_id, source)])
@@ -1096,6 +1101,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
       assert sent_tags() == [:item_removed, :item_use_result, :pet_catch_start]
     end
 
+    @tag :capture_log
     test "a taming item whose removal fails starts no catch" do
       stub_pet_item(@apple, "catchpet(ctx)")
       stub(MapFlags, :get, fn "prontera", _flag -> false end)

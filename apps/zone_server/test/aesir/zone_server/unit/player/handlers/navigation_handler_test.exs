@@ -360,7 +360,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NavigationHandlerTest do
 
     refute first_ref == second_ref
 
-    stale_cells = [{2, 1}, {3, 1}, {4, 1}]
+    assert_receive {:navigation, {:materialized, ^first_ref, 1, {:ok, stale_cells}}}
+    assert_receive {:navigation, {:materialized, ^second_ref, 1, {:ok, _cells}}}
 
     assert {:noreply, ^second} =
              NavigationHandler.handle_materialized(second, first_ref, 1, {:ok, stale_cells})

@@ -91,6 +91,7 @@ defmodule Aesir.ZoneServer.Script.DslItemGroupsTest do
     assert %{0 => %InventoryItem{nameid: 501, amount: 2}} = result.game_state.inventory
   end
 
+  @tag :capture_log
   test "get_rand_group_item sends one grant and fails the command on a refusal" do
     install_group(:rand_one, [
       %SubGroup{
@@ -114,6 +115,7 @@ defmodule Aesir.ZoneServer.Script.DslItemGroupsTest do
     assert grant.amount == 2
   end
 
+  @tag :capture_log
   test "get_rand_group_item refuses before any call when the inventory has no blank slot" do
     install_group(:rand_full, [
       %SubGroup{number: 1, algorithm: :random, entries: [%Entry{item_id: 501, rate: 1}]}
@@ -161,6 +163,7 @@ defmodule Aesir.ZoneServer.Script.DslItemGroupsTest do
     refute_received :speaker_called
   end
 
+  @tag :capture_log
   test "a target refusal fails the command and the caller goes on" do
     install_group(:target_box, [
       %SubGroup{number: 1, algorithm: :random, entries: [%Entry{item_id: 501, rate: 1}]}
@@ -186,6 +189,7 @@ defmodule Aesir.ZoneServer.Script.DslItemGroupsTest do
     refute_received {:script_apply, _op}
   end
 
+  @tag :capture_log
   test "a target without a blank slot fails the command before the session call" do
     install_group(:target_box, [
       %SubGroup{number: 1, algorithm: :random, entries: [%Entry{item_id: 501, rate: 1}]}
@@ -252,6 +256,7 @@ defmodule Aesir.ZoneServer.Script.DslItemGroupsTest do
     assert pool_counts(owner) != before_counts
   end
 
+  @tag :capture_log
   test "an NPC session error fails the command without rolling the shared-pool draw back" do
     install_pool_group(:npc_full, 501, 2, 1)
     owner = ItemGroupPool.ensure_pool(:npc_full)
@@ -296,6 +301,7 @@ defmodule Aesir.ZoneServer.Script.DslItemGroupsTest do
     assert pool_counts(owner) != before_counts
   end
 
+  @tag :capture_log
   test "group ops take the reference's numeric group id, as a script passes it from a variable" do
     install_group(:bluebox, [
       %SubGroup{number: 1, algorithm: :random, entries: [%Entry{item_id: 501, rate: 1}]}
@@ -317,6 +323,7 @@ defmodule Aesir.ZoneServer.Script.DslItemGroupsTest do
              Dsl.get_group_item(item_ctx(), 0)
   end
 
+  @tag :capture_log
   test "unknown groups fail the effects and read the unknown item id for a read op" do
     assert %{status: :ok, failures: [{:getgroupitem, :unknown_item_group}]} =
              Dsl.get_group_item(item_ctx(), :missing)

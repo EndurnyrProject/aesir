@@ -123,6 +123,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcMakingarrowTest do
       assert_receive {:DOWN, ^ref, :process, ^pid, :normal}
     end
 
+    @tag :capture_log
     test "reports a failed craft when the arrows are refused",
          %{game_state: game_state} do
       {:ok, session_pid} = FullSession.start_link({game_state, self()})

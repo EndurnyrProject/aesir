@@ -158,7 +158,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.RankerComboTest do
 
   describe "through the skill request" do
     setup do
-      stub(CharacterPersistence, :update_stats, fn _, _, _ -> :ok end)
+      stub(CharacterPersistence, :update_character, fn _id, _attrs, [async: true] -> :ok end)
 
       stub(DamageCalculator, :calculate_damage, fn _source, _target, opts ->
         {:ok, %{damage: Keyword.fetch!(opts, :skill_ratio), is_critical: false}}

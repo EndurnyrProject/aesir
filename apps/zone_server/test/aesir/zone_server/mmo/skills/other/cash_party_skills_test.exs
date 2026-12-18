@@ -206,6 +206,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Other.CashPartySkillsTest do
     assert refused.game_state.skill_cooldowns[693] == cast.game_state.skill_cooldowns[693]
   end
 
+  @tag :capture_log
   test "cash item skills display independent recipient results with original caster immunity", %{
     player: player
   } do

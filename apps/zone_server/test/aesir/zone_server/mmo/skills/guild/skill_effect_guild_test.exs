@@ -128,6 +128,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.SkillEffectGuildTest do
     refute_received {:"$gen_cast", {:unit, {:percent_restore, _hp, _sp, _source}}}
   end
 
+  @tag :capture_log
   test "Restore shows Heal's number on each member with the amount that member actually regained" do
     full_hp = session(vitals(1_000, 1_000, 100, 70), {100, 100})
     missing_hp = session(vitals(1_000, 50, 100, 0), {104, 100})
@@ -141,6 +142,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.SkillEffectGuildTest do
     assert heal_effect(missing_hp) == %{level: 990, src_id: 1, origin: {"prontera", 104, 100}}
   end
 
+  @tag :capture_log
   test "Frenzy stops only the HP part, and No Recovery stops neither" do
     frenzied = session(vitals(1_000, 500, 100, 0), {100, 100})
     no_recovery = session(vitals(1_000, 500, 100, 0), {104, 100})

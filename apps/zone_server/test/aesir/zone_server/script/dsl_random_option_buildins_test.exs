@@ -94,6 +94,7 @@ defmodule Aesir.ZoneServer.Script.DslRandomOptionBuildinsTest do
       assert rolled.vars[:opt_param] == []
     end
 
+    @tag :capture_log
     test "an unknown group fails the command and the script goes on" do
       stub(RandomOptions, :group, fn _id -> :error end)
       ctx = ctx()

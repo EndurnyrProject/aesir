@@ -144,6 +144,7 @@ defmodule Aesir.ZoneServer.Unit.Pet.AccessoryHandlerTest do
     assert_receive {:"$gen_cast", {:send_packet, %PetStateChange{type: :PET_STATE_ACCESSORY}}}
   end
 
+  @tag :capture_log
   test "a failed save rolls back and answers the requester with a failure",
        %{session: session} do
     {session, index} = with_item(session, @backpack)

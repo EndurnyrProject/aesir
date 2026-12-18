@@ -114,6 +114,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.SkillEffectHandlerSettledTest do
   end
 
   describe "Homunculus lifecycle" do
+    @tag :capture_log
     test "Call Homunculus shows nothing on success and reports a failure when the call fails" do
       state = session(%{243 => 1})
       game_state = state.game_state

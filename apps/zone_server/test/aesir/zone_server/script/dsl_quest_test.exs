@@ -75,6 +75,7 @@ defmodule Aesir.ZoneServer.Script.DslQuestTest do
       assert_received {:script_apply, {:setquest, 7393, nil}}
     end
 
+    @tag :capture_log
     test "fails the command and goes on when the session rejects (:already_started)" do
       ctx = build_ctx(session: error_session(:already_started))
 
@@ -124,6 +125,7 @@ defmodule Aesir.ZoneServer.Script.DslQuestTest do
       assert_received {:script_apply, {:erasequest, 7393}}
     end
 
+    @tag :capture_log
     test "fails the command and goes on when the session rejects (:not_started)" do
       ctx = build_ctx(session: error_session(:not_started))
 
@@ -146,6 +148,7 @@ defmodule Aesir.ZoneServer.Script.DslQuestTest do
       assert_received {:script_apply, {:completequest, 7393}}
     end
 
+    @tag :capture_log
     test "fails the command and goes on when the session rejects (:not_started)" do
       ctx = build_ctx(session: error_session(:not_started))
 
@@ -179,6 +182,7 @@ defmodule Aesir.ZoneServer.Script.DslQuestTest do
                         %Giver{name: "Guard Eirik", map: "prontera", x: 124, y: 88}}}
     end
 
+    @tag :capture_log
     test "fails the command and goes on when the session rejects (:not_started)" do
       ctx = build_ctx(session: error_session(:not_started))
 

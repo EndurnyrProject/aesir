@@ -66,6 +66,7 @@ defmodule Aesir.ZoneServer.Script.DslSkillGrantTest do
       assert_received {:script_apply, {:grant_skill, :ht_phantasmic, 1}}
     end
 
+    @tag :capture_log
     test "fails the command, goes on and leaves the snapshot untouched" do
       session = start_session(fn {:grant_skill, 9001, 1} -> {:error, :not_grantable} end)
 

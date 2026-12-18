@@ -211,6 +211,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionQuestKillTest do
              ] = mailbox()
     end
 
+    @tag :capture_log
     test "a refused add reports ItemAddFailed and the next row still runs" do
       stub(InventoryOps, :add, fn _char_id, _inventory, _stats, _item, 1, _opts ->
         {:error, :overweight}

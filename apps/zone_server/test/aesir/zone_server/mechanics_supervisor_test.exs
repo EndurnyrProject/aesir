@@ -39,6 +39,8 @@ defmodule Aesir.ZoneServer.MechanicsSupervisorTest do
   setup :set_mimic_from_context
 
   test "item scripts are compiled at zone boot" do
+    stub(NpcEvents, :run_on_init, fn -> :ok end)
+
     assert {:ok, _spec} = MechanicsSupervisor.init([])
 
     assert Code.ensure_loaded?(CompiledItemScripts)

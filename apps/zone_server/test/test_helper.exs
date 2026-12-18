@@ -1,5 +1,11 @@
 alias Aesir.GameModeTestSupport
 
+# The election timer started at boot has no sandbox owner when it fires a minute later.
+for {Aesir.ZoneServer.Content.Npc.Kafras.DtsWarper.VoteTimer, gid} <-
+      Aesir.ZoneServer.Npc.Registry.entries_for_label("OnInit") do
+  :ok = Aesir.ZoneServer.Npc.Session.stop_timer(gid)
+end
+
 :code.unstick_mod(:rand)
 Mimic.copy(:rand)
 Mimic.copy(Application)

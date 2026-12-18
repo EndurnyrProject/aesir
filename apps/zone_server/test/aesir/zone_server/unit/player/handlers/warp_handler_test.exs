@@ -135,6 +135,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandlerTest do
       }
     end
 
+    @tag :capture_log
     test "warping into a castle the guild owns grants the bonus" do
       assert {:ok, updated} =
                WarpHandler.warp(guild_member("prontera", nil), "aldeg_cas01", 100, 120)
@@ -142,6 +143,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandlerTest do
       assert updated.castle_regen_map == "aldeg_cas01"
     end
 
+    @tag :capture_log
     test "warping out of the castle loses the bonus" do
       member = guild_member("aldeg_cas01", "aldeg_cas01")
 
@@ -164,6 +166,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandlerTest do
       assert updated.castle_regen_map == nil
     end
 
+    @tag :capture_log
     test "a gvg_castle map without a castle row leaves castle_regen? false" do
       stub(CastleDb, :by_map, fn "aldeg_cas01" -> :error end)
 

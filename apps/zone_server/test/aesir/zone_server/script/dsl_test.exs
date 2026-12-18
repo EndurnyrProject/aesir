@@ -263,6 +263,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
   end
 
   describe "sc_end/2 of a status that survives buff clearing and forced ends" do
+    @tag :capture_log
     test "keeps the status and fails the command while the player holds it" do
       reject(&StatusInterpreter.remove_status_with_events/4)
       stub(StatusStorage, :has_status?, fn :player, 1, :sc_push_cart -> true end)
@@ -375,6 +376,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
       assert gid == :erlang.phash2("Wall#kh")
     end
 
+    @tag :capture_log
     test "an unknown NPC name fails the command and goes on" do
       stub(NpcRegistry, :by_name, fn _name -> [] end)
       reject(&SpecialEffect.play/3)
@@ -1133,6 +1135,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
       :ok
     end
 
+    @tag :capture_log
     test "fails the command and reads 0 for an unknown item or an amount below 1" do
       stub(Weight, :would_exceed?, fn _inv, _stats, _added -> false end)
 
@@ -1188,6 +1191,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
       assert Dsl.emotion(ctx, :money) == ctx
     end
 
+    @tag :capture_log
     test "a numeric id outside the reference's emotions fails the command and shows nothing" do
       reject(&Emote.show/2)
       ctx = %{build_ctx() | npc_gid: 42}
@@ -1282,6 +1286,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
       assert Dsl.position(ctx) == {150, 100, "prontera"}
     end
 
+    @tag :capture_log
     test "fails the command, goes on and leaves position unchanged when the warp fails" do
       stub(WarpHandler, :warp, fn _session, _map, _x, _y -> {:error, :map_not_found} end)
 
@@ -1310,6 +1315,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
       assert Dsl.position(ctx) == {33, 44, "prontera"}
     end
 
+    @tag :capture_log
     test "fails the command and goes on when no walkable cell can be resolved" do
       stub(Cell, :random_traversable, fn _map -> {:error, :not_found} end)
 
@@ -1341,6 +1347,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
       assert Dsl.position(ctx) == {90, 105, "izlude"}
     end
 
+    @tag :capture_log
     test "fails the command, goes on and leaves position unchanged when the warp fails" do
       stub(WarpHandler, :warp, fn _session, _map, _x, _y -> {:error, :map_not_found} end)
 
@@ -1568,6 +1575,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
       assert Dsl.produce(ctx, 1).session_effects == [{:produce, 1}]
     end
 
+    @tag :capture_log
     test "any other source fails the command and the script goes on" do
       result = Dsl.produce(%{build_ctx() | session_pid: self()}, 1)
 
@@ -1591,6 +1599,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
       assert result.game_state == staged_state
     end
 
+    @tag :capture_log
     test "fails the command and goes on when the owner rejects staging" do
       ctx = %{build_ctx() | session_pid: self()}
 
@@ -1974,6 +1983,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
       assert ctx.failures == []
     end
 
+    @tag :capture_log
     test "fails the command and goes on for an unknown mob id without summoning" do
       stub(Coordinator, :summon_mob, fn _map, _mob_id, _x, _y, _opts ->
         flunk("summon_mob should not be called for an unknown mob")
@@ -2165,6 +2175,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
       assert MapSet.member?(valid_ids, mob_id)
     end
 
+    @tag :capture_log
     test "fails the command and goes on when the catalog is empty" do
       stub(MobManagement, :get_all_mobs, fn -> [] end)
 

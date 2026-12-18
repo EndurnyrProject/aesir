@@ -103,6 +103,7 @@ defmodule Aesir.ZoneServer.Script.DslExtendedItemGrantsTest do
       refute_received {:script_apply, _pid, _op}
     end
 
+    @tag :capture_log
     test "an unknown item fails the command and the script goes on", %{session: s} do
       assert %Ctx{status: :ok, failures: [{:getitem, :unknown_item}]} =
                Dsl.getitem2(ctx(s), 1, 1, 1, 0, 0, 0, 0, 0, 0)
@@ -119,6 +120,7 @@ defmodule Aesir.ZoneServer.Script.DslExtendedItemGrantsTest do
       assert_received {:script_apply, ^s, {:give_item2, @sword, 1, %{random_options: ^options}}}
     end
 
+    @tag :capture_log
     test "getitembound2/3 bind the item and refuse a binding outside 0..4", %{session: s} do
       Dsl.getitembound2(ctx(s), @sword, 1, 1, 0, 0, 0, 0, 0, 0, 4)
       assert_received {:script_apply, ^s, {:give_item2, @sword, 1, %{bound: 4}}}
@@ -193,6 +195,7 @@ defmodule Aesir.ZoneServer.Script.DslExtendedItemGrantsTest do
                catch_throw(Dsl.makeitem2(detached, @sword, 1, "this", 1, 1, 1, 0, 0, 0, 0, 0, 0))
     end
 
+    @tag :capture_log
     test "makeitem identifies the drop unless the item id is negative", %{session: s} do
       Dsl.makeitem(ctx(s), @sword, 1, "prontera", 100, 120)
       assert_received {:floor, "prontera", [{@sword, 1, 101, 120, true}], 101, 120}

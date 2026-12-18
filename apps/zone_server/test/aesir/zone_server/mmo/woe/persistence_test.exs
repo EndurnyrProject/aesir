@@ -154,6 +154,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.PersistenceTest do
       assert row.kafra == false
     end
 
+    @tag :capture_log
     test "on a missing row, logs and returns :ok" do
       assert :ok = Persistence.persist_release(9_999)
     end

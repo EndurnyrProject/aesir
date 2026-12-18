@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WeaponRefineMenuTest do
   alias Aesir.Net.SkillMenuReply
   alias Aesir.Net.SpecialEffect
   alias Aesir.TestMob
+  alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Factory
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn.SpawnArea
@@ -161,6 +162,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.WeaponRefineMenuTest do
   end
 
   test "a worn refined weapon's card cleanup runs within the reply", %{caster: caster} do
+    stub(CharacterPersistence, :update_stats, fn _id, %{sp: _sp}, [async: true] -> :ok end)
+
     stub(RefineDatabase, :level_info, fn
       :weapon, 1, 4 ->
         chance = Factory.build(:refine_chance, rate: 10_000, material_nameid: 1010)

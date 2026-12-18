@@ -56,6 +56,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ConquestEjectionTest do
     :ok
   end
 
+  @tag :capture_log
   test "successful conquest queues every registered castle outsider including guildless pending loads" do
     castle = hd(CastleDb.all())
     live_emperium_id = 90_001
@@ -201,6 +202,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ConquestEjectionTest do
     refute_received {:send, :control, {:map_move, _packet}}
   end
 
+  @tag :capture_log
   test "a live objective claim without a valid conqueror does not queue ejection" do
     castle = hd(CastleDb.all())
     live_emperium_id = 90_002

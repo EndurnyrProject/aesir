@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Script.DslPetTest do
              Dsl.catchpet(ctx(), @red_potion, 2)
   end
 
+  @tag :capture_log
   test "catchpet fails without a lure outside an item script or with an unknown lure" do
     npc_ctx = %{ctx() | source: {:npc, __MODULE__}}
 
