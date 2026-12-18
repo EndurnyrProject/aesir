@@ -3,8 +3,7 @@ defmodule Aesir.ZoneServer.Gm.Commands.ShowDelay do
   `@showdelay` - turns the caller's act delay and cooldown refusal notices on
   or off; they start off. Available to every account group but the default
   Player and VIP groups (rAthena's stock `groups.yml` grants it from Super
-  Player up). Delivery is `PlayerSession.toggle_show_delay/1` on the caller's
-  own session.
+  Player up). The caller's session replies after applying each toggle.
   """
   @behaviour Aesir.ZoneServer.Gm.Command
 
@@ -25,10 +24,6 @@ defmodule Aesir.ZoneServer.Gm.Commands.ShowDelay do
       {:error, "Insufficient permission"}
     else
       PlayerSession.toggle_show_delay(self())
-      {:ok, message(not ctx.game_state.show_delay)}
     end
   end
-
-  defp message(true), do: "Skill delay failures are now shown."
-  defp message(false), do: "Skill delay failures will not be shown."
 end

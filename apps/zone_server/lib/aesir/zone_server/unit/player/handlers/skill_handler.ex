@@ -2646,10 +2646,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     end
   end
 
-  @doc "Turns the player's act delay and cooldown refusal notices on or off."
+  @doc "Toggles act delay and cooldown refusal notices and reports the new setting."
   @spec toggle_show_delay(SessionState.t()) :: SessionState.t()
-  def toggle_show_delay(%{game_state: game_state} = state),
-    do: StateCommit.commit(state, %{game_state | show_delay: not game_state.show_delay})
+  def toggle_show_delay(%{game_state: game_state} = state) do
+    state = StateCommit.commit(state, %{game_state | show_delay: not game_state.show_delay})
+
+    text =
+      if state.game_state.show_delay,
+        do: "Skill delay failures are now shown.",
+        else: "Skill delay failures will not be shown."
+
+    MessageRouter.send_to(state.connection_pid, %ChatNotice{kind: :INFO, text: text})
+    state
+  end
 
   @doc "Toggles attack immunity, publishes the updated combat flags, and notifies the player."
   @spec toggle_attack_immune(SessionState.t()) :: SessionState.t()
