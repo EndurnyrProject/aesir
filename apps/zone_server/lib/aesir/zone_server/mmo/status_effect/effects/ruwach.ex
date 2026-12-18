@@ -2,19 +2,17 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Ruwach do
   @moduledoc """
   Ruwach (SC_RUWACH).
 
-  A 10-second self aura backing AL_RUWACH. It re-centers on the caster every
-  500ms tick (rAthena's native 20ms is coarsened to 500ms here): each pulse
-  reveals concealed units (`:sc_hiding`/`:sc_cloaking`) within radius 2 of the
-  caster's current cell and deals a single holy magic hit to each unit it
+  A 10-second self aura that pulses every 20 ms, starting 20 ms after application.
+  Each pulse reveals concealed units (`:sc_hiding`/`:sc_cloaking`) within radius 2
+  of the caster's current cell and deals a single holy magic hit to each unit it
   revealed that is the caster's enemy (combat bans and attack immunity
   included). A pulse ends a unit's concealments in order and owns the reveal
   only when it ends the last one it found itself, so overlapping pulses strike
   a unit once even when they split its concealments between them.
   A unit that was not concealed is never hit, and an immune unit is revealed
-  but not hit. The first pulse fires on apply. The caster is never
-  revealed or hit. If the caster's position cannot be resolved (logged
-  out/dead) the pulse is a safe no-op and the status expires normally. It is
-  kept across a logout; the restore does not pulse and resumes at the next tick.
+  but not hit. The caster is never revealed or hit. If the caster's position
+  cannot be resolved, the pulse does nothing and the status expires normally.
+  Ruwach survives logout and resumes at the next scheduled pulse.
 
   rAthena (`skill_db` id 24): `SplashArea: 2`, `Element: Holy`, `Duration1: 10000`,
   status option `Ruwach`; the holy hit's skill ratio is `base (100) + 45`.
@@ -25,7 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Ruwach do
     no_clear_buff: false,
     properties: [:buff],
     duration: 10_000,
-    tick_interval: 500,
+    tick_interval: 20,
     option: :ruwach
 
   alias Aesir.ZoneServer.Mmo.Combat
@@ -41,14 +39,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Ruwach do
   @radius 2
   @skill_ratio 145
   @hidden_statuses [:sc_hiding, :sc_cloaking]
-
-  @impl true
-  def on_apply(_target, instance, %{loaded: true}), do: {:ok, instance}
-
-  def on_apply({unit_type, _unit_id}, instance, %{target_id: caster_id}) do
-    pulse(unit_type, caster_id)
-    {:ok, instance}
-  end
 
   @impl true
   def on_tick({unit_type, _unit_id}, instance, %{target_id: caster_id}) do

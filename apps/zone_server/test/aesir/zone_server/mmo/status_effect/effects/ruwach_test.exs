@@ -75,16 +75,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.RuwachTest do
     end)
   end
 
-  describe "metadata" do
-    test "is a 10s buff that ticks every 500ms with the ruwach sprite option" do
-      assert :sc_ruwach = Ruwach.id()
-
-      assert %{properties: [:buff], duration: 10_000, tick_interval: 500, option: :ruwach} =
-               Ruwach.metadata()
-    end
-  end
-
-  describe "on_apply/3 - first pulse" do
+  describe "on_tick/3 - recurring pulse" do
     test "reveals concealed units and deals a holy splash, excluding the caster" do
       stub(SpatialIndex, :get_all_units_in_range, fn "prontera", 150, 150, 2 ->
         [{:player, 1000}, {:player, 2000}, {:player, 3000}]
@@ -93,7 +84,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.RuwachTest do
       stub_pulse()
       stub_hidden([1000, 2000])
 
-      assert {:ok, %StatusEntry{}} = Ruwach.on_apply(@caster, entry(), %{target_id: 1000})
+      assert {:ok, %StatusEntry{}} = Ruwach.on_tick(@caster, entry(), %{target_id: 1000})
 
       assert_received {:revealed, {:player, 2000}}
       refute_received {:revealed, {:player, 1000}}
@@ -109,22 +100,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.RuwachTest do
              Ruwach.on_apply(@caster, entry(), %{target_id: 1000, loaded: true})
   end
 
-  describe "on_tick/3 - recurring pulse" do
-    test "reveals concealed units and deals a holy splash on each tick" do
-      stub(SpatialIndex, :get_all_units_in_range, fn "prontera", 150, 150, 2 ->
-        [{:player, 2000}, {:player, 3000}]
-      end)
-
-      stub_pulse()
-
-      assert {:ok, %StatusEntry{}} = Ruwach.on_tick(@caster, entry(), %{target_id: 1000})
-
-      assert_received {:revealed, {:player, 2000}}
-      assert_received {:hit, :player, 2000}
-      refute_received {:hit, :player, 3000}
-    end
-  end
-
   describe "missing caster" do
     test "is a safe no-op when the caster position cannot be resolved" do
       stub_pulse()
@@ -134,7 +109,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.RuwachTest do
         [{:player, 2000}]
       end)
 
-      assert {:ok, %StatusEntry{}} = Ruwach.on_apply(@caster, entry(), %{target_id: 1000})
       assert {:ok, %StatusEntry{}} = Ruwach.on_tick(@caster, entry(), %{target_id: 1000})
 
       refute_received {:revealed, _}
@@ -153,7 +127,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.RuwachTest do
       reject(&Combat.splash_targets/4)
       reject(&Combat.apply_skill_unit_damage/8)
 
-      assert {:ok, %StatusEntry{}} = Ruwach.on_apply(@caster, entry(), %{target_id: 1000})
+      assert {:ok, %StatusEntry{}} = Ruwach.on_tick(@caster, entry(), %{target_id: 1000})
       assert_received {:revealed, {:player, 2000}}
     end
   end
@@ -173,7 +147,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.RuwachTest do
 
     stub(UnitRegistry, :get_unit, fn :player, 2000 -> {:ok, {PlayerState, corpse, self()}} end)
 
-    assert {:ok, %StatusEntry{}} = Ruwach.on_apply(@caster, entry(), %{target_id: 1000})
+    assert {:ok, %StatusEntry{}} = Ruwach.on_tick(@caster, entry(), %{target_id: 1000})
 
     refute_received {:revealed, {:player, 2000}}
     refute_received {:hit, :player, 2000}

@@ -180,7 +180,9 @@ defmodule Aesir.ZoneServer.Integration.MobCastIntegrationTest do
             {@hiding_mob_id, "TF_HIDING", :sc_hiding},
             {@auto_counter_mob_id, "KN_AUTOCOUNTER", :sc_auto_counter}
           ] do
-        mob = spawn_test_mob(@map, {150, 150}, mob_id: mob_id)
+        # Keep the Hiding caster outside the other mob's active Sight radius.
+        position = if status == :sc_hiding, do: {154, 150}, else: {150, 150}
+        mob = spawn_test_mob(@map, position, mob_id: mob_id)
         row = row!(mob_id, skill, target: :self)
         caster_id = get_mob_state(mob.pid).instance_id
         on_exit(fn -> StatusStorage.clear_unit_statuses(:mob, caster_id) end)

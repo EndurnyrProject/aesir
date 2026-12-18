@@ -13,9 +13,7 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
        the PubSub heal path, bounded by max HP.
     3. A Ruwach cast driven through the caster's own live session applies
        `:sc_ruwach` in ETS-backed `StatusStorage`, and its first pulse reveals a
-       concealed unit and emits a holy splash at a nearby mob. Casting from
-       inside the session is load-bearing: the first pulse resolves the caster's
-       own combatant, which must not call back into the session it runs in.
+       concealed ally and strikes a concealed enemy with holy damage.
     4. Demon Bane — a real combatant built from a session that learned
        AL_DEMONBANE deals more physical damage to an undead/demon mob than a
        fresh acolyte, through the real `DamageCalculator` and the mob's DEF.
@@ -267,9 +265,6 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
       learn(caster.pid, ruwach)
       flush_packets()
 
-      # Cast through the live session: the first pulse runs inside the caster's
-      # own PlayerSession, where resolving the caster combatant must not call
-      # back into that session.
       simulate_incoming_message(caster.pid, %SkillCast{
         skill_id: ruwach,
         level: 1,
@@ -283,17 +278,8 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
       assert_receive {:packet_sent, %SkillDamage{skill_id: 24, target_id: ^mob_id}, _}, 1_000
       refute_receive {:packet_sent, %SkillDamage{skill_id: 24, target_id: ^visible_id}, _}, 600
 
-      # The pulse runs from `on_apply`, which the status interpreter calls before
-      # it commits the row - so the splash packet above can arrive first. Poll
-      # both sides of the reveal instead of reading them once.
-      assert eventually(fn ->
-               StatusStorage.has_status?(:player, caster.character.id, :sc_ruwach)
-             end)
-
-      # The first pulse fired on apply: the concealed ally is revealed in radius 2.
-      assert eventually(fn ->
-               not StatusStorage.has_status?(:player, hidden.character.id, :sc_hiding)
-             end)
+      assert StatusStorage.has_status?(:player, caster.character.id, :sc_ruwach)
+      refute StatusStorage.has_status?(:player, hidden.character.id, :sc_hiding)
     end
   end
 

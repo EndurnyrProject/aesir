@@ -2,13 +2,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Sight do
   @moduledoc """
   Sight (SC_SIGHT).
 
-  A 10-second self aura applied by the Sight skill. It re-centers on the caster
-  every 500ms tick (the native pulse is far tighter and is coarsened here):
-  each pulse reveals concealed units within radius 3 of the caster's current cell
-  by force-ending their `:sc_hiding` and `:sc_cloaking`, so someone who cloaks or
-  walks in after the cast is still caught. The first pulse fires on apply. It
-  carries no modifiers and deals no damage. If the caster's position cannot be
-  resolved the pulse is a safe no-op and the aura expires normally.
+  A 10-second self aura that pulses every 20 ms, starting 20 ms after application.
+  Each pulse ends `:sc_hiding` and `:sc_cloaking` within radius 3 of the caster's
+  current cell. If the caster's position cannot be resolved, the pulse does
+  nothing and the aura expires normally.
 
   Renewal and pre-renewal behave identically: same radius, same duration, and no
   damage in either mode.
@@ -19,7 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Sight do
     no_clear_buff: false,
     properties: [:buff],
     duration: 10_000,
-    tick_interval: 500,
+    tick_interval: 20,
     no_save: true,
     option: :sight
 
@@ -31,12 +28,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Sight do
 
   @reveal_radius 3
   @hidden_statuses [:sc_hiding, :sc_cloaking]
-
-  @impl true
-  def on_apply({unit_type, _unit_id}, instance, %{target_id: caster_id}) do
-    pulse(unit_type, caster_id)
-    {:ok, instance}
-  end
 
   @impl true
   def on_tick({unit_type, _unit_id}, instance, %{target_id: caster_id}) do
