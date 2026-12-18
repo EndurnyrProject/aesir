@@ -580,11 +580,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses do
        ),
        do: read(attacker, race_family, race) + read(attacker, class_family, class) > 0
 
+  @doc "Whether `bIgnoreMdefRace` bypasses both hard and soft MDEF for this defender."
+  @spec ignores_mdef?(Combatant.t(), Combatant.t()) :: boolean()
+  def ignores_mdef?(%Combatant{} = attacker, %Combatant{race: race}) do
+    read(attacker, :ignore_mdef_race_flag, race) > 0
+  end
+
   @doc """
   Percent of the defender's hard MDEF ignored by the attacker's equipment,
-  capped at 100. Sums the by-race (`bIgnoreMdefRace`/`bIgnoreMdefRaceRate`) and
-  by-class (`bIgnoreMdefClassRate`) contributions against the defender's race
-  and class.
+  capped at 100. Sums the matching `bIgnoreMdefRaceRate` and `bIgnoreMdefClassRate`
+  contributions.
   """
   @spec ignore_mdef_rate(Combatant.t(), Combatant.t()) :: rate()
   def ignore_mdef_rate(%Combatant{} = attacker, %Combatant{race: race, class: class}) do

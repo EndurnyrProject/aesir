@@ -14,6 +14,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicDamageCalculatorTest do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat.MagicDamageCalculator
+  alias Aesir.ZoneServer.Mmo.ItemManagement.EquipScript
+  alias Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Transpiler
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
@@ -628,6 +630,23 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicDamageCalculatorTest do
 
       assert {:ok, %{damage: 100}} =
                MagicDamageCalculator.calculate_magic_damage(attacker, defender)
+    end
+
+    test "a matching race flag bypasses hard and soft MDEF, a full rate only hard MDEF" do
+      defender = c_defender(10, 5, race: :brute)
+
+      for {script, expected} <- [
+            {"bonus bIgnoreMDefRace,RC_All;", 100},
+            {"bonus bIgnoreMdefRace,RC_Brute;", 100},
+            {"bonus bIgnoreMdefRace,RC_Demon;", mode_value(86, 85)},
+            {"bonus2 bIgnoreMdefRaceRate,RC_All,100;", 95}
+          ] do
+        assert {:ok, program} = Transpiler.transpile_equip(script)
+        attacker = c_attacker(100, EquipScript.eval(program, %{}))
+
+        assert {:ok, %{damage: ^expected}} =
+                 MagicDamageCalculator.calculate_magic_damage(attacker, defender)
+      end
     end
 
     test "ignore_mdef bypasses a percent of hard MDEF; zero rate is identical to baseline" do

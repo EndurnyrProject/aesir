@@ -212,6 +212,9 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
     :subsize,
     :magic_subsize,
     :subrace2,
+    :ignore_mdef_race_flag,
+    :ignore_mdef_race,
+    :ignore_mdef_class,
     :add_def_monster
   ]
   @ammunition_redirects %{critical: :arrow_critical, critical_long: :arrow_critical}
@@ -336,13 +339,12 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
 
   # Single-argument `bonus` keys whose lone argument is a param constant
   # (`bonus bIgnoreDefRace,RC_Brute;`) rather than an amount, compiled to a
-  # `{:bonus, {family, param}, amount}` with the amount baked in. bIgnoreMdefRace
-  # sums 100 into its `*Rate` sibling. bIgnoreDefRace and bIgnoreDefClass are
-  # per-hand flags, kept apart from the shared `*Rate` percent: a hand whose
-  # flag matches skips the target's DEF entirely.
+  # `{:bonus, {family, param}, amount}` with the amount baked in. Defense bypass
+  # flags are separate from the `*Rate` percentages: DEF flags are per hand,
+  # while bIgnoreMdefRace skips both hard and soft MDEF for the caster.
   @flag_param_keys %{
     "bignoredefrace" => %{family: :ignore_def_race_flag, param: :race, amount: 1},
-    "bignoremdefrace" => %{family: :ignore_mdef_race, param: :race, amount: 100},
+    "bignoremdefrace" => %{family: :ignore_mdef_race_flag, param: :race, amount: 1},
     "bignoredefclass" => %{family: :ignore_def_class_flag, param: :class, amount: 1},
     "bdefratioatkclass" => %{family: :def_ratio_atk_class, param: :class, amount: 1}
   }
@@ -536,7 +538,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
   ordinary item adds it to the right hand, a left-hand weapon to the left hand
   (`:left_weapon_atk`), and a shield's own script and the ammunition add none.
   The DEF-ignore flags (bIgnoreDefRace, bIgnoreDefClass) split the same way
-  (`left_ignore_def_*_flag`).
+  (`left_ignore_def_*_flag`). MDEF-ignore flags and rates count from every
+  slot except ammunition.
   """
   @spec slot_destination(destination() | tuple(), lr_flag()) :: destination() | tuple() | nil
   def slot_destination(dest, nil), do: dest

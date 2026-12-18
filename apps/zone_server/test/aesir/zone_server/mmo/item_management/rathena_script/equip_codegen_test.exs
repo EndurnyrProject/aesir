@@ -642,7 +642,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegenTest do
       assert {:ok, [{:bonus, {:ignore_def_race_flag, :all}, 1}]} =
                compile("bonus bIgnoreDefRace,RC_All;")
 
-      assert {:ok, [{:bonus, {:ignore_mdef_race, :all}, 100}]} =
+      assert {:ok, [{:bonus, {:ignore_mdef_race_flag, :all}, 1}]} =
                compile("bonus bIgnoreMDefRace,RC_All;")
 
       assert {:ok, [{:bonus, {:ignore_def_class_flag, :normal}, 1}]} =

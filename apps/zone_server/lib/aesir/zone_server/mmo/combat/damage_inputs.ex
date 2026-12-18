@@ -29,7 +29,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
   @zero_equip_rates %{
     attack: %{race: 0, race2: 0, class: 0, element_target: 0, size: 0, atk_ele: 0, skill: 0},
     taken: %{race: 0, race2: 0, class: 0, element: 0, size: 0, magic_size: 0, skill: 0},
-    ignore_mdef: 0
+    ignore_mdef_rate: 0,
+    ignore_mdef?: false
   }
 
   @doc """
@@ -465,8 +466,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
       mres: Map.get(defender.combat_stats, :mres, 0),
       hard_mdef: hard,
       soft_mdef: soft,
-      ignore_mdef_rate: equip.ignore_mdef,
-      ignore_mdef?: Keyword.get(opts, :ignore_mdef, false)
+      ignore_mdef_rate: equip.ignore_mdef_rate,
+      ignore_mdef?: equip.ignore_mdef? or Keyword.get(opts, :ignore_mdef, false)
     }
   end
 
@@ -561,7 +562,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
           skill_id,
           attack_flag
         ),
-      ignore_mdef: EquipmentBonuses.ignore_mdef_rate(attacker, defender)
+      ignore_mdef_rate: EquipmentBonuses.ignore_mdef_rate(attacker, defender),
+      ignore_mdef?: EquipmentBonuses.ignores_mdef?(attacker, defender)
     }
   end
 

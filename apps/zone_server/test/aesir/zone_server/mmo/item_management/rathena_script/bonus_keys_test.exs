@@ -45,6 +45,18 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeysTest do
     end
   end
 
+  test "MDEF ignore flags and rates are shared by both hands and shields, but not ammunition" do
+    for key <- [
+          {:ignore_mdef_race_flag, :brute},
+          {:ignore_mdef_race, :all},
+          {:ignore_mdef_class, :boss}
+        ] do
+      assert BonusKeys.slot_destination(key, :weapon) == key
+      assert BonusKeys.slot_destination(key, :shield) == key
+      assert BonusKeys.slot_destination(key, :arrow) == nil
+    end
+  end
+
   describe "bNonCritAtkRate" do
     test "resolves to its own destination, excluded for ammunition scripts" do
       assert BonusKeys.destination("bNonCritAtkRate") == {:ok, :non_crit_atk_rate}

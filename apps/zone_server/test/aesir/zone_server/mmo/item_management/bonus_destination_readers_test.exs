@@ -38,7 +38,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.BonusDestinationReadersTest do
     left_hp_drain_race left_sp_drain_race left_hp_drain_class left_sp_drain_class
     add_damage_class left_add_damage_class add_def_monster add_skill_blow
     ignore_def_class ignore_def_class_flag ignore_def_race ignore_def_race_flag
-    left_ignore_def_class_flag left_ignore_def_race_flag ignore_mdef_class ignore_mdef_race
+    left_ignore_def_class_flag left_ignore_def_race_flag
+    ignore_mdef_class ignore_mdef_race ignore_mdef_race_flag
     skill_atk skill_heal skill_heal2 skill_cooldown skill_delay skill_use_sp skill_use_sp_rate
     skill_varcast_rate skill_variable_cast skill_fixed_cast skill_fixcast_rate
     exp_add_class exp_add_race drop_add_race add_monster_drop add_monster_drop_group sp_gain_race
