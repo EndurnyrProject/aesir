@@ -19,7 +19,11 @@ defmodule Aesir.MixProject do
         "test.re": :test,
         "test.pre_re": :test,
         "test.integration.re": :test,
-        "test.integration.pre_re": :test
+        "test.integration.pre_re": :test,
+        "test.tia.re": :test,
+        "test.tia.pre_re": :test,
+        "test.tia.integration.re": :test,
+        "test.tia.integration.pre_re": :test
       ]
     ]
   end
@@ -31,7 +35,11 @@ defmodule Aesir.MixProject do
       "test.re": &test_mode("renewal", "test", &1),
       "test.pre_re": &test_mode("pre_renewal", "test", &1),
       "test.integration.re": &test_mode("renewal", "test.integration", &1),
-      "test.integration.pre_re": &test_mode("pre_renewal", "test.integration", &1)
+      "test.integration.pre_re": &test_mode("pre_renewal", "test.integration", &1),
+      "test.tia.re": &test_tia(:renewal, :unit, &1),
+      "test.tia.pre_re": &test_tia(:pre_renewal, :unit, &1),
+      "test.tia.integration.re": &test_tia(:renewal, :integration, &1),
+      "test.tia.integration.pre_re": &test_tia(:pre_renewal, :integration, &1)
     ]
   end
 
@@ -43,13 +51,21 @@ defmodule Aesir.MixProject do
   defp test_integration(args) do
     Mix.Task.run("app.config")
 
-    selector =
-      case Application.get_env(:commons, :game_mode, :renewal) do
-        :renewal -> "integration_re:true"
-        :pre_renewal -> "integration_pre_re:true"
-      end
+    mode = Application.get_env(:commons, :game_mode, :renewal)
+    Mix.Task.run("test", ["--only", "#{integration_tag(mode)}:true" | args])
+  end
 
-    Mix.Task.run("test", ["--only", selector | args])
+  defp integration_tag(:renewal), do: :integration_re
+  defp integration_tag(:pre_renewal), do: :integration_pre_re
+
+  defp test_tia(mode, suite, args) do
+    # Selective --update records files directly without forwarding mix test's --only.
+    if suite == :integration do
+      ExUnit.start(autorun: false, exclude: [:test], include: [{integration_tag(mode), true}])
+    end
+
+    manifest = ".laser_beam_tia/#{mode}-#{suite}.json"
+    test_mode(Atom.to_string(mode), "test.tia", ["--base", "HEAD", "--manifest", manifest | args])
   end
 
   defp dialyzer do
@@ -68,6 +84,7 @@ defmodule Aesir.MixProject do
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev], runtime: false},
       {:hush, "~> 1.2"},
+      {:laser_beam_tia, "~> 0.3.11", only: [:dev, :test], runtime: false},
       {:oeditus_credo, "~> 0.8", only: [:dev], runtime: false}
     ]
   end

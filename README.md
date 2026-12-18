@@ -89,6 +89,10 @@ To run tests for a specific application (e.g., `account_server`):
 mix test apps/account_server
 ```
 
+The full suite can be slow. For faster feedback, use [LaserBeamTia](https://hex.pm/packages/laser_beam_tia)
+to run tests affected by your changes. For Renewal unit tests, run `mix test.tia.re --record`
+once, then `mix test.tia.re` as you work.
+
 ## FAQ
 
 **Q: Can I run my server with it?**

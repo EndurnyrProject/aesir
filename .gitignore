@@ -22,6 +22,7 @@ priv/plts/dialyzer.plt.hash
 /deps
 /doc
 /.fetch
+/.laser_beam_tia/
 erl_crash.dump
 *.ez
 *.beam

@@ -32,6 +32,10 @@ Every new test costs every future run, so keep each file as cheap and parallel a
 ## Running tests
 
 - Run the umbrella mode aliases serially, in separate Mix invocations.
+- Preview changes since `HEAD` with `mix test.tia.re --dry-run` (units) or
+  `mix test.tia.integration.re --dry-run` (integrations). Use `.pre_re` for pre-renewal.
+  Drop `--dry-run` only for a directed selection. Each alias has its own LaserBeamTia map;
+  `--record` and full-suite fallbacks require explicit approval.
 - Run app-level commands with `AESIR_DB_MODE=renewal` or `=pre_renewal` set explicitly:
   `cd apps/zone_server && AESIR_DB_MODE=renewal mix test test/aesir/zone_server/guild`.
 - Native includes and `file:line` can override tag exclusions; they never change the runtime
