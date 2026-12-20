@@ -98,9 +98,9 @@ defmodule Aesir.ZoneServer.Npc.Warps do
       `MapCache`, or whose own cell `(x, y)` is not walkable, is **dropped**
       with a `Logger.warning` - it could never fire or would teleport into a
       missing map;
-    * a surviving warp with a blocked destination cell, or two warps on the
-      same map whose `xs/ys` trigger areas intersect, is **kept** and logged
-      as a warning.
+    * a warp with a blocked destination cell is **kept** and logged at debug level;
+    * overlapping triggers are **kept** and warn only if they lead to different
+      landing cells.
 
   Public so the sanitizer can be unit-tested with crafted warps + a stubbed
   `MapCache`, mirroring the `Spawns.validate_mob_refs!/1` boot-validation shape.
@@ -193,7 +193,11 @@ defmodule Aesir.ZoneServer.Npc.Warps do
   defp warn_overlaps_on_map(map, warps) do
     indexed = Enum.with_index(warps)
 
-    for {a, i} <- indexed, {b, j} <- indexed, i < j, areas_intersect?(a, b) do
+    for {a, i} <- indexed,
+        {b, j} <- indexed,
+        i < j,
+        areas_intersect?(a, b),
+        {a.to_map, a.to_x, a.to_y} != {b.to_map, b.to_x, b.to_y} do
       Logger.warning(
         "warps #{inspect(a.id)} and #{inspect(b.id)} on map #{inspect(map)} " <>
           "have overlapping trigger areas"

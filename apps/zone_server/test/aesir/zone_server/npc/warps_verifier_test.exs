@@ -143,6 +143,25 @@ defmodule Aesir.ZoneServer.Npc.WarpsVerifierTest do
       end)
     end
 
+    test "warns only when overlapping triggers lead to different landing cells" do
+      stub(MapCache, :get, fn map -> {:ok, MapData.new(map, 10, 10)} end)
+
+      left = build(:warp, id: "left", x: 2, xs: 1)
+      middle = build(:warp, id: "middle", x: 4, xs: 1)
+      right = build(:warp, id: "right", x: 6, xs: 1, to_x: 1)
+      other = build(:warp, id: "other", x: 8, xs: 1, to_x: 1, to_map: "nav_c")
+      warps = index(%{left.map => [left, middle, right, other]})
+
+      logs =
+        capture_log([level: :warning], fn ->
+          assert Warps.sanitize(warps) == warps
+        end)
+
+      refute logs =~ ~s(warps "left" and "middle")
+      assert logs =~ ~s(warps "middle" and "right")
+      assert logs =~ ~s(warps "right" and "other")
+    end
+
     test "does not warn when two warps on the same map do not overlap" do
       stub(MapCache, :get, fn _ -> {:ok, MapData.new("prontera", 1, 1)} end)
       stub(MapData, :walkable?, fn _, _, _ -> true end)

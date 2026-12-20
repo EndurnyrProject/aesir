@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.MiroBfMain do
 
   - Transpiled by mix aesir.import.npcs from rAthena script quests/okolnir.txt
   - LLM-assisted Elixir refactor
+  - Shortened the original `68,254,68,259` corridor to end at y=257. The last two cells are walls.
   """
 
   use Aesir.ZoneServer.Npc,
@@ -246,7 +247,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.MiroBfMain do
     68,
     254,
     68,
-    259,
+    257,
     73,
     260,
     73,
