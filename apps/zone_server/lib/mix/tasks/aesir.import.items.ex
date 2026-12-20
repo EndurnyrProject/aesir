@@ -13,6 +13,8 @@ defmodule Mix.Tasks.Aesir.Import.Items do
   """
   use Mix.Task
 
+  require Logger
+
   @requirements ["compile"]
 
   alias Mix.Tasks.Aesir.Import
@@ -69,7 +71,7 @@ defmodule Mix.Tasks.Aesir.Import.Items do
     report_path = Path.join(out_dir, "_transpile_report.md")
     File.write!(report_path, Importer.build_report(summary))
 
-    Mix.shell().info(summary_line(summary, report_path))
+    Logger.info(summary_line(summary, report_path))
   end
 
   defp import_source(kind, rows, out_dir, mode) do
@@ -80,7 +82,7 @@ defmodule Mix.Tasks.Aesir.Import.Items do
     yaml = definitions |> Enum.map(&Importer.to_yaml_map(&1, mode)) |> Ymlr.document!()
     out = Path.join(out_dir, "#{kind}.yml")
     File.write!(out, yaml)
-    Mix.shell().info("#{kind}: #{length(definitions)} items -> #{out}")
+    Logger.info("#{kind}: #{length(definitions)} items -> #{out}")
     entries
   end
 
