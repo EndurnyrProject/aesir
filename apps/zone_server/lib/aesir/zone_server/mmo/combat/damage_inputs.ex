@@ -236,10 +236,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
   Rolls a non-player's base attack (for a monster or homunculus): its weapon
   roll `atk_min..atk_max - 1` plus its status ATK (`atk`).
 
-  `:critical` takes the maximum instead of a roll; in renewal the critical base
-  is then multiplied by 14/10. Under Mental Charge a classic non-player's base
-  is its maximum MATK, and in either mode a normal attack (no `:skill_id`)
-  rolls its MATK bounds instead, with no status ATK.
+  Maximize Power or `:critical` takes the maximum instead of a weapon roll;
+  only a critical multiplies the renewal base by 14/10. Under Mental Charge a
+  classic non-player's base is its maximum MATK, and in either mode a normal
+  attack (no `:skill_id`) rolls its MATK bounds instead, with no status ATK.
   """
   @spec non_player_base_attack(Combatant.t(), keyword()) :: {:ok, integer()} | {:error, atom()}
   def non_player_base_attack(attacker, opts \\ [])
@@ -258,7 +258,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
         {:ok, critical_base(weapon_attack(stats.matk_min, stats.matk_max, critical?), critical?)}
 
       true ->
-        weapon = weapon_attack(stats.atk_min, stats.atk_max, critical?)
+        max_weapon? =
+          critical? or StatusStorage.has_status?(type, attacker.unit_id, :sc_maximizepower)
+
+        weapon = weapon_attack(stats.atk_min, stats.atk_max, max_weapon?)
         {:ok, critical_base(stats.atk + weapon, critical?)}
     end
   end

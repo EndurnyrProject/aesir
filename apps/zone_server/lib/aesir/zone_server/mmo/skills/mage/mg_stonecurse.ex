@@ -10,7 +10,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
 
   The Red Gemstone is consumed on success. It is also consumed against monsters immune
   to statuses and targets immune to magic, which fail before any roll; any other
-  failure keeps it from level 6 up.
+  failure keeps it from level 6 up. Non-player casts always show a successful
+  effect after attempting the status, even on a failed roll; early immunity
+  still shows nothing.
 
   Renewal: the status runs 17 seconds, five of them waiting, and the cast is 0.8
   seconds of variable time plus a 0.2 second fixed component.
@@ -22,7 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 16,
     name: :mg_stonecurse,
-    requires: [:inventory],
+    requires: [],
     display_name: "Stone Curse",
     max_level: 10,
     duration2: [renewal: List.duplicate(17_000, 10), pre_renewal: List.duplicate(20_000, 10)],
@@ -42,6 +44,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
 
   alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.CastConditions
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -54,12 +57,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
   @wait_ms 5_000
 
   @impl Active
-  def cast(%{character_id: caster_id} = caster, {:unit, target}, level, definition) do
-    {unit_type, target_id} = target_ref(target)
+  def cast(caster, {:unit, _target} = target, level, definition) do
+    {source_type, caster_id} = CastConditions.caster_ref(caster)
+    {unit_type, target_id} = target_ref(caster, target)
 
     cond do
       status_immune?(unit_type, target_id) ->
-        {:failed, caster, :status_immune}
+        if source_type == :player, do: {:failed, caster, :status_immune}, else: {:ok, caster}
 
       MagicDefense.immune?({unit_type, target_id}) ->
         {:ok, caster}
@@ -70,6 +74,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
           val1: level,
           val2: caster_id,
           caster_id: caster_id,
+          source_type: source_type,
           duration: Definition.table_at_level(definition.duration, level),
           state: %{delay: @wait_ms},
           success_rate: 4 * level + 20
@@ -78,10 +83,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
     end
   end
 
-  @spec cast_result(:ok | {:error, atom()}, PlayerState.t(), tuple()) ::
-          {:ok, PlayerState.t()}
-          | {:failed, PlayerState.t(), atom()}
-          | {:failed, PlayerState.t(), atom(), :spare_items}
   defp cast_result(:ok, caster, {target_ref, level, definition}) do
     Effect.show(caster, {:unit, target_ref}, level, definition)
     {:ok, caster}
@@ -89,10 +90,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
 
   defp cast_result({:error, :magic_immune}, caster, _cast), do: {:ok, caster}
 
-  defp cast_result({:error, reason}, caster, {_target_id, level, _definition}) when level > 5,
-    do: {:failed, caster, reason, :spare_items}
+  defp cast_result({:error, reason}, %PlayerState{} = caster, {_target_id, level, _definition})
+       when level > 5,
+       do: {:failed, caster, reason, :spare_items}
 
-  defp cast_result({:error, reason}, caster, _cast), do: {:failed, caster, reason}
+  defp cast_result({:error, reason}, %PlayerState{} = caster, _cast),
+    do: {:failed, caster, reason}
+
+  defp cast_result({:error, _reason}, caster, cast), do: cast_result(:ok, caster, cast)
 
   defp status_immune?(:mob, target_id) do
     case UnitRegistry.get_unit(:mob, target_id) do
@@ -103,11 +108,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
 
   defp status_immune?(_unit_type, _target_id), do: false
 
-  defp target_ref({unit_type, unit_id}), do: {unit_type, unit_id}
-  defp target_ref(target_id), do: {target_unit_type(target_id), target_id}
-
-  @spec target_unit_type(integer()) :: :mob | :player
-  defp target_unit_type(target_id) do
-    if UnitRegistry.unit_exists?(:mob, target_id), do: :mob, else: :player
+  defp target_ref(%PlayerState{}, {:unit, target_id}) when is_integer(target_id) do
+    type = if UnitRegistry.unit_exists?(:mob, target_id), do: :mob, else: :player
+    {type, target_id}
   end
+
+  defp target_ref(caster, target), do: Active.target_unit_ref(caster, target)
 end

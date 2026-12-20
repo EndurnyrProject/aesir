@@ -455,7 +455,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          :ok <- AttackValidator.validate_mob_attack(attacker_combatant, target_combatant) do
       state = on_swing.(mob_state)
       destination = {target_type, target_combatant.unit_id, target_pid, target_state}
-      {resolve_mob_attack_or_intercept(attacker_combatant, target_combatant, destination), state}
+
+      {resolve_mob_attack_or_intercept(state, attacker_combatant, target_combatant, destination),
+       state}
     else
       false -> {{:error, :invalid_target}, mob_state}
       error -> {error, mob_state}
@@ -545,6 +547,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          target <- target_state.__struct__.to_combatant(target_state),
          :ok <- AttackValidator.validate(attacker, target, projectile?: true),
          :ok <- validate_homunculus_target(attacker, target, target_type),
+         :normal <- StatusInterpreter.attack_replacement(:homunculus, attacker.unit_id),
          modifier <- normal_attack_modifier(:homunculus, attacker, target_type, target.unit_id),
          {:ok, combat_result} <- check_hit_and_calculate_damage(attacker, target) do
       combat_result =
@@ -563,35 +566,43 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         {target_type, target_pid, target_state}
       )
     else
-      false -> {:error, :invalid_target}
-      error -> error
+      {:skill_attack, opts} ->
+        SkillAttack.execute_skill_attack(homunculus_state, target_ref, opts)
+
+      false ->
+        {:error, :invalid_target}
+
+      error ->
+        error
     end
   end
 
   defp resolve_mob_attack_or_intercept(
+         state,
          attacker,
          target,
          {target_type, target_id, _pid, _state} = destination
        ) do
-    case before_weapon_hit(:mob, attacker, target, target_type, target_id, @mob_root_level) do
+    with :continue <-
+           before_weapon_hit(:mob, attacker, target, target_type, target_id, @mob_root_level),
+         :normal <- StatusInterpreter.attack_replacement(:mob, attacker.unit_id),
+         modifier = normal_attack_modifier(:mob, attacker, target_type, target_id),
+         {:ok, combat_result} <- check_hit_and_calculate_damage(attacker, target) do
+      combat_result =
+        combat_result
+        |> apply_poison_rider_on_hit(modifier, attacker, {target_type, target_id})
+        |> apply_damage_modifier(modifier)
+
+      resolve_mob_attack(combat_result, attacker, target, destination)
+    else
       {:intercept, _result} ->
         :intercepted
 
-      :continue ->
-        modifier = normal_attack_modifier(:mob, attacker, target_type, target_id)
+      {:skill_attack, opts} ->
+        SkillAttack.execute_skill_attack(state, {target_type, target_id}, opts)
 
-        with {:ok, combat_result} <- check_hit_and_calculate_damage(attacker, target) do
-          combat_result =
-            combat_result
-            |> apply_poison_rider_on_hit(
-              modifier,
-              attacker,
-              {target_type, target_id}
-            )
-            |> apply_damage_modifier(modifier)
-
-          resolve_mob_attack(combat_result, attacker, target, destination)
-        end
+      error ->
+        error
     end
   end
 

@@ -629,7 +629,7 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
     cond do
       CastConditions.support_at_skill_unit?(definition, adapted_target) ->
         module
-        |> CastExecution.cast_at_skill_unit(state, row.level, definition)
+        |> CastExecution.cast_at_skill_unit(state, adapted_target, row.level, definition)
         |> collapse(state)
 
       function_exported?(module, :mob_cast, 5) ->

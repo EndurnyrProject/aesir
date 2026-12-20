@@ -19,20 +19,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsIncreasing do
     duration: [60_000]
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.CastConditions
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
-  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
 
   @impl Active
-  @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, PlayerState.t()}
-  def cast(%{character_id: caster_id} = caster, :self, level, definition) do
-    params = [val1: level, caster_id: caster_id, duration: hd(definition.duration)]
-    started = StatusInterpreter.apply_status(:player, caster_id, :sc_increasing, params)
-    Effect.show(caster, :self, level, definition, started)
+  def cast(caster, target, level, definition) do
+    {source_type, caster_id} = CastConditions.caster_ref(caster)
+    {target_type, target_id} = Active.target_unit_ref(caster, target)
+
+    params = [
+      val1: level,
+      caster_id: caster_id,
+      source_type: source_type,
+      duration: Definition.table_at_level(definition.duration, level)
+    ]
+
+    started = StatusInterpreter.apply_status(target_type, target_id, :sc_increasing, params)
+    Effect.show(caster, {:unit, {target_type, target_id}}, level, definition, started)
     {:ok, caster}
   end
 end

@@ -24,23 +24,41 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsMadnesscancel do
     duration: [15_000]
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.CastConditions
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
-  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
 
   @impl Active
-  @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, PlayerState.t()}
-  def cast(%{character_id: caster_id} = caster, :self, level, definition) do
-    params = [val1: level, caster_id: caster_id, duration: hd(definition.duration)]
+  def cast(caster, target, level, definition) do
+    {source_type, caster_id} = CastConditions.caster_ref(caster)
+    {target_type, target_id} = Active.target_unit_ref(caster, target)
+
+    params = [
+      val1: level,
+      caster_id: caster_id,
+      source_type: source_type,
+      duration: Definition.table_at_level(definition.duration, level)
+    ]
 
     result =
-      StatusInterpreter.apply_status_with_events(:player, caster_id, :sc_madnesscancel, params)
+      StatusInterpreter.apply_status_with_events(
+        target_type,
+        target_id,
+        :sc_madnesscancel,
+        params
+      )
 
-    Effect.show(caster, :self, level, definition, start_outcome(result))
+    Effect.show(
+      caster,
+      {:unit, {target_type, target_id}},
+      level,
+      definition,
+      start_outcome(result)
+    )
+
     {:ok, caster}
   end
 

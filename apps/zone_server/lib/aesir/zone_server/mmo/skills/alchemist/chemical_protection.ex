@@ -2,10 +2,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.ChemicalProtection do
   @moduledoc """
   Shared cast for the four Chemical Protection skills.
 
-  The reference skill implementation refuses a target that is not a player or
-  is missing the protected piece. The failure is reported, and skipping cast-end
-  requirement consumption spares the Coating Bottle. A refused status start is
-  not a cast failure: the effect shows on the target with the start result.
+  A player casting a coating must target a player wearing the protected piece.
+  A target that does not qualify fails the cast and spares the Coating Bottle.
+  Other casters skip the equipment check. A refused status start is not a cast
+  failure: the effect shows on the target with the start result.
 
   The weapon piece is whatever the right hand holds. The shield piece is
   whatever the left hand holds: a shield, a left-hand weapon, or a two-handed
@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.ChemicalProtection do
   """
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.CastConditions
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -22,40 +23,39 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.ChemicalProtection do
   @typedoc "The piece a Chemical Protection skill coats."
   @type slot :: :armor | :head_top | :shield | :weapon
 
-  @doc "Applies `status` to a player target wearing `slot`, sparing the bottle otherwise."
-  @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t(), atom(), slot()) ::
-          {:ok, PlayerState.t()} | {:failed, PlayerState.t(), atom(), :spare_items}
-  def cast(
-        %PlayerState{character_id: caster_id} = caster,
-        target,
-        level,
-        definition,
-        status,
-        slot
-      ) do
-    with {:player, target_id} <- Active.target_unit_ref(caster, target),
-         true <- slot in worn_slots(target_id) do
+  @doc "Applies a coating, checking equipment only when the caster is a player."
+  @spec cast(Active.caster(), Active.target(), pos_integer(), Definition.t(), atom(), slot()) ::
+          {:ok, Active.caster()} | {:failed, Active.caster(), :invalid_target, :spare_items}
+  def cast(caster, target, level, definition, status, slot) do
+    {source_type, caster_id} = CastConditions.caster_ref(caster)
+    {target_type, target_id} = Active.target_unit_ref(caster, target)
+
+    if source_type != :player or (target_type == :player and slot in worn_slots(target_id)) do
       outcome =
-        StatusInterpreter.apply_status(:player, target_id, status,
+        StatusInterpreter.apply_status(target_type, target_id, status,
           val1: level,
           caster_id: caster_id,
+          source_type: source_type,
           duration: Definition.table_at_level(definition.duration, level)
         )
 
-      Effect.show(caster, target, level, definition, outcome)
+      Effect.show(caster, {:unit, {target_type, target_id}}, level, definition, outcome)
       {:ok, caster}
     else
-      _not_coatable -> {:failed, caster, :invalid_target, :spare_items}
+      {:failed, caster, :invalid_target, :spare_items}
     end
   end
 
-  @doc """
-  A coating aimed at a skill unit, which is not a player: the refusal is
-  reported and the bottle is spared.
-  """
-  @spec cast_at_skill_unit(PlayerState.t()) ::
-          {:failed, PlayerState.t(), :invalid_target, :spare_items}
-  def cast_at_skill_unit(caster), do: {:failed, caster, :invalid_target, :spare_items}
+  @doc "A player spares the bottle. Other casters show the refused coating on the cell."
+  @spec cast_at_skill_unit(Active.caster(), {:unit, integer()}, pos_integer(), Definition.t()) ::
+          {:ok, Active.caster()} | {:failed, PlayerState.t(), :invalid_target, :spare_items}
+  def cast_at_skill_unit(%PlayerState{} = caster, _target, _level, _definition),
+    do: {:failed, caster, :invalid_target, :spare_items}
+
+  def cast_at_skill_unit(caster, target, level, definition) do
+    Effect.show(caster, target, level, definition, {:error, :ineligible_target})
+    {:ok, caster}
+  end
 
   @doc """
   The pieces a player target wears that a coating can protect, in the order

@@ -224,12 +224,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastExecution do
   # The skill sees the scope's invocation as its origin; only
   # `run_unconditional/7` builds a flagged scope. A support skill aimed at a
   # skill unit has paid, but finds nothing there to act on: the skill's
-  # `cast_at_skill_unit/3` says how the use settles.
+  # `cast_at_skill_unit` callback says how the use settles.
   defp invoke_cast(module, game_state, target, level, definition, %{invocation: origin} = scope) do
     Origin.with_skill(definition.name, CastConditions.caster_ref(game_state), scope, fn ->
       cond do
         CastConditions.support_at_skill_unit?(definition, target) ->
-          cast_at_skill_unit(module, game_state, level, definition)
+          cast_at_skill_unit(module, game_state, target, level, definition)
 
         function_exported?(module, :cast_with_origin, 5) ->
           module.cast_with_origin(game_state, target, level, definition, origin)
@@ -241,15 +241,28 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastExecution do
   end
 
   @doc "Settles a support cast at a skill unit, succeeding without changes if no callback exists."
-  @spec cast_at_skill_unit(module(), Active.caster(), pos_integer(), Definition.t()) ::
+  @spec cast_at_skill_unit(
+          module(),
+          Active.caster(),
+          {:unit, integer()},
+          pos_integer(),
+          Definition.t()
+        ) ::
           {:ok, Active.caster()}
           | {:failed, Active.caster(), atom()}
           | {:failed, Active.caster(), atom(), :spare_items}
           | {:error, atom()}
-  def cast_at_skill_unit(module, caster, level, definition) do
-    if function_exported?(module, :cast_at_skill_unit, 3),
-      do: module.cast_at_skill_unit(caster, level, definition),
-      else: {:ok, caster}
+  def cast_at_skill_unit(module, caster, target, level, definition) do
+    cond do
+      function_exported?(module, :cast_at_skill_unit, 4) ->
+        module.cast_at_skill_unit(caster, target, level, definition)
+
+      function_exported?(module, :cast_at_skill_unit, 3) ->
+        module.cast_at_skill_unit(caster, level, definition)
+
+      true ->
+        {:ok, caster}
+    end
   end
 
   defp unflagged_scope(origin), do: %{invocation: origin, autocast_flag?: false}

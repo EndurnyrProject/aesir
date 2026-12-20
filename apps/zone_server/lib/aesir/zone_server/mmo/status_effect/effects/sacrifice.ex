@@ -27,7 +27,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Sacrifice do
     clear_buff_flags: [:remove_on_hermode],
     permanent: true,
     properties: [:buff],
-    target_types: [:player],
     icon: :sacrifice
 
   alias Aesir.ZoneServer.Mmo.StatusEffect.Definition
@@ -53,11 +52,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Sacrifice do
   @spec attack_replacement(Definition.target(), StatusEntry.t(), Definition.context()) ::
           Definition.attack_replacement_result()
   def attack_replacement(
-        {:player, id} = target,
+        target,
         %StatusEntry{val1: level, state: %{remaining: remaining}},
         %{target: %{max_hp: max_hp}}
       ) do
-    spend_swing(id, remaining)
+    spend_swing(target, remaining)
     cost = div(max_hp * @hp_share_percent, 100)
     Helpers.deal_damage(target, cost)
 
@@ -77,11 +76,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Sacrifice do
 
   def attack_replacement(_target, _instance, _context), do: :normal
 
-  defp spend_swing(id, remaining) when remaining <= 1,
-    do: Interpreter.remove_status(:player, id, :sc_sacrifice)
+  defp spend_swing({type, id}, remaining) when remaining <= 1,
+    do: Interpreter.remove_status(type, id, :sc_sacrifice)
 
-  defp spend_swing(id, _remaining) do
-    StatusStorage.update_status(:player, id, :sc_sacrifice, fn entry ->
+  defp spend_swing({type, id}, _remaining) do
+    StatusStorage.update_status(type, id, :sc_sacrifice, fn entry ->
       remaining = entry.state.remaining - 1
       Helpers.put_state(%{entry | val2: remaining}, :remaining, remaining)
     end)

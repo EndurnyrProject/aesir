@@ -295,6 +295,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Active do
               | {:failed, caster(), atom(), :spare_items}
               | {:error, atom()}
 
+  @doc "Like `cast_at_skill_unit/3`, with the cell target for skills that show an effect on it."
+  @callback cast_at_skill_unit(caster(), {:unit, integer()}, pos_integer(), Definition.t()) ::
+              {:ok, caster()}
+              | {:failed, caster(), atom()}
+              | {:failed, caster(), atom(), :spare_items}
+              | {:error, atom()}
+
   @optional_callbacks cast_with_origin: 5,
                       scale_cast_time: 4,
                       rearm_cooldowns: 4,
@@ -313,7 +320,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Active do
                       dynamic_cast_time: 4,
                       dynamic_after_cast_delay: 4,
                       dynamic_item_cost: 4,
-                      cast_at_skill_unit: 3
+                      cast_at_skill_unit: 3,
+                      cast_at_skill_unit: 4
 
   @doc "Returns a caster's unit id. Accepts bare `%{character_id: _}` maps from test fixtures."
   @spec caster_unit_id(
@@ -350,6 +358,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Active do
   """
   @spec target_unit_ref(map(), target()) :: {atom(), non_neg_integer() | Ref.t()}
   def target_unit_ref(%MobState{instance_id: caster_id}, :self), do: {:mob, caster_id}
+  def target_unit_ref(%HomunculusState{world_gid: gid}, :self), do: {:homunculus, gid}
   def target_unit_ref(%{character_id: caster_id}, :self), do: {:player, caster_id}
   def target_unit_ref(_caster, {:unit, {unit_type, unit_id}}), do: {unit_type, unit_id}
 

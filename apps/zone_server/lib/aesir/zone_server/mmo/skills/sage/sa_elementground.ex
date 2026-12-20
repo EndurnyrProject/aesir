@@ -1,8 +1,10 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaElementground do
   @moduledoc """
   Elemental Change Earth (SA_ELEMENTGROUND). A quest skill that
-  turns a monster's defence element into earth for 30 minutes, for 30 SP, an
+  turns the target's defence element into earth for 30 minutes, for 30 SP, an
   elemental converter, and a 1 s delay at 9 cells.
+
+  Players can use it only on monsters that are not status-immune.
 
   Renewal: a 2 s fixed cast. Pre-renewal: a 2 s variable cast.
   """
@@ -11,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaElementground do
     name: :sa_elementground,
     display_name: "Elemental Change Earth",
     max_level: 1,
+    requires: [],
     target_type: :target_enemy,
     damage_type: :no_damage,
     damage_kind: :magic,

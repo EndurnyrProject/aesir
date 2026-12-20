@@ -6,8 +6,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaFrostweapon do
 
   Renewal: always succeeds, 10 minutes plus 5 per level, a 1 s cast plus 1 s fixed,
   and one elemental point catalyst. Pre-renewal: succeeds 60% plus 10% per level of
-  the time (a failed cast still spends the SP and catalyst; the source also
-  unequips the target's weapon, which Aesir does not model), lasts 20 minutes at
+  the time (a failed cast still spends the player's SP and catalyst and unequips
+  a player target's weapon), lasts 20 minutes at
   levels 1 to 4 and 30 at level 5, casts in 3 s, and burns one raw elemental ore.
   Both cost 40 SP at 9 cells.
   """
@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaFrostweapon do
     status: :sc_waterweapon,
     display_name: "Frost Weapon",
     max_level: 5,
+    requires: [],
     target_type: :target_ally,
     damage_type: :no_damage,
     damage_kind: :magic,
@@ -34,22 +35,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaFrostweapon do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skills.Sage.Endow
-  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
 
   @impl Active
-  @spec skilluse_check(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
+  @spec skilluse_check(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
           :ok | {:error, :target_restricted}
   def skilluse_check(caster, target, _level, _definition),
     do: Endow.homunculus_support(caster, target)
 
   @impl Active
-  @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, PlayerState.t()} | {:failed, PlayerState.t(), atom()} | {:error, atom()}
   def cast(caster, target, level, definition),
     do: Endow.cast(caster, target, level, definition, :sc_waterweapon)
 
   @impl Active
-  def cast_at_skill_unit(caster, _level, _definition), do: Endow.cast_at_skill_unit(caster)
+  defdelegate cast_at_skill_unit(caster, target, level, definition), to: Endow
 end

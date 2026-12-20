@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmCpShield do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 235,
     name: :am_cp_shield,
+    requires: [],
     status: :sc_cp_shield,
     display_name: "Chemical Protection Shield",
     max_level: 5,
@@ -22,20 +23,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmCpShield do
     after_cast_delay: [renewal: List.duplicate(500, 5), pre_renewal: []]
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
-  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skills.Alchemist.ChemicalProtection
-  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
 
   @impl Active
-  @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, PlayerState.t()}
-          | {:failed, PlayerState.t(), atom(), :spare_items}
   def cast(caster, target, level, definition),
     do: ChemicalProtection.cast(caster, target, level, definition, :sc_cp_shield, :shield)
 
   @impl Active
-  def cast_at_skill_unit(caster, _level, _definition),
-    do: ChemicalProtection.cast_at_skill_unit(caster)
+  defdelegate cast_at_skill_unit(caster, target, level, definition), to: ChemicalProtection
 end

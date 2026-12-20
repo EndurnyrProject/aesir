@@ -8,8 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaSacrifice do
   Renewal: no after-cast delay, and the strike ignores Guard, the attacker's
   ATK cards and the non-critical damage bonus. Pre-renewal: a 2 s after-cast
   delay, and Guard, ATK cards and the bonus apply. The strike formula is
-  shared. Player-only: the mechanic converts the holder's
-  basic attacks, which mobs do not route through the replacement seam.
+  shared by all casters.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     id: 368,
@@ -34,28 +33,25 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaSacrifice do
     after_cast_delay: [renewal: List.duplicate(0, 5), pre_renewal: List.duplicate(2_000, 5)]
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
-  alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.CastConditions
   alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
-  alias Aesir.ZoneServer.Unit.Mob.MobState
-  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
 
   @impl Active
-  @spec cast(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, Active.caster()} | {:error, atom()}
-  def cast(%PlayerState{character_id: id} = caster, _target, level, definition) do
+  def cast(caster, _target, level, definition) do
+    {type, id} = CastConditions.caster_ref(caster)
+
     outcome =
-      StatusInterpreter.apply_status(:player, id, :sc_sacrifice,
+      StatusInterpreter.apply_status(type, id, :sc_sacrifice,
         val1: level,
         val2: 5,
-        caster_id: id
+        caster_id: id,
+        source_type: type
       )
 
     Effect.show(caster, :self, level, definition, outcome)
     {:ok, caster}
   end
-
-  def cast(%MobState{}, _target, _level, _definition), do: {:error, :player_only}
 end

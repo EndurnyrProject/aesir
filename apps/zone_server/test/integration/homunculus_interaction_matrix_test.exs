@@ -279,8 +279,12 @@ defmodule Aesir.ZoneServer.HomunculusInteractionMatrixTest do
 
     assert StatusStorage.has_status?(:homunculus, gid, :sc_poison)
 
+    for status <- [:sc_adrenaline, :sc_maximizepower] do
+      assert :ok = StatusInterpreter.apply_status(:homunculus, gid, status)
+      assert StatusStorage.has_status?(:homunculus, gid, status)
+    end
+
     excluded = [
-      :sc_adrenaline,
       :sc_adrenaline2,
       :sc_spearquicken,
       :sc_twohandquicken,
@@ -289,7 +293,6 @@ defmodule Aesir.ZoneServer.HomunculusInteractionMatrixTest do
       :sc_energycoat,
       :sc_magiccandy,
       :sc_magicrod,
-      :sc_maximizepower,
       :sc_sightblaster
     ]
 

@@ -117,8 +117,15 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.HomunculusStatusTest do
     end)
   end
 
-  test "the exact player/equipment/resource status exclusion set rejects Homunculi", %{gid: gid} do
-    require_weapon = [:sc_adrenaline, :sc_adrenaline2, :sc_spearquicken, :sc_twohandquicken]
+  test "Homunculi accept Adrenaline Rush and Maximize Power but not player-only buffs", %{
+    gid: gid
+  } do
+    for status <- [:sc_adrenaline, :sc_maximizepower] do
+      assert :ok = Interpreter.apply_status(:homunculus, gid, status)
+      assert StatusStorage.has_status?(:homunculus, gid, status)
+    end
+
+    require_weapon = [:sc_adrenaline2, :sc_spearquicken, :sc_twohandquicken]
 
     player_only = [
       :sc_devoted_by,
@@ -126,7 +133,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.HomunculusStatusTest do
       :sc_energycoat,
       :sc_magiccandy,
       :sc_magicrod,
-      :sc_maximizepower,
       :sc_sightblaster
     ]
 

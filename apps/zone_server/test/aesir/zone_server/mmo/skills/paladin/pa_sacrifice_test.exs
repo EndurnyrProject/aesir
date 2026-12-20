@@ -2,12 +2,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaSacrificeTest do
   use ExUnit.Case, async: true
   use Mimic
 
+  import Aesir.ZoneServer.Factory
+
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Paladin.PaSacrifice
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.UnitRegistry
+
+  setup {Aesir.TestEtsSetup, :setup_ets_tables}
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
@@ -31,11 +37,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaSacrificeTest do
     assert_cast(definition)
   end
 
-  test "a mob caster is refused" do
-    assert {:ok, definition} = Catalog.by_name(:pa_sacrifice)
+  test "a monster starts five untimed swings on itself" do
+    mob = build(:mob_state, instance_id: 9)
+    :ok = UnitRegistry.register_unit(:mob, 9, MobState, mob, self())
 
-    assert {:error, :player_only} =
-             PaSacrifice.cast(struct(MobState, instance_id: 9), :self, 1, definition)
+    assert {:ok, ^mob} = PaSacrifice.cast(mob, :self, 1, PaSacrifice.definition())
+
+    assert %{val1: 1, val2: 5, source_type: :mob, source_id: 9, expires_at: nil} =
+             StatusStorage.get_status(:mob, 9, :sc_sacrifice)
   end
 
   defp assert_cast(definition) do

@@ -32,8 +32,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StartChecks do
 
   @doc """
   Whether the definition admits `unit_type` as a target. A monster also needs
-  the status to be monster-eligible by its calc flags. A homunculus never takes
-  a weapon-bound status, nor a scripted one, which only a player holds.
+  the status to be monster-eligible by its calc flags. A Homunculus cannot hold
+  scripted statuses or weapon-bound statuses that need real equipment.
   """
   @spec ensure_eligible_target(unit_type(), Definition.metadata()) ::
           :ok | {:error, :ineligible_target}
@@ -48,10 +48,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StartChecks do
         require_weapon: require_weapon,
         target_types: target_types
       }) do
-    if require_weapon == [] and :homunculus in target_types and
-         not CalcFlags.scripted?(status_id),
-       do: :ok,
-       else: {:error, :ineligible_target}
+    weapon_ok? = require_weapon == [] or status_id == :sc_adrenaline
+
+    if weapon_ok? and :homunculus in target_types and not CalcFlags.scripted?(status_id),
+      do: :ok,
+      else: {:error, :ineligible_target}
   end
 
   def ensure_eligible_target(unit_type, %{target_types: target_types}) do
