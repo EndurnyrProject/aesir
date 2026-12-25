@@ -315,6 +315,101 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHealTest do
     assert {:ok, ^mob} = AlHeal.cast(mob, {:unit, @ally_id}, 5, definition)
   end
 
+  describe "Heal on a Kaite holder" do
+    setup do
+      stub(Aesir.ZoneServer.Unit.Broadcast, :to_in_range, fn _map, _x, _y, _range, packet ->
+        send(self(), {:packet, packet})
+        :ok
+      end)
+
+      :ok
+    end
+
+    test "uses the original target's bonus even in Frenzy, then heals the caster once",
+         %{caster: caster, definition: definition} do
+      caster = put_in(caster.stats.base_stats.int, 50)
+      caster = put_in(caster.stats.modifiers.job_bonuses, %{})
+      caster = put_in(caster.stats.combat_stats.heal_matk_min, 50)
+      caster = put_in(caster.stats.combat_stats.heal_matk_max, 50)
+
+      stub(SkillHeal, :amount, fn source, target, skill, level, heal? ->
+        Mimic.call_original(SkillHeal, :amount, [source, target, skill, level, heal?])
+      end)
+
+      :ok = StatusStorage.apply_status(:player, @ally_id, :sc_kaite, val1: 5, val2: 2)
+      :ok = StatusStorage.apply_status(:player, @ally_id, :sc_berserk)
+      :ok = StatusStorage.apply_status(:player, @ally_id, :sc_inchealrate, val1: 20)
+      :ok = StatusStorage.apply_status(:player, 1000, :sc_kaite, val1: 1, val2: 1)
+
+      amount = if Aesir.Commons.GameMode.mode() == :renewal, do: 410, else: 633
+      expect(Combat, :apply_heal, fn :player, 1000, ^amount, 1000 -> :ok end)
+      assert {:ok, ^caster} = AlHeal.cast(caster, {:unit, {:player, @ally_id}}, 5, definition)
+
+      assert_received {:packet,
+                       %Aesir.Net.SkillEffect{
+                         skill_id: 28,
+                         src_id: 1000,
+                         target_id: 1000,
+                         level: ^amount,
+                         result: 1
+                       }}
+
+      assert %{val2: 1} = StatusStorage.get_status(:player, @ally_id, :sc_kaite)
+      assert %{val2: 1} = StatusStorage.get_status(:player, 1000, :sc_kaite)
+    end
+
+    test "self Heal spends the charge and shows zero", %{caster: caster, definition: definition} do
+      :ok = UnitRegistry.register_player(caster, self())
+      :ok = StatusStorage.apply_status(:player, 1000, :sc_kaite, val1: 1, val2: 1)
+      expect(Combat, :apply_heal, fn :player, 1000, 0, 1000 -> :ok end)
+
+      assert {:ok, ^caster} = AlHeal.cast(caster, :self, 5, definition)
+
+      assert_received {:packet,
+                       %Aesir.Net.SkillEffect{
+                         skill_id: 28,
+                         src_id: 1000,
+                         target_id: 1000,
+                         level: 0,
+                         result: 1
+                       }}
+
+      refute StatusStorage.has_status?(:player, 1000, :sc_kaite)
+    end
+
+    test "a status-immune monster heals the holder without spending its charge",
+         %{definition: definition} do
+      mob = mob_caster(base_level: 50, int: 50, matk: 50)
+      mode = Aesir.ZoneServer.Mmo.MobManagement.MobMode.mask([:status_immune])
+      mob = put_in(mob.calculated.mode, mode)
+      :ok = StatusStorage.apply_status(:player, @ally_id, :sc_kaite, val1: 1, val2: 1)
+      expect(Combat, :apply_heal, fn :player, @ally_id, 350, 9001 -> :ok end)
+
+      assert {:ok, ^mob} = AlHeal.cast(mob, {:unit, {:player, @ally_id}}, 5, definition)
+      assert %{val2: 1} = StatusStorage.get_status(:player, @ally_id, :sc_kaite)
+    end
+
+    test "undead Heal still enters the Holy attack path", %{
+      caster: caster,
+      definition: definition
+    } do
+      stub(Combat, :resolve_combatant, fn {:mob, @ally_id} ->
+        {:ok, enemy(%{element: {:undead, 1}})}
+      end)
+
+      :ok = StatusStorage.apply_status(:mob, @ally_id, :sc_kaite, val1: 1, val2: 1)
+      reject(&Combat.apply_heal/4)
+
+      expect(Combat, :execute_magic_attack, fn ^caster, {:mob, @ally_id}, opts ->
+        assert opts[:element] == :holy
+        {:ok, {:mob, @ally_id}}
+      end)
+
+      assert {:ok, ^caster} = AlHeal.cast(caster, {:unit, {:mob, @ally_id}}, 5, definition)
+      assert %{val2: 1} = StatusStorage.get_status(:mob, @ally_id, :sc_kaite)
+    end
+  end
+
   defp enemy(attrs) do
     mob = %{mob_caster(base_level: 50, int: 50, matk: 50) | instance_id: @ally_id}
     struct(MobState.to_combatant(mob), attrs)

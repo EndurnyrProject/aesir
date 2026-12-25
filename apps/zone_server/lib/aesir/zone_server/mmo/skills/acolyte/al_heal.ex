@@ -17,7 +17,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHeal do
   In both modes, Hermode and the explicit zero-heal statuses suppress the
   amount before every delivery path. Equipment-based magic immunity also
   zeroes a player's received heal unless Deadly Defeasance overrides it.
-  The Emperium and battlefield-class monsters always receive zero.
+  The Emperium and battlefield-class monsters always receive zero. Kaite
+  spends a charge to send the original target's heal back to the caster,
+  unless the caster is status-immune. A self-cast under Kaite shows zero.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     id: 28,
@@ -45,6 +47,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHeal do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Kaite
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -112,11 +115,24 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHeal do
         {:failed, caster, :invalid_target}
 
       :living ->
-        heal_value = amount(caster, target, level, true)
-        ref = target_ref(target)
-        heal_value = if heal_refused?(ref), do: 0, else: heal_value
-        Effect.show(caster, cast_target, heal_value, definition)
-        deliver_heal(caster, ref, heal_value, combatant.unit_id)
+        heal_living(caster, combatant, cast_target, target, level, definition)
+    end
+  end
+
+  defp heal_living(caster, combatant, cast_target, target, level, definition) do
+    heal_value = amount(caster, target, level, true)
+    ref = target_ref(target)
+    heal_value = if heal_voided?(ref), do: 0, else: heal_value
+    caster_ref = {combatant.unit_type, combatant.unit_id}
+
+    if not combatant.status_immune and Kaite.claim_charge(ref) do
+      heal_value = if ref == caster_ref, do: 0, else: heal_value
+      Effect.show(caster, :self, heal_value, definition)
+      deliver_heal(caster, caster_ref, heal_value, combatant.unit_id)
+    else
+      heal_value = if frenzy?(ref), do: 0, else: heal_value
+      Effect.show(caster, cast_target, heal_value, definition)
+      deliver_heal(caster, ref, heal_value, combatant.unit_id)
     end
   end
 
@@ -179,10 +195,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHeal do
     {:ok, caster}
   end
 
-  defp heal_refused?({type, id} = ref) do
-    Enum.any?([:sc_hermode, :sc_berserk, :sc_saturdaynightfever], fn status ->
-      StatusStorage.has_status?(type, id, status)
-    end) or protected_mob?(ref) or
+  defp frenzy?({type, id}) do
+    StatusStorage.has_status?(type, id, :sc_berserk) or
+      StatusStorage.has_status?(type, id, :sc_saturdaynightfever)
+  end
+
+  defp heal_voided?({type, id} = ref) do
+    StatusStorage.has_status?(type, id, :sc_hermode) or protected_mob?(ref) or
       (not StatusStorage.has_status?(type, id, :sc_deadly_defeasance) and
          MagicDefense.immune?(ref))
   end

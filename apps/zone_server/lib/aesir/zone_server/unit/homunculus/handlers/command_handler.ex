@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiCastle
   alias Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifChange
+  alias Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifHeal
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit
@@ -244,6 +245,12 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
     HlifChange.start(homunculus, level)
     {:noreply, session}
   end
+
+  def local_effect(
+        {:homunculus, {:healing_touch, level, definition}},
+        %SessionState{homunculus: %HomunculusState{} = homunculus} = session
+      ),
+      do: local_effects(HlifHeal.settle_heal(homunculus, level, definition), session)
 
   def local_effect({:homunculus, event}, %SessionState{} = session),
     do: CombatHandler.handle(event, session)
