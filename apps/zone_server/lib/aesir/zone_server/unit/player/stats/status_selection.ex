@@ -126,14 +126,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.StatusSelection do
     }
   end
 
+  # A partial selection never recalculates the player's own stats, so their food
+  # part (`{:own, stat}`) always stays as published.
   defp project_primary_modifiers(previous, calculated, primary) do
     Enum.reduce(@primaries, calculated, fn {_flag, stat}, modifiers ->
-      cond do
-        MapSet.member?(primary, stat) -> modifiers
-        Map.has_key?(previous, stat) -> Map.put(modifiers, stat, Map.fetch!(previous, stat))
-        true -> Map.delete(modifiers, stat)
-      end
+      modifiers = keep_published(modifiers, previous, {:own, stat})
+
+      if MapSet.member?(primary, stat),
+        do: modifiers,
+        else: keep_published(modifiers, previous, stat)
     end)
+  end
+
+  defp keep_published(modifiers, previous, key) do
+    case previous do
+      %{^key => value} -> Map.put(modifiers, key, value)
+      _unset -> Map.delete(modifiers, key)
+    end
   end
 
   defp copy_fields(previous, calculated, fields) do

@@ -27,6 +27,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator do
     :speed_rate_bonus
   ]
 
+  @stats [:str, :agi, :vit, :int, :dex, :luk, :pow, :sta, :wis, :spl, :con, :crt]
+
   # Status contributions that stay live at a monster's battle stages. Every
   # other key a status emits is already published in the monster's calculated
   # snapshot, so re-reading it here would apply it twice. Keyed by status
@@ -76,32 +78,35 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator do
 
   Builds contexts lazily for held statuses and leaves explicit full target maps
   passed to `get_all_modifiers/3` independent of the registry snapshot.
+
+  A player recalculation caps the player's own stats before most statuses add to
+  them, so the stats a food raises come under `{:own, stat}`, apart from the
+  plain `stat` of every other status.
   """
   @spec get_all_modifiers_with_target(atom(), integer(), map()) :: map()
   def get_all_modifiers_with_target(unit_type, unit_id, target_overrides)
       when is_map(target_overrides) do
-    calculate_modifiers(unit_type, unit_id, fn instance ->
-      unit_type
-      |> ContextBuilder.build_context(unit_id, instance.source_id, instance)
-      |> Map.update!(:target, &Map.merge(&1, target_overrides))
-    end)
-  end
-
-  @doc """
-  Returns the merged modifiers of the held statuses that work like worn
-  equipment (foods, stat potions). They are part of the unit's own stats, the
-  ones a link such as Spirit of Rebirth reads before any other status.
-  """
-  @spec get_scripted_modifiers(atom(), integer()) :: map()
-  def get_scripted_modifiers(unit_type, unit_id) do
     calculate_modifiers(
       unit_type,
       unit_id,
       fn instance ->
-        ContextBuilder.build_context(unit_type, unit_id, instance.source_id, instance)
+        unit_type
+        |> ContextBuilder.build_context(unit_id, instance.source_id, instance)
+        |> Map.update!(:target, &Map.merge(&1, target_overrides))
       end,
-      fn status_id, modifiers -> if CalcFlags.scripted?(status_id), do: modifiers, else: %{} end
+      &separate_own_stats/2
     )
+  end
+
+  defp separate_own_stats(status_id, modifiers) do
+    if CalcFlags.scripted?(status_id) do
+      Map.new(modifiers, fn
+        {stat, value} when stat in @stats -> {{:own, stat}, value}
+        other -> other
+      end)
+    else
+      modifiers
+    end
   end
 
   defp calculate_modifiers(unit_type, unit_id, context_builder, transform \\ &keep_all/2) do

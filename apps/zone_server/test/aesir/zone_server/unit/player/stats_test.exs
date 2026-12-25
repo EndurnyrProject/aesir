@@ -713,6 +713,28 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
       # 25 + 3
       assert Stats.get_effective_stat(stats, :int) == 28
     end
+
+    test "every stat is capped at 0..65535 before statuses add to it, and again after" do
+      for stat <- [:str, :agi, :vit, :int, :dex, :luk, :pow, :sta, :wis, :spl, :con, :crt],
+          {allocated, equipment, status, expected} <- [
+            {3, -5, 0, 0},
+            {3, -5, 10, 10},
+            {5, 0, -20, 0},
+            {65_530, 10, -35, 65_500},
+            {65_530, 0, 10, 65_535}
+          ] do
+        stats = %Stats{
+          base_stats: %{stat => allocated},
+          modifiers: %Modifiers{
+            equipment: %{stat => equipment},
+            status_effects: %{stat => status}
+          },
+          equipment: %Equipment{}
+        }
+
+        assert Stats.get_effective_stat(stats, stat) == expected
+      end
+    end
   end
 
   describe "rAthena HP formula accuracy" do

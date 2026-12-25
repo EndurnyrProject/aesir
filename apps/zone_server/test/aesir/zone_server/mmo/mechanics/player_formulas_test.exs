@@ -268,7 +268,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PlayerFormulasTest do
     }
 
     values = %{formula_values(stats) | base_level: 0}
-    assert Enum.all?([:str, :agi, :vit, :int, :dex, :luk], &(Map.fetch!(values, &1) < 0))
+    assert Enum.all?([:str, :agi, :vit, :int, :dex, :luk], &(Map.fetch!(values, &1) == 0))
 
     assert {
              PreRenewal.base_atk(values, false),

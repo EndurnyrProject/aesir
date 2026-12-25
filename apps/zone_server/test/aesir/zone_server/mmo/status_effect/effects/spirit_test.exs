@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SpiritTest do
   import Aesir.ZoneServer.Factory
 
   alias Aesir.Commons.Models.Character
+  alias Aesir.Commons.Models.InventoryItem
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.ClearBuffs
@@ -106,6 +107,21 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SpiritTest do
       assert effective(player, :str) == 50
       # Increase AGI 10 is worth 12 AGI on top of the raised stat.
       assert effective(player, :agi) == 62
+    end
+
+    test "raises a stat that equipment took below 0 from 0, and keeps the amount without it" do
+      player = player(:swordman_high, base_level: 65, job_level: 1, str: 3)
+      # Masamune takes 5 STR in both modes.
+      worn = [%InventoryItem{id: 1, nameid: 1165, amount: 1, equip: 34}]
+      armed = Calculator.calculate_stats(player.stats, @id, worn)
+      :ok = UnitRegistry.update_unit_state(:player, @id, %{player | stats: armed})
+      :ok = link(:rebirth, 5)
+
+      assert armed |> Calculator.calculate_stats(@id, worn) |> Stats.get_effective_stat(:str) ==
+               50
+
+      # 3 + 50
+      assert armed |> Calculator.calculate_stats(@id, []) |> Stats.get_effective_stat(:str) == 53
     end
 
     test "ends with Blessing and with Increase AGI, which keep any other link" do

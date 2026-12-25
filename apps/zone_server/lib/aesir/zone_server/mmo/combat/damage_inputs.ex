@@ -38,7 +38,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
 
   A live player reads its own stats. A monster's combatant stats already carry
   its status changes. Any other unit, or a player no longer in the registry,
-  sums its base stat, its equipment stat and its status stat.
+  sums its base stat, its equipment stat and its status stat; the player's sum
+  is capped to 0..65535 like its live stat.
   """
   @spec effective_stat(Combatant.t(), :str | :agi | :vit | :int | :dex | :luk) :: integer()
   def effective_stat(%Combatant{unit_type: :player, unit_id: unit_id} = unit, stat) do
@@ -47,7 +48,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
         PlayerStats.get_effective_stat(stats, stat)
 
       _missing ->
-        summed_stat(unit, stat)
+        unit |> summed_stat(stat) |> max(0) |> min(65_535)
     end
   end
 

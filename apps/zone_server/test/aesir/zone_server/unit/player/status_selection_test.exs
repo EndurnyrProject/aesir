@@ -4,9 +4,12 @@ defmodule Aesir.ZoneServer.Unit.Player.StatusSelectionTest do
   import Aesir.TestEtsSetup
 
   alias Aesir.Commons.Models.Character
+  alias Aesir.Commons.Models.InventoryItem
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.PlayerStateFixture
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Player.Stats.Modifiers
@@ -54,6 +57,56 @@ defmodule Aesir.ZoneServer.Unit.Player.StatusSelectionTest do
 
     traits = StatusSelection.affected_fields(["Pow", "Sta", "Wis", "Spl", "Con", "Crt"], :renewal)
     assert MapSet.subset?(MapSet.new([:patk, :smatk, :res, :mres, :hplus, :crate]), traits.combat)
+  end
+
+  test "a held food counts before the player's own stats are capped, any other status after" do
+    id = 7_719
+
+    player =
+      PlayerState.new(
+        Aesir.Factory.build(:character, id: id, account_id: id, class: 1, job_level: 1, str: 3)
+      )
+
+    :ok = UnitRegistry.register_player(player, self())
+    # Masamune takes 5 STR in both modes.
+    worn = [%InventoryItem{id: 1, nameid: 1165, amount: 1, equip: 34}]
+
+    str = fn ->
+      player.stats |> Calculator.calculate_stats(id, worn) |> Stats.get_effective_stat(:str)
+    end
+
+    assert str.() == 0
+
+    # 3 - 5 + 2 = 0
+    :ok = Interpreter.apply_status(:player, id, :sc_strfood, val1: 2, duration: 60_000)
+    assert str.() == 0
+
+    # 0 + 10
+    :ok = Interpreter.apply_status(:player, id, :sc_blessing, val1: 10, duration: 60_000)
+    assert str.() == 10
+
+    # 3 - 5 + 4 = 2, then + 10
+    :ok = Interpreter.apply_status(:player, id, :sc_strfood, val1: 4, duration: 60_000)
+    assert str.() == 12
+  end
+
+  test "a partial selection keeps the foods of the last full calculation in the player's own stat" do
+    before = %Stats{
+      combat_stats: %CombatStats{},
+      derived_stats: %DerivedStats{},
+      current_state: %CurrentState{},
+      modifiers: %Modifiers{status_effects: %{{:own, :str} => 5, str: 3}}
+    }
+
+    candidate =
+      put_in(before.modifiers.status_effects, %{{:own, :dex} => 2, str: 9})
+
+    partial = StatusSelection.affected_fields(["Str"], :pre_renewal)
+    projected = StatusSelection.project(before, candidate, partial)
+    assert projected.modifiers.status_effects == %{{:own, :str} => 5, str: 9}
+
+    full = StatusSelection.affected_fields(["All"], :pre_renewal)
+    assert StatusSelection.project(before, candidate, full) == candidate
   end
 
   test "empty and speed-only selections preserve published flee" do

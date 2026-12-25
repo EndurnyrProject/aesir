@@ -44,6 +44,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputsTest do
              state.stats.base_stats.luk
   end
 
+  test "a player gone from the world never counts a stat below 0" do
+    state = PlayerState.new(Aesir.Factory.build(:character, id: 7_004, account_id: 7_004, vit: 3))
+    state = put_in(state.stats.modifiers.equipment, %{vit: -5})
+
+    assert DamageInputs.effective_stat(PlayerState.to_combatant(state), :vit) == 0
+  end
+
   test "a monster's stat is its calculated value" do
     definition = TestMob.definition(stats: %{str: 1, agi: 1, vit: 42, int: 17, dex: 1, luk: 1})
 

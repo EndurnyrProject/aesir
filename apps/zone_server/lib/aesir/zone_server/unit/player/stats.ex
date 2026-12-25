@@ -5,6 +5,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Modifiers do
   Defined outside the `Stats` module so `%Modifiers{}` can serve as the struct
   default for `stats.modifiers` — a nested module's struct cannot be used as a
   field default within the module that defines it.
+
+  In `status_effects`, what a food adds to a stat sits under `{:own, stat}`,
+  apart from every other status, which adds to `stat`
+  (`Stats.get_own_stat/2`).
   """
 
   use TypedStruct
@@ -52,6 +56,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
   alias Aesir.ZoneServer.Unit.Stats
 
   @riding_option_bit Option.id(:riding)
+
+  @stats [:str, :agi, :vit, :int, :dex, :luk, :pow, :sta, :wis, :spl, :con, :crt]
+  @max_stat 65_535
 
   # `bonus bAllStats,n` grants n to each of the six primary stats only; the
   # trait stats (POW/STA/WIS/SPL/CON/CRT) have their own `bAllTraitStats`.
@@ -589,34 +596,34 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
     do: Map.new(@primary_stats, &{&1, get_effective_stat(stats, &1)})
 
   @doc """
-  Gets the effective value of a stat including all modifiers.
+  Gets the effective value of a stat: the player's own (`get_own_stat/2`) plus
+  what held statuses add, capped to 0..65535 again.
   """
-  @spec get_effective_stat(t(), atom()) :: integer()
-  def get_effective_stat(%__MODULE__{} = stats, stat_name)
-      when stat_name in [
-             :str,
-             :agi,
-             :vit,
-             :int,
-             :dex,
-             :luk,
-             :pow,
-             :sta,
-             :wis,
-             :spl,
-             :con,
-             :crt
-           ] do
+  @spec get_effective_stat(t(), atom()) :: 0..65_535
+  def get_effective_stat(%__MODULE__{} = stats, stat_name) when stat_name in @stats,
+    do: cap_stat(get_own_stat(stats, stat_name) + get_status_modifier(stats, stat_name))
+
+  @doc """
+  Gets the player's own value of a stat, the one statuses add to: allocated
+  points, job, passive skill, equipment and card bonuses and held foods, capped
+  to 0..65535.
+  """
+  @spec get_own_stat(t(), atom()) :: 0..65_535
+  def get_own_stat(%__MODULE__{} = stats, stat_name) when stat_name in @stats do
     base_value = Map.get(stats.base_stats, stat_name, 0)
 
     job_bonus = Map.get(stats.modifiers.job_bonuses, stat_name, 0)
     equipment_bonus = Map.get(stats.modifiers.equipment, stat_name, 0)
-    status_bonus = Map.get(stats.modifiers.status_effects, stat_name, 0)
+    food_bonus = Map.get(stats.modifiers.status_effects, {:own, stat_name}, 0)
     passive_bonus = stats.modifiers |> Map.get(:passive, %{}) |> Map.get(stat_name, 0)
 
-    base_value + job_bonus + equipment_bonus + status_bonus + passive_bonus +
-      all_stats_bonus(stats, stat_name)
+    cap_stat(
+      base_value + job_bonus + equipment_bonus + food_bonus + passive_bonus +
+        all_stats_bonus(stats, stat_name)
+    )
   end
+
+  defp cap_stat(value), do: value |> max(0) |> min(@max_stat)
 
   defp all_stats_bonus(%__MODULE__{} = stats, stat_name) when stat_name in @primary_stats do
     get_equipment_modifier(stats, :all_stats)

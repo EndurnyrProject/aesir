@@ -38,7 +38,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Spirit do
   import Aesir.ZoneServer.Mmo.StatusEffect.Helpers, only: [put_state: 3]
 
   alias Aesir.ZoneServer.Mmo.SoulLink
-  alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -72,14 +71,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Spirit do
   defp rebirth_gains(player_id) do
     {:ok, {_module, %PlayerState{stats: stats}, _pid}} = UnitRegistry.get_unit(:player, player_id)
     raised_to = min(stats.progression.base_level - 10, @rebirth_stat_cap)
-    scripted = ModifierCalculator.get_scripted_modifiers(:player, player_id)
 
-    Map.new(@primary_stats, fn stat ->
-      own =
-        Stats.get_effective_stat(stats, stat) - Stats.get_status_modifier(stats, stat) +
-          Map.get(scripted, stat, 0)
-
-      {stat, max(raised_to - max(own, 0), 0)}
-    end)
+    Map.new(@primary_stats, &{&1, max(raised_to - Stats.get_own_stat(stats, &1), 0)})
   end
 end
