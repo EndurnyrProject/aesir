@@ -3613,6 +3613,7 @@
   locations:
     - both_accessory
   name: Osiris Card
+  on_equip: bonus(ctx, :restart_full_recover, 1)
   type: card
   weight: 10
 - aegis_name: Berzebub_Card
@@ -33575,6 +33576,19 @@
 - aegis_name: Latent_Release_SU
   id: 27402
   name: Latent Release (Summoner)
+  on_equip: |-
+    ctx = bonus(ctx, {:subrace, :player_doram}, 12)
+    ctx = bonus(ctx, {:subrace, :player_human}, 12)
+    ctx = bonus(ctx, :restart_full_recover, 1)
+    ctx = if job_is(ctx, :base_job, :summoner) do
+      ctx = bonus(ctx, {:addele, :all}, 25)
+      ctx = bonus(ctx, {:magic_addele, :all}, 25)
+      ctx = bonus(ctx, :no_knockback, 1)
+      ctx
+    else
+      ctx
+    end
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Latent_Release_SJ
@@ -36769,6 +36783,7 @@
 - aegis_name: ReactorZ_Reincarnation
   id: 29441
   name: Z-Reincarnation
+  on_equip: bonus(ctx, :restart_full_recover, 1)
   subtype: enchant
   type: card
 - aegis_name: ReactorZ_NoDispell
@@ -37754,11 +37769,13 @@
 - aegis_name: Soullinker_Middle
   id: 29652
   name: Soul Linker Stone (Middle)
+  on_equip: bonus(ctx, {:skill_atk, 469}, 20)
   subtype: enchant
   type: card
 - aegis_name: Soullinker_Bottom
   id: 29653
   name: Soul Linker Stone (Bottom)
+  on_equip: bonus(ctx, :varcast_rate, (-2 * skill_lv(ctx, 463)))
   subtype: enchant
   type: card
 - aegis_name: Soulreaper_Robe
@@ -41602,6 +41619,7 @@
 - aegis_name: Resurrection_J
   id: 300304
   name: Rebirth
+  on_equip: bonus(ctx, :restart_full_recover, 1)
   subtype: enchant
   type: card
 - aegis_name: Reflection_Atk5
@@ -41727,6 +41745,11 @@
   locations:
     - both_accessory
   name: Sealed Osiris Card
+  on_equip: |-
+    ctx = bonus(ctx, :restart_full_recover, 1)
+    ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 1000)
+    ctx = bonus(ctx, {:sp_loss_bonus, 10000}, 100)
+    ctx
   type: card
   weight: 10
 - aegis_name: Sealed_Orc_Hero_Card_J

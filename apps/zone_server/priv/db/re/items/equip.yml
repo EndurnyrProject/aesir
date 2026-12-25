@@ -61213,6 +61213,29 @@
   locations:
     - head_top
   name: Shaman Hat
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = if job_is(ctx, :base_class, :mage) do
+      bonus(ctx, :varcast_rate, -3)
+    else
+      ctx
+    end
+    ctx = if job_is(ctx, :base_class, :soul_linker) do
+      auto_cast(ctx, %{force: 1, flag: 338, trigger: :attack, skill_id: 468}, 5, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 7) do
+      bonus(ctx, :int, 2)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :int, (refine(ctx) - 10))
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -65774,6 +65797,24 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :critical, (refine(ctx) * 2))
+    ctx = bonus(ctx, :fixcast_rate, -2)
+    ctx = if (refine(ctx) >= 7) do
+      bonus(ctx, :matk, 20)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 9) do
+      ctx = bonus(ctx, :varcast_rate, -20)
+      ctx = bonus(ctx, {:skill_use_sp, 468}, 5)
+      ctx = bonus(ctx, {:skill_use_sp, 469}, 5)
+      ctx
+    else
+      ctx
+    end
+    ctx = auto_cast(ctx, %{force: 1, flag: 849, trigger: :when_hit, skill_id: 470}, skill_lv(ctx, 470), (if((refine(ctx) >= 7), do: (1 + 3), else: 1) * 10))
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -87131,6 +87172,64 @@
   locations:
     - head_top
   name: Ermac's Veil (OSM)
+  on_equip: |-
+    ctx = bonus(ctx, :int, 3)
+    ctx = bonus(ctx, :dex, 3)
+    ctx = bonus(ctx, :matk, 10)
+    ctx = bonus(ctx, :mdef, 10)
+    ctx = if (refine(ctx) >= 5) do
+      if (skill_lv(ctx, 469) == 10) do
+        ctx = bonus(ctx, :max_hp, 3000)
+        ctx = if (skill_lv(ctx, 467) == 7) do
+          ctx = grant_skill(ctx, 13, 10)
+          ctx = if (skill_lv(ctx, 468) == 7) do
+            grant_skill(ctx, 92, 5)
+          else
+            ctx
+          end
+          ctx
+        else
+          ctx
+        end
+        ctx
+      else
+        ctx
+      end
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 7) do
+      ctx = bonus(ctx, :def, 15)
+      ctx = bonus(ctx, {:skill_atk, 469}, 10)
+      ctx = bonus(ctx, {:skill_atk, 13}, 20)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 8) do
+      ctx = bonus(ctx, :flee, 15)
+      ctx = bonus(ctx, {:skill_atk, 469}, 15)
+      ctx = bonus(ctx, {:skill_atk, 13}, 25)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 9) do
+      ctx = bonus(ctx, :matk, 15)
+      ctx = bonus(ctx, {:skill_atk, 469}, 20)
+      ctx = bonus(ctx, {:skill_atk, 13}, 30)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      ctx = bonus(ctx, {:skill_varcast_rate, 467}, -50)
+      ctx = bonus(ctx, {:skill_varcast_rate, 468}, -50)
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -125850,6 +125949,32 @@
   locations:
     - garment
   name: Old Morocc Shawl
+  on_equip: |-
+    ctx = bonus(ctx, :max_hp_rate, 5)
+    ctx = bonus(ctx, :flee, 10)
+    ctx = if (refine(ctx) >= 7) do
+      bonus(ctx, :flee, 20)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 8) do
+      ctx = bonus(ctx, :flee, 30)
+      ctx = bonus(ctx, :restart_full_recover, 1)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 9) do
+      bonus(ctx, :flee, 40)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :perfect_dodge, 250)
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -150320,6 +150445,59 @@
     - right_hand
   magic_attack: 100
   name: Karlite Staff
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = bonus(ctx, :int, 3)
+    ctx = if (refine(ctx) >= 5) do
+      ctx = bonus(ctx, :matk_rate, 2)
+      ctx = bonus(ctx, :aspd, 1)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 7) do
+      ctx = bonus(ctx, :matk, 10)
+      ctx = bonus(ctx, {:skill_atk, 469}, 20)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 9) do
+      ctx = bonus(ctx, :matk, 20)
+      ctx = bonus(ctx, {:skill_varcast_rate, 469}, -20)
+      ctx = grant_skill(ctx, 484, 5)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      ctx = bonus(ctx, :matk_rate, 3)
+      ctx = bonus(ctx, :max_hp, 700)
+      ctx = bonus(ctx, {:magic_atk_ele, :shadow}, 2)
+      ctx = bonus(ctx, {:magic_atk_ele, :earth}, 2)
+      ctx = bonus(ctx, {:magic_atk_ele, :fire}, 2)
+      ctx = bonus(ctx, {:magic_atk_ele, :ghost}, 2)
+      ctx = bonus(ctx, {:magic_atk_ele, :holy}, 2)
+      ctx = bonus(ctx, {:magic_atk_ele, :water}, 2)
+      ctx = bonus(ctx, {:magic_atk_ele, :wind}, 2)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 12) do
+      ctx = bonus(ctx, :delay_rate, -5)
+      ctx = bonus(ctx, {:magic_atk_ele, :shadow}, 3)
+      ctx = bonus(ctx, {:magic_atk_ele, :earth}, 3)
+      ctx = bonus(ctx, {:magic_atk_ele, :fire}, 3)
+      ctx = bonus(ctx, {:magic_atk_ele, :ghost}, 3)
+      ctx = bonus(ctx, {:magic_atk_ele, :holy}, 3)
+      ctx = bonus(ctx, {:magic_atk_ele, :water}, 3)
+      ctx = bonus(ctx, {:magic_atk_ele, :wind}, 3)
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   slots: 1
@@ -181692,6 +181870,37 @@
   locations:
     - head_top
   name: Pink Shampoo Hat
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 15)
+    ctx = bonus(ctx, :def, (50 * refine(ctx)))
+    ctx = grant_skill(ctx, 25, 1)
+    ctx = if (refine(ctx) >= 5) do
+      ctx = bonus(ctx, :delay_rate, -10)
+      ctx = bonus(ctx, :max_hp_rate, 20)
+      ctx = bonus(ctx, :max_sp_rate, 20)
+      ctx = bonus(ctx, {:subrace, :all}, 10)
+      ctx = if (refine(ctx) >= 9) do
+        ctx = bonus(ctx, :delay_rate, -10)
+        ctx = bonus(ctx, {:skill_varcast_rate, 462}, -50)
+        ctx = bonus(ctx, {:skill_varcast_rate, 464}, -50)
+        ctx = bonus(ctx, {:subrace, :all}, 10)
+        ctx = if (refine(ctx) >= 11) do
+          ctx = bonus(ctx, :delay_rate, -10)
+          ctx = bonus(ctx, {:skill_varcast_rate, 462}, -50)
+          ctx = bonus(ctx, {:skill_varcast_rate, 464}, -50)
+          ctx
+        else
+          ctx
+        end
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -181708,6 +181917,37 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 15)
+    ctx = bonus(ctx, :def, (50 * refine(ctx)))
+    ctx = grant_skill(ctx, 25, 1)
+    ctx = if (refine(ctx) >= 5) do
+      ctx = bonus(ctx, :delay_rate, -10)
+      ctx = bonus(ctx, :max_hp_rate, 20)
+      ctx = bonus(ctx, :max_sp_rate, 20)
+      ctx = bonus(ctx, {:subrace, :all}, 10)
+      ctx = if (refine(ctx) >= 9) do
+        ctx = bonus(ctx, :delay_rate, -10)
+        ctx = bonus(ctx, {:skill_varcast_rate, 462}, -50)
+        ctx = bonus(ctx, {:skill_varcast_rate, 464}, -50)
+        ctx = bonus(ctx, {:subrace, :all}, 10)
+        ctx = if (refine(ctx) >= 11) do
+          ctx = bonus(ctx, :delay_rate, -10)
+          ctx = bonus(ctx, {:skill_varcast_rate, 462}, -50)
+          ctx = bonus(ctx, {:skill_varcast_rate, 464}, -50)
+          ctx
+        else
+          ctx
+        end
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -201411,6 +201651,24 @@
   locations:
     - left_hand
   name: Shield of Phoenix
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 30)
+    ctx = bonus(ctx, :short_atk_rate, 15)
+    ctx = bonus(ctx, :max_hp_rate, (3 * refine(ctx)))
+    ctx = bonus(ctx, :max_sp_rate, (3 * refine(ctx)))
+    ctx = if (refine(ctx) >= 5) do
+      ctx = bonus(ctx, :heal_power2, 20)
+      ctx = bonus(ctx, :item_heal_rate, 20)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 7) do
+      bonus(ctx, :restart_full_recover, 1)
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -232680,6 +232938,24 @@
   no_guild_storage: true
   no_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :matk_rate, 3)
+    ctx = if (base_level(ctx) >= 60) do
+      bonus(ctx, :varcast_rate, -10)
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 75) do
+      bonus(ctx, {:skill_atk, 469}, 10)
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 90) do
+      bonus(ctx, {:skill_atk, 469}, 15)
+    else
+      ctx
+    end
+    ctx
   range: 1
   subtype: staff
   type: weapon

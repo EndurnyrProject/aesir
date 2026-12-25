@@ -3535,6 +3535,7 @@
   locations:
     - both_accessory
   name: Osiris Card
+  on_equip: bonus(ctx, :restart_full_recover, 1)
   type: card
   weight: 10
 - aegis_name: Berzebub_Card
