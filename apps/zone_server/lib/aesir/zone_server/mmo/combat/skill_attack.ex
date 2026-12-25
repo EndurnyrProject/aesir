@@ -59,6 +59,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   alias Aesir.ZoneServer.Mmo.Combat.SkillLanding
   alias Aesir.ZoneServer.Mmo.Combat.SkillRange
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
+  alias Aesir.ZoneServer.Mmo.Combat.Survival
   alias Aesir.ZoneServer.Mmo.Combat.TargetedPenalty
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill
@@ -2422,7 +2423,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     %{
       hit?: hit?,
       target_survives?:
-        coma? or not hit? or taken == 0 or known_target_survives?(target_state, taken),
+        coma? or not hit? or taken == 0 or Survival.outlives?(target_state, taken),
       coma?: coma?
     }
   end
@@ -2440,13 +2441,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       coma?: coma?,
       target_survives?: Map.get(hit, :survives?, result.target_survives?) or coma?
     })
-  end
-
-  defp known_target_survives?(target_state, damage) do
-    case target_hp(target_state) do
-      hp when is_integer(hp) -> hp > damage
-      nil -> false
-    end
   end
 
   # A hit pushes only when it dealt at least one damage per division, unless the
@@ -2477,10 +2471,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       :knockback_direction
     ])
   end
-
-  defp target_hp(%{stats: %{current_state: %{hp: hp}}}) when is_integer(hp), do: hp
-  defp target_hp(%{hp: hp}) when is_integer(hp), do: hp
-  defp target_hp(_target_state), do: nil
 
   # The cast skill's own accuracy bonus and the attacker's standing bonus stay
   # separate: they compound on the raw hit rate rather than summing.

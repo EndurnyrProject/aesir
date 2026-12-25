@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses
+  alias Aesir.ZoneServer.Mmo.Combat.Survival
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell, as: SkillUnitCell
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -294,7 +295,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   defp ensure_living(%SkillUnitCell{} = cell),
     do: if(SkillUnitCell.flag?(cell, :targetable), do: :ok, else: {:error, :target_dead})
 
-  defp ensure_living(state), do: if(Unit.living?(state), do: :ok, else: {:error, :target_dead})
+  defp ensure_living(state),
+    do: if(Survival.reachable?(state), do: :ok, else: {:error, :target_dead})
 
   defp equipment_distance(attacker, skill_id, opts) do
     if Keyword.get(opts, :equipment_blow, true),

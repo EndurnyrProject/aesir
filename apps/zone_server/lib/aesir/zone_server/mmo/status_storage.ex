@@ -229,7 +229,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
       expires_at: if(duration && duration > 0, do: now_ms + duration, else: nil),
       next_tick_at: StatusEntry.first_tick_at(tick, status_params, now_ms),
       tick_count: 0,
-      generation: System.unique_integer([:monotonic, :positive])
+      generation: StatusEntry.next_generation()
     }
   end
 

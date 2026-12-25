@@ -366,6 +366,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Resolver do
     "SC_JOINTBEAT" => :sc_jointbeat,
     "SC_KAAHI" => :sc_kaahi,
     "SC_KAITE" => :sc_kaite,
+    "SC_KAIZEL" => :sc_kaizel,
     "SC_KAUPE" => :sc_kaupe,
     "SC_LONGING" => :sc_longing,
     "SC_LOUD" => :sc_loud,

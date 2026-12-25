@@ -37,6 +37,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.Combat.SkillHitDisplay
   alias Aesir.ZoneServer.Mmo.Combat.SkillLanding
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
+  alias Aesir.ZoneServer.Mmo.Combat.Survival
   alias Aesir.ZoneServer.Mmo.Combat.TargetedPenalty
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -1681,10 +1682,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
        ) do
     if is_integer(owner) or StatusStorage.has_status?(:mob, id, :sc_meltdown) do
       attack_flag = normal_attack_flag(attacker)
-      hp = target.state.__struct__.get_stats(target.state).hp
-
-      event =
-        EquipProcDispatch.event(attack_flag, damage, hit_info, target_survives?: hp > damage)
+      survives? = Survival.outlives?(target.state, damage)
+      event = EquipProcDispatch.event(attack_flag, damage, hit_info, target_survives?: survives?)
 
       {:ok, attacker, target, event, attack_flag}
     else

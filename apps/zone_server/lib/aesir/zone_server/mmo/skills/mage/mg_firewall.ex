@@ -121,7 +121,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFirewall do
   # Strikes again while the cell has budget and strikes left this pass and the
   # target was neither killed nor moved. Each strike spends one budget, even one
   # the target was not open to. `sequence` carries what the pass's earlier
-  # strikes dealt and the HP the target had when they began.
+  # strikes dealt and the HP the target had when they began; both start over
+  # after a killing strike the target came back from.
   defp burn(group, caster, target, budget, strikes, sequence) do
     report = strike(group, caster, target, sequence)
     budget = budget - 1
@@ -132,11 +133,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFirewall do
   end
 
   defp next_strike(sequence, report) do
-    sequence = Keyword.update!(sequence, :prior_damage, &(&1 + report.damage))
+    dealt = sequence[:prior_damage] + report.damage
 
     case report do
-      %{hp_before: hp} when is_integer(hp) -> Keyword.put_new(sequence, :hp_before, hp)
-      _unknown -> sequence
+      %{hp_before: hp} when is_integer(hp) and dealt >= hp -> [prior_damage: 0]
+      %{hp_before: hp} when is_integer(hp) -> [prior_damage: dealt, hp_before: hp]
+      _unknown -> Keyword.put(sequence, :prior_damage, dealt)
     end
   end
 

@@ -42,6 +42,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrKyrie do
     to: Effect,
     as: :show_refusal_on_cell
 
+  @doc "The status values of a level `level` barrier on a holder with `max_hp`."
+  @spec barrier(non_neg_integer(), pos_integer()) :: keyword(integer())
+  def barrier(max_hp, level),
+    do: [val1: level, val2: div(max_hp * (2 * level + 10), 100), val3: div(level, 2) + 5]
+
   # A missing or unreachable target is refused before the cost by the
   # interpreter's own target checks; the shield's own target resolution is the
   # implementation's business, so this module declares no cast-begin gate.
@@ -92,16 +97,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrKyrie do
     do: {:error, :monster_target}
 
   defp start(holder, {unit_type, unit_id}, caster_id, level, definition) do
-    StatusInterpreter.apply_status(unit_type, unit_id, :sc_kyrie,
-      val1: level,
-      val2: barrier_hp(holder, level),
-      val3: div(level, 2) + 5,
+    params = [
       caster_id: caster_id,
       duration: Definition.table_at_level(definition.duration, level)
+    ]
+
+    StatusInterpreter.apply_status(
+      unit_type,
+      unit_id,
+      :sc_kyrie,
+      barrier(max_hp(holder), level) ++ params
     )
   end
-
-  defp barrier_hp(holder, level), do: div(max_hp(holder) * (2 * level + 10), 100)
 
   defp max_hp(%HomunculusState{max_hp: max_hp}), do: max_hp
   defp max_hp(%{stats: %{derived_stats: %{max_hp: max_hp}}}), do: max_hp

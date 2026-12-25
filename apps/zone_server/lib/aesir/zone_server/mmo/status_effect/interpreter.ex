@@ -367,6 +367,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Interpreter do
   @doc "Removes the statuses death ends; see `StatusEffect.Removal.remove_on_death/3`."
   defdelegate remove_on_death(unit_type, unit_id, opts \\ []), to: Removal
 
+  @doc "Removes the statuses death ends; see `StatusEffect.Removal.remove_on_death_with_events/3`."
+  defdelegate remove_on_death_with_events(unit_type, unit_id, opts \\ []), to: Removal
+
   @doc "Ends the statuses a map change ends; see `StatusEffect.Removal.remove_on_map_change/2`."
   defdelegate remove_on_map_change(unit_type, unit_id), to: Removal
 

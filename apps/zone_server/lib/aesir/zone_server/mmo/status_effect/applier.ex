@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Applier do
   require Logger
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.Combat.Survival
   alias Aesir.ZoneServer.Mmo.StatusEffect.ContextBuilder
   alias Aesir.ZoneServer.Mmo.StatusEffect.MobParameters
   alias Aesir.ZoneServer.Mmo.StatusEffect.Notifications
@@ -237,7 +238,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Applier do
   defp start_delayed(unit_type, unit_id, status_id, status_params, duration) do
     with %{} = definition <- Registry.get_definition(status_id),
          {:ok, {_module, target_state, _pid}} <- UnitRegistry.get_unit(unit_type, unit_id),
-         true <- Unit.living?(target_state) do
+         true <- Survival.reachable?(target_state) do
       unit_type
       |> create_and_store(unit_id, status_id, status_params, definition, duration)
       |> finish_apply_result(unit_type, unit_id, status_params)

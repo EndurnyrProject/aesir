@@ -12,6 +12,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   At landing the hit is dropped when its target died or was replaced, left the
   caster's map, moved beyond the distance at scheduling plus 14 cells, or is a
   player under spawn invincibility, and when the caster itself is between maps.
+  The player's session checks its invincibility again when the damage arrives,
+  since another hit may have killed and revived it meanwhile.
   A dead monster's session lands its pending hits from where it fell.
 
   Damage a unit returns for a hit it was dealt (Reflect Shield, equipment
@@ -337,6 +339,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
 
     :ok
   end
+
+  @doc "Whether this process is landing a delayed hit now."
+  @spec landing?() :: boolean()
+  def landing?, do: Process.get(@landing) != nil
 
   @doc "Whether this process holds a pending (or landing) hit of `caster`."
   @spec pending?(caster()) :: boolean()

@@ -34,6 +34,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   alias Aesir.ZoneServer.Mmo.Combat.SkillLanding
   alias Aesir.ZoneServer.Mmo.Combat.SkillRange
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
+  alias Aesir.ZoneServer.Mmo.Combat.Survival
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
@@ -41,7 +42,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Devotion
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.Woe.Rules
-  alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -1218,7 +1218,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
 
     %{
       hit?: hit?,
-      target_survives?: coma? or not hit? or known_target_survives?(target_state, final_damage),
+      target_survives?: coma? or not hit? or Survival.outlives?(target_state, final_damage),
       coma?: coma?
     }
   end
@@ -1297,20 +1297,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
 
   defp additional_effect?(target_state, damage, hit_info, coma?) do
     connected_hit?(hit_info, damage) and
-      (coma? or known_target_survives?(target_state, damage))
+      (coma? or Survival.outlives?(target_state, damage))
   end
 
   # A connected hit: `DamageShared.hit_class/3` of the prepared hit.
   defp connected_hit?(hit_info, damage) do
     immediate? = get_in(hit_info, [:proc, :immediate?]) || false
     DamageShared.hit_class(hit_info, damage, immediate?) == :hit
-  end
-
-  defp known_target_survives?(target_state, damage) do
-    case target_hp(target_state) do
-      hp when is_integer(hp) -> hp > damage
-      nil -> false
-    end
   end
 
   defp target_hp(%{stats: %{current_state: %{hp: hp}}}) when is_integer(hp), do: hp
@@ -1320,7 +1313,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   defp ensure_living_target(_target_state, :skill_unit), do: :ok
 
   defp ensure_living_target(target_state, _target_type) do
-    if Unit.living?(target_state), do: :ok, else: {:error, :target_dead}
+    if Survival.reachable?(target_state), do: :ok, else: {:error, :target_dead}
   end
 
   defp resolve_skill_unit_target(unit_type, target_id) do

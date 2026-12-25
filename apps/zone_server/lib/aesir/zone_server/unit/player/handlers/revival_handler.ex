@@ -7,6 +7,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandler do
   from 99% of the experience to the next level (at the maximum base level, of
   the experience limit). The save is armed again by a base level gained from
   experience, or by a new login.
+
+  Kaizel answers a death already paid for, off GvG maps: the player stands back
+  up instead of leaving a corpse.
+
+  Attackers ask `Combat.Survival` whether their target comes back, from their
+  own process: each revival publishes the player's invincibility no later than
+  it uses itself up.
   """
 
   alias Aesir.Net.Resurrect
@@ -16,10 +23,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandler do
   alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
+  alias Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection
   alias Aesir.ZoneServer.Mmo.Skills.Monk.MoSteelbody
+  alias Aesir.ZoneServer.Mmo.Skills.Priest.PrKyrie
+  alias Aesir.ZoneServer.Mmo.Skills.SoulLinker.SlKaizel
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusEntry
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.SitHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -28,6 +43,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandler do
   alias Aesir.ZoneServer.Unit.Player.Stats
 
   @mental_strength_level 5
+  @resurrection_level 1
+  @kyrie_level 10
 
   # What Frenzy leaves of the save's full heal: 1 HP plus the 1 HP respawn heal.
   @frenzy_hp 2
@@ -43,7 +60,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandler do
   """
   @spec guardian_angel(SessionState.t()) :: {:saved, SessionState.t()} | :none
   def guardian_angel(%{game_state: %PlayerState{} = player} = state) do
-    if saves?(player), do: {:saved, save(state)}, else: :none
+    if saved_by_angel?(player), do: {:saved, save(state)}, else: :none
+  end
+
+  @doc "Whether the player's guardian angel would answer a killing blow now."
+  @spec saved_by_angel?(PlayerState.t()) :: boolean()
+  def saved_by_angel?(%PlayerState{guardian_angel_used: true}), do: false
+
+  def saved_by_angel?(%PlayerState{stats: %{progression: progression}}) do
+    JobLineage.super_novice_classed?(progression.job_id) and
+      next_level_within_reach?(progression, Leveling.next_base_exp(progression))
   end
 
   @doc "Arms the save again for a Super Novice who gained a base level from experience."
@@ -55,18 +81,70 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandler do
 
   def rearm_guardian_angel(player), do: player
 
-  defp saves?(%PlayerState{guardian_angel_used: true}), do: false
+  @doc "The Kaizel that would answer the player's death: none on a GvG map."
+  @spec held_kaizel(PlayerState.t()) :: StatusEntry.t() | nil
+  def held_kaizel(%PlayerState{character_id: id, map_name: map_name}) do
+    unless MapFlags.gvg2?(map_name), do: StatusStorage.get_status(:player, id, :sc_kaizel)
+  end
 
-  defp saves?(%PlayerState{stats: %{progression: progression}}) do
-    JobLineage.super_novice_classed?(progression.job_id) and
-      next_level_within_reach?(progression, Leveling.next_base_exp(progression))
+  @doc """
+  Kaizel: stands the player back up where its death was just paid for.
+
+  It revives with the `kaizel` entry's percent of the max HP the player's
+  statuses still give it and its SP unchanged, or at full HP and SP with full
+  recovery equipment, invincible and shown as resurrected. Then every status a
+  death ends is over, and Kyrie Eleison 10 rises for the skill's `duration2`.
+
+  Nothing else the player was doing stops: its walk, its attack order and a cast
+  the damage did not interrupt go on. `dealt_at` is when the killing hit was
+  dealt (`DamageApplication`); a status started since is one of that hit's
+  effects, which come after the revive and stay.
+  """
+  @spec kaizel(SessionState.t(), StatusEntry.t(), pos_integer() | nil) :: SessionState.t()
+  def kaizel(state, %StatusEntry{val1: level, val2: hp_percent} = kaizel, dealt_at \\ nil) do
+    {:noreply, state} = SitHandler.handle_force_stand(state)
+
+    state =
+      state
+      |> HealthHandler.revive(hp_percent)
+      |> end_statuses(kaizel, dealt_at)
+
+    id = state.game_state.character_id
+    Effect.show_as(id, {:player, id}, AllResurrection.definition().id, @resurrection_level)
+    start_kyrie(state, level)
+  end
+
+  defp end_statuses(%{game_state: %{character_id: id} = player} = state, kaizel, dealt_at) do
+    # The Kaizel just used ends too, even one given after the hit was dealt.
+    limit = dealt_at && max(dealt_at, kaizel.generation + 1)
+
+    {:ok, events} =
+      StatusInterpreter.remove_on_death_with_events(:player, id, started_before: limit)
+
+    :ok = StatusStorage.reset_storm_gust_counter(:player, id)
+
+    state
+    |> StateCommit.commit(PlayerState.cancel_combo(player))
+    |> StatusManager.refresh_events(events)
+  end
+
+  defp start_kyrie(%{game_state: player} = state, kaizel_level) do
+    params =
+      PrKyrie.barrier(player.stats.derived_stats.max_hp, @kyrie_level) ++
+        [
+          caster_id: player.character_id,
+          duration: Definition.duration2_at_level(SlKaizel.definition(), kaizel_level)
+        ]
+
+    {:reply, _outcome, state} = StatusManager.handle_apply_status(:sc_kyrie, params, state)
+    state
   end
 
   defp next_level_within_reach?(%{base_exp: exp}, needed),
     do: needed > 0 and exp * 100 >= needed * 99
 
   defp save(%{game_state: player} = state) do
-    state = put_in(state.game_state.guardian_angel_used, true)
+    state = Invincibility.start(put_in(state.game_state.guardian_angel_used, true))
     {:noreply, state} = HealthHandler.set_vitals([hp: revived_hp(player), sp: :max], state)
 
     resurrection = %Resurrect{gid: player.character_id, type: 0}
@@ -74,7 +152,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandler do
     Broadcast.to_visible_players(state.game_state, resurrection)
 
     state
-    |> Invincibility.start()
     |> start_mental_strength()
     |> clear_pvp_points()
   end

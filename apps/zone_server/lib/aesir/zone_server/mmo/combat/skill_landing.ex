@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillLanding do
   alias Aesir.ZoneServer.Mmo.Combat.EquipComa
   alias Aesir.ZoneServer.Mmo.Combat.EquipDrain
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
+  alias Aesir.ZoneServer.Mmo.Combat.Survival
   alias Aesir.ZoneServer.Unit.Ref
 
   @typedoc """
@@ -143,7 +144,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillLanding do
       pending: nil,
       taken: damage,
       class: class,
-      survives?: damage == 0 or survives?(p.target_state, damage)
+      survives?: damage == 0 or Survival.outlives?(p.target_state, damage)
     })
     |> put_delivery(delivery)
   end
@@ -214,13 +215,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillLanding do
   end
 
   def refresh_proc(hit_info, _attacker, _target, _target_state), do: hit_info
-
-  defp survives?(target_state, damage) do
-    case DelayedHit.hp(target_state) do
-      hp when is_integer(hp) -> hp > damage
-      nil -> false
-    end
-  end
 
   defp put_delivery(hit, :unchanged), do: hit
 

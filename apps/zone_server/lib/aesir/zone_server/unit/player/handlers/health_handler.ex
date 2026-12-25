@@ -5,13 +5,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   When a player takes damage their own HP bar is updated via a `ParamChange`
   (SP_HP). `UnitHp` is reserved for monster HP bars and is not used here.
 
-  On death the player is marked `:dead` and nearby players receive a
-  `UnitDespawn` with the died reason, while the corpse remains spatially present
-  for observer delivery and corpse-targeted skills; the natural regeneration
-  timing restarts from scratch. Respawn revives the player and warps them to
-  their save point — or, on a gvg-active castle map, to the castle's same-map
-  respawn point; if that warp fails (e.g. the save map is unknown) it falls back
-  to resurrecting in place and standing the sprite back up via a `Resurrect`.
+  A player's death is first paid for (experience, PvP points, spheres,
+  companions, the natural regeneration timing). Under Kaizel the player then
+  stands back up (`RevivalHandler.kaizel/3`). Otherwise it is marked `:dead` and
+  nearby players receive a `UnitDespawn` with the died reason, while the corpse
+  remains spatially present for observer delivery and corpse-targeted skills.
+  Respawn revives the player and warps them to their save point — or, on a
+  gvg-active castle map, to the castle's same-map respawn point; if that warp
+  fails (e.g. the save map is unknown) it falls back to resurrecting in place
+  and standing the sprite back up via a `Resurrect`.
   """
 
   require Logger
@@ -97,6 +99,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   HP and triggers death handling when HP reaches 0. Dead players ignore damage.
   HP damage from a source stands a seated player and opens the logout window;
   death moves the window into the past.
+  A delayed hit (`:landing?`) is dropped while the player is invincible.
   Active zero-damage notifications reach statuses without changing HP. A hit
   carrying a `:proc_event` runs this player's when-hit equipment procs once its
   HP changed, unless the hit killed them: a player saved from the death
@@ -118,6 +121,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
       ) do
     {:noreply, state}
   end
+
+  # A delayed hit that found the player vulnerable, before another one killed
+  # it and it came back.
+  def apply_damage(
+        _damage,
+        _attacker_id,
+        %{landing?: true},
+        %{game_state: %{invincible_timer: timer}} = state
+      )
+      when timer != nil,
+      do: {:noreply, state}
 
   def apply_damage(damage, attacker_id, metadata, state)
       when is_integer(damage) and damage > 0 do
@@ -148,7 +162,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
     if new_hp == 0 do
       state = maybe_interrupt_cast(state, metadata, damage)
-      {:noreply, state} = handle_death(normalize_attacker(attacker_id), state)
+
+      {:noreply, state} =
+        handle_death(normalize_attacker(attacker_id), state, Map.get(metadata, :dealt_at))
 
       if PlayerState.living?(state.game_state), do: settle_survival(state, attacker_id, metadata)
       {:noreply, state}
@@ -376,6 +392,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   """
   @spec apply_coma(Ref.t() | integer() | nil, map(), SessionState.t()) ::
           {:noreply, SessionState.t()}
+  def apply_coma(_source, %{landing?: true}, %{game_state: %{invincible_timer: timer}} = state)
+      when timer != nil,
+      do: {:noreply, state}
+
   def apply_coma(_source, _metadata, %{game_state: %{action_state: :dead}} = state),
     do: {:noreply, state}
 
@@ -757,30 +777,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   def resurrect(_source_id, hp_percent, state)
       when is_integer(hp_percent) and hp_percent > 0 and hp_percent <= 100 do
     if Unit.corpse?(state.game_state) do
-      stats = state.game_state.stats
-      vitals = revival_vitals(stats, hp_percent)
-      current_state = struct!(stats.current_state, vitals)
-      updated_stats = %{stats | current_state: current_state}
-
-      {:ok, game_state} =
-        state.game_state
-        |> Map.put(:stats, updated_stats)
-        |> PlayerState.transition_to(:idle)
-
-      state = state |> StateCommit.commit(game_state) |> Invincibility.start()
-      StatusSync.send_param(state.connection_pid, StatusParams.hp(), current_state.hp)
-
-      if current_state.sp != stats.current_state.sp do
-        StatusSync.send_param(state.connection_pid, StatusParams.sp(), current_state.sp)
-      end
-
-      CharacterPersistence.update_stats(game_state.character_id, vitals, async: true)
-
-      resurrection = %Resurrect{gid: game_state.character_id, type: 0}
-      MessageRouter.send_to(state.connection_pid, resurrection)
-      Broadcast.to_visible_players(game_state, resurrection)
-
-      {:reply, :ok, state}
+      {:ok, standing} = PlayerState.transition_to(state.game_state, :idle)
+      {:reply, :ok, revive(%{state | game_state: standing}, hp_percent)}
     else
       {:reply, {:error, :stale_target}, state}
     end
@@ -788,6 +786,31 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
   def resurrect(_source_id, _hp_percent, state),
     do: {:reply, {:error, :invalid_hp_percent}, state}
+
+  @doc """
+  Shows a player at 0 HP as resurrected and gives it the vitals of a revival
+  (`resurrect/3`) together with its invincibility.
+  """
+  @spec revive(SessionState.t(), pos_integer()) :: SessionState.t()
+  def revive(%{game_state: %{stats: stats} = game_state} = state, hp_percent) do
+    vitals = revival_vitals(stats, hp_percent)
+    current_state = struct!(stats.current_state, vitals)
+    game_state = %{game_state | stats: %{stats | current_state: current_state}}
+    state = Invincibility.start(%{state | game_state: game_state})
+    state = StateCommit.commit(state, state.game_state)
+
+    resurrection = %Resurrect{gid: game_state.character_id, type: 0}
+    MessageRouter.send_to(state.connection_pid, resurrection)
+    Broadcast.to_visible_players(game_state, resurrection)
+    StatusSync.send_param(state.connection_pid, StatusParams.hp(), current_state.hp)
+
+    if current_state.sp != stats.current_state.sp do
+      StatusSync.send_param(state.connection_pid, StatusParams.sp(), current_state.sp)
+    end
+
+    CharacterPersistence.update_stats(game_state.character_id, vitals, async: true)
+    state
+  end
 
   defp revival_vitals(stats, hp_percent) do
     %{max_hp: max_hp, max_sp: max_sp} = stats.derived_stats
@@ -990,22 +1013,46 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
   def handle_restart(_type, state), do: {:noreply, state}
 
-  defp handle_death(attacker_id, state) do
+  defp handle_death(attacker_id, state, dealt_at \\ nil) do
     case RevivalHandler.guardian_angel(state) do
       {:saved, state} -> {:noreply, state}
-      :none -> settle_death(attacker_id, state)
+      :none -> settle_death(attacker_id, state, dealt_at)
     end
   end
 
-  defp settle_death(attacker_id, %{game_state: game_state} = state) do
+  defp settle_death(attacker_id, %{game_state: game_state} = state, dealt_at) do
     Logger.info("Player #{game_state.character_id} died (killed by #{inspect(attacker_id)})")
+    state = pay_death(attacker_id, state)
 
-    state = state |> Logout.reset_on_death() |> TradeHandler.cancel_if_trading(:dead)
-    state = SkillHandler.cancel_deferred(state)
-    state = SkillTextInputHandler.clear(state)
-    state = SpiritSphereHandler.clear(state)
-    state = apply_death_rules(death_context(game_state.map_name), attacker_id, state)
-    had_statuses? = StatusStorage.get_unit_statuses(:player, game_state.character_id) != []
+    case RevivalHandler.held_kaizel(state.game_state) do
+      nil -> {:noreply, leave_corpse(state)}
+      kaizel -> {:noreply, RevivalHandler.kaizel(state, kaizel, dealt_at)}
+    end
+  end
+
+  # What a death costs, whether or not Kaizel answers it.
+  defp pay_death(attacker_id, %{game_state: %{map_name: map_name}} = state) do
+    state =
+      state
+      |> Logout.reset_on_death()
+      |> SkillTextInputHandler.clear()
+      |> SkillMenuHandler.clear()
+      |> SpiritSphereHandler.clear()
+
+    state =
+      map_name
+      |> death_context()
+      |> apply_death_rules(attacker_id, state)
+      |> DieCounter.increment()
+      |> PetHungerHandler.owner_died()
+      |> HomunculusCommandHandler.owner_died()
+
+    Map.put(state, :regen_timing, Timing.after_death(state.regen_timing))
+  end
+
+  defp leave_corpse(%{game_state: %{character_id: id, map_name: map_name}} = state) do
+    state = state |> TradeHandler.cancel_if_trading(:dead) |> SkillHandler.cancel_deferred()
+    had_statuses? = StatusStorage.get_unit_statuses(:player, id) != []
 
     inactive_state =
       state.game_state
@@ -1019,26 +1066,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     {:ok, dead_state} = PlayerState.transition_to(inactive_state, :dead)
     state = StateCommit.commit(state, dead_state)
 
-    :ok =
-      StatusInterpreter.remove_on_death(:player, game_state.character_id, owner_refresh: :defer)
+    :ok = StatusInterpreter.remove_on_death(:player, id, owner_refresh: :defer)
 
     state = DyeHandler.reconcile(state)
-    Trigger.on_removed({:player, game_state.character_id})
+    Trigger.on_removed({:player, id})
 
     state =
       if had_statuses?, do: StatusManager.recalculate_after_status_change(state), else: state
 
-    state = DieCounter.increment(state)
-
-    vanish = %UnitDespawn{gid: game_state.character_id, reason: DespawnReason.died()}
-
-    Broadcast.to_visible_players(dead_state, vanish)
-    Lifecycle.publish_death(:player, game_state.character_id, game_state.map_name)
-
-    state = PetHungerHandler.owner_died(state)
-    state = HomunculusCommandHandler.owner_died(state)
-    state = Map.put(state, :regen_timing, Timing.after_death(state.regen_timing))
-    {:noreply, SkillMenuHandler.clear(state)}
+    Broadcast.to_visible_players(dead_state, %UnitDespawn{gid: id, reason: DespawnReason.died()})
+    Lifecycle.publish_death(:player, id, map_name)
+    state
   end
 
   defp death_context(map_name) do

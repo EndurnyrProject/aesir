@@ -341,12 +341,32 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
   """
   @spec remove_on_death(unit_type(), integer(), [remove_option()]) :: :ok
   def remove_on_death(unit_type, unit_id, opts \\ []) do
+    {:ok, events} = remove_on_death_with_events(unit_type, unit_id)
+    Notifications.maybe_refresh_owner(unit_type, unit_id, events, opts)
+  end
+
+  @doc """
+  `remove_on_death/3` with no owner refresh, returning the committed mutations.
+  `started_before:` spares the statuses whose generation is not below it.
+  """
+  @spec remove_on_death_with_events(unit_type(), integer(), [
+          {:started_before, pos_integer() | nil}
+        ]) :: {:ok, [status_event()]}
+  def remove_on_death_with_events(unit_type, unit_id, opts \\ []) do
+    limit = Keyword.get(opts, :started_before)
+
     unit_type
     |> StatusStorage.get_unit_statuses(unit_id)
-    |> Enum.filter(&remove_on_death?/1)
+    |> Enum.filter(&(started_before?(&1, limit) and remove_on_death?(&1)))
     |> Enum.map(& &1.type)
-    |> then(&remove_statuses(unit_type, unit_id, &1, opts))
+    |> then(&remove_statuses_with_events(unit_type, unit_id, &1, []))
   end
+
+  defp started_before?(%StatusEntry{generation: generation}, limit)
+       when is_integer(generation) and is_integer(limit),
+       do: generation < limit
+
+  defp started_before?(_entry, _no_limit), do: true
 
   defp remove_on_death?(%StatusEntry{type: type} = entry) do
     case Registry.get_definition(type) do

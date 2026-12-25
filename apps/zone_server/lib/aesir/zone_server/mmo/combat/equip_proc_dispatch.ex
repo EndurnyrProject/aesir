@@ -40,6 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
   alias Aesir.ZoneServer.Mmo.Combat.EquipAutocast
   alias Aesir.ZoneServer.Mmo.Combat.EquipBreak
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
+  alias Aesir.ZoneServer.Mmo.Combat.Survival
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.MobManagement.PolymorphPool
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -173,15 +174,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
 
   @doc """
   The event of a prepared hit carrying a `:proc` spec, settled at `damage`;
-  nil without a spec. A target known to outlive the hit, left alive by coma,
-  or a skill unit keeps the additional-effect stage (its stance rolls; a skill
-  unit's status-dependent effects are skipped by each consumer).
+  nil without a spec. A target known to outlive the hit (`Survival`), left alive
+  by coma, or a skill unit keeps the additional-effect stage (its stance rolls;
+  a skill unit's status-dependent effects are skipped by each consumer).
   """
   @spec hit_event(map(), integer()) :: event() | nil
   def hit_event(%{proc: proc} = hit_info, damage) do
     survives? =
       Map.get(hit_info, :coma?, false) or proc.target.unit_type == :skill_unit or
-        (is_integer(proc.target_hp) and proc.target_hp > damage)
+        Survival.outlives?(proc.target, proc.target_hp, damage)
 
     opts =
       proc

@@ -98,6 +98,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEntry do
   end
 
   @doc """
+  A generation above every earlier one: a new application's, or a mark that
+  tells the statuses started before it from those started after.
+  """
+  @spec next_generation() :: pos_integer()
+  def next_generation, do: System.unique_integer([:monotonic, :positive])
+
+  @doc """
   Creates a new status entry with the given parameters.
   """
   @spec new(

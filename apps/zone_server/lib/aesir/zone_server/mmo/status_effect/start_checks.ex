@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StartChecks do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
+  alias Aesir.ZoneServer.Mmo.Combat.Survival
   alias Aesir.ZoneServer.Mmo.Option
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition, as: SkillDefinition
@@ -59,13 +60,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StartChecks do
     if unit_type in target_types, do: :ok, else: {:error, :ineligible_target}
   end
 
-  @doc "Refuses a dead target; a target not in the registry passes."
+  @doc """
+  Refuses a dead target (`Survival.reachable?/1`); a target not in the registry
+  passes.
+  """
   @spec ensure_living_target(unit_type(), integer()) :: :ok | {:error, :target_dead}
   def ensure_living_target(unit_type, unit_id)
       when unit_type in [:player, :mob, :homunculus] do
     case UnitRegistry.get_unit(unit_type, unit_id) do
       {:ok, {_module, target_state, _pid}} ->
-        if Unit.living?(target_state), do: :ok, else: {:error, :target_dead}
+        if Survival.reachable?(target_state), do: :ok, else: {:error, :target_dead}
 
       {:error, :not_found} ->
         :ok
