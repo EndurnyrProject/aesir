@@ -9,8 +9,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SpiritTest do
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.ClearBuffs
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Spirit
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
+  alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -86,6 +88,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SpiritTest do
 
       assert effective(player, :str) == 30
       assert effective(player, :agi) == Stats.get_effective_stat(player.stats, :agi)
+    end
+
+    test "is refused when its target left while it was being started" do
+      link = %StatusEntry{type: :sc_spirit, val1: 5, val2: SoulLink.skill_id(:rebirth)}
+      gone = {:player, System.unique_integer([:positive])}
+
+      assert Spirit.on_apply(gone, link, %{}) == {:error, :target_not_found}
     end
 
     test "raises nothing below base level 11" do

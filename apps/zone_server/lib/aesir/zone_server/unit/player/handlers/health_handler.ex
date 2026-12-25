@@ -653,13 +653,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   @spec debit_energy_coat(pos_integer(), pos_integer(), SessionState.t()) ::
           {:noreply, SessionState.t()}
   def debit_energy_coat(generation, amount, state) do
-    state =
-      update_in(
-        state.game_state.stats.current_state.coat_debits,
-        &PlayerStats.record_debit(&1, generation, amount)
-      )
-
+    state = record_coat_debit(state, generation, amount)
     {:noreply, put_sp(state, max(0, current_sp(state) - amount))}
+  end
+
+  defp record_coat_debit(state, generation, amount) do
+    update_in(
+      state.game_state.stats.current_state.coat_debits,
+      &PlayerStats.record_debit(&1, generation, amount)
+    )
   end
 
   @doc """
@@ -699,10 +701,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
   @doc """
   Pays and heals what a normal attack aimed at a Kaahi holder costs and gives
-  (`Effects.Kaahi.settle/3`), before the damage of that attack arrives.
+  (`Effects.Kaahi.settle/3`), before the damage of that attack arrives. A payment
+  counted under an Energy Coat (`reserved`) is recorded in `coat_debits`, made or
+  not, so the coat stops counting it.
   """
-  @spec settle_kaahi(pos_integer(), SessionState.t()) :: {:noreply, SessionState.t()}
-  def settle_kaahi(generation, %{game_state: %{stats: stats} = game_state} = state) do
+  @spec settle_kaahi(pos_integer(), PlayerStats.debits(), SessionState.t()) ::
+          {:noreply, SessionState.t()}
+  def settle_kaahi(generation, {coat_generation, amount}, state) do
+    state = record_coat_debit(state, coat_generation, amount)
+    settle_kaahi(generation, nil, StateCommit.commit(state, state.game_state))
+  end
+
+  def settle_kaahi(generation, nil, %{game_state: %{stats: stats} = game_state} = state) do
     vitals = %{
       hp: stats.current_state.hp,
       max_hp: stats.derived_stats.max_hp,

@@ -718,7 +718,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   end
 
   # A job change ends a held soul link, even one the new class fits. The
-  # equipment preflight ran with the link still held.
+  # equipment preflight ran with the link still held. It runs again once the new
+  # job is published: until then another session could still start a link that
+  # fits the old one.
   defp end_soul_link(%{game_state: game_state} = state) do
     StatusInterpreter.remove_status(:player, game_state.character_id, :sc_spirit)
     state
@@ -770,7 +772,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
     |> Appearance.equipment_looks(stats.equipment, StatusDisplay.player_option(game_state))
     |> Enum.each(&send_sprite(state, game_state, &1))
 
-    {:ok, new_state}
+    {:ok, end_soul_link(new_state)}
   end
 
   # Same unconditional final recompute as the job-change path (dropped-skill

@@ -1702,7 +1702,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     case Devotion.redirect_target(id) do
       {:ok, _crusader_id} ->
         deal_self_damage(caster, total)
-        Enum.map(prepared_hits, fn {_damage, hit_info} -> {0, hit_info} end)
+        Enum.map(prepared_hits, &devoted_hit/1)
 
       :stale ->
         Devotion.teardown(id)
@@ -1714,6 +1714,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   end
 
   defp devote_reflected(_caster, prepared_hits), do: prepared_hits
+
+  defp devoted_hit({damage, hit_info}) when damage > 0,
+    do: {0, Map.put(hit_info, :devotion_damage, damage)}
+
+  defp devoted_hit(nothing_dealt), do: nothing_dealt
 
   defp deal_self_damage(caster, damage) do
     with {:ok, pid, _state, :player} <- TargetResolver.resolve(:player, caster.unit_id) do

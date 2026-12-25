@@ -270,6 +270,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.KaiteReflectionTest do
       assert_reflected(100)
     end
 
+    @tag game_mode: :pre_renewal
+    test "deals a devoted caster its damage directly and still counts as having dealt it" do
+      caster = player(@caster)
+      devote()
+      kaite_holder(1)
+
+      strike(:shot, caster, delivery: :unit)
+
+      assert_receive {@caster, {:unit, {:apply_damage, 0, _source, landed}}}
+      assert %{devotion_damage: 100, proc_event: %{counter_effects?: true}} = landed
+    end
+
     @tag game_mode: :renewal
     test "stays on the holder in renewal" do
       player(@caster)
@@ -318,6 +330,24 @@ defmodule Aesir.ZoneServer.Mmo.Combat.KaiteReflectionTest do
       assert_received {:packet, %SkillDamage{target_id: @target}}
       assert charges() == left
     end
+  end
+
+  # The bystander takes the caster under its protection.
+  defp devote do
+    player(@bystander)
+    link = make_ref()
+
+    :ok =
+      StatusStorage.apply_status(:player, @caster, :sc_devotion,
+        caster_id: @bystander,
+        state: %{peer: {:player, @bystander}, link_id: link, range: 14}
+      )
+
+    :ok =
+      StatusStorage.apply_status(:player, @bystander, :sc_devoted_by,
+        caster_id: @bystander,
+        state: %{links: %{@caster => %{peer: {:player, @caster}, link_id: link}}}
+      )
   end
 
   defp assert_reflected(damage) do

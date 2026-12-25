@@ -1421,6 +1421,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandlerTest do
       assert {:ok, _changed} = ProgressionHandler.apply_job_change(@swordman_id, state)
       refute StatusStorage.has_status?(:player, 1000, :sc_spirit)
     end
+
+    test "a job change ends one started before the new job was published" do
+      on_exit(fn -> StatusStorage.remove_status(:player, 1000, :sc_spirit) end)
+
+      stub(CharacterPersistence, :update_character, fn _id, _fields, _opts ->
+        :ok = StatusStorage.apply_status(:player, 1000, :sc_spirit, val1: 5, val2: 452)
+        {:ok, %Aesir.Commons.Models.Character{}}
+      end)
+
+      state = state_with(job_id: @knight_id)
+      assert {:ok, _changed} = ProgressionHandler.apply_job_change(@swordman_id, state)
+      refute StatusStorage.has_status?(:player, 1000, :sc_spirit)
+    end
   end
 
   defp rune_knight_t do

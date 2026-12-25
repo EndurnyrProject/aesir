@@ -82,6 +82,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SkillCooldownPersistence
   alias Aesir.ZoneServer.Unit.Player.StateCommit
+  alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.StatusPersistence
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -219,10 +220,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   @doc """
   Tells this player a normal attack was aimed at it while it held the Kaahi of
-  `generation`, fire-and-forget; see `HealthHandler.settle_kaahi/2`.
+  `generation`, fire-and-forget. `reserved` is the Energy Coat generation and SP
+  the attacker counted the payment under; see `HealthHandler.settle_kaahi/3`.
   """
-  @spec kaahi(pid(), generation :: pos_integer()) :: :ok
-  def kaahi(pid, generation), do: GenServer.cast(pid, {:unit, {:kaahi, generation}})
+  @spec kaahi(pid(), generation :: pos_integer(), reserved :: Stats.debits()) :: :ok
+  def kaahi(pid, generation, reserved),
+    do: GenServer.cast(pid, {:unit, {:kaahi, generation, reserved}})
 
   @doc """
   Attempts to deduct an HP and SP upkeep together, all or nothing; the HP
@@ -1771,8 +1774,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
-  def handle_cast({:unit, {:kaahi, generation}}, state) do
-    HealthHandler.settle_kaahi(generation, state)
+  def handle_cast({:unit, {:kaahi, generation, reserved}}, state) do
+    HealthHandler.settle_kaahi(generation, reserved, state)
   end
 
   @impl true

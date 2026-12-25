@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Kaahi do
     icon: :kaahi
 
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobSession
@@ -43,15 +44,22 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Kaahi do
   @impl true
   def before_normal_hit({type, id} = holder, entry, _context) do
     case UnitRegistry.get_unit(type, id) do
-      {:ok, {_module, _state, pid}} -> notify(holder, pid, entry)
+      {:ok, {_module, state, pid}} -> notify(holder, state, pid, entry)
       {:error, :not_found} -> :ok
     end
   end
 
-  defp notify({:player, _id}, pid, entry), do: PlayerSession.kaahi(pid, entry.generation)
-  defp notify({:mob, _id}, pid, entry), do: MobSession.heal(pid, entry.val2)
+  # The payment comes out of the SP Energy Coat reads for this same swing.
+  defp notify({:player, id}, %{stats: %{current_state: vitals, derived_stats: max}}, pid, entry) do
+    cost = entry.val3
+    pays? = vitals.hp > 0 and vitals.hp < max.max_hp
+    coat = if pays?, do: EnergyCoat.reserve(id, cost, vitals)
+    PlayerSession.kaahi(pid, entry.generation, coat && {coat, cost})
+  end
 
-  defp notify({:homunculus, gid}, pid, entry),
+  defp notify({:mob, _id}, _state, pid, entry), do: MobSession.heal(pid, entry.val2)
+
+  defp notify({:homunculus, gid}, _state, pid, entry),
     do: GenServer.cast(pid, {:homunculus, {:kaahi, gid, entry.generation}})
 
   @doc """

@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.KaahiTest do
   alias Aesir.Commons.StatusParams
   alias Aesir.Net.ParamChange
   alias Aesir.ZoneServer.CharacterPersistence
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
@@ -60,6 +61,32 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.KaahiTest do
       :ok = StatusStorage.apply_status(:player, id(state), :sc_berserk, val1: 1)
 
       assert vitals(swing(state)) == {100, 65}
+    end
+
+    test "Energy Coat judges the same swing with the SP the payment leaves" do
+      # Kaahi 7 takes 35 of 35 SP: nothing is left for the coat's charge.
+      state = holder(%{hp: 100, sp: 35})
+      kaahi!(state, 7)
+      coat!(state)
+      :ok = Interpreter.before_normal_hit(:player, id(state))
+      assert {:remove, _reduced} = soak(state)
+      assert_received {:"$gen_cast", message}
+
+      {:noreply, paid} = PlayerSession.handle_cast(message, state)
+      assert vitals(paid) == {1_500, 0}
+    end
+
+    test "SP counted for a payment that is not made is free again for Energy Coat" do
+      state = holder(%{hp: 100, sp: 40})
+      kaahi!(state, 7)
+      coat!(state)
+      :ok = Interpreter.before_normal_hit(:player, id(state))
+      assert_received {:"$gen_cast", message}
+
+      full = put_in(state.game_state.stats.current_state.hp, 5_000)
+      {:noreply, unpaid} = PlayerSession.handle_cast(message, full)
+      assert vitals(unpaid) == {5_000, 40}
+      assert {:ok, _reduced, _coat} = soak(unpaid)
     end
 
     test "a swing against a status since replaced or ended does nothing" do
@@ -161,6 +188,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.KaahiTest do
       Interpreter.apply_status(:player, id(state), :sc_kaahi, val1: level, duration: 350_000)
 
     drain()
+  end
+
+  defp coat!(state) do
+    :ok = StatusStorage.apply_status(:player, id(state), :sc_energycoat, val1: 1)
+  end
+
+  defp soak(%{game_state: %{stats: %{current_state: current}}} = state) do
+    vitals = %{sp: current.sp, max_sp: 200, coat_debits: current.coat_debits}
+    coat = StatusStorage.get_status(:player, id(state), :sc_energycoat)
+    EnergyCoat.soak({:player, id(state)}, coat, 100, vitals)
   end
 
   defp drain do

@@ -98,10 +98,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
     do: remove_status_events(unit_type, unit_id, status_id) != []
 
   defp remove_status_events(unit_type, unit_id, status_id, opts \\ []) do
-    if MapSet.member?(Registry.statuses_implementing(:on_end_request), status_id),
+    if decides_its_end?(status_id),
       do: request_end_events(unit_type, unit_id, status_id, opts),
       else: end_status_events(unit_type, unit_id, status_id, opts)
   end
+
+  defp decides_its_end?(status_id),
+    do: MapSet.member?(Registry.statuses_implementing(:on_end_request), status_id)
 
   defp end_status_events(unit_type, unit_id, status_id, opts) do
     case {Registry.get_definition(status_id),
@@ -347,19 +350,24 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
 
   @doc """
   `remove_on_death/3` with no owner refresh, returning the committed mutations.
-  `started_before:` spares the statuses whose generation is not below it.
+  `started_before:` spares the statuses whose generation is not below it, those
+  replacing a chosen one meanwhile included.
   """
   @spec remove_on_death_with_events(unit_type(), integer(), [
           {:started_before, pos_integer() | nil}
         ]) :: {:ok, [status_event()]}
   def remove_on_death_with_events(unit_type, unit_id, opts \\ []) do
     limit = Keyword.get(opts, :started_before)
+    held = StatusStorage.get_unit_statuses(unit_type, unit_id)
 
-    unit_type
-    |> StatusStorage.get_unit_statuses(unit_id)
-    |> Enum.filter(&(started_before?(&1, limit) and remove_on_death?(&1)))
-    |> Enum.map(& &1.type)
-    |> then(&remove_statuses_with_events(unit_type, unit_id, &1, []))
+    events =
+      for entry <- held, started_before?(entry, limit), remove_on_death?(entry) do
+        if limit && not decides_its_end?(entry.type),
+          do: claim_end_events(unit_type, unit_id, entry),
+          else: remove_status_events(unit_type, unit_id, entry.type)
+      end
+
+    {:ok, List.flatten(events)}
   end
 
   defp started_before?(%StatusEntry{generation: generation}, limit)

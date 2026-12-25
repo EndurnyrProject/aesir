@@ -200,7 +200,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.KaahiAttackTest do
   # What the holder's session was sent since the last call, oldest first.
   defp delivered do
     receive do
-      {:"$gen_cast", {:unit, {:kaahi, _generation}}} -> [:kaahi | delivered()]
+      {:"$gen_cast", {:unit, {:kaahi, _generation, _reserved}}} -> [:kaahi | delivered()]
       {:"$gen_cast", {:unit, {:apply_damage, _, _, _}}} -> [:hit | delivered()]
       _other -> delivered()
     after

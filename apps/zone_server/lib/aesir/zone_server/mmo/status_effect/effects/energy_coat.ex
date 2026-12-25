@@ -44,6 +44,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.Stats
+  alias Aesir.ZoneServer.Unit.Stats.CurrentState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @doc """
@@ -84,8 +85,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat do
   def soak({:player, id} = target, instance, damage, %{sp: sp, max_sp: max_sp} = stats) do
     case StatusStorage.get_status(:player, id, :sc_energycoat) do
       %StatusEntry{generation: generation} = current ->
-        charged = Map.get(current.state, :charged, 0)
-        sp = max(0, sp - (charged - Stats.debited(stats[:coat_debits], generation)))
+        charged = charged(current)
+        sp = unclaimed_sp(current, sp, stats[:coat_debits])
         per = div(div(100 * sp, max_sp) - 1, 20)
         charge = div((10 + 5 * per) * max_sp, 1_000)
         reduced = damage - div(damage * 6 * (1 + per), 100)
@@ -106,6 +107,29 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat do
         {:ok, damage, instance}
     end
   end
+
+  @doc """
+  Counts an SP `amount` the holder's session is about to pay for something else,
+  so the coat judges the hit that follows with the SP it leaves. Returns the coat
+  generation it was counted under, which the session records with the payment
+  (`HealthHandler.settle_kaahi/3`), or nil without a coat or that much SP.
+  """
+  @spec reserve(integer(), pos_integer(), CurrentState.t()) :: pos_integer() | nil
+  def reserve(id, amount, %{sp: sp, coat_debits: debits} = vitals) do
+    with %StatusEntry{} = current <- StatusStorage.get_status(:player, id, :sc_energycoat),
+         true <- unclaimed_sp(current, sp, debits) >= amount do
+      if claim(id, current, charged(current) + amount),
+        do: current.generation,
+        else: reserve(id, amount, vitals)
+    else
+      _nothing_to_count -> nil
+    end
+  end
+
+  defp unclaimed_sp(coat, sp, debits),
+    do: max(0, sp - (charged(coat) - Stats.debited(debits, coat.generation)))
+
+  defp charged(coat), do: Map.get(coat.state, :charged, 0)
 
   defp claim(id, current, charged) do
     updated = put_state(current, :charged, charged)

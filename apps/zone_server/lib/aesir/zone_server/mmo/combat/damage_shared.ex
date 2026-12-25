@@ -105,13 +105,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageShared do
   def walk_delay?(_hit_info, _damage), do: false
 
   @doc """
-  A settled hit's total before Devotion forwarding: the forwarded amount for a
-  rerouted hit (the devotee itself takes 0), else `damage`.
+  A settled hit's total before Devotion took it: the forwarded amount
+  (`:devotion_damage`) of a hit the devotee itself takes 0 of, else `damage`.
   """
   @spec settled_total(map(), integer()) :: integer()
-  def settled_total(%{devotion_rerouted?: true} = hit_info, damage),
-    do: Map.get(hit_info, :devotion_damage, damage)
-
+  def settled_total(%{devotion_damage: forwarded}, _damage), do: forwarded
   def settled_total(_hit_info, damage), do: damage
 
   @doc """

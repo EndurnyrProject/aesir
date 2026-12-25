@@ -389,6 +389,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandlerTest do
       assert_received {:skill, {:deferred, __MODULE__, :rider}}
     end
 
+    test "leaves a status that replaced an older one while the older ones were ending" do
+      state = apply_status(kaizel_session(7), :sc_quagmire, val1: 1)
+      %{character_id: id} = state.game_state
+      held = StatusStorage.get_unit_statuses(:player, id)
+      dealt_at = System.unique_integer([:monotonic, :positive])
+      :ok = Interpreter.apply_status(:player, id, :sc_quagmire, val1: 5, duration: 5_000)
+      stub(StatusStorage, :get_unit_statuses, fn :player, ^id -> held end)
+
+      {:ok, _events} =
+        Interpreter.remove_on_death_with_events(:player, id, started_before: dealt_at)
+
+      assert %{val1: 5} = StatusStorage.get_status(:player, id, :sc_quagmire)
+      refute StatusStorage.has_status?(:player, id, :sc_kaizel)
+    end
+
     test "is used up even when it was given after the killing hit was dealt" do
       dealt_at = System.unique_integer([:monotonic, :positive])
       state = kaizel_session(7)

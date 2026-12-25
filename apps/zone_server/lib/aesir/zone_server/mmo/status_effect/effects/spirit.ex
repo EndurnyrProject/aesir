@@ -69,17 +69,21 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Spirit do
 
   @impl true
   def on_apply({:player, player_id}, %{val2: skill_id} = instance, _context) do
-    if SoulLink.from_skill(skill_id) == {:ok, :rebirth},
-      do: {:ok, put_state(instance, :gains, rebirth_gains(player_id))},
-      else: {:ok, instance}
+    with {:ok, :rebirth} <- SoulLink.from_skill(skill_id),
+         {:ok, {_module, %PlayerState{stats: stats}, _pid}} <-
+           UnitRegistry.get_unit(:player, player_id) do
+      {:ok, put_state(instance, :gains, rebirth_gains(stats))}
+    else
+      {:ok, _other_link} -> {:ok, instance}
+      {:error, :not_found} -> {:error, :target_not_found}
+    end
   end
 
   @impl true
   def modifiers(%{state: %{gains: gains}}, _context), do: gains
   def modifiers(_instance, _context), do: %{}
 
-  defp rebirth_gains(player_id) do
-    {:ok, {_module, %PlayerState{stats: stats}, _pid}} = UnitRegistry.get_unit(:player, player_id)
+  defp rebirth_gains(stats) do
     raised_to = min(stats.progression.base_level - 10, @rebirth_stat_cap)
 
     Map.new(@primary_stats, &{&1, max(raised_to - Stats.get_own_stat(stats, &1), 0)})

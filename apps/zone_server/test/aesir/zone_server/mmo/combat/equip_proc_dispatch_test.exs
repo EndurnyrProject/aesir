@@ -152,6 +152,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatchTest do
     end
   end
 
+  test "damage a devoted caster took directly counts only for a reflected hit that lands at once" do
+    hit = %{reflected: true, dmg_type: :magic, devotion_damage: 70}
+    assert %{counter_effects?: true} = EquipProcDispatch.event(0, 0, hit, immediate?: true)
+    assert %{counter_effects?: false} = EquipProcDispatch.event(0, 0, hit, immediate?: false)
+  end
+
   describe "hit_event/2" do
     defp proc_spec(target_hp),
       do: %{target: %{unit_type: :mob}, target_hp: target_hp, attack_flag: melee()}

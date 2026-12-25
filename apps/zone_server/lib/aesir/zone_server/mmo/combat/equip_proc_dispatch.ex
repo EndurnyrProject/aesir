@@ -166,7 +166,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
       hit_class: hit_class,
       damage: gate_damage,
       attack_effects?: Keyword.get(opts, :target_survives?, true),
-      counter_effects?: if(immediate?, do: gate_damage > 0, else: hit_class == :hit),
+      counter_effects?:
+        if(immediate?,
+          do: gate_damage > 0,
+          else: hit_class == :hit and not Map.has_key?(hit_info, :devotion_damage)
+        ),
       arrow_attack?: Keyword.get(opts, :arrow_attack?, false),
       skill_id: Keyword.get(opts, :skill_id)
     }
