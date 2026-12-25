@@ -404,6 +404,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Resolver do
     "SC_SIEGFRIED" => :sc_siegfried,
     "SC_SIGHTBLASTER" => :sc_sightblaster,
     "SC_SITDOWN_FORCE" => :sc_sitdown_force,
+    "SC_SMA" => :sc_sma,
     "SC_SPEARQUICKEN" => :sc_spearquicken,
     "SC_SPEED" => :sc_speed,
     "SC_SPIDERWEB" => :sc_spiderweb,

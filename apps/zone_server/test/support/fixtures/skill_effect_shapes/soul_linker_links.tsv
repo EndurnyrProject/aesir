@@ -1,0 +1,18 @@
+# Spirit links
+# id	name	renewal source	renewal level	pre-renewal source	pre-renewal level
+445	sl_alchemist	caster	level	caster	level
+447	sl_monk	caster	level	caster	level
+448	sl_star	caster	level	caster	level
+449	sl_sage	caster	level	caster	level
+450	sl_crusader	caster	level	caster	level
+451	sl_supernovice	caster	level	caster	level
+452	sl_knight	caster	level	caster	level
+453	sl_wizard	caster	level	caster	level
+454	sl_priest	caster	level	caster	level
+455	sl_barddancer	caster	level	caster	level
+456	sl_rogue	caster	level	caster	level
+457	sl_assasin	caster	level	caster	level
+458	sl_blacksmith	caster	level	caster	level
+460	sl_hunter	caster	level	caster	level
+461	sl_soullinker	caster	level	caster	level
+494	sl_high	caster	level	caster	level
