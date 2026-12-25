@@ -723,8 +723,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   end
 
   @doc """
-  Revives a corpse in place at `hp_percent` of maximum HP and starts its
-  invincibility.
+  Revives a corpse in place at `hp_percent` of maximum HP without changing SP,
+  or at full HP and SP if the recipient wears full recovery equipment. Starts
+  the revived player's invincibility.
 
   The session revalidates the corpse immediately before committing the state
   transition so a cast that completed after another resurrection cannot mutate
@@ -736,8 +737,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
       when is_integer(hp_percent) and hp_percent > 0 and hp_percent <= 100 do
     if Unit.corpse?(state.game_state) do
       stats = state.game_state.stats
-      hp = max(1, div(stats.derived_stats.max_hp * hp_percent, 100))
-      updated_stats = %{stats | current_state: %{stats.current_state | hp: hp}}
+      vitals = revival_vitals(stats, hp_percent)
+      current_state = struct!(stats.current_state, vitals)
+      updated_stats = %{stats | current_state: current_state}
 
       {:ok, game_state} =
         state.game_state
@@ -745,8 +747,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
         |> PlayerState.transition_to(:idle)
 
       state = state |> StateCommit.commit(game_state) |> Invincibility.start()
-      StatusSync.send_param(state.connection_pid, StatusParams.hp(), hp)
-      CharacterPersistence.update_stats(game_state.character_id, %{hp: hp}, async: true)
+      StatusSync.send_param(state.connection_pid, StatusParams.hp(), current_state.hp)
+
+      if current_state.sp != stats.current_state.sp do
+        StatusSync.send_param(state.connection_pid, StatusParams.sp(), current_state.sp)
+      end
+
+      CharacterPersistence.update_stats(game_state.character_id, vitals, async: true)
 
       resurrection = %Resurrect{gid: game_state.character_id, type: 0}
       MessageRouter.send_to(state.connection_pid, resurrection)
@@ -760,6 +767,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
   def resurrect(_source_id, _hp_percent, state),
     do: {:reply, {:error, :invalid_hp_percent}, state}
+
+  defp revival_vitals(stats, hp_percent) do
+    %{max_hp: max_hp, max_sp: max_sp} = stats.derived_stats
+
+    if PlayerStats.get_equipment_modifier(stats, :restart_full_recover) > 0 do
+      %{hp: max_hp, sp: max_sp}
+    else
+      %{hp: max(1, div(max_hp * hp_percent, 100))}
+    end
+  end
 
   defp validate_resurrection_source(source_id, %{game_state: target_state}) do
     with {:ok, source_map} <- source_map(source_id, target_state.character_id),

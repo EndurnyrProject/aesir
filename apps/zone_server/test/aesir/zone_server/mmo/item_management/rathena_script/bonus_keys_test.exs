@@ -1,7 +1,42 @@
 defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeysTest do
   use ExUnit.Case, async: true
+  use Mimic
 
+  import Aesir.ZoneServer.Factory
+
+  alias Aesir.Commons.Models.InventoryItem
+  alias Aesir.ZoneServer.Mmo.ItemManagement
+  alias Aesir.ZoneServer.Mmo.ItemManagement.EquipLocation
+  alias Aesir.ZoneServer.Mmo.ItemManagement.EquipScript
   alias Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys
+  alias Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Transpiler
+  alias Aesir.ZoneServer.Unit.Player.Stats
+  alias Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold
+
+  setup :set_mimic_from_context
+
+  test "full recovery is one flag even when two worn items grant it" do
+    assert {:ok, program} = Transpiler.transpile_equip("bonus bRestartFullRecover;")
+    assert EquipScript.eval(program, %{}) == %{restart_full_recover: 1}
+    assert EquipScript.eval(program ++ program, %{}) == %{restart_full_recover: 1}
+    assert EquipScript.eval(program, %{lr_flag: :arrow}) == %{}
+
+    item = build(:item_definition, type: :armor, on_equip: program)
+    stub(ItemManagement, :get_item_by_id, fn id when id == item.id -> {:ok, item} end)
+
+    worn =
+      for {slot, index} <- [right_accessory: 1, left_accessory: 2] do
+        %InventoryItem{id: index, nameid: item.id, equip: EquipLocation.location_bit(slot)}
+      end
+
+    stats = EquipmentFold.apply_equipment_modifiers(build(:player_stats), worn)
+    assert Stats.get_equipment_modifier(stats, :restart_full_recover) == 1
+  end
+
+  test "a numeric argument cannot change the full recovery flag" do
+    assert {:ok, program} = Transpiler.transpile_equip("bonus bRestartFullRecover,50;")
+    assert EquipScript.eval(program, %{}) == %{restart_full_recover: 1}
+  end
 
   describe "destination/1" do
     test "bBaseAtk is equipment ATK and bAtk the running slot's hand weapon ATK" do

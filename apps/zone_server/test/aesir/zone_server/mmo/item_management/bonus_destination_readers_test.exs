@@ -12,7 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.BonusDestinationReadersTest do
     critical crit_rate max_hp max_sp max_hp_rate max_sp_rate aspd aspd_rate atk_rate matk_rate
     hit_rate perfect_dodge patk smatk res mres hplus
     varcast_rate variable_cast delay_rate fixed_cast fixcast_rate sp_cost_rate no_gemstone
-    no_cast_cancel no_cast_cancel2
+    no_cast_cancel no_cast_cancel2 restart_full_recover
     long_atk_rate short_atk_rate non_crit_atk_rate crit_atk_rate crit_def_rate critical_long
     arrow_critical perfect_hit perfect_hit_rate splash_range long_atk_def near_atk_def
     critical_def misc_atk_def no_size_fix no_knockback no_walk_delay

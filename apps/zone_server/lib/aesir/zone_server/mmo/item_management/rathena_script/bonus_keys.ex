@@ -178,13 +178,20 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
     "bnocastcancel" => :no_cast_cancel,
     "bnocastcancel2" => :no_cast_cancel2,
     "bnogemstone" => :no_gemstone,
+    "brestartfullrecover" => :restart_full_recover,
     "baddstealrate" => :add_steal_rate,
     "bhplus" => :hplus,
     "bcritdefrate" => :crit_def_rate,
     "breducedamagereturn" => :reduce_damage_return
   }
 
-  @max_destinations MapSet.new([:movement_speed, :perfect_hit_rate, :splash_range, :no_gemstone])
+  @max_destinations MapSet.new([
+                      :movement_speed,
+                      :perfect_hit_rate,
+                      :splash_range,
+                      :no_gemstone,
+                      :restart_full_recover
+                    ])
   @min_destinations MapSet.new([:fixcast_rate])
   @capped_rate_families MapSet.new([:skill_use_sp_rate])
   @rate_cap 10_000
@@ -196,6 +203,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys do
                                       :hplus,
                                       :reduce_damage_return,
                                       :no_gemstone,
+                                      :restart_full_recover,
                                       :non_crit_atk_rate,
                                       :short_atk_rate,
                                       :long_atk_rate,

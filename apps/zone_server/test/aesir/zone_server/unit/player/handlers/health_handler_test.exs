@@ -1410,6 +1410,36 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
   end
 
   describe "resurrect/3" do
+    test "ordinary revival restores only the requested HP and keeps the remaining SP" do
+      sp_param = StatusParams.sp()
+
+      assert {:reply, :ok, revived} = HealthHandler.resurrect(2_001, 10, build_state(0, :dead))
+      assert %CurrentState{hp: 10, sp: 10} = revived.game_state.stats.current_state
+      refute_received {:send, _, {_, %ParamChange{var_id: ^sp_param}}}
+    end
+
+    for percent <- [10, 50] do
+      test "full recovery restores and publishes both vitals on a #{percent} percent revival" do
+        state =
+          put_in(build_state(0, :dead).game_state.stats.modifiers.equipment, %{
+            restart_full_recover: 1
+          })
+
+        expect(CharacterPersistence, :update_stats, fn 1, fields, [async: true] ->
+          send(self(), {:persisted, fields})
+          {:ok, %Character{}}
+        end)
+
+        sp_param = StatusParams.sp()
+        assert {:reply, :ok, revived} = HealthHandler.resurrect(2_001, unquote(percent), state)
+        assert %CurrentState{hp: 100, sp: 50} = revived.game_state.stats.current_state
+        assert_received {:send, _, {_, %ParamChange{var_id: @sp_hp, value: 100}}}
+        assert_received {:send, _, {_, %ParamChange{var_id: ^sp_param, value: 50}}}
+        assert_received {:persisted, %{hp: 100, sp: 50}}
+        Process.cancel_timer(revived.game_state.invincible_timer)
+      end
+    end
+
     test "revives a corpse at 10 percent HP" do
       assert {:reply, :ok, %{game_state: game_state}} =
                HealthHandler.resurrect(2_001, 10, build_state(0, :dead))

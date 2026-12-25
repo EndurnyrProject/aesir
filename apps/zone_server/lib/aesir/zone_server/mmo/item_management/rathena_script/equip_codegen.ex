@@ -1254,7 +1254,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
   defp compile_amount_bonus(key, amount, env) do
     with {:ok, dest} <- destination(key),
          {:ok, expr} <- compile_expr(amount, env) do
-      value = if dest == :no_gemstone, do: 1, else: scale(dest, expr)
+      value = if dest in [:no_gemstone, :restart_full_recover], do: 1, else: scale(dest, expr)
       {:ok, {:bonus, dest, value}}
     end
   end
