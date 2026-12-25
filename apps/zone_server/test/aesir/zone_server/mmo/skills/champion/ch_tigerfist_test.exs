@@ -9,9 +9,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChTigerfistTest do
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn.SpawnArea
+  alias Aesir.ZoneServer.Mmo.Skill.Caster.Player, as: PlayerCaster
   alias Aesir.ZoneServer.Mmo.Skills.Champion.ChTigerfist
   alias Aesir.ZoneServer.Mmo.Skills.Champion.Formulas
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
@@ -29,6 +31,53 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChTigerfistTest do
     register_mob(@target_id, agi: 40)
     stub(Combat, :resolve_target_position, fn @target_id -> {:ok, :mob, {60, 50, "prontera"}} end)
     :ok
+  end
+
+  test "the Monk link fixes the SP requirement and charge without changing spheres" do
+    caster = caster(:extremity)
+    definition = ChTigerfist.definition()
+    target = {:unit, @target_id}
+
+    equipment = %{
+      :sp_cost_rate => 100,
+      {:skill_use_sp, definition.id} => 1,
+      {:skill_use_sp_rate, definition.id} => 20
+    }
+
+    caster = put_in(caster.stats.modifiers.equipment, equipment)
+    stub(UnitRegistry, :get_unit_info, fn :player, _id -> {:ok, %{stats: %{}}} end)
+
+    :ok =
+      StatusStorage.apply_status(:player, caster.character_id, :sc_spcost_rate,
+        val1: 25,
+        duration: 10_000
+      )
+
+    expected_sp = 10
+    spheres = 1
+
+    assert {:ok, %{cost: %{sp: ^expected_sp, sp_requirement: ^expected_sp, spheres: ^spheres}}} =
+             PlayerCaster.cost(caster, ChTigerfist, target, definition, 3)
+
+    :ok =
+      StatusStorage.apply_status(:player, caster.character_id, :sc_spirit,
+        val2: SoulLink.skill_id(:monk),
+        duration: 10_000
+      )
+
+    caster = put_in(caster.stats.current_state.sp, 2)
+
+    assert {:ok, %{cost: %{sp: 2, sp_requirement: 2, spheres: ^spheres}, commitment: %{sp: 2}}} =
+             PlayerCaster.cost(caster, ChTigerfist, target, definition, 3)
+
+    assert {:error, :insufficient_sp} =
+             PlayerCaster.cost(
+               put_in(caster.stats.current_state.sp, 1),
+               ChTigerfist,
+               target,
+               definition,
+               3
+             )
   end
 
   test "follows Raging Thrust, whatever unit its window last hit" do

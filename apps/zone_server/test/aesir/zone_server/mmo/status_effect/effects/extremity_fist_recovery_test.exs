@@ -4,6 +4,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ExtremityFistRecoveryTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.SoulLink
+  alias Aesir.ZoneServer.Mmo.StatusStorage
+
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Formulas
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.ExtremityFistRecovery
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
@@ -75,6 +79,41 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ExtremityFistRecoveryTest do
 
     assert :ok = Interpreter.remove_status(:player, player_id, :sc_extremityfist)
     assert Interpreter.get_all_modifiers(:player, player_id) == %{}
+  end
+
+  test "Fury and Asura recovery follow the Monk link while they are active" do
+    player_id = 7_101
+
+    restriction =
+      if GameMode.mode() == :renewal,
+        do: %{natural_sp_interval_multiplier: 2},
+        else: %{no_natural_sp_regen: true}
+
+    for {status, unchanged, restricted} <- [
+          {:sc_explosionspirits, %{critical: 200}, restriction},
+          {:sc_extremityfist, %{}, %{no_natural_sp_regen: true}}
+        ] do
+      assert :ok =
+               Interpreter.apply_status(:player, player_id, status,
+                 val1: 5,
+                 caster_id: player_id,
+                 duration: 3_000
+               )
+
+      assert Interpreter.get_all_modifiers(:player, player_id) == Map.merge(unchanged, restricted)
+
+      assert :ok =
+               StatusStorage.apply_status(:player, player_id, :sc_spirit,
+                 val2: SoulLink.skill_id(:monk),
+                 duration: 10_000
+               )
+
+      assert Interpreter.get_all_modifiers(:player, player_id) == unchanged
+
+      assert :ok = StatusStorage.remove_status(:player, player_id, :sc_spirit)
+      assert Interpreter.get_all_modifiers(:player, player_id) == Map.merge(unchanged, restricted)
+      assert :ok = Interpreter.remove_status(:player, player_id, status)
+    end
   end
 
   @tag game_mode: :pre_renewal

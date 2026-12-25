@@ -47,9 +47,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.Combo do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
+  alias Aesir.ZoneServer.Mmo.Skill.Cost
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Learned
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Fury
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Root
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
@@ -141,6 +144,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.Combo do
   end
 
   defp root_target(_caster, _skill_id, target), do: target
+
+  @doc """
+  What a combo skill costs: its own cost, or 2 SP under the Monk link whatever
+  SP modifiers the caster has. Spheres are not affected.
+  """
+  @spec cost(PlayerState.t(), pos_integer(), Definition.t()) :: Cost.t()
+  def cost(caster, level, definition) do
+    sp =
+      if SoulLink.held?({:player, caster.character_id}, :monk),
+        do: 2,
+        else: Cost.resolve_sp(caster, definition, level)
+
+    Cost.from_definition(caster, definition, level, sp: sp)
+  end
 
   @doc "Returns an idle combo state."
   @spec new() :: t()

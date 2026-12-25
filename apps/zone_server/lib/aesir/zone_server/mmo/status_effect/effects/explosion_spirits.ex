@@ -6,8 +6,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ExplosionSpirits do
 
   For a Monk-classed player, renewal doubles the natural SP regeneration
   interval and pre-renewal stops natural SP regeneration outright; any other
-  holder keeps its regeneration. A Monk Soul Link would lift this; that link is
-  not implemented. The critical bonus is shared.
+  holder keeps its regeneration. The Monk link lifts this restriction without
+  changing the critical bonus.
   """
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
     id: :sc_explosionspirits,
@@ -24,14 +24,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ExplosionSpirits do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Formulas
+  alias Aesir.ZoneServer.Mmo.SoulLink
 
   @impl true
   def modifiers(instance, context) do
     critical = %{critical: Formulas.fury_critical_bonus(instance.val1)}
 
-    if JobLineage.monk_classed?(get_in(context, [:target, :job_id])),
-      do: Map.merge(critical, regen_modifier(GameMode.mode())),
-      else: critical
+    if JobLineage.monk_classed?(get_in(context, [:target, :job_id])) and
+         not SoulLink.held?({context[:unit_type], context[:target_id]}, :monk),
+       do: Map.merge(critical, regen_modifier(GameMode.mode())),
+       else: critical
   end
 
   defp regen_modifier(:renewal),

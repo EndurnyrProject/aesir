@@ -6,6 +6,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoChaincombo do
   and split into six hits with a knuckle instead of four, for 4 plus level SP.
   Pre-renewal: 150 plus 50 per level percent split into four hits for 10 plus
   level SP.
+
+  A Monk link fixes the cost at 2 SP.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
@@ -50,6 +52,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoChaincombo do
 
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Cost
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Formulas
@@ -71,6 +74,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoChaincombo do
       do: {:ok, caster},
       else: with(:ok <- Combo.check(caster.combo, :quadruple, now()), do: {:ok, caster})
   end
+
+  @impl Active
+  @spec dynamic_cost(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) :: Cost.t()
+  def dynamic_cost(caster, _target, level, definition),
+    do: Combo.cost(caster, level, definition)
 
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::

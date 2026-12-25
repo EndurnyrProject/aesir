@@ -5,8 +5,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ExtremityFistRecovery do
   The self-inflicted aftermath of an Asura Strike. It is non-persistent and
   cannot be dispelled, and while it lasts a Monk-classed player's natural SP
   regeneration stops, so the drained pool cannot immediately refill (skill SP
-  regeneration continues). Any other holder is unaffected. A Monk Soul Link
-  would lift the stop; that link is not implemented. The equivalent freeze on
+  regeneration continues). Other holders and players with the Monk link keep
+  their regeneration. The equivalent freeze on
   the caster's actions is the skill's after-cast delay, committed by the skill
   interpreter, not this status.
 
@@ -26,11 +26,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ExtremityFistRecovery do
     icon: :extremityfist
 
   alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
+  alias Aesir.ZoneServer.Mmo.SoulLink
 
   @impl true
   def modifiers(_instance, context) do
-    if JobLineage.monk_classed?(get_in(context, [:target, :job_id])),
-      do: %{no_natural_sp_regen: true},
-      else: %{}
+    if JobLineage.monk_classed?(get_in(context, [:target, :job_id])) and
+         not SoulLink.held?({context[:unit_type], context[:target_id]}, :monk),
+       do: %{no_natural_sp_regen: true},
+       else: %{}
   end
 end

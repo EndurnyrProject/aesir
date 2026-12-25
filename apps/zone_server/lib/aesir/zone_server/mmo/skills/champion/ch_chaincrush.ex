@@ -12,6 +12,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChChaincrush do
   Pre-renewal: `400 + 100*lv` percent for two spheres; the window also opens
   toward Glacier Fist with one sphere left, so the two can loop. Both cost
   `2 + 2*lv` SP.
+
+  A Monk link fixes the cost at 2 SP.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
@@ -32,6 +34,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChChaincrush do
 
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Cost
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skills.Champion.Formulas
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
@@ -51,6 +54,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Champion.ChChaincrush do
           {:ok, PlayerState.t()} | {:error, :invalid_combo}
   def begin_attempt(caster, _target, _level, _definition),
     do: with(:ok <- Combo.check(caster.combo, @accepted_stages, now()), do: {:ok, caster})
+
+  @impl Active
+  @spec dynamic_cost(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) :: Cost.t()
+  def dynamic_cost(caster, _target, level, definition),
+    do: Combo.cost(caster, level, definition)
 
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::

@@ -4,22 +4,87 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoCombofinishTest do
   import Mimic
   import Aesir.TestEtsSetup
 
+  import Aesir.ZoneServer.Factory
+
+  alias Aesir.TestMob
+  alias Aesir.ZoneServer.EtsTable
+  alias Aesir.ZoneServer.Map.GatType
+  alias Aesir.ZoneServer.Map.MapData
+  alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
+  alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
+  alias Aesir.ZoneServer.Mmo.Skill.CastExecution
+  alias Aesir.ZoneServer.Mmo.Skill.Unit
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: UnitManager
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
+  alias Aesir.ZoneServer.Unit.SpatialIndex
+
   alias Aesir.Commons.GameMode
   alias Aesir.Commons.Models.Character
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Skill.Caster.Player, as: PlayerCaster
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Cost
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
   alias Aesir.ZoneServer.Mmo.Skills.Monk.MoCombofinish
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets_tables
 
   @target_id 2_000
+
+  test "the Monk link fixes the SP requirement and charge without changing spheres" do
+    caster = asura_ready_caster(fury?: false)
+    definition = MoCombofinish.definition()
+    target = {:unit, @target_id}
+
+    equipment = %{
+      :sp_cost_rate => 100,
+      {:skill_use_sp, definition.id} => 1,
+      {:skill_use_sp_rate, definition.id} => 20
+    }
+
+    caster = put_in(caster.stats.modifiers.equipment, equipment)
+    caster = put_in(caster.stats.current_state.sp, 100)
+    stub(UnitRegistry, :get_unit_info, fn :player, _id -> {:ok, %{stats: %{}}} end)
+
+    :ok =
+      StatusStorage.apply_status(:player, caster.character_id, :sc_spcost_rate,
+        val1: 25,
+        duration: 10_000
+      )
+
+    expected_sp = if(GameMode.mode() == :renewal, do: 5, else: 16)
+    spheres = 1
+
+    assert {:ok, %{cost: %{sp: ^expected_sp, sp_requirement: ^expected_sp, spheres: ^spheres}}} =
+             PlayerCaster.cost(caster, MoCombofinish, target, definition, 3)
+
+    :ok =
+      StatusStorage.apply_status(:player, caster.character_id, :sc_spirit,
+        val2: SoulLink.skill_id(:monk),
+        duration: 10_000
+      )
+
+    caster = put_in(caster.stats.current_state.sp, 2)
+
+    assert {:ok, %{cost: %{sp: 2, sp_requirement: 2, spheres: ^spheres}, commitment: %{sp: 2}}} =
+             PlayerCaster.cost(caster, MoCombofinish, target, definition, 3)
+
+    assert {:error, :insufficient_sp} =
+             PlayerCaster.cost(
+               put_in(caster.stats.current_state.sp, 1),
+               MoCombofinish,
+               target,
+               definition,
+               3
+             )
+  end
 
   @tag game_mode: :renewal
   test "definition preserves Renewal cost and delay" do
@@ -147,6 +212,80 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoCombofinishTest do
              MoCombofinish.cast(caster, {:unit, @target_id}, 3, MoCombofinish.definition())
 
     assert updated.combo.stage == :extremity
+  end
+
+  test "linked Thrust strikes the primary and visible enemies and traps once before opening Asura" do
+    map_name = "thrust_wall"
+    map = MapData.new(map_name, 40, 40) |> MapData.set_cell(11, 10, GatType.wall())
+    true = :ets.insert(EtsTable.table_for(:map_cache), {map_name, map})
+    caster = %{asura_ready_caster(spheres: 4) | map_name: map_name, x: 9, y: 10}
+    :ok = UnitRegistry.register_unit(:player, caster.character_id, PlayerState, caster, self())
+    :ok = SpatialIndex.add_unit(:player, caster.character_id, 9, 10, map_name)
+
+    ally = %{caster | character_id: 3_000, x: 10, y: 11}
+    :ok = UnitRegistry.register_unit(:player, ally.character_id, PlayerState, ally, self())
+    :ok = SpatialIndex.add_unit(:player, ally.character_id, 10, 11, map_name)
+
+    for {id, x, y} <- [{@target_id, 10, 10}, {2_001, 8, 12}, {2_002, 12, 10}, {2_003, 7, 10}] do
+      mob =
+        build(:mob_state,
+          instance_id: id,
+          mob_data: TestMob.definition(),
+          map_name: map_name,
+          x: x,
+          y: y
+        )
+
+      :ok = UnitRegistry.register_unit(:mob, id, mob.__struct__, mob, self())
+      :ok = SpatialIndex.add_unit(:mob, id, x, y, map_name)
+    end
+
+    manager =
+      start_supervised!(
+        {UnitManager,
+         name: nil, schedule_tick: fn _, _ -> :ok end, unit_available?: fn _, _, _ -> true end}
+      )
+
+    Process.put({UnitManager, :server}, manager)
+    {:ok, trap} = Unit.place(ally, :ht_landmine, 1, {9, 9})
+    [%{cell_id: trap_id}] = Storage.get_cells_by_group(trap.group_id)
+    stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
+
+    stub(DamageCalculator, :calculate_damage, fn attacker, target, opts ->
+      send(self(), {:struck, {target.unit_type, target.unit_id}, opts[:splash_divisor]})
+      call_original(DamageCalculator, :calculate_damage, [attacker, target, opts])
+    end)
+
+    cast = fn ->
+      CastExecution.run_cast(
+        MoCombofinish,
+        caster,
+        {:unit, {:mob, @target_id}},
+        3,
+        MoCombofinish.definition(),
+        :normal,
+        :without_input,
+        PlayerCaster
+      )
+    end
+
+    assert {:ok, _, [], true} = cast.()
+    assert_received {:struck, {:mob, @target_id}, nil}
+    refute_received {:struck, _, _}
+
+    :ok =
+      StatusStorage.apply_status(:player, caster.character_id, :sc_spirit,
+        val2: SoulLink.skill_id(:monk),
+        duration: 10_000
+      )
+
+    assert {:ok, %{combo: combo}, [], true} = cast.()
+    assert_received {:struck, {:mob, @target_id}, nil}
+    assert_received {:struck, {:mob, 2_001}, nil}
+    assert_received {:struck, {:skill_unit, ^trap_id}, nil}
+    refute_received {:struck, _, _}
+    assert Combo.open?(combo, :extremity, System.monotonic_time(:millisecond))
+    assert combo.generation == caster.combo.generation + 1
   end
 
   defp asura_ready_caster(opts \\ []) do
