@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   alias Aesir.ZoneServer.Mmo.ItemManagement.EquipLocation
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.Skills.Rogue.StripCommon
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry, as: StatusRegistry
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
@@ -206,14 +207,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   defp body_state(%{game_state: %PlayerState{character_id: id}}),
     do: StatusDisplay.spawn_state(:player, id).body_state
 
-  defp equip(server_index, position, %{game_state: game_state} = state) do
-    ctx = %{
+  defp eligibility_context(game_state) do
+    %{
       job_id: game_state.stats.progression.job_id,
       base_level: game_state.stats.progression.base_level,
-      sex: game_state.sex
+      sex: game_state.sex,
+      super_novice_link?: SoulLink.held?({:player, game_state.character_id}, :super_novice)
     }
+  end
 
-    case Inventory.equip(game_state.inventory, server_index, position, ctx) do
+  defp equip(server_index, position, %{game_state: game_state} = state) do
+    case Inventory.equip(
+           game_state.inventory,
+           server_index,
+           position,
+           eligibility_context(game_state)
+         ) do
       {:ok, new_inventory, {:equipped, _index, mask, _unequipped} = change} ->
         if equip_locked?(state) or
              StatusInterpreter.equip_change_blocked?(:player, game_state.character_id) or
@@ -284,6 +293,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
     acknowledge = unequip_acknowledger(indices, game_state.inventory, state)
     sync_committed_inventory(game_state, persisted, indices, [], state, acknowledge)
   end
+
+  @doc "Rechecks worn gear against the current identity and active link."
+  @spec recheck_requirements(SessionState.t()) :: {:ok, SessionState.t()} | {:error, term()}
+  def recheck_requirements(%{game_state: game_state} = state),
+    do: recheck_requirements(eligibility_context(game_state), state)
 
   @doc """
   Unequips every worn item disallowed by a proposed character identity.

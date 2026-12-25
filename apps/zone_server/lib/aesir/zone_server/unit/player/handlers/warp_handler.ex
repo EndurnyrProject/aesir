@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   alias Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler, as: HomunculusCommandHandler
   alias Aesir.ZoneServer.Unit.Lifecycle
   alias Aesir.ZoneServer.Unit.Pet.Handlers.LifecycleHandler, as: PetLifecycleHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.GuildStorageHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SitHandler
@@ -99,6 +100,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
       state = close_storage_on_cross_map(state, same_map?)
       state = reconcile_vending(state, dest_map, fx, fy)
       state = SitHandler.stand_for_removal(state)
+      state = if same_map?, do: state, else: prepare_map_departure(state)
       game_state = state.game_state
       TouchHandler.leave_all(game_state)
       leave_current_map(game_state, DespawnReason.teleport())
@@ -121,7 +123,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
           castle_regen_map: castle_regen_map(state, dest_map, same_map?)
         })
 
-      StatusInterpreter.remove_on_map_change(:player, game_state.character_id)
+      if same_map?, do: StatusInterpreter.remove_on_map_change(:player, game_state.character_id)
 
       unless same_map? do
         Lifecycle.publish_transition(
@@ -146,6 +148,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
       )
 
       {:ok, state}
+    end
+  end
+
+  defp prepare_map_departure(%{game_state: game_state} = state) do
+    StatusInterpreter.remove_on_map_change(:player, game_state.character_id)
+
+    case EquipmentHandler.recheck_requirements(state) do
+      {:ok, checked} ->
+        checked
+
+      {:error, reason} ->
+        Logger.warning(
+          "Warp equipment recheck failed for #{game_state.character_id}: #{inspect(reason)}"
+        )
+
+        state
     end
   end
 

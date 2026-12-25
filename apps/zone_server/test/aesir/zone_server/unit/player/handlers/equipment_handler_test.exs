@@ -19,7 +19,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
   alias Aesir.ZoneServer.Constants.DespawnReason
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
+  alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -33,6 +35,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Player.StatusSync
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -44,6 +47,43 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
     :ok
+  end
+
+  test "a broken restricted hat grants its bonuses while worn and stays on when the link ends" do
+    {:ok, job_id} = AvailableJobs.job_name_to_id(:super_novice)
+    player = PlayerState.new(%{character() | class: job_id, base_level: 90})
+    hat = %InventoryItem{id: 1, nameid: 5027, amount: 1, identify: 1, attribute: 1}
+    player = %{player | inventory: %{0 => hat}}
+    state = %SessionState{game_state: player, connection_pid: self()}
+
+    :ok = UnitRegistry.register_player(player, self())
+    stub(InventoryOps, :apply_change, fn 1000, _old, new, _change -> {:ok, new} end)
+
+    assert :ok =
+             StatusInterpreter.apply_status(:player, 1000, :sc_spirit,
+               duration: 150_000,
+               val1: 1,
+               val2: SoulLink.skill_id(:super_novice)
+             )
+
+    assert {:noreply, equipped} = EquipmentHandler.handle_equip(0, 256, state)
+    assert_received {:send, :gameplay, {:equip_result, %EquipResult{index: 2, result: 0}}}
+    assert %InventoryItem{attribute: 1, equip: 256} = equipped.game_state.inventory[0]
+
+    bare = Calculator.calculate_stats(player.stats, 1000, [])
+    stats = equipped.game_state.stats
+    hat_def = if GameMode.mode() == :renewal, do: 2, else: 1
+    assert stats.combat_stats.def == bare.combat_stats.def + hat_def
+    assert Stats.get_effective_stat(stats, :int) == Stats.get_effective_stat(bare, :int) + 2
+
+    assert :ok = StatusInterpreter.remove_status(:player, 1000, :sc_spirit)
+    assert {:ok, {_module, worn, _pid}} = UnitRegistry.get_unit(:player, 1000)
+    assert worn.inventory[0].equip == 256
+    refute_received {:send, :gameplay, {:unequip_result, _}}
+
+    assert {:noreply, unequipped} = EquipmentHandler.handle_unequip(0, equipped)
+    assert {:noreply, ^unequipped} = EquipmentHandler.handle_equip(0, 256, unequipped)
+    assert_received {:send, :gameplay, {:equip_result, %EquipResult{index: 2, result: 2}}}
   end
 
   test "weapon_swap_unequips_ammo_test" do

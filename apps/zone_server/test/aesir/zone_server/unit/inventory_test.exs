@@ -8,8 +8,10 @@ defmodule Aesir.ZoneServer.Unit.InventoryTest do
   """
   use ExUnit.Case, async: true
 
+  alias Aesir.Commons.GameMode
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.ZoneServer.Mmo.ItemManagement
+  alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -409,11 +411,47 @@ defmodule Aesir.ZoneServer.Unit.InventoryTest do
       assert %{0 => %InventoryItem{attribute: 1, equip: 0}} = inv
     end
 
+    test "the Super Novice link accepts broken headgear and allowed level four weapons" do
+      {:ok, job_id} = AvailableJobs.job_name_to_id(:super_novice)
+
+      for {nameid, level, slot} <- [{5027, 90, @head_top}, {1234, 96, @right_hand}] do
+        inv = inventory([item(nameid: nameid, attribute: 1)])
+        ctx = %{job_id: job_id, base_level: level, sex: "M", super_novice_link?: true}
+
+        assert {:ok, %{0 => %InventoryItem{attribute: 1, equip: ^slot}},
+                {:equipped, 0, ^slot, []}} = Inventory.equip(inv, 0, slot, ctx)
+      end
+    end
+
+    test "broken equipment must qualify for the link exception, not just ordinary wear" do
+      {:ok, job_id} = AvailableJobs.job_name_to_id(:super_novice)
+      ctx = %{job_id: job_id, base_level: 96, sex: "M"}
+      knife = inventory([item(nameid: @dagger, attribute: 1)])
+      ribbon = inventory([item(nameid: @ribbon, attribute: 1)])
+
+      assert {:error, :item_broken} =
+               Inventory.equip(knife, 0, @right_hand, Map.put(ctx, :super_novice_link?, true))
+
+      assert {:error, :item_broken} = Inventory.equip(ribbon, 0, @head_top, ctx)
+    end
+
     test "equips an item with jobs set to all", %{ctx: ctx} do
       inv = inventory([item(nameid: @shield, amount: 1)])
 
       assert {:ok, _inv, {:equipped, 0, 32, []}} = Inventory.equip(inv, 0, @left_hand, ctx)
     end
+  end
+
+  test "worn broken headgear becomes ineligible after the link even if its job allows it" do
+    {:ok, job_id} = AvailableJobs.job_name_to_id(:super_novice)
+    ctx = %{job_id: job_id, base_level: 90, sex: "M"}
+    worn = inventory([item(nameid: @ribbon, attribute: 1, equip: @head_top)])
+    mode = GameMode.mode()
+
+    assert {:ok, []} =
+             Inventory.ineligible_equipment(worn, Map.put(ctx, :super_novice_link?, true), mode)
+
+    assert {:ok, [0]} = Inventory.ineligible_equipment(worn, ctx, mode)
   end
 
   describe "unequip/2" do

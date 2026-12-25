@@ -92,6 +92,76 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EligibilityTest do
     assert :ok = Eligibility.check(build(:item_definition, jobs: :all), context, :renewal)
   end
 
+  test "the Super Novice link opens regular head slots at base level 90" do
+    context = %{job_id: job_id(:super_novice), base_level: 90, sex: "M", super_novice_link?: true}
+
+    for slot <- [:head_top, :head_mid, :head_low],
+        bounds <- [[equip_level_min: 91], [equip_level_max: 88]] do
+      helm =
+        build(
+          :item_definition,
+          [type: :armor, locations: [slot], jobs: [:mage], classes: [:upper], gender: :female] ++
+            bounds
+        )
+
+      assert :ok = Eligibility.check(helm, context, :renewal)
+
+      assert {:error, :level_restricted} =
+               Eligibility.check(helm, %{context | base_level: 89}, :renewal)
+
+      assert {:error, :invalid_identity} =
+               Eligibility.check(helm, %{context | job_id: 99_999}, :renewal)
+    end
+  end
+
+  test "the Super Novice link opens only the permitted level four hand weapons at base level 96" do
+    context = %{job_id: job_id(:super_novice), base_level: 96, sex: "M", super_novice_link?: true}
+
+    for {subtype, slot} <- [
+          dagger: :right_hand,
+          one_handed_sword: :right_hand,
+          one_handed_axe: :right_hand,
+          two_handed_axe: :both_hand,
+          mace: :right_hand,
+          staff: :right_hand,
+          two_handed_staff: :both_hand
+        ] do
+      weapon =
+        build(:item_definition,
+          type: :weapon,
+          subtype: subtype,
+          locations: [slot],
+          weapon_level: 4,
+          jobs: [:mage]
+        )
+
+      assert :ok = Eligibility.check(weapon, context, :renewal)
+
+      assert {:error, :job_restricted} =
+               Eligibility.check(weapon, %{context | base_level: 95}, :renewal)
+    end
+
+    for {type, subtype, slot, level} <- [
+          {:weapon, :dagger, :right_hand, 3},
+          {:weapon, :two_handed_mace, :both_hand, 4},
+          {:weapon, :bow, :both_hand, 4},
+          {:weapon, :dagger, :shadow_weapon, 4},
+          {:armor, nil, :armor, nil},
+          {:armor, nil, :costume_head_top, nil}
+        ] do
+      item =
+        build(:item_definition,
+          type: type,
+          subtype: subtype,
+          locations: [slot],
+          weapon_level: level,
+          jobs: [:mage]
+        )
+
+      assert {:error, :job_restricted} = Eligibility.check(item, context, :renewal)
+    end
+  end
+
   describe "ineligible_equipment/3" do
     test "returns sorted indices for permission failures only" do
       definitions = %{

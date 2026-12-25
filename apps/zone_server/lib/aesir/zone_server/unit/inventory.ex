@@ -336,9 +336,10 @@ defmodule Aesir.ZoneServer.Unit.Inventory do
   @doc """
   Equips the item at `index` into the client-requested `position` bitmask.
 
-  Validates that the item exists, is equipment, identified, the job and level
-  requirements are met, the item is not broken, and that `position` is one of the slots the
-  item's `locations` allow. The worn mask is derived from the item's allowed
+  Validates that the item exists, is equipment, is identified, meets its
+  requirements, and that `position` is one of the slots the item's `locations`
+  allow. Broken items are refused unless admitted by the Super Novice link.
+  The worn mask is derived from the item's allowed
   locations: an accessory that allows both accessory slots is narrowed to a
   single slot honouring `position` (or, when ambiguous, the first free slot);
   every other item wears its full allowed mask (a two-hander stays on both
@@ -352,8 +353,7 @@ defmodule Aesir.ZoneServer.Unit.Inventory do
     with {:ok, item} <- fetch(inventory, index),
          {:ok, item_def} <- ItemManagement.get_item_by_id(item.nameid),
          :ok <- validate_equippable(item_def),
-         :ok <- validate_requirements(item_def, ctx),
-         :ok <- validate_not_broken(item),
+         :ok <- validate_equip_requirements(item, item_def, ctx, ItemEligibility.mode()),
          :ok <- validate_identified(item),
          :ok <- validate_ammo_weapon(item_def, equipped_weapon_type(inventory)),
          {:ok, worn_mask} <- resolve_worn_mask(inventory, item_def, position, ctx) do
@@ -524,18 +524,24 @@ defmodule Aesir.ZoneServer.Unit.Inventory do
 
   defp scan_item({index, item}, {:ok, indices}, context, mode) do
     case ItemManagement.get_item_by_id(item.nameid) do
-      {:ok, item_def} -> scan_definition(item_def, context, mode, index, indices)
+      {:ok, item_def} -> scan_definition(item, item_def, context, mode, index, indices)
       {:error, _reason} -> {:halt, {:error, {:missing_definition, item.nameid}}}
     end
   end
 
-  defp scan_definition(item_def, context, mode, index, indices) do
-    case Eligibility.check(item_def, context, mode) do
+  defp scan_definition(item, item_def, context, mode, index, indices) do
+    case validate_equip_requirements(item, item_def, context, mode) do
       :ok ->
         {:cont, {:ok, indices}}
 
       {:error, reason}
-      when reason in [:job_restricted, :class_restricted, :gender_restricted, :level_restricted] ->
+      when reason in [
+             :job_restricted,
+             :class_restricted,
+             :gender_restricted,
+             :level_restricted,
+             :item_broken
+           ] ->
         {:cont, {:ok, [index | indices]}}
 
       {:error, :invalid_identity} ->
@@ -543,8 +549,13 @@ defmodule Aesir.ZoneServer.Unit.Inventory do
     end
   end
 
-  defp validate_not_broken(%InventoryItem{attribute: 1}), do: {:error, :item_broken}
-  defp validate_not_broken(%InventoryItem{}), do: :ok
+  defp validate_equip_requirements(item, item_def, ctx, mode) do
+    case Eligibility.evaluate(item_def, ctx, mode) do
+      :link_exception -> :ok
+      :ok when item.attribute == 1 -> {:error, :item_broken}
+      result -> result
+    end
+  end
 
   defp validate_identified(%InventoryItem{} = item) do
     if InventoryItem.identified?(item), do: :ok, else: {:error, :item_unidentified}

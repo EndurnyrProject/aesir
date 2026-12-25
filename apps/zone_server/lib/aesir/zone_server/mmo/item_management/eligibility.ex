@@ -10,7 +10,12 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.Eligibility do
   alias Aesir.ZoneServer.Mmo.JobManagement.ItemEligibility
 
   @typedoc "Character identity required to evaluate item restrictions."
-  @type context :: %{job_id: integer(), base_level: integer(), sex: String.t()}
+  @type context :: %{
+          optional(:super_novice_link?) => boolean(),
+          job_id: integer(),
+          base_level: integer(),
+          sex: String.t()
+        }
 
   @typedoc "A failed identity or item restriction."
   @type reason ::
@@ -41,8 +46,25 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.Eligibility do
   @spec check(ItemDefinition.t(), context(), ItemEligibility.mode()) ::
           :ok | {:error, reason()}
   def check(%ItemDefinition{} = item, context, mode) do
-    with :ok <- validate_context(context, mode),
-         {:ok, profile} <- ItemEligibility.classify(context.job_id, mode),
+    case evaluate(item, context, mode) do
+      :link_exception -> :ok
+      result -> result
+    end
+  end
+
+  @doc "Distinguishes admission by the Super Novice link from meeting ordinary requirements."
+  @spec evaluate(ItemDefinition.t(), context(), ItemEligibility.mode()) ::
+          :link_exception | :ok | {:error, reason()}
+  def evaluate(%ItemDefinition{} = item, context, mode) do
+    with :ok <- validate_context(context, mode) do
+      if super_novice_exception?(item, context),
+        do: :link_exception,
+        else: check_restrictions(item, context, mode)
+    end
+  end
+
+  defp check_restrictions(item, context, mode) do
+    with {:ok, profile} <- ItemEligibility.classify(context.job_id, mode),
          :ok <- check_level(item, context.base_level),
          :ok <- check_gender(item, context.sex),
          :ok <- check_family(item, profile.family),
@@ -58,6 +80,36 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.Eligibility do
   @spec check(ItemDefinition.t(), context()) :: :ok | {:error, reason()}
   def check(%ItemDefinition{} = item, context),
     do: check(item, context, ItemEligibility.mode())
+
+  defp super_novice_exception?(%ItemDefinition{locations: locations} = item, %{
+         super_novice_link?: true,
+         base_level: level
+       })
+       when level >= 90 do
+    Enum.any?(locations, &(&1 in [:head_top, :head_mid, :head_low])) or
+      (level >= 96 and linked_weapon?(item))
+  end
+
+  defp super_novice_exception?(_item, _context), do: false
+
+  defp linked_weapon?(%ItemDefinition{
+         type: :weapon,
+         weapon_level: 4,
+         subtype: subtype,
+         locations: locations
+       })
+       when subtype in [
+              :dagger,
+              :one_handed_sword,
+              :one_handed_axe,
+              :two_handed_axe,
+              :mace,
+              :staff,
+              :two_handed_staff
+            ],
+       do: Enum.any?(locations, &(&1 in [:right_hand, :left_hand, :both_hand]))
+
+  defp linked_weapon?(_item), do: false
 
   defp check_level(%ItemDefinition{equip_level_min: min, equip_level_max: max}, level) do
     if (min > 0 and level < min) or (max > 0 and level > max),

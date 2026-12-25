@@ -6,13 +6,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandlerTest do
 
   alias Aesir.Commons.ClusterTestHelper
   alias Aesir.Commons.Models.Character
+  alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Net.MapMove
+  alias Aesir.Net.UnequipResult
   alias Aesir.Net.UnitDespawn
   alias Aesir.ZoneServer.Constants.DespawnReason
   alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Guild.Storage.Lock
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapData
+  alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
+  alias Aesir.ZoneServer.Mmo.SoulLink
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb
   alias Aesir.ZoneServer.Mmo.Woe.CastleStore
@@ -26,11 +31,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandlerTest do
   alias Aesir.ZoneServer.Unit.Pet.PetState
   alias Aesir.ZoneServer.Unit.Pet.StateCommit, as: PetStateCommit
   alias Aesir.ZoneServer.Unit.Player.GuildSync
+  alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SessionState.PendingSkillTextInput
   alias Aesir.ZoneServer.Unit.Player.Stats
+  alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Player.Stats.PlayerProgression
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.Stats.CurrentState
@@ -95,6 +102,73 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandlerTest do
     stub(Broadcast, :subscribe_mob_despawns, fn _map -> :ok end)
     stub(Broadcast, :unsubscribe_mob_despawns, fn _map -> :ok end)
     stub(UnitRegistry, :update_unit_state, fn :player, 1000, _ -> :ok end)
+  end
+
+  test "only a cross-map warp without the Super Novice link takes off link-only gear" do
+    stub_teardown()
+    stub(Broadcast, :to_players, fn _visible, _packet, _opts -> :ok end)
+
+    {:ok, job_id} = AvailableJobs.job_name_to_id(:super_novice)
+
+    base =
+      Stats.from_character(%Character{
+        class: job_id,
+        base_level: 90,
+        job_level: 1,
+        str: 1,
+        agi: 1,
+        vit: 1,
+        int: 1,
+        dex: 1,
+        luk: 1
+      })
+
+    hat = %InventoryItem{id: 1, nameid: 5027, amount: 1, identify: 1, equip: 256}
+    base_int = Stats.get_effective_stat(Calculator.calculate_stats(base, 1000, []), :int)
+    worn = Calculator.calculate_stats(base, 1000, [hat])
+    assert Stats.get_effective_stat(worn, :int) == base_int + 2
+
+    state = state()
+    player = %{state.game_state | stats: worn, sex: "M", inventory: %{0 => hat}}
+    :ok = UnitRegistry.register_player(player, self())
+
+    assert :ok =
+             StatusInterpreter.apply_status(:player, 1000, :sc_spirit,
+               duration: 150_000,
+               val1: 1,
+               val2: SoulLink.skill_id(:super_novice)
+             )
+
+    assert {:ok, linked} = WarpHandler.warp(%{state | game_state: player}, "geffen", 100, 120)
+    assert linked.game_state.inventory[0].equip == 256
+    assert SoulLink.held?({:player, 1000}, :super_novice)
+    assert :ok = StatusInterpreter.remove_status(:player, 1000, :sc_spirit)
+
+    assert {:ok, local} = WarpHandler.warp(linked, "geffen", 110, 120)
+    assert local.game_state.inventory[0].equip == 256
+
+    stub(InventoryOps, :unequip_many, fn 1000, inventory, [0] ->
+      {:ok, put_in(inventory[0].equip, 0)}
+    end)
+
+    assert {:ok, crossed} = WarpHandler.warp(local, "prontera", 100, 120)
+    assert crossed.game_state.inventory[0].equip == 0
+    assert Stats.get_effective_stat(crossed.game_state.stats, :int) == base_int
+
+    {:messages, messages} = Process.info(self(), :messages)
+
+    packets =
+      Enum.filter(messages, fn
+        {:send, :gameplay, {:unequip_result, _}} -> true
+        {:send, :control, {:map_move, %MapMove{map_name: "prontera"}}} -> true
+        _ -> false
+      end)
+
+    assert [
+             {:send, :gameplay,
+              {:unequip_result, %UnequipResult{index: 2, wear_location: 256, result: 0}}},
+             {:send, :control, {:map_move, %MapMove{map_name: "prontera", x: 100, y: 120}}}
+           ] = packets
   end
 
   describe "warp/4 validation" do
