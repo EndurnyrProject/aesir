@@ -152,6 +152,9 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
   def cast({:drain_sp, _gid, _amount} = combat_event, session),
     do: CombatHandler.handle(combat_event, session)
 
+  def cast({:kaahi, _gid, _generation} = combat_event, session),
+    do: CombatHandler.handle(combat_event, session)
+
   def cast({:basic_attack, _gid, _target_ref} = combat_event, session),
     do: CombatHandler.handle(combat_event, session)
 

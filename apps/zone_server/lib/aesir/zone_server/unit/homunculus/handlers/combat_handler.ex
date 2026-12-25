@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Mmo.Homunculus.Catalog
   alias Aesir.ZoneServer.Mmo.Homunculus.Stats
   alias Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Kaahi
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -39,6 +40,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
           | {:apply_passive_hp_loss, pos_integer(), pos_integer()}
           | {:apply_heal, pos_integer(), DamageApplication.heal_amount(), tuple() | nil}
           | {:drain_sp, pos_integer(), non_neg_integer()}
+          | {:kaahi, pos_integer(), pos_integer()}
           | {:basic_attack, pos_integer(), tuple()}
           | {:status_changed, pos_integer(), atom(), :applied | :tick | :expired | :removed}
 
@@ -144,6 +146,16 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
   end
 
   def handle({:drain_sp, _gid, _amount}, session), do: {:noreply, session}
+
+  def handle({:kaahi, gid, generation}, session) do
+    with {:ok, homunculus} <- active_homunculus(session, gid),
+         {:paid, sp_left, heal} <- Kaahi.settle({:homunculus, gid}, generation, homunculus) do
+      updated = %{homunculus | hp: homunculus.hp + heal, sp: sp_left}
+      commit_damage(session, homunculus, updated)
+    else
+      _stale_or_unpaid -> {:noreply, session}
+    end
+  end
 
   def handle({:status_changed, gid, status_id, event}, session) do
     case active_homunculus(session, gid) do

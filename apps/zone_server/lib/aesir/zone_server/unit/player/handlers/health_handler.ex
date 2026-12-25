@@ -35,6 +35,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skills.Rogue.PlagiarismCopyable
   alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Kaahi
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusEffect.Upkeep
@@ -673,6 +674,24 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     case Upkeep.settle(player_id, status_id, generation, cost, current_sp(state)) do
       {:paid, sp_left} -> {:noreply, put_sp(state, sp_left)}
       _unpaid_or_stale -> {:noreply, state}
+    end
+  end
+
+  @doc """
+  Pays and heals what a normal attack aimed at a Kaahi holder costs and gives
+  (`Effects.Kaahi.settle/3`), before the damage of that attack arrives.
+  """
+  @spec settle_kaahi(pos_integer(), SessionState.t()) :: {:noreply, SessionState.t()}
+  def settle_kaahi(generation, %{game_state: %{stats: stats} = game_state} = state) do
+    vitals = %{
+      hp: stats.current_state.hp,
+      max_hp: stats.derived_stats.max_hp,
+      sp: stats.current_state.sp
+    }
+
+    case Kaahi.settle({:player, game_state.character_id}, generation, vitals) do
+      {:paid, sp_left, heal} -> restore_hp(heal, put_sp(state, sp_left))
+      :unpaid -> {:noreply, state}
     end
   end
 

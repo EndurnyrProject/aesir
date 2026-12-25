@@ -65,10 +65,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   # Blade Stop (MO_BLADESTOP) skill id, read from a caught player attacker's
-  # learned skills so their own Root record carries their own level; a monster
-  # attacker hardcodes 5, matching the Renewal source.
+  # learned skills so their own Root record carries their own level; any other
+  # attacker's is 5.
   @bladestop_skill_id 269
-  @mob_root_level 5
+  @non_player_root_level 5
 
   @doc """
   Executes an attack from player to target.
@@ -260,6 +260,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
        ) do
     case attack_replacement(player_state, attacker) do
       :normal ->
+        :ok = StatusInterpreter.before_normal_hit(target_type, target_id)
         modifier = normal_attack_modifier(:player, attacker, target_type, target_id)
 
         calculate_player_normal_attack(
@@ -538,7 +539,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   end
 
   @doc "Executes one collision-safe Homunculus basic attack against a typed target."
-  @spec execute_homunculus_attack(struct(), Ref.t()) :: DamageApplication.delivery_result()
+  @spec execute_homunculus_attack(struct(), Ref.t()) ::
+          DamageApplication.delivery_result() | :intercepted
   def execute_homunculus_attack(homunculus_state, target_ref) do
     attacker = homunculus_state.__struct__.to_combatant(homunculus_state)
 
@@ -548,7 +550,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          target <- target_state.__struct__.to_combatant(target_state),
          :ok <- AttackValidator.validate(attacker, target, projectile?: true),
          :ok <- validate_homunculus_target(attacker, target, target_type),
+         :continue <-
+           before_weapon_hit(
+             :homunculus,
+             attacker,
+             target,
+             target_type,
+             target.unit_id,
+             @non_player_root_level
+           ),
          :normal <- StatusInterpreter.attack_replacement(:homunculus, attacker.unit_id),
+         :ok <- StatusInterpreter.before_normal_hit(target_type, target.unit_id),
          modifier <- normal_attack_modifier(:homunculus, attacker, target_type, target.unit_id),
          {:ok, combat_result} <- check_hit_and_calculate_damage(attacker, target) do
       combat_result =
@@ -567,6 +579,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         {target_type, target_pid, target_state}
       )
     else
+      {:intercept, _result} ->
+        :intercepted
+
       {:skill_attack, opts} ->
         SkillAttack.execute_skill_attack(homunculus_state, target_ref, opts)
 
@@ -585,8 +600,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          {target_type, target_id, _pid, _state} = destination
        ) do
     with :continue <-
-           before_weapon_hit(:mob, attacker, target, target_type, target_id, @mob_root_level),
+           before_weapon_hit(
+             :mob,
+             attacker,
+             target,
+             target_type,
+             target_id,
+             @non_player_root_level
+           ),
          :normal <- StatusInterpreter.attack_replacement(:mob, attacker.unit_id),
+         :ok <- StatusInterpreter.before_normal_hit(target_type, target_id),
          modifier = normal_attack_modifier(:mob, attacker, target_type, target_id),
          {:ok, combat_result} <- check_hit_and_calculate_damage(attacker, target) do
       combat_result =

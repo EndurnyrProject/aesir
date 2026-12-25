@@ -216,6 +216,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Interpreter do
   @doc "Dispatches swing reactions; see `StatusEffect.CombatHooks.before_weapon_hit/3`."
   defdelegate before_weapon_hit(unit_type, unit_id, attack_info), to: CombatHooks
 
+  @doc "Tells the target's statuses of a normal attack; see `StatusEffect.CombatHooks.before_normal_hit/2`."
+  @spec before_normal_hit(unit_type(), integer()) :: :ok
+  defdelegate before_normal_hit(unit_type, unit_id), to: CombatHooks
+
   @doc "Claims one bounded swing modifier; see `StatusEffect.CombatHooks.before_normal_attack/3`."
   defdelegate before_normal_attack(unit_type, unit_id, attack_info), to: CombatHooks
 

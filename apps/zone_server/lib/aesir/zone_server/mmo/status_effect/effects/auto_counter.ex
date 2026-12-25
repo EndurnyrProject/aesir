@@ -133,14 +133,14 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounter do
   end
 
   # The strike is a certain critical, but only from a holder that can crit at all.
-  defp counter(defender_state, %{attacker: {_type, attacker_id}}, level) do
+  defp counter(defender_state, %{attacker: attacker}, level) do
     holder = defender_state.__struct__.to_combatant(defender_state)
     critical = if Critical.capable?(holder), do: :force_crit, else: :skip_crit
 
     Origin.report_skill_attack({holder.unit_type, holder.unit_id}, fn ->
       Combat.execute_skill_attack(
         defender_state,
-        attacker_id,
+        strike_target(attacker),
         [
           {:skill_id, @skill_id},
           {:skill_level, level},
@@ -154,4 +154,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounter do
 
     {:intercept, :auto_counter}
   end
+
+  # A bare id only resolves a player or a monster.
+  defp strike_target({:homunculus, _gid} = attacker), do: attacker
+  defp strike_target({_type, attacker_id}), do: attacker_id
 end

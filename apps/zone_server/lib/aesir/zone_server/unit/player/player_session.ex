@@ -218,6 +218,13 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     do: GenServer.cast(pid, {:unit, {:status_upkeep, status_id, generation, cost}})
 
   @doc """
+  Tells this player a normal attack was aimed at it while it held the Kaahi of
+  `generation`, fire-and-forget; see `HealthHandler.settle_kaahi/2`.
+  """
+  @spec kaahi(pid(), generation :: pos_integer()) :: :ok
+  def kaahi(pid, generation), do: GenServer.cast(pid, {:unit, {:kaahi, generation}})
+
+  @doc """
   Attempts to deduct an HP and SP upkeep together, all or nothing; the HP
   charge never kills.
   """
@@ -1761,6 +1768,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @impl true
   def handle_cast({:unit, {:status_upkeep, status_id, generation, cost}}, state) do
     HealthHandler.pay_status_upkeep(status_id, generation, cost, state)
+  end
+
+  @impl true
+  def handle_cast({:unit, {:kaahi, generation}}, state) do
+    HealthHandler.settle_kaahi(generation, state)
   end
 
   @impl true

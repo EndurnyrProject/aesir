@@ -423,6 +423,21 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
   @callback before_normal_attack(target(), StatusEntry.t(), map(), context()) ::
               before_normal_attack_result()
 
+  @doc """
+  Invoked on the target holding this status when a normal attack is about to be
+  calculated against it: after the swing reactions (`c:before_weapon_hit/4`) and
+  the replacements (`c:attack_replacement/3`), before the hit roll, once per
+  swing.
+
+  Runs inside the attacker's process, which delivers the swing's damage later,
+  so a cast to the holder's own session arrives before that damage. Optional:
+  only implementers are dispatched (the registry indexes them), so a target
+  holding none costs one exact lookup per implementing status.
+  """
+  @callback before_normal_hit(target(), StatusEntry.t(), context()) :: :ok
+
+  @optional_callbacks before_normal_hit: 3
+
   @typedoc "Result of an attacker-side basic-attack replacement callback."
   @type attack_replacement_result :: :normal | {:skill_attack, keyword()}
 
@@ -695,6 +710,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
   @type capability ::
           :before_weapon_hit
           | :before_normal_attack
+          | :before_normal_hit
           | :attack_replacement
           | :on_dealt_damage
           | :on_damage
@@ -845,6 +861,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
     dealt_damage? = Module.defines?(env.module, {:on_dealt_damage, 4})
     before_weapon_hit? = Module.defines?(env.module, {:before_weapon_hit, 4})
     before_normal_attack? = Module.defines?(env.module, {:before_normal_attack, 4})
+    before_normal_hit? = Module.defines?(env.module, {:before_normal_hit, 3})
     attack_replacement? = Module.defines?(env.module, {:attack_replacement, 3})
     after_damage_taken? = Module.defines?(env.module, {:after_damage_taken, 4})
     damage_return? = Module.defines?(env.module, {:damage_return, 4})
@@ -899,6 +916,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
       []
       |> maybe_add_capability(before_weapon_hit?, :before_weapon_hit)
       |> maybe_add_capability(before_normal_attack?, :before_normal_attack)
+      |> maybe_add_capability(before_normal_hit?, :before_normal_hit)
       |> maybe_add_capability(attack_replacement?, :attack_replacement)
       |> maybe_add_capability(dealt_damage?, :on_dealt_damage)
       |> maybe_add_capability(damage?, :on_damage)

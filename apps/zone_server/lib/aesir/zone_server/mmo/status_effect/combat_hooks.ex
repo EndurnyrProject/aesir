@@ -3,7 +3,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
   Dispatches combat and movement events to the statuses a unit holds.
 
   The victim side: `on_damage/3` (damage delivered, in the owning session),
-  `before_weapon_hit/3` (swing reactions), `absorb_hit/4`, `block_hit/3` and
+  `before_weapon_hit/3` (swing reactions), `before_normal_hit/2` (a normal
+  attack about to be calculated), `absorb_hit/4`, `block_hit/3` and
   `final_weapon_hit/4` (the damage stages, in the fixed reference order),
   `reflect_magic/4`, `intercept_magic/3`, `absorb_reflected/3` and
   `after_damage_taken/3`. The attacker side: `before_normal_attack/3`,
@@ -300,6 +301,21 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
             raise "invalid before_weapon_hit result for #{instance.type}: #{inspect(result)}"
         end
     end
+  end
+
+  @doc """
+  Tells the target's statuses that a normal attack nothing intercepted or
+  replaced is about to be calculated against it, once per swing and whether it
+  then hits or misses; see `c:Definition.before_normal_hit/3`.
+  """
+  @spec before_normal_hit(unit_type(), integer()) :: :ok
+  def before_normal_hit(unit_type, unit_id) do
+    unit_type
+    |> implementers(unit_id, :before_normal_hit)
+    |> Enum.each(fn {instance, definition} ->
+      context = ContextBuilder.build_context(unit_type, unit_id, instance.source_id, instance)
+      :ok = definition.module.before_normal_hit({unit_type, unit_id}, instance, context)
+    end)
   end
 
   @doc """

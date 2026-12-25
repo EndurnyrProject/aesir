@@ -9,8 +9,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BladeStopWaiting do
   leaves the entry intact and the hit resolves normally.
 
   Eligibility, per the Renewal source: a player attacker is always caught (ranged
-  weapons included); a monster attacker is caught only when it swings from within
-  two cells. A boss attacker is caught too, but the pair only lasts two seconds.
+  weapons included); a monster or Homunculus attacker is caught only when it
+  swings from within two cells. A boss attacker is caught too, but the pair only
+  lasts two seconds.
 
   Establishment happens synchronously inside the attacking unit's swing: the
   claim is the same atomic single-use take the Lex Aeterna hit path uses, and the
@@ -36,9 +37,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BladeStopWaiting do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit
 
-  # Renewal `check_distance_bl(src, target, 2)`: a monster attacker is caught only
-  # when it swings from within this cell distance. Players bypass the gate.
-  @mob_catch_distance 2
+  # A monster or Homunculus attacker is caught only when it swings from within
+  # this cell distance. Players bypass the gate.
+  @non_player_catch_distance 2
 
   @impl true
   @spec before_weapon_hit(
@@ -56,8 +57,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BladeStopWaiting do
   end
 
   # Only a basic weapon swing arms the catch; weapon skills tagged
-  # `basic_attack?: false` pass through. A player attacker is always eligible; a
-  # monster attacker only within cell distance. Boss-ness does not gate
+  # `basic_attack?: false` pass through. A player attacker is always eligible;
+  # any other attacker only within cell distance. Boss-ness does not gate
   # eligibility - it only shortens the pair.
   defp eligible?(attack_info) do
     Map.get(attack_info, :basic_attack?, true) and eligible_attacker?(attack_info) and
@@ -69,8 +70,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BladeStopWaiting do
 
   defp eligible_attacker?(%{attacker: {:player, _}}), do: true
 
-  defp eligible_attacker?(%{attacker: {:mob, _}, distance: distance}) when is_integer(distance),
-    do: distance <= @mob_catch_distance
+  defp eligible_attacker?(%{attacker: {type, _}, distance: distance})
+       when type in [:mob, :homunculus] and is_integer(distance),
+       do: distance <= @non_player_catch_distance
 
   defp eligible_attacker?(_attack_info), do: false
 
@@ -114,7 +116,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BladeStopWaiting do
   # player, so `source_type: :player` keeps a cross-type application (a caught
   # mob) resolving its caster correctly. Each side stores its OWN Root level: the
   # Monk's cast level and the attacker's own learned level (0 for a non-Monk, 5
-  # for a monster), so a caught Monk can drive their own follow-ups.
+  # for a monster or Homunculus), so a caught Monk can drive their own follow-ups.
   # NOTE: the claim already consumed the waiting entry, so the swing is caught
   # even if one side's application fails; the per-tick peer check converges any
   # half-open pair rather than trying to unwind here.
