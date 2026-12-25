@@ -24,7 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Cells do
   """
   @spec materialize_visible(Group.t(), [Cell.t()]) :: {:ok, [Cell.t()]} | {:error, term()}
   def materialize_visible(%Group{cells: cells} = group, stored) do
-    Enum.reduce_while(cells, {:ok, stored, Id.first()}, fn {x, y}, {:ok, stored, start} ->
+    Enum.reduce_while(cells, {:ok, stored, Id.next_start()}, fn {x, y}, {:ok, stored, start} ->
       with {:ok, cell_id} <- Id.allocate(start: start),
            :ok <- ensure_available(group, x, y),
            {:ok, cell} <-

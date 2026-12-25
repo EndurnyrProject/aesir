@@ -1,14 +1,18 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McChangecart do
   @moduledoc """
-  Change Cart (MC_CHANGECART, id 154). Self skill that upgrades the visible cart
-  sprite tier to the highest one the caster's base level permits.
+  Change Cart (MC_CHANGECART, id 154). Self skill that lets the caster choose
+  the cart's sprite tier.
 
   Requires a cart mounted when the cast begins (else `{:error, :cart}`). The
-  base-level gate and the tier selection live in `CartHandler.change_cart_tier/2`, which uses the client's
-  base-level thresholds; when the caster's base level grants no tier
-  above the current one the cast still succeeds, pays and shows its effect.
+  cast spends its SP, shows its effect and offers the tiers the caster's base
+  level permits (`CartHandler.permitted_cart_tiers/1`) as a choice that does
+  not block the caster's other actions. Cancelling keeps the spent SP.
 
-  Renewal and pre-renewal agree: the cart look is chosen by base level and the skill has no other effect.
+  A choice applies only while Change Cart is still learned; `CartHandler`
+  rechecks Pushcart and base level. A valid choice can lower the tier or
+  remount a cart removed while the menu was open.
+
+  Renewal and pre-renewal agree on all of the above.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     id: 154,
@@ -24,9 +28,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McChangecart do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Effect
+  alias Aesir.ZoneServer.Mmo.Skill.Menu
   alias Aesir.ZoneServer.Unit.Player.Handlers.CartHandler
+  alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
 
   @behaviour Active
+  @behaviour Menu
 
   @doc "The cast begins only with a cart mounted; without one the reply names the cart."
   @impl Active
@@ -36,15 +43,28 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McChangecart do
   @impl Active
   def cast(caster, :self, level, definition) do
     Effect.show(caster, :self, level, definition)
+    tiers = CartHandler.permitted_cart_tiers(base_level(caster))
 
-    case CartHandler.change_cart_tier(caster, base_level(caster)) do
-      {:ok, updated} ->
-        {:ok, updated}
+    offer = %{
+      skill_id: definition.id,
+      kind: :OPTIONS,
+      level: level,
+      entry_ids: tiers,
+      labels: Enum.map(tiers, &"Cart #{&1}"),
+      context: %{nonblocking: true}
+    }
 
-      # The reference always succeeds and pays; the tier choice is a separate
-      # packet with its own level gate.
-      {:error, :no_cart_upgrade} ->
-        {:ok, caster}
+    {:ok, %{caster | pending_menu_offer: offer}}
+  end
+
+  @impl Menu
+  def on_menu_reply(caster, %{id: tier}, _level) do
+    learned? = PlayerStats.skill_level(caster.stats, definition().id) > 0
+
+    case learned? and CartHandler.change_cart_tier(caster, tier) do
+      {:ok, updated} -> {:ok, updated}
+      {:error, :no_cart} -> {:mount_cart, tier}
+      _refused -> {:silent, caster}
     end
   end
 

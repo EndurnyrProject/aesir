@@ -416,24 +416,25 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
 
   @doc """
   Ends every active status whose `require_weapon` list is non-empty and
-  excludes `weapon_type` (the RequireWeapon flag).
+  includes none of `weapon_types`, the holder's wielded weapon types
+  (`Stats.wielded_weapon_types/1`; the RequireWeapon flag).
 
   Consumed by the equipment-change and job-change paths; a status opts in via
   its definition's `:require_weapon` list, so callers stay ignorant of any
   specific status.
   """
-  @spec enforce_weapon_requirements(unit_type(), integer(), atom()) :: :ok
-  def enforce_weapon_requirements(unit_type, unit_id, weapon_type) do
+  @spec enforce_weapon_requirements(unit_type(), integer(), [atom()]) :: :ok
+  def enforce_weapon_requirements(unit_type, unit_id, weapon_types) do
     unit_type
     |> StatusStorage.get_unit_statuses(unit_id)
-    |> Enum.filter(&weapon_requirement_broken?(&1, weapon_type))
+    |> Enum.filter(&weapon_requirement_broken?(&1, weapon_types))
     |> Enum.map(& &1.type)
     |> then(&remove_statuses(unit_type, unit_id, &1, owner_refresh: :notify))
   end
 
-  defp weapon_requirement_broken?(%StatusEntry{type: type}, weapon_type) do
+  defp weapon_requirement_broken?(%StatusEntry{type: type}, weapon_types) do
     case Registry.get_definition(type) do
-      %{require_weapon: [_ | _] = allowed} -> weapon_type not in allowed
+      %{require_weapon: [_ | _] = allowed} -> not Enum.any?(weapon_types, &(&1 in allowed))
       _ -> false
     end
   end

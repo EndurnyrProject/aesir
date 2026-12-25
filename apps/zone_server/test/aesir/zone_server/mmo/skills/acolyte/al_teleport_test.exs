@@ -34,28 +34,35 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlTeleportTest do
   end
 
   describe "cast/4 (lv1 — random cell on current map)" do
-    test "stages pending_warp to a random walkable cell on the current map" do
+    test "offers only Random and waits for selection" do
       {:ok, definition} = Catalog.by_id(26)
       stub(Cell, :random_traversable, fn "morocc" -> {:ok, {42, 77}} end)
 
-      assert {:ok, updated} = AlTeleport.cast(@caster, :self, 1, definition)
+      assert {:ok, offered} = AlTeleport.cast(@caster, :self, 1, definition)
+      assert offered.pending_warp == nil
+      assert %{kind: :OPTIONS, entry_ids: [1], labels: ["Random"]} = offered.pending_menu_offer
+      assert {:ok, updated} = AlTeleport.on_menu_reply(@caster, %{id: 1, extras: []}, 1)
       assert updated.pending_warp == {"morocc", 42, 77}
     end
 
+    test "a level one item warps directly" do
+      stub(Cell, :random_traversable, fn "morocc" -> {:ok, {42, 77}} end)
+
+      assert {:ok, %{pending_warp: {"morocc", 42, 77}, pending_menu_offer: nil}} =
+               AlTeleport.cast_with_origin(@caster, :self, 1, AlTeleport.definition(), :item)
+    end
+
     test "degrades gracefully when no walkable cell is found" do
-      {:ok, definition} = Catalog.by_id(26)
       stub(Cell, :random_traversable, fn "morocc" -> {:error, :no_walkable_cell} end)
 
-      assert {:ok, updated} = AlTeleport.cast(@caster, :self, 1, definition)
+      assert {:ok, updated} = AlTeleport.on_menu_reply(@caster, %{id: 1, extras: []}, 1)
       assert updated.pending_warp == nil
     end
 
     test "degrades gracefully when map is not found" do
-      {:ok, definition} = Catalog.by_id(26)
-
       stub(Cell, :random_traversable, fn "morocc" -> {:error, :not_found} end)
 
-      assert {:ok, updated} = AlTeleport.cast(@caster, :self, 1, definition)
+      assert {:ok, updated} = AlTeleport.on_menu_reply(@caster, %{id: 1, extras: []}, 1)
       assert updated.pending_warp == nil
     end
   end
@@ -64,7 +71,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlTeleportTest do
     test "stages pending_warp to the caster's save point" do
       {:ok, definition} = Catalog.by_id(26)
 
-      assert {:ok, updated} = AlTeleport.cast(@caster, :self, 2, definition)
+      assert {:ok, offered} = AlTeleport.cast(@caster, :self, 2, definition)
+      assert offered.pending_warp == nil
+      assert %{entry_ids: [1, 2], labels: ["Random", "prontera"]} = offered.pending_menu_offer
+      assert {:ok, updated} = AlTeleport.on_menu_reply(@caster, %{id: 2, extras: []}, 2)
       assert updated.pending_warp == {"prontera", 150, 190}
     end
   end

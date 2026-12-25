@@ -1,27 +1,13 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlTeleport do
   @moduledoc """
-  Teleport (AL_TELEPORT). Menu-less instant self-warp. Two levels, ten and nine
-  SP, no cast time and no after-cast delay.
-
-  - lv1: warps the caster to a random walkable cell on the current map.
-  - lv2: warps the caster to their save point.
-
-  The warp is staged on `pending_warp` in the returned `PlayerState`;
-  `SkillHandler.commit_cast` drains it via `WarpHandler.warp/4` after
-  committing SP and cooldowns.
+  Teleport (AL_TELEPORT). In both modes the cast spends 10 or 9 SP before
+  offering a random cell on the current map, plus the save point at level 2.
+  Cancelling leaves the caster in place. The selected warp is staged on
+  `pending_warp` for the player's session.
 
   A mob caster has no `pending_warp` staging step: it relocates immediately
   via `MobSession.teleport/1`, a cast to the mob's own session pid, regardless
   of level.
-
-  Renewal and pre-renewal behave identically: the same two levels, the same
-  costs, the same instant cast, and the same random-cell and save-point
-  destinations. Teleport carries no mode-specific branch.
-
-  Aesir always resolves level 2 straight to the save point. The source offers
-  the player a two-entry destination menu at that level (random cell or save
-  point) unless the cast is automatic; Aesir has no warp-list wire message, so
-  the menu is skipped and the save point is taken.
 
   A Butterfly Wing casts level 3: a direct warp to the save point with no menu
   and no effect.
@@ -41,11 +27,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlTeleport do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Effect
+  alias Aesir.ZoneServer.Mmo.Skill.Menu
   alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
 
   @behaviour Active
+  @behaviour Menu
 
   @impl Active
   @spec cast(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
@@ -78,12 +66,28 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlTeleport do
   end
 
   def cast_with_origin(caster, :self, level, definition, origin) do
-    unless Origin.autocast?({:player, caster.character_id}) or {origin, level} == {:item, 1} or
-             level == 3,
-           do: Effect.show(caster, :self, level, definition)
+    if Origin.autocast?({:player, caster.character_id}) or {origin, level} == {:item, 1} or
+         level == 3 do
+      warp(caster, level)
+    else
+      Effect.show(caster, :self, level, definition)
 
-    warp(caster, level)
+      offer = %{
+        skill_id: definition.id,
+        kind: :OPTIONS,
+        level: level,
+        entry_ids: Enum.to_list(1..level),
+        labels: if(level == 1, do: ["Random"], else: ["Random", caster.save_map])
+      }
+
+      {:ok, %{caster | pending_menu_offer: offer}}
+    end
   end
+
+  @impl Menu
+  def on_menu_reply(caster, %{id: 1}, _level), do: warp(caster, 1)
+  def on_menu_reply(caster, %{id: 2}, 2), do: warp(caster, 2)
+  def on_menu_reply(_caster, _selection, _level), do: {:error, :invalid_target}
 
   defp warp(caster, 1) do
     case Cell.random_traversable(caster.map_name) do

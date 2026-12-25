@@ -17,7 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
   skill is Cast Cancel; while the act delay runs, unless the skill comes from
   an item; while a costume (wedding, xmas, summer, hanbok, oktoberfest,
   summer2) holds the player; in pre-renewal, while Basilica holds the player, unless the caster
-  ends its own Basilica; and while a skill menu other than Autospell or the pet
+  ends its own Basilica; and while a blocking skill menu other than Autospell or the pet
   egg list is open. The handler closes the pet egg list for a request that
   gets past the open-menu check.
   Except for the busy notices above and any replies from `not_ok/3` or the act
@@ -226,7 +226,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillRequest do
   # Autospell menu stays open for the next request and the pet egg list is
   # closed by it.
   defp menu_open?(state) do
-    case Map.get(state, :pending_skill_menu) do
+    case SessionState.blocking_skill_menu(state) do
       %{skill_id: @autospell} ->
         false
 

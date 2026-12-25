@@ -54,10 +54,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandler do
   @status_id :sc_push_cart
   @first_tier 1
 
-  # rAthena `clif_parse_ChangeCart` base-level gates (strict `>`). Tiers 4-5 are
-  # out of scope (3rd-job cart decorations), so the sprite tops out at tier 3.
-  @tier2_min_level 40
-  @tier3_min_level 65
+  # Each tier above the first opens strictly above its base level.
+  @tier_min_levels [{2, 40}, {3, 65}, {4, 80}, {5, 90}]
 
   @doc """
   Mounts the cart, in sprite tier `tier` (the first tier from the mount request;
@@ -247,29 +245,39 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandler do
   def load_on_spawn(%Character{}, state), do: state
 
   @doc """
-  Upgrades the mounted cart's sprite tier to the highest one `base_level` permits
-  and commits it, for the `MC_CHANGECART` self-cast (design "Change Cart flow").
-
-  Unlike the mount/unmount handlers this runs inside a skill `cast/4`, so it takes
-  and returns the player's `game_state` (`PlayerState`) rather than the session
-  `state` map; the interpreter's `commit_cast` writes the returned state back. It
-  picks the tier from `base_level` (rAthena `clif_parse_ChangeCart` gates: tier 2
-  above base level 40, tier 3 above 65), sets `cart_type`, persists
-  `character.cart`, read-modify-writes the live `SC_PUSHCART` `val2` to the new
-  tier (a whole-entry write via `StatusStorage.update_status/4`, never an
-  `update_element` on a nested field), and rebroadcasts the cart sprite. When
-  `base_level` grants no tier above the current one it changes nothing and returns
-  `{:error, :no_cart_upgrade}` so the cast fizzles without spending SP.
+  The cart tiers `base_level` permits, in order: tier 1 always, then tiers 2 to 5
+  strictly above base levels 40, 65, 80 and 90.
   """
-  @spec change_cart_tier(PlayerState.t(), non_neg_integer()) ::
-          {:ok, PlayerState.t()} | {:error, :no_cart_upgrade}
-  def change_cart_tier(%{cart_type: current} = game_state, base_level) do
-    case tier_for_base_level(base_level) do
-      tier when tier > current ->
-        {:ok, set_tier(game_state, tier)}
+  @spec permitted_cart_tiers(non_neg_integer()) :: [pos_integer()]
+  def permitted_cart_tiers(base_level) do
+    opened = for {tier, min_level} <- @tier_min_levels, base_level > min_level, do: tier
+    [1 | opened]
+  end
 
-      _tier ->
-        {:error, :no_cart_upgrade}
+  @doc """
+  Sets the mounted cart's sprite tier to the `tier` chosen from Change Cart's
+  menu and commits it, lower tiers included.
+
+  The choice is checked again when it arrives: the cart must still be mounted,
+  Pushcart learned and the player's current base level must permit `tier`
+  (`permitted_cart_tiers/1`); otherwise nothing changes and the reason is
+  returned. An accepted tier sets `cart_type`, persists `character.cart`,
+  rewrites the live `SC_PUSHCART` `val2` as a whole entry and rebroadcasts the
+  cart sprite; below Pushcart level 10 it is a full recalculation.
+
+  Unlike the mount/unmount handlers this runs inside a skill menu reply, so it
+  takes and returns the player's `game_state` (`PlayerState`) rather than the
+  session `state` map.
+  """
+  @spec change_cart_tier(PlayerState.t(), integer()) ::
+          {:ok, PlayerState.t()}
+          | {:error, :no_cart | :pushcart_not_learned | :tier_not_permitted}
+  def change_cart_tier(%{stats: %{progression: %{base_level: base_level}}} = game_state, tier) do
+    cond do
+      pushcart_level(game_state) == 0 -> {:error, :pushcart_not_learned}
+      tier not in permitted_cart_tiers(base_level) -> {:error, :tier_not_permitted}
+      game_state.cart_type == 0 -> {:error, :no_cart}
+      true -> {:ok, set_tier(game_state, tier)}
     end
   end
 
@@ -290,11 +298,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandler do
       do: %{game_state | stats: PlayerStats.force_full_recalculation(stats)},
       else: game_state
   end
-
-  @spec tier_for_base_level(non_neg_integer()) :: 1..3
-  defp tier_for_base_level(base_level) when base_level > @tier3_min_level, do: 3
-  defp tier_for_base_level(base_level) when base_level > @tier2_min_level, do: 2
-  defp tier_for_base_level(_base_level), do: 1
 
   @spec do_mount(map(), pos_integer()) :: {:noreply, map()}
   defp do_mount(%{game_state: game_state} = state, tier) do

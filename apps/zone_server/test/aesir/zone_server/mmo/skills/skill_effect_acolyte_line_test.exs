@@ -271,7 +271,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.SkillEffectAcolyteLineTest do
     refute_received {:packet, %SkillEffect{}}
   end
 
-  test "Teleport shows its effect at the caster's starting cell, then stages the warp", %{
+  test "Teleport shows its effect at the caster's starting cell before offering the menu", %{
     caster: caster
   } do
     test_pid = self()
@@ -281,10 +281,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.SkillEffectAcolyteLineTest do
       :ok
     end)
 
-    stub(Cell, :random_traversable, fn "prontera" -> {:ok, {42, 77}} end)
+    reject(&Cell.random_traversable/1)
     caster = %{caster | map_name: "prontera", x: 150, y: 150}
 
-    assert {:ok, %{pending_warp: {"prontera", 42, 77}}} =
+    assert {:ok, %{pending_warp: nil, pending_menu_offer: %{skill_id: 26, level: 1}}} =
              AlTeleport.cast(caster, :self, 1, definition(26))
 
     assert_received {:packet_at, "prontera", 150, 150,

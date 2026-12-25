@@ -5,7 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Adrenaline do
   Renewal: a flat +7 attack speed at every level plus 5 plus 3 per level HIT.
   Pre-renewal: a 30 percent attack speed rate for the Blacksmith's own cast (`val2`)
   and 20 percent otherwise, with no HIT. Ends the moment its holder wields
-  anything other than a one- or two-handed axe or a mace. Direct script starts
+  neither a one- or two-handed axe nor a mace in either hand. Direct script starts
   retain recipient strength (`val2 = 0`), even when the source is the holder.
   Hilt Binding on the player who applies it extends the duration by 10%.
   Quagmire and Decrease AGI prevent new applications.
@@ -26,7 +26,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Adrenaline do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Definition
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Unit.Player.PlayerState
-  alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @impl true
@@ -67,8 +66,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Adrenaline do
 
   defp eligible_weapon?({:player, id}) do
     case UnitRegistry.get_unit(:player, id) do
-      {:ok, {_, %PlayerState{stats: %{equipment: equipment}}, _}} ->
-        PlayerStats.weapon_type(equipment) in metadata().require_weapon
+      {:ok, {_, %PlayerState{stats: %{equipment: _}} = player, _}} ->
+        PartyBuff.wields_any?(player, metadata().require_weapon)
 
       _ ->
         false

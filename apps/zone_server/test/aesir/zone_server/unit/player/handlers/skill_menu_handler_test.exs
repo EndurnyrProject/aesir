@@ -54,6 +54,32 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandlerTest do
     end
   end
 
+  test "the cart picker does not hold a work lock and cancellation clears it" do
+    state =
+      SkillMenuHandler.open(build_state(), 154, :OPTIONS, [1], 1, context: %{nonblocking: true})
+
+    refute Aesir.ZoneServer.Unit.Player.SessionState.work_in_progress?(state)
+    reply = %SkillMenuReply{src_skill_id: 154, cancel: true}
+    assert {:noreply, %{pending_skill_menu: nil}} = SkillMenuHandler.handle_reply(reply, state)
+  end
+
+  test "Teleport cancellation closes the destination menu and ignores a late reply" do
+    state = SkillMenuHandler.open(build_state(), 26, :OPTIONS, [1, 2], 2)
+    assert Aesir.ZoneServer.Unit.Player.SessionState.work_in_progress?(state)
+
+    assert {:noreply, cleared} =
+             SkillMenuHandler.handle_reply(%SkillMenuReply{src_skill_id: 26, cancel: true}, state)
+
+    assert cleared.pending_skill_menu == nil
+    assert cleared.game_state.pending_warp == nil
+
+    assert {:noreply, ^cleared} =
+             SkillMenuHandler.handle_reply(
+               %SkillMenuReply{src_skill_id: 26, selected_id: 2},
+               cleared
+             )
+  end
+
   describe "open_produce/2" do
     test "offers the producible products under menu id 0 with the trigger as level" do
       state = SkillMenuHandler.open_produce(produce_state([{998, 2}]), 1)

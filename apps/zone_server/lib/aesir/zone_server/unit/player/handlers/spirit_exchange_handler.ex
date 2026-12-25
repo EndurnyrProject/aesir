@@ -7,7 +7,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SpiritExchangeHandler do
   make the action fizzle.
   """
 
-  alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
+  alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Player.Handlers.SpiritSphereHandler
@@ -17,7 +17,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SpiritExchangeHandler do
 
   @sphere_duration 600_000
   @sphere_cap 5
-  @coin_jobs [:gunslinger, :rebellion, :baby_gunslinger, :baby_rebellion]
 
   @type session_state :: SessionState.t()
 
@@ -112,7 +111,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SpiritExchangeHandler do
   defp same_party?(%{party_id: party_id}, %{party_id: party_id}) when party_id != 0, do: true
   defp same_party?(_source, _target), do: false
 
-  defp coin_job?(%{stats: %{progression: %{job_id: job_id}}}) do
-    match?({:ok, job} when job in @coin_jobs, AvailableJobs.job_id_to_name(job_id))
-  end
+  defp coin_job?(%{stats: %{progression: %{job_id: job_id}}}),
+    do: JobLineage.gunslinger_classed?(job_id)
 end

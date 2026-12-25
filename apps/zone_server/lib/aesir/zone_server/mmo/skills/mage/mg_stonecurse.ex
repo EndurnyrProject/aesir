@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgStonecurse do
     damage_type: :no_damage,
     damage_kind: :magic,
     element: :earth,
+    status: :sc_stonewait,
     range: 2,
     cast_time: [renewal: List.duplicate(800, 10), pre_renewal: List.duplicate(1000, 10)],
     fixed_cast_time: List.duplicate(200, 10),

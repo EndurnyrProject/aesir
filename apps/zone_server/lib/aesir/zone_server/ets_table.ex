@@ -158,6 +158,8 @@ defmodule Aesir.ZoneServer.EtsTable do
       [:set, :public, :named_table, read_concurrency: true, write_concurrency: true]
     )
 
+    :ets.new(table_for(:skill_unit_id_cursor, seed), [:set, :public, :named_table])
+
     for table <- [
           :skill_unit_coordinate_index,
           :skill_unit_caster_index,

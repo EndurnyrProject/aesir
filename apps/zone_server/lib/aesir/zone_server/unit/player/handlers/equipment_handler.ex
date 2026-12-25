@@ -660,11 +660,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
     end)
   end
 
-  # Ends any active status whose `require_weapon` list no longer includes the
-  # currently wielded weapon type, derived the same way `Stats` derives it.
+  # Ends any active status whose `require_weapon` list includes none of the
+  # wielded weapon types, derived the same way `Stats` derives them.
   defp enforce_weapon_requirements(game_state) do
-    weapon_type = Stats.weapon_type(game_state.stats.equipment)
-    StatusInterpreter.enforce_weapon_requirements(:player, game_state.character_id, weapon_type)
+    weapon_types = Stats.wielded_weapon_types(game_state.stats.equipment)
+    StatusInterpreter.enforce_weapon_requirements(:player, game_state.character_id, weapon_types)
   end
 
   defp equipped_item_in_slot(inventory, slot) do

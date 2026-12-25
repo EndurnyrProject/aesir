@@ -68,7 +68,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.RequireWeaponTest do
       Registry.register_module(TwoHandSwordStatus)
       :ok = Interpreter.apply_status(:player, 1, :sc_test_require_two_handed_sword)
 
-      Interpreter.enforce_weapon_requirements(:player, 1, :dagger)
+      Interpreter.enforce_weapon_requirements(:player, 1, [:dagger])
 
       refute status_active?(1, :sc_test_require_two_handed_sword)
     end
@@ -78,7 +78,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.RequireWeaponTest do
       Registry.register_module(TwoHandSwordStatus)
       :ok = Interpreter.apply_status(:player, 1, :sc_test_require_two_handed_sword)
 
-      Interpreter.enforce_weapon_requirements(:player, 1, :two_handed_sword)
+      Interpreter.enforce_weapon_requirements(:player, 1, [:two_handed_sword])
 
       assert status_active?(1, :sc_test_require_two_handed_sword)
     end
@@ -88,7 +88,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.RequireWeaponTest do
       Registry.register_module(PlainStatus)
       :ok = Interpreter.apply_status(:player, 1, :sc_test_no_weapon_requirement)
 
-      Interpreter.enforce_weapon_requirements(:player, 1, :dagger)
+      Interpreter.enforce_weapon_requirements(:player, 1, [:dagger])
 
       assert status_active?(1, :sc_test_no_weapon_requirement)
     end

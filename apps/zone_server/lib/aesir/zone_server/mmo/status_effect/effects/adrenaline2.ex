@@ -6,7 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Adrenaline2 do
   the Blacksmith's own cast (`val2`) and 20 percent otherwise. Ends the moment its
   holder wields a weapon outside the supported list: melee weapons, instruments,
   whips and books are allowed; bows, firearms, huuma shuriken and two-handed staves
-  are not.
+  are not. Player starts are refused unless one wielded hand qualifies.
   """
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
     id: :sc_adrenaline2,
@@ -37,9 +37,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Adrenaline2 do
     conflicts_with: [:sc_quagmire, :sc_decreaseagi],
     icon: :adrenaline2
 
-  alias Aesir.ZoneServer.Mmo.StatusEffect.Definition
-
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.Skill.PartyBuff
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Definition
+  alias Aesir.ZoneServer.Mmo.StatusEntry
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @impl true
   def modifiers(instance, _context) do
@@ -56,4 +59,21 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Adrenaline2 do
   @impl true
   def overlap(target, held, incoming),
     do: Definition.self_cast_overlap(target, held, incoming)
+
+  @impl true
+  @spec on_apply(Definition.target(), StatusEntry.t(), map()) ::
+          {:ok, StatusEntry.t()} | {:error, :wrong_weapon}
+  def on_apply({:player, id}, instance, _context) do
+    case UnitRegistry.get_unit(:player, id) do
+      {:ok, {_, %PlayerState{stats: %{equipment: _}} = player, _}} ->
+        if PartyBuff.wields_any?(player, metadata().require_weapon),
+          do: {:ok, instance},
+          else: {:error, :wrong_weapon}
+
+      _ ->
+        {:error, :wrong_weapon}
+    end
+  end
+
+  def on_apply(_target, instance, _context), do: {:ok, instance}
 end

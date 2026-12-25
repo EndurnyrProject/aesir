@@ -17,12 +17,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McChangecartTest do
       x: 10,
       y: 10,
       cart_type: Keyword.get(opts, :cart_type, 1),
-      stats: %{progression: %{base_level: Keyword.get(opts, :base_level, 50)}}
+      stats: %{
+        progression: %{
+          base_level: Keyword.get(opts, :base_level, 50),
+          learned_skills: Keyword.get(opts, :learned_skills, %{154 => 1})
+        }
+      }
     })
   end
 
-  describe "cast/4" do
-    # skill.cpp ST_CART castbegin row: USESKILL_FAIL_CART before anything is spent.
+  describe "begin_attempt/4" do
     test "cannot begin without a mounted cart, without touching the handler" do
       reject(&CartHandler.change_cart_tier/2)
 
@@ -34,24 +38,32 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McChangecartTest do
                  McChangecart.definition()
                )
     end
+  end
 
-    test "delegates to CartHandler.change_cart_tier with the caster's base level" do
-      caster = caster(cart_type: 1, base_level: 70)
+  describe "cast/4" do
+    test "offers the tiers the base level permits as a nonblocking choice, changing nothing" do
+      reject(&CartHandler.change_cart_tier/2)
 
-      expect(CartHandler, :change_cart_tier, fn ^caster, 70 ->
-        {:ok, %{caster | cart_type: 3}}
-      end)
+      assert {:ok, %{cart_type: 1, pending_menu_offer: offer}} =
+               McChangecart.cast(caster(base_level: 70), :self, 1, McChangecart.definition())
 
-      assert {:ok, %{cart_type: 3}} =
-               McChangecart.cast(caster, :self, 1, McChangecart.definition())
+      assert %{
+               skill_id: 154,
+               kind: :OPTIONS,
+               level: 1,
+               entry_ids: [1, 2, 3],
+               labels: ["Cart 1", "Cart 2", "Cart 3"],
+               context: %{nonblocking: true}
+             } = offer
     end
+  end
 
-    test "keeps the cast when the handler has no upgrade to make" do
-      caster = caster(cart_type: 1, base_level: 30)
+  describe "on_menu_reply/3" do
+    test "without Change Cart learned the choice closes silently and changes nothing" do
+      reject(&CartHandler.change_cart_tier/2)
+      caster = caster(learned_skills: %{})
 
-      expect(CartHandler, :change_cart_tier, fn ^caster, 30 -> {:error, :no_cart_upgrade} end)
-
-      assert {:ok, ^caster} = McChangecart.cast(caster, :self, 1, McChangecart.definition())
+      assert {:silent, ^caster} = McChangecart.on_menu_reply(caster, %{id: 2, extras: []}, 1)
     end
   end
 end

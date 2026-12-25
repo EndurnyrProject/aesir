@@ -7,8 +7,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuff do
   """
 
   alias Aesir.ZoneServer.Geometry
-  alias Aesir.ZoneServer.Mmo.ItemManagement
-  alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Definition
@@ -80,22 +78,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PartyBuff do
   end
 
   @doc """
-  Whether `player` holds a weapon of one of `weapon_types` in either hand, so a
+  Whether one of `player`'s wielded weapon types
+  (`PlayerStats.wielded_weapon_types/1`) is in `weapon_types`, so a
   dual-wielder qualifies through its left-hand weapon too.
   """
   @spec wields_any?(PlayerState.t(), [atom()]) :: boolean()
   def wields_any?(%PlayerState{stats: %{equipment: equipment}}, weapon_types) do
-    PlayerStats.weapon_type(equipment) in weapon_types or
-      left_weapon_type(equipment.left_hand) in weapon_types
-  end
-
-  defp left_weapon_type(nil), do: nil
-
-  defp left_weapon_type(nameid) do
-    case ItemManagement.get_item_by_id(nameid) do
-      {:ok, %ItemDefinition{type: :weapon, subtype: subtype}} -> subtype
-      _not_a_weapon -> nil
-    end
+    equipment
+    |> PlayerStats.wielded_weapon_types()
+    |> Enum.any?(&(&1 in weapon_types))
   end
 
   @doc """

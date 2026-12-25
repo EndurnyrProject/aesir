@@ -342,7 +342,8 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
   map, a caster that can no longer complete the cast, a failed `validate/4` or
   any other cast-end check) is `{:refused, reason}`. A pinned player who died
   on the map passes those checks and only skips the effect:
-  `{:ran, {:error, :no_target}}`. Otherwise the effect ran: `{:ran, result}`
+  `{:ran, {:error, :no_target}}`. The target's defense element can likewise
+  skip the effect: `{:ran, {:error, :element_blocked}}`. Otherwise, `{:ran, result}`
   carries what it returned, `:ok`, `{:ok, mob_state}` when it changed its
   caster, or `{:error, reason}`. A skill unresolvable in the catalog ran as a
   no-op `:ok`.
@@ -475,9 +476,16 @@ defmodule Aesir.ZoneServer.Mmo.MobSkill.Executor do
            CastConditions.validate_skill(module, state, adapted_target, row.level, definition),
          :ok <- check_castend_target(state, target, definition),
          :ok <- check_walk_path(state, definition, target) do
-      if CastConditions.dead_target_skip?(definition, target),
-        do: {:ran, {:error, :no_target}},
-        else: {:ran, invoke(module, state, target, adapted_target, row, definition)}
+      cond do
+        CastConditions.dead_target_skip?(definition, target) ->
+          {:ran, {:error, :no_target}}
+
+        CastConditions.element_blocked?(definition, state, target) ->
+          {:ran, {:error, :element_blocked}}
+
+        true ->
+          {:ran, invoke(module, state, target, adapted_target, row, definition)}
+      end
     else
       {:error, reason} -> {:refused, reason}
     end

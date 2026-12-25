@@ -231,6 +231,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastExecution do
         CastConditions.support_at_skill_unit?(definition, target) ->
           cast_at_skill_unit(module, game_state, target, level, definition)
 
+        CastConditions.element_blocked?(definition, game_state, target) ->
+          {:skipped, game_state, :element_blocked}
+
         function_exported?(module, :cast_with_origin, 5) ->
           module.cast_with_origin(game_state, target, level, definition, origin)
 

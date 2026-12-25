@@ -98,7 +98,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AdrenalineTest do
       :ok = Registry.register_module(status)
       :ok = Interpreter.apply_status(:player, 1, id)
 
-      Interpreter.enforce_weapon_requirements(:player, 1, disallowed_weapon)
+      Interpreter.enforce_weapon_requirements(:player, 1, [disallowed_weapon])
 
       refute StatusStorage.has_status?(:player, 1, id)
     end
@@ -114,7 +114,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AdrenalineTest do
       :ok = Registry.register_module(status)
       :ok = Interpreter.apply_status(:player, 1, id)
 
-      Interpreter.enforce_weapon_requirements(:player, 1, allowed_weapon)
+      Interpreter.enforce_weapon_requirements(:player, 1, [allowed_weapon])
 
       assert StatusStorage.has_status?(:player, 1, id)
     end

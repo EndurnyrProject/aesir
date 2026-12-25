@@ -739,7 +739,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   # and the open skill menu's source skill (0 for none).
   defp stamp_cast_context(state, game_state) do
     menu_skill_id =
-      case Map.get(state, :pending_skill_menu) do
+      case SessionState.blocking_skill_menu(state) do
         %{skill_id: skill_id} -> skill_id
         _none -> 0
       end

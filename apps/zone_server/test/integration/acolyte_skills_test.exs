@@ -25,7 +25,7 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
     7. Pneuma — an occupant of a placed 3x3 Pneuma field gets `:sc_pneuma`, whose
        real `absorb_damage` blocks a long-ranged physical hit while melee and
        magic pass through.
-    8. Teleport — the real `cast/4` -> `pending_warp` -> `commit_cast` ->
+    8. Teleport: the real cast -> destination menu -> validated reply ->
        `WarpHandler.warp` path relocates the caster (lv1 random cell, lv2 save
        point).
     9. Tree gates — the live learning flow enforces AL_DP/AL_DEMONBANE
@@ -64,6 +64,8 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
   alias Aesir.Net.SkillCast
   alias Aesir.Net.SkillDamage
   alias Aesir.Net.SkillList
+  alias Aesir.Net.SkillMenu
+  alias Aesir.Net.SkillMenuReply
   alias Aesir.Repo
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapData
@@ -557,6 +559,20 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
         target_id: player.character.id
       })
 
+      assert_receive {:packet_sent, %SkillMenu{src_skill_id: ^teleport, entry_ids: [1]}, _}, 1_000
+
+      simulate_incoming_message(player.pid, %SkillMenuReply{
+        src_skill_id: teleport,
+        selected_id: 2
+      })
+
+      assert %{x: 150, y: 150} = get_player_state(player.pid)
+
+      simulate_incoming_message(player.pid, %SkillMenuReply{
+        src_skill_id: teleport,
+        selected_id: 1
+      })
+
       assert_receive {:packet_sent, %MapMove{map_name: "prontera", x: 0, y: 0}, _}, 1_000
 
       state = get_player_state(player.pid)
@@ -596,6 +612,16 @@ defmodule Aesir.ZoneServer.Integration.AcolyteSkillsTest do
         skill_id: teleport,
         level: 2,
         target_id: player.character.id
+      })
+
+      assert_receive {:packet_sent, %SkillMenu{src_skill_id: ^teleport, entry_ids: [1, 2]}, _},
+                     1_000
+
+      assert %{x: 180, y: 200} = get_player_state(player.pid)
+
+      simulate_incoming_message(player.pid, %SkillMenuReply{
+        src_skill_id: teleport,
+        selected_id: 2
       })
 
       assert_receive {:packet_sent, %MapMove{map_name: "prontera", x: 150, y: 150}, _}, 1_000

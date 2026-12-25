@@ -471,6 +471,30 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
   end
 
   @doc """
+  Returns the weapon types a weapon requirement is checked against: the
+  right hand's type (`:fist` when unarmed), the left hand's alone when only
+  the left hand holds a weapon, and both when dual-wielding. A shield is not a
+  weapon.
+  """
+  @spec wielded_weapon_types(Equipment.t()) :: [atom()]
+  def wielded_weapon_types(%Equipment{} = equipment) do
+    case {weapon_type(equipment), left_weapon_type(equipment)} do
+      {right, nil} -> [right]
+      {:fist, left} -> [left]
+      {right, left} -> [right, left]
+    end
+  end
+
+  defp left_weapon_type(%Equipment{left_hand: nil}), do: nil
+
+  defp left_weapon_type(%Equipment{left_hand: nameid}) do
+    case ItemManagement.get_item_by_id(nameid) do
+      {:ok, %ItemDefinition{type: :weapon, subtype: subtype}} -> subtype
+      _not_a_weapon -> nil
+    end
+  end
+
+  @doc """
   Returns true when a shield is worn: a left-hand item that is not itself a
   weapon (a two-hander occupies the left hand but is a weapon, not a shield).
   """

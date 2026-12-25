@@ -77,7 +77,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandlerTest do
       int: 10,
       dex: 10,
       luk: 10,
-      base_level: 50,
+      base_level: Keyword.get(opts, :base_level, 50),
       job_level: 50,
       class: 0,
       hp: 800,
@@ -505,7 +505,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandlerTest do
 
   describe "change_cart_tier/2" do
     @cart2_bit Option.id(:cart2)
-    @cart3_bit Option.id(:cart3)
+    @cart4_bit Option.id(:cart4)
+    @cart5_bit Option.id(:cart5)
 
     setup do
       test_pid = self()
@@ -523,14 +524,25 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandlerTest do
       :ok
     end
 
-    test "at the tier-2 base level sets cart_type 2, persists, RMWs val2, broadcasts cart2" do
+    test "each tier opens strictly above its base level" do
+      assert CartHandler.permitted_cart_tiers(40) == [1]
+      assert CartHandler.permitted_cart_tiers(41) == [1, 2]
+      assert CartHandler.permitted_cart_tiers(65) == [1, 2]
+      assert CartHandler.permitted_cart_tiers(66) == [1, 2, 3]
+      assert CartHandler.permitted_cart_tiers(80) == [1, 2, 3]
+      assert CartHandler.permitted_cart_tiers(81) == [1, 2, 3, 4]
+      assert CartHandler.permitted_cart_tiers(90) == [1, 2, 3, 4]
+      assert CartHandler.permitted_cart_tiers(91) == [1, 2, 3, 4, 5]
+    end
+
+    test "a permitted tier sets cart_type, persists, writes val2 and broadcasts its sprite" do
       expect(CharacterPersistence, :update_character, fn @char_id, %{cart: 2}, [async: true] ->
         :ok
       end)
 
-      game_state = state(cart_type: 1).game_state
+      game_state = state(cart_type: 1, learned_skills: pushcart(@pushcart_level)).game_state
 
-      assert {:ok, updated} = CartHandler.change_cart_tier(game_state, 50)
+      assert {:ok, updated} = CartHandler.change_cart_tier(game_state, 2)
 
       assert updated.cart_type == 2
       assert StatusStorage.get_status(:player, @char_id, :sc_push_cart).val2 == 2
@@ -549,8 +561,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandlerTest do
       slow = state(cart_type: 1, learned_skills: pushcart(5)).game_state
       fast = state(cart_type: 1, learned_skills: pushcart(10)).game_state
 
-      assert {:ok, slow_updated} = CartHandler.change_cart_tier(slow, 50)
-      assert {:ok, fast_updated} = CartHandler.change_cart_tier(fast, 50)
+      assert {:ok, slow_updated} = CartHandler.change_cart_tier(slow, 2)
+      assert {:ok, fast_updated} = CartHandler.change_cart_tier(fast, 2)
 
       assert slow_updated.stats.generation == slow.stats.generation + 1
       assert fast_updated.stats.generation == fast.stats.generation
@@ -579,30 +591,45 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandlerTest do
       assert {:noreply, ^state} = CartHandler.change_type(state, 3)
     end
 
-    test "jumps straight to tier 3 above the tier-3 base level" do
-      expect(CharacterPersistence, :update_character, fn @char_id, %{cart: 3}, [async: true] ->
+    test "a lower tier replaces a higher one" do
+      expect(CharacterPersistence, :update_character, fn @char_id, %{cart: 1}, [async: true] ->
         :ok
       end)
 
-      game_state = state(cart_type: 1).game_state
+      game_state =
+        state(cart_type: 3, base_level: 70, learned_skills: pushcart(@pushcart_level)).game_state
 
-      assert {:ok, updated} = CartHandler.change_cart_tier(game_state, 70)
-
-      assert updated.cart_type == 3
-      assert StatusStorage.get_status(:player, @char_id, :sc_push_cart).val2 == 3
-
-      assert_received {:cart_sprite,
-                       %UnitStateChange{unit_id: @char_id, effect_state: effect_state}}
-
-      assert (effect_state &&& @cart3_bit) == @cart3_bit
+      assert {:ok, %{cart_type: 1}} = CartHandler.change_cart_tier(game_state, 1)
     end
 
-    test "below the tier-2 base level returns an error and changes nothing" do
+    test "tiers 4 and 5 show their own sprites" do
+      stub(CharacterPersistence, :update_character, fn @char_id, _attrs, [async: true] -> :ok end)
+
+      game_state =
+        state(cart_type: 3, base_level: 91, learned_skills: pushcart(@pushcart_level)).game_state
+
+      assert {:ok, %{cart_type: 4} = tier4} = CartHandler.change_cart_tier(game_state, 4)
+      assert_received {:cart_sprite, %UnitStateChange{effect_state: tier4_state}}
+      assert (tier4_state &&& @cart4_bit) == @cart4_bit
+
+      assert {:ok, %{cart_type: 5}} = CartHandler.change_cart_tier(tier4, 5)
+      assert_received {:cart_sprite, %UnitStateChange{effect_state: tier5_state}}
+      assert (tier5_state &&& @cart5_bit) == @cart5_bit
+    end
+
+    test "refuses an unpermitted or unknown tier, no mounted cart and no Pushcart" do
       reject(&CharacterPersistence.update_character/3)
 
-      game_state = state(cart_type: 1).game_state
+      mounted = state(cart_type: 1, learned_skills: pushcart(@pushcart_level)).game_state
 
-      assert {:error, :no_cart_upgrade} = CartHandler.change_cart_tier(game_state, 30)
+      assert {:error, :tier_not_permitted} = CartHandler.change_cart_tier(mounted, 3)
+      assert {:error, :tier_not_permitted} = CartHandler.change_cart_tier(mounted, 0)
+      assert {:error, :tier_not_permitted} = CartHandler.change_cart_tier(mounted, 6)
+
+      assert {:error, :no_cart} = CartHandler.change_cart_tier(%{mounted | cart_type: 0}, 2)
+
+      assert {:error, :pushcart_not_learned} =
+               CartHandler.change_cart_tier(state(cart_type: 1).game_state, 2)
 
       assert StatusStorage.get_status(:player, @char_id, :sc_push_cart).val2 == 1
       refute_received {:cart_sprite, _}

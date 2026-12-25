@@ -352,7 +352,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Interpreter do
   defdelegate remove_on_move(unit_type, unit_id), to: Removal
 
   @doc "Ends statuses whose weapon requirement broke; see `StatusEffect.Removal.enforce_weapon_requirements/3`."
-  defdelegate enforce_weapon_requirements(unit_type, unit_id, weapon_type), to: Removal
+  defdelegate enforce_weapon_requirements(unit_type, unit_id, weapon_types), to: Removal
 
   @doc "Removes every active status; see `StatusEffect.Removal.remove_all_statuses/3`."
   defdelegate remove_all_statuses(unit_type, unit_id, opts \\ []), to: Removal

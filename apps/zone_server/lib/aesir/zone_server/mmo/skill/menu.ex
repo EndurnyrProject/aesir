@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Menu do
           | {:failed, PlayerState.t(), atom()}
           | {:silent, PlayerState.t()}
           | {:pending, PlayerState.t()}
+          | {:mount_cart, pos_integer()}
 
   @doc "Acts on a validated selection at the level that opened the menu."
   @callback on_menu_reply(PlayerState.t(), selection(), pos_integer()) :: result()

@@ -86,8 +86,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
       players, mobs, and Homunculi; narrow it only when the callback depends on
       player-only state such as equipment or player SP delivery.
     - `:require_weapon` - list of weapon type atoms (mirrors rAthena's
-      `SCF_REQUIREWEAPON`); when non-empty, the status ends the moment its
-      holder wields a weapon outside the list. Enforced by
+      `SCF_REQUIREWEAPON`); when non-empty, the status ends the moment none of
+      its holder's wielded weapons (either hand when dual-wielding) is in the
+      list. Enforced by
       `Interpreter.enforce_weapon_requirements/3`, called after equipment
       changes and job changes; use it for a self-buff that only functions
       with a specific weapon class (e.g. Two-Hand Quicken and a two-handed

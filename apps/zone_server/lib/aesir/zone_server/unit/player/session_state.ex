@@ -396,10 +396,15 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
   @spec npc_shop_open?(map()) :: boolean()
   def npc_shop_open?(state), do: Map.get(state, :npc_shop) != nil
 
+  @doc "The menu that holds other actions. A cosmetic choice can be replaced freely."
+  @spec blocking_skill_menu(map()) :: map() | nil
+  def blocking_skill_menu(%{pending_skill_menu: %{context: %{nonblocking: true}}}), do: nil
+  def blocking_skill_menu(state), do: Map.get(state, :pending_skill_menu)
+
   @doc "Whether a labelled menu's client skill/NPC work flag remains held."
   @spec menu_work_in_progress?(map()) :: boolean()
   def menu_work_in_progress?(state) do
-    case Map.get(state, :pending_skill_menu) do
+    case blocking_skill_menu(state) do
       %{kind: :OPTIONS} = menu -> Map.get(menu, :work_in_progress?, true)
       _ -> false
     end

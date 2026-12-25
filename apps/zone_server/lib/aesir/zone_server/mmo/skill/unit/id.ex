@@ -3,7 +3,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Id do
   Allocates stable skill-unit IDs from `0x5800_0000..0x5FFF_FFFF`.
 
   This uint32 range follows static NPC IDs (`0x5000_0000..0x57FF_FFFF`) and is
-  disjoint from player, mob, warp, shop, and ground-item IDs.
+  disjoint from player, mob, warp, shop, and ground-item IDs. The skill-unit
+  manager serializes allocations.
   """
 
   import Aesir.ZoneServer.EtsTable, only: [table_for: 1]
@@ -20,10 +21,19 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Id do
   @spec skill_unit?(integer()) :: boolean()
   def skill_unit?(id), do: is_integer(id) and id in @first..@last
 
-  @doc "Allocates an unused skill-unit ID. The manager serializes all callers."
+  @doc "Returns the next candidate from the cursor, which outlives the manager in ETS."
+  @spec next_start() :: non_neg_integer()
+  def next_start do
+    case :ets.lookup(table_for(:skill_unit_id_cursor), :next) do
+      [{:next, id}] -> id
+      [] -> @first
+    end
+  end
+
+  @doc "Allocates an unused skill-unit ID and advances the cursor, even with an explicit start."
   @spec allocate(keyword()) :: {:ok, non_neg_integer()} | {:error, :id_exhausted}
   def allocate(opts \\ []) do
-    start = Keyword.get(opts, :start, @first)
+    start = Keyword.get_lazy(opts, :start, &next_start/0)
     allocate_from(normalize(start), @last - @first + 1)
   end
 
@@ -33,6 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Id do
     if occupied?(id) do
       allocate_from(next(id), remaining - 1)
     else
+      :ets.insert(table_for(:skill_unit_id_cursor), {:next, next(id)})
       {:ok, id}
     end
   end

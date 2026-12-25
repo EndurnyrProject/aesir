@@ -12,9 +12,10 @@ defmodule Aesir.ZoneServer.Integration.CartIntegrationTest do
     2. Move items inventory<->cart through the client-intent packets: both
        container maps, both DB tables, and the paired client deltas reflect the
        move in each direction.
-    3. Change Cart at the tier-2 base level bumps `cart_type` to 2, persists it,
-       updates the live `SC_PUSHCART` tier, and re-broadcasts the cart2 sprite;
-       below the threshold (or unmounted) it changes nothing.
+    3. Change Cart's cast spends its SP and offers the tiers the base level
+       permits; a choice, a lower tier included, sets `cart_type`, persists it,
+       updates the live `SC_PUSHCART` tier and re-broadcasts the sprite, while a
+       choice outside the offer or after cancelling changes nothing.
     4. Cart Revolution's skill ratio scales with cart weight (heavier -> higher),
        a mounted cast splashes and knocks targets back, and an unmounted cast
        cannot begin (`{:error, :cart}`).
@@ -43,15 +44,17 @@ defmodule Aesir.ZoneServer.Integration.CartIntegrationTest do
   alias Aesir.Net.LearnSkill
   alias Aesir.Net.MoveFromCartRequest
   alias Aesir.Net.MoveToCartRequest
+  alias Aesir.Net.SkillCast
   alias Aesir.Net.SkillDamage
   alias Aesir.Net.SkillInfo
   alias Aesir.Net.SkillList
+  alias Aesir.Net.SkillMenu
+  alias Aesir.Net.SkillMenuReply
   alias Aesir.Net.UnitStateChange
   alias Aesir.Repo
   alias Aesir.ZoneServer.Mmo.Option
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Merchant.McCartrevolution
-  alias Aesir.ZoneServer.Mmo.Skills.Merchant.McChangecart
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -64,6 +67,7 @@ defmodule Aesir.ZoneServer.Integration.CartIntegrationTest do
   # Red Potion (item db, weight 70) — a plain stackable used for the moves.
   @potion 501
   @status_id :sc_push_cart
+  @change_cart 154
   @base_walk_speed 150
   # rAthena's movement speed recalculation: the cart slows movement by (50 - 5*MC_PUSHCART)%.
   @pushcart_speed_penalty 50
@@ -141,46 +145,67 @@ defmodule Aesir.ZoneServer.Integration.CartIntegrationTest do
   end
 
   describe "Change Cart" do
-    test "casting at a tier-2 base level bumps the tier, persists and re-broadcasts the sprite" do
+    test "the cast offers the permitted tiers and each choice, a lower one included, sets the tier" do
+      %{pid: pid, character: char} = start_merchant(pushcart_level: 1, base_level: 70)
+
+      mount!(pid)
+      flush_packets()
+
+      char_id = char.id
+      sp = get_player_state(pid).stats.current_state.sp
+
+      cast_change_cart!(pid, char_id, [1, 2, 3])
+      assert get_player_state(pid).stats.current_state.sp == sp - 40
+
+      simulate_incoming_message(pid, %SkillMenuReply{src_skill_id: @change_cart, selected_id: 3})
+      assert_cart_sprite(char_id, :cart3)
+      assert %StatusEntry{val2: 3} = StatusStorage.get_status(:player, char_id, @status_id)
+      assert Repo.get(Character, char_id).cart == 3
+
+      cast_change_cart!(pid, char_id, [1, 2, 3])
+      simulate_incoming_message(pid, %SkillMenuReply{src_skill_id: @change_cart, selected_id: 1})
+      assert_cart_sprite(char_id, :cart1)
+      assert get_player_state(pid).cart_type == 1
+      assert %StatusEntry{val2: 1} = StatusStorage.get_status(:player, char_id, @status_id)
+      assert Repo.get(Character, char_id).cart == 1
+    end
+
+    test "an eligible choice remounts the selected tier after unmounting during selection" do
+      %{pid: pid, character: char} = start_merchant(pushcart_level: 1, base_level: 50)
+      mount!(pid)
+      flush_packets()
+      cast_change_cart!(pid, char.id, [1, 2])
+      paid = get_player_state(pid).stats.current_state.sp
+      simulate_incoming_message(pid, %CartMountRequest{mount: false})
+      assert get_player_state(pid).cart_type == 0
+
+      simulate_incoming_message(pid, %SkillMenuReply{src_skill_id: @change_cart, selected_id: 2})
+      assert_cart_sprite(char.id, :cart2)
+      assert %{cart_type: 2, stats: %{current_state: %{sp: ^paid}}} = get_player_state(pid)
+      assert Repo.get(Character, char.id).cart == 2
+    end
+
+    test "a choice outside the offer or after cancelling changes nothing and keeps the spent SP" do
       %{pid: pid, character: char} = start_merchant(pushcart_level: 1, base_level: 50)
 
       mount!(pid)
       flush_packets()
 
       char_id = char.id
-      cart2_bit = Option.id(:cart2)
-      mounted = get_player_state(pid)
+      sp = get_player_state(pid).stats.current_state.sp
 
-      assert {:ok, %{cart_type: 2}} =
-               McChangecart.cast(mounted, :self, 1, skill_def(:mc_changecart))
+      cast_change_cart!(pid, char_id, [1, 2])
 
-      assert_receive {:packet_sent, %UnitStateChange{unit_id: ^char_id, effect_state: effect}, _}
-                     when band(effect, cart2_bit) != 0,
-                     1_000
+      simulate_incoming_message(pid, %SkillMenuReply{src_skill_id: @change_cart, selected_id: 3})
+      simulate_incoming_message(pid, %SkillMenuReply{src_skill_id: @change_cart, cancel: true})
+      simulate_incoming_message(pid, %SkillMenuReply{src_skill_id: @change_cart, selected_id: 2})
 
-      assert %StatusEntry{val2: 2} = StatusStorage.get_status(:player, char.id, @status_id)
-      assert band(StatusDisplay.spawn_state(:player, char.id).effect_state, cart2_bit) != 0
-      assert Repo.get(Character, char.id).cart == 2
-    end
-
-    test "casting below the tier-2 base level (or unmounted) changes nothing" do
-      %{pid: pid, character: char} = start_merchant(pushcart_level: 1, base_level: 30)
-
-      mount!(pid)
-      mounted = get_player_state(pid)
-
-      assert {:ok, ^mounted} = McChangecart.cast(mounted, :self, 1, skill_def(:mc_changecart))
-
-      assert %StatusEntry{val2: 1} = StatusStorage.get_status(:player, char.id, @status_id)
-      assert Repo.get(Character, char.id).cart == 1
-
-      assert {:error, :cart} =
-               McChangecart.begin_attempt(
-                 %{mounted | cart_type: 0},
-                 :self,
-                 1,
-                 skill_def(:mc_changecart)
-               )
+      settled = await_state(pid)
+      assert settled.cart_type == 1
+      assert settled.stats.current_state.sp == sp - 40
+      assert %StatusEntry{val2: 1} = StatusStorage.get_status(:player, char_id, @status_id)
+      assert Repo.get(Character, char_id).cart == 1
+      refute_received {:packet_sent, %UnitStateChange{unit_id: ^char_id}, _}
     end
   end
 
@@ -418,7 +443,8 @@ defmodule Aesir.ZoneServer.Integration.CartIntegrationTest do
             dex: 10,
             luk: 10,
             skill_point: 20,
-            learned_skills: %{"1" => 9},
+            learned_skills: %{"1" => 9, "154" => 1},
+            sp: 100,
             last_map: "prontera",
             last_x: 150,
             last_y: 150,
@@ -457,6 +483,22 @@ defmodule Aesir.ZoneServer.Integration.CartIntegrationTest do
   defp mount!(pid) do
     simulate_incoming_message(pid, %CartMountRequest{mount: true})
     assert_receive {:packet_sent, %CartInfo{}, _}, 1_000
+  end
+
+  defp cast_change_cart!(pid, char_id, tiers) do
+    cast = %SkillCast{skill_id: @change_cart, level: 1, target_id: char_id}
+    simulate_incoming_message(pid, cast)
+
+    assert_receive {:packet_sent, %SkillMenu{src_skill_id: @change_cart, entry_ids: ^tiers}, _},
+                   1_000
+  end
+
+  defp assert_cart_sprite(char_id, option) do
+    bit = Option.id(option)
+
+    assert_receive {:packet_sent, %UnitStateChange{unit_id: ^char_id, effect_state: effect}, _}
+                   when band(effect, bit) != 0,
+                   1_000
   end
 
   # `simulate_incoming_message` routes through `handle_info`, which enqueues the

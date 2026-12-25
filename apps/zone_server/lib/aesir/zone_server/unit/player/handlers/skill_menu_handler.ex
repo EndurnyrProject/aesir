@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
 
   require Logger
 
+  alias Aesir.Commons.GameMode
   alias Aesir.Net.ProductionResult
   alias Aesir.Net.SkillMenu
   alias Aesir.Net.SkillMenuReply
@@ -38,6 +39,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Inventory
+  alias Aesir.ZoneServer.Unit.Player.Handlers.CartHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryStaging
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
@@ -149,7 +151,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
 
   def open_produce(state, trigger) do
     open_menu_skill_id =
-      case state.pending_skill_menu do
+      case SessionState.blocking_skill_menu(state) do
         nil -> 0
         %{skill_id: skill_id} -> skill_id
       end
@@ -207,6 +209,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
     state = release_work_lock(state)
     debug_drop(state, "pending menu is skill #{pending_skill_id}", reply)
     {:noreply, state}
+  end
+
+  def handle_reply(reply, %{pending_skill_menu: %{context: %{nonblocking: true}} = menu} = state) do
+    if not reply.cancel and GameMode.mode() == :renewal and
+         (SessionState.npc_dialog?(state) or SessionState.work_in_progress?(state)) do
+      SkillHandler.report_cast_failure(
+        menu.skill_id,
+        state.game_state.character_id,
+        {:not_ok, {:notice, :SYSTEM_NOTICE_ID_BUSY}}
+      )
+
+      {:noreply, clear(state)}
+    else
+      handle_selection(reply, state)
+    end
   end
 
   def handle_reply(reply, %{pending_skill_menu: %{kind: :OPTIONS}} = state) do
@@ -285,6 +302,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
         cleared
         |> StateCommit.commit(drain_production_result(state.connection_pid, game_state))
         |> reconcile_worn_change(state.game_state)
+        |> SkillHandler.drain_warp()
+
+      {:mount_cart, tier} ->
+        {:noreply, mounted} = CartHandler.mount(cleared, tier)
+        mounted
 
       {:silent, game_state} ->
         StateCommit.commit(cleared, InventoryStaging.drain(state.connection_pid, game_state))

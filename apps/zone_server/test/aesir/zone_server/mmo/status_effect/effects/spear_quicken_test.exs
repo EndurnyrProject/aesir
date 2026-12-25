@@ -79,7 +79,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SpearQuickenTest do
       setup_player_mock(1)
       :ok = Interpreter.apply_status(:player, 1, :sc_spearquicken, val1: 3, val2: 7)
 
-      Interpreter.enforce_weapon_requirements(:player, 1, :one_handed_sword)
+      Interpreter.enforce_weapon_requirements(:player, 1, [:one_handed_sword])
 
       refute StatusStorage.has_status?(:player, 1, :sc_spearquicken)
     end
@@ -88,7 +88,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.SpearQuickenTest do
       setup_player_mock(1)
       :ok = Interpreter.apply_status(:player, 1, :sc_spearquicken, val1: 3, val2: 7)
 
-      Interpreter.enforce_weapon_requirements(:player, 1, :two_handed_spear)
+      Interpreter.enforce_weapon_requirements(:player, 1, [:two_handed_spear])
 
       assert StatusStorage.has_status?(:player, 1, :sc_spearquicken)
     end

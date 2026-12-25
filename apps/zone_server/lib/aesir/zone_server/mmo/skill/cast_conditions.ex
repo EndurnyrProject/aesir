@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Map.LineOfSight
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Combat.ElementModifiers
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
   alias Aesir.ZoneServer.Mmo.Combat.SkillRange
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
@@ -795,6 +796,36 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
       _alive_other_or_gone -> false
     end
   end
+
+  @doc "Whether the target's defense element blocks a no-damage status cast at cast end."
+  @spec element_blocked?(
+          Definition.t(),
+          Active.caster(),
+          Active.target() | MobSkillExecutor.target()
+        ) ::
+          boolean()
+  def element_blocked?(definition, caster, {:unit, type, id}),
+    do: element_blocked?(definition, caster, {:unit, {type, id}})
+
+  def element_blocked?(
+        %Definition{element: element, status: status} = definition,
+        caster,
+        {:unit, ref} = target
+      )
+      when not is_nil(status) do
+    with true <- ElementModifiers.id(element) > 0,
+         :no_damage <- Definition.cast_type(definition, target),
+         false <- Definition.support?(definition),
+         {:ok, %{unit_type: type, unit_id: id, element: {defense_element, defense_level}}}
+         when type != :skill_unit <- TargetResolver.resolve_combatant(ref),
+         true <- {type, id} != caster_ref(caster) do
+      ElementModifiers.ratio(element, defense_element, defense_level) <= 0
+    else
+      _not_blocked -> false
+    end
+  end
+
+  def element_blocked?(_definition, _caster, _target), do: false
 
   @doc """
   The refusals a cast end checks ahead of the behavior, in the reference's

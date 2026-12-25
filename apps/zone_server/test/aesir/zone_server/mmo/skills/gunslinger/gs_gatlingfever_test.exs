@@ -95,7 +95,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsGatlingfeverTest do
              )
 
     :ok = StatusStorage.apply_status(:player, @id, :sc_gatlingfever, val1: 5)
-    Removal.enforce_weapon_requirements(:player, @id, :fist)
+    Removal.enforce_weapon_requirements(:player, @id, [:fist])
     refute StatusStorage.has_status?(:player, @id, :sc_gatlingfever)
   end
 

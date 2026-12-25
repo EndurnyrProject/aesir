@@ -41,7 +41,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillTextInputHandler do
       SessionState.interaction_blocked?(state) ->
         reject(state, skill_id, :busy)
 
-      not is_nil(state.pending_skill_menu) ->
+      not is_nil(SessionState.blocking_skill_menu(state)) ->
         reject(state, skill_id, :busy)
 
       not is_nil(state.deferred_skill_result) ->
@@ -94,7 +94,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillTextInputHandler do
       ) do
     state = clear(state)
 
-    if SessionState.interaction_blocked?(state) or not is_nil(state.pending_skill_menu) do
+    if SessionState.interaction_blocked?(state) or
+         not is_nil(SessionState.blocking_skill_menu(state)) do
       reject(state, pending.skill_id, :busy)
     else
       handle_outcome(state, pending, outcome)

@@ -9,7 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.PushCart do
 
     - `val1` — the learned Pushcart skill level (0..10). Drives the speed
       penalty, which shrinks to 0 at max level.
-    - `val2` — the cart sprite tier (`1`/`2`/`3`). Drives the `:cart1`/`:cart2`/`:cart3`
+    - `val2` — the cart sprite tier (`1` to `5`). Drives the `:cart1` to `:cart5`
       sprite bit. An unset tier (`0`/`nil`) falls back to `:cart1`.
 
   The speed penalty is `50 - 5 * level` percent (none at level 10) in both
@@ -38,5 +38,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.PushCart do
   @impl true
   def dynamic_option(%StatusEntry{val2: 2}), do: :cart2
   def dynamic_option(%StatusEntry{val2: 3}), do: :cart3
+  def dynamic_option(%StatusEntry{val2: 4}), do: :cart4
+  def dynamic_option(%StatusEntry{val2: 5}), do: :cart5
   def dynamic_option(%StatusEntry{}), do: :cart1
 end
