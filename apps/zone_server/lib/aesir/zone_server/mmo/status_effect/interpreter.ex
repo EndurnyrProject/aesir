@@ -231,6 +231,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Interpreter do
   @doc "The damage the victim's statuses return for one hit; see `StatusEffect.CombatHooks.damage_return/3`."
   defdelegate damage_return(unit_type, unit_id, hit_info), to: CombatHooks
 
+  @doc "Asks the target's statuses to reflect a spell; see `StatusEffect.CombatHooks.reflect_magic/4`."
+  defdelegate reflect_magic(unit_type, unit_id, attacker, hit_info), to: CombatHooks
+
   @doc "Dispatches a validated player action; see `StatusEffect.CombatHooks.on_committed_action/3`."
   defdelegate on_committed_action(unit_type, unit_id, action), to: CombatHooks
 

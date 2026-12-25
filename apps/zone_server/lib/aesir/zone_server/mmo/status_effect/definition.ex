@@ -139,6 +139,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
   `:no_dispel`, `:no_clear_buff`, `:clear_buff_flags` and `:immunity` also accept `[renewal: value, pre_renewal: value]` for mode-specific values.
   """
 
+  alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.DefinitionValidation
   alias Aesir.ZoneServer.Mmo.Skill.CastTime
   alias Aesir.ZoneServer.Mmo.Skill.Definition, as: SkillDefinition
@@ -466,6 +467,20 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
   @callback damage_return(target(), StatusEntry.t(), map(), context()) :: non_neg_integer()
 
   @doc """
+  Whether the holder sends a spell back to its caster.
+
+  Runs once per hit, in whichever process deals it, after everything else the
+  target does to the spell and after its equipment failed to reflect it, and only
+  when some damage is left. `attacker` is the spell's caster, the owner of a
+  placed field. `hit_info` carries the `:damage` left and `:from_caster?`, false
+  for a field's hit. Spending what the reflection costs is part of the answer, so
+  a callback claims it on the stored entry before returning `:reflect`.
+  Only implementers are dispatched (the registry indexes them).
+  """
+  @callback reflect_magic(target(), StatusEntry.t(), attacker :: Combatant.t(), map()) ::
+              :reflect | :continue
+
+  @doc """
   Final step of a weapon hit on the holder, after its damage statuses and the
   siege map rate, before the hit is delivered.
 
@@ -685,6 +700,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
           | :on_damage
           | :after_damage_taken
           | :damage_return
+          | :reflect_magic
           | :final_weapon_hit
           | :on_movement_intent
           | :on_committed_action
@@ -832,6 +848,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
     attack_replacement? = Module.defines?(env.module, {:attack_replacement, 3})
     after_damage_taken? = Module.defines?(env.module, {:after_damage_taken, 4})
     damage_return? = Module.defines?(env.module, {:damage_return, 4})
+    reflect_magic? = Module.defines?(env.module, {:reflect_magic, 4})
     final_weapon_hit? = Module.defines?(env.module, {:final_weapon_hit, 4})
     movement_intent? = Module.defines?(env.module, {:on_movement_intent, 4})
     committed_action? = Module.defines?(env.module, {:on_committed_action, 4})
@@ -869,6 +886,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
       end
 
     damage_return_default = damage_return_default(damage_return?)
+    reflect_magic_default = reflect_magic_default(reflect_magic?)
     final_weapon_hit_default = final_weapon_hit_default(final_weapon_hit?)
     movement_intent_default = movement_intent_default(movement_intent?)
     committed_action_default = committed_action_default(committed_action?)
@@ -886,6 +904,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
       |> maybe_add_capability(damage?, :on_damage)
       |> maybe_add_capability(after_damage_taken?, :after_damage_taken)
       |> maybe_add_capability(damage_return?, :damage_return)
+      |> maybe_add_capability(reflect_magic?, :reflect_magic)
       |> maybe_add_capability(final_weapon_hit?, :final_weapon_hit)
       |> maybe_add_capability(movement_intent?, :on_movement_intent)
       |> maybe_add_capability(committed_action?, :on_committed_action)
@@ -901,6 +920,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
       unquote(attack_replacement_default)
       unquote(after_damage_taken_default)
       unquote(damage_return_default)
+      unquote(reflect_magic_default)
       unquote(final_weapon_hit_default)
       unquote(movement_intent_default)
       unquote(committed_action_default)
@@ -958,6 +978,15 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
     quote do
       @impl true
       def damage_return(_target, _instance, _hit_info, _context), do: 0
+    end
+  end
+
+  defp reflect_magic_default(true), do: nil
+
+  defp reflect_magic_default(false) do
+    quote do
+      @impl true
+      def reflect_magic(_target, _instance, _attacker, _hit_info), do: :continue
     end
   end
 

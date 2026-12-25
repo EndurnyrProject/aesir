@@ -41,9 +41,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Group do
 
   use TypedStruct
 
+  alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Skill.Unit.LifecyclePolicy
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapState
   alias Aesir.ZoneServer.Unit
+  alias Aesir.ZoneServer.Unit.Ref
 
   @typedoc "A single map cell occupied by the skill-unit footprint."
   @type cell :: {non_neg_integer(), non_neg_integer()}
@@ -189,4 +191,16 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Group do
   @spec hits_caster?(t()) :: boolean()
   def hits_caster?(%__MODULE__{state: %{hits_caster: true}}), do: true
   def hits_caster?(%__MODULE__{}), do: false
+
+  @doc """
+  The unit an on-hit effect of this group on `struck` comes from: the group's
+  caster, or, when the hit was reflected and so strikes that caster, the
+  reflector the effect was given as its `source`.
+  """
+  @spec effect_source(t(), Ref.t(), Combatant.t()) :: Ref.t()
+  def effect_source(%__MODULE__{caster_type: type, caster_id: id}, {type, id}, source),
+    do: {source.unit_type, source.unit_id}
+
+  def effect_source(%__MODULE__{caster_type: type, caster_id: id}, _struck, _source),
+    do: {type, id}
 end

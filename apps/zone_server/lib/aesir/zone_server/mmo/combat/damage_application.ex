@@ -113,8 +113,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
       with full magic immunity gets 0 damage and `immune?: true`: the spell shows
       as a miss and is never delivered.
     * `{:reflect, kind, damage, hit_info}` - what the target's defenses left
-      goes back to the caster, reflected by its `:equipment`. `hit_info` no
-      longer names the original pair; `prepare_reflected/4` finishes it.
+      goes back to the caster, reflected by its `:equipment` or, failing that,
+      by its `:kaite`, which paid a charge. `hit_info` no longer names the
+      original pair and comes from its new caster itself, a placed field's hit
+      included; `prepare_reflected/4` finishes it.
+
+  Only a hit coming from its caster itself meets the equipment and the immune
+  miss. `hit_info` carries the caster's combatant in its `:proc`, and
+  `reflectable?: false` for a hit nothing may reflect.
   """
   @spec prepare_reflectable(
           Unit.unit_type(),
@@ -125,14 +131,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
           on_settled :: (non_neg_integer() -> term())
         ) ::
           {:deliver, non_neg_integer(), map()}
-          | {:reflect, kind :: :equipment, non_neg_integer(), map()}
+          | {:reflect, kind :: :equipment | :kaite, non_neg_integer(), map()}
   def prepare_reflectable(target_type, target_id, damage, hit_info, attacker, on_settled) do
     {settled, finish} = settle_spell(target_type, target_id, damage, hit_info, attacker)
     on_settled.(settled)
 
     case resolve_reflection(target_type, target_id, settled, hit_info) do
-      :reflect ->
-        {:reflect, :equipment, settled, reflected(hit_info)}
+      {:reflect, kind} ->
+        {:reflect, kind, settled, reflected(hit_info)}
 
       :miss ->
         {:deliver, 0, Map.put(hit_info, :immune?, true)}
@@ -163,24 +169,48 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     end
   end
 
+  # The equipment roll comes first; only a spell it lets through asks the
+  # target's statuses, which pay for the reflection.
+  defp resolve_reflection(target_type, target_id, settled, hit_info) do
+    hit_info = Map.put(hit_info, :damage, settled)
+
+    case resolve_equipment(target_type, target_id, hit_info) do
+      :reflect -> {:reflect, :equipment}
+      :hit -> resolve_status(target_type, target_id, hit_info)
+      :miss -> :miss
+    end
+  end
+
   # Only a spell coming from its caster itself can be reflected by equipment or
   # shown as a miss on an immune target; a placed field's hit does neither.
-  defp resolve_reflection(target_type, target_id, settled, %{from_caster?: true} = hit_info) do
+  defp resolve_equipment(target_type, target_id, %{from_caster?: true} = hit_info) do
     case target_snapshot(target_type, target_id) do
       {:ok, {module, state, _pid}} ->
-        state
-        |> module.to_combatant()
-        |> MagicDefense.resolve(Map.put(hit_info, :damage, settled))
+        state |> module.to_combatant() |> MagicDefense.resolve(hit_info)
 
       _gone ->
         :hit
     end
   end
 
-  defp resolve_reflection(_target_type, _target_id, _settled, _hit_info), do: :hit
+  defp resolve_equipment(_target_type, _target_id, _hit_info), do: :hit
+
+  defp resolve_status(_target_type, _target_id, %{reflectable?: false}), do: :hit
+  defp resolve_status(_target_type, _target_id, %{damage: 0}), do: :hit
+
+  # Kaite is the only status that reflects a spell.
+  defp resolve_status(target_type, target_id, %{proc: %{attacker: caster}} = hit_info) do
+    case StatusInterpreter.reflect_magic(target_type, target_id, caster, hit_info) do
+      :reflect -> {:reflect, :kaite}
+      :continue -> :hit
+    end
+  end
 
   defp reflected(hit_info),
-    do: hit_info |> Map.drop([:proc, :defer_devotion?]) |> Map.put(:reflected, true)
+    do:
+      hit_info
+      |> Map.drop([:proc, :defer_devotion?])
+      |> Map.merge(%{reflected: true, from_caster?: true})
 
   @doc """
   Prepares a reflected spell for the caster it returns to. Its amount is already

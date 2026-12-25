@@ -5,9 +5,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
   The victim side: `on_damage/3` (damage delivered, in the owning session),
   `before_weapon_hit/3` (swing reactions), `absorb_hit/4`, `block_hit/3` and
   `final_weapon_hit/4` (the damage stages, in the fixed reference order),
-  `intercept_magic/3`, `absorb_reflected/3` and `after_damage_taken/3`. The
-  attacker side:
-  `before_normal_attack/3`, `attack_replacement/2` and `on_dealt_damage/3`.
+  `reflect_magic/4`, `intercept_magic/3`, `absorb_reflected/3` and
+  `after_damage_taken/3`. The attacker side: `before_normal_attack/3`,
+  `attack_replacement/2` and `on_dealt_damage/3`.
   Player actions and movement: `on_committed_action/3`,
   `on_movement_intent/3` and `on_movement_contact/3`.
 
@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
   """
   require Logger
 
+  alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.StatusEffect.Applier
   alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
@@ -37,6 +38,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
   # absorb_damage/4). Common arithmetic runs every listed step; blocking stops at
   # the first step that leaves no damage.
   @common_stage [
+    :sc_kaite,
     :sc_aeterna,
     :sc_raid,
     :sc_assumptio,
@@ -486,18 +488,28 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
     end)
   end
 
-  defp implementers(unit_type, unit_id, capability) do
-    implementing = Registry.statuses_implementing(capability)
+  @doc """
+  Whether one of the target's statuses reflects a spell to `attacker`, its
+  caster; see `c:Definition.reflect_magic/4`. The first one that does ends the
+  search, having paid for the reflection.
+  """
+  @spec reflect_magic(unit_type(), integer(), Combatant.t(), map()) :: :reflect | :continue
+  def reflect_magic(unit_type, unit_id, attacker, hit_info) do
+    unit_type
+    |> implementers(unit_id, :reflect_magic)
+    |> Enum.find_value(:continue, fn {instance, definition} ->
+      case definition.module.reflect_magic({unit_type, unit_id}, instance, attacker, hit_info) do
+        :reflect -> :reflect
+        :continue -> nil
+      end
+    end)
+  end
 
-    if MapSet.size(implementing) == 0 do
-      []
-    else
-      for instance <- StatusStorage.get_unit_statuses(unit_type, unit_id),
-          MapSet.member?(implementing, instance.type),
-          definition = Registry.get_definition(instance.type),
-          definition != nil,
-          do: {instance, definition}
-    end
+  defp implementers(unit_type, unit_id, capability) do
+    for status_id <- Registry.statuses_implementing(capability),
+        instance = StatusStorage.get_status(unit_type, unit_id, status_id),
+        instance != nil,
+        do: {instance, Registry.get_definition(status_id)}
   end
 
   @doc """
@@ -703,15 +715,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
   reference order, before HP is reduced. Returns the final integer damage; a
   hit of zero damage stays zero and touches no status.
 
-  The stages are, in order: the common damage arithmetic (Lex Aeterna, Raid,
-  Assumptio, Defending Aura, Blinding Mist, Energy Coat, Mental Strength), each
-  step running even when an earlier one left nothing; then, only for damage left
-  above zero, the attacker's Add ATK Damage (weapon hits) or Add MATK Damage
-  (magic hits) and the blockers (Kyrie Eleison, Safety Wall, Pneuma, Basilica,
-  Guard, Parrying, Tumbling, Kaupe), stopping at the first that leaves nothing; last, a hit
-  still dealing damage may be evaded by Cicada Skin Sheeding or Mirror Image
-  (`StatusEffect.Cicada.evade/3`), the caller handing the block it reserved
-  to the holder (`StatusEffect.Cicada.block/5`). Storage order never matters.
+  The stages are, in order: the common damage arithmetic (Kaite, Lex Aeterna,
+  Raid, Assumptio, Defending Aura, Blinding Mist, Energy Coat, Mental
+  Strength), each step running even when an earlier one left nothing; then, only
+  for damage left above zero, the attacker's Add ATK Damage (weapon hits) or Add
+  MATK Damage (magic hits) and the blockers (Kyrie Eleison, Safety Wall, Pneuma,
+  Basilica, Guard, Parrying, Tumbling, Kaupe), stopping at the first that leaves
+  nothing; last, a hit still dealing damage may be evaded by Cicada Skin
+  Sheeding or Mirror Image (`StatusEffect.Cicada.evade/3`), the caller handing
+  the block it reserved to the holder (`StatusEffect.Cicada.block/5`). Storage
+  order never matters.
 
   Status ticks and HP costs (`status_tick?: true`) are not attacks and skip both
   stages. Each callback sees the running `damage` in `hit_info`; returning

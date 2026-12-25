@@ -182,7 +182,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteor do
         definition().element,
         skill_ratio(),
         hit_divisions: hits_per_meteor(group.level),
-        additional_effect: fn _source, ref -> stun(group, ref) end
+        additional_effect: &stun(group, &1, &2)
       )
     end
 
@@ -190,13 +190,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteor do
   end
 
   # The Stun roll is each impact's additional effect.
-  defp stun(group, {unit_type, target_id}) do
+  defp stun(group, source, {unit_type, target_id} = struck) do
+    {source_type, source_id} = Group.effect_source(group, struck, source)
+
     StatusInterpreter.apply_status(unit_type, target_id, :sc_stun,
       val1: group.level,
       duration: hd(definition().unit_duration),
       success_rate: 3 * group.level,
-      caster_id: group.caster_id,
-      source_type: group.caster_type
+      caster_id: source_id,
+      source_type: source_type
     )
   end
 end

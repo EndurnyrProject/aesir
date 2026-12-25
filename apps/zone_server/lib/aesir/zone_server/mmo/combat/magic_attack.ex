@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
 
   require Logger
 
+  alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Map.LineOfSight
@@ -128,8 +129,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
          :ok <- Targeting.validate_enemy(attacker, target),
          :ok <- Rules.validate_target(attacker, target, %{skill_id: skill_id}),
          :ok <- StatusInterpreter.authorize_skill_damage(attacker, target, skill_id) do
-      mark_skill_attack(Keyword.get(opts, :delivery, :direct))
-
       damage =
         cond do
           Combatant.infinite_defense?(target, BattleFlags.type_bit(:magic)) -> 1
@@ -290,7 +289,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   `hit?` is that same `:hit` class, `damage` the HP the hit takes (the settled
   damage; a Coma hit takes all but 1), `survives?` whether the target lives
   through it and `moved?` whether its knockback moved the target, and
-  `hp_before` the target's HP its gates started from. `:prior_damage` (default
+  `hp_before` the target's HP its gates started from. A reflected spell did not
+  hit its target; `reflected` is the damage its caster takes instead, 0 for any
+  other hit. `:prior_damage` (default
   `0`) is damage this target already took earlier in the same synchronous
   sequence, and `:hp_before` (default its HP now) the HP it had when that
   sequence began (the first strike's `hp_before`): every gate (Plagiarism,
@@ -335,8 +336,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
              skill_id,
              Keyword.get(opts, :delivery, :unit)
            ) do
-      mark_skill_attack(Keyword.get(opts, :delivery, :unit))
-
       damage =
         skill_unit_damage(
           caster,
@@ -372,7 +371,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
           damage: non_neg_integer(),
           survives?: boolean(),
           moved?: boolean(),
-          hp_before: integer() | nil
+          hp_before: integer() | nil,
+          reflected: non_neg_integer()
         }
 
   @typedoc """
@@ -438,7 +438,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   are not recalculated. Element and level options describe the hit to its recipients.
   `:additional_effect` and `:report_hit` behave as `apply_skill_unit_damage/8`
   documents. `:earthquake_flag` (default `false`) marks the first strike of an
-  Earthquake field, the only one Tumbling or Kaupe may block.
+  Earthquake field, the only one Tumbling or Kaupe may block, and `:reflectable`
+  (default `true`) is `false` for a hit the target's Kaite may not reflect.
   """
   @spec deliver_skill_unit_hit(prepared_ground_hit(), non_neg_integer(), keyword()) ::
           :ok | {:ok, hit_report()}
@@ -474,21 +475,43 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     struck =
       {prepared.target_type, prepared.target_pid, prepared.target_id, target_state, target}
 
-    hit_info = mark_earthquake_flag(hit_info, Keyword.get(opts, :earthquake_flag, false))
+    hit_info =
+      hit_info
+      |> mark_earthquake_flag(Keyword.get(opts, :earthquake_flag, false))
+      |> Map.put(:reflectable?, Keyword.get(opts, :reflectable, true))
+
     effect = &run_reflected_bolt_effect(&1, &2, opts, target)
 
     case settle_on_target(caster, struck, damage, hit_info, opts, effect) do
       {:deliver, damage, hit_info} ->
         deliver_field_hit(prepared, damage, hit_info, hp_before, opts)
 
-      {outcome, _result} when outcome in [:miss, :reflect] ->
-        if Keyword.get(opts, :report_hit, false) do
-          {:ok, %{hit?: false, damage: 0, survives?: true, moved?: false, hp_before: hp_before}}
-        else
-          :ok
-        end
+      {:miss, _coma?} ->
+        unhurt_report(hp_before, 0, opts)
+
+      {:reflect, reflected_hits} ->
+        unhurt_report(hp_before, reflected_total(reflected_hits), opts)
     end
   end
+
+  defp unhurt_report(hp_before, reflected, opts) do
+    if Keyword.get(opts, :report_hit, false) do
+      {:ok,
+       %{
+         hit?: false,
+         damage: 0,
+         survives?: true,
+         moved?: false,
+         hp_before: hp_before,
+         reflected: reflected
+       }}
+    else
+      :ok
+    end
+  end
+
+  defp reflected_total(reflected_hits),
+    do: reflected_hits |> Enum.map(&elem(&1, 0)) |> Enum.sum()
 
   defp deliver_field_hit(
          %{
@@ -578,7 +601,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
            damage: hp_taken(Map.get(hit, :coma?, false), target_state, hit.taken),
            survives?: Map.get(hit, :survives?, result.target_survives?),
            moved?: moved?(knockback, {tx, ty}),
-           hp_before: hp_before
+           hp_before: hp_before,
+           reflected: 0
          }},
       else: :ok
   end
@@ -772,7 +796,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
          :ok <- AttackValidator.validate(attacker, target, opts),
          :ok <- validate_relation(relation, attacker, target, skill_id),
          :ok <- StatusInterpreter.authorize_skill_damage(attacker, target, skill_id) do
-      mark_skill_attack(Keyword.get(opts, :delivery, :direct))
       range = SkillRange.classify(attacker, target, skill_id, skill_level)
 
       {:ok, %{damage: damage}} =
@@ -851,6 +874,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
 
     case prepare_magic_hit(target_type, target_id, damage, hit_info, caster, vanish) do
       {:deliver, _nothing, %{immune?: true}} ->
+        mark_skill_attack(delivery)
         broadcast_magic_miss(attacker, target, skill_id, skill_level)
 
         {:miss,
@@ -859,26 +883,29 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
            delivery: delivery
          )}
 
-      {:reflect, :equipment, damage, hit_info} ->
+      {:reflect, kind, damage, hit_info} ->
         display = hit_display(skill_id, target, divisions, opts)
 
         {:reflect,
-         deliver_reflected_hits(
-           attacker,
-           target,
-           [damage],
-           hit_info,
-           {skill_id, skill_level, divisions, display},
-           effect
-         )}
+         Origin.report_skill_attack(unit_ref(target), fn ->
+           Origin.mark_skill_attack()
+
+           deliver_reflected_hits(
+             attacker,
+             target,
+             [damage],
+             hit_info,
+             {kind, delivery, display},
+             effect
+           )
+         end)}
 
       {:deliver, _damage, _hit_info} = delivered ->
+        mark_skill_attack(delivery)
         delivered
     end
   end
 
-  # In the reference, combo handling runs only when the caster is the source
-  # of the damage, so a field unit's hits never end the caster's combo window.
   # The display of `skill_id`'s hit on `target` (see `SkillHitDisplay`), from
   # the `:delivery` and the fixed display in `opts`.
   defp hit_display(skill_id, target, divisions, opts) do
@@ -893,6 +920,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
 
   defp display_overrides(opts), do: SkillHitDisplay.overrides(opts)
 
+  # In the reference, combo handling runs only when the caster is the source
+  # of the damage, so a field unit's hits never end the caster's combo window. A
+  # reflected spell, a field's included, is the reflector's own attack instead.
   defp mark_skill_attack(:unit), do: :ok
   defp mark_skill_attack(_delivery), do: Origin.mark_skill_attack()
 
@@ -1381,8 +1411,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
              matk_divisor: divisor,
              attack_flag: BattleFlags.build(:magic, range, true)
            ) do
-      mark_skill_attack(Map.get(splash, :delivery, :direct))
-
       {damage, packet_divisions} =
         DamageShared.normalize_damage_divisions(damage, hit_divisions)
 
@@ -1390,7 +1418,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         magic_hit_info(element,
           skill_id: skill_id,
           skill_level: skill_level,
-          from_caster?: true,
+          from_caster?: splash.delivery != :unit,
           range: range
         )
 
@@ -1421,7 +1449,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
 
         {:reflect, reflected_hits} ->
           caster_ref = unit_ref(attacker)
-          settled = reflected_hits |> Enum.map(&elem(&1, 0)) |> Enum.sum()
+          settled = reflected_total(reflected_hits)
 
           result = %{
             target_ref: caster_ref,
@@ -1571,11 +1599,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   defp successful_delivery(_delivery, :ok), do: :ok
   defp successful_delivery(_previous, delivery), do: delivery
 
-  # A reflected spell: the caster takes what the reflector's defenses left,
-  # after one element step against itself, its Energy Coat and its return
-  # reduction, unless its Magic Rod catches it. That is prepared and shown at
-  # cast, and lands after the caster's attack motion from the reflector's
-  # session (`DelayedHit.return_delay/3`), against the caster as it is then:
+  # A reflected spell: the caster takes what the reflector's defenses left
+  # (`reflected_amount/5`), unless its Magic Rod catches it. That is prepared and
+  # shown at cast, and lands after the caster's attack motion from the
+  # reflector's session (`DelayedHit.return_delay/3`), at once for a placed
+  # field's hit, against the caster as it is then:
   # the HP loss, the reflector's coma roll, `effect.(reflected_hit,
   # caster_state)` and the reflector's equipment procs. A reflector gone by
   # then drops it. The caster is never assumed to be this process: a Sight
@@ -1587,23 +1615,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
          reflector,
          damages,
          hit_info,
-         {skill_id, skill_level, divisions, display},
+         {kind, delivery, display},
          effect
        ) do
+    %{skill_id: skill_id, skill_level: skill_level, div: divisions} = hit_info
     {caster_type, caster_id} = unit_ref(attacker)
-    attacker_modifiers = DamageShared.attacker_modifiers(attacker)
     source = damage_source(reflector, caster_type)
-    reduction = reflected_magic_reduction(attacker)
 
     prepared_hits =
       Enum.map(damages, fn damage ->
-        damage
-        |> DamageShared.apply_element_step(hit_info.element, attacker, attacker,
-          attacker_modifiers: attacker_modifiers
-        )
-        |> then(&StatusInterpreter.absorb_reflected(caster_type, caster_id, &1))
-        |> reduce_reflected_magic(reduction, divisions)
-        |> then(&DamageApplication.prepare_reflected(caster_type, caster_id, &1, hit_info))
+        amount = reflected_amount(kind, GameMode.mode(), damage, attacker, hit_info)
+        DamageApplication.prepare_reflected(caster_type, caster_id, amount, hit_info)
       end)
 
     Enum.each(prepared_hits, fn {damage, prepared_hit_info} ->
@@ -1623,7 +1645,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     proc_opts = [
       divisions: divisions,
       skill_id: skill_id,
-      immediate?: EquipProcDispatch.immediate?(skill_id, :direct)
+      immediate?: EquipProcDispatch.immediate?(skill_id, delivery)
     ]
 
     landing_hits = devote_reflected(attacker, prepared_hits)
@@ -1632,8 +1654,28 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
       land_reflected_hits(landing_hits, caster_state, reflector_now, {source, proc_opts}, effect)
     end
 
-    schedule_reflected_landing(attacker, reflector, skill_id, land)
+    delay =
+      if delivery == :unit,
+        do: 0,
+        else: DelayedHit.return_delay(attacker, reflector.unit_type, skill_id)
+
+    schedule_reflected_landing(attacker, reflector, delay, land)
     prepared_hits
+  end
+
+  # A classic Kaite hands the caster the whole amount. Any other reflection first
+  # meets the caster's own element, its Energy Coat and its return reduction.
+  defp reflected_amount(:kaite, :pre_renewal, damage, _caster, _hit_info), do: damage
+
+  defp reflected_amount(_kind, _mode, damage, caster, hit_info) do
+    {caster_type, caster_id} = unit_ref(caster)
+
+    damage
+    |> DamageShared.apply_element_step(hit_info.element, caster, caster,
+      attacker_modifiers: DamageShared.attacker_modifiers(caster)
+    )
+    |> then(&StatusInterpreter.absorb_reflected(caster_type, caster_id, &1))
+    |> reduce_reflected_magic(reflected_magic_reduction(caster), hit_info.div)
   end
 
   # A caster holding a Devotion link its Crusader still covers deals the
@@ -1685,9 +1727,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     end
   end
 
-  defp schedule_reflected_landing(attacker, reflector, skill_id, land) do
+  defp schedule_reflected_landing(attacker, reflector, delay, land) do
     with {:ok, pid, caster_state, _type} <- TargetResolver.resolve(unit_ref(attacker)) do
-      case DelayedHit.return_delay(attacker, reflector.unit_type, skill_id) do
+      case delay do
         0 ->
           land.(caster_state, reflector)
 
@@ -1731,8 +1773,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   defp unit_ref(state),
     do: {state.__struct__.get_unit_type(state), state.__struct__.get_unit_id(state)}
 
-  # The caster's own bReduceDamageReturn cuts the equipment-reflected spell
-  # after its Energy Coat; a positive amount is at least one per division, even
+  # The caster's own bReduceDamageReturn cuts the reflected spell after its
+  # Energy Coat; a positive amount is at least one per division, even
   # without a reduction.
   defp reflected_magic_reduction(%{unit_type: :player} = caster),
     do: Map.get(caster.equip_modifiers, :reduce_damage_return, 0)

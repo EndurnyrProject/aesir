@@ -22,7 +22,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.EndOnStartTest do
     :sc_acceleration,
     :sc_adoramus,
     :sc_gn_cartboost,
-    :sc_kaite,
     :sc_magneticfield,
     :sc_merc_quicken,
     :sc_offertorium

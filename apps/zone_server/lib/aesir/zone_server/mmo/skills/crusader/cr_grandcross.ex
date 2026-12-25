@@ -166,7 +166,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
           element: :holy,
           display_type: if(self_hit?(caster, unit_type, target_id), do: :endure),
           splash_recipient: true,
-          additional_effect: fn _source, {type, id} -> maybe_blind(caster, type, id, level) end
+          additional_effect: fn source, {type, id} -> maybe_blind(source, type, id, level) end
         )
     end
 

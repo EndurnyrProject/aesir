@@ -155,7 +155,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFirewall do
              base_distance: definition.knockback,
              origin: ahead_of(target),
              native_enabled: not fire_or_undead?(target),
-             additional_effect: &endure_fire_or_undead/2,
+             additional_effect: &endure(target, &1, &2),
              report_hit: true
            ] ++ sequence
          ) do
@@ -177,7 +177,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFirewall do
   end
 
   # A fire-element or undead-element target takes no knockback, and each strike
-  # it lives through leaves it unstoppable by damage for 2 s.
+  # it lives through leaves it unstoppable by damage for 2 s, or the caster when
+  # the target reflected the strike.
   defp fire_or_undead?({unit_type, unit_id}) do
     case Combat.resolve_combatant(unit_type, unit_id) do
       {:ok, target} -> fire?(target.element) or RaceModifiers.undead_target?(target)
@@ -185,7 +186,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFirewall do
     end
   end
 
-  defp endure_fire_or_undead(_source, {unit_type, unit_id} = target) do
+  defp endure(target, _source, {unit_type, unit_id}) do
     if fire_or_undead?(target), do: Endure.put_tick(unit_type, unit_id, @endure_ms)
   end
 

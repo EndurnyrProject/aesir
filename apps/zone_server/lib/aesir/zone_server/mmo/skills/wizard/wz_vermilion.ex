@@ -127,20 +127,22 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilion do
         definition.element,
         skill_ratio(group.level, group.caster_type == :player),
         hit_divisions: definition.hit_count,
-        additional_effect: fn _source, ref -> blind(group, definition, ref) end
+        additional_effect: &blind(group, definition, &1, &2)
       )
 
     :ok
   end
 
   # The Blind roll is the hit's additional effect.
-  defp blind(group, definition, {unit_type, target_id}) do
+  defp blind(group, definition, source, {unit_type, target_id} = struck) do
+    {source_type, source_id} = Group.effect_source(group, struck, source)
+
     StatusInterpreter.apply_status(unit_type, target_id, definition.status,
       val1: group.level,
       duration: Definition.table_at_level(definition.duration, group.level),
       success_rate: blind_chance(group.level),
-      caster_id: group.caster_id,
-      source_type: group.caster_type
+      caster_id: source_id,
+      source_type: source_type
     )
   end
 

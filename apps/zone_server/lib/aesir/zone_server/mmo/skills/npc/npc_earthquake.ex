@@ -9,7 +9,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcEarthquake do
   attack (raised by its attack-percent statuses in pre-renewal) at
   `200 + 100 * level + 100 * (level / 2)` percent, plus 100 from level 5,
   split evenly among the enemies within the same distance of the cell. Only the
-  field's first strike, whichever enemy it reaches, can be blocked by Tumbling.
+  field's first strike, whichever enemy it reaches, can be blocked by Tumbling or
+  Kaupe, and only a later strike with a single enemy in reach can be reflected by
+  a classic Kaite.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     id: 653,
@@ -90,6 +92,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcEarthquake do
         base_damage: base_damage(attack, caster, group, enemies),
         ignore_mdef: true,
         earthquake_flag: strikes == 1,
+        reflectable: strikes > 1 and enemies == 1,
         display_type: :splash,
         level_display: :unleveled
       )

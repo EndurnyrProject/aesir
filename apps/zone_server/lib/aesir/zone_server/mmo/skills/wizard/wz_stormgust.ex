@@ -101,6 +101,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzStormgust do
 
   # The counter rises before the attack, the third counted damaging hit tries to
   # freeze, and a hit that deals nothing (absorbed, blocked or refused) clears it.
+  # A hit the target reflected dealt its damage, to the caster, whose own count
+  # then decides the caster's freeze.
   # A skill-unit cell has no status data to count on.
   defp hit(:pre_renewal, group, definition, caster, cell, {:skill_unit, _id} = target) do
     _ = attack(group, definition, caster, cell, target, nil)
@@ -118,6 +120,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzStormgust do
              report_hit: true
            ) do
         {:ok, %{hit?: true}} -> :ok
+        {:ok, %{reflected: damage}} when damage > 0 -> :ok
         _no_damage -> StatusStorage.reset_storm_gust_counter(unit_type, unit_id)
       end
     end
@@ -171,13 +174,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzStormgust do
   end
 
   defp freeze(group, definition, chance) do
-    fn _source, {unit_type, unit_id} ->
+    fn source, {unit_type, unit_id} = struck ->
+      {source_type, source_id} = Group.effect_source(group, struck, source)
+
       StatusInterpreter.apply_status(unit_type, unit_id, :sc_freeze,
         val1: group.level,
         duration: Definition.table_at_level(definition.duration, group.level),
         success_rate: chance,
-        caster_id: group.caster_id,
-        source_type: group.caster_type
+        caster_id: source_id,
+        source_type: source_type
       )
     end
   end
