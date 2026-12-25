@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   alias Aesir.Commons.StatusParams
   alias Aesir.Net.SpriteChange
   alias Aesir.ZoneServer.CharacterPersistence
+  alias Aesir.ZoneServer.Mmo.Fame.AlchemistBoard
   alias Aesir.ZoneServer.Mmo.Fame.TaekwonBoard
   alias Aesir.ZoneServer.Mmo.JobManagement
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
@@ -825,14 +826,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
 
     PlayerEvents.progression_changed(game_state.character_id)
 
-    # A class change refreshes the TaeKwon board only once its row is written.
     if Keyword.has_key?(extra_persist, :class) and match?({:ok, _}, persisted) do
-      TaekwonBoard.job_changed(
-        game_state.character_id,
-        previous_game_state.stats.progression.job_id,
-        progression.job_id,
-        game_state.fame
-      )
+      Enum.each([TaekwonBoard, AlchemistBoard], fn board ->
+        board.job_changed(
+          game_state.character_id,
+          previous_game_state.stats.progression.job_id,
+          progression.job_id,
+          game_state.fame
+        )
+      end)
     end
 
     {:noreply, new_state}

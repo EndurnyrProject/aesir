@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.FameHandler do
   alias Aesir.Net.RankingRequest
   alias Aesir.Net.RankingResponse
   alias Aesir.ZoneServer.Mmo.Fame
+  alias Aesir.ZoneServer.Mmo.Fame.AlchemistBoard
   alias Aesir.ZoneServer.Mmo.Fame.Store
   alias Aesir.ZoneServer.Mmo.Fame.TaekwonBoard
   alias Aesir.ZoneServer.Network.MessageRouter
@@ -17,7 +18,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.FameHandler do
 
   @doc """
   Persists the final absolute total once, then notifies in event order and
-  refreshes the TaeKwon board after a TaeKwon award; retains failures for retry.
+  refreshes the affected boards; retains failures for retry.
   """
   @spec drain(pid() | nil, PlayerState.t()) :: PlayerState.t()
   def drain(_connection_pid, %PlayerState{pending_fame_awards: []} = player), do: player
@@ -38,8 +39,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.FameHandler do
 
   @doc """
   Publishes staged awards whose total the caller has already persisted:
-  notifies them in event order, refreshes the TaeKwon board after a TaeKwon
-  award and clears the queue.
+  notifies them in event order, refreshes the affected boards and clears the queue.
   """
   @spec publish(pid() | nil, PlayerState.t()) :: PlayerState.t()
   def publish(connection_pid, %PlayerState{} = player) do
@@ -47,6 +47,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.FameHandler do
 
     if Enum.any?(player.pending_fame_awards, &(&1.category == :taekwon)),
       do: TaekwonBoard.invalidate()
+
+    if Enum.any?(player.pending_fame_awards, &(&1.category == :alchemist)),
+      do: AlchemistBoard.invalidate()
 
     %{player | pending_fame_awards: []}
   end
