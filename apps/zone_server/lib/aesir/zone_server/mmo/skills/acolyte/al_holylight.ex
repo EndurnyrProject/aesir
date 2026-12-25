@@ -4,8 +4,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolylight do
   attack at 125 percent MATK. A hit still carrying damage when it reaches the
   target's Kyrie Eleison spends the barrier and ends it (see `Kyrie`).
 
-  The 125 percent ratio carries no base-level scaling term in either mode: Holy
-  Light is one of the damaging skills whose renewal ratio is flat.
+  The ratio does not scale with base level. A Priest-linked caster strikes at
+  625 percent MATK. The cast needs only the ordinary modified SP to start, but
+  spends five times that cost, capped at the SP held. Equipment procs pay the
+  same charge without an SP check. Holy Light ends Platinum Alter before striking.
 
   Renewal: single level, fifteen SP, range nine, an 800ms variable cast plus a
   fixed 200ms, no after-cast delay.
@@ -13,8 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolylight do
   Pre-renewal: a flat two-second cast with no fixed component. Element, ratio,
   range, cost and the barrier ending are identical in both modes.
   """
-  # NOTE: Aesir has no SC_SPIRIT/SL_PRIEST. When it exists, make the linked-caster
-  # Holy Light SP cost five times normal and remove this note.
   use Aesir.ZoneServer.Mmo.Skill,
     id: 156,
     name: :al_holylight,
@@ -34,33 +34,42 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHolylight do
 
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.Cost
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @behaviour Active
 
   @impl Active
+  def dynamic_cost(caster, _target, level, definition) do
+    sp = Cost.resolve_sp(caster, definition, level)
+    %Cost{sp_requirement: sp, sp: sp * link_factor(caster)}
+  end
+
+  @impl Active
   def cast(caster, {:unit, target_id}, level, definition) do
-    # NOTE: Aesir has no SC_SPIRIT/SL_PRIEST. When it exists, apply its fivefold
-    # Holy Light damage ratio for linked casters and remove this note.
+    StatusInterpreter.remove_status(target_unit_type(target_id), target_id, :sc_p_alter)
+
     opts = [
       skill_id: definition.id,
       skill_level: level,
-      skill_ratio: 125,
+      skill_ratio: 125 * link_factor(caster),
       element: definition.element,
       skip_range: true
     ]
 
     case Combat.execute_magic_attack(caster, target_id, opts) do
-      {:ok, _ref} ->
-        unit_type = target_unit_type(target_id)
-        StatusInterpreter.remove_status(unit_type, target_id, :sc_p_alter)
-        {:ok, caster}
-
-      {:error, _reason} = error ->
-        error
+      {:ok, _ref} -> {:ok, caster}
+      {:error, _reason} = error -> error
     end
   end
+
+  defp link_factor(%PlayerState{character_id: id}),
+    do: if(SoulLink.held?({:player, id}, :priest), do: 5, else: 1)
+
+  defp link_factor(_caster), do: 1
 
   defp target_unit_type(target_id) do
     if UnitRegistry.unit_exists?(:mob, target_id), do: :mob, else: :player

@@ -287,7 +287,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   def prepare_begin_cost(caster, module, definition, cost, zeny, level) do
     with :ok <- check_weight(caster),
          :ok <- check_recovered_weight(caster, definition),
-         :ok <- Cost.check_sp(caster, cost),
+         :ok <- Cost.check_requirement(caster, cost),
          :ok <- check_zeny(caster, zeny),
          :ok <- check_spheres(caster, cost) do
       {:ok, prepared(caster, module, definition, cost, zeny, ammo_qty(definition, level))}

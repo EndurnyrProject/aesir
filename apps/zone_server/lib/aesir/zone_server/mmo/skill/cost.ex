@@ -123,6 +123,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Cost do
       else: :ok
   end
 
+  @doc "Checks the SP needed to start a cast, which can differ from what it spends."
+  @spec check_requirement(PlayerState.t(), t()) :: :ok | {:error, :insufficient_sp}
+  def check_requirement(game_state, %__MODULE__{sp_requirement: requirement, sp: sp}) do
+    if Map.get(game_state.stats.current_state, :sp, 0) < (requirement || sp),
+      do: {:error, :insufficient_sp},
+      else: :ok
+  end
+
   @doc "Fails a resolved cost whose SP requirement or charge exceeds the caster's SP."
   @spec check_sp(PlayerState.t(), t()) :: :ok | {:error, :insufficient_sp}
   def check_sp(game_state, %__MODULE__{sp_requirement: requirement, sp: sp}) do

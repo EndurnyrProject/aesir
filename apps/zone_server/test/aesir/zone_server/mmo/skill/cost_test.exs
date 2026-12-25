@@ -172,6 +172,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CostTest do
     assert {:error, :insufficient_sp} = Cost.prepare(game_state(50, 39, 0), cost)
   end
 
+  test "checks only the SP needed to start even when the charge is larger" do
+    cost = %Cost{sp_requirement: 10, sp: 40}
+
+    assert :ok = Cost.check_requirement(game_state(50, 10, 0), cost)
+    assert {:error, :insufficient_sp} = Cost.check_requirement(game_state(50, 9, 0), cost)
+  end
+
   test "defaults the requirement to consumption for direct costs" do
     cost = %Cost{sp: 20}
 
