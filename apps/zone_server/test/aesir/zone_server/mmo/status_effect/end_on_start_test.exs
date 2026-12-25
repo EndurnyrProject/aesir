@@ -25,7 +25,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.EndOnStartTest do
     :sc_kaite,
     :sc_magneticfield,
     :sc_merc_quicken,
-    :sc_onehand,
     :sc_offertorium
   ]
 

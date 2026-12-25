@@ -30,13 +30,9 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeKnightTest do
                         ]}
                      ])
 
-  @classic_entries MapSet.put(@canonical_entries, {"KN_CHARGEATK", 1, []})
-
-  # KN_ONEHAND has no compiled module (permanently deferred, like Sage's
-  # SA_ABRACADABRA): rAthena's raw db lists it in the Knight tree, but
-  # SkillTree drops it at load, so it never reaches the resolved tree and
-  # must not be part of @classic_entries (the resolved-tree expectation).
-  @raw_entries MapSet.put(@classic_entries, {"KN_ONEHAND", 1, [{"KN_TWOHANDQUICKEN", 10}]})
+  @knight_entries @canonical_entries
+                  |> MapSet.put({"KN_CHARGEATK", 1, []})
+                  |> MapSet.put({"KN_ONEHAND", 1, [{"KN_TWOHANDQUICKEN", 10}]})
 
   @learning_order [
     {:kn_spearmastery, 10},
@@ -52,7 +48,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeKnightTest do
   ]
 
   test "knight.yml contains exactly the normal Renewal Knight entries" do
-    assert MapSet.new(normalized_entries()) == @raw_entries
+    assert MapSet.new(normalized_entries()) == @knight_entries
   end
 
   test "every Knight entry and prerequisite resolves without a loader drop" do
@@ -94,6 +90,23 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeKnightTest do
       |> MapSet.new()
 
     assert resolved == expected_entries()
+  end
+
+  test "a link lends One-Hand Quicken only with Two-Hand Quicken 10, and points cannot buy it" do
+    {:ok, knight_id} = AvailableJobs.job_name_to_id(:knight)
+    one_hand = catalog_id(:kn_onehand)
+    two_hand = catalog_id(:kn_twohandquicken)
+
+    progression =
+      knight_progression(knight_id, skill_point: 1, learned_skills: %{two_hand => 10})
+
+    almost_ready = put_in(progression.learned_skills[two_hand], 9)
+
+    assert SkillTree.link_tree(progression, nil) == %{}
+    refute Map.has_key?(SkillTree.link_tree(almost_ready, :knight), one_hand)
+    assert %{^one_hand => 1} = SkillTree.link_tree(progression, :knight)
+    refute Enum.any?(SkillTree.available_for(progression), &(&1.skill_id == one_hand))
+    assert {:error, :not_in_tree} = SkillTree.learn(progression, one_hand)
   end
 
   test "Knight inherits every resolved Swordman entry" do
@@ -219,7 +232,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeKnightTest do
     end)
   end
 
-  defp expected_entries, do: @classic_entries
+  defp expected_entries, do: @knight_entries
 
   defp knight_owned_entries(knight_id) do
     knight_id

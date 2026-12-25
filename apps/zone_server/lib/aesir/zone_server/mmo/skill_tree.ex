@@ -128,6 +128,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
   def can_learn(%PlayerProgression{} = progression, skill_id) do
     case {entry(reached_job(progression), skill_id), Catalog.by_id(skill_id)} do
       {{:ok, _entry}, {:ok, %Definition{quest_skill: true}}} -> {:error, :not_in_tree}
+      {{:ok, _entry}, {:ok, %Definition{spirit_skill: true}}} -> {:error, :not_in_tree}
       {{:ok, entry}, _definition} -> can_learn_entry(progression, entry)
       {:error, _definition} -> {:error, :not_in_tree}
     end
@@ -210,6 +211,9 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
       {:ok, %Definition{quest_skill: true} = definition} ->
         level = Learned.learned_level(progression.learned_skills, entry.skill_id)
         available_quest_entry(definition, level, progression.job_id)
+
+      {:ok, %Definition{spirit_skill: true}} ->
+        []
 
       _not_quest ->
         [

@@ -29,7 +29,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DontForgetMe do
         :sc_acceleration,
         :sc_merc_quicken
       ],
-      pre_renewal: []
+      pre_renewal: [
+        :sc_increaseagi,
+        :sc_adrenaline,
+        :sc_adrenaline2,
+        :sc_spearquicken,
+        :sc_twohandquicken,
+        :sc_onehand,
+        :sc_merc_quicken,
+        :sc_acceleration
+      ]
     ],
     conflicts_with: [:sc_speedup1],
     duration: 60_000,

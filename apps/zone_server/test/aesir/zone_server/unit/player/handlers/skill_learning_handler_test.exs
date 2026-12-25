@@ -495,7 +495,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
       assert progression.learned_skills[unrelated_quest_id] == nil
 
       assert Enum.all?(SkillTree.tree_for(knight_id), fn {id, entry} ->
-               progression.learned_skills[id] >= entry.max_level
+               if SkillTree.spirit_skill?(id),
+                 do: not Map.has_key?(progression.learned_skills, id),
+                 else: progression.learned_skills[id] >= entry.max_level
              end)
 
       assert_received {:send, :bulk, {:skill_list, %SkillList{skills: skills}}}

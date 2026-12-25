@@ -6,6 +6,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DancerDanceStatusesTest do
   import Aesir.TestEtsSetup
 
   alias Aesir.Commons.Models.Character
+  alias Aesir.ZoneServer.Mmo.Skill.Performance.Field
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport
+  alias Aesir.ZoneServer.Mmo.Skills.Dancer.DcDontforgetme
   alias Aesir.ZoneServer.Mmo.StatusEffect.Dispel
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.DontForgetMe
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.FortuneKiss
@@ -114,7 +117,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DancerDanceStatusesTest do
   test "classic dances are not saved and do not exclude one another" do
     for module <- @modules do
       assert module.metadata().no_save
-      assert module.metadata().end_on_start == []
+      expected = if module == DontForgetMe, do: @slow_grace_strips, else: []
+      assert Enum.sort(module.metadata().end_on_start) == Enum.sort(expected)
     end
 
     assert :ok = apply_status(:sc_humming)
@@ -148,11 +152,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DancerDanceStatusesTest do
 
   @tag game_mode: :renewal
   test "slow grace strips registered speed buffs and skips unimplemented entries" do
-    unimplemented = [
-      :sc_onehand,
-      :sc_acceleration,
-      :sc_merc_quicken
-    ]
+    unimplemented = [:sc_acceleration, :sc_merc_quicken]
 
     for status <- unimplemented do
       assert Registry.get_definition(status) == nil
@@ -162,6 +162,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DancerDanceStatusesTest do
           :sc_increaseagi,
           :sc_spearquicken,
           :sc_twohandquicken,
+          :sc_onehand,
           :sc_adrenaline,
           :sc_adrenaline2
         ] do
@@ -176,11 +177,55 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DancerDanceStatusesTest do
   end
 
   @tag game_mode: :pre_renewal
-  test "classic Slow Grace leaves unrelated speed buffs active" do
-    assert :ok = apply_status(:sc_increaseagi)
-    assert :ok = apply_status(:sc_dontforgetme)
-    assert StatusStorage.has_status?(:player, @player_id, :sc_increaseagi)
-    assert StatusStorage.has_status?(:player, @player_id, :sc_dontforgetme)
+  test "a classic Slow Grace field strips each registered speed buff when it starts the debuff" do
+    caster_id = @player_id + 1
+
+    :ok =
+      UnitRegistry.register_unit(
+        :player,
+        caster_id,
+        PlayerState,
+        PlayerState.new(character(caster_id)),
+        self()
+      )
+
+    definition = DcDontforgetme.definition()
+
+    group =
+      build(:skill_unit_group,
+        skill_id: definition.id,
+        skill_name: definition.name,
+        caster_id: caster_id,
+        caster_type: :player,
+        map_name: "prontera",
+        cells: [{100, 100}],
+        created_at: 0,
+        expires_at: 180_000,
+        handler: Field,
+        state: %{
+          performance: %{
+            kind: :dance,
+            reach: :enemy,
+            status_id: :sc_dontforgetme,
+            status_params: [val1: 1, val2: 9, val3: 9],
+            linger_ms: 20_000
+          }
+        }
+      )
+
+    for status <- @slow_grace_strips, Registry.get_definition(status) != nil do
+      assert :ok = StatusStorage.apply_status(:player, @player_id, status, duration: 30_000)
+      assert StatusStorage.has_status?(:player, @player_id, status)
+
+      assert :placed = FieldSupport.onplace(group, {:player, @player_id})
+
+      assert StatusStorage.has_status?(:player, @player_id, :sc_dontforgetme)
+
+      refute StatusStorage.has_status?(:player, @player_id, status),
+             "Slow Grace left #{status} active"
+
+      assert :ok = Interpreter.remove_status(:player, @player_id, :sc_dontforgetme)
+    end
   end
 
   test "slow grace fails against speed up" do

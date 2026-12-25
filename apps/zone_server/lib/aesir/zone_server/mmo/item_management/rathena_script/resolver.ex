@@ -181,6 +181,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Resolver do
     "SC_AUTOBERSERK" => :sc_autoberserk,
     "SC_ENERGYCOAT" => :sc_energycoat,
     "SC_TWOHANDQUICKEN" => :sc_twohandquicken,
+    "SC_ONEHAND" => :sc_onehand,
     "SC_HIDING" => :sc_hiding,
     "SC_CLOAKING" => :sc_cloaking,
     "SC_QUAGMIRE" => :sc_quagmire,

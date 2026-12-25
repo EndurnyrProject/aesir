@@ -230,6 +230,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas do
   defp quicken_rate(held, mode) do
     [
       value(held, :sc_twohandquicken, :val2),
+      value(held, :sc_onehand, :val2),
       value(held, :sc_adrenaline2, :val3),
       value(held, :sc_adrenaline, :val3),
       mode_restricted_quicken(held, mode),

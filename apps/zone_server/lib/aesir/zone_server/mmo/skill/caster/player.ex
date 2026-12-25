@@ -364,7 +364,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   def check_weapon(_caster, %{require_weapon: []}), do: :ok
 
   def check_weapon(%{stats: %{equipment: equipment}}, %{require_weapon: allowed}) do
-    if PlayerStats.weapon_type(equipment) in allowed,
+    if Enum.any?(PlayerStats.wielded_weapon_types(equipment), &(&1 in allowed)),
       do: :ok,
       else: {:error, :wrong_weapon}
   end
