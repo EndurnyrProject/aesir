@@ -9,6 +9,8 @@ defmodule Aesir.ZoneServer.Unit.Pet.LifecycleHandlerTest do
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Commons.Models.Pet
   alias Aesir.Net.ChatNotice
+  alias Aesir.Net.PetEvolution
+  alias Aesir.Net.PetMaterial
   alias Aesir.Net.PetMenuCommand
   alias Aesir.Net.PetPrivateState
   alias Aesir.Net.PetRequest
@@ -233,6 +235,45 @@ defmodule Aesir.ZoneServer.Unit.Pet.LifecycleHandlerTest do
 
       assert returned.pet == nil
       assert_receive {:send, _, {:pet_result, %PetResult{request_id: 2, success: true}}}
+    end
+
+    test "status tells what the species eats, wears and evolves into", ctx do
+      session = ctx |> restored() |> LifecycleHandler.spawned_after_map_load()
+      flush_sent()
+
+      {:ok, target} = Catalog.by_mob(1063)
+
+      evolving = %{
+        ctx.definition
+        | evolution: [
+            %{target_mob_id: 1063, requirements: [%{item_id: 610, amount: 10}]},
+            %{target_mob_id: 1, requirements: []}
+          ]
+      }
+
+      stub(Catalog, :by_mob, fn
+        1002 -> {:ok, evolving}
+        1063 -> {:ok, target}
+        _unknown -> :error
+      end)
+
+      LifecycleHandler.send_private_state(session)
+
+      assert_receive {:send, _, {:pet_private_state, state}}
+      assert state.food_item_id == ctx.definition.food_item_id
+      assert state.wearable_item_id == ctx.definition.equip_item_id
+      egg_item_id = target.egg_item_id
+
+      assert [
+               %PetEvolution{
+                 egg_item_id: ^egg_item_id,
+                 materials: [%PetMaterial{item_id: 610, amount: 10}]
+               }
+             ] = state.evolutions
+
+      stub(Config, :feature_pet_evolution?, fn -> false end)
+      LifecycleHandler.send_private_state(session)
+      assert_receive {:send, _, {:pet_private_state, %PetPrivateState{evolutions: []}}}
     end
 
     test "a run-away pet ignores the menu", ctx do

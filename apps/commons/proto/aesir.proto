@@ -3364,7 +3364,30 @@ message PetResult {
 // Begins target selection for taming.
 message PetCatchStart {}
 message PetCatchResult { bool success = 1; } // Whether capture succeeded.
-message PetEggList { repeated uint32 indexes = 1; } // Inventory indexes of hatchable eggs.
+message PetEggList {
+  repeated uint32 indexes = 1; // Inventory indexes of hatchable eggs.
+  repeated PetEgg eggs = 2; // Details of the listed eggs that hold a pet.
+}
+
+// The pet resting in one listed egg.
+message PetEgg {
+  uint32 index = 1; // Inventory index of the egg.
+  string name = 2; // Pet name.
+  uint32 level = 3; // Pet level.
+  uint32 class_id = 4; // Pet class ID.
+}
+
+// An amount of one item an evolution spends.
+message PetMaterial {
+  uint32 item_id = 1; // Item ID.
+  uint32 amount = 2; // Amount spent.
+}
+
+// One species the pet can evolve into.
+message PetEvolution {
+  uint32 egg_item_id = 1; // Egg item ID to send in PetEvolveCommand.
+  repeated PetMaterial materials = 2; // Items spent by the evolution.
+}
 
 // Owner-only pet details.
 message PetPrivateState {
@@ -3378,6 +3401,9 @@ message PetPrivateState {
   uint32 class_id = 8; // Pet class ID.
   bool autofeed_enabled = 9; // Whether automatic feeding is enabled.
   bool autofeed_available = 10; // Whether automatic feeding is available.
+  uint32 food_item_id = 11; // Item the species eats, 0 when it eats for free.
+  uint32 wearable_item_id = 12; // Accessory the species can wear, 0 for none.
+  repeated PetEvolution evolutions = 13; // Evolutions of the species, empty while evolution is off.
 }
 
 enum PetStateChangeType {

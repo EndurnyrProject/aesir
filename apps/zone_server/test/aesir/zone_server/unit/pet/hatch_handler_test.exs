@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Unit.Pet.HatchHandlerTest do
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Commons.Models.Pet
   alias Aesir.Net.ChatNotice
+  alias Aesir.Net.PetEgg
   alias Aesir.Net.PetEggList
   alias Aesir.Net.PetPrivateState
   alias Aesir.Net.PetStateChange
@@ -102,6 +103,23 @@ defmodule Aesir.ZoneServer.Unit.Pet.HatchHandlerTest do
       assert SkillMenuHandler.pet_egg_offer?(opened)
       egg_index = ctx.egg_index + 2
       assert_receive {:send, _, {:pet_egg_list, %PetEggList{indexes: [^egg_index]}}}
+    end
+
+    test "describes only the eggs whose pet exists", ctx do
+      egg = ctx.definition.egg_item_id
+      gone = struct!(InventoryItem, Map.merge(Egg.egg_attrs(2_000_000, 250), %{nameid: egg}))
+
+      inventory =
+        ctx.inventory
+        |> Map.put(90, %InventoryItem{nameid: egg, amount: 1, card0: 0})
+        |> Map.put(91, %{gone | amount: 1})
+
+      HatchHandler.open_egg_list(session(ctx.character, inventory))
+
+      index = ctx.egg_index + 2
+      assert_receive {:send, _, {:pet_egg_list, list}}
+      assert list.indexes == [index, 92, 93]
+      assert [%PetEgg{index: ^index, name: "Poring", level: 1, class_id: 1002}] = list.eggs
     end
 
     test "with a pet out sends nothing", ctx do

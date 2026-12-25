@@ -21,6 +21,13 @@ defmodule Aesir.ZoneServer.Unit.Pet.Persistence do
   @spec load(pos_integer()) :: Pet.t() | nil
   def load(id), do: Repo.get(Pet, id)
 
+  @doc "Loads the pets with the given ids that exist, keyed by id."
+  @spec load_many([pos_integer()]) :: %{pos_integer() => Pet.t()}
+  def load_many([]), do: %{}
+
+  def load_many(ids),
+    do: from(p in Pet, where: p.id in ^ids) |> Repo.all() |> Map.new(&{&1.id, &1})
+
   @doc "Creates a pet and its egg in one transaction."
   @spec create_with_egg(
           pos_integer(),

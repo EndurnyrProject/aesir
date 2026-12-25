@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Unit.Pet.Handlers.HatchHandler do
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Commons.Models.Pet
   alias Aesir.Net.ChatNotice
+  alias Aesir.Net.PetEgg
   alias Aesir.Net.PetEggList
   alias Aesir.Net.PetStateChange
   alias Aesir.ZoneServer.Config
@@ -41,7 +42,7 @@ defmodule Aesir.ZoneServer.Unit.Pet.Handlers.HatchHandler do
   (War of Emperium TE included) with `pet_disable_in_gvg`; otherwise every pet
   egg item in the inventory, hatched ones included, is listed and the offer is
   parked, even when the list is empty. The list carries client inventory
-  indexes.
+  indexes, with the name, level and class of each pet still in the database.
   """
   @spec open_egg_list(SessionState.t()) :: SessionState.t()
   def open_egg_list(%SessionState{pet: %PetState{}} = session), do: session
@@ -51,14 +52,27 @@ defmodule Aesir.ZoneServer.Unit.Pet.Handlers.HatchHandler do
       MessageRouter.send_to(session.connection_pid, %ChatNotice{kind: :INFO, text: @gvg_refusal})
       session
     else
-      indexes =
-        for {index, item} <- owner.inventory,
+      listed =
+        for {index, item} <- Enum.sort_by(owner.inventory, &elem(&1, 0)),
             item.amount > 0,
             egg_item?(item.nameid),
-            do: PlayerState.client_index(index)
+            do: {PlayerState.client_index(index), Egg.pet_id(item)}
 
-      MessageRouter.send_to(session.connection_pid, %PetEggList{indexes: Enum.sort(indexes)})
+      MessageRouter.send_to(session.connection_pid, %PetEggList{
+        indexes: Enum.map(listed, &elem(&1, 0)),
+        eggs: egg_details(listed)
+      })
+
       SkillMenuHandler.open_pet_egg_offer(session)
+    end
+  end
+
+  # The listed eggs whose pet still has a row.
+  defp egg_details(listed) do
+    pets = Persistence.load_many(for {_index, id} when is_integer(id) <- listed, do: id)
+
+    for {index, id} <- listed, %Pet{} = pet <- [Map.get(pets, id)] do
+      %PetEgg{index: index, name: pet.name, level: pet.level, class_id: pet.class}
     end
   end
 

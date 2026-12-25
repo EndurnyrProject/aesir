@@ -10,6 +10,8 @@ defmodule Aesir.ZoneServer.Unit.Pet.Handlers.LifecycleHandler do
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Pet
   alias Aesir.Net.ChatNotice
+  alias Aesir.Net.PetEvolution
+  alias Aesir.Net.PetMaterial
   alias Aesir.Net.PetPrivateState
   alias Aesir.Net.PetStateChange
   alias Aesir.ZoneServer.Config
@@ -18,6 +20,7 @@ defmodule Aesir.ZoneServer.Unit.Pet.Handlers.LifecycleHandler do
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.PetManagement.Catalog
   alias Aesir.ZoneServer.Mmo.PetManagement.Egg
+  alias Aesir.ZoneServer.Mmo.PetManagement.PetDefinition
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Pet.Clock
   alias Aesir.ZoneServer.Unit.Pet.Handlers.AiHandler
@@ -165,8 +168,9 @@ defmodule Aesir.ZoneServer.Unit.Pet.Handlers.LifecycleHandler do
   def terminate(%SessionState{}), do: :ok
 
   @doc """
-  Sends the owner its pet's status with the autofeed setting. `renamed` is
-  reported only while `pet_rename` is off.
+  Sends the owner its pet's status with the autofeed setting and what its
+  species eats, wears and evolves into. `renamed` is reported only while
+  `pet_rename` is off, evolutions only while `feature_pet_evolution` is on.
   """
   @spec send_private_state(SessionState.t()) :: :ok
   def send_private_state(%SessionState{pet: %PetState{} = pet} = session) do
@@ -183,8 +187,19 @@ defmodule Aesir.ZoneServer.Unit.Pet.Handlers.LifecycleHandler do
       accessory_item_id: pet.equip,
       class_id: pet.class_id,
       autofeed_enabled: autofeed? and pet.autofeed,
-      autofeed_available: autofeed? and definition.allow_auto_feed
+      autofeed_available: autofeed? and definition.allow_auto_feed,
+      food_item_id: definition.food_item_id,
+      wearable_item_id: definition.equip_item_id,
+      evolutions: if(Config.feature_pet_evolution?(), do: evolutions(definition), else: [])
     })
+  end
+
+  defp evolutions(%PetDefinition{evolution: evolutions}) do
+    for %{target_mob_id: target, requirements: requirements} <- evolutions,
+        {:ok, %PetDefinition{egg_item_id: egg_item_id}} <- [Catalog.by_mob(target)] do
+      materials = Enum.map(requirements, &struct!(PetMaterial, &1))
+      %PetEvolution{egg_item_id: egg_item_id, materials: materials}
+    end
   end
 
   defp init(%SessionState{game_state: owner} = session, %Pet{} = row) do
