@@ -9,10 +9,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.PrimaryStats do
   (STR: All Status Up, Chase Walk, Battle Orders, Leadership, Loud, True Sight,
   Spurt, Nen; INT: All Status Up, Mental Change, Battle Orders, True Sight;
   DEX: Concentration, All Status Up, Battle Orders, Hawk Eyes, True Sight,
-  Quagmire). Curse sets LUK to 0 outright. The result is capped at 0..65535
-  and then stored as a signed 16-bit value.
+  Quagmire). Curse sets LUK to 0 outright (`zeroed/1`). The result is capped at
+  0..65535 and then stored as a signed 16-bit value.
 
-  Player-only bonuses (food, equipment scripts) never reach this calculation.
+  Player-only bonuses (food, equipment scripts) never reach this calculation. A
+  player's stats go through `Unit.Player.Stats`, which shares only `zeroed/1`.
   """
 
   alias Aesir.Commons.GameMode
@@ -24,11 +25,18 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.PrimaryStats do
   @typedoc "The held status entries keyed by their status type."
   @type held :: %{optional(atom()) => StatusEntry.t()}
 
+  @doc "The stats a held status sets to 0 outright, whatever raises them: LUK under Curse."
+  @spec zeroed(held()) :: [stat()]
+  def zeroed(held) when is_map_key(held, :sc_curse), do: [:luk]
+  def zeroed(_held), do: []
+
   @doc "Returns `stat` after the held statuses, starting from its base value."
   @spec calculate(stat(), integer(), held(), GameMode.t()) :: integer()
-  def calculate(:luk, _base, held, _mode) when is_map_key(held, :sc_curse), do: 0
-
   def calculate(stat, base, held, mode) do
+    if stat in zeroed(held), do: 0, else: add_statuses(stat, base, held, mode)
+  end
+
+  defp add_statuses(stat, base, held, mode) do
     bonus = if mode == :renewal and value(held, :sc_nibelungen, :val2) == 6, do: 15, else: 0
     value = min(max(stat(stat, base, held) + bonus, 0), 65_535)
     Integer.mod(value + 32_768, 65_536) - 32_768

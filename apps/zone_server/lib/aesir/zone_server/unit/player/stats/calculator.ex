@@ -31,6 +31,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
   alias Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags
   alias Aesir.ZoneServer.Mmo.StatusEffect.Defense
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.PrimaryStats
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.DieCounter
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -327,9 +328,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
     active? = StatusStorage.count_unit_statuses(:player, player_id) > 0
     entries = if active?, do: StatusStorage.get_unit_statuses(:player, player_id), else: []
 
+    zeroed =
+      entries
+      |> Map.new(&{&1.type, &1})
+      |> PrimaryStats.zeroed()
+      |> Map.new(&{{:zeroed, &1}, true})
+
     modifiers =
       Map.merge(stats.modifiers, %{
-        status_effects: status_modifiers,
+        status_effects: Map.merge(status_modifiers, zeroed),
         defense_statuses: Defense.index(entries),
         statuses_active?: active?
       })

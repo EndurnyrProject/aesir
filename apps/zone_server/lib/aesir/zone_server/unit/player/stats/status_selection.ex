@@ -134,7 +134,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.StatusSelection do
 
       if MapSet.member?(primary, stat),
         do: modifiers,
-        else: keep_published(modifiers, previous, stat)
+        else: Enum.reduce([stat, {:zeroed, stat}], modifiers, &keep_published(&2, previous, &1))
     end)
   end
 

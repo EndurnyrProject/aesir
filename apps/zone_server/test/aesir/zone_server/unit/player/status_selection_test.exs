@@ -90,6 +90,34 @@ defmodule Aesir.ZoneServer.Unit.Player.StatusSelectionTest do
     assert str.() == 12
   end
 
+  test "a cursed player has 0 LUK whatever raises it, until the curse ends" do
+    id = 7_720
+
+    player =
+      PlayerState.new(
+        Aesir.Factory.build(:character, id: id, account_id: id, class: 1, job_level: 1, luk: 50)
+      )
+
+    :ok = UnitRegistry.register_player(player, self())
+    :ok = StatusStorage.apply_status(:player, id, :sc_curse, val1: 1)
+    cursed = Calculator.calculate_status_change(player.stats, id, :sc_curse, :apply)
+    assert Stats.get_effective_stat(cursed, :luk) == 0
+
+    # Gloria's 30 LUK does not get through.
+    :ok = StatusStorage.apply_status(:player, id, :sc_gloria, val1: 5)
+    raised = Calculator.calculate_status_change(cursed, id, :sc_gloria, :apply)
+    assert Stats.get_effective_stat(raised, :luk) == 0
+
+    # A status on another stat does not recalculate LUK.
+    :ok = StatusStorage.remove_status(:player, id, :sc_curse)
+    unrelated = Calculator.calculate_status_change(raised, id, :sc_spurt, :apply)
+    assert Stats.get_effective_stat(unrelated, :luk) == 0
+
+    # 50 + 30
+    freed = Calculator.calculate_status_change(unrelated, id, :sc_curse, :removed)
+    assert Stats.get_effective_stat(freed, :luk) == 80
+  end
+
   test "a partial selection keeps the foods of the last full calculation in the player's own stat" do
     before = %Stats{
       combat_stats: %CombatStats{},

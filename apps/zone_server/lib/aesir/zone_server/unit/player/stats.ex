@@ -8,7 +8,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Modifiers do
 
   In `status_effects`, what a food adds to a stat sits under `{:own, stat}`,
   apart from every other status, which adds to `stat`
-  (`Stats.get_own_stat/2`).
+  (`Stats.get_own_stat/2`). `{:zeroed, stat}` is set while a status holds the
+  stat at 0.
   """
 
   use TypedStruct
@@ -597,11 +598,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
 
   @doc """
   Gets the effective value of a stat: the player's own (`get_own_stat/2`) plus
-  what held statuses add, capped to 0..65535 again.
+  what held statuses add, capped to 0..65535 again, or 0 under a status that
+  sets it to 0 (Curse: LUK).
   """
   @spec get_effective_stat(t(), atom()) :: 0..65_535
-  def get_effective_stat(%__MODULE__{} = stats, stat_name) when stat_name in @stats,
-    do: cap_stat(get_own_stat(stats, stat_name) + get_status_modifier(stats, stat_name))
+  def get_effective_stat(%__MODULE__{} = stats, stat_name) when stat_name in @stats do
+    if get_status_flag(stats, {:zeroed, stat_name}),
+      do: 0,
+      else: cap_stat(get_own_stat(stats, stat_name) + get_status_modifier(stats, stat_name))
+  end
 
   @doc """
   Gets the player's own value of a stat, the one statuses add to: allocated
@@ -655,7 +660,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
   switch rather than a magnitude, so those keys must be read through this
   accessor instead of `get_status_modifier/2`.
   """
-  @spec get_status_flag(t(), atom()) :: boolean()
+  @spec get_status_flag(t(), atom() | {atom(), atom()}) :: boolean()
   def get_status_flag(%__MODULE__{} = stats, modifier_key) do
     Map.get(stats.modifiers.status_effects, modifier_key, false) == true
   end
