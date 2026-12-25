@@ -137,6 +137,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       priority over both the weapon element and an `SC_WATK_ELEMENT` endow
       (e.g. Envenom's poison, Sand Attack's earth). Default `nil` (resolve
       normally).
+    - `:status_damage_rate` - percent one of the attacker's statuses adds to a
+      player's weapon or shield hit before DEF (Sonic Blow and Shield Boomerang
+      under their links). In classic it scales the damage after the skill ratio
+      and the ATK percent; in renewal the status, weapon, equipment and mastery
+      parts, never the equipment percentage part. A non-player's hit and a
+      `:base_damage` one do not take it. Default `0`.
     - `:refine_atk` - with `:base_damage`, a classic player's refine bonus,
       added after DEF unless the skill takes no refine bonus. Default `0`.
 
@@ -1443,6 +1449,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       base_atk_rate: Keyword.get(opts, :base_atk_rate, 100),
       bonus_atk: Keyword.get(opts, :bonus_atk, 0),
       splash_divisor: Keyword.get(opts, :splash_divisor, 1),
+      status_damage_rate: Keyword.get(opts, :status_damage_rate, 0),
       post_defense_atk: post_defense_atk(attacker_modifiers, skill_id),
       skill_atk_rate: EquipmentBonuses.skill_atk_rate(attacker, skill_id),
       skill_taken_rate: EquipmentBonuses.sub_skill_rate(defender, skill_id),

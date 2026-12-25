@@ -194,6 +194,62 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttackTest do
     assert classic(parts(), Map.delete(context, :status_skill_ratio)) == 362
   end
 
+  describe "status damage rate" do
+    test "a rate of 100 doubles the damage before DEF, not after it" do
+      context =
+        neutral_context()
+        |> put_in([:defense, :hard_def], 20)
+        |> put_in([:defense, :soft_def], 10)
+
+      linked = Map.put(context, :status_damage_rate, 100)
+
+      # Renewal: 165 and 330, each at 4020/4200 less 10.
+      assert renewal(parts(), context) == 147
+      assert renewal(parts(), linked) == 305
+
+      # Classic: 138 and 276, each at 80% less 10, then refine 10 and mastery 7.
+      assert classic(parts(), context) == 117
+      assert classic(parts(), linked) == 227
+    end
+
+    test "the renewal percentage part never takes it" do
+      context =
+        neutral_context() |> Map.merge(%{equipment_atk_rate: 50, status_damage_rate: 100})
+
+      # Status 40, weapon 103, equipment 15 and mastery 7 double to 330; the
+      # percentage part div(118 * 50, 100) = 59 does not.
+      assert renewal(parts(), context) == 389
+    end
+
+    test "each renewal part truncates its share after the late ATK and before the poison enchant" do
+      context =
+        neutral_context()
+        |> Map.merge(%{
+          status_damage_rate: 25,
+          edp_level: 5,
+          post_card_weapon_atk: 10,
+          post_card_equip_atk: 40
+        })
+
+      # Status 40 + 10; weapon 113 + 28 at 400%; equipment 55 + 13 at 400%; mastery 7 + 1.
+      assert renewal(parts(), context) == 50 + 564 + 272 + 8
+    end
+
+    test "a classic shield throw takes it after its own DEF step and ratio" do
+      shield = %{parts() | source: :shield, flat_atk: 0, refine_atk: 0, overrefine_atk: 0}
+      shield = %{shield | mastery_atk: 0}
+
+      context =
+        neutral_context()
+        |> put_in([:defense, :hard_def], 20)
+        |> put_in([:defense, :soft_def], 10)
+        |> Map.merge(%{skill_ratio: 300, status_damage_rate: 100})
+
+      # 120 at 80% less 10 is 86, then 300% is 258, then doubled.
+      assert classic(shield, context) == 516
+    end
+  end
+
   test "simple defense subtracts both DEF buckets and does not apply Renewal Res" do
     context =
       neutral_context()

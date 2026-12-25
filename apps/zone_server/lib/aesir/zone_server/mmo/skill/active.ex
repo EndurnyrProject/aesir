@@ -256,6 +256,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Active do
               non_neg_integer()
 
   @doc """
+  Optionally changes the skill's after-cast delay for a player's own state (a
+  link that halves it), before the equipment's delay for the skill and every
+  percent reduction. `base` is the level's delay in milliseconds, after the
+  combo skills' AGI and DEX step. A skill without it keeps `base`.
+  """
+  @callback after_cast_delay_base(caster(), base :: integer(), Definition.t()) :: number()
+
+  @doc """
   Optionally resolves this cast's catalyst list from the caster's state,
   overriding the definition's `item_cost`. The player cast path checks and
   consumes the returned list instead (e.g. a recast that only ends an effect
@@ -319,6 +327,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Active do
                       effective_range: 4,
                       dynamic_cast_time: 4,
                       dynamic_after_cast_delay: 4,
+                      after_cast_delay_base: 3,
                       dynamic_item_cost: 4,
                       cast_at_skill_unit: 3,
                       cast_at_skill_unit: 4

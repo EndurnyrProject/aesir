@@ -8,8 +8,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
   non-critical equipment bonus, Kihop's rate on a weapon base, the target's
   critical reduction on a normal
   attack, the soft-only mode's soft DEF, skill ratio (with the status ratio
-  adds), the equipment skill rates, the ATK percent, defense, refine and
-  mastery stages;
+  adds), the equipment skill rates, the ATK percent, the status damage rate
+  (`:status_damage_rate`), defense, refine and mastery stages;
   `post_element/2` runs the cards and final reduction. The non-critical bonus
   belongs to the weapon base only, never to the shield replacement. After
   defense the right hand keeps at least 1 damage and the left hand at least 0.
@@ -93,6 +93,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
     |> PhysicalAttack.add_rate(Map.get(context, :skill_atk_rate, 0))
     |> PhysicalAttack.add_rate(-Map.get(context, :skill_taken_rate, 0))
     |> PhysicalAttack.status_damage(context)
+    |> PhysicalAttack.add_rate(Map.get(context, :status_damage_rate, 0))
   end
 
   @doc "Applies the shared defense decision, then the hand's refine, minimum and masteries."

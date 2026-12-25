@@ -154,6 +154,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     - `:force_crit` - guarantee a critical, applying the crit multiplier without
       rolling (Auto Counter's counter strike); wins over `:skip_crit`
     - `:bonus_atk` - flat ATK added after the skill ratio, before defense
+    - `:status_damage_rate` - percent one of a player attacker's statuses adds
+      to the damage before DEF, as `DamageCalculator.calculate_damage/3`
+      documents (default `0`)
     - `:base_atk_rate` - percent of the Renewal non-mastery attack core (default `100`)
     - `:weight_atk` - flat weapon equipment ATK from item weight (default `0`)
     - `:ignore_size` - bypass weapon-size penalty for this hit (default `false`)
@@ -956,6 +959,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       :mastery_atk_bonus,
       :post_element_atk,
       :late_atk_bonus,
+      :status_damage_rate,
       :base_atk_rate,
       :weight_atk,
       :ignore_size,

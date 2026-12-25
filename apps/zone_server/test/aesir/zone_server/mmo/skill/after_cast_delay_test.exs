@@ -4,8 +4,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AfterCastDelayTest do
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
 
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Skill.AfterCastDelay
   alias Aesir.ZoneServer.Mmo.Skill.CastPacing
+  alias Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow
+  alias Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldboomerang
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusStorage
 
   setup :setup_ets_tables
@@ -56,6 +60,49 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AfterCastDelayTest do
 
     assert AfterCastDelay.resolve(caster, definition, 10) == 1_000
     assert CastPacing.resolved_after_cast_delay(caster, definition, 10) == 1_000
+  end
+
+  test "the Crusader link halves Shield Boomerang's 700 ms before every other reduction" do
+    definition = CrShieldboomerang.definition()
+
+    assert AfterCastDelay.resolve(link(caster(%{}), :crusader), definition, 5) == 350
+    assert AfterCastDelay.resolve(link(caster(%{}), :assassin), definition, 5) == 700
+    assert AfterCastDelay.resolve(caster(%{}), definition, 5) == 700
+
+    # (350 + 100) at half, not (700 + 100) at half twice.
+    geared = caster(%{{:skill_delay, 251} => 100, delay_rate: -50})
+    assert AfterCastDelay.resolve(link(geared, :crusader), definition, 5) == 225
+  end
+
+  @tag game_mode: :pre_renewal
+  test "the Assassin link halves classic Sonic Blow's 2 seconds except on GvG and battleground maps" do
+    definition = AsSonicblow.definition()
+    caster = caster(%{})
+    linked = link(caster(%{}), :assassin)
+
+    assert AfterCastDelay.resolve(caster, definition, 10) == 2_000
+    assert AfterCastDelay.resolve(linked, definition, 10) == 1_000
+
+    # A castle counts whether or not the siege runs.
+    for flag <- [:gvg, :gvg_castle, :gvg_te, :gvg_te_castle, :battleground] do
+      :ok = MapFlags.set_runtime("#{flag}_map", flag, true)
+      assert AfterCastDelay.resolve(%{linked | map_name: "#{flag}_map"}, definition, 10) == 2_000
+    end
+
+    for flag <- [:pvp, :gvg_dungeon] do
+      :ok = MapFlags.set_runtime("#{flag}_map", flag, true)
+      assert AfterCastDelay.resolve(%{linked | map_name: "#{flag}_map"}, definition, 10) == 1_000
+    end
+  end
+
+  defp link(caster, link) do
+    :ok =
+      StatusStorage.apply_status(:player, caster.character_id, :sc_spirit,
+        val1: 5,
+        val2: SoulLink.skill_id(link)
+      )
+
+    caster
   end
 
   defp caster(equipment) do

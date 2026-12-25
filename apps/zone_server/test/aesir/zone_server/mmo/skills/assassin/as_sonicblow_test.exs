@@ -1,10 +1,14 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
   use ExUnit.Case, async: true
   use Mimic
+  import Aesir.TestEtsSetup, only: [setup_ets_tables: 1]
   import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
+  import Aesir.ZoneServer.Factory, only: [build: 2]
 
+  alias Aesir.Commons.GameMode
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Net.SkillDamage
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
@@ -12,7 +16,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -324,6 +330,123 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
     caster = player()
     expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, _opts -> :ok end)
     assert :ok = AsSonicblow.deferred({:mob, @target_id, 1}, caster)
+  end
+
+  @tag game_mode: :renewal
+  test "half of an odd max HP rounds down, and a Homunculus has its own" do
+    assert ratio_against(mob(@target_id, 50, 101), :mob) == 300
+    assert ratio_against(mob(@target_id, 49, 101), :mob) == 450
+
+    assert ratio_against(build(:homunculus_state, hp: 49, max_hp: 100), :homunculus) == 450
+    assert ratio_against(build(:homunculus_state, hp: 50, max_hp: 100), :homunculus) == 300
+  end
+
+  test "an Ice Wall cell has no HP share to be below" do
+    # Level 1: 200 + 100 in renewal, 300 + 50 in classic.
+    expected = if GameMode.mode() == :renewal, do: 300, else: 350
+    assert ratio_against(build(:skill_unit_cell, hp: 1, max_hp: 100), :skill_unit) == expected
+  end
+
+  describe "under the Assassin link" do
+    setup :setup_ets_tables
+
+    setup do
+      :ok =
+        StatusStorage.apply_status(:player, @caster_id, :sc_spirit,
+          val1: 5,
+          val2: SoulLink.skill_id(:assassin)
+        )
+    end
+
+    test "damage grows by 100%, by 25% on GvG maps and still by 100% on battlegrounds" do
+      assert damage_rate(on_map(player(), nil)) == 100
+
+      # A castle counts whether or not the siege runs.
+      for flag <- [:gvg, :gvg_castle, :gvg_te, :gvg_te_castle] do
+        assert damage_rate(on_map(player(), flag)) == 25
+      end
+
+      for flag <- [:battleground, :pvp, :gvg_dungeon] do
+        assert damage_rate(on_map(player(), flag)) == 100
+      end
+    end
+
+    test "the Stun chance doubles except on GvG and battleground maps" do
+      assert stun_rate(on_map(player(), nil), 10) == 60
+      assert stun_rate(on_map(player(), nil), 1) == 24
+      assert stun_rate(on_map(player(), :pvp), 10) == 60
+
+      for flag <- [:gvg, :gvg_castle, :gvg_te, :gvg_te_castle, :battleground] do
+        assert stun_rate(on_map(player(), flag), 10) == 30
+      end
+    end
+
+    test "the Stun reads the target's map when the caster left it since the hit" do
+      :ok = MapFlags.set_runtime("castle_map", :gvg_castle, true)
+      target = %{mob(@target_id, 100, 100) | map_name: "castle_map"}
+      :ok = UnitRegistry.register_unit(:mob, @target_id, MobState, target, self())
+
+      assert stun_rate(on_map(player(), nil), 10) == 30
+    end
+
+    test "a monster with the linked player's ID and an unlinked player change nothing" do
+      for caster <- [mob(@caster_id, 100, 100), %{player() | character_id: @caster_id + 1}] do
+        assert damage_rate(on_map(caster, nil)) == 0
+        assert stun_rate(on_map(caster, nil), 10) == 30
+      end
+    end
+  end
+
+  test "another link changes nothing" do
+    setup_ets_tables(%{})
+
+    :ok =
+      StatusStorage.apply_status(:player, @caster_id, :sc_spirit,
+        val1: 5,
+        val2: SoulLink.skill_id(:crusader)
+      )
+
+    assert damage_rate(on_map(player(), nil)) == 0
+    assert stun_rate(on_map(player(), nil), 10) == 30
+  end
+
+  defp on_map(caster, nil), do: %{caster | map_name: "plain_map"}
+
+  defp on_map(caster, flag) do
+    :ok = MapFlags.set_runtime("#{flag}_map", flag, true)
+    %{caster | map_name: "#{flag}_map"}
+  end
+
+  defp ratio_against(target, type), do: attack_opts(player(), target, type)[:skill_ratio]
+
+  defp damage_rate(caster),
+    do: attack_opts(caster, mob(@target_id, 100, 100), :mob)[:status_damage_rate]
+
+  defp attack_opts(caster, target, type) do
+    test_pid = self()
+    stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, type} end)
+
+    expect(Combat, :execute_sonic_blow_attack, fn ^caster, @target_id, opts ->
+      send(test_pid, {:attack, opts})
+      :ok
+    end)
+
+    assert {:ok, ^caster} = AsSonicblow.cast(caster, {:unit, @target_id}, 1, definition())
+    assert_received {:attack, opts}
+    opts
+  end
+
+  defp stun_rate(caster, level) do
+    test_pid = self()
+
+    expect(StatusInterpreter, :apply_status, fn :mob, @target_id, :sc_stun, opts ->
+      send(test_pid, {:stun, opts[:success_rate]})
+      :ok
+    end)
+
+    assert :ok = AsSonicblow.deferred({:mob, @target_id, level}, caster)
+    assert_received {:stun, rate}
+    rate
   end
 
   defp combatant(unit_id, unit_type, hit) do

@@ -6,9 +6,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AfterCastDelay do
   The level's table entry is the base. The Monk and Champion combo skills
   (Raging Trifecta Blow, Raging Quadruple Blow, Raging Thrust, Glacier Fist and
   Chain Crush Combo) take 1000 ms when their entry is 0, then lose 4 ms per AGI
-  and 2 ms per DEX of the player's status totals. Unless the skill ignores item
-  bonuses, the equipment's delay for that skill (`{:skill_delay, skill_id}`) is
-  added next.
+  and 2 ms per DEX of the player's status totals. The skill may then change that
+  value for the caster's state (`c:Aesir.ZoneServer.Mmo.Skill.Active.after_cast_delay_base/3`,
+  the links that halve a delay). Unless the skill ignores item bonuses, the
+  equipment's delay for that skill (`{:skill_delay, skill_id}`) is added next.
 
   Two percentages then sum into one reduction, capped at 100: the held
   statuses' (each status's `after_cast_delay_reduction/2`, such as Bragi's),
@@ -19,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AfterCastDelay do
   is then truncated and never below 0.
   """
 
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry, as: StatusRegistry
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -34,6 +36,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AfterCastDelay do
 
     base
     |> combo_base(stats, definition.id)
+    |> skill_base(caster, definition)
     |> Kernel.+(skill_delay(stats, definition))
     |> scale(status_reduction(caster, definition) + item_reduction(stats, definition))
     |> trunc()
@@ -45,6 +48,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AfterCastDelay do
   end
 
   defp combo_base(base, _stats, _skill_id), do: base
+
+  defp skill_base(base, caster, definition) do
+    with {:ok, module} <- Catalog.active_module_for(definition.name),
+         true <- function_exported?(module, :after_cast_delay_base, 3) do
+      module.after_cast_delay_base(caster, base, definition)
+    else
+      _no_rule -> base
+    end
+  end
 
   defp skill_delay(_stats, %Definition{ignore_item_delay: true}), do: 0
   defp skill_delay(stats, definition), do: equipment(stats, {:skill_delay, definition.id})

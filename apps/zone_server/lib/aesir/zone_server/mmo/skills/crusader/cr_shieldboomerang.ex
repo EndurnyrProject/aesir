@@ -9,8 +9,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldboomerang do
   throw a ranged one, which Defending Aura reduces.
 
   Renewal: 80% per level and a second, forced neutral attribute step after
-  defense. Pre-renewal: 100% plus 30% per level, with the target's
-  DEF applied before the ratio in the source (not modelled here).
+  defense. Pre-renewal: 100% plus 30% per level, with the target's DEF taken
+  off the shield base before the ratio.
+
+  Under the Crusader link the throw always hits, its damage before defense
+  doubles (in pre-renewal, after the ratio) and its delay halves.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     id: 251,
@@ -31,6 +34,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldboomerang do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
 
@@ -48,12 +52,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldboomerang do
   @spec cast(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, Active.caster()} | {:error, atom()}
   def cast(caster, {:unit, target_id}, level, definition) do
+    linked? = linked?(caster)
+
     opts = [
       skill_id: definition.id,
       skill_level: level,
       skill_ratio: skill_ratio(level),
       damage_base: :shield,
       element: :neutral,
+      status_damage_rate: if(linked?, do: 100, else: 0),
+      ignore_flee: linked?,
       skip_crit: true,
       skip_range: true
     ]
@@ -64,6 +72,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldboomerang do
     end
   end
 
+  @impl Active
+  def after_cast_delay_base(caster, base, _definition),
+    do: if(linked?(caster), do: base / 2, else: base)
+
   @doc "Renewal throws at 80% per level; pre-renewal at 100% plus 30% per level."
   @spec skill_ratio(pos_integer()) :: pos_integer()
   def skill_ratio(level) do
@@ -72,6 +84,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrShieldboomerang do
       :pre_renewal -> 100 + 30 * level
     end
   end
+
+  defp linked?(%PlayerState{character_id: id}), do: SoulLink.held?({:player, id}, :crusader)
+  defp linked?(_caster), do: false
 
   @spec check_shield(Active.caster()) :: :ok | {:error, :requires_shield}
   defp check_shield(%PlayerState{stats: %{equipment: equipment}}) do

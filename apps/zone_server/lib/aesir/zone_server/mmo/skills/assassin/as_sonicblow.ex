@@ -8,6 +8,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow do
   adds 90% HIT and 90% damage; a 4.5 s stun and a 1 s cooldown with no delay.
   Pre-renewal: 300% plus 50% per level; Sonic Acceleration adds a tenth of the
   damage and 50% HIT; a 5 s stun and a 2 s delay with no cooldown.
+
+  Under the Assassin link the damage before defense grows by 100%, or by 25%
+  when the player stands on a GvG map (castles included, siege or not). Outside
+  GvG and battleground maps the link also doubles the stun chance and halves the
+  delay.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
@@ -30,15 +35,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow do
     require_weapon: [:katar]
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell, as: SkillUnitCell
   alias Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicaccel
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @behaviour Active
 
@@ -59,6 +69,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow do
         skill_ratio: skill_ratio(level, below_half?(target), accelerated?),
         accelerated: accelerated?,
         acceleration: acceleration(),
+        status_damage_rate: link_damage_rate(caster),
         hit_divisions: Definition.hit_count_at_level(definition, level),
         skip_crit: true,
         skip_range: true,
@@ -74,6 +85,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow do
   def deferred({target_type, target_id, level}, caster) do
     apply_stun(caster, target_type, target_id, level, definition())
   end
+
+  @impl Active
+  def after_cast_delay_base(caster, base, _definition),
+    do: if(link_favoured?(caster, caster.map_name), do: base / 2, else: base)
 
   @doc """
   The weapon ratio. Renewal: 200% plus 100% per level, half again against a target
@@ -108,10 +123,44 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow do
   defp accelerated?(_caster), do: false
 
   defp below_half?(%{stats: %{current_state: %{hp: hp}, derived_stats: %{max_hp: max_hp}}}),
-    do: hp * 2 < max_hp
+    do: hp < div(max_hp, 2)
 
   defp below_half?(%MobState{hp: hp, calculated: calculated}),
-    do: hp * 2 < calculated.max_hp
+    do: hp < div(calculated.max_hp, 2)
+
+  defp below_half?(%HomunculusState{hp: hp, max_hp: max_hp}), do: hp < div(max_hp, 2)
+  defp below_half?(%SkillUnitCell{}), do: false
+
+  defp link_damage_rate(caster) do
+    cond do
+      not linked?(caster) -> 0
+      MapFlags.gvg2?(caster.map_name) -> 25
+      true -> 100
+    end
+  end
+
+  # The link's stun and delay bonuses hold only outside GvG and battleground maps.
+  defp link_favoured?(caster, map) do
+    linked?(caster) and not MapFlags.gvg2?(map) and not MapFlags.get(map, :battleground)
+  end
+
+  defp linked?(%PlayerState{character_id: id}), do: SoulLink.held?({:player, id}, :assassin)
+  defp linked?(_caster), do: false
+
+  defp stun_chance(caster, target, level),
+    do:
+      if(link_favoured?(caster, stun_map(caster, target)),
+        do: 20 + 4 * level,
+        else: 10 + 2 * level
+      )
+
+  # The caster may have warped since the hit landed, so the target's map counts.
+  defp stun_map(caster, {type, id}) do
+    case UnitRegistry.get_unit(type, id) do
+      {:ok, {_module, %{map_name: map}, _pid}} -> map
+      _gone -> caster.map_name
+    end
+  end
 
   defp apply_stun(caster, target_type, target_id, level, definition) do
     {source_type, caster_id} = caster_ref(caster)
@@ -120,7 +169,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow do
       StatusInterpreter.apply_status(target_type, target_id, :sc_stun,
         val1: level,
         duration: Definition.table_at_level(definition.duration, level),
-        success_rate: 10 + 2 * level,
+        success_rate: stun_chance(caster, {target_type, target_id}, level),
         caster_id: caster_id,
         source_type: source_type
       )

@@ -10,7 +10,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
   adds Stave Crasher's rolled MATK (`:stave_matk`) to the weapon component,
   `calculate_components/2` runs component cards, the weapon element property rate
   on the weapon component (`:watk_element_rate`), Magical Bullet's MATK
-  (`:post_card_weapon_atk`) and EDP, the critical or signed
+  (`:post_card_weapon_atk`), the status damage rate (`:status_damage_rate`) on
+  every component but the percentage part, and EDP, the critical or signed
   non-critical equipment bonus, the skill ratio (started from the ATK percent,
   with the status ratio adds), Advanced Katar Mastery's rate (`:katar_atk_rate`)
   and defense, and
@@ -100,25 +101,31 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
   defp splash_divisor(_components, _context), do: 1
 
   @doc """
-  Runs component cards, late equipment ATK, EDP, the summation, the skill ratio
-  and defense, ending at the reference post-defense minimum of 1.
+  Runs component cards, late equipment ATK, the status damage rate, EDP, the
+  summation, the skill ratio and defense, ending at the reference post-defense
+  minimum of 1.
   """
   @spec calculate_components(components(), PhysicalAttack.context()) :: integer()
   def calculate_components(components, context) do
-    status = modified_component(components.status_atk, context, :status)
-    mastery = modified_component(components.mastery_atk, context, :status)
+    status =
+      components.status_atk |> modified_component(context, :status) |> status_rate(context)
+
+    mastery =
+      components.mastery_atk |> modified_component(context, :status) |> status_rate(context)
 
     weapon =
       components.weapon_atk
       |> modified_component(context, :weapon)
       |> PhysicalAttack.add_rate(Map.get(context, :watk_element_rate, 0))
       |> Kernel.+(Map.get(context, :post_card_weapon_atk, 0))
+      |> status_rate(context)
       |> edp_component(context)
 
     equipment =
       components.flat_atk
       |> modified_component(context, :weapon)
       |> Kernel.+(Map.get(context, :post_card_equip_atk, 0))
+      |> status_rate(context)
       |> edp_component(context)
 
     percent_atk = PhysicalAttack.damage_multiplier(components.percent_atk, context)
@@ -152,6 +159,9 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
   """
   @spec finish_attack(integer(), PhysicalAttack.context()) :: integer()
   def finish_attack(damage, context), do: critical_damage(damage, context)
+
+  defp status_rate(damage, context),
+    do: PhysicalAttack.add_rate(damage, Map.get(context, :status_damage_rate, 0))
 
   defp edp_component(damage, %{edp_level: level} = context) when level > 0 do
     if Catalog.flag?(Map.get(context, :skill_id), :ignore_edp),
