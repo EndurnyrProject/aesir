@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.EsSpell do
   alias Aesir.ZoneServer.Mmo.Skill.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Cost
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.SpiritLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
@@ -55,6 +56,53 @@ defmodule Aesir.ZoneServer.Mmo.Skill.EsSpell do
   end
 
   def gate(_caster, _target, _level), do: :ok
+
+  @doc "Starts an accepted Es- status and shows the result without failing the paid cast."
+  @spec cast_status(Active.caster(), Active.target(), pos_integer(), Definition.t()) :: outcome()
+  def cast_status(caster, target, level, definition) do
+    with :ok <- gate(caster, target, level) do
+      {source_type, caster_id} = CastConditions.caster_ref(caster)
+      {type, id} = Active.target_unit_ref(caster, target)
+
+      outcome =
+        StatusInterpreter.apply_status(type, id, definition.status,
+          val1: level,
+          caster_id: caster_id,
+          source_type: source_type,
+          duration: Definition.table_at_level(definition.duration, level)
+        )
+
+      Effect.show(caster, target, level, definition, outcome)
+      {:ok, caster}
+    end
+  end
+
+  @doc "A repeat against a holder stuns the caster and breaks the holder's Eswoo instead."
+  @spec cast_breakable_status(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
+          outcome()
+  def cast_breakable_status(caster, target, level, definition) do
+    {type, id} = Active.target_unit_ref(caster, target)
+
+    if StatusStorage.has_status?(type, id, definition.status) do
+      {source_type, caster_id} = CastConditions.caster_ref(caster)
+
+      StatusInterpreter.apply_status(source_type, caster_id, :sc_stun,
+        val1: level,
+        caster_id: caster_id,
+        source_type: source_type,
+        duration: 10_000,
+        no_rate_def: true
+      )
+
+      StatusInterpreter.remove_status(type, id, :sc_swoo)
+      repeat_failure(caster)
+    else
+      cast_status(caster, target, level, definition)
+    end
+  end
+
+  defp repeat_failure(%PlayerState{} = caster), do: {:failed, caster, :skill_failed}
+  defp repeat_failure(caster), do: {:ok, caster}
 
   @doc "The element of the weapon endow a unit holds now, neutral without one."
   @spec endow_element(Ref.t()) :: atom()

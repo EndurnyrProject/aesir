@@ -146,6 +146,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas do
       fixed(held, :sc_quagmire, 50),
       value(held, :sc_dontforgetme, :val3),
       fixed(held, :sc_curse, 300),
+      fixed(held, :sc_swoo, 300),
       joint_beat_slow(held),
       cloaking_slow(held),
       fixed(held, :sc_gospel_slow, 75),

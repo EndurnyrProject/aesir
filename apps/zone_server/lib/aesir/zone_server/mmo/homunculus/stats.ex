@@ -89,6 +89,13 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.Stats do
 
     combat = Map.merge(combat, %{hp_regen_rate: 5 * skin, sp_regen_rate: 3 * brain})
 
+    combat =
+      cond do
+        Enum.any?(statuses, &(&1.type == :sc_berserk)) -> %{combat | soft_mdef: 0}
+        Enum.any?(statuses, &(&1.type == :sc_ska)) -> %{combat | soft_mdef: 90}
+        true -> combat
+      end
+
     %{
       state
       | str: effective.str,

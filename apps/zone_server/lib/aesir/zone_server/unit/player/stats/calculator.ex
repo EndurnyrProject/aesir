@@ -602,8 +602,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
           :mdef_override
         ),
       soft_def: formulas.soft_def(values),
-      soft_mdef:
-        apply_rate(formulas.soft_mdef(values), Stats.get_status_modifier(stats, :mdef2_rate)),
+      soft_mdef: soft_magic_defense(stats, formulas.soft_mdef(values)),
       passive_atk: passive_atk,
       hit_rate_bonus_pct: Passives.hit_rate_bonus_pct(stats),
       patk: trait_slots.patk,
@@ -639,6 +638,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
 
       :pre_renewal ->
         apply_rate(apply_rate(base + equip_flat, matk_rate) + status_flat, amp_rate)
+    end
+  end
+
+  defp soft_magic_defense(stats, base) do
+    case stats.modifiers.defense_statuses do
+      %{sc_berserk: _, sc_ska: _} -> 0
+      %{sc_ska: _} -> 90
+      _statuses -> apply_rate(base, Stats.get_status_modifier(stats, :mdef2_rate))
     end
   end
 

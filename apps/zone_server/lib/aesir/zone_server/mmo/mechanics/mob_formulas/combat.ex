@@ -209,6 +209,9 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas.Combat do
     end
   end
 
+  defp defense(:mdef2, _base, _calculated, %{sc_berserk: _}, _mode), do: 0
+  defp defense(:mdef2, _base, _calculated, %{sc_ska: _}, _mode), do: 90
+
   defp defense(:mdef2, base, calculated, entries, mode) do
     defense = base.mdef2 + calculated.int - base.int + magic_defense_delta(base, calculated, mode)
     defense = defense - div(defense * value(entries, :sc_mindbreaker, :val3), 100)

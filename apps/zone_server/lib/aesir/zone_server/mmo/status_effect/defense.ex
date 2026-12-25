@@ -8,11 +8,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Defense do
   @hard ~w(
     sc_berserk sc_eternalchaos sc_steelbody sc_defset sc_drumbattle sc_assumptio
     sc_incdefrate sc_stone sc_freeze sc_poison sc_dpoison sc_signumcrucis
-    sc_concentration sc_provoke sc_stripshield sc_fling
+    sc_concentration sc_ske sc_provoke sc_stripshield sc_fling
   )a
   @soft ~w(
-    sc_berserk sc_eternalchaos sc_defset sc_angelus sc_concentration sc_poison sc_dpoison
-    sc_provoke sc_jointbeat sc_fling
+    sc_berserk sc_eternalchaos sc_defset sc_ska sc_angelus sc_concentration sc_poison sc_dpoison
+    sc_ske sc_provoke sc_jointbeat sc_fling
   )a
 
   @ids Enum.uniq(@hard ++ @soft)

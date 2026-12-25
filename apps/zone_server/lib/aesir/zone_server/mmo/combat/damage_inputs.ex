@@ -308,8 +308,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
     modifiers = stats.modifiers.status_effects
 
     case Map.get(modifiers, :mdef_set) do
-      nil -> ordinary_mdef_values(stats.combat_stats, modifiers)
-      value -> {value, value}
+      nil ->
+        ordinary_mdef_values(stats.combat_stats, modifiers)
+
+      value ->
+        soft =
+          if Map.has_key?(stats.modifiers.defense_statuses, :sc_ska),
+            do: stats.combat_stats.soft_mdef,
+            else: value
+
+        {value, soft}
     end
   end
 
@@ -526,7 +534,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
 
     case StatusStorage.get_status(unit_type, unit_id, :sc_mdefset) do
       %{val1: value} when is_integer(value) ->
-        {value, value}
+        soft =
+          if StatusStorage.has_status?(unit_type, unit_id, :sc_ska),
+            do: defender.combat_stats.soft_mdef,
+            else: value
+
+        {value, soft}
 
       _missing ->
         ordinary_mdef_values(defender.combat_stats, modifiers)

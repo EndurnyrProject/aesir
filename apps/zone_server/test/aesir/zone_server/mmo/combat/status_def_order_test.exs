@@ -216,6 +216,48 @@ defmodule Aesir.ZoneServer.Mmo.Combat.StatusDefOrderTest do
     assert unprotected == expected - 25
   end
 
+  test "Eske rounds hard defense down and subtracts a rounded soft share before Provoke" do
+    mob = build(:mob_state, instance_id: 1_003)
+    base = %{mob.base | def: 23, def2: 19}
+    mob = %{mob | base: base}
+
+    for {status, attrs} <- [
+          sc_concentration: [val4: 25],
+          sc_ske: [val1: 1],
+          sc_provoke: [val3: 30]
+        ] do
+      :ok = StatusStorage.apply_status(:mob, mob.instance_id, status, attrs)
+    end
+
+    entries = StatusStorage.get_unit_statuses(:mob, mob.instance_id)
+    result = Aesir.ZoneServer.Unit.Mob.Stats.recalculate(mob, entries, ["Def", "Def2"])
+    assert result.def == 7
+    assert result.def2 == if(GameMode.mode() == :renewal, do: 7, else: 6)
+  end
+
+  test "Eska's renewal defense joins before Angelus without increasing the VIT share" do
+    homunculus = homunculus_with_vit_status(1_004)
+    :ok = StatusStorage.apply_status(:homunculus, homunculus.unit_id, :sc_angelus, val2: 50)
+    {_, soft} = DamageInputs.status_defense(homunculus)
+    :ok = StatusStorage.apply_status(:homunculus, homunculus.unit_id, :sc_ska, val1: 1)
+    {_, with_eska} = DamageInputs.status_defense(homunculus)
+
+    homunculus_state = build(:homunculus_state, world_gid: homunculus.unit_id)
+    held = StatusStorage.get_unit_statuses(:homunculus, homunculus.unit_id)
+    assert HomunculusStats.recompute(homunculus_state, %{}, held).combat_stats.soft_mdef == 90
+    assert with_eska - soft == if(GameMode.mode() == :renewal, do: 80, else: 0)
+  end
+
+  @tag game_mode: :pre_renewal
+  test "Eska changes the non-player soft defense roll to a band of ninety" do
+    mob = build(:mob_combatant, unit_id: 1_005, def: 0, soft_def: 22)
+    :ok = StatusStorage.apply_status(:mob, mob.unit_id, :sc_ska, val1: 1)
+    stub(:rand, :uniform, fn 90 -> 90 end)
+
+    assert DamageInputs.physical_defense(mob, nil, :apply_status_def, :omit_equipment_def_ignore) ==
+             {0, 111}
+  end
+
   # A homunculus with base DEF 40 holding a +40 VIT status, which its hard DEF
   # gains as a fifth (+8).
   defp homunculus_with_vit_status(gid) do

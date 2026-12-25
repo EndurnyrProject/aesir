@@ -47,6 +47,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator do
     sc_bloodlust: [:atk_rate],
     sc_fleet: [:atk_rate],
     sc_stripweapon: [:atk_rate],
+    sc_ske: [:atk_rate],
     sc_provoke: [:atk_rate],
     sc_jointbeat: [:atk_rate],
     sc_enchantarms: [:enchant_arms_element],
