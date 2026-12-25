@@ -224,8 +224,9 @@ defmodule Aesir.ZoneServer.Unit.Pet.OwnerBonusTest do
         end
         """)
 
-      stub(Catalog, :by_mob, fn 1002 ->
-        {:ok, %{poring | bonus_program: program, food_item_id: 0, hunger_increase: 20}}
+      stub(Catalog, :by_mob, fn
+        1002 -> {:ok, %{poring | bonus_program: program, food_item_id: 0, hunger_increase: 20}}
+        mob_id -> call_original(Catalog, :by_mob, [mob_id])
       end)
 
       {inventory, egg_index, _pet_id} =
@@ -263,7 +264,10 @@ defmodule Aesir.ZoneServer.Unit.Pet.OwnerBonusTest do
       {:ok, poring} = Catalog.by_mob(1002)
       program = EquipScript.parse!("status_start(ctx, :sc_summer, :infinite, 3)")
 
-      stub(Catalog, :by_mob, fn 1002 -> {:ok, %{poring | bonus_program: program}} end)
+      stub(Catalog, :by_mob, fn
+        1002 -> {:ok, %{poring | bonus_program: program}}
+        mob_id -> call_original(Catalog, :by_mob, [mob_id])
+      end)
 
       {inventory, egg_index, _pet_id} = pet_egg(ctx.character, 1002, %{intimate: 500})
       hatched = ctx.character |> session(inventory) |> hatch(egg_index)
@@ -351,7 +355,12 @@ defmodule Aesir.ZoneServer.Unit.Pet.OwnerBonusTest do
   defp hatch_with_program(ctx, source) do
     {:ok, poring} = Catalog.by_mob(1002)
     program = EquipScript.parse!(source)
-    stub(Catalog, :by_mob, fn 1002 -> {:ok, %{poring | bonus_program: program}} end)
+
+    stub(Catalog, :by_mob, fn
+      1002 -> {:ok, %{poring | bonus_program: program}}
+      mob_id -> call_original(Catalog, :by_mob, [mob_id])
+    end)
+
     stub(CharacterPersistence, :update_stats, fn _character_id, _attrs, _opts -> {:ok, nil} end)
     {inventory, egg_index, _pet_id} = pet_egg(ctx.character, 1002, %{intimate: 500})
     ctx.character |> session(inventory) |> hatch(egg_index)
