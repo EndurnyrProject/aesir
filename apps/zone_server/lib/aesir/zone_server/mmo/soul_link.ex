@@ -6,14 +6,22 @@ defmodule Aesir.ZoneServer.Mmo.SoulLink do
   A player holds at most one link, as the `sc_spirit` status, whose `val2` is
   the ID of the link's skill. Each class link fits one second job in all its
   versions; Spirit of Rebirth fits the High first jobs until base level 70.
+
+  Under the Wizard link, a spell of the player's that a Kaite sends back does
+  nothing for one Crystal Fragment (`claim_fragment/1`).
   """
 
   import Bitwise
 
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
+  alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Inventory
+  alias Aesir.ZoneServer.Unit.Player.PlayerSession
+  alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Ref
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @typedoc "A link, named after the class it strengthens."
   @type link ::
@@ -54,6 +62,8 @@ defmodule Aesir.ZoneServer.Mmo.SoulLink do
   }
 
   @links Map.new(@skill_ids, fn {link, skill_id} -> {skill_id, link} end)
+  @wizard_skill_id @skill_ids.wizard
+  @crystal_fragment 7321
 
   # Keeps a job's second-job class and drops its transcendent, baby, third and
   # fourth job bits.
@@ -109,6 +119,49 @@ defmodule Aesir.ZoneServer.Mmo.SoulLink do
 
   def fits?(link, job_id, _base_level) do
     band(JobMapid.from_job(job_id), @second_job_mask) == link |> class() |> JobMapid.from_job()
+  end
+
+  @doc "The item ID of the Crystal Fragment."
+  @spec crystal_fragment() :: pos_integer()
+  def crystal_fragment, do: @crystal_fragment
+
+  @doc """
+  Spends one Crystal Fragment of a Wizard-linked player to cancel one hit a Kaite
+  sent back to them. `:none` without that link, without a fragment left and for
+  any other unit.
+
+  The hit is settled in any process, so the fragment is only claimed here and the
+  player's session removes it (`PlayerSession.consume_link_fragment/2`). The link
+  counts its claims in `val3`, and the player's published `fragment_debits` the
+  ones the published inventory already paid; the difference is not available.
+  Both count under the generation of the link that made the first claim, kept in
+  `val4`: a link that replaces this one goes on from its claims.
+  """
+  @spec claim_fragment(Ref.t()) :: :cancelled | :none
+  def claim_fragment({:player, player_id} = player) do
+    with %StatusEntry{val2: @wizard_skill_id} = link <-
+           StatusStorage.get_status(:player, player_id, :sc_spirit),
+         {:ok, {_module, state, pid}} <- UnitRegistry.get_unit(:player, player_id),
+         generation = if(link.val4 == 0, do: link.generation, else: link.val4),
+         paid = Stats.debited(state.stats.current_state.fragment_debits, generation),
+         true <- Inventory.held_amount(state.inventory, @crystal_fragment) > link.val3 - paid do
+      if claim(player_id, link, generation) do
+        PlayerSession.consume_link_fragment(pid, generation)
+        :cancelled
+      else
+        claim_fragment(player)
+      end
+    else
+      _nothing_to_spend -> :none
+    end
+  end
+
+  def claim_fragment(_unit), do: :none
+
+  # False when another hit or another link changed the stored entry first.
+  defp claim(player_id, link, generation) do
+    claimed = %{link | val3: link.val3 + 1, val4: generation}
+    StatusStorage.replace_status_if_current(:player, player_id, :sc_spirit, link, claimed)
   end
 
   defp class(:bard_dancer), do: :bard

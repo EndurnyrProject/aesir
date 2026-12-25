@@ -635,19 +635,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     state =
       update_in(
         state.game_state.stats.current_state.coat_debits,
-        &record_coat_debit(&1, generation, amount)
+        &PlayerStats.record_debit(&1, generation, amount)
       )
 
     {:noreply, put_sp(state, max(0, current_sp(state) - amount))}
   end
-
-  defp record_coat_debit({generation, total}, generation, amount),
-    do: {generation, total + amount}
-
-  defp record_coat_debit({newer, _total} = debits, generation, _amount) when newer > generation,
-    do: debits
-
-  defp record_coat_debit(_older_or_none, generation, amount), do: {generation, amount}
 
   @doc """
   Attempts to deduct SP without allowing the value to underflow.

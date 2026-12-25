@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager do
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items
   alias Aesir.ZoneServer.Mmo.PetManagement.Egg
   alias Aesir.ZoneServer.Mmo.PetManagement.EggGrant
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.Inventory.Persistence
@@ -24,6 +25,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.StateCommit
+  alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Rental
 
@@ -266,6 +268,53 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager do
     |> Enum.each(fn {index, item} ->
       MessageRouter.send_to(connection_pid, InventoryView.item_added(item, index))
     end)
+  end
+
+  @doc """
+  Removes the Crystal Fragment a Wizard link claimed under `generation`, from the
+  first slot holding one, and counts it in `fragment_debits` in the same commit,
+  so no other hit sees the one without the other.
+
+  The hit is already cancelled. When the fragment left the inventory meanwhile,
+  the claim is counted as paid and nothing is removed. When the removal cannot be
+  stored the fragment stays, still claimed, so it cancels no other hit.
+  """
+  @spec consume_link_fragment(pos_integer(), SessionState.t()) :: {:noreply, SessionState.t()}
+  def consume_link_fragment(generation, %{game_state: game_state} = state) do
+    index = Inventory.stackable_index(game_state.inventory, SoulLink.crystal_fragment())
+
+    case remove_fragment(game_state, index) do
+      {:ok, inventory} ->
+        state = StateCommit.commit(state, pay_fragment(game_state, inventory, generation))
+        if index, do: notify_fragment_spent(state, index)
+        {:noreply, state}
+
+      {:error, reason} ->
+        Logger.error(
+          "Crystal Fragment removal failed for #{game_state.character_id}: #{inspect(reason)}"
+        )
+
+        {:noreply, state}
+    end
+  end
+
+  defp remove_fragment(game_state, nil), do: {:ok, game_state.inventory}
+
+  defp remove_fragment(game_state, index) do
+    with {:ok, inventory, _change} <-
+           InventoryOps.remove(game_state.character_id, game_state.inventory, index, 1),
+         do: {:ok, inventory}
+  end
+
+  defp pay_fragment(game_state, inventory, generation) do
+    paid = %{game_state | inventory: inventory}
+
+    update_in(paid.stats.current_state.fragment_debits, &Stats.record_debit(&1, generation, 1))
+  end
+
+  defp notify_fragment_spent(state, index) do
+    MessageRouter.send_to(state.connection_pid, InventoryView.item_removed(index, 1, 1))
+    PlayerEvents.inventory_changed(state.game_state.character_id)
   end
 
   defp settle_give({:ok, new_state}), do: new_state

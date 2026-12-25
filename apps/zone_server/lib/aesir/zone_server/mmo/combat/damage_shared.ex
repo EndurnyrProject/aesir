@@ -37,7 +37,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageShared do
   @doc """
   Classifies one settled hit as its additional and counter stages see it.
 
-  A Magic Rod interception is a miss and a blocking status's stop a block. A
+  A Magic Rod interception is a miss, as is a reflected hit its new target
+  cancelled (`cancelled?`), and a blocking status's stop a block. Any other
   reflected hit connected even when it reaches its new target for nothing, as
   does a hit dealt as connected without being calculated (`connected?: true`,
   e.g. the zero-damage hit Wink of Charm deals a monster it charms).
@@ -47,6 +48,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageShared do
   """
   @spec hit_class(map(), integer(), boolean()) :: :miss | :block | :hit
   def hit_class(%{magic_rod_miss?: true}, _damage, _immediate?), do: :miss
+  def hit_class(%{cancelled?: true}, _damage, _immediate?), do: :miss
   def hit_class(%{blocked?: true}, _damage, _immediate?), do: :block
   def hit_class(%{reflected: true}, _damage, _immediate?), do: :hit
   def hit_class(%{connected?: true}, _damage, _immediate?), do: :hit

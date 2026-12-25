@@ -107,6 +107,9 @@ defmodule Aesir.ZoneServer.Unit.Stats do
       # The Energy Coat charges `sp` already includes: the coat's generation and
       # the SP they took.
       field :coat_debits, {pos_integer(), non_neg_integer()} | nil
+      # The Crystal Fragments a Wizard link claimed that the player's inventory
+      # already paid: the generation the link counts them under and how many.
+      field :fragment_debits, {pos_integer(), non_neg_integer()} | nil
     end
   end
 

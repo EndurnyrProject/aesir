@@ -37,6 +37,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Devotion
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.Woe.Rules
@@ -1609,16 +1610,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   defp successful_delivery(_previous, delivery), do: delivery
 
   # A reflected spell: the caster takes what the reflector's defenses left
-  # (`reflected_amount/5`), unless its Magic Rod catches it. That is prepared and
-  # shown at cast, and lands after the caster's attack motion from the
-  # reflector's session (`DelayedHit.return_delay/3`), at once for a placed
-  # field's hit, against the caster as it is then:
-  # the HP loss, the reflector's coma roll, `effect.(reflected_hit,
-  # caster_state)` and the reflector's equipment procs. A reflector gone by
-  # then drops it. The caster is never assumed to be this process: a Sight
-  # Blaster tick runs in the status tick manager and a Homunculus bolt in its
-  # owner's session. Returns each reflected hit's settled amount and prepared
-  # hit information.
+  # (`reflected_amount/5`), unless it cancels the hit (`reflected_hit/4`) or its
+  # Magic Rod catches it. That is prepared and shown at cast, and lands after
+  # the caster's attack motion from the reflector's session
+  # (`DelayedHit.return_delay/3`), at once for a placed field's hit, against the
+  # caster as it is then: the HP loss, the reflector's coma roll,
+  # `effect.(reflected_hit, caster_state)` and the reflector's equipment procs. A
+  # reflector gone by then drops it. The caster is never assumed to be this
+  # process: a Sight Blaster tick runs in the status tick manager and a Homunculus
+  # bolt in its owner's session. Returns each reflected hit's settled amount and
+  # prepared hit information.
   defp deliver_reflected_hits(
          attacker,
          reflector,
@@ -1633,7 +1634,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
 
     prepared_hits =
       Enum.map(damages, fn damage ->
-        amount = reflected_amount(kind, GameMode.mode(), damage, attacker, hit_info)
+        {amount, hit_info} = reflected_hit(kind, damage, attacker, hit_info)
         DamageApplication.prepare_reflected(caster_type, caster_id, amount, hit_info)
       end)
 
@@ -1645,7 +1646,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
           skill_id,
           skill_level,
           damage,
-          [div: divisions, missed: prepared_hit_info[:magic_rod_miss?] == true] ++ display
+          [
+            div: divisions,
+            missed: DamageShared.hit_class(prepared_hit_info, damage, false) == :miss
+          ] ++ display
         )
 
       DamageApplication.broadcast_nearby(attacker, packet)
@@ -1672,6 +1676,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     prepared_hits
   end
 
+  # A Wizard-linked caster cancels each hit a Kaite sends back with a Crystal
+  # Fragment: a miss for nothing, before any of the caster's own defenses.
+  defp reflected_hit(kind, damage, caster, hit_info) do
+    if kind == :kaite and SoulLink.claim_fragment(unit_ref(caster)) == :cancelled,
+      do: {0, Map.put(hit_info, :cancelled?, true)},
+      else: {reflected_amount(kind, GameMode.mode(), damage, caster, hit_info), hit_info}
+  end
+
   # A classic Kaite hands the caster the whole amount. Any other reflection first
   # meets the caster's own element, its Energy Coat and its return reduction.
   defp reflected_amount(:kaite, :pre_renewal, damage, _caster, _hit_info), do: damage
@@ -1688,13 +1700,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   end
 
   # A caster holding a Devotion link its Crusader still covers deals the
-  # reflected damage to itself at once, as fixed damage without effects; the
-  # landing then deals nothing but still runs its effects. A link that no
-  # longer holds ends, and the landing deals the damage.
+  # reflected damage, even none, to itself at once, as fixed damage without
+  # effects; the landing then deals nothing but still runs its effects. A link
+  # that no longer holds ends, and the landing deals the damage.
   defp devote_reflected(%Combatant{unit_type: :player, unit_id: id} = caster, prepared_hits) do
     total = prepared_hits |> Enum.map(&elem(&1, 0)) |> Enum.sum()
 
-    case total > 0 and Devotion.redirect_target(id) do
+    case Devotion.redirect_target(id) do
       {:ok, _crusader_id} ->
         deal_self_damage(caster, total)
         Enum.map(prepared_hits, fn {_damage, hit_info} -> {0, hit_info} end)
@@ -1703,7 +1715,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         Devotion.teardown(id)
         prepared_hits
 
-      _no_link ->
+      :none ->
         prepared_hits
     end
   end

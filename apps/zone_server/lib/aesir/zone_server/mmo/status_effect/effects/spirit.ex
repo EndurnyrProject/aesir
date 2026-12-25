@@ -15,6 +15,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Spirit do
   own stats: equipment, job bonuses, passive skills and foods count, every other
   status does not. Blessing and Increase AGI end it.
 
+  `val3` and `val4` count the Crystal Fragments claimed under a Wizard link
+  (`Mmo.SoulLink.claim_fragment/1`). A link that replaces another takes them over,
+  since the holder's session may not have removed those fragments yet.
+
   A link ends on logout, on death, on a job change and with every clearing of
   buffs.
   """
@@ -55,6 +59,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Spirit do
     else
       _unfit -> {:refuse, :wrong_class}
     end
+  end
+
+  @impl true
+  def overlap(_target, held, incoming) do
+    with :replace <- Definition.level_overlap(metadata(), held, incoming),
+         do: {:replace, %{incoming | val3: held.val3, val4: held.val4}}
   end
 
   @impl true

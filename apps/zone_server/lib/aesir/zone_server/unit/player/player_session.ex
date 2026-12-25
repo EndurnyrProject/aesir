@@ -722,6 +722,15 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @doc """
+  Removes the Crystal Fragment a soul link claimed under `generation`
+  (`SoulLink.claim_fragment/1`), fire-and-forget.
+  """
+  @spec consume_link_fragment(pid(), generation :: pos_integer()) :: :ok
+  def consume_link_fragment(pid, generation) do
+    GenServer.cast(pid, {:inventory, {:consume_link_fragment, generation}})
+  end
+
+  @doc """
   Applies a successful equipment break to this player. A `:weapon` break
   affects every weapon held in either hand.
   """
@@ -1039,10 +1048,15 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   # Player-state facts (PlayerEvents) that can flip a questinfo condition. The
   # emitters (inventory/shop/experience/progression/script handlers) announce
   # what they did without naming QuestInfo; the session reacts by re-evaluating
-  # this player's quest-icon bubbles.
+  # this player's quest-icon bubbles. An inventory change is published too, since
+  # a purchase, a sale or a pickup only changes the session's own state.
   @impl true
   def handle_info(:inventory_changed, state) do
-    {:noreply, state} = EquipProcHandler.reconcile_inventory_change(state)
+    {:noreply, state} =
+      state
+      |> StateCommit.commit(state.game_state)
+      |> EquipProcHandler.reconcile_inventory_change()
+
     QuestInfoView.request_refresh()
     {:noreply, state}
   end
@@ -1601,8 +1615,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     WaitingRoomHandler.handle_kick(state, room_gid)
   end
 
-  # Inventory: item grants (GM @item, NPC/quest rewards), and the break/repair
-  # pair (natural weapon break on a swing, GM @repairall).
+  # Inventory: item grants (GM @item, NPC/quest rewards), a soul link's fragment
+  # and the break/repair pair (natural weapon break on a swing, GM @repairall).
   @impl true
   def handle_cast({:inventory, {:give_item, item_def, amount}}, state) do
     InventoryManager.handle_give_item_cast(item_def, amount, state)
@@ -1611,6 +1625,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @impl true
   def handle_cast({:inventory, {:give_item, item_def, amount, opts}}, state) do
     InventoryManager.handle_give_item_cast(item_def, amount, state, opts)
+  end
+
+  @impl true
+  def handle_cast({:inventory, {:consume_link_fragment, generation}}, state) do
+    InventoryManager.consume_link_fragment(generation, state)
   end
 
   @impl true

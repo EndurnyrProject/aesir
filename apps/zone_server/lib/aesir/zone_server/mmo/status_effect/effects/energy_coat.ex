@@ -43,6 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat do
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
+  alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @doc """
@@ -84,7 +85,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat do
     case StatusStorage.get_status(:player, id, :sc_energycoat) do
       %StatusEntry{generation: generation} = current ->
         charged = Map.get(current.state, :charged, 0)
-        sp = max(0, sp - (charged - debited(stats, generation)))
+        sp = max(0, sp - (charged - Stats.debited(stats[:coat_debits], generation)))
         per = div(div(100 * sp, max_sp) - 1, 20)
         charge = div((10 + 5 * per) * max_sp, 1_000)
         reduced = damage - div(damage * 6 * (1 + per), 100)
@@ -105,9 +106,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat do
         {:ok, damage, instance}
     end
   end
-
-  defp debited(%{coat_debits: {generation, total}}, generation), do: total
-  defp debited(_stats, _generation), do: 0
 
   defp claim(id, current, charged) do
     updated = put_state(current, :charged, charged)

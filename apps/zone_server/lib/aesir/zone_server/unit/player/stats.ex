@@ -127,6 +127,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
   @type autobonus_key :: {pos_integer(), non_neg_integer()} | {:pet, non_neg_integer()}
 
   @typedoc """
+  What the session paid of the charges a status claimed: the status generation
+  they count under and their running total.
+  """
+  @type debits :: {generation :: pos_integer(), total :: non_neg_integer()} | nil
+
+  @typedoc """
   Identity of the source that owns an autobonus registration: the host item,
   a socketed card, a random option slot (by slot index and option id; its
   registration's `item_id` is the host's), or the pet by its class.
@@ -651,6 +657,24 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
   defp card_bonus(stats, stat_name), do: get_equipment_modifier(stats, {:card, stat_name})
 
   defp food_bonus(stats, stat_name), do: get_status_modifier(stats, {:own, stat_name})
+
+  @doc """
+  Adds a debit to the running total of the ones made for a status `generation`
+  (`coat_debits`, `fragment_debits`). A newer generation starts a new total; a
+  debit from an older one than recorded leaves the record alone.
+  """
+  @spec record_debit(debits(), pos_integer(), pos_integer()) :: debits()
+  def record_debit({generation, total}, generation, amount), do: {generation, total + amount}
+
+  def record_debit({newer, _total} = debits, generation, _amount) when newer > generation,
+    do: debits
+
+  def record_debit(_older_or_none, generation, amount), do: {generation, amount}
+
+  @doc "The running total recorded for a status `generation`, 0 for any other."
+  @spec debited(debits(), pos_integer()) :: non_neg_integer()
+  def debited({generation, total}, generation), do: total
+  def debited(_other, _generation), do: 0
 
   @doc """
   Gets the player's own value of a stat, the one statuses add to: allocated
