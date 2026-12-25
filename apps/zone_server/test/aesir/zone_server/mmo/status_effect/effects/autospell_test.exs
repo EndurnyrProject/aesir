@@ -1,7 +1,10 @@
 defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutospellTest do
   use ExUnit.Case, async: true
 
+  import Aesir.TestEtsSetup
+
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Autospell
+  alias Aesir.ZoneServer.Mmo.StatusStorage
 
   describe "proc_level/2 boundaries" do
     # battle.cpp:7496-7501. `i = rnd()%100`; the reduction applies only when
@@ -93,6 +96,37 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutospellTest do
 
       assert {:ok, _, [{:auto_cast, :mg_thunderstorm, 2, {:unit, 2001}}]} =
                hook(instance, rolls([0, 50]))
+    end
+  end
+
+  describe "proccing with the Sage link" do
+    setup :setup_ets_tables
+
+    test "preserves the armed level for every level roll and resumes reductions when the link ends" do
+      instance = armed(:mg_firebolt, 7, 6)
+      :ok = StatusStorage.apply_status(:player, 1, :sc_spirit, val2: 449)
+
+      assert {:ok, ^instance} = hook(instance, rolls([6]))
+
+      for second_roll <- 0..99 do
+        assert {:ok, ^instance, [{:auto_cast, :mg_firebolt, 7, {:unit, 2001}}]} =
+                 hook(instance, rolls([5, second_roll]))
+      end
+
+      :ok = StatusStorage.remove_status(:player, 1, :sc_spirit)
+
+      for {second_roll, level} <- [{14, 7}, {15, 6}, {50, 3}] do
+        assert {:ok, ^instance, [{:auto_cast, :mg_firebolt, ^level, {:unit, 2001}}]} =
+                 hook(instance, rolls([5, second_roll]))
+      end
+    end
+
+    test "keeps a non-bolt spell at its armed level while linked" do
+      instance = armed(:mg_soulstrike, 3, 6)
+      :ok = StatusStorage.apply_status(:player, 1, :sc_spirit, val2: 449)
+
+      assert {:ok, ^instance, [{:auto_cast, :mg_soulstrike, 3, {:unit, 2001}}]} =
+               hook(instance, rolls([5, 50]))
     end
   end
 

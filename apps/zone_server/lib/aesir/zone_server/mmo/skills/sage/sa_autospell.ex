@@ -1,10 +1,11 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaAutospell do
   @moduledoc """
-  Hindsight (SA_AUTOSPELL). Offers the caster a menu of the bolts it has
+  Hindsight offers the caster a menu of the spells it has
   (learned or granted) and arms the chosen one to fire on weapon hits for 90 s
   plus 30 s per level, for 35 SP. The armed level is capped by the caster's
   level in the bolt; a bolt the caster no longer has when it answers arms
-  nothing.
+  nothing. A Sage link held when the caster chooses Cold, Fire or Lightning
+  Bolt raises its cap to 10 in either mode, still limited by the learned level.
 
   Renewal: Fire, Cold and Lightning Bolt from level 1, Soul Strike and Fire Ball
   from 4, Earth Spike and Frost Diver from 7, Thunderstorm and Heaven's Drive
@@ -35,6 +36,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaAutospell do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Menu
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
 
@@ -94,14 +96,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaAutospell do
   defp bolt_tiers(:pre_renewal), do: @classic_bolts
 
   @doc """
-  The highest level bolt `bolt_id` can proc at once armed at `autospell_level`,
-  capped by the caster's `bolt_level` in it.
+  The highest level spell `bolt_id` can proc at without a Sage link, capped by
+  the caster's `bolt_level` in it.
 
   Renewal arms half the auto-spell level, which is 0 at level 1. Pre-renewal
   arms Napalm Beat at 3, the basic bolts at 1, 2 and 3 from auto-spell levels 2,
   3 and 4, Soul Strike at 1, 2 and 3 from 5, 6 and 7, Fire Ball at 1 and 2 from
-  8 and 9, and Frost Diver at 1, and nothing else (`nil`). The Soul Linker
-  branch is absent because Aesir has no Soul Linker.
+  8 and 9, and Frost Diver at 1, and nothing else (`nil`).
   """
   @spec max_level(integer(), non_neg_integer(), pos_integer()) :: non_neg_integer() | nil
   def max_level(bolt_id, bolt_level, autospell_level),
@@ -141,10 +142,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaAutospell do
   end
 
   @doc """
-  Arms the chosen bolt: `sc_autospell` for `90 + 30*level` seconds, carrying the
-  bolt, the level it may proc at (`max_level/3`), and the per-hit chance
-  (`proc_chance/1`). Nothing is armed, silently, when the caster no longer has
-  the bolt or the bolt has no classic level.
+  Arms the chosen spell for `90 + 30 * level` seconds. The cap for the three
+  basic bolts uses the caster's current Sage link, not the link at menu open.
+  Nothing is armed if the caster no longer has the spell or it has no level
+  cap in this mode.
 
   `selected_id` was validated against the offer this skill itself built, so it is
   always a catalogued bolt; a miss here is a broken invariant and crashes.
@@ -156,10 +157,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaAutospell do
         level
       ) do
     with bolt_level when bolt_level > 0 <- PlayerStats.skill_level(stats, selected_id),
-         armed_level when is_integer(armed_level) <- max_level(selected_id, bolt_level, level) do
+         armed_level when is_integer(armed_level) <-
+           armed_level(caster, selected_id, bolt_level, level) do
       arm(caster, selected_id, armed_level, level)
     else
       _nothing_to_arm -> {:ok, caster}
+    end
+  end
+
+  defp armed_level(%{character_id: id}, bolt_id, bolt_level, level) do
+    if bolt_id in @basic_bolts and SoulLink.held?({:player, id}, :sage) do
+      min(bolt_level, 10)
+    else
+      max_level(bolt_id, bolt_level, level)
     end
   end
 
@@ -181,7 +191,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaAutospell do
     end
   end
 
-  # Duration starts at 120 seconds and rises by 30 seconds per level.
   defp duration(level), do: (90 + 30 * level) * 1_000
 
   @doc "The per-hit proc chance in percent: 2 per level in renewal, 5 plus 2 per level in classic."

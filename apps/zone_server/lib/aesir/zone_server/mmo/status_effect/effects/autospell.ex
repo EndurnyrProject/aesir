@@ -1,14 +1,14 @@
 defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Autospell do
   @moduledoc """
-  SC_AUTOSPELL - the bolt armed by `SA_AUTOSPELL`, procced by the holder's weapon
-  hits.
+  Hindsight triggers the armed spell on the holder's weapon attacks. A holder
+  with the Sage link at the time of the proc casts at the full armed level.
+  Losing the link restores the random reductions without changing that level.
 
   The instance's `state` carries the whole proc:
 
-    * `:skill` - the catalog name of the armed bolt
-    * `:max_level` - the highest level it may proc at (`SaAutospell.max_level/3`);
-      renewal Hindsight 1 arms 0, and a proc rolled at level 0 casts nothing
-    * `:chance` - the per-hit proc chance (`SaAutospell.proc_chance/1`)
+    * `:skill` - the catalog name of the armed spell
+    * `:max_level` - the armed level; a spell armed at level 0 casts nothing
+    * `:chance` - the per-attack proc chance, unchanged by the Sage link
 
   The values mirror it (`val2` the bolt's skill id, `val3` the max level, `val4`
   the chance), so the status is kept across a logout and a restore rebuilds the
@@ -24,9 +24,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Autospell do
     properties: [:buff],
     icon: :autospell,
     no_dispel: true,
-    no_clear_buff: false
+    no_clear_buff: false,
+    flags: [:no_clearance, :no_banishing_buster]
 
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Definition
 
   @impl true
@@ -50,13 +52,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Autospell do
           Definition.context(),
           (-> non_neg_integer())
         ) :: Definition.hook_result()
-  def on_dealt_damage(_target, instance, hit_info, _context, roll) do
+  def on_dealt_damage(target, instance, hit_info, _context, roll) do
     %{skill: skill, max_level: max_level, chance: chance} = instance.state
 
     if roll.() < chance do
       {_victim_type, victim_id} = hit_info.target
 
-      case proc_level(max_level, roll.()) do
+      level_roll = roll.()
+      level_roll = if SoulLink.held?(target, :sage), do: 0, else: level_roll
+
+      case proc_level(max_level, level_roll) do
         0 -> {:ok, instance}
         level -> {:ok, instance, [{:auto_cast, skill, level, {:unit, victim_id}}]}
       end
@@ -77,6 +82,5 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Autospell do
   def proc_level(level, roll) when roll >= 15, do: level - 1
   def proc_level(level, _roll), do: level
 
-  # rAthena's `rnd()%100`: a uniform integer in 0..99.
   defp roll, do: :rand.uniform(100) - 1
 end

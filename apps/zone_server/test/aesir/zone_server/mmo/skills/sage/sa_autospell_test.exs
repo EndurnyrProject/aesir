@@ -10,12 +10,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaAutospellTest do
     :ok
   end
 
+  import Aesir.TestEtsSetup
   import Mimic
 
+  alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Factory
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.Sage.SaAutospell
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Stats.CombatStats
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
@@ -152,8 +158,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaAutospellTest do
     end
   end
 
-  # The Soul Linker branch (`maxlv = 10` under SC_SPIRIT / SL_SAGE) is
-  # deliberately absent: Aesir has no Soul Linker.
   describe "max_level/3" do
     @tag game_mode: :renewal
     test "is half the autospell level, floored" do
@@ -336,6 +340,66 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaAutospellTest do
 
       assert {:ok, _} = reply(@all_bolts, @thunderstorm, 10)
     end
+  end
+
+  describe "arming with the Sage link" do
+    setup :setup_ets_tables
+
+    test "reads the link when the choice is made and caps the basic bolts by their learned levels" do
+      for {spell, learned} <- [
+            {@firebolt, 10},
+            {@firebolt, 7},
+            {@coldbolt, 10},
+            {@lightningbolt, 10}
+          ] do
+        caster = registered_caster(%{spell => learned})
+        id = caster.character_id
+        {:ok, definition} = Catalog.by_id(279)
+
+        assert {:ok, offered} = SaAutospell.cast(caster, :self, 10, definition)
+        assert spell in offered.pending_menu_offer.entry_ids
+        :ok = StatusStorage.apply_status(:player, id, :sc_spirit, val2: 449)
+
+        assert {:ok, _} = SaAutospell.on_menu_reply(offered, %{id: spell, extras: []}, 10)
+        assert %{val3: ^learned} = StatusStorage.get_status(:player, id, :sc_autospell)
+
+        assert {:ok, offered_while_linked} = SaAutospell.cast(caster, :self, 10, definition)
+        :ok = StatusStorage.remove_status(:player, id, :sc_spirit)
+
+        assert {:ok, _} =
+                 SaAutospell.on_menu_reply(offered_while_linked, %{id: spell, extras: []}, 10)
+
+        unlinked_level = if GameMode.mode() == :renewal, do: 5, else: 3
+        assert %{val3: ^unlinked_level} = StatusStorage.get_status(:player, id, :sc_autospell)
+      end
+    end
+
+    test "does not raise the cap for the other Hindsight spells" do
+      spells =
+        case GameMode.mode() do
+          :renewal -> [{@soulstrike, 5}, {@fireball, 5}, {@frostdiver, 5}]
+          :pre_renewal -> [{@soulstrike, 3}, {@fireball, 2}, {@frostdiver, 1}, {@napalmbeat, 3}]
+        end
+
+      caster = registered_caster(Map.new(spells, fn {spell, _level} -> {spell, 10} end))
+      id = caster.character_id
+      :ok = StatusStorage.apply_status(:player, id, :sc_spirit, val2: 449)
+
+      for {spell, level} <- spells do
+        assert {:ok, _} = SaAutospell.on_menu_reply(caster, %{id: spell, extras: []}, 10)
+        assert %{val3: ^level} = StatusStorage.get_status(:player, id, :sc_autospell)
+      end
+    end
+  end
+
+  defp registered_caster(learned) do
+    caster =
+      Factory.build(:player_state,
+        stats: %{combat_stats: %CombatStats{}, progression: %{learned_skills: learned}}
+      )
+
+    UnitRegistry.register_unit(:player, caster.character_id, PlayerState, caster, self())
+    caster
   end
 
   defp reply(learned, selected_id, level) do
