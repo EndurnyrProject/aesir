@@ -33,8 +33,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Applier do
 
   Returns `:ok` on success (including when the effect's `on_apply` consumed
   the application), or `{:error, reason}` when the status is unknown, the
-  target is not in the world (`:not_found`), or the target is immune,
-  protected or resisted it. Monster admission also rejects
+  target is not in the world (`:not_found`), the status refuses the target
+  (`before_overlap/3`), or the target is immune, protected or resisted it.
+  Monster admission also rejects
   scripted player bonuses and unsupported mount/custom numeric statuses,
   including loaded applications; restoration never expands target eligibility.
 
@@ -85,7 +86,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Applier do
   application ends every such status instead and returns `:ok` without storing.
   """
   @spec apply_status(unit_type(), integer(), atom(), StatusEntry.status_params()) ::
-          :ok | {:error, atom()}
+          :ok | {:error, term()}
   def apply_status(unit_type, unit_id, status_id, status_params \\ []) do
     unit_type
     |> apply_status_with_events(unit_id, status_id, status_params)
@@ -312,6 +313,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Applier do
     case definition.module.before_overlap({unit_type, unit_id}, instance, context) do
       :continue ->
         meet_overlap(unit_type, unit_id, status_id, status_params, definition, duration, instance)
+
+      {:refuse, reason} ->
+        {:error, reason}
 
       {:end_only, status_ids} ->
         Removal.remove_statuses_with_events(unit_type, unit_id, status_ids, status_params)

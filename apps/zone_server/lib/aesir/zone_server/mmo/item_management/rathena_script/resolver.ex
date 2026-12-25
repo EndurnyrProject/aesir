@@ -407,6 +407,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Resolver do
     "SC_SPEARQUICKEN" => :sc_spearquicken,
     "SC_SPEED" => :sc_speed,
     "SC_SPIDERWEB" => :sc_spiderweb,
+    "SC_SPIRIT" => :sc_spirit,
     "SC_SPLASHER" => :sc_splasher,
     "SC_SPURT" => :sc_spurt,
     "SC_STEELBODY" => :sc_steelbody,

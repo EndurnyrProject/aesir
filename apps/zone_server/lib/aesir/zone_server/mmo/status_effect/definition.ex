@@ -248,10 +248,15 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
 
   A cure-only result succeeds without replacing an existing instance. Continue
   actions end only the named statuses before normal overlap and initialization.
+  A refusal fails the application with its reason, ending and storing nothing,
+  whatever instance is held.
   The early context carries `:loaded`; values are available on the instance.
   """
   @callback before_overlap(target(), StatusEntry.t(), context()) ::
-              :continue | {:continue, [{:end_status, atom()}]} | {:end_only, [atom()]}
+              :continue
+              | {:continue, [{:end_status, atom()}]}
+              | {:end_only, [atom()]}
+              | {:refuse, term()}
 
   @doc """
   Invoked when the status is applied, before it is stored; the returned

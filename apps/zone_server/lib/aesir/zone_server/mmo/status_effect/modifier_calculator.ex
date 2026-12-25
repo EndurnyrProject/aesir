@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator do
   take the newer value.
   """
 
+  alias Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags
   alias Aesir.ZoneServer.Mmo.StatusEffect.ContextBuilder
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -84,6 +85,23 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator do
       |> ContextBuilder.build_context(unit_id, instance.source_id, instance)
       |> Map.update!(:target, &Map.merge(&1, target_overrides))
     end)
+  end
+
+  @doc """
+  Returns the merged modifiers of the held statuses that work like worn
+  equipment (foods, stat potions). They are part of the unit's own stats, the
+  ones a link such as Spirit of Rebirth reads before any other status.
+  """
+  @spec get_scripted_modifiers(atom(), integer()) :: map()
+  def get_scripted_modifiers(unit_type, unit_id) do
+    calculate_modifiers(
+      unit_type,
+      unit_id,
+      fn instance ->
+        ContextBuilder.build_context(unit_type, unit_id, instance.source_id, instance)
+      end,
+      fn status_id, modifiers -> if CalcFlags.scripted?(status_id), do: modifiers, else: %{} end
+    )
   end
 
   defp calculate_modifiers(unit_type, unit_id, context_builder, transform \\ &keep_all/2) do

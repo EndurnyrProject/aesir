@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.PreventedByCatalogTest do
              sc_poison: ~w(sc_inspiration sc_protection sc_refresh)a,
              sc_silence: ~w(sc_gvg_silence sc_inspiration sc_protection sc_refresh)a,
              sc_sleep: ~w(sc_gvg_sleep sc_inspiration sc_protection sc_refresh)a,
+             sc_spirit: ~w(sc_soulfairy sc_soulfalcon sc_soulgolem sc_soulshadow)a,
              sc_stone:
                ~w(sc_burning sc_gvg_stone sc_inspiration sc_power_of_gaia sc_protection sc_refresh sc_whiteimprison)a,
              sc_stonewait: ~w(sc_burning sc_whiteimprison)a,

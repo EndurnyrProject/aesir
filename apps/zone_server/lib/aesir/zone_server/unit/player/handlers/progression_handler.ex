@@ -8,8 +8,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   levels) full-heal the character, matching `pc_baselevelup`. A job change follows
   the reference's cleanup (drop out-of-tree skills without refunding,
   reset job level, close vending, unequip what the new job cannot wear, end
-  statuses tied to dropped skills) and updates the class sprite for the player and
-  nearby observers. Its points settle in the reference's order: a base level
+  statuses tied to dropped skills and any soul link) and updates the class sprite
+  for the player and nearby observers. Its points settle in the reference's order: a base level
   above the new job's cap drops to it through a stat reset; entering or leaving
   a transcendent class adds or takes back 52 status points, and entering or
   leaving a trait job adds 7 trait points or empties them; when too few points
@@ -172,7 +172,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   force-closes vending, drops learned skills outside the new job's tree
   (no skill-point refund, unspent points kept), resets job level/exp to `1`/`0`,
   recomputes job-dependent stats, full-heals, ends statuses granted by dropped
-  skills, notifies the client (class
+  skills and a held soul link, notifies the client (class
   sprite, refreshed skill list, stat/param sync), persists
   `class`/`learned_skills`/job level, and updates the `UnitRegistry`.
 
@@ -541,6 +541,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
     %{dismissed_state | game_state: game_state}
     |> cleanup_dropped_skills(dropped_ids)
     |> enforce_weapon_requirements()
+    |> end_soul_link()
     |> finish_job_change(job_id, previous_game_state, mission_persist)
   end
 
@@ -706,6 +707,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   defp enforce_weapon_requirements(%{game_state: game_state} = state) do
     weapon_types = Stats.wielded_weapon_types(game_state.stats.equipment)
     StatusInterpreter.enforce_weapon_requirements(:player, game_state.character_id, weapon_types)
+    state
+  end
+
+  # A job change ends a held soul link, even one the new class fits. The
+  # equipment preflight ran with the link still held.
+  defp end_soul_link(%{game_state: game_state} = state) do
+    StatusInterpreter.remove_status(:player, game_state.character_id, :sc_spirit)
     state
   end
 

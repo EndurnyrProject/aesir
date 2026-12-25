@@ -174,6 +174,10 @@ sc_itemboost	-	-
 sc_itemscript	-	-
 sc_jexpboost	-	-
 sc_jointbeat	-	-
+sc_kaahi	-	-
+sc_kaite	-	-
+sc_kaizel	-	-
+sc_kaupe	-	-
 sc_kyrie	-	-
 sc_l_lifepotion	-	sc_l_lifepotion
 sc_life_force_f	-	-
@@ -216,6 +220,7 @@ sc_nibelungen	-	-
 sc_noaction	-	-
 sc_norecover_state	-	-
 sc_oktoberfest	-	-
+sc_onehand	sc_decreaseagi	sc_decreaseagi
 sc_overthrust	sc_maxoverthrust	sc_maxoverthrust
 sc_parrying	-	-
 sc_partyflee	-	-
@@ -259,11 +264,14 @@ sc_signumcrucis	sc_signumcrucis	sc_signumcrucis
 sc_silence	sc_gvg_silence,sc_inspiration,sc_protection,sc_refresh,sc_silence	sc_gvg_silence,sc_inspiration,sc_refresh,sc_silence
 sc_siroma_ice_tea	-	-
 sc_sitdown_force	-	-
+sc_ska	-	-
+sc_ske	-	-
 sc_skf_aspd	-	absent
 sc_skf_cast	-	absent
 sc_sleep	sc_gvg_sleep,sc_inspiration,sc_protection,sc_refresh,sc_sleep	sc_gvg_sleep,sc_inspiration,sc_refresh,sc_sleep
 sc_slowdown	-	-
 sc_slowpoison	-	-
+sc_sma	-	-
 sc_sparkcandy	-	absent
 sc_spcost_rate	-	-
 sc_spearquicken	sc_quagmire	sc_quagmire
@@ -271,6 +279,7 @@ sc_speed	-	-
 sc_speedup0	-	-
 sc_speedup1	-	-
 sc_spiderweb	-	-
+sc_spirit	sc_soulgolem,sc_soulshadow,sc_soulfalcon,sc_soulfairy	-
 sc_spl_atk	-	-
 sc_spl_def	-	-
 sc_spl_matk	-	-
@@ -293,6 +302,7 @@ sc_suffragium	-	-
 sc_suiton	-	-
 sc_summer	-	-
 sc_super_star	-	-
+sc_swoo	-	-
 sc_tarotcard	-	-
 sc_tatamigaeshi	-	-
 sc_tensionrelax	-	-

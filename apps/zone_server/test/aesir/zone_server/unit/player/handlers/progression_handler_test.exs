@@ -1407,6 +1407,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandlerTest do
     end
   end
 
+  describe "soul link" do
+    test "a job change ends it, after the equipment is rechecked with it held" do
+      :ok = StatusStorage.apply_status(:player, 1000, :sc_spirit, val1: 5, val2: 452)
+      on_exit(fn -> StatusStorage.remove_status(:player, 1000, :sc_spirit) end)
+
+      expect(EquipmentHandler, :recheck_requirements, fn _context, state ->
+        assert StatusStorage.has_status?(:player, 1000, :sc_spirit)
+        {:ok, state}
+      end)
+
+      state = state_with(job_id: @knight_id)
+      assert {:ok, _changed} = ProgressionHandler.apply_job_change(@swordman_id, state)
+      refute StatusStorage.has_status?(:player, 1000, :sc_spirit)
+    end
+  end
+
   defp rune_knight_t do
     {:ok, id} = AvailableJobs.job_name_to_id(:rune_knight_t)
     id
