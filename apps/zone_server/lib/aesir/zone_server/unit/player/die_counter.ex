@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Unit.Player.DieCounter do
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats
+  alias Aesir.ZoneServer.Unit.SpecialEffect
 
   @var "PC_DIE_COUNTER"
 
@@ -26,6 +27,18 @@ defmodule Aesir.ZoneServer.Unit.Player.DieCounter do
   @spec count(map() | nil) :: integer()
   def count(%{vars: %{@var => count}}) when is_integer(count), do: count
   def count(_player), do: 0
+
+  @doc "Erases a non-zero death count, shows an angel, and restores any no-death stat bonus."
+  @spec clear(SessionState.t()) :: SessionState.t()
+  def clear(%SessionState{game_state: game_state} = state) do
+    if count(game_state) == 0 do
+      state
+    else
+      cleared = put(state, 0)
+      SpecialEffect.play({:player, game_state.character_id}, :angel2)
+      StatusManager.force_recalculate(cleared)
+    end
+  end
 
   @doc "Adds one death to the counter."
   @spec increment(SessionState.t()) :: SessionState.t()

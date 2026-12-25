@@ -450,6 +450,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     GenServer.cast(pid, {:progression, {:add_job_level, amount}})
   end
 
+  @doc "Requests that the player erase their deaths and regain any no-death bonus."
+  @spec clear_death_count(pid()) :: :ok
+  def clear_death_count(pid), do: GenServer.cast(pid, {:progression, :clear_death_count})
+
   @doc """
   Toggles this player's Peco-Peco mount for the GM `@mount` testing tool:
   dismounts if mounted, otherwise force-mounts bypassing the `KN_RIDING`
@@ -1771,6 +1775,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @impl true
   def handle_cast({:action, {:taekwon_rest, change}}, state) do
     SitHandler.handle_rest(change, state)
+  end
+
+  @impl true
+  def handle_cast({:progression, :clear_death_count}, state) do
+    ProgressionHandler.handle_clear_death_count(state)
   end
 
   # Progression: GM base/job level grants (`@baselevelup`/`@joblevelup`).

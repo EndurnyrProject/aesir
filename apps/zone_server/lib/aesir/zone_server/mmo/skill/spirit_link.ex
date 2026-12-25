@@ -47,40 +47,32 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SpiritLink do
   end
 
   @doc "Applies the link and shows its effect on success, without opening the Esma window yet."
-  @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, PlayerState.t()} | {:failed, PlayerState.t(), :skill_failed}
-  def cast(%PlayerState{} = caster, target, level, definition) do
+  @spec cast(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
+          {:ok, Active.caster()}
+          | {:failed, PlayerState.t(), :skill_failed}
+          | {:error, :skill_failed}
+  def cast(caster, target, level, definition) do
     case apply_link(caster, target, level, definition) do
       :ok -> {:ok, caster}
-      {:error, _reason} -> {:failed, caster, :skill_failed}
+      {:error, _reason} when is_struct(caster, PlayerState) -> {:failed, caster, :skill_failed}
+      {:error, _reason} -> {:error, :skill_failed}
     end
   end
 
   @doc "Opens the caster's three-second Esma window at the granting skill's level."
-  @spec grant_esma_ready(PlayerState.t(), pos_integer()) :: :ok
-  def grant_esma_ready(%PlayerState{character_id: caster_id}, level),
-    do: start_esma_ready({:player, caster_id}, level)
+  @spec grant_esma_ready(Active.caster(), pos_integer()) :: :ok
+  def grant_esma_ready(caster, level),
+    do: caster |> CastConditions.caster_ref() |> start_esma_ready(level)
 
   @doc "Applies a link, shows its effect and grants Esma Ready to its caster on success."
   @spec cast_and_grant(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
           {:ok, Active.caster()}
           | {:failed, PlayerState.t(), :skill_failed}
           | {:error, :skill_failed}
-  def cast_and_grant(%PlayerState{} = caster, target, level, definition) do
+  def cast_and_grant(caster, target, level, definition) do
     with {:ok, caster} <- cast(caster, target, level, definition) do
       grant_esma_ready(caster, level)
       {:ok, caster}
-    end
-  end
-
-  def cast_and_grant(caster, target, level, definition) do
-    case apply_link(caster, target, level, definition) do
-      :ok ->
-        caster |> CastConditions.caster_ref() |> start_esma_ready(level)
-        {:ok, caster}
-
-      {:error, _reason} ->
-        {:error, :skill_failed}
     end
   end
 

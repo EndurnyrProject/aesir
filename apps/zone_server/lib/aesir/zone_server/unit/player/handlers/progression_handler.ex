@@ -54,6 +54,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.LookType
   alias Aesir.ZoneServer.Unit.Player.Appearance
+  alias Aesir.ZoneServer.Unit.Player.DieCounter
   alias Aesir.ZoneServer.Unit.Player.Handlers.CartHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
@@ -63,6 +64,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerEvents
+  alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SkillListView
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -72,6 +74,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   # Extra status points every transcendent character holds on top of the
   # level table (100 at level 1 is the table's 48 plus this bonus).
   @transcendent_status_points 52
+
+  @doc "Erases the player's deaths and restores any no-death stat bonus."
+  @spec handle_clear_death_count(SessionState.t()) :: {:noreply, SessionState.t()}
+  def handle_clear_death_count(state), do: {:noreply, DieCounter.clear(state)}
 
   @doc """
   Adds `amount` base levels, clamped to the job's `max_base_level`. Grants the
