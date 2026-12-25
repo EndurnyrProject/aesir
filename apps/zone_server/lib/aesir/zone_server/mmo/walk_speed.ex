@@ -10,8 +10,8 @@ defmodule Aesir.ZoneServer.Mmo.WalkSpeed do
        replaces the rate, and steps 2 to 5 are skipped.
     2. The mount haste (`:move_haste2`, the strongest one) is subtracted.
     3. The slow is added. For a player hiding with Tunnel Drive it is Tunnel
-       Drive's own slow, ignoring every other slow. Otherwise it is the
-       strongest status slow (`:movement_speed`) or item slow.
+       Drive's own slow. Otherwise a player's Chase Walk haste replaces the
+       slow, or the strongest status slow (`:movement_speed`) or item slow wins.
     4. The haste is subtracted: the strongest status haste (`:haste_rate`),
        the Assassin family's Improve Dodge haste, or item haste.
     5. The rate is floored at 40.
@@ -36,12 +36,14 @@ defmodule Aesir.ZoneServer.Mmo.WalkSpeed do
 
     - `:tunnel_drive_slow`: Tunnel Drive's slow while hidden (`120 - 6 * level`),
       0 when not hidden or without Tunnel Drive.
+    - `:chase_walk_haste`: the haste fixed when Chase Walk started, or 0.
     - `:item_speed`: bonus speed rate plus additive speed rate, positive = faster.
     - `:improve_dodge_haste`: the Improve Dodge level for the Assassin family, else 0.
     - `:cast_speed_rate`: Free Cast's speed rate while a cast is in flight, else 0.
   """
   @type player_inputs :: %{
           optional(:tunnel_drive_slow) => non_neg_integer(),
+          optional(:chase_walk_haste) => non_neg_integer(),
           optional(:item_speed) => integer(),
           optional(:improve_dodge_haste) => non_neg_integer(),
           optional(:cast_speed_rate) => non_neg_integer()
@@ -80,9 +82,13 @@ defmodule Aesir.ZoneServer.Mmo.WalkSpeed do
   end
 
   defp slow(modifiers, player) do
-    case input(player, :tunnel_drive_slow) do
-      0 -> max(Map.get(modifiers, :movement_speed, 0), max(-input(player, :item_speed), 0))
-      tunnel_drive_slow -> tunnel_drive_slow
+    tunnel_drive = input(player, :tunnel_drive_slow)
+    chase_walk = input(player, :chase_walk_haste)
+
+    cond do
+      tunnel_drive > 0 -> tunnel_drive
+      chase_walk > 0 -> -chase_walk
+      true -> max(Map.get(modifiers, :movement_speed, 0), max(-input(player, :item_speed), 0))
     end
   end
 

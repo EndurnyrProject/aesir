@@ -82,6 +82,86 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ChaseWalkTest do
     assert %{val1: 16} = StatusStorage.get_status(:mob, 7, :sc_chasewalk2)
   end
 
+  test "each new walk fixes its speed adjustment regardless of subsequent link changes" do
+    id = 9
+    player = register_player(id, "prontera", self())
+    start_link_for(id)
+
+    :ok = Interpreter.apply_status(:player, id, :sc_chasewalk, val1: 1)
+    assert player_walk_speed(player) == 135
+
+    :ok = Interpreter.remove_status(:player, id, :sc_spirit)
+    assert player_walk_speed(player) == 135
+
+    :ok = Interpreter.apply_status(:player, id, :sc_chasewalk, val1: 5)
+    assert player_walk_speed(player) == 165
+
+    start_link_for(id)
+    assert player_walk_speed(player) == 165
+
+    :ok = Interpreter.apply_status(:player, id, :sc_chasewalk, val1: 1)
+    assert player_walk_speed(player) == 165
+
+    :ok = Interpreter.apply_status(:player, id, :sc_chasewalk, val1: 5)
+    assert player_walk_speed(player) == 105
+
+    :ok = Interpreter.remove_status(:player, id, :sc_chasewalk)
+    assert player_walk_speed(player) == 150
+  end
+
+  test "a restored walk uses the saved speed adjustment and drain" do
+    id = 10
+    player = register_player(id, "prontera", self())
+
+    :ok =
+      Interpreter.apply_status(:player, id, :sc_chasewalk,
+        val1: 5,
+        val3: -30,
+        val4: 100,
+        loaded: true
+      )
+
+    assert %{val4: 100} = StatusStorage.get_status(:player, id, :sc_chasewalk)
+    assert player_walk_speed(player) == 105
+  end
+
+  test "each newly granted STR bonus uses the link held at the drain" do
+    id = 11
+    register_player(id, "prontera", start_payer(id, 1_000))
+    :ok = Interpreter.apply_status(:player, id, :sc_chasewalk, val1: 5)
+    start_link_for(id)
+
+    assert :continue = tick(id)
+    assert_receive {:sp_paid, 20}
+    assert %{val1: 16} = linked = StatusStorage.get_status(:player, id, :sc_chasewalk2)
+    assert linked.expires_at - linked.started_at == 300_000
+
+    :ok = Interpreter.remove_status(:player, id, :sc_spirit)
+    assert :continue = tick(id)
+    assert_receive {:sp_paid, 20}
+    assert StatusStorage.get_status(:player, id, :sc_chasewalk2) == linked
+
+    :ok = Interpreter.remove_status(:player, id, :sc_chasewalk2)
+    assert :continue = tick(id)
+    assert_receive {:sp_paid, 20}
+    assert %{val1: 16} = unlinked = StatusStorage.get_status(:player, id, :sc_chasewalk2)
+    assert unlinked.expires_at - unlinked.started_at == 30_000
+  end
+
+  defp start_link_for(id) do
+    :ok = Interpreter.apply_status(:player, id, :sc_spirit, val1: 5, val2: 456, duration: 350_000)
+  end
+
+  defp player_walk_speed(player) do
+    player.stats
+    |> Aesir.ZoneServer.Unit.Player.Stats.Calculator.calculate_status_change(
+      player.character_id,
+      :sc_chasewalk,
+      :apply
+    )
+    |> Aesir.ZoneServer.Unit.Player.Handlers.StatusManager.walk_speed_for()
+  end
+
   defp register_mob(id) do
     mob =
       %MobState{

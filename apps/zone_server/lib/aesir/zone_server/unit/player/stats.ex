@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Modifiers do
   typedstruct do
     field :equipment, map(), default: %{}
     field :status_effects, map(), default: %{}
+    field :chase_walk_haste, non_neg_integer(), default: 0
     field :job_bonuses, map(), default: %{}
     field :passive, map(), default: %{}
     field :defense_statuses, map(), default: %{}

@@ -44,6 +44,25 @@ defmodule Aesir.ZoneServer.Mmo.WalkSpeedTest do
       assert WalkSpeed.calculate(150, modifiers, %{tunnel_drive_slow: 90}) == 285
     end
 
+    test "Chase Walk haste replaces the strongest slow unless Tunnel Drive applies" do
+      for slow <- [25, 50] do
+        modifiers = %{movement_speed: slow}
+        player = %{chase_walk_haste: 10}
+
+        assert WalkSpeed.calculate(150, modifiers, player) == 135
+        assert WalkSpeed.calculate(150, modifiers, Map.put(player, :item_speed, -75)) == 135
+        assert WalkSpeed.calculate(150, modifiers, Map.put(player, :tunnel_drive_slow, 90)) == 285
+      end
+    end
+
+    test "Chase Walk haste still combines with mount, cart and ordinary haste" do
+      modifiers = %{move_haste2: 25, movement_speed: 50, walk_delay_rate: 25, haste_rate: 20}
+      player = %{chase_walk_haste: 10, item_speed: 5}
+
+      assert WalkSpeed.calculate(150, modifiers, player) == 84
+      assert WalkSpeed.calculate(150, modifiers, %{player | item_speed: 23}) == 78
+    end
+
     test "Free Cast's rate replaces the whole slow and haste fold" do
       modifiers = %{movement_speed: 300, haste_rate: 25, move_haste2: 25}
 

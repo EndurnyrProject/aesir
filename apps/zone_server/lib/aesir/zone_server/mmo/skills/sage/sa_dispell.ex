@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispell do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Dispel
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -105,8 +106,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispell do
   Shows the effect, then rolls `50 + 10*lv`% and, on success, dispels the target.
 
   Outside a versus map, a player casting on a player outside their party does
-  nothing at all, silently, with the cost spent. A Soul Linker target (any
-  advanced, baby or later class of it) fails after the effect, without a roll.
+  nothing at all, silently, with the cost spent. A Soul Linker or Rogue-linked
+  target fails after the effect, without a roll.
 
   `opts` accepts `:rng`, a `(pos_integer() -> pos_integer())` function for the
   success roll, defaulting to `&:rand.uniform/1`.
@@ -123,7 +124,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispell do
     else
       Effect.show(caster, {:unit, target}, level, definition)
 
-      if soul_linker?(target_player) or rng.(100) > 50 + 10 * level do
+      if protected?(target_player) or rng.(100) > 50 + 10 * level do
         {:failed, caster, :failed}
       else
         Dispel.dispel(target_ref(target))
@@ -149,12 +150,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispell do
 
   defp out_of_reach?(_caster, _target), do: false
 
+  defp protected?(%PlayerState{character_id: id} = player),
+    do: soul_linker?(player) or SoulLink.held?({:player, id}, :rogue)
+
+  defp protected?(nil), do: false
+
   defp soul_linker?(%PlayerState{stats: %{progression: %{job_id: job_id}}}),
     do:
       Bitwise.band(JobMapid.from_job(job_id), @mapid_second_mask) ==
         JobMapid.from_job(:soul_linker)
 
-  defp soul_linker?(nil), do: false
+  defp soul_linker?(%PlayerState{}), do: false
 
   defp target_ref({unit_type, unit_id}), do: {unit_type, unit_id}
 

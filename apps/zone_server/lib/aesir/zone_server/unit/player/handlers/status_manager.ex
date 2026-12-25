@@ -268,9 +268,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
   The player's walk speed (ms per straight cell) for a stats snapshot, through
   `WalkSpeed.calculate/3` from the base 150.
 
-  The player terms: Tunnel Drive's slow while hidden, the Improve Dodge haste,
-  and the item speed. The item speed is the strongest bonus speed rate (from
-  equipment or a status such as a speed potion, never below 0) plus the summed
+  The player terms: Tunnel Drive's slow while hidden, Chase Walk's haste,
+  the Improve Dodge haste, and the item speed. The item speed is the strongest
+  bonus speed rate (equipment or a speed potion, never below 0) plus the summed
   additive speed rate. `cast_speed_rate` is Free Cast's speed rate while a
   cast is in flight, 0 otherwise.
   """
@@ -278,6 +278,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
   def walk_speed_for(stats, cast_speed_rate \\ 0) do
     WalkSpeed.calculate(PlayerState.base_walk_speed(), stats.modifiers.status_effects, %{
       tunnel_drive_slow: tunnel_drive_slow(stats),
+      chase_walk_haste: stats.modifiers.chase_walk_haste,
       item_speed: item_speed(stats),
       improve_dodge_haste: TfMiss.move_haste(stats),
       cast_speed_rate: cast_speed_rate

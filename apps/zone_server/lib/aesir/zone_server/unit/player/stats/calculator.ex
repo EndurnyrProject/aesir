@@ -330,15 +330,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
     active? = StatusStorage.count_unit_statuses(:player, player_id) > 0
     entries = if active?, do: StatusStorage.get_unit_statuses(:player, player_id), else: []
 
+    by_type = Map.new(entries, &{&1.type, &1})
+
+    chase_walk_haste =
+      case by_type do
+        %{sc_chasewalk: %{val3: slow}} when slow < 0 -> -slow
+        _unset -> 0
+      end
+
     zeroed =
-      entries
-      |> Map.new(&{&1.type, &1})
+      by_type
       |> PrimaryStats.zeroed()
       |> Map.new(&{{:zeroed, &1}, true})
 
     modifiers =
       Map.merge(stats.modifiers, %{
         status_effects: Map.merge(status_modifiers, zeroed),
+        chase_walk_haste: chase_walk_haste,
         defense_statuses: Defense.index(entries),
         statuses_active?: active?
       })

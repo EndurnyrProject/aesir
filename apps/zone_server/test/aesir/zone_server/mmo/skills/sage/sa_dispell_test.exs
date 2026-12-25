@@ -171,6 +171,24 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Sage.SaDispellTest do
       assert_received {:broadcast, %SkillEffect{skill_id: 289, target_id: @target_id}}
     end
 
+    test "a Rogue-linked target keeps its statuses and shows the effect before the failure" do
+      :ok = Aesir.TestEtsSetup.setup_ets_tables(%{})
+      arrange_player_target(party_id: 7, job_id: 17)
+      stub(MapFlags, :versus?, fn "prontera" -> false end)
+      storage = Aesir.ZoneServer.Mmo.StatusStorage
+      :ok = storage.apply_status(:player, @target_id, :sc_spirit, val2: 456)
+      :ok = storage.apply_status(:player, @target_id, :sc_blessing, val1: 10)
+
+      assert {:failed, %PlayerState{}, :failed} =
+               SaDispell.cast(party_caster(), {:unit, {:player, @target_id}}, 5, definition(),
+                 rng: fn _range -> flunk("no roll is drawn") end
+               )
+
+      assert_received {:broadcast, %SkillEffect{skill_id: 289, target_id: @target_id, result: 1}}
+      assert storage.has_status?(:player, @target_id, :sc_spirit)
+      assert storage.has_status?(:player, @target_id, :sc_blessing)
+    end
+
     test "fails when the roll fails" do
       reject(&Dispel.dispel/1)
 

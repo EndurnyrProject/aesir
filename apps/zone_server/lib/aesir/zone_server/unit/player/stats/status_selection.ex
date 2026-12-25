@@ -106,6 +106,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.StatusSelection do
             calculated.modifiers.status_effects,
             selection.primary
           ),
+        chase_walk_haste: calculated.modifiers.chase_walk_haste,
         defense_statuses: calculated.modifiers.defense_statuses,
         statuses_active?: calculated.modifiers.statuses_active?
       })
