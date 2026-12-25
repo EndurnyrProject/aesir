@@ -120,6 +120,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlHeal do
     end
   end
 
+  @impl Active
+  def cast_at_skill_unit(caster, target, level, definition) do
+    Effect.show(caster, target, amount(caster, nil, level, true), definition)
+    {:ok, caster}
+  end
+
   defp amount(caster, target, level, heal?),
     do: SkillHeal.amount(SkillHeal.caster(caster), heal_target_ref(target), 28, level, heal?)
 

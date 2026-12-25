@@ -37,6 +37,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrKyrie do
 
   @behaviour Active
 
+  @impl Active
+  defdelegate cast_at_skill_unit(caster, target, level, definition),
+    to: Effect,
+    as: :show_refusal_on_cell
+
   # A missing or unreachable target is refused before the cost by the
   # interpreter's own target checks; the shield's own target resolution is the
   # implementation's business, so this module declares no cast-begin gate.

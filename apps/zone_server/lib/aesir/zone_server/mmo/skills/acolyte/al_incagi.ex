@@ -51,6 +51,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlIncagi do
 
   @behaviour Active
 
+  @impl Active
+  defdelegate cast_at_skill_unit(caster, target, level, definition), to: Effect, as: :show_on_cell
+
   @doc """
   A player's use on a Homunculus other than their own is refused silently
   before anything else is checked.

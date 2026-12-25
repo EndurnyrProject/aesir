@@ -34,6 +34,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrProvidence do
 
   @behaviour Active
 
+  @impl Active
+  defdelegate cast_at_skill_unit(caster, target, level, definition),
+    to: Effect,
+    as: :show_refusal_on_cell
+
   @crusader_jobs [:crusader, :crusader2, :paladin, :paladin2, :baby_crusader, :baby_crusader2]
 
   @doc """

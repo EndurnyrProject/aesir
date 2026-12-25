@@ -28,6 +28,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSlowpoison do
 
   @behaviour Active
 
+  @impl Active
+  defdelegate cast_at_skill_unit(caster, target, level, definition),
+    to: Effect,
+    as: :show_refusal_on_cell
+
   @doc "A player may support only their own Homunculus; any other is refused silently."
   @impl Active
   @spec skilluse_check(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::

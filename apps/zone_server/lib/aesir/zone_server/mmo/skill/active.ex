@@ -287,7 +287,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Active do
   target (the party and guild relation is checked by the engine); this returns what the
   use settles as instead, with the meanings `cast/4` documents; an error refuses
   it before anything is paid. A skill without it succeeds with nothing changed:
-  its effect is shown and its catalysts are spent.
+  its catalysts are spent but no effect is shown.
   """
   @callback cast_at_skill_unit(caster(), pos_integer(), Definition.t()) ::
               {:ok, caster()}

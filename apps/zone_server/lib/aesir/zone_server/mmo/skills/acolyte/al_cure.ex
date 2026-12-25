@@ -35,6 +35,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlCure do
 
   @behaviour Active
 
+  @impl Active
+  defdelegate cast_at_skill_unit(caster, target, level, definition), to: Effect, as: :show_on_cell
+
   @statuses_to_remove [:sc_silence, :sc_blind, :sc_confusion, :sc_bitescar]
 
   @doc """

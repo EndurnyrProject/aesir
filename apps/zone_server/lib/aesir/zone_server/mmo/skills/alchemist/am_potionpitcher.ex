@@ -162,19 +162,34 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
   anything is paid. A monster's throw has nothing to spend.
   """
   @impl Active
-  def cast_at_skill_unit(%PlayerState{} = caster, level, _definition) do
+  def cast_at_skill_unit(%PlayerState{} = caster, {:unit, id} = target, level, _definition) do
     item_id = potion_for_level(level)
 
     with index when not is_nil(index) <- ItemContainer.stackable_index(caster.inventory, item_id),
-         {:ok, _potion, thrower, _damages} <- run_script(caster, item_id),
+         {:ok, potion, thrower, _damages} <- run_script(caster, item_id),
          {:ok, inventory, change} <- ItemContainer.remove(caster.inventory, index, 1) do
+      recipient = PotionRecovery.skill_unit(id)
+      shown = PotionRecovery.player_shown(PotionRecovery.thrower(caster), recipient, potion)
+      show_throw(caster, target, level, recipient.ref, shown)
       {:ok, take_potion(caster, thrower, inventory, change)}
     else
       _missing -> {:error, :missing_potion}
     end
   end
 
-  def cast_at_skill_unit(caster, _level, _definition), do: {:ok, caster}
+  def cast_at_skill_unit(caster, {:unit, id} = target, level, _definition) do
+    recipient = PotionRecovery.skill_unit(id)
+
+    show_throw(
+      caster,
+      target,
+      level,
+      recipient.ref,
+      PotionRecovery.monster_throw(level, recipient)
+    )
+
+    {:ok, caster}
+  end
 
   @doc """
   Shows a throw at `target` whose recipient is `ref`: the skill's own effect,

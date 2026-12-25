@@ -50,6 +50,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpAssumptio do
 
   @behaviour Active
 
+  @impl Active
+  defdelegate cast_at_skill_unit(caster, target, level, definition),
+    to: Effect,
+    as: :show_refusal_on_cell
+
   @doc """
   A player may not use it on another player's homunculus: the use is dropped
   silently before the cast begins.

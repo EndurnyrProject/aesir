@@ -378,7 +378,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SupportAtSkillUnitTest do
         guild_id: @guild,
         inventory: inventory,
         stats: %{
-          combat_stats: %CombatStats{},
+          combat_stats: %CombatStats{heal_matk_min: 0, heal_matk_max: 0},
           current_state: %{hp: 5_000, sp: 5_000},
           derived_stats: %{max_hp: 5_000, max_sp: 5_000},
           progression: %{

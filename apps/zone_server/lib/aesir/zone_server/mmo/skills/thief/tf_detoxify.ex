@@ -26,6 +26,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Thief.TfDetoxify do
 
   @behaviour Active
 
+  @impl Active
+  defdelegate cast_at_skill_unit(caster, target, level, definition), to: Effect, as: :show_on_cell
+
   @statuses_to_remove [:sc_poison, :sc_dpoison]
 
   @doc "A player may support only their own Homunculus; any other is refused silently."

@@ -179,6 +179,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
     unit({:mob, mob.instance_id}, stats.vit, stats.int, mob.calculated.max_hp, 0)
   end
 
+  @doc "Skill units use one VIT, INT and maximum HP/SP for the displayed potion amounts."
+  @spec skill_unit(integer()) :: recipient()
+  def skill_unit(id), do: unit({:skill_unit, id}, 1, 1, 1, 1)
+
   defp unit(ref, vit, int, max_hp, max_sp) do
     %{
       ref: ref,
@@ -279,6 +283,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
       do: {hp * 3, sp},
       else: {hp, sp}
   end
+
+  defp healing_penalty(amounts, {:skill_unit, _id}), do: amounts
 
   defp healing_penalty({hp, sp}, {type, id}) do
     penalty = StatusInterpreter.heal_penalty(type, id)

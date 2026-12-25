@@ -64,6 +64,22 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Effect do
     })
   end
 
+  @doc "Shows an unconditional support effect on a skill unit without changing it."
+  @spec show_on_cell(Active.caster(), {:unit, integer()}, pos_integer(), Definition.t()) ::
+          {:ok, Active.caster()}
+  def show_on_cell(caster, target, level, definition) do
+    show(caster, target, level, definition)
+    {:ok, caster}
+  end
+
+  @doc "Shows the refused status start on a skill unit without failing the paid cast."
+  @spec show_refusal_on_cell(Active.caster(), {:unit, integer()}, pos_integer(), Definition.t()) ::
+          {:ok, Active.caster()}
+  def show_refusal_on_cell(caster, target, level, definition) do
+    show(caster, target, level, definition, {:error, :invalid_target})
+    {:ok, caster}
+  end
+
   @doc """
   Shows another skill's effect around `target` (a heal number); `source_id` 0
   means no source. `outcome` decides the result as it does for `show/5`.

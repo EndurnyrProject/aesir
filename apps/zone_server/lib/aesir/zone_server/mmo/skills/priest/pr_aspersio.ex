@@ -37,6 +37,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrAspersio do
 
   @behaviour Active
 
+  @impl Active
+  defdelegate cast_at_skill_unit(caster, target, level, definition),
+    to: Effect,
+    as: :show_refusal_on_cell
+
   # The whole target decision is the implementation's, after the requirement is
   # paid: the reference refuses a non-undead monster there, and it reports that
   # with the animation rather than a cast failure; an undead target that is not

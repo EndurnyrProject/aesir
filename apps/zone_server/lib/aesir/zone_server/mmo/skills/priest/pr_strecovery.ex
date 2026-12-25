@@ -37,6 +37,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
 
   @behaviour Active
 
+  @impl Active
+  defdelegate cast_at_skill_unit(caster, target, level, definition), to: Effect, as: :show_on_cell
+
   @undead_delay_ms 1_000
   @supported_body_statuses [:sc_stone, :sc_freeze, :sc_stun, :sc_sleep, :sc_stonewait]
 

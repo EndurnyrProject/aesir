@@ -341,14 +341,18 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   @doc """
   Heals the mob as `handle_heal/2` does, then shows `skill_id`'s effect on it
   from `source_id` with the HP it accepted: 0 in Frenzy or at full HP. A dead
-  mob shows nothing.
+  mob shows nothing. Full Heal also resets damage credit even if no HP is restored.
   """
   @spec handle_heal(integer(), MobState.t(), {non_neg_integer(), integer()}) ::
           {:noreply, MobState.t()}
   def handle_heal(_amount, %{is_dead: true} = state, _shown_as), do: {:noreply, state}
 
-  def handle_heal(amount, state, {source_id, skill_id}) do
-    {:noreply, healed} = handle_heal(amount, state)
+  def handle_heal(amount, state, {source_id, skill_id} = shown_as) do
+    # Only Full Heal shows a source-less Heal number.
+    target = if shown_as == {0, 28}, do: MobState.clear_aggro(state), else: state
+    {:noreply, healed} = handle_heal(amount, target)
+    if healed.hp == state.hp and target != state, do: StateCommit.commit(healed)
+
     CastEffect.show_as(source_id, {:mob, state.instance_id}, skill_id, healed.hp - state.hp)
     {:noreply, healed}
   end
