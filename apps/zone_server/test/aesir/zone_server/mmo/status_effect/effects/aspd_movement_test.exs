@@ -6,7 +6,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AspdMovementTest do
   alias Aesir.ZoneServer.Mmo.Efst
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects
 
-  # {module, status id, expected modifier map for val1: 10, icon atom | nil}
+  # {module, status id, expected modifier map for val1: 10, icon atom | nil}. The
+  # attack speed potions pass the item value only in renewal.
   @aspd [
     {Effects.AspdPotion0, :sc_aspdpotion0, %{aspd: 10}, :atthaste_potion1},
     {Effects.AspdPotion1, :sc_aspdpotion1, %{aspd: 10}, :atthaste_potion2},
@@ -31,13 +32,33 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AspdMovementTest do
 
   @aspd_potion_ids [:sc_aspdpotion0, :sc_aspdpotion1, :sc_aspdpotion2, :sc_aspdpotion3]
 
+  # Classic reads the tier, 5 * (2 + tier) percent, whatever the item passes.
+  @classic_potions [
+    {Effects.AspdPotion0, :sc_aspdpotion0, %{aspd_rate: 10}},
+    {Effects.AspdPotion1, :sc_aspdpotion1, %{aspd_rate: 15}},
+    {Effects.AspdPotion2, :sc_aspdpotion2, %{aspd_rate: 20}},
+    {Effects.AspdPotion3, :sc_aspdpotion3, %{aspd_rate: 25}}
+  ]
+
   defp entry(type, val1), do: build(:status_entry, type: type, val1: val1)
 
   describe "modifiers/2" do
     for {module, type, map, _icon} <- @all do
+      if type in @aspd_potion_ids, do: @tag(game_mode: :renewal)
+
       test "#{inspect(module)} emits #{inspect(map)} for val1: 10" do
         assert unquote(Macro.escape(map)) ==
                  unquote(module).modifiers(entry(unquote(type), 10), %{})
+      end
+    end
+
+    for {module, type, map} <- @classic_potions do
+      @tag game_mode: :pre_renewal
+      test "#{inspect(module)} emits #{inspect(map)} in classic whatever val1 is" do
+        for val1 <- [0, 10] do
+          assert unquote(Macro.escape(map)) ==
+                   unquote(module).modifiers(entry(unquote(type), val1), %{})
+        end
       end
     end
 
@@ -64,15 +85,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AspdMovementTest do
 
       for {module, _type, _map, _icon} <- @all -- [List.last(@movement)] do
         assert :buff in module.metadata().properties
-      end
-    end
-  end
-
-  describe "aspd potion mutual end_on_start" do
-    for {module, type, _map, _icon} <- @aspd, type in @aspd_potion_ids do
-      test "#{inspect(module)} ends the other three aspd potions" do
-        ends = unquote(module).metadata().end_on_start
-        assert Enum.sort(ends) == Enum.sort(@aspd_potion_ids -- [unquote(type)])
       end
     end
   end

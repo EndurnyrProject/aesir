@@ -5,7 +5,9 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas.PreRenewal do
   Initial hard defenses precede passives. The weapon range is base DEX to base
   STR plus level, each moved only by status weapon ATK and held to `0..65_535`;
   an excessive DEX collapses it to its maximum. The DEX/AGI attack-delay
-  reduction uses one combined division. Effective MATK is fixed at its maximum.
+  reduction uses one combined division. The strongest quicken and the attack
+  speed potion then come off that delay as milliseconds, one per thousandth of
+  their rate. Effective MATK is fixed at its maximum.
   """
 
   @behaviour Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas
@@ -38,6 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas.PreRenewal do
     }
 
     stat_delay = div((1_000 - 4 * stats.agi - stats.dex) * input.base_attack_delay_ms, 1_000)
-    HomunculusFormulas.finish(combat, input, stat_delay)
+    haste = 10 * Map.get(mods, :aspd_rate_max, 0) + Map.get(mods, :hom_attack_delay_cut, 0)
+    HomunculusFormulas.finish(combat, input, stat_delay - haste)
   end
 end

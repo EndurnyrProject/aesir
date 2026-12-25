@@ -5,8 +5,9 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas.Renewal do
   Most stats carry the level stat weight, `level / 10`; HIT and the transient
   quotients read the bare stat. The weapon bounds are set once from the base
   stats and no status moves them. DEX and AGI attack-delay reductions truncate
-  separately. Effective MATK is fixed at its maximum, while displayed critical
-  never grants a combat chance.
+  separately, then the strongest quicken and the attack speed potion are summed
+  and taken off as one percentage. Effective MATK is fixed at its maximum, while
+  displayed critical never grants a combat chance.
   """
 
   @behaviour Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas
@@ -53,6 +54,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas.Renewal do
 
     delay = input.base_attack_delay_ms
     stat_delay = delay - div(delay * (stats.dex + w), 1_000) - div((stats.agi + w) * delay, 250)
-    HomunculusFormulas.finish(combat, input, stat_delay)
+    haste = Map.get(mods, :aspd_fixed_max, 0) + Map.get(mods, :hom_attack_delay_cut, 0)
+    HomunculusFormulas.finish(combat, input, stat_delay - div(stat_delay * haste, 100))
   end
 end

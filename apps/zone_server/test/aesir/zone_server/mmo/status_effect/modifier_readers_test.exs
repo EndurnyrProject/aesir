@@ -52,7 +52,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierReadersTest do
                :aspd_assncross,
                :aspd_rate_max,
                :aspd_rate_strongest,
-               :hom_aspd_rate,
                :critical,
                :critical_rate,
                :crit_atk_rate,

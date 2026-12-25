@@ -2,9 +2,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Fleet do
   @moduledoc """
   Filir's Fleeting Move attack-speed and ATK status.
 
-  The player quicken group uses a fixed 5 in renewal and the captured per-mille
-  rate converted to percent in pre-renewal. Homunculus timing retains its
-  existing per-mille channel.
+  It joins the quicken group, which counts only its strongest member: a fixed 5
+  in renewal, and the captured rate of 30 thousandths per level, held in percent,
+  in classic.
   """
 
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
@@ -25,6 +25,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Fleet do
         :pre_renewal -> %{aspd_rate_max: div(instance.val2, 10)}
       end
 
-    Map.merge(%{hom_aspd_rate: instance.val2, atk_rate: instance.val3}, group)
+    Map.put(group, :atk_rate, instance.val3)
   end
 end

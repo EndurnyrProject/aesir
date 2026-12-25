@@ -1,6 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.StatusEffect.HomunculusStatusTest do
   use Aesir.ZoneServer.IntegrationCase
 
+  alias Aesir.Commons.GameMode
   alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Homunculus
@@ -403,9 +404,15 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.HomunculusStatusTest do
              int: 20,
              def: 15,
              atk_rate: 65,
-             hom_aspd_rate: 120,
              flee: 50
-           } = ModifierCalculator.get_all_modifiers(:homunculus, gid)
+           } = modifiers = ModifierCalculator.get_all_modifiers(:homunculus, gid)
+
+    # Fleet joins the quicken group: a fixed 5 in renewal, its rate in percent in classic.
+    assert Map.take(modifiers, [:aspd_fixed_max, :aspd_rate_max]) ==
+             if(GameMode.mode() == :renewal,
+               do: %{aspd_fixed_max: 5},
+               else: %{aspd_rate_max: 12}
+             )
 
     assert {:error, :prevented} =
              Interpreter.apply_status(:homunculus, gid, :sc_change, val2: 60, val3: 40)

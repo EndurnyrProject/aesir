@@ -1,13 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AspdPotion2 do
   @moduledoc """
-  Attack-speed potion, tier 2 (SC_ASPDPOTION2).
-
-  Grants flat ASPD points by `val1` for the duration (renewal; items pass 9).
-
-  Deviation from rAthena: rAthena keeps all four ASPD potions active and honours
-  only the highest tier's value. Aesir's modifier merge sums shared keys, so the
-  four potions list each other in `end_on_start` (replace-on-drink) to prevent
-  stacking — the cheapest behaviour that avoids the merge-sum inflating ASPD.
+  Attack-speed potion, tier 2 (SC_ASPDPOTION2). `AspdPotion` holds the attack
+  speed it gives.
   """
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
     id: :sc_aspdpotion2,
@@ -17,9 +11,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AspdPotion2 do
     clear_buff_flags: [:remove_on_hermode],
     properties: [:buff],
     calc_flags: [:aspd],
-    icon: :atthaste_potion3,
-    end_on_start: [:sc_aspdpotion0, :sc_aspdpotion1, :sc_aspdpotion3]
+    icon: :atthaste_potion3
+
+  alias Aesir.ZoneServer.Mmo.StatusEffect.AspdPotion
 
   @impl true
-  def modifiers(instance, _context), do: %{aspd: instance.val1}
+  def modifiers(instance, context), do: AspdPotion.modifiers(2, instance, context)
 end

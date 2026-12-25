@@ -183,7 +183,14 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
                fleet.expires_at <= after_ + duration(rank)
 
       modifiers = ModifierCalculator.get_all_modifiers(:homunculus, @gid)
-      assert modifiers.hom_aspd_rate == 30 * rank
+
+      # Renewal gives a fixed 5 at every rank, classic 30 thousandths a rank held in percent.
+      assert Map.take(modifiers, [:aspd_fixed_max, :aspd_rate_max]) ==
+               if(GameMode.mode() == :renewal,
+                 do: %{aspd_fixed_max: 5},
+                 else: %{aspd_rate_max: 3 * rank}
+               )
+
       assert modifiers.atk_rate == 5 + 5 * rank
 
       baseline = Stats.recompute(fleet_session.homunculus, %{})

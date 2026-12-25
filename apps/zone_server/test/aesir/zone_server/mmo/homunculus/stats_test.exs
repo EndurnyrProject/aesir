@@ -154,7 +154,8 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.StatsTest do
       haste_rate: 80,
       def: 15,
       atk_rate: 40,
-      hom_aspd_rate: 120,
+      aspd_fixed_max: 5,
+      aspd_rate_max: 12,
       flee: 50
     }
 
@@ -177,7 +178,8 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.StatsTest do
     assert effective.combat_stats.critical_rate == 0
     assert effective.combat_stats.matk_min == mode_value(124, 126)
     assert effective.combat_stats.matk_max == mode_value(124, 126)
-    assert effective.attack_delay_ms == mode_value(530, 542)
+    # Fleet level 4: renewal 603 - 603 * 5 / 100, classic 616 - 30 * 4.
+    assert effective.attack_delay_ms == mode_value(573, 496)
   end
 
   test "status ATK, status weapon ATK and flat status MATK reach the mode formulas" do

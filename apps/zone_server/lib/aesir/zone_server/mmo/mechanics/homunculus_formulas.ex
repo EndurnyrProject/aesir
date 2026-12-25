@@ -20,7 +20,10 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas do
   @typedoc """
   Already aggregated stat-derivation modifiers, not damage-stage rates. `batk`
   and `batk_rate` are the status ATK stages, `watk` the status weapon ATK and
-  `matk` the flat status MATK.
+  `matk` the flat status MATK. The strongest quicken is `aspd_fixed_max` in
+  renewal and `aspd_rate_max`, in percent, in classic. `hom_attack_delay_cut` is
+  the attack speed potion, a percentage of the delay in renewal and milliseconds
+  in classic.
   """
   @type modifiers :: %{
           optional(
@@ -32,7 +35,9 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas do
             | :mdef
             | :hit
             | :flee
-            | :hom_aspd_rate
+            | :aspd_fixed_max
+            | :aspd_rate_max
+            | :hom_attack_delay_cut
             | :blind_accuracy_rate
           ) => integer()
         }
@@ -114,11 +119,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas do
 
   @doc false
   @spec finish(mode_combat_stats(), input(), integer()) :: result()
-  def finish(combat, input, stat_delay) do
-    haste = input.modifiers |> Map.get(:hom_aspd_rate, 0) |> max(0) |> min(1_000)
-    bounded_delay = stat_delay |> max(100) |> min(8_000)
-    delay = div(bounded_delay * (1_000 - haste), 1_000) |> max(100) |> min(8_000)
-
+  def finish(combat, input, attack_delay) do
     blind_rate = Map.get(input.modifiers, :blind_accuracy_rate, 0)
     matk = clamp_ushort(combat.matk + Map.get(input.modifiers, :matk, 0))
 
@@ -134,7 +135,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas do
         perfect_dodge: 0
       })
 
-    %{combat_stats: combat, attack_delay_ms: delay}
+    %{combat_stats: combat, attack_delay_ms: attack_delay |> max(100) |> min(8_000)}
   end
 
   defp clamp_ushort(value), do: value |> max(0) |> min(65_535)

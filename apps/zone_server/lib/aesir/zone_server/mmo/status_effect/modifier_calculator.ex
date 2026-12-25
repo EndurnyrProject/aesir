@@ -7,7 +7,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator do
   more than one status. Movement slows and hastes and walk-speed floors keep
   the strongest value. Attack-speed group keys also keep their maximum.
   Overrides and non-numeric modifiers (e.g. the atom-valued `attack_element`)
-  take the newer value.
+  take the newer value. Of the attack speed potions held, only the highest tier
+  contributes.
   """
 
   alias Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags
@@ -28,6 +29,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator do
   ]
 
   @suppressed_by_quagmire [:aspd_fixed_max, {:own_percent, :agi}, {:own_percent, :dex}]
+
+  @aspd_potions [:sc_aspdpotion3, :sc_aspdpotion2, :sc_aspdpotion1, :sc_aspdpotion0]
 
   @stats [:str, :agi, :vit, :int, :dex, :luk, :pow, :sta, :wis, :spl, :con, :crt]
 
@@ -116,6 +119,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator do
 
     modifiers =
       statuses
+      |> drop_outranked_potions()
       |> Enum.sort_by(&{&1.started_at, &1.type})
       |> Enum.reduce(%{}, fn instance, acc ->
         case Registry.get_definition(instance.type) do
@@ -132,6 +136,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator do
     if Enum.any?(statuses, &(&1.type == :sc_quagmire)),
       do: Map.drop(modifiers, @suppressed_by_quagmire),
       else: modifiers
+  end
+
+  defp drop_outranked_potions(statuses) do
+    held = Enum.map(statuses, & &1.type)
+    outranked = @aspd_potions |> Enum.filter(&(&1 in held)) |> Enum.drop(1)
+    Enum.reject(statuses, &(&1.type in outranked))
   end
 
   @doc """

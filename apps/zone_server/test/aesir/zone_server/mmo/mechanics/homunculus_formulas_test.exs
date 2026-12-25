@@ -156,9 +156,10 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulasTest do
     assert Renewal.derive(inputs).attack_delay_ms == 648
     assert PreRenewal.derive(inputs).attack_delay_ms == 661
 
-    inputs = %{inputs | modifiers: %{hom_aspd_rate: 150}}
-    assert Renewal.derive(inputs).attack_delay_ms == 550
-    assert PreRenewal.derive(inputs).attack_delay_ms == 561
+    # Fleet level 5: renewal 648 - 648 * 5 / 100, classic 661 - 30 * 5.
+    inputs = %{inputs | modifiers: %{aspd_fixed_max: 5, aspd_rate_max: 15}}
+    assert Renewal.derive(inputs).attack_delay_ms == 616
+    assert PreRenewal.derive(inputs).attack_delay_ms == 511
   end
 
   test "delay and haste limits remain bounded and accuracy floors at one" do
@@ -167,13 +168,19 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulasTest do
 
     for module <- [Renewal, PreRenewal] do
       assert module.derive(inputs).attack_delay_ms == 8_000
-      assert module.derive(%{inputs | modifiers: %{hom_aspd_rate: 750}}).attack_delay_ms == 2_000
-      assert module.derive(%{inputs | modifiers: %{hom_aspd_rate: -50}}).attack_delay_ms == 8_000
-      assert module.derive(%{inputs | modifiers: %{hom_aspd_rate: 1_500}}).attack_delay_ms == 100
       assert module.derive(%{inputs | effective: %{zero | agi: 1_000}}).attack_delay_ms == 100
 
       assert %{combat_stats: %{hit: 1, flee: 1}} =
                module.derive(%{inputs | modifiers: %{hit: -1_000, flee: -1_000}})
+    end
+
+    # Only the final delay is bounded. Renewal takes the percentage of
+    # 20_000 - 80 - 320 = 19_600 ms: 4_900, 20_580 and -9_800. Classic takes 10 ms
+    # per point off 20_000 ms: 19_250, 20_050 and 18_500.
+    for {haste, renewal, classic} <- [{75, 4_900, 8_000}, {-5, 8_000, 8_000}, {150, 100, 8_000}] do
+      hasted = %{inputs | modifiers: %{aspd_fixed_max: haste, aspd_rate_max: haste}}
+      assert Renewal.derive(hasted).attack_delay_ms == renewal
+      assert PreRenewal.derive(hasted).attack_delay_ms == classic
     end
 
     # Renewal soft DEF keeps the level stat weight: 4 + 4 / 2.

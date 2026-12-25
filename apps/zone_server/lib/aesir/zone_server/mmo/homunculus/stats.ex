@@ -75,7 +75,9 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.Stats do
             :mdef,
             :hit,
             :flee,
-            :hom_aspd_rate,
+            :aspd_fixed_max,
+            :aspd_rate_max,
+            :hom_attack_delay_cut,
             :blind_accuracy_rate
           ],
           &{&1, modifier(modifiers, &1)}
