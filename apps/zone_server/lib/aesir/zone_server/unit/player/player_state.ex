@@ -348,6 +348,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     # spawn. Read-only for now (no marriage system); backs the `getpartnerid`
     # script read.
     field :partner_id, non_neg_integer(), default: 0
+
+    # Adopted child's char id (0 = none), sourced from the Character at spawn.
+    # Read-only for now (no adoption system); the Ka- skills accept the child.
+    field :child, non_neg_integer(), default: 0
   end
 
   @doc "Returns the player's group combat bans and any session attack immunity."
@@ -373,6 +377,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
       pvp_won: character.pvp_won,
       pvp_lost: character.pvp_lost,
       partner_id: character.partner_id,
+      child: character.child,
       sex: character.sex,
       hair: LookType.cap_hair(character.hair),
       hair_color: LookType.cap_hair_color(character.hair_color),

@@ -85,8 +85,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ParryingTest do
     assert :sc_parrying in Registry.statuses_implementing(:absorb_damage)
 
     stages = Interpreter.absorb_stages()
-    assert Enum.take(stages, -4) == [:sc_parrying, :sc_dodge, :sc_utsusemi, :sc_bunsinjyutsu]
-    assert Enum.at(stages, -6) == :sc_autoguard
+
+    assert Enum.take(stages, -5) == [
+             :sc_parrying,
+             :sc_dodge,
+             :sc_kaupe,
+             :sc_utsusemi,
+             :sc_bunsinjyutsu
+           ]
+
+    assert Enum.at(stages, -7) == :sc_autoguard
   end
 
   defp weapon_hit(damage, skill_id \\ nil),

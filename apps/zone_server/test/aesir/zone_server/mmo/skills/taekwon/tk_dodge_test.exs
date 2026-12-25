@@ -131,7 +131,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkDodgeTest do
       at = &Enum.find_index(stages, fn id -> id == &1 end)
 
       assert at.(:sc_parrying) + 1 == at.(:sc_dodge)
-      assert at.(:sc_dodge) + 1 == at.(:sc_utsusemi)
+      assert at.(:sc_dodge) < at.(:sc_utsusemi)
     end
 
     test "shows Tumbling and hands the block to the holder's session" do

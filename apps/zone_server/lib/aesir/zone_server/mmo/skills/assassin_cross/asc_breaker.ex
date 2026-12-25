@@ -16,7 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscBreaker do
   damage statuses on its own (Lex Aeterna doubles each part and ends only on
   this one) and the siege rate, and is added even when the weapon part misses.
   20 SP to level 5 and 30 after; a 0.7-second cast and an after-cast delay of one
-  second plus 0.2 per level above 1. Kaupe would not end on the weapon part.
+  second plus 0.2 per level above 1. Kaupe blocks the weapon part without ending.
 
   Monsters cast it too, with their own STR, INT and level.
   """

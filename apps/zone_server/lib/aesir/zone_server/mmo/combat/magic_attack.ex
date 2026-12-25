@@ -438,7 +438,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   are not recalculated. Element and level options describe the hit to its recipients.
   `:additional_effect` and `:report_hit` behave as `apply_skill_unit_damage/8`
   documents. `:earthquake_flag` (default `false`) marks the first strike of an
-  Earthquake field, the only one Tumbling may block.
+  Earthquake field, the only one Tumbling or Kaupe may block.
   """
   @spec deliver_skill_unit_hit(prepared_ground_hit(), non_neg_integer(), keyword()) ::
           :ok | {:ok, hit_report()}

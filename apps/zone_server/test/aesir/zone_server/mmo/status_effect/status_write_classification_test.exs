@@ -51,6 +51,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusWriteClassificationTest do
       :silent_values,
     {"mmo/status_effect/effects/poison_react.ex", :claim_charge, :replace_status_if_current} =>
       :silent_values,
+    {"mmo/status_effect/effects/kaupe.ex", :spend, :replace_status_if_current} => :spend,
     {"mmo/skills/professor/pf_spiderweb.ex", :extend_hold, :replace_status_if_current} =>
       :silent_values,
     {"mmo/skills/professor/pf_spiderweb.ex", :release, :replace_status_if_current} =>
