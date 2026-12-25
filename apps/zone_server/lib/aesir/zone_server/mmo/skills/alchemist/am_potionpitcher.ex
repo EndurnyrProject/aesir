@@ -3,9 +3,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
   Potion Pitcher (AM_POTIONPITCHER).
 
   A player throws the level's potion (Red, Orange, Yellow, White, then Blue) at
-  itself, a party or guild member, or its own Homunculus for 1 SP with a 0.5 s
-  delay. The thrower reads the potion's script amounts without healing anyone
-  and computes the whole recovery with `Combat.PotionRecovery`; a deferred
+  itself, its own Homunculus, or a unit on its side (a party member, a member of
+  its guild or an allied one, or a monster one of them summoned) for 1 SP with a
+  0.5 s delay. The thrower reads the potion's script amounts without healing
+  anyone and computes the whole recovery with `Combat.PotionRecovery`; a status
+  the script starts lands on the recipient for half its duration. A deferred
   descriptor settles the potion and the cast costs, then the recipient takes the
   result as a plain heal (Frenzy refuses the HP).
 
@@ -18,7 +20,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
 
   A monster throws its level's table amount on itself or a friend, with no
   potion; a throw at the Emperium heals nothing. A player can never target the
-  Emperium (only itself, its allies and its own Homunculus).
+  Emperium.
+
+  Aid Berserk Potion throws its potion through the functions here.
   """
   use Aesir.ZoneServer.Mmo.Skill,
     id: 231,
@@ -46,6 +50,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
   alias Aesir.ZoneServer.Unit.ItemContainer
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.ScriptVitals
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @behaviour Active
@@ -57,6 +62,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
 
   # CompiledItemScripts is created at runtime by ScriptCompiler.compile_all!/1.
   @compile {:no_warn_undefined, CompiledItemScripts}
+
+  @typedoc """
+  A paid throw the thrower's session settles: the recipient, the HP and SP it
+  takes, the HP and SP shown, and the damage the script dealt the thrower.
+  """
+  @type delivery ::
+          {:potion_delivery, Unit.Ref.t(), {:potion, integer(), integer()},
+           {integer(), integer()}, [ScriptVitals.damage()]}
 
   @doc """
   A player's throw at a Homunculus other than their own is refused silently
@@ -78,33 +91,28 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
   def skilluse_check(_caster, _target, _level, _definition), do: :ok
 
   @doc """
-  The cast end accepts the thrower, the thrower's own Homunculus, and a party
-  or guild member; another player is the generic failure. A dead recipient
-  passes here and the paid throw ends without effect.
+  The cast end accepts the thrower, the thrower's own Homunculus, and a unit on
+  its side: a party member, a member of its guild or an allied one, or a monster
+  one of them summoned, under the map's versus rules. Any other unit is the
+  generic failure. A dead recipient passes here and the paid throw ends without
+  effect.
   """
   @impl Active
   @spec validate(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
           :ok | {:error, atom()}
   def validate(%PlayerState{character_id: id}, target, _level, _definition)
-      when target in [:self, {:unit, id}],
+      when target in [:self, {:unit, id}, {:unit, {:player, id}}],
       do: :ok
-
-  def validate(%PlayerState{} = caster, {:unit, {:player, target_id}}, level, definition),
-    do: validate(caster, {:unit, target_id}, level, definition)
 
   def validate(%PlayerState{} = caster, {:unit, {:homunculus, _gid}} = target, level, definition),
     do: skilluse_check(caster, target, level, definition)
 
-  def validate(%PlayerState{} = caster, {:unit, target_id}, _level, _definition)
-      when is_integer(target_id) do
-    case UnitRegistry.get_unit(:player, target_id) do
-      {:ok, {PlayerState, %PlayerState{} = target, _pid}} ->
-        if allied?(caster, target),
-          do: :ok,
-          else: {:error, :invalid_target}
-
-      _other ->
-        {:error, :invalid_target}
+  def validate(%PlayerState{} = caster, {:unit, _id} = target, _level, _definition) do
+    with {:ok, unit} <- target_state(caster, target),
+         true <- Targeting.ally?(caster, unit) do
+      :ok
+    else
+      _no_ally -> {:error, :invalid_target}
     end
   end
 
@@ -122,15 +130,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
     item_id = potion_for_level(level)
 
     with :ok <- validate(caster, target, level, definition),
-         :ok <- living_recipient(target),
+         {:ok, unit} <- living_target(caster, target),
          index when not is_nil(index) <- ItemContainer.stackable_index(caster.inventory, item_id),
-         {:ok, recipient} <- recipient(caster, target),
-         {:ok, potion, thrower, damages} <- run_script(caster, item_id),
+         recipient = PotionRecovery.recipient(unit, definition.id),
+         {:ok, thrower, delivery} <- throw_potion(caster, recipient, item_id, definition),
          {:ok, inventory, change} <- ItemContainer.remove(caster.inventory, index, 1) do
-      shown = PotionRecovery.player_shown(PotionRecovery.thrower(caster), recipient, potion)
-      {hp, sp} = PotionRecovery.restored(shown, recipient)
-      updated = take_potion(caster, thrower, inventory, change)
-      {:deferred, updated, {:potion_delivery, recipient.ref, {:potion, hp, sp}, shown, damages}}
+      {:deferred, take_potion(caster, thrower, inventory, change), delivery}
     else
       :recipient_dead -> {:skipped, caster, :target_dead}
       nil -> {:error, :missing_potion}
@@ -140,14 +145,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
     end
   end
 
-  def cast(%MobState{} = caster, target, level, _definition) do
-    case mob_recipient(caster, Active.target_unit_ref(caster, target)) do
+  def cast(%MobState{} = caster, target, level, definition) do
+    case mob_recipient(caster, Active.target_unit_ref(caster, target), definition) do
       :emperium ->
         {:ok, caster}
 
       {:ok, recipient} ->
         {hp, sp} = PotionRecovery.monster_throw(level, recipient)
-        show_throw(caster, target, level, recipient.ref, {hp, sp})
+        show_throw(caster, target, level, recipient.ref, {hp, sp}, definition)
         deliver_from_mob(recipient.ref, hp, sp, caster.instance_id)
         {:ok, caster}
 
@@ -162,53 +167,85 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
   anything is paid. A monster's throw has nothing to spend.
   """
   @impl Active
-  def cast_at_skill_unit(%PlayerState{} = caster, {:unit, id} = target, level, _definition) do
+  def cast_at_skill_unit(%PlayerState{} = caster, target, level, definition) do
     item_id = potion_for_level(level)
 
     with index when not is_nil(index) <- ItemContainer.stackable_index(caster.inventory, item_id),
-         {:ok, potion, thrower, _damages} <- run_script(caster, item_id),
+         {:ok, thrower} <- throw_at_skill_unit(caster, target, level, item_id, definition),
          {:ok, inventory, change} <- ItemContainer.remove(caster.inventory, index, 1) do
-      recipient = PotionRecovery.skill_unit(id)
-      shown = PotionRecovery.player_shown(PotionRecovery.thrower(caster), recipient, potion)
-      show_throw(caster, target, level, recipient.ref, shown)
       {:ok, take_potion(caster, thrower, inventory, change)}
     else
       _missing -> {:error, :missing_potion}
     end
   end
 
-  def cast_at_skill_unit(caster, {:unit, id} = target, level, _definition) do
+  def cast_at_skill_unit(caster, {:unit, id} = target, level, definition) do
+    recipient = PotionRecovery.skill_unit(id)
+    shown = PotionRecovery.monster_throw(level, recipient)
+    show_throw(caster, target, level, recipient.ref, shown, definition)
+    {:ok, caster}
+  end
+
+  @doc "Throws a player's `item_id` at a skill unit: shown, with nothing to heal there."
+  @spec throw_at_skill_unit(
+          PlayerState.t(),
+          {:unit, integer()},
+          pos_integer(),
+          pos_integer(),
+          Definition.t()
+        ) :: {:ok, PlayerState.t()} | {:error, term()}
+  def throw_at_skill_unit(caster, {:unit, id} = target, level, item_id, definition) do
     recipient = PotionRecovery.skill_unit(id)
 
-    show_throw(
-      caster,
-      target,
-      level,
-      recipient.ref,
-      PotionRecovery.monster_throw(level, recipient)
-    )
+    with {:ok, thrower, {:potion_delivery, ref, _healed, shown, _damages}} <-
+           throw_potion(caster, recipient, item_id, definition) do
+      show_throw(caster, target, level, ref, shown, definition)
+      {:ok, thrower}
+    end
+  end
 
-    {:ok, caster}
+  @doc """
+  Runs `item_id`'s script for a throw at `recipient` and computes what it
+  restores there. The thrower comes back with whatever the script did to it,
+  beside the descriptor the thrower's session settles and delivers.
+  """
+  @spec throw_potion(PlayerState.t(), PotionRecovery.recipient(), pos_integer(), Definition.t()) ::
+          {:ok, PlayerState.t(), delivery()} | {:error, term()}
+  def throw_potion(caster, recipient, item_id, definition) do
+    with {:ok, potion, thrower, damages} <- run_script(caster, item_id, recipient.ref) do
+      shown =
+        caster
+        |> PotionRecovery.thrower(definition.id)
+        |> PotionRecovery.player_shown(recipient, potion)
+
+      {hp, sp} = PotionRecovery.restored(shown, recipient)
+      {:ok, thrower, {:potion_delivery, recipient.ref, {:potion, hp, sp}, shown, damages}}
+    end
   end
 
   @doc """
   Shows a throw at `target` whose recipient is `ref`: the skill's own effect,
-  then Heal's number with no source unless only SP is shown, then SP
-  Recovery's number when SP is shown.
+  then Heal's number with no source, then SP Recovery's number when SP is shown.
+  A Potion Pitcher throw that restores neither still shows Heal's 0; any other
+  shows Heal's number only for HP.
   """
   @spec show_throw(
           PlayerState.t() | MobState.t(),
           Active.target(),
           pos_integer(),
           Unit.Ref.t(),
-          {non_neg_integer(), non_neg_integer()}
+          {non_neg_integer(), non_neg_integer()},
+          Definition.t()
         ) :: :ok
-  def show_throw(caster, target, level, ref, {hp, sp}) do
-    Effect.show(caster, target, level, definition())
-    if hp > 0 or sp <= 0, do: Effect.show_as(0, ref, @heal, hp)
+  def show_throw(caster, target, level, ref, {hp, sp}, definition) do
+    Effect.show(caster, target, level, definition)
+    if heal_shown?(definition, hp, sp), do: Effect.show_as(0, ref, @heal, hp)
     if sp > 0, do: Effect.show_as(0, ref, @sp_recovery, sp)
     :ok
   end
+
+  defp heal_shown?(%Definition{name: :am_potionpitcher}, hp, sp), do: hp > 0 or sp <= 0
+  defp heal_shown?(_definition, hp, _sp), do: hp > 0
 
   # The script's own `heal` heals the thrower, so the throw commits the state
   # it left (and settles any HP damage it dealt after the commit).
@@ -232,16 +269,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
   @spec read_potion(PlayerState.t(), pos_integer()) ::
           {:ok, PotionRecovery.potion()} | {:error, term()}
   def read_potion(%PlayerState{} = caster, item_id) do
-    with {:ok, potion, _thrower, _damages} <- run_script(caster, item_id), do: {:ok, potion}
+    with {:ok, potion, _thrower, _damages} <- run_script(caster, item_id, nil), do: {:ok, potion}
   end
 
-  defp run_script(%PlayerState{} = caster, item_id) do
+  defp run_script(%PlayerState{} = caster, item_id, target_ref) do
     ctx = %Ctx{
       char_id: caster.character_id,
       account_id: caster.account_id,
       connection_pid: nil,
       game_state: caster,
-      source: {:potion_pitch, item_id}
+      source: {:potion_pitch, item_id},
+      potion_target: target_ref
     }
 
     case CompiledItemScripts.on_use(item_id, ctx) do
@@ -258,54 +296,52 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher do
   defp record({:potion_pitch, :percent, hp, sp}, potion), do: %{potion | per_hp: hp, per_sp: sp}
   defp record(_effect, potion), do: potion
 
-  # A dead recipient ends the paid throw without effect or failure.
-  defp living_recipient({:unit, {:homunculus, gid}}), do: living(:homunculus, gid)
-  defp living_recipient({:unit, {:player, id}}), do: living(:player, id)
-  defp living_recipient({:unit, id}) when is_integer(id), do: living(:player, id)
-  defp living_recipient(_target), do: :ok
-
-  defp living(type, id) do
-    case UnitRegistry.get_unit(type, id) do
-      {:ok, {_module, target, _pid}} -> if Unit.living?(target), do: :ok, else: :recipient_dead
-      _missing -> {:error, :invalid_target}
-    end
+  @doc """
+  The live state of the unit a player throws at. A dead one ends the paid throw
+  without effect or failure (`:recipient_dead`).
+  """
+  @spec living_target(PlayerState.t(), Active.target()) ::
+          {:ok, PlayerState.t() | HomunculusState.t() | MobState.t()}
+          | :recipient_dead
+          | {:error, :invalid_target}
+  def living_target(caster, target) do
+    with {:ok, unit} <- target_state(caster, target),
+         do: if(Unit.living?(unit), do: {:ok, unit}, else: :recipient_dead)
   end
 
-  defp recipient(%PlayerState{character_id: id} = caster, target)
+  defp target_state(%PlayerState{character_id: id} = caster, target)
        when target in [:self, {:unit, id}, {:unit, {:player, id}}],
-       do: {:ok, PotionRecovery.recipient(caster)}
+       do: {:ok, caster}
 
-  defp recipient(_caster, {:unit, {:homunculus, gid}}), do: registered(:homunculus, gid)
-  defp recipient(_caster, {:unit, {:player, id}}), do: registered(:player, id)
-  defp recipient(_caster, {:unit, id}) when is_integer(id), do: registered(:player, id)
+  defp target_state(_caster, {:unit, {type, id}}), do: registered(type, id)
+
+  defp target_state(_caster, {:unit, id}) do
+    with {:error, :invalid_target} <- registered(:player, id), do: registered(:mob, id)
+  end
 
   defp registered(type, id) do
     case UnitRegistry.get_unit(type, id) do
-      {:ok, {_module, state, _pid}} -> {:ok, PotionRecovery.recipient(state)}
+      {:ok, {_module, state, _pid}} -> {:ok, state}
       _missing -> {:error, :invalid_target}
     end
   end
 
-  defp mob_recipient(%MobState{instance_id: id} = caster, {:mob, id}), do: throw_at(caster)
+  defp mob_recipient(%MobState{instance_id: id} = caster, {:mob, id}, definition),
+    do: throw_at(caster, definition)
 
-  defp mob_recipient(_caster, {type, id}) do
+  defp mob_recipient(_caster, {type, id}, definition) do
     case UnitRegistry.get_unit(type, id) do
-      {:ok, {_module, state, _pid}} -> throw_at(state)
+      {:ok, {_module, state, _pid}} -> throw_at(state, definition)
       _missing -> :error
     end
   end
 
-  defp throw_at(%MobState{mob_data: %{id: @emperium}}), do: :emperium
-  defp throw_at(state), do: {:ok, PotionRecovery.recipient(state)}
+  defp throw_at(%MobState{mob_data: %{id: @emperium}}, _definition), do: :emperium
+  defp throw_at(state, definition), do: {:ok, PotionRecovery.recipient(state, definition.id)}
 
   defp deliver_from_mob({:mob, id}, hp, _sp, source_id),
     do: Combat.apply_heal(:mob, id, hp, source_id)
 
   defp deliver_from_mob({type, id}, hp, sp, source_id),
     do: Combat.apply_heal(type, id, {:potion, hp, sp}, source_id)
-
-  defp allied?(%PlayerState{} = caster, %PlayerState{} = target) do
-    (caster.party_id != 0 and caster.party_id == target.party_id) or
-      (caster.guild_id != 0 and caster.guild_id == target.guild_id)
-  end
 end

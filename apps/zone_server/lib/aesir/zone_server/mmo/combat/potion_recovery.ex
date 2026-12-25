@@ -1,18 +1,20 @@
 defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
   @moduledoc """
-  The HP and SP a Potion Pitcher throw restores, computed in full by the thrower.
+  The HP and SP a thrown potion (Potion Pitcher, Aid Berserk Potion) restores,
+  computed in full by the thrower.
   The recipient only applies the result as a plain heal: Frenzy refuses the HP
   and nothing else scales it.
 
   A player throw starts from the potion's script amounts. A percent potion takes
   that percent of the recipient's maximum HP (and, for a player recipient, SP)
-  scaled by `100 + 10 * Potion Pitcher + 5 * Potion Research` (learned levels).
-  A flat potion scales the amount by the same rate, then by the recipient's
+  scaled by `100 + 10 * Potion Pitcher + 5 * Potion Research` (learned levels);
+  under the Alchemist's soul link that rate is also scaled by `100 + base level`
+  percent, in the same division. A flat potion scales the amount by the same rate, then by the recipient's
   `100 + 2 * VIT` (`2 * INT` for SP) and, for a player recipient, by `100 + 10 *
   Increase HP Recovery` (`Increase SP Recovery` for SP). Then the thrower's
-  potion item-group heal rates, the thrower's heal power and Potion Pitcher heal
-  bonus, and a player recipient's received heal power and Potion Pitcher
-  received bonus each add their percent.
+  potion item-group heal rates, the thrower's heal power and heal bonus for the
+  skill, and a player recipient's received heal power and received bonus for the
+  skill each add their percent.
 
   A monster throw rolls a level table (45, 105, 175, then 325) plus up to `20 *
   level`, scales it by `150 + 10 * level` percent, then by the recipient's VIT
@@ -24,8 +26,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
   amounts the throw shows; then, in renewal, Asura recovery on the recipient
   cancels the SP it takes. Every step truncates on its own.
 
-  Not modelled, as their statuses do not exist yet: the Soul Link Alchemist
-  base-level bonus, Water Insignia and Death Hurt.
+  Not modelled, as their statuses do not exist yet: Water Insignia and Death
+  Hurt.
 
   ## Slim Pitcher
 
@@ -42,6 +44,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
   """
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
@@ -64,8 +67,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
           per_sp: integer()
         }
 
-  @typedoc "What a player throw reads from the thrower."
+  @typedoc """
+  What a player throw reads from the thrower. Only a linked Alchemist carries a
+  `bonus`: the percent its base level scales the rate by.
+  """
   @type thrower :: %{
+          optional(:bonus) => pos_integer(),
           pitcher: non_neg_integer(),
           learning_potion: non_neg_integer(),
           group_hp_rate: integer(),
@@ -87,18 +94,24 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
           received_heal: integer()
         }
 
-  @doc "Reads a player thrower's terms."
-  @spec thrower(PlayerState.t()) :: thrower()
-  def thrower(%PlayerState{stats: stats}) do
-    %{
+  @doc """
+  Reads a player thrower's terms. The heal bonus is the one for `skill_id`
+  (Potion Pitcher by default).
+  """
+  @spec thrower(PlayerState.t(), pos_integer()) :: thrower()
+  def thrower(%PlayerState{character_id: id, stats: stats}, skill_id \\ @potion_pitcher) do
+    terms = %{
       pitcher: PlayerStats.skill_level(stats, @potion_pitcher),
       learning_potion: PlayerStats.skill_level(stats, @learning_potion),
       group_hp_rate: equipment(stats, {:add_item_group_heal, :potion}),
       group_sp_rate: equipment(stats, {:add_item_group_sp_heal, :potion}),
-      skill_heal:
-        equipment(stats, :heal_power) + equipment(stats, {:skill_heal, @potion_pitcher}),
+      skill_heal: equipment(stats, :heal_power) + equipment(stats, {:skill_heal, skill_id}),
       hplus: Map.get(stats.combat_stats, :hplus, 0)
     }
+
+    if SoulLink.held?({:player, id}, :alchemist),
+      do: Map.put(terms, :bonus, 100 + stats.progression.base_level),
+      else: terms
   end
 
   @typedoc "What a Slim Pitcher throw reads from the thrower."
@@ -208,7 +221,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
   """
   @spec player_shown(thrower(), recipient(), potion()) :: {integer(), integer()}
   def player_shown(thrower, recipient, potion) do
-    rate = 100 + 10 * thrower.pitcher + 5 * thrower.learning_potion
+    rate =
+      (100 + 10 * thrower.pitcher + 5 * thrower.learning_potion) *
+        Map.get(thrower, :bonus, 100)
 
     {hp, sp} = base(potion, rate, recipient)
 
@@ -244,11 +259,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
   end
 
   defp base(%{per_hp: per_hp, per_sp: per_sp}, rate, recipient) when per_hp > 0 or per_sp > 0 do
-    hp = div(div(recipient.max_hp * per_hp, 100) * rate * 100, 10_000)
+    hp = div(div(recipient.max_hp * per_hp, 100) * rate, 10_000)
 
     sp =
       if recipient.player?,
-        do: div(div(recipient.max_sp * per_sp, 100) * rate * 100, 10_000),
+        do: div(div(recipient.max_sp * per_sp, 100) * rate, 10_000),
         else: 0
 
     {hp, sp}
@@ -260,7 +275,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecovery do
   end
 
   defp flat(amount, rate, stat, recipient, recovery) when amount > 0,
-    do: amount |> Kernel.*(rate * 100) |> div(10_000) |> stat_scaled(stat, recipient, recovery)
+    do: amount |> Kernel.*(rate) |> div(10_000) |> stat_scaled(stat, recipient, recovery)
 
   defp flat(_amount, _rate, _stat, _recipient, _recovery), do: 0
 

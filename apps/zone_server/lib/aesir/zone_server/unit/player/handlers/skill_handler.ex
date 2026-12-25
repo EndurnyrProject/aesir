@@ -1564,14 +1564,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
          {:ok, settled} <- settle_potion_inventory(charged) do
       committed = commit_cast(state, settled, descriptor.skill_id, descriptor.level)
       CastEnd.complete(settled, descriptor.skill_id, descriptor.target)
-      AmPotionpitcher.show_throw(settled, descriptor.target, descriptor.level, target_ref, shown)
+      {:ok, definition} = Catalog.by_id(descriptor.skill_id)
+
+      AmPotionpitcher.show_throw(
+        settled,
+        descriptor.target,
+        descriptor.level,
+        target_ref,
+        shown,
+        definition
+      )
 
       committed
       |> deliver_potion(target_ref, potion_descriptor)
       |> settle_thrower_damages(thrower_damages)
     else
       {:error, reason} ->
-        Logger.error("Potion Pitcher settlement failed: #{inspect(reason)}")
+        Logger.error("Potion throw settlement failed: #{inspect(reason)}")
         report_cast_failure(descriptor.skill_id, game_state.character_id, reason)
         state
     end
@@ -1591,6 +1600,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
       descriptor,
       state.game_state.character_id
     )
+
+    state
+  end
+
+  defp deliver_potion(state, {:mob, mob_id}, {:potion, hp, _sp}) do
+    if hp > 0,
+      do: DamageApplication.apply_heal(:mob, mob_id, hp, state.game_state.character_id)
 
     state
   end

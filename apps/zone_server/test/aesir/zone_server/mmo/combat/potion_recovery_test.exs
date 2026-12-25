@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecoveryTest do
   import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.Mmo.Combat.PotionRecovery
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
 
@@ -75,6 +76,61 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PotionRecoveryTest do
                received_heal: 0
              } = PotionRecovery.recipient(homunculus())
     end
+  end
+
+  describe "the Alchemist's soul link" do
+    test "scales a linked base 90 thrower's rate by 190%, and only under its own link" do
+      thrower = player(@thrower_id, learned: %{231 => 2, 227 => 1})
+      thrower = put_in(thrower.stats.progression.base_level, 90)
+
+      link(:blacksmith)
+
+      # 57 * 125 * 100 / 10000 = 71
+      assert PotionRecovery.player_throw(
+               PotionRecovery.thrower(thrower),
+               recipient(),
+               potion(hp: 57)
+             ) == {71, 0}
+
+      link(:alchemist)
+      linked = PotionRecovery.thrower(thrower)
+
+      # 57 * 125 * 190 / 10000 = 135; * 130 / 100 = 175; * 130 / 100 = 227
+      assert PotionRecovery.player_throw(
+               linked,
+               recipient(vit: 15, hp_recovery: 3),
+               potion(hp: 57)
+             ) == {227, 0}
+
+      # 47 * 125 * 190 / 10000 = 111; * 122 / 100 = 135; * 120 / 100 = 162
+      assert PotionRecovery.player_throw(
+               linked,
+               recipient(int: 11, sp_recovery: 2),
+               potion(sp: 47)
+             ) == {0, 162}
+
+      # 1000 * 7 / 100 = 70, * 125 * 190 / 10000 = 166; 500 * 3 / 100 = 15, then 35
+      assert PotionRecovery.player_throw(linked, recipient(), potion(per_hp: 7, per_sp: 3)) ==
+               {166, 35}
+    end
+
+    defp link(link) do
+      :ok =
+        StatusStorage.apply_status(:player, @thrower_id, :sc_spirit,
+          val1: 5,
+          val2: SoulLink.skill_id(link)
+        )
+    end
+  end
+
+  test "a throw reads the thrower's heal bonus for its own skill" do
+    thrower =
+      player(@thrower_id,
+        equipment: %{:heal_power => 4, {:skill_heal, 231} => 6, {:skill_heal, 446} => 9}
+      )
+
+    assert %{skill_heal: 10} = PotionRecovery.thrower(thrower)
+    assert %{skill_heal: 13} = PotionRecovery.thrower(thrower, 446)
   end
 
   describe "player_throw/3" do

@@ -198,6 +198,10 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   an explicit `flag` (`SCSTART_*` bits); an NPC script's start cannot be avoided
   (`SCSTART_NOAVOID`).
 
+  A thrown potion's script starts it on the unit the potion is thrown at
+  (`potion_target`), for half the duration and with that unit as its source; a
+  thrown potion's start cannot be avoided.
+
   The status lives in external storage. An inline item context reconciles its
   owning session immediately, so later reads and heals see the new maxima and
   modifiers. A detached ctx has no unit to start it on, so the command does
@@ -241,6 +245,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   def sc_start(%Ctx{} = ctx, status, duration_ms, val, rate, flag) do
     flag = flag || default_start_flag(ctx.source)
     values = start_values(val)
+    {unit_type, unit_id} = ctx.potion_target || {:player, ctx.char_id}
 
     duration_ms =
       DurationLookup.script_duration(status, duration_ms, Keyword.fetch!(values, :val1))
@@ -248,8 +253,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
     params =
       values
       |> Keyword.merge(
-        caster_id: ctx.char_id,
-        duration: duration_ms,
+        caster_id: unit_id,
+        duration: if(ctx.potion_target, do: div(duration_ms, 2), else: duration_ms),
         success_rate: min(rate, 10_000) / 100
       )
       |> put_start_flag(:no_avoid, flag, @scstart_noavoid)
@@ -257,9 +262,9 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
       |> put_start_flag(:no_rate_def, flag, @scstart_noratedef)
 
     events =
-      with {:ok, status, params} <- SplitStatus.script_start(status, ctx.char_id, params),
+      with {:ok, status, params} <- SplitStatus.script_start(status, unit_id, params),
            {:ok, committed} <-
-             StatusInterpreter.apply_status_with_events(:player, ctx.char_id, status, params) do
+             StatusInterpreter.apply_status_with_events(unit_type, unit_id, status, params) do
         committed
       else
         {:error, _reason, committed} -> committed
@@ -282,7 +287,9 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
 
   defp start_values(val1) when is_integer(val1), do: [val1: val1]
 
-  defp default_start_flag({:npc, _module}), do: @scstart_noavoid
+  defp default_start_flag({source, _id}) when source in [:npc, :potion_pitch],
+    do: @scstart_noavoid
+
   defp default_start_flag(_item), do: @scstart_notickdef
 
   defp put_start_flag(params, key, flag, bit),

@@ -302,6 +302,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.RelationshipTest do
       guardian = build(:mob_combatant, unit_id: 300, guild_id: 3)
       assert Relationship.ally?(player(10, guild_id: 3), guardian, :gvg)
     end
+
+    test "a guild's guardian is nobody's ally outside GvG, a member's summon still is" do
+      guardian = build(:mob_combatant, unit_id: 300, guild_id: 3)
+      caster = player(10, guild_id: 3)
+
+      refute Relationship.ally?(caster, guardian, :off)
+      refute Relationship.ally?(caster, guardian, {:pvp, false, false})
+
+      summon = %{guardian | social_root: {:player, 20}}
+      assert Relationship.ally?(caster, summon, :off)
+    end
   end
 
   describe "on_side?/4" do

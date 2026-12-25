@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrSlimpitcherTest do
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapData
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.ItemManagement.ScriptCompiler
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
@@ -53,6 +54,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrSlimpitcherTest do
 
   test "heals the caster, a party member and a guild guardian; skips strangers and the Emperium",
        %{definition: definition} do
+    :ok = MapFlags.set_runtime("prontera", :gvg, true)
     caster = place_player(player(10, party_id: 7, guild_id: 3, learned: %{478 => 1}), {100, 100})
     place_player(player(20, party_id: 7, vit: 10), {102, 100})
     place_player(player(30), {101, 101})
@@ -74,6 +76,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Creator.CrSlimpitcherTest do
     assert_received {:heal, {:mob, 900}, ^guardian_hp, 10}
     refute_received {:heal, {:player, 30}, _amount, _source}
     refute_received {:heal, {:mob, 901}, _amount, _source}
+  end
+
+  test "a guild guardian is not healed outside GvG", %{definition: definition} do
+    caster = place_player(player(10, guild_id: 3), {100, 100})
+    place_mob(monster(900, 1002, guild_id: 3), {99, 100})
+
+    assert {:ok, _caster} = CrSlimpitcher.cast(caster, {:ground, 100, 100}, 1, definition)
+    assert_received {:heal, {:player, 10}, _amount, 10}
+    refute_received {:heal, {:mob, 900}, _amount, _source}
   end
 
   test "a throw that heals nobody still succeeds", %{definition: definition} do

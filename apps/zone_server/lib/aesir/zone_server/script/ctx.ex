@@ -45,6 +45,9 @@ defmodule Aesir.ZoneServer.Script.Ctx do
   A boot `OnInit` run waits for each handler to end or first suspend, just as
   the reference's event dispatcher returns once a script sleeps. `awaiter`
   is the waiting process, which `sleep` releases before it pauses.
+
+  A potion's script run by a throw carries the unit it is thrown at in
+  `potion_target`: the statuses it starts land there instead of on the thrower.
   """
 
   use TypedStruct
@@ -54,10 +57,11 @@ defmodule Aesir.ZoneServer.Script.Ctx do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.ScriptVitals
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Ref
 
   @typedoc """
   Tag identifying the script trigger: an item ID, an NPC module atom, or the
-  item a Potion Pitcher throws (its heals are read, not applied).
+  potion a skill throws (its heals are read, not applied).
   """
   @type source :: {:item, integer()} | {:npc, atom()} | {:potion_pitch, integer()}
 
@@ -120,6 +124,7 @@ defmodule Aesir.ZoneServer.Script.Ctx do
     field :attached_unit, attached_unit(), default: nil
     field :awaiter, pid() | nil, default: nil
     field :timer_run, non_neg_integer() | nil, default: nil
+    field :potion_target, Ref.t() | nil, default: nil
   end
 
   @doc """

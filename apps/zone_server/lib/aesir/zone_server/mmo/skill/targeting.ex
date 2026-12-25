@@ -364,6 +364,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   @party_only_support [:as_enchantpoison, :cr_devotion, :cg_marionette, :mo_kitranslation]
 
   @party_and_guild_support [
+    :am_berserkpitcher,
     :am_potionpitcher,
     :sa_flamelauncher,
     :sa_frostweapon,

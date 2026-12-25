@@ -139,16 +139,29 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Relationship do
   Returns whether `target` is on `attacker`'s side as `ally?/3` reads it, with
   only the protections in `sides` counted: `[:party]` for a skill limited to
   the party, `[:party, :guild]` for one that also reaches the guild. The same
-  social root always counts.
+  social root always counts. A guild's own castle guardian or Emperium is on
+  nobody's side outside GvG.
   """
   @spec on_side?(Combatant.t(), Combatant.t(), versus(), [:party | :guild]) :: boolean()
   def on_side?(%Combatant{} = attacker, %Combatant{} = target, versus, sides) do
-    (Ref.equal?(social_root(attacker), social_root(target)) or
-       (:party in sides and party_ally?(attacker, target, versus)) or
-       (:guild in sides and friendly_guild?(attacker, target) and
-          not match?({:pvp, _noparty, true}, versus))) and
+    not dormant_guardian?(target, versus) and
+      (Ref.equal?(social_root(attacker), social_root(target)) or
+         (:party in sides and party_ally?(attacker, target, versus)) or
+         (:guild in sides and friendly_guild?(attacker, target) and
+            not match?({:pvp, _noparty, true}, versus))) and
       not CombatPermissions.blocked?(attacker, target)
   end
+
+  defp dormant_guardian?(
+         %Combatant{unit_type: :mob, social_root: root, guild_id: guild_id},
+         versus
+       )
+       when is_integer(guild_id) and guild_id > 0,
+       do: not player_side?(root) and not gvg?(versus)
+
+  defp dormant_guardian?(_target, _versus), do: false
+
+  defp gvg?(versus), do: versus == :gvg or match?({:gvg, _noparty}, versus)
 
   defp party_ally?(attacker, target, versus) do
     (same_party?(attacker, target) and not noparty?(versus)) or monster_party?(attacker, target)
