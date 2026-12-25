@@ -1,5 +1,5 @@
 defmodule Aesir.ZoneServer.Mmo.Combat.MagicReflectionOrderTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
   use Mimic
 
   import Aesir.TestEtsSetup

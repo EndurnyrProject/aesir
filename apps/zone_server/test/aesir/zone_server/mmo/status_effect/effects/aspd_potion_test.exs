@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AspdPotionTest do
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   describe "a player with 100 AGI, 0 DEX and a weapon speed of 1000 in classic, 100 in renewal" do

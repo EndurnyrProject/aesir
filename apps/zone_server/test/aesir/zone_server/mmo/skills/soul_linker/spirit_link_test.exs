@@ -42,6 +42,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.SoulLinker.SpiritLinkTest do
     494 => [{451, 5}]
   }
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do
