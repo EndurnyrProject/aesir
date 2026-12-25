@@ -3,6 +3,7 @@ defmodule Aesir.ZoneServer.Unit.Player.ItemHealTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.ItemHeal
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -81,6 +82,40 @@ defmodule Aesir.ZoneServer.Unit.Player.ItemHealTest do
       game_state = build(equipment: %{{:add_item_heal, @red_potion} => 40})
 
       assert ItemHeal.amounts(game_state, @red_potion, 0, 100) == {0, 100}
+    end
+  end
+
+  describe "ranked potions" do
+    test "increase the base HP and SP rates by half, then double HP under the Rogue link" do
+      game_state = build(vit: 50, int: 50)
+      assert ItemHeal.amounts(game_state, @red_potion, 100, 100, ranked: true) == {300, 300}
+
+      start(:sc_spirit, val2: SoulLink.skill_id(:rogue))
+
+      assert ItemHeal.amounts(game_state, @red_potion, 100, 100, ranked: true) == {600, 300}
+      assert ItemHeal.amounts(game_state, @red_potion, 100, 100) == {200, 200}
+    end
+
+    test "applies equipment rates and Increase Heal Rate after the ranked and link bonuses" do
+      game_state =
+        build(
+          vit: 50,
+          int: 50,
+          learned: %{227 => 1},
+          equipment: %{
+            :item_heal_rate => 11,
+            :item_sp_heal_rate => 13,
+            {:add_item_group_heal, :bluebox} => 10,
+            {:add_item_group_sp_heal, :bluebox} => 10,
+            {:add_item_heal, @red_potion} => 10,
+            {:add_item_sp_heal, @red_potion} => 10
+          }
+        )
+
+      start(:sc_spirit, val2: SoulLink.skill_id(:rogue))
+      start(:sc_inchealrate, val1: 10)
+
+      assert ItemHeal.amounts(game_state, @red_potion, 100, 100, ranked: true) == {830, 387}
     end
   end
 

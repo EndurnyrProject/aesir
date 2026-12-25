@@ -17,6 +17,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Mmo.Fame.AlchemistBoard
+  alias Aesir.ZoneServer.Mmo.ItemManagement.ItemCraft
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items
   alias Aesir.ZoneServer.Mmo.ItemManagement.NoEquip
@@ -161,6 +163,55 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
     assert committed.game_state.stats.current_state.hp == 150
     assert committed.game_state.inventory[@red_potion_slot].amount == 4
     assert committed.pending_skill_menu == state.pending_skill_menu
+  end
+
+  test "a ranked brewer's signature boosts every item heal but not a flat or percent heal" do
+    Aesir.TestEtsSetup.setup_ets_tables(%{})
+    brewer_id = 70_001
+    stub(AlchemistBoard, :member?, &(&1 == brewer_id))
+
+    source = """
+    ctx
+    |> item_heal(hp: 40, sp: 20)
+    |> item_heal(hp: 20, sp: 10)
+    |> heal(hp: 10, sp: 5)
+    |> percent_heal(hp: 10, sp: 10)
+    """
+
+    definition = usable_definition(@red_potion_id, source)
+    ScriptCompiler.compile_all!([definition])
+    stub(Items, :by_id, fn @red_potion_id -> {:ok, definition} end)
+    expect_potion_consumed()
+
+    state = state_with_potion()
+    signature = brewer_id |> ItemCraft.signed() |> ItemCraft.to_map()
+    state = put_in(state.game_state.inventory[@red_potion_slot].craft, signature)
+
+    assert {:noreply, committed} = ItemHandler.handle_use_item(@red_potion_client_index, state)
+    assert %{hp: 250, sp: 80} = committed.game_state.stats.current_state
+  end
+
+  test "only a signed item from a ranked brewer gets the bonus" do
+    Aesir.TestEtsSetup.setup_ets_tables(%{})
+    brewer_id = 70_001
+    stub(AlchemistBoard, :member?, &(&1 == brewer_id))
+
+    definition = usable_definition(@red_potion_id, "item_heal(ctx, hp: 40, sp: 20)")
+    ScriptCompiler.compile_all!([definition])
+    stub(Items, :by_id, fn @red_potion_id -> {:ok, definition} end)
+
+    for signature <- [
+          nil,
+          ItemCraft.signed(brewer_id + 1),
+          ItemCraft.forged(:neutral, 0, brewer_id)
+        ] do
+      expect_potion_consumed()
+      craft = if signature, do: ItemCraft.to_map(signature)
+      state = put_in(state_with_potion().game_state.inventory[@red_potion_slot].craft, craft)
+
+      assert {:noreply, committed} = ItemHandler.handle_use_item(@red_potion_client_index, state)
+      assert %{hp: 140, sp: 30} = committed.game_state.stats.current_state
+    end
   end
 
   describe "handle_use_item/2 with a usable item" do

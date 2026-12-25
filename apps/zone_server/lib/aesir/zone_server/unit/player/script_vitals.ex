@@ -6,7 +6,8 @@ defmodule Aesir.ZoneServer.Unit.Player.ScriptVitals do
     it; a negative amount is passive damage that can kill, negative SP drains
     to zero. A dead player is untouched.
   - `{:item_heal, item_id, hp, sp}` (`itemheal`): the amounts scaled by
-    `ItemHeal.amounts/4`, then applied as a forced heal.
+    `ItemHeal`, then applied as a forced heal.
+  - `{:ranked_item_heal, item_id, hp, sp}`: the same heal with the ranked potion bonus.
   - `{:percent_heal, hp, sp}` (`percentheal`): No Recovery cancels both rates
     and, in renewal, Asura recovery the SP rate; each rate is clamped to
     -100..100. A positive rate heals that percent of the maximum (at least 1),
@@ -32,6 +33,7 @@ defmodule Aesir.ZoneServer.Unit.Player.ScriptVitals do
   @type op ::
           {:heal, integer(), integer()}
           | {:item_heal, pos_integer() | nil, integer(), integer()}
+          | {:ranked_item_heal, pos_integer() | nil, integer(), integer()}
           | {:percent_heal, integer(), integer()}
 
   @typedoc "HP damage dealt by a heal: the amount taken and the HP left."
@@ -43,6 +45,11 @@ defmodule Aesir.ZoneServer.Unit.Player.ScriptVitals do
 
   def apply({:item_heal, item_id, hp, sp}, game_state) do
     {hp, sp} = ItemHeal.amounts(game_state, item_id, hp, sp)
+    forced(game_state, hp, sp)
+  end
+
+  def apply({:ranked_item_heal, item_id, hp, sp}, game_state) do
+    {hp, sp} = ItemHeal.amounts(game_state, item_id, hp, sp, ranked: true)
     forced(game_state, hp, sp)
   end
 

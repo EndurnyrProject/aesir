@@ -46,6 +46,9 @@ defmodule Aesir.ZoneServer.Script.Ctx do
   the reference's event dispatcher returns once a script sleeps. `awaiter`
   is the waiting process, which `sleep` releases before it pauses.
 
+  `ranked_potion?` marks an item-use script whose brewer is on the current
+  Alchemist board. It applies only to the item's flat item heals.
+
   A potion's script run by a throw carries the unit it is thrown at in
   `potion_target`: the statuses it starts land there instead of on the thrower.
   """
@@ -124,6 +127,7 @@ defmodule Aesir.ZoneServer.Script.Ctx do
     field :attached_unit, attached_unit(), default: nil
     field :awaiter, pid() | nil, default: nil
     field :timer_run, non_neg_integer() | nil, default: nil
+    field :ranked_potion?, boolean(), default: false
     field :potion_target, Ref.t() | nil, default: nil
   end
 

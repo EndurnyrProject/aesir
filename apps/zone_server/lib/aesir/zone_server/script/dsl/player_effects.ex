@@ -119,7 +119,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   @doc """
   Heals the player by HP/SP amounts scaled by their item recovery bonuses and
   statuses (the `itemheal` command), for the item whose script runs (`nil` from
-  an NPC script). Takes the same `opts` as `heal/2`.
+  an NPC script). A ranked potion's bonus applies to every item heal in its
+  script. Takes the same `opts` as `heal/2`.
 
   A thrown potion's script (`{:potion_pitch, item_id}` source) heals no one: it
   stages the rolled amounts as `{:potion_pitch, :flat, hp, sp}` for the thrower.
@@ -131,7 +132,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
 
   def item_heal(ctx, opts) do
     vitals(ctx, fn ->
-      {:item_heal, healing_item(ctx.source), amount(opts, :hp), amount(opts, :sp)}
+      command = if ctx.ranked_potion?, do: :ranked_item_heal, else: :item_heal
+      {command, healing_item(ctx.source), amount(opts, :hp), amount(opts, :sp)}
     end)
   end
 

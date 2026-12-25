@@ -447,7 +447,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
     end
   end
 
-  def apply_op(op, state) when elem(op, 0) in [:heal, :item_heal, :percent_heal] do
+  def apply_op(op, state)
+      when elem(op, 0) in [:heal, :item_heal, :ranked_item_heal, :percent_heal] do
     {:noreply, state} = HealthHandler.apply_script_vitals(op, state)
     {{:ok, state.game_state}, state}
   end

@@ -24,8 +24,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
   alias Aesir.Net.ProgressBarAbort
   alias Aesir.Net.SystemNotice
   alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Mmo.Fame.AlchemistBoard
   alias Aesir.ZoneServer.Mmo.ItemManagement.CompiledItemScripts
   alias Aesir.ZoneServer.Mmo.ItemManagement.Eligibility
+  alias Aesir.ZoneServer.Mmo.ItemManagement.ItemCraft
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDialogs
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items
   alias Aesir.ZoneServer.Mmo.ItemManagement.NoEquip
@@ -161,8 +163,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
 
   # A Homunculus effect commits its row and any inventory cost together, so
   # it owns consumption and must be the only thing the script did.
-  defp run_effect(client_index, {server_index, _item} = slot, %{id: item_id} = definition, state) do
-    original = Ctx.from_session(state, {:item, item_id})
+  defp run_effect(client_index, {server_index, item} = slot, %{id: item_id} = definition, state) do
+    original = %{
+      Ctx.from_session(state, {:item, item_id})
+      | ranked_potion?: ranked_potion?(item.craft)
+    }
+
     ctx = CompiledItemScripts.on_use(item_id, original)
     state = ctx.session_state || state
 
@@ -192,6 +198,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler do
 
       %Ctx{session_effects: effects} ->
         apply_item_effects(ctx, effects, definition, client_index, slot, state)
+    end
+  end
+
+  defp ranked_potion?(craft) do
+    case ItemCraft.from_map(craft) do
+      {:ok, %ItemCraft{kind: :signed, creator_char_id: brewer_id}} when brewer_id > 0 ->
+        AlchemistBoard.member?(brewer_id)
+
+      _other ->
+        false
     end
   end
 
