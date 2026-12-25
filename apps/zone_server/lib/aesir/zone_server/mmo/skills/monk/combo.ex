@@ -1,8 +1,9 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Monk.Combo do
   @moduledoc """
-  Session-owned state for the Monk and Champion combo chain. Everything is pure
-  except `open_follow_up/7`, which reads the caster's Fury and schedules the
-  window's timeout in the calling session.
+  Session-owned state for the Monk and Champion combo chain and for the window
+  a linked Hunter's Double Strafe opens toward Beast Strafing. Everything is pure
+  except the functions that open a skill's window, which schedule its timeout in
+  the calling session (`open_follow_up/4` also reads the caster's Fury).
 
   Generations make delayed timeout messages harmless after a window advances or
   is cancelled. Deadlines use monotonic milliseconds supplied by the caller.
@@ -12,13 +13,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.Combo do
   target when it starts (see `SkillHandler`).
 
   A window ends at its deadline, when its owner dies (its statuses go with it),
-  and when its owner's other skill attack lands: `end_on_attack/2` applies that
-  last rule to the window a skill effect returned, keeping a window that effect
-  opened itself.
+  and inside every other skill attack its owner makes, hit or miss. For a cast,
+  `end_on_attack/2` applies that last rule to the window the effect returned,
+  keeping a window that effect opened itself. A skill attack made in another
+  process ends only the window whose generation it saw before the attack.
 
-  Stages: `:quadruple` and `:thrust` name the skill the window allows;
-  `:extremity` is the window after Raging Thrust; `:tiger_fist` and
-  `:chain_crush` are the windows after Glacier Fist and Chain Crush Combo.
+  Stages: `:quadruple`, `:thrust` and `:beast_strafing` name the skill the
+  window allows; `:extremity` is the window after Raging Thrust; `:tiger_fist`
+  and `:chain_crush` are the windows after Glacier Fist and Chain Crush Combo.
 
   `follow_up_stage/2` decides which window a landed combo skill opens, from the
   skills the caster knows, the spirit spheres left after that skill's own cost,
@@ -33,11 +35,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.Combo do
   Renewal and pre-renewal share these rules, except that in pre-renewal Chain
   Crush also opens toward Glacier Fist (1+ sphere), so the two can loop.
 
-  A window a combo skill opens lasts its after-cast delay, at least the
-  caster's attack motion, plus a 300 ms grace, so the follow-up can be cast
-  once the delay has passed. Until the window ends the caster neither attacks
-  nor walks (`PlayerState.lock_for_combo/3`), even when the chain moves on or
-  ends sooner.
+  A window a Monk or Champion combo skill opens lasts its after-cast delay, at
+  least the caster's attack motion, plus a 300 ms grace, so the follow-up can be
+  cast once the delay has passed. Until the window ends the caster neither
+  attacks nor walks (`PlayerState.lock_for_combo/3`), even when the chain moves
+  on or ends sooner. The Beast Strafing window lasts 2000 ms, or the caster's
+  attack motion when that is longer, and holds neither.
   """
 
   use TypedStruct
@@ -57,10 +60,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.Combo do
   @grace_ms 300
   @tiger_fist 371
   @chain_crush 372
-  @combo_skills [@asura, @chain_combo, @thrust, @tiger_fist, @chain_crush]
+  @beast_strafing 499
+  @beast_strafing_ms 2_000
+  @combo_skills [@asura, @chain_combo, @thrust, @tiger_fist, @chain_crush, @beast_strafing]
   @self_aimed [@chain_combo, @thrust, @tiger_fist, @chain_crush]
 
-  @type stage :: :idle | :quadruple | :thrust | :extremity | :tiger_fist | :chain_crush
+  @type stage ::
+          :idle
+          | :quadruple
+          | :thrust
+          | :extremity
+          | :tiger_fist
+          | :chain_crush
+          | :beast_strafing
   @type follow_up_ctx :: %{
           learned: map(),
           spheres: non_neg_integer(),
@@ -235,10 +247,32 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.Combo do
     end
   end
 
+  @doc """
+  Returns `caster` holding the window their Double Strafe at `now` opens toward
+  Beast Strafing: 2000 ms, or the caster's attack motion when that is longer. It
+  holds neither attacks nor walking and schedules `{:combo_timeout, generation}`
+  to the calling session. A caster without Beast Strafing is returned unchanged.
+  """
+  @spec open_beast_strafing(PlayerState.t(), integer()) :: PlayerState.t()
+  def open_beast_strafing(caster, now) do
+    if PlayerStats.skill_level(caster.stats, @beast_strafing) > 0 do
+      amotion = AttackSpeed.amotion_from_stats(caster.stats)
+      schedule_window(caster, :beast_strafing, now, max(amotion, @beast_strafing_ms))
+    else
+      caster
+    end
+  end
+
   defp open_window(caster, stage, now, window) do
+    caster
+    |> schedule_window(stage, now, window)
+    |> PlayerState.lock_for_combo(now + window, now)
+  end
+
+  defp schedule_window(caster, stage, now, window) do
     combo = open(caster.combo, stage, now + window)
     Process.send_after(self(), {:combo_timeout, combo.generation}, window)
-    PlayerState.lock_for_combo(%{caster | combo: combo}, now + window, now)
+    %{caster | combo: combo}
   end
 
   defp asura?(ctx, min_spheres),

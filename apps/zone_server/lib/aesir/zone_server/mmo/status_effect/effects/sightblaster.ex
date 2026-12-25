@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Sightblaster do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
@@ -86,14 +87,18 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Sightblaster do
   end
 
   defp strike(caster, instance, {type, id}, x, y) do
-    case Combat.execute_magic_attack(caster, id,
-           skill_id: @skill_id,
-           skill_level: instance.val1,
-           skill_ratio: skill_ratio(),
-           element: :fire,
-           report_hit: true,
-           display_type: :splash
-         ) do
+    attack = fn ->
+      Combat.execute_magic_attack(caster, id,
+        skill_id: @skill_id,
+        skill_level: instance.val1,
+        skill_ratio: skill_ratio(),
+        element: :fire,
+        report_hit: true,
+        display_type: :splash
+      )
+    end
+
+    case Origin.report_skill_attack({:player, caster.character_id}, attack) do
       {:ok, %{damage: damage}} when damage > 0 ->
         _ = Combat.knockback(type, id, x, y, @knockback)
         true

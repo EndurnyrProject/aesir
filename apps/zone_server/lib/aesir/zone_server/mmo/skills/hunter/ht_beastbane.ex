@@ -2,7 +2,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Hunter.HtBeastbane do
   @moduledoc """
   Beast Bane (HT_BEASTBANE).
 
-  Passive that adds flat physical ATK against Brute and Insect targets. The
+  Passive that adds flat physical ATK against Brute, Insect and Doram targets. The
   combatant's learned level drives the physical weapon damage pipeline.
 
   Renewal and pre-renewal agree: +4 ATK per level against brute and insect targets (plus STR under the Hunter spirit).

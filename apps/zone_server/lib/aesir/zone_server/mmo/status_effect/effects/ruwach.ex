@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Ruwach do
     option: :ruwach
 
   alias Aesir.ZoneServer.Mmo.Combat
+  alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -51,7 +52,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Ruwach do
     case SpatialIndex.get_unit_position(unit_type, caster_id) do
       {:ok, {x, y, map_name}} ->
         revealed = reveal_concealed(map_name, x, y, {unit_type, caster_id})
-        strike_revealed(map_name, x, y, caster_id, revealed)
+
+        Origin.report_skill_attack({unit_type, caster_id}, fn ->
+          strike_revealed(map_name, x, y, caster_id, revealed)
+        end)
 
       {:error, :not_found} ->
         :ok

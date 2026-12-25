@@ -630,14 +630,21 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
   @impl GenServer
   def handle_info({:skill, {:deferred, module, payload}}, state) do
     if function_exported?(module, :deferred, 2) do
-      _ = module.deferred(payload, state)
+      CombatHandler.handle_deferred(module, payload, state)
     else
       Logger.error(
         "MobSession dropped deferred skill effect: #{inspect(module)} does not implement deferred/2"
       )
-    end
 
-    {:noreply, state}
+      {:noreply, state}
+    end
+  end
+
+  # A skill attack made for this monster from another process
+  # (`Origin.report_skill_attack/2`).
+  @impl GenServer
+  def handle_info({:skill, {:attacked, generations}}, state) do
+    CombatHandler.handle_attacked(state, generations)
   end
 
   @impl GenServer

@@ -13,11 +13,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.RaceModifiers do
 
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Race
+  alias Aesir.ZoneServer.Mmo.SoulLink
 
   @typedoc "A combatant's primary race."
   @type race :: Race.t()
 
-  @brute_insect [:brute, :insect]
+  @beast_bane_races [:brute, :insect, :player_doram]
 
   @doc """
   Demon Bane (AL_DEMONBANE) additive physical ATK bonus.
@@ -40,15 +41,21 @@ defmodule Aesir.ZoneServer.Mmo.Combat.RaceModifiers do
   @doc """
   Beast Bane (HT_BEASTBANE) additive physical ATK bonus.
 
-  Returns four ATK per learned level when the defender is Brute or Insect,
-  otherwise zero.
+  Returns four ATK per learned level when the defender is Brute, Insect or Doram,
+  otherwise zero. A player under the Hunter link adds their own STR to it: the
+  points allocated to it, without job, equipment or status bonuses.
   """
   @spec beast_bane_atk(Combatant.t(), race()) :: non_neg_integer()
-  def beast_bane_atk(%{beast_bane_level: level}, defender_race)
-      when level > 0 and defender_race in @brute_insect,
-      do: level * 4
+  def beast_bane_atk(%{beast_bane_level: level} = attacker, defender_race)
+      when level > 0 and defender_race in @beast_bane_races,
+      do: level * 4 + hunter_link_atk(attacker)
 
   def beast_bane_atk(_attacker, _defender_race), do: 0
+
+  defp hunter_link_atk(%{unit_type: :player, unit_id: id, base_stats: %{str: str}}),
+    do: if(SoulLink.held?({:player, id}, :hunter), do: str, else: 0)
+
+  defp hunter_link_atk(_attacker), do: 0
 
   @doc """
   Divine Protection (AL_DP) additive soft-DEF (VIT-DEF) bonus.

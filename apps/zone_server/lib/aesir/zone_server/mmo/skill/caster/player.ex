@@ -552,14 +552,16 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   @doc """
   Applies the reference's combo-window ending to a player whose skill effect
   executed a skill attack: the window the effect started with ends unless the
-  effect itself opened or closed one (see `Combo.end_on_attack/2`).
+  effect itself opened or closed one (see `Combo.end_on_attack/2`). An attack a
+  ground unit carries is never collected, so a skill aimed at the ground counts
+  only when it strikes by itself.
   """
   @impl true
   @spec on_skill_attack(PlayerState.t(), PlayerState.t(), Definition.t()) :: PlayerState.t()
   def on_skill_attack(%PlayerState{combo: combo} = caster, %PlayerState{} = before, definition) do
     updated = %{caster | combo: Combo.end_on_attack(before.combo, combo)}
 
-    if definition.target_type != :ground and caster.taekwon_combo == before.taekwon_combo,
+    if caster.taekwon_combo == before.taekwon_combo,
       do: TaekwonCombo.advance(updated, definition.id, System.monotonic_time(:millisecond)),
       else: updated
   end

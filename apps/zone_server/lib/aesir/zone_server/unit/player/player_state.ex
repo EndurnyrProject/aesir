@@ -753,7 +753,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
   @spec clear_casting(t()) :: t()
   def clear_casting(%__MODULE__{} = state), do: %{state | casting: nil}
 
-  @doc "Cancels the current combo windows when the player dies."
+  @doc """
+  Ends the open combo windows: the player died, or made a skill attack outside a
+  cast, which is never a stance kick and so extends none of them.
+  """
   @spec cancel_combo(t()) :: t()
   def cancel_combo(%__MODULE__{combo: %Combo{} = combo} = state) do
     %{state | combo: Combo.cancel(combo), taekwon_combo: nil}

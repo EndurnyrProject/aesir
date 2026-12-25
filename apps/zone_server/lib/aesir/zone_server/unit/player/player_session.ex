@@ -1215,16 +1215,23 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
-  def handle_info({:skill, {:deferred, module, payload}}, %{game_state: game_state} = state) do
+  def handle_info({:skill, {:deferred, module, payload}}, state) do
     if function_exported?(module, :deferred, 2) do
-      _ = module.deferred(payload, game_state)
+      SkillHandler.handle_deferred(state, module, payload)
     else
       Logger.error(
         "PlayerSession dropped deferred skill effect: #{inspect(module)} does not implement deferred/2"
       )
-    end
 
-    {:noreply, state}
+      {:noreply, state}
+    end
+  end
+
+  # A skill attack made for this player from another process
+  # (`Origin.report_skill_attack/2`).
+  @impl true
+  def handle_info({:skill, {:attacked, generations}}, state) do
+    SkillHandler.handle_attacked(state, generations)
   end
 
   # Progression: job change and stat/skill resets (ProgressionHandler), plus

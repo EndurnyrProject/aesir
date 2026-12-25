@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Splasher do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -67,18 +68,20 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Splasher do
            TargetResolver.resolve(source_type, instance.source_id),
          {:ok, ^target_type, {x, y, map_name}} <- TargetResolver.resolve_target_position(target),
          true <- source.map_name == map_name do
-      source
-      |> Combat.execute_forced_no_card_splash({x, y}, 2,
-        skill_id: 141,
-        skill_level: instance.val1,
-        skill_ratio: damage_ratio(source, instance.val1),
-        typed_results: true,
-        shoot_range_los: true,
-        hits_ice_wall: true,
-        delivery: {:splash, target},
-        display_type: :splash,
-        level_display: %{splash_recipient: :unleveled, other: :no_animation}
-      )
+      {source_type, instance.source_id}
+      |> Origin.report_skill_attack(fn ->
+        Combat.execute_forced_no_card_splash(source, {x, y}, 2,
+          skill_id: 141,
+          skill_level: instance.val1,
+          skill_ratio: damage_ratio(source, instance.val1),
+          typed_results: true,
+          shoot_range_los: true,
+          hits_ice_wall: true,
+          delivery: {:splash, target},
+          display_type: :splash,
+          level_display: %{splash_recipient: :unleveled, other: :no_animation}
+        )
+      end)
       |> Enum.each(&apply_poison(&1, instance))
 
       SpecialEffect.play(target, :splasher)

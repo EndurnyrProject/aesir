@@ -65,8 +65,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterballTest do
   end
 
   defp stub_living_target do
-    stub(UnitRegistry, :get_unit, fn :mob, 200 ->
-      {:ok, {MobState, struct(MobState, %{hp: 1, is_dead: false}), self()}}
+    stub(UnitRegistry, :get_unit, fn
+      :mob, 200 -> {:ok, {MobState, struct(MobState, %{hp: 1, is_dead: false}), self()}}
+      :player, 100 -> {:error, :not_found}
     end)
   end
 

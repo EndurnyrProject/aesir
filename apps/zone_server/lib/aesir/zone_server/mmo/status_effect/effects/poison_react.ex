@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.PoisonReact do
   import Aesir.ZoneServer.Mmo.StatusEffect.Helpers
 
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
+  alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skills.Shared.Envenom
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEntry
@@ -113,7 +114,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.PoisonReact do
 
   defp counter(holder, attacker) do
     with {:ok, _pid, holder_state, _holder_type} <- TargetResolver.resolve(holder) do
-      _ = Envenom.execute(holder_state, attacker, 5)
+      _ = Origin.report_skill_attack(holder, fn -> Envenom.execute(holder_state, attacker, 5) end)
     end
 
     :ok

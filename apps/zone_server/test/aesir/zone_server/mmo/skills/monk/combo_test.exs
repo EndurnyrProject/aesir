@@ -82,6 +82,36 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.ComboTest do
     end
   end
 
+  describe "open_beast_strafing/2" do
+    test "lasts 2000 ms, or the attack motion when that is longer, and locks nothing" do
+      # ASPD 150 is a 500 ms attack motion and ASPD -50 a 2500 ms one.
+      opened = Combo.open_beast_strafing(strafing_caster(150), 1_000)
+
+      assert %{stage: :beast_strafing, deadline: 3_000} = opened.combo
+      assert opened.attack_lock_until == 0
+      assert opened.walk_delay_until == strafing_caster(150).walk_delay_until
+
+      assert %{deadline: 3_500} = Combo.open_beast_strafing(strafing_caster(-50), 1_000).combo
+    end
+
+    test "opens nothing without Beast Strafing" do
+      caster = put_in(strafing_caster(150).stats.link_skills, %{})
+
+      assert Combo.open_beast_strafing(caster, 1_000) == caster
+    end
+  end
+
+  defp strafing_caster(aspd) do
+    %PlayerState{
+      stats: %{
+        progression: %{learned_skills: %{}},
+        link_skills: %{499 => 1},
+        derived_stats: %{aspd: aspd}
+      },
+      combo: Combo.new()
+    }
+  end
+
   defp trifecta_caster(learned, act_delay_until) do
     %PlayerState{
       stats: %{progression: %{learned_skills: learned}},
@@ -159,6 +189,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.ComboTest do
       assert {{:unit, 9}, true} = Combo.aim(caster, 272, :self, 9, fn -> true end)
       assert {{:unit, 9}, true} = Combo.aim(caster, 273, :self, 9, fn -> false end)
       assert {{:unit, 7}, false} = Combo.aim(caster, 271, {:unit, 7}, 9, fn -> false end)
+    end
+
+    test "aims Beast Strafing at the attack target only while its window passes" do
+      now = System.monotonic_time(:millisecond)
+      caster = %{character_id: 1, combo: Combo.open(Combo.new(), :beast_strafing, now + 60_000)}
+
+      assert {{:unit, 9}, true} = Combo.aim(caster, 499, {:unit, 7}, 9, fn -> true end)
+      assert {{:unit, 7}, true} = Combo.aim(caster, 499, {:unit, 7}, nil, fn -> true end)
+      assert {:self, false} = Combo.aim(caster, 499, :self, 9, fn -> false end)
     end
 
     test "leaves other skills alone", %{caster: caster} do

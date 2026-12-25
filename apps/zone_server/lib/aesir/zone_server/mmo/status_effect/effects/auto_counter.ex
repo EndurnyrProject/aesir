@@ -39,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounter do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.Critical
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
+  alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -136,18 +137,20 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounter do
     holder = defender_state.__struct__.to_combatant(defender_state)
     critical = if Critical.capable?(holder), do: :force_crit, else: :skip_crit
 
-    Combat.execute_skill_attack(
-      defender_state,
-      attacker_id,
-      [
-        {:skill_id, @skill_id},
-        {:skill_level, level},
-        {:skill_ratio, 100 + 10 * level},
-        {critical, true},
-        {:skip_range, true},
-        {:display_type, :attack}
-      ]
-    )
+    Origin.report_skill_attack({holder.unit_type, holder.unit_id}, fn ->
+      Combat.execute_skill_attack(
+        defender_state,
+        attacker_id,
+        [
+          {:skill_id, @skill_id},
+          {:skill_level, level},
+          {:skill_ratio, 100 + 10 * level},
+          {critical, true},
+          {:skip_range, true},
+          {:display_type, :attack}
+        ]
+      )
+    end)
 
     {:intercept, :auto_counter}
   end

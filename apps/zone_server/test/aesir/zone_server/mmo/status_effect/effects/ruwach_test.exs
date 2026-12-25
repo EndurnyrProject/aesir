@@ -145,7 +145,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.RuwachTest do
       [{:player, 2000}]
     end)
 
-    stub(UnitRegistry, :get_unit, fn :player, 2000 -> {:ok, {PlayerState, corpse, self()}} end)
+    stub(UnitRegistry, :get_unit, fn
+      :player, 2000 -> {:ok, {PlayerState, corpse, self()}}
+      :player, 1000 -> {:error, :not_found}
+    end)
 
     assert {:ok, %StatusEntry{}} = Ruwach.on_tick(@caster, entry(), %{target_id: 1000})
 

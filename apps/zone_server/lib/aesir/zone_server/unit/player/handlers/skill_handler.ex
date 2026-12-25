@@ -37,6 +37,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
   alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
+  alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonMission
@@ -2460,6 +2461,31 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
 
     %{state | game_state: %{game_state | pending_menu_offer: nil}}
     |> SkillMenuHandler.open(skill_id, kind, entry_ids, level, opts)
+  end
+
+  @doc """
+  Runs a skill's delayed effect on the caster's own state. When it made a skill
+  attack, the combo window open by then ends, as it does inside a cast; an
+  effect that only follows a hit leaves the window alone.
+  """
+  @spec handle_deferred(SessionState.t(), module(), term()) :: {:noreply, SessionState.t()}
+  def handle_deferred(%{game_state: game_state} = state, module, payload) do
+    {_result, attacked?} =
+      Origin.collect_skill_attacks(fn -> module.deferred(payload, game_state) end)
+
+    if attacked?,
+      do: handle_attacked(state, Origin.combo_generations(game_state)),
+      else: {:noreply, state}
+  end
+
+  @doc "Ends the player's combo windows that still match the skill attack's generations."
+  @spec handle_attacked(SessionState.t(), Origin.combo_generations()) ::
+          {:noreply, SessionState.t()}
+  def handle_attacked(%{game_state: game_state} = state, generations) do
+    case Origin.cancel_matching_combos(game_state, generations) do
+      ^game_state -> {:noreply, state}
+      ended -> {:noreply, StateCommit.commit(state, ended)}
+    end
   end
 
   @doc """

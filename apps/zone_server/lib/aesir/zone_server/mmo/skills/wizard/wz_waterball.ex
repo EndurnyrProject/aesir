@@ -39,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterball do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
+  alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
@@ -111,16 +112,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterball do
          {:ok, {target_x, target_y, ^map_name}} <-
            SpatialIndex.get_unit_position(group.target_type, group.target_id),
          true <- LineOfSight.clear?(map_name, group.center, {target_x, target_y}) do
-      Combat.apply_skill_unit_damage(
-        caster,
-        group.target_type,
-        group.target_id,
-        group.skill_id,
-        group.level,
-        :water,
-        100 + 30 * group.level,
-        delivery: :direct
-      )
+      Origin.report_skill_attack({group.caster_type, group.caster_id}, fn ->
+        Combat.apply_skill_unit_damage(
+          caster,
+          group.target_type,
+          group.target_id,
+          group.skill_id,
+          group.level,
+          :water,
+          100 + 30 * group.level,
+          delivery: :direct
+        )
+      end)
 
       {:ok, mark_shot(group, true)}
     else

@@ -1,10 +1,12 @@
 defmodule Aesir.ZoneServer.Mmo.Combat.RaceModifiersTest do
   use ExUnit.Case, async: true
 
+  import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
+  alias Aesir.ZoneServer.Mmo.StatusStorage
 
   describe "demon_bane_atk/2" do
     test "adds level * (base_level/20 + 3) ATK vs an undead element and vs demon" do
@@ -70,6 +72,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.RaceModifiersTest do
       assert RaceModifiers.beast_bane_atk(attacker, :insect) == 20
     end
 
+    test "also strikes Doram" do
+      assert RaceModifiers.beast_bane_atk(%{beast_bane_level: 5}, :player_doram) == 20
+    end
+
     test "is zero against every other supported race and when unlearned" do
       attacker = %{beast_bane_level: 5}
 
@@ -81,7 +87,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.RaceModifiersTest do
             :demon,
             :demi_human,
             :player_human,
-            :player_doram,
             :angel,
             :dragon,
             :boss
@@ -91,6 +96,42 @@ defmodule Aesir.ZoneServer.Mmo.Combat.RaceModifiersTest do
 
       assert RaceModifiers.beast_bane_atk(%{beast_bane_level: 0}, :brute) == 0
     end
+  end
+
+  describe "beast_bane_atk/2 under a soul link" do
+    setup :setup_ets_tables
+
+    test "the Hunter link adds the player's allocated STR, without gear or statuses" do
+      hunter = hunter(beast_bane_level: 10)
+      assert RaceModifiers.beast_bane_atk(hunter, :brute) == 40
+
+      # 4 * 10 + 70 allocated STR; the 5 STR from equipment stay out.
+      :ok = link(hunter, 460)
+      assert RaceModifiers.beast_bane_atk(hunter, :brute) == 110
+      assert RaceModifiers.beast_bane_atk(hunter, :insect) == 110
+      assert RaceModifiers.beast_bane_atk(hunter, :plant) == 0
+    end
+
+    test "adds nothing without Beast Bane or under another link" do
+      untrained = hunter(beast_bane_level: 0)
+      :ok = link(untrained, 460)
+      assert RaceModifiers.beast_bane_atk(untrained, :brute) == 0
+
+      knight = hunter(beast_bane_level: 10)
+      :ok = link(knight, 452)
+      assert RaceModifiers.beast_bane_atk(knight, :brute) == 40
+    end
+
+    defp hunter(attrs) do
+      build(
+        :player_combatant,
+        [unit_id: System.unique_integer([:positive]), str: 70, equip_modifiers: %{str: 5}] ++
+          attrs
+      )
+    end
+
+    defp link(hunter, link_skill_id),
+      do: StatusStorage.apply_status(:player, hunter.unit_id, :sc_spirit, val2: link_skill_id)
   end
 
   describe "divine_protection_def/2" do

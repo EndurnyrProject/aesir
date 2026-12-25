@@ -7,6 +7,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcDouble do
   does. Vulture's Eye widens the shot: a player adds that skill's learned level
   to the nine cells.
 
+  A shot fired by a player who holds Beast Strafing, whether it connects or not,
+  opens the window to use it (see `Combo.open_beast_strafing/2`).
+
   Renewal: each of the two hits lands at `90 + 10` percent of the attack per
   level, so a level 1 cast is two 100 percent hits and a level 10 cast two 190
   percent hits. The caster is locked out of acting for a tenth of a second
@@ -37,6 +40,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcDouble do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
 
@@ -60,8 +65,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcDouble do
     ]
 
     case Combat.execute_skill_attack(caster, target_id, opts) do
-      :ok -> {:ok, caster}
+      :ok -> {:ok, open_beast_strafing(caster)}
       {:error, _reason} = error -> error
     end
   end
+
+  defp open_beast_strafing(%PlayerState{} = caster),
+    do: Combo.open_beast_strafing(caster, System.monotonic_time(:millisecond))
+
+  defp open_beast_strafing(caster), do: caster
 end

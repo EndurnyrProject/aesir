@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Mmo.ItemDrop.LootOwnership
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.Skill.Effect, as: CastEffect
+  alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.RichmanKim
@@ -59,6 +60,28 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   @spec handle_combo_timeout(reference(), MobState.t()) :: {:noreply, MobState.t()}
   def handle_combo_timeout(token, state),
     do: {:noreply, StateCommit.commit(TaekwonCombo.expire(state, token))}
+
+  @doc """
+  Runs a skill's delayed effect on the monster's own state. When it made a skill
+  attack, the monster's counter window ends, as it does inside a cast.
+  """
+  @spec handle_deferred(module(), term(), MobState.t()) :: {:noreply, MobState.t()}
+  def handle_deferred(module, payload, state) do
+    {_result, attacked?} = Origin.collect_skill_attacks(fn -> module.deferred(payload, state) end)
+
+    if attacked?,
+      do: handle_attacked(state, Origin.combo_generations(state)),
+      else: {:noreply, state}
+  end
+
+  @doc "Ends the monster's counter window if it still matches the skill attack's generation."
+  @spec handle_attacked(MobState.t(), Origin.combo_generations()) :: {:noreply, MobState.t()}
+  def handle_attacked(state, generations) do
+    case Origin.cancel_matching_combos(state, generations) do
+      ^state -> {:noreply, state}
+      ended -> {:noreply, StateCommit.commit(ended)}
+    end
+  end
 
   @doc """
   Applies `damage` to the mob, from `attacker_id` if known.

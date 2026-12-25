@@ -40,6 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.Combat.TargetedPenalty
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.Passives
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
@@ -169,6 +170,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
   defp player_result({:snatcher, updated}, _previous), do: {:ok, updated}
   defp player_result({:launched, updated, impact}, _previous), do: {impact, updated}
+  defp player_result({:replaced, updated, result}, _previous), do: {result, updated}
   defp player_result(result, player_state), do: {result, player_state}
 
   defp validate_player_attack(attacker, target_id) do
@@ -272,32 +274,31 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         )
 
       {:skill_attack, opts} ->
-        case resolve_attack_replacement(
-               player_state,
-               attacker,
-               {target_state, target},
-               target_id,
-               opts
-             ) do
-          :refused -> :ok
-          result -> result
+        case replace_swing(player_state, attacker, {target_state, target}, target_id, opts) do
+          {:refused, _player_state} -> :ok
+          {result, updated} -> {:replaced, updated, result}
         end
 
       {:skill_attack, opts, next_stage} ->
         delay = MoTripleattack.delay(player_state, Keyword.fetch!(opts, :skill_level))
 
-        case resolve_attack_replacement(
-               player_state,
-               attacker,
-               {target_state, target},
-               target_id,
-               opts
-             ) do
-          :ok -> {:ok, {:combo, next_stage, delay}}
-          :refused -> {:ok, {:act_delay, delay}}
-          error -> error
+        case replace_swing(player_state, attacker, {target_state, target}, target_id, opts) do
+          {:ok, updated} -> {:replaced, updated, {:ok, {:combo, next_stage, delay}}}
+          {:refused, _player_state} -> {:ok, {:act_delay, delay}}
+          {error, _player_state} -> error
         end
     end
+  end
+
+  # The skill attack that replaces a swing ends the attacker's open combo
+  # windows; the one a Raging Trifecta Blow earns opens after it.
+  defp replace_swing(player_state, attacker, target, target_id, opts) do
+    {result, attacked?} =
+      Origin.collect_skill_attacks(fn ->
+        resolve_attack_replacement(player_state, attacker, target, target_id, opts)
+      end)
+
+    {result, if(attacked?, do: PlayerState.cancel_combo(player_state), else: player_state)}
   end
 
   # A learned passive replacement (Triple Attack) is rolled before a status one

@@ -18,11 +18,18 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Origin do
   skill attack (`mark_skill_attack/0`), mirroring how the reference reaches its
   post-hit rules when it executes a skill attack. A mark is only recorded inside a
   collection, so an attack executed outside a skill invocation - an ordinary
-  swing, a field unit's later tick - never reaches one.
+  swing, a field unit's later tick - never reaches one. An attack made for a unit
+  from another process than its session's is reported to that session instead
+  (`report_skill_attack/2`).
   """
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
+  alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
+  alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
+  alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Ref
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @identity {__MODULE__, :current}
   @flag {__MODULE__, :autocast_flag}
@@ -41,6 +48,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Origin do
           invocation: Active.cast_origin(),
           autocast_flag?: boolean()
         }
+
+  @typedoc "The ordinary and TaeKwon combo generations, respectively."
+  @type combo_generations :: {non_neg_integer() | nil, reference() | nil}
 
   @direct_scope %{invocation: :direct, autocast_flag?: false}
 
@@ -123,6 +133,53 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Origin do
   def mark_skill_attack do
     if Process.get(@attack) != nil, do: Process.put(@attack, true)
     :ok
+  end
+
+  @doc """
+  Runs `fun`, in which `attacker` may attack from a process other than its own
+  session: a status that counters or pulses, a shot the field manager fires.
+
+  When a skill attack executes, the attacker's session receives
+  `{:skill, {:attacked, generations}}` with the combo generations published
+  before `fun` ran. An attacker not registered at that point gets no message.
+  """
+  @spec report_skill_attack(Ref.t(), (-> result)) :: result when result: term()
+  def report_skill_attack({type, id}, fun) do
+    owner =
+      with true <- type in [:player, :mob],
+           {:ok, {_module, state, pid}} when is_pid(pid) <- UnitRegistry.get_unit(type, id) do
+        {pid, combo_generations(state)}
+      else
+        _ -> nil
+      end
+
+    {result, attacked?} = collect_skill_attacks(fun)
+
+    with true <- attacked?,
+         {pid, generations} <- owner,
+         do: send(pid, {:skill, {:attacked, generations}})
+
+    result
+  end
+
+  @doc "Captures the holder's combo generations before a skill attack."
+  @spec combo_generations(PlayerState.t() | MobState.t()) :: combo_generations()
+  def combo_generations(holder) do
+    {get_in(holder, [Access.key(:combo), Access.key(:generation)]),
+     get_in(holder, [Access.key(:taekwon_combo), Access.key(:generation)])}
+  end
+
+  @doc "Ends only the holder's windows that still match the attack's generations."
+  @spec cancel_matching_combos(holder, combo_generations()) :: holder
+        when holder: PlayerState.t() | MobState.t()
+  def cancel_matching_combos(holder, {combo, taekwon_combo}) do
+    holder =
+      case holder do
+        %{combo: %Combo{generation: ^combo} = window} -> %{holder | combo: Combo.cancel(window)}
+        _ -> holder
+      end
+
+    if taekwon_combo, do: TaekwonCombo.expire(holder, taekwon_combo), else: holder
   end
 
   @doc """

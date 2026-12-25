@@ -335,6 +335,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
              skill_id,
              Keyword.get(opts, :delivery, :unit)
            ) do
+      mark_skill_attack(Keyword.get(opts, :delivery, :unit))
+
       damage =
         skill_unit_damage(
           caster,

@@ -31,17 +31,19 @@ defmodule Aesir.ZoneServer.Mmo.SkillTreeHunterTest do
                     {"HT_SPRINGTRAP", 5, [{"HT_REMOVETRAP", 1}, {"HT_FALCON", 1}]}
                   ])
 
-  @classic_entries MapSet.put(@hunter_entries, {"HT_PHANTASMIC", 1, []})
-
-  # HT_POWER has no compiled module (permanently deferred, like Sage's
-  # SA_ABRACADABRA): rAthena's raw db lists it in the Hunter tree, but
-  # SkillTree drops it at load, so it never reaches the resolved tree and
-  # must not be part of @classic_entries (the resolved-tree expectation).
-  @raw_entries MapSet.put(@classic_entries, {"HT_POWER", 1, [{"AC_DOUBLE", 10}]})
+  # Neither is learned with skill points: Phantasmic Arrow is a quest skill and
+  # Beast Strafing is held only while under a soul link.
+  @classic_entries MapSet.union(
+                     @hunter_entries,
+                     MapSet.new([
+                       {"HT_PHANTASMIC", 1, []},
+                       {"HT_POWER", 1, [{"AC_DOUBLE", 10}]}
+                     ])
+                   )
 
   test "Hunter YAML declares only the approved canonical entries" do
     assert MapSet.size(@hunter_entries) == 17
-    assert normalized_entry_set(normalized_entries()) == normalized_entry_set(@raw_entries)
+    assert normalized_entry_set(normalized_entries()) == normalized_entry_set(@classic_entries)
   end
 
   test "Hunter resolves its selected skills and inherits Novice and Archer entries" do
