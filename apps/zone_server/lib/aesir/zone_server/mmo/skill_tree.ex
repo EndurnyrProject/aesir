@@ -38,10 +38,16 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
   alias Aesir.ZoneServer.Mmo.Skill.Learned
   alias Aesir.ZoneServer.Mmo.SkillTree.Entry
   alias Aesir.ZoneServer.Mmo.SkillTree.LearningJob
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Unit.Player.Stats.PlayerProgression
 
   @pt_key __MODULE__
   @basic_skill 1
+
+  # Whistle/Humming, Assassin Cross of Sunset/Don't Forget Me, Poem of
+  # Bragi/Fortune's Kiss and Apple of Idun/Service for You.
+  @song_pairs [{319, 327}, {320, 328}, {321, 329}, {322, 330}]
+  @linked_song_level 10
 
   @typedoc "Temporary skill levels held on top of the learned ones, `%{skill_id => level}`."
   @type overlay :: %{pos_integer() => pos_integer()}
@@ -144,7 +150,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
       not requirements_met?(progression.learned_skills, entry.requires) ->
         {:error, :missing_prerequisite}
 
-      progression.base_level < entry.base_level or progression.job_level < entry.job_level ->
+      not levels_met?(progression, entry) ->
         {:error, :level_too_low}
 
       true ->
@@ -248,6 +254,11 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
 
   def quest_skill_available?(_job_id, %Definition{quest_skill: false}), do: true
 
+  @doc "Whether the skill is lent by a soul link rather than learned."
+  @spec spirit_skill?(pos_integer()) :: boolean()
+  def spirit_skill?(skill_id),
+    do: match?({:ok, %Definition{spirit_skill: true}}, Catalog.by_id(skill_id))
+
   defp quest_owner_job_id!(%Definition{quest_owner_job: owner}) do
     {:ok, owner_job_id} = AvailableJobs.job_name_to_id(owner)
     owner_job_id
@@ -309,6 +320,46 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
     %{progression | learned_skills: learned}
   end
 
+  @doc """
+  The skills a held soul link lends on top of the learned ones, none without a
+  link. They come from the tree of the job the spent points reach, as learning
+  does:
+
+    * each spirit skill not already known whose prerequisites and level minimums
+      are met, at level 1. Only learned levels count as prerequisites;
+    * for a Bard or Dancer link, the other half's song for each of the tree's
+      songs learned at 10, at 10.
+  """
+  @spec link_tree(PlayerProgression.t(), SoulLink.link() | nil) :: overlay()
+  def link_tree(%PlayerProgression{}, nil), do: %{}
+
+  def link_tree(%PlayerProgression{learned_skills: learned} = progression, link) do
+    tree = tree_for(reached_job(progression))
+
+    spirit_skills =
+      for {skill_id, entry} <- tree,
+          spirit_skill?(skill_id),
+          Learned.learned_level(learned, skill_id) == 0,
+          levels_met?(progression, entry),
+          requirements_met?(learned, entry.requires),
+          into: %{},
+          do: {skill_id, 1}
+
+    if link == :bard_dancer,
+      do: Map.merge(spirit_skills, counterpart_songs(tree, learned)),
+      else: spirit_skills
+  end
+
+  defp counterpart_songs(tree, learned) do
+    for {bard, dancer} <- @song_pairs,
+        {own, counterpart} <- [{bard, dancer}, {dancer, bard}],
+        Map.has_key?(tree, own),
+        Learned.learned_level(learned, own) >= @linked_song_level,
+        Learned.learned_level(learned, counterpart) < @linked_song_level,
+        into: %{},
+        do: {counterpart, @linked_song_level}
+  end
+
   defp cap(job_id, %Entry{skill_id: skill_id} = entry) do
     case entry(job_id, skill_id) do
       {:ok, own} -> own.max_level
@@ -362,6 +413,9 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
     mapid = JobMapid.from_job(job_id)
     mapid >= 0 and band(mapid, second_mask) == 0
   end
+
+  defp levels_met?(progression, entry),
+    do: progression.base_level >= entry.base_level and progression.job_level >= entry.job_level
 
   @spec requirements_met?(Learned.t(), [{non_neg_integer(), pos_integer()}]) :: boolean()
   defp requirements_met?(learned, requires) do

@@ -59,13 +59,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Merchant.McChangecart do
 
   @impl Menu
   def on_menu_reply(caster, %{id: tier}, _level) do
-    learned? = PlayerStats.skill_level(caster.stats, definition().id) > 0
-
-    case learned? and CartHandler.change_cart_tier(caster, tier) do
-      {:ok, updated} -> {:ok, updated}
-      {:error, :no_cart} -> {:mount_cart, tier}
-      _refused -> {:silent, caster}
-    end
+    if PlayerStats.skill_level(caster.stats, definition().id) > 0,
+      do: {:choose_cart, tier},
+      else: {:silent, caster}
   end
 
   @spec base_level(map()) :: non_neg_integer()

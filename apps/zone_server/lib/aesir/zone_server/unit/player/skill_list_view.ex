@@ -15,8 +15,8 @@ defmodule Aesir.ZoneServer.Unit.Player.SkillListView do
   catalog type otherwise.
 
   A skill the player holds for now (`Stats.temporary_skills/1`: a worn
-  equipment grant or the TaeKwon ranker's level) shows at its held level when
-  that is higher, and never as upgradable.
+  equipment grant, the TaeKwon ranker's level or a soul link's skill) shows at
+  its held level when that is higher, and never as upgradable.
   """
 
   alias Aesir.Net.SkillInfo

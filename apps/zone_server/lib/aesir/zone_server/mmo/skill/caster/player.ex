@@ -96,9 +96,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   # anyone else's request is dropped silently. Nothing is checked again when
   # the cast ends.
   #
-  # A skill held for now (granted by worn equipment, or the TaeKwon ranker's
-  # level) is authoritative while held: it is castable at its level without a
-  # learned entry or quest lineage.
+  # A skill held for now (granted by worn equipment, the TaeKwon ranker's level
+  # or lent by a soul link) is authoritative while held: it is castable at its
+  # level without a learned entry or quest lineage.
   @impl true
   def knows?(caster, %{id: skill_id} = _definition, level, :begin)
       when skill_id in @guild_skill_range do
@@ -149,9 +149,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
     end
   end
 
-  # Reads the level the player holds for now (worn equipment's grant or the
-  # TaeKwon ranker's level), tolerating the bare-map `stats` shape used by
-  # handler fixtures (which lack the fields) as nothing held.
+  # Reads the level the player holds for now (`PlayerStats.temporary_skills/1`),
+  # tolerating the bare-map `stats` shape used by handler fixtures (which lack
+  # the fields) as nothing held.
   defp granted_level(caster, skill_id) do
     caster.stats
     |> PlayerStats.temporary_skills()

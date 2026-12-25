@@ -304,9 +304,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
         |> reconcile_worn_change(state.game_state)
         |> SkillHandler.drain_warp()
 
-      {:mount_cart, tier} ->
-        {:noreply, mounted} = CartHandler.mount(cleared, tier)
-        mounted
+      {:choose_cart, tier} ->
+        {:noreply, changed} = CartHandler.choose_tier(cleared, tier)
+        changed
 
       {:silent, game_state} ->
         StateCommit.commit(cleared, InventoryStaging.drain(state.connection_pid, game_state))

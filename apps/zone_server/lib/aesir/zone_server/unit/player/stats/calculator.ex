@@ -28,6 +28,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
   alias Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsHiltbinding
   alias Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsWeaponresearch
   alias Aesir.ZoneServer.Mmo.SkillTree
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags
   alias Aesir.ZoneServer.Mmo.StatusEffect.Defense
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
@@ -99,7 +100,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
       calculated = calculate_stats(stats, player_id)
 
       if calculated.generation == stats.generation,
-        do: Stats.force_full_recalculation(calculated),
+        do: calculated |> Stats.force_full_recalculation() |> apply_link_tree(player_id),
         else: calculated
     else
       status_stats =
@@ -135,6 +136,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
     |> calculate_derived_stats(player_id)
     |> calculate_combat_stats(map_name)
     |> advance_generation(player_id, map_name)
+    |> apply_link_tree(player_id)
     |> Map.put(:recalc_held, false)
   end
 
@@ -433,6 +435,27 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
       %{stats | ranker_skills: %{}}
     end
   end
+
+  # Only a full recalculation reads the link's skills again: raising an active
+  # prerequisite while linked is none, so what it unlocks waits for the next
+  # one. No stage above reads them, as they are all active skills.
+  defp apply_link_tree(
+         %Stats{generation: generation, link_skills_generation: generation} = stats,
+         _player_id
+       ),
+       do: stats
+
+  defp apply_link_tree(%Stats{progression: progression, generation: generation} = stats, id),
+    do: %{stats | link_skills: link_skills(progression, id), link_skills_generation: generation}
+
+  defp link_skills(progression, player_id) when is_integer(player_id) do
+    case SoulLink.held({:player, player_id}) do
+      nil -> %{}
+      link -> SkillTree.link_tree(progression, link)
+    end
+  end
+
+  defp link_skills(_progression, _player_id), do: %{}
 
   # MaxAP (formula row 26): trait jobs read the imported base_ap table at the
   # character's base level; a missing row is data corruption and fails loudly

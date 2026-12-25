@@ -8,7 +8,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Menu do
   perform the skill's close-time reaction. A spent failure retains its returned
   player state while reporting failure, rather than refunding requirements.
   A silent result closes without feedback; a pending result retains the menu
-  descriptor after its work lock has been released.
+  descriptor after its work lock has been released. A cart choice is applied by
+  the session, as the change recalculates the player.
   """
 
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -26,7 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Menu do
           | {:failed, PlayerState.t(), atom()}
           | {:silent, PlayerState.t()}
           | {:pending, PlayerState.t()}
-          | {:mount_cart, pos_integer()}
+          | {:choose_cart, pos_integer()}
 
   @doc "Acts on a validated selection at the level that opened the menu."
   @callback on_menu_reply(PlayerState.t(), selection(), pos_integer()) :: result()

@@ -2,10 +2,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmTwilight3 do
   @moduledoc """
   Twilight Alchemy 3 (AM_TWILIGHT3).
 
-  A spirit skill on the Alchemist tree: it is never learned with skill points
-  and is usable once granted. It costs 200 SP and 200 Medicine Bowls, and its
-  cast ignores DEX. When the cast begins, an online Taekwon or Baby Taekwon
-  must be in the caster's party, or the cast fails with nothing spent.
+  A spirit skill on the Alchemist tree: it is never learned with skill points.
+  An Alchemist with Pharmacy 10 holds it while under a soul link. It costs 200
+  SP and 200 Medicine Bowls, and its cast ignores DEX. When the cast begins, an
+  online Taekwon or Baby Taekwon must be in the caster's party, or the cast
+  fails with nothing spent.
 
   When the cast ends, all three batches must be producible on the inventory as
   it stands (100 Alcohol, 50 Acid Bottles, 50 Fire Bottles; the Fire Bottles'
@@ -29,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmTwilight3 do
     damage_kind: :none,
     quest_skill: true,
     quest_owner_job: :alchemist,
+    spirit_skill: true,
     ignore_dex: true,
     sp_cost: [200],
     item_cost: [%{id: 7134, amount: 200}],

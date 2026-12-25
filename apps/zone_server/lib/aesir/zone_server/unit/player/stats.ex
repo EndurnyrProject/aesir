@@ -246,6 +246,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
     # Never persisted: the learned levels underneath are kept.
     field :ranker_skills, %{integer() => pos_integer()}, default: %{}
 
+    # The skills a held soul link lends (`SkillTree.link_tree/2`) and the
+    # `generation` they were read at: only a full recalculation reads them
+    # again. Never persisted.
+    field :link_skills, %{integer() => pos_integer()}, default: %{}
+    field :link_skills_generation, non_neg_integer()
+
     # Denormalized copy of the `:riding` bit of `PlayerState.option`, the
     # single writer's authoritative in-memory value. `MountHandler` keeps this
     # field in sync with the option bit before triggering the status-driven
@@ -329,21 +335,29 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
 
   @doc """
   Whether two snapshots differ in anything other than the recalculation
-  `generation`, the test for "this recalculation changed something the client
-  sees".
+  `generation` and what is keyed by it, the test for "this recalculation changed
+  something the client sees".
   """
   @spec changed?(t(), t()) :: boolean()
   def changed?(%__MODULE__{} = left, %__MODULE__{} = right),
     do: unversioned(left) != unversioned(right)
 
-  defp unversioned(stats),
-    do: %{stats | generation: 0, recalculation_basis: nil, script_effects: []}
+  defp unversioned(stats) do
+    %{
+      stats
+      | generation: 0,
+        recalculation_basis: nil,
+        link_skills_generation: nil,
+        script_effects: []
+    }
+  end
 
   @doc """
   Marks a full recalculation for an event that is one whatever it changes
   (setting or removing the cart below Pushcart 10, a skill reset that refunds
   points, a Super Novice's first death): bumps `generation`, which restarts the
-  equipment regeneration intervals.
+  equipment regeneration intervals. The caller then runs the full calculation,
+  at once or held, as only that rebuilds what is keyed by the generation.
   """
   @spec force_full_recalculation(t()) :: t()
   def force_full_recalculation(%__MODULE__{} = stats),
@@ -731,20 +745,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
 
   @doc """
   The skills the player holds for now rather than learned, as
-  `%{skill_id => level}`: the worn equipment's grants and the TaeKwon ranker's
-  levels, the higher level winning. Such a skill is castable at its level and
-  cannot be raised while held.
+  `%{skill_id => level}`: the worn equipment's grants, the TaeKwon ranker's
+  levels and the skills a soul link lends, the higher level winning. Such a
+  skill is castable at its level and cannot be raised while held.
 
   Accepts the bare-map `stats` shape some callers carry, where a missing map
   counts as nothing held.
   """
   @spec temporary_skills(t() | map()) :: %{integer() => non_neg_integer()}
   def temporary_skills(stats) when is_map(stats) do
-    Map.merge(
-      Map.get(stats, :granted_skills) || %{},
-      Map.get(stats, :ranker_skills) || %{},
-      fn _skill_id, granted, ranker -> max(granted, ranker) end
-    )
+    for source <- [:granted_skills, :ranker_skills, :link_skills], reduce: %{} do
+      held ->
+        Map.merge(held, Map.get(stats, source) || %{}, fn _skill_id, one, other ->
+          max(one, other)
+        end)
+    end
   end
 
   @doc """

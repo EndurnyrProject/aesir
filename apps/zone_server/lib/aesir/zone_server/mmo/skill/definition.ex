@@ -380,6 +380,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :support, boolean(), default: false
     field :quest_skill, boolean(), default: false
     field :quest_owner_job, atom() | nil, default: nil
+    # Never learned: a soul link lends it at level 1 (`SkillTree.link_tree/2`).
+    field :spirit_skill, boolean(), default: false
   end
 
   @metadata_schema %{
@@ -497,7 +499,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     no_target_self: :boolean,
     support: :boolean,
     quest_skill: :boolean,
-    quest_owner_job: :atom
+    quest_owner_job: :atom,
+    spirit_skill: :boolean
   }
 
   @max_skill_level 13

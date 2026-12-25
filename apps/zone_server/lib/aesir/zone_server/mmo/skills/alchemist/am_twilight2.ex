@@ -2,10 +2,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmTwilight2 do
   @moduledoc """
   Twilight Alchemy 2 (AM_TWILIGHT2).
 
-  A spirit skill on the Alchemist tree: it is never learned with skill points
-  and is usable once granted. It costs 200 SP and 200 Medicine Bowls, and its
-  cast ignores DEX. When the cast begins, an online Super Novice (of any kind)
-  must be in the caster's party, or the cast fails with nothing spent.
+  A spirit skill on the Alchemist tree: it is never learned with skill points.
+  An Alchemist with Pharmacy 10 holds it while under a soul link. It costs 200
+  SP and 200 Medicine Bowls, and its cast ignores DEX. When the cast begins, an
+  online Super Novice (of any kind) must be in the caster's party, or the cast
+  fails with nothing spent.
 
   The skill shows itself, then brews one Pharmacy batch of 200 White Slim Potions
   (`TwilightAlchemy`): the copies that succeed are added as one stack. A batch
@@ -26,6 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmTwilight2 do
     damage_kind: :none,
     quest_skill: true,
     quest_owner_job: :alchemist,
+    spirit_skill: true,
     ignore_dex: true,
     sp_cost: [200],
     item_cost: [%{id: 7134, amount: 200}],

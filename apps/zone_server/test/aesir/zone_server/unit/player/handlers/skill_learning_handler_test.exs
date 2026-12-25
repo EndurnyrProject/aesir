@@ -505,6 +505,27 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
                &(&1.skill_id == charge_id and &1.level == progression.learned_skills[charge_id])
              )
     end
+
+    test "teaches no spirit skill, keeping one already granted" do
+      {:ok, alchemist_id} = AvailableJobs.job_name_to_id(:alchemist)
+      granted_id = catalog_id(:am_twilight1)
+      pharmacy_id = catalog_id(:am_pharmacy)
+      state = player_state(alchemist_id, 0, %{granted_id => 1})
+
+      stub(Calculator, :calculate_stats, fn stats, 1000 -> stats end)
+      stub(UnitRegistry, :update_unit_state, fn :player, 1000, _ -> :ok end)
+      stub(StatusSync, :send_params, fn _conn, _params -> :ok end)
+
+      stub(CharacterPersistence, :update_character, fn 1000, _attrs, async: true -> {:ok, %{}} end)
+
+      assert {:noreply, new_state} = ProgressionHandler.info({:give_all_skills}, state)
+      learned = new_state.game_state.stats.progression.learned_skills
+
+      assert learned[pharmacy_id] == 10
+      assert learned[granted_id] == 1
+      refute Map.has_key?(learned, catalog_id(:am_twilight2))
+      refute Map.has_key?(learned, catalog_id(:am_twilight3))
+    end
   end
 
   describe "packet dispatch" do

@@ -42,9 +42,9 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
   refresh only this observer's already-visible concealed units after publication.
   A Tumbling window opening or ending sends the client its skill list again,
   with Flying Kick's aim (`SkillListView`), as does a recalculation that changed
-  the TaeKwon ranker's levels (`Stats.ranker_skills`); when that recalculation
-  also changed the learned levels (Basic Skill raised to its cap), they are
-  stored.
+  the TaeKwon ranker's levels (`Stats.ranker_skills`) or the skills a soul link
+  lends (`Stats.link_skills`); when the ranker's levels changed the learned ones
+  too (Basic Skill raised to its cap), those are stored.
 
   The side effects of the scripts the full calculations since the last commit
   ran (`Stats.script_effects`) are performed once, after the state without
@@ -85,7 +85,8 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
     UnitRegistry.update_unit_state(:player, game_state.character_id, game_state)
     sync_cast_speed(session, previous, game_state)
     sync_tumble_aim(session, previous, game_state)
-    sync_ranker_skills(session, previous, game_state)
+    store_ranker_basic_skill(previous, game_state)
+    sync_lent_skills(session, previous, game_state)
     sync_released_hold(session, previous, game_state)
 
     case PartySync.sync(previous, game_state) do
@@ -141,23 +142,29 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
     :ok
   end
 
-  defp sync_ranker_skills(session, previous, game_state) do
-    if ranker_skills(previous) != ranker_skills(game_state) do
-      learned = learned_skills(game_state)
+  defp store_ranker_basic_skill(previous, game_state) do
+    learned = learned_skills(game_state)
 
-      if learned != learned_skills(previous),
-        do:
-          CharacterPersistence.update_character(
-            game_state.character_id,
-            %{learned_skills: Learned.dump(learned)},
-            async: true
-          )
+    if lent(previous, :ranker_skills) != lent(game_state, :ranker_skills) and
+         learned != learned_skills(previous),
+       do:
+         CharacterPersistence.update_character(
+           game_state.character_id,
+           %{learned_skills: Learned.dump(learned)},
+           async: true
+         )
 
-      connection_pid = Map.get(session, :connection_pid)
+    :ok
+  end
 
-      if is_pid(connection_pid),
-        do: MessageRouter.send_to(connection_pid, SkillListView.build(game_state))
-    end
+  defp sync_lent_skills(session, previous, game_state) do
+    connection_pid = Map.get(session, :connection_pid)
+
+    changed? =
+      Enum.any?([:ranker_skills, :link_skills], &(lent(previous, &1) != lent(game_state, &1)))
+
+    if changed? and is_pid(connection_pid),
+      do: MessageRouter.send_to(connection_pid, SkillListView.build(game_state))
 
     :ok
   end
@@ -209,8 +216,8 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
 
   defp sync_released_hold(_session, _previous, _game_state), do: :ok
 
-  defp ranker_skills(%PlayerState{stats: %{} = stats}), do: Map.get(stats, :ranker_skills) || %{}
-  defp ranker_skills(%PlayerState{}), do: %{}
+  defp lent(%PlayerState{stats: %{} = stats}, source), do: Map.get(stats, source) || %{}
+  defp lent(%PlayerState{}, _source), do: %{}
 
   defp learned_skills(%PlayerState{stats: %{progression: %{learned_skills: learned}}}),
     do: learned

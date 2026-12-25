@@ -2,8 +2,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsAdrenaline2 do
   @moduledoc """
   Advanced Adrenaline Rush (BS_ADRENALINE2). Shares an attack-speed buff with the
   caster and every same-map party member wielding a supported weapon within the
-  default 14-cell area, for 150 s and 64 SP. Casting stays unavailable until its
-  external empowerment prerequisite exists.
+  default 14-cell area, for 150 s and 64 SP. A spirit skill: a Blacksmith with
+  Adrenaline Rush 5 holds it while under a soul link.
 
   Renewal: a flat +6 attack speed. Pre-renewal: a 30 percent attack speed rate for
   the caster and 20 percent for recipients (the status reads who cast it).
@@ -28,6 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsAdrenaline2 do
     require_weapon: @accepted_weapons,
     quest_skill: true,
     quest_owner_job: :blacksmith,
+    spirit_skill: true,
     damage_splash: true
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
@@ -36,11 +37,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsAdrenaline2 do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
-
-  @impl Active
-  @spec validate(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
-          :ok | {:error, atom()}
-  def validate(caster, _target, _level, _definition), do: empowerment_prerequisite(caster)
 
   @impl Active
   @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
@@ -64,6 +60,4 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsAdrenaline2 do
       {:ok, caster}
     end
   end
-
-  defp empowerment_prerequisite(_caster), do: {:error, :missing_adrenaline_empowerment}
 end

@@ -50,26 +50,31 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler do
     end
   end
 
-  # A skill held for now at any level (worn equipment granting it, or the
-  # TaeKwon ranker's level) holds its learned level: the request is dropped
-  # without a reply until it is no longer held.
+  # A skill held for now at any level (worn equipment granting it, the TaeKwon
+  # ranker's level or a soul link's skill) holds its learned level: the request
+  # is dropped without a reply until it is no longer held.
   defp granted?(stats, skill_id), do: Map.get(Stats.temporary_skills(stats), skill_id, 0) > 0
 
-  @doc "Maxes the current job's inherited skills and lineage quest skills without spending points."
+  @doc """
+  Maxes the current job's inherited skills and lineage quest skills without
+  spending points, as a full recalculation. Spirit skills are left as they are:
+  only a soul link lends them.
+  """
   @spec give_all_skills(map()) :: {:noreply, map()}
   def give_all_skills(%{game_state: game_state} = state) do
     progression = game_state.stats.progression
     job_id = progression.job_id
 
     tree_skills =
-      Map.new(SkillTree.tree_for(job_id), fn {skill_id, entry} ->
-        {skill_id, entry.max_level}
-      end)
+      for {skill_id, entry} <- SkillTree.tree_for(job_id),
+          not SkillTree.spirit_skill?(skill_id),
+          into: %{},
+          do: {skill_id, entry.max_level}
 
     quest_skills =
       Catalog.all()
       |> Enum.filter(fn
-        %Definition{quest_skill: true} = definition ->
+        %Definition{quest_skill: true, spirit_skill: false} = definition ->
           SkillTree.quest_skill_available?(job_id, definition)
 
         _ ->
@@ -87,7 +92,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler do
     learned =
       StatusManager.recalculate_stats(%{
         game_state
-        | stats: %{game_state.stats | progression: progression}
+        | stats: Stats.force_full_recalculation(%{game_state.stats | progression: progression})
       })
 
     new_state =

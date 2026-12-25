@@ -70,8 +70,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandler do
   already mounted is rejected with `reason: 2`.
 
   Below Pushcart level 10, setting, changing or removing the cart is a full stat
-  recalculation (the speed penalty), which restarts the equipment regeneration
-  intervals.
+  recalculation (the speed penalty), held while a landing of the player is
+  pending. It restarts the equipment regeneration intervals.
   """
   @spec mount(map(), pos_integer()) :: {:noreply, map()}
   def mount(%{game_state: game_state} = state, tier \\ @first_tier) do
@@ -100,7 +100,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandler do
   def change_type(%{game_state: game_state} = state, tier) do
     if pushcart_level(game_state) == 0,
       do: {:noreply, state},
-      else: {:noreply, StateCommit.commit(state, set_tier(game_state, tier))}
+      else: {:noreply, commit_change(state, set_tier(game_state, tier))}
+  end
+
+  @doc """
+  Applies the tier chosen from Change Cart's menu (`change_cart_tier/2`), or
+  mounts it when the cart was removed while the menu was open. A refused choice
+  changes nothing.
+  """
+  @spec choose_tier(map(), pos_integer()) :: {:noreply, map()}
+  def choose_tier(%{game_state: game_state} = state, tier) do
+    case change_cart_tier(game_state, tier) do
+      {:ok, changed} -> {:noreply, commit_change(state, changed)}
+      {:error, :no_cart} -> mount(state, tier)
+      {:error, _refused} -> {:noreply, state}
+    end
   end
 
   @doc """
@@ -263,11 +277,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandler do
   (`permitted_cart_tiers/1`); otherwise nothing changes and the reason is
   returned. An accepted tier sets `cart_type`, persists `character.cart`,
   rewrites the live `SC_PUSHCART` `val2` as a whole entry and rebroadcasts the
-  cart sprite; below Pushcart level 10 it is a full recalculation.
+  cart sprite; below Pushcart level 10 it marks a full recalculation, which the
+  caller runs (`choose_tier/2`).
 
-  Unlike the mount/unmount handlers this runs inside a skill menu reply, so it
-  takes and returns the player's `game_state` (`PlayerState`) rather than the
-  session `state` map.
+  Unlike the mount/unmount handlers it takes and returns the player's
+  `game_state` (`PlayerState`) rather than the session `state` map.
   """
   @spec change_cart_tier(PlayerState.t(), integer()) ::
           {:ok, PlayerState.t()}
@@ -292,11 +306,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandler do
     force_slow_cart_recalculation(%{game_state | cart_type: tier})
   end
 
-  # Below Pushcart 10 a cart change is a full recalculation (speed penalty).
+  # Below Pushcart 10 a cart change is a full recalculation (speed penalty):
+  # marked here, run by `commit_change/2` once the change is complete.
   defp force_slow_cart_recalculation(%{stats: stats} = game_state) do
     if pushcart_level(game_state) < 10,
       do: %{game_state | stats: PlayerStats.force_full_recalculation(stats)},
       else: game_state
+  end
+
+  defp commit_change(state, changed) do
+    if pushcart_level(changed) < 10,
+      do: StatusManager.recalculate_after_status_change(%{state | game_state: changed}),
+      else: StateCommit.commit(state, changed)
   end
 
   @spec do_mount(map(), pos_integer()) :: {:noreply, map()}
@@ -312,7 +333,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandler do
         persist_cart_type(char_id, tier)
 
         committed =
-          StateCommit.commit(applied, %{applied.game_state | cart_type: tier, cart: cart})
+          commit_change(applied, %{applied.game_state | cart_type: tier, cart: cart})
 
         StatusDisplay.broadcast_state(:player, char_id)
 
@@ -339,7 +360,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CartHandler do
     {:reply, :ok, removed} = StatusManager.handle_remove_status(@status_id, forced)
     persist_cart_type(char_id, 0)
 
-    committed = StateCommit.commit(removed, %{removed.game_state | cart_type: 0})
+    committed = commit_change(removed, %{removed.game_state | cart_type: 0})
     StatusDisplay.broadcast_state(:player, char_id)
 
     committed

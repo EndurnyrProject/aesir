@@ -8,9 +8,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsAdrenalineTest do
   alias Aesir.ZoneServer.Mmo.Skill.PartyBuff
   alias Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsAdrenaline
   alias Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsAdrenaline2
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Party.Manager, as: PartyManager
+  alias Aesir.ZoneServer.Party.Member
+  alias Aesir.ZoneServer.Party.State, as: PartyState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
@@ -39,9 +44,37 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsAdrenalineTest do
     assert {:ok, ^caster} = BsAdrenaline.cast(caster, :self, 4, definition)
   end
 
-  test "Advanced Adrenaline Rush always fails its unavailable prerequisite" do
-    assert {:error, :missing_adrenaline_empowerment} =
-             BsAdrenaline2.validate(player(1301), :self, 1, BsAdrenaline2.definition())
+  test "Advanced Adrenaline Rush marks the caster's own start and no party member's" do
+    caster = %{player(1301) | party_id: 7}
+    member = %{caster | character_id: 2}
+    members = Map.new([1, 2], &{&1, Member.new(&1, "Member", 99, true, caster.map_name)})
+
+    party = %PartyState{
+      party_id: 7,
+      name: "Party",
+      leader_char_id: 1,
+      exp_share: false,
+      item_pickup_share: false,
+      members: members
+    }
+
+    test = self()
+
+    stub(PartyManager, :get, fn 7 -> {:ok, party} end)
+
+    stub(UnitRegistry, :get_unit, fn
+      :player, 1 -> {:ok, {PlayerState, caster, test}}
+      :player, 2 -> {:ok, {PlayerState, member, test}}
+    end)
+
+    stub(StatusInterpreter, :apply_status, fn :player, id, :sc_adrenaline2, params ->
+      send(test, {:started, id, params[:val2]})
+      :ok
+    end)
+
+    assert {:ok, _paid} = Interpreter.cast(caster, 459, 1, :self)
+    assert_received {:started, 1, 1}
+    assert_received {:started, 2, nil}
   end
 
   test "Advanced Adrenaline Rush excludes ranged specialty weapons and two-handed staves" do
