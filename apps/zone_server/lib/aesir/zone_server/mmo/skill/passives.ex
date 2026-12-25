@@ -404,6 +404,22 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Passives do
   end
 
   @doc """
+  Sums the flat max SP bonus contributed by every learned passive for the player.
+  """
+  @spec max_sp_bonus(PlayerState.t() | PlayerStats.t()) :: integer()
+  def max_sp_bonus(%PlayerState{stats: stats}), do: max_sp_bonus(stats)
+
+  def max_sp_bonus(%PlayerStats{} = stats) do
+    ctx = build_ctx(stats)
+
+    stats
+    |> learned_passives()
+    |> Enum.reduce(0, fn {module, level}, acc ->
+      acc + module.max_sp_bonus(level, ctx)
+    end)
+  end
+
+  @doc """
   Sums the MaxSP rate bonus contributed by every learned passive for the player.
   """
   @spec max_sp_rate_bonus(PlayerState.t() | PlayerStats.t()) :: integer()

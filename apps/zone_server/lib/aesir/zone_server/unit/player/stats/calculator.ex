@@ -902,5 +902,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
       Stats.get_equipment_modifier(stats, :max_hp) + Stats.get_status_modifier(stats, :max_hp) +
         Passives.max_hp_bonus(stats)
 
-  defp get_sp_bonus_flat(%Stats{} = stats), do: Stats.get_equipment_modifier(stats, :max_sp)
+  defp get_sp_bonus_flat(%Stats{} = stats),
+    do:
+      Stats.get_equipment_modifier(stats, :max_sp) + Stats.get_status_modifier(stats, :max_sp) +
+        Passives.max_sp_bonus(stats)
 end

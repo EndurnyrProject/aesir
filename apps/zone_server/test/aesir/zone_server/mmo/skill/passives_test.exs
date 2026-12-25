@@ -553,6 +553,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PassivesTest do
     end
   end
 
+  test "a passive without a flat max SP effect adds no max SP" do
+    player = build_player(%{248 => 5}, :one_handed_sword)
+
+    assert Passives.max_hp_bonus(player) == 1000
+    assert Passives.max_sp_bonus(player) == 0
+  end
+
   describe "max_sp_rate_bonus/1 and status context" do
     setup do
       stub(Catalog, :by_id, fn 9_900_007 -> {:ok, StatusAwarePassive.definition()} end)

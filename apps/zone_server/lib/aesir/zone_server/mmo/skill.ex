@@ -268,6 +268,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill do
     {:aspd_bonus, 2, quote(do: def(aspd_bonus(_level, _ctx), do: 0))},
     {:int_bonus, 2, quote(do: def(int_bonus(_level, _ctx), do: 0))},
     {:max_hp_bonus, 2, quote(do: def(max_hp_bonus(_level, _ctx), do: 0))},
+    {:max_sp_bonus, 2, quote(do: def(max_sp_bonus(_level, _ctx), do: 0))},
     {:max_sp_rate_bonus, 2, quote(do: def(max_sp_rate_bonus(_level, _ctx), do: 0))},
     {:sp_cost_rate, 2, quote(do: def(sp_cost_rate(_level, _ctx), do: 0))},
     {:sp_regen_rate, 2, quote(do: def(sp_regen_rate(_level, _ctx), do: 0))},

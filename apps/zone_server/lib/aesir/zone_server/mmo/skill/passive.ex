@@ -81,6 +81,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Passive do
   @doc "Returns a flat max HP bonus contributed by this passive at the given level."
   @callback max_hp_bonus(level :: pos_integer(), ctx()) :: integer()
 
+  @doc "Returns a flat max SP bonus contributed by this passive at the given level."
+  @callback max_sp_bonus(level :: pos_integer(), ctx()) :: integer()
+
   @doc "Returns a MaxSP rate bonus contributed by this passive at the given level."
   @callback max_sp_rate_bonus(level :: pos_integer(), ctx()) :: integer()
 
@@ -205,6 +208,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Passive do
                       aspd_bonus: 2,
                       int_bonus: 2,
                       max_hp_bonus: 2,
+                      max_sp_bonus: 2,
                       max_sp_rate_bonus: 2,
                       kill_sp_gain: 2,
                       sp_cost_rate: 2,
