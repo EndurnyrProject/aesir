@@ -22,7 +22,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat do
   unchanged.
 
   Renewal: the coat covers both weapon and magic damage. Pre-renewal: weapon
-  damage only.
+  damage only. In both modes it also covers a spell of the holder's own that its
+  target's equipment reflected (`soak/4`).
   """
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
     id: :sc_energycoat,
@@ -70,11 +71,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat do
 
   def absorb_damage(_target, instance, %{damage: damage}, _context), do: {:ok, damage, instance}
 
+  @doc """
+  Charges the coat for one hit it covers and takes its share of `damage`, given
+  the holder's SP in `stats`. The charge does not depend on the damage: a hit
+  already reduced to nothing still pays it.
+  """
   # The charge is claimed on the entry before the debit is sent, so a
   # concurrent hit either sees it or loses the compare-and-swap and retries.
   @spec soak({:player, integer()}, StatusEntry.t(), integer(), map()) ::
           {:remove, integer()} | {:ok, integer(), StatusEntry.t()}
-  defp soak({:player, id} = target, instance, damage, %{sp: sp, max_sp: max_sp} = stats) do
+  def soak({:player, id} = target, instance, damage, %{sp: sp, max_sp: max_sp} = stats) do
     case StatusStorage.get_status(:player, id, :sc_energycoat) do
       %StatusEntry{generation: generation} = current ->
         charged = Map.get(current.state, :charged, 0)

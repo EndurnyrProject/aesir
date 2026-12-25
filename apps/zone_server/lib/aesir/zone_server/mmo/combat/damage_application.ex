@@ -69,10 +69,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   in the hit information, since the hit still connected. A stale link is torn down and
   the hit lands normally. Pre-renewal Gloria Domini (skill 367) and Gravitation
   Field (skill 484) are never rerouted: they strike the devotee directly.
-  Reflected spells retain their metadata and settle at their actual recipient;
-  unlike prepared weapon returns, they still receive equipment and status
-  modifiers there. Reflected hits and self-damage are
-  never rerouted.
+  Reflected hits and self-damage are never rerouted.
+
+  A spell, which its target may reflect, is prepared with
+  `prepare_reflectable/6` instead.
   """
   @spec prepare_unit_damage(
           :player | :mob | :homunculus | :skill_unit,
@@ -100,6 +100,104 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     end
   end
 
+  @doc """
+  Prepares one spell on the target it was aimed at, like `prepare_unit_damage/5`,
+  deciding on the way whether the target reflects it.
+
+  The spell first takes everything on its target: equipment magic reduction,
+  damage statuses and the siege rate. `on_settled` runs once with what is left,
+  before the target can reflect or catch it. Only an amount above zero can be
+  reflected; Magic Rod and Devotion then see a spell that was not.
+
+    * `{:deliver, damage, hit_info}` - the spell stays on its target. A target
+      with full magic immunity gets 0 damage and `immune?: true`: the spell shows
+      as a miss and is never delivered.
+    * `{:reflect, kind, damage, hit_info}` - what the target's defenses left
+      goes back to the caster, reflected by its `:equipment`. `hit_info` no
+      longer names the original pair; `prepare_reflected/4` finishes it.
+  """
+  @spec prepare_reflectable(
+          Unit.unit_type(),
+          integer(),
+          non_neg_integer(),
+          map(),
+          Ref.t(),
+          on_settled :: (non_neg_integer() -> term())
+        ) ::
+          {:deliver, non_neg_integer(), map()}
+          | {:reflect, kind :: :equipment, non_neg_integer(), map()}
+  def prepare_reflectable(target_type, target_id, damage, hit_info, attacker, on_settled) do
+    {settled, finish} = settle_spell(target_type, target_id, damage, hit_info, attacker)
+    on_settled.(settled)
+
+    case resolve_reflection(target_type, target_id, settled, hit_info) do
+      :reflect ->
+        {:reflect, :equipment, settled, reflected(hit_info)}
+
+      :miss ->
+        {:deliver, 0, Map.put(hit_info, :immune?, true)}
+
+      :hit ->
+        {damage, prepared_hit} = finish.()
+        {:deliver, damage, prepared_hit}
+    end
+  end
+
+  defp settle_spell(target_type, target_id, damage, hit_info, attacker) do
+    case ground_target(target_type, target_id, hit_info) do
+      {:ok, target} ->
+        {settled, settled_hit} =
+          settle_ground_damage(target_type, target_id, damage, hit_info, attacker, target)
+
+        {settled,
+         fn -> finish_ground_damage(target_type, target_id, settled, settled_hit, attacker) end}
+
+      :not_ground ->
+        {raw, settled, settled_hit} =
+          settle_ordinary_damage(target_type, target_id, damage, hit_info, attacker)
+
+        {settled,
+         fn ->
+           finish_ordinary_damage(target_type, target_id, {raw, settled}, settled_hit, attacker)
+         end}
+    end
+  end
+
+  # Only a spell coming from its caster itself can be reflected by equipment or
+  # shown as a miss on an immune target; a placed field's hit does neither.
+  defp resolve_reflection(target_type, target_id, settled, %{from_caster?: true} = hit_info) do
+    case target_snapshot(target_type, target_id) do
+      {:ok, {module, state, _pid}} ->
+        state
+        |> module.to_combatant()
+        |> MagicDefense.resolve(Map.put(hit_info, :damage, settled))
+
+      _gone ->
+        :hit
+    end
+  end
+
+  defp resolve_reflection(_target_type, _target_id, _settled, _hit_info), do: :hit
+
+  defp reflected(hit_info),
+    do: hit_info |> Map.drop([:proc, :defer_devotion?]) |> Map.put(:reflected, true)
+
+  @doc """
+  Prepares a reflected spell for the caster it returns to. Its amount is already
+  final, so the caster's magic reduction, damage statuses and siege rate never
+  touch it; only the caster's Magic Rod can still catch it.
+  """
+  @spec prepare_reflected(Unit.unit_type(), integer(), non_neg_integer(), map()) ::
+          {non_neg_integer(), map()}
+  def prepare_reflected(caster_type, caster_id, damage, hit_info) do
+    intercept_magic(
+      caster_type,
+      caster_id,
+      damage,
+      Map.put(hit_info, :pre_delivery_prepared?, true)
+    )
+  end
+
   # A hit flagged `bypass_reductions` (pre-renewal Gravitation Field and Gloria
   # Domini) keeps its full amount: no magic reduction, no absorbing status.
   defp prepare_ordinary_damage(
@@ -118,8 +216,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   end
 
   defp prepare_ordinary_damage(target_type, target_id, damage, hit_info, attacker_id) do
+    {raw, settled, hit_info} =
+      settle_ordinary_damage(target_type, target_id, damage, hit_info, attacker_id)
+
+    finish_ordinary_damage(target_type, target_id, {raw, settled}, hit_info, attacker_id)
+  end
+
+  defp settle_ordinary_damage(target_type, target_id, damage, hit_info, attacker_id) do
     raw = reduce_magic_damage(damage, target_type, target_id, hit_info)
     {settled, hit_info} = absorb_unit_damage(raw, target_type, target_id, hit_info, attacker_id)
+    {raw, settled, hit_info}
+  end
+
+  defp finish_ordinary_damage(target_type, target_id, {raw, settled}, hit_info, attacker_id) do
     {settled, hit_info} = intercept_magic(target_type, target_id, settled, hit_info)
     weapon = final_weapon_hit(settled, target_type, target_id, hit_info, attacker_id)
     settled = settle_misc_part(weapon, target_type, target_id, hit_info, attacker_id, nil)
@@ -194,17 +303,27 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
          attacker,
          target
        ) do
+    {settled, prepared_hit} =
+      settle_ground_damage(target_type, target_id, damage, hit_info, attacker, target)
+
+    finish_ground_damage(target_type, target_id, settled, prepared_hit, attacker)
+  end
+
+  defp settle_ground_damage(target_type, target_id, damage, hit_info, attacker, target) do
     {absorbed, prepared_hit} =
       absorb_ground_hit(target_type, target_id, damage, hit_info, attacker, target)
 
-    {absorbed, prepared_hit} =
-      if Map.has_key?(prepared_hit, :settlement_error),
-        do: {absorbed, prepared_hit},
-        else: intercept_magic(target_type, target_id, absorbed, prepared_hit)
+    {Rules.apply_rate(absorbed, Rules.damage_rate(hit_info), hit_info), prepared_hit}
+  end
+
+  defp finish_ground_damage(target_type, target_id, settled, hit_info, attacker) do
+    {settled, prepared_hit} =
+      if Map.has_key?(hit_info, :settlement_error),
+        do: {settled, hit_info},
+        else: intercept_magic(target_type, target_id, settled, hit_info)
 
     settled =
-      absorbed
-      |> Rules.apply_rate(Rules.damage_rate(hit_info), hit_info)
+      settled
       |> final_weapon_hit(target_type, target_id, prepared_hit, attacker)
       |> settle_misc_part(
         target_type,

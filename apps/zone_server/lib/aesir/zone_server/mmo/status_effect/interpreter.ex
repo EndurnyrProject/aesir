@@ -246,6 +246,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Interpreter do
   @doc "Intercepts a same-source magic hit; see `StatusEffect.CombatHooks.intercept_magic/3`."
   defdelegate intercept_magic(unit_type, unit_id, hit_info), to: CombatHooks
 
+  @doc "Runs Energy Coat over the holder's own reflected spell; see `StatusEffect.CombatHooks.absorb_reflected/3`."
+  defdelegate absorb_reflected(unit_type, unit_id, damage), to: CombatHooks
+
   @doc "Every status id with a damage stage, in stage order; see `StatusEffect.CombatHooks.absorb_stages/0`."
   defdelegate absorb_stages(), to: CombatHooks
 

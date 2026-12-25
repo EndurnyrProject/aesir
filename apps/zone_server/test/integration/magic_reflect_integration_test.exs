@@ -73,13 +73,13 @@ defmodule Aesir.ZoneServer.Integration.MagicReflectIntegrationTest do
       end)
     end
 
-    test "the caster's own magic reduction halves a reflected bolt" do
+    test "the caster's own magic reduction does not cut a reflected bolt" do
       with_pvp(fn ->
         full = reflected_damage(scenario())
-        halved = reflected_damage(scenario(caster: [equip: %{no_magic_damage: 50}]))
+        reduced = reflected_damage(scenario(caster: [equip: %{no_magic_damage: 50}]))
 
         assert full > 1
-        assert halved == full - div(full * 50, 100)
+        assert reduced == full
       end)
     end
 

@@ -5,7 +5,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
   The victim side: `on_damage/3` (damage delivered, in the owning session),
   `before_weapon_hit/3` (swing reactions), `absorb_hit/4`, `block_hit/3` and
   `final_weapon_hit/4` (the damage stages, in the fixed reference order),
-  `intercept_magic/3` and `after_damage_taken/3`. The attacker side:
+  `intercept_magic/3`, `absorb_reflected/3` and `after_damage_taken/3`. The
+  attacker side:
   `before_normal_attack/3`, `attack_replacement/2` and `on_dealt_damage/3`.
   Player actions and movement: `on_committed_action/3`,
   `on_movement_intent/3` and `on_movement_contact/3`.
@@ -20,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
   alias Aesir.ZoneServer.Mmo.StatusEffect.ContextBuilder
   alias Aesir.ZoneServer.Mmo.StatusEffect.Definition
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnergyCoat
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.MagicRod
   alias Aesir.ZoneServer.Mmo.StatusEffect.Notifications
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
@@ -757,6 +759,26 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
     case StatusStorage.get_status(unit_type, unit_id, :sc_magicrod) do
       nil -> :continue
       instance -> MagicRod.intercept({unit_type, unit_id}, instance, hit_info)
+    end
+  end
+
+  @doc """
+  Runs the one damage status a caster answers its own reflected spell with:
+  Energy Coat, in both modes and even for a spell already reduced to nothing.
+  Every other status of the caster is neither applied nor spent.
+  """
+  @spec absorb_reflected(unit_type(), integer(), non_neg_integer()) :: non_neg_integer()
+  def absorb_reflected(unit_type, unit_id, damage) do
+    case StatusStorage.get_status(unit_type, unit_id, :sc_energycoat) do
+      nil ->
+        damage
+
+      coat ->
+        context = ContextBuilder.build_context(unit_type, unit_id, coat.source_id, coat)
+
+        {unit_type, unit_id}
+        |> EnergyCoat.soak(coat, damage, context.target)
+        |> settle_absorb(unit_type, unit_id, coat, damage, nil)
     end
   end
 

@@ -27,7 +27,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Combat.LineTargets
   alias Aesir.ZoneServer.Mmo.Combat.MagicDamageCalculator
-  alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
   alias Aesir.ZoneServer.Mmo.Combat.SkillHitDisplay
@@ -146,32 +145,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
           range: SkillRange.classify(attacker, target, skill_id, skill_level)
         )
 
-      case MagicDefense.resolve(target, Map.put(hit_info, :damage, damage)) do
-        :miss ->
-          broadcast_magic_miss(attacker, target, skill_id, skill_level)
+      struck = {target_type, target_pid, target_id, target_state, target}
 
-          missed_coma(attacker, target, target_pid, target_type,
-            skill_id: skill_id,
-            delivery: Keyword.get(opts, :delivery, :direct)
-          )
-
+      case settle_on_target(attacker, struck, damage, hit_info, opts, &run_reflected_stages/2) do
+        {:miss, _coma?} ->
           {:ok, {target_type, target_id}}
 
-        :reflect ->
-          attacker
-          |> deliver_reflected_hits(
-            target,
-            [damage],
-            hit_info,
-            {skill_id, skill_level, 1, hit_display(skill_id, target, 1, opts)},
-            &run_reflected_stages/2
-          )
+        {:reflect, _reflected_hits} ->
+          {:ok, unit_ref(attacker)}
 
-          {:ok, {attacker.unit_type, attacker.unit_id}}
-
-        :hit ->
-          {target_type, target_pid, target_id, target_state, target}
-          |> deliver_magic_hits([damage], hit_info, attacker, {skill_id, skill_level}, opts)
+        {:deliver, damage, hit_info} ->
+          struck
+          |> deliver_magic_hit(damage, hit_info, attacker, opts)
           |> elem(0)
           |> magic_delivery_result({target_type, target_id})
       end
@@ -473,11 +458,28 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         range: SkillRange.classify(caster, target, skill_id, skill_level)
       )
 
-    case resolve_magic_defense(caster, target, prepared.target_pid, damage, hit_info, opts) do
-      :hit ->
+    opts = Keyword.put_new(opts, :delivery, :unit)
+
+    target_state =
+      after_prior_strikes(
+        prepared.target_state,
+        hp_before,
+        Keyword.get(opts, :prior_damage, 0)
+      )
+
+    prepared = %{prepared | target_state: target_state}
+
+    struck =
+      {prepared.target_type, prepared.target_pid, prepared.target_id, target_state, target}
+
+    hit_info = mark_earthquake_flag(hit_info, Keyword.get(opts, :earthquake_flag, false))
+    effect = &run_reflected_bolt_effect(&1, &2, opts, target)
+
+    case settle_on_target(caster, struck, damage, hit_info, opts, effect) do
+      {:deliver, damage, hit_info} ->
         deliver_field_hit(prepared, damage, hit_info, hp_before, opts)
 
-      outcome when outcome in [:miss, :reflect] ->
+      {outcome, _result} when outcome in [:miss, :reflect] ->
         if Keyword.get(opts, :report_hit, false) do
           {:ok, %{hit?: false, damage: 0, survives?: true, moved?: false, hp_before: hp_before}}
         else
@@ -504,34 +506,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
        ) do
     skill_level = hit_info.skill_level
     packet_divisions = Keyword.get(opts, :packet_divisions, 1)
-    delivery = Keyword.get(opts, :delivery, :unit)
-    immediate? = EquipProcDispatch.immediate?(skill_id, delivery)
-
-    target_state =
-      after_prior_strikes(target_state, hp_before, Keyword.get(opts, :prior_damage, 0))
-
-    hit_info =
-      hit_info
-      |> Map.merge(%{div: packet_divisions, defer_devotion?: true})
-      |> mark_earthquake_flag(Keyword.get(opts, :earthquake_flag, false))
-      |> Map.put(
-        :proc,
-        EquipProcDispatch.spec(caster, target, target_state, magic_attack_flag(hit_info),
-          divisions: packet_divisions,
-          skill_id: skill_id,
-          immediate?: immediate?
-        )
-      )
-
-    {damage, hit_info} =
-      prepare_magic_hit(
-        target_type,
-        target_id,
-        damage,
-        hit_info,
-        damage_source(caster, target_type)
-      )
-
+    delivery = Keyword.fetch!(opts, :delivery)
+    immediate? = hit_info.proc.immediate?
     shown_divisions = DamageShared.display_divisions(caster, hit_info, damage, packet_divisions)
 
     packet =
@@ -542,7 +518,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         skill_level,
         damage,
         [div: shown_divisions, missed: hit_info[:magic_rod_miss?] == true] ++
-          hit_display(skill_id, target, shown_divisions, Keyword.put(opts, :delivery, delivery))
+          hit_display(skill_id, target, shown_divisions, opts)
       )
 
     packet = DamageDisplay.finalize(packet, target_type)
@@ -821,23 +797,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
           range: range
         )
 
-      case resolve_magic_defense(attacker, target, target_pid, damage, hit_info, opts) do
-        :miss ->
+      struck = {target_type, target_pid, target_id, target_state, target}
+      effect = &run_reflected_bolt_effect(&1, &2, opts, target)
+
+      case settle_on_target(attacker, struck, damage, hit_info, opts, effect) do
+        {:miss, _coma?} ->
           magic_attack_result({target_type, target_id}, @no_hit, opts)
 
-        :reflect ->
-          magic_attack_result({attacker.unit_type, attacker.unit_id}, @no_hit, opts)
+        {:reflect, _reflected_hits} ->
+          magic_attack_result(unit_ref(attacker), @no_hit, opts)
 
-        :hit ->
-          {delivery, report} =
-            deliver_magic_hits(
-              {target_type, target_pid, target_id, target_state, target},
-              [damage],
-              hit_info,
-              attacker,
-              {skill_id, skill_level},
-              opts
-            )
+        {:deliver, damage, hit_info} ->
+          {delivery, report} = deliver_magic_hit(struck, damage, hit_info, attacker, opts)
 
           delivery
           |> magic_delivery_result({target_type, target_id})
@@ -849,39 +820,58 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     end
   end
 
-  defp resolve_magic_defense(_caster, _target, _pid, _damage, %{from_caster?: false}, _opts),
-    do: :hit
-
-  defp resolve_magic_defense(caster, target, target_pid, damage, hit_info, opts) do
+  # Settles one calculated spell on the target it was aimed at. A spell its
+  # target is immune to shows a miss and may still land the caster's coma. A
+  # reflected one is dealt back to the caster, `effect` being its on-hit stage.
+  # Any other is returned prepared, for its path to show and deliver.
+  defp settle_on_target(attacker, struck, damage, hit_info, opts, effect) do
+    {target_type, target_pid, target_id, target_state, target} = struck
     %{skill_id: skill_id, skill_level: skill_level} = hit_info
+    delivery = Keyword.get(opts, :delivery, :direct)
+    divisions = Keyword.get(opts, :packet_divisions, 1)
 
-    case MagicDefense.resolve(target, Map.put(hit_info, :damage, damage)) do
-      :miss ->
-        broadcast_magic_miss(caster, target, skill_id, skill_level)
+    proc =
+      EquipProcDispatch.spec(attacker, target, target_state, magic_attack_flag(hit_info),
+        divisions: divisions,
+        skill_id: skill_id,
+        immediate?: EquipProcDispatch.immediate?(skill_id, delivery)
+      )
 
-        missed_coma(caster, target, target_pid, target.unit_type,
-          skill_id: skill_id,
-          delivery: Keyword.get(opts, :delivery, :direct)
-        )
+    hit_info = Map.merge(hit_info, %{div: divisions, defer_devotion?: true, proc: proc})
 
-        :miss
+    # The caster's HP and SP vanish rolls on what the target's defenses left of
+    # the spell, before the target can reflect it or its Magic Rod restores SP.
+    vanish = fn settled ->
+      if settled > 1, do: EquipVanish.after_hit(attacker, target, target_pid, proc.attack_flag)
+    end
 
-      :reflect ->
-        divisions = Keyword.get(opts, :packet_divisions, 1)
+    caster = unit_ref(attacker)
 
-        deliver_reflected_hits(
-          caster,
-          target,
-          [damage],
-          hit_info,
-          {skill_id, skill_level, divisions, hit_display(skill_id, target, divisions, opts)},
-          &run_reflected_bolt_effect(&1, &2, opts, target)
-        )
+    case prepare_magic_hit(target_type, target_id, damage, hit_info, caster, vanish) do
+      {:deliver, _nothing, %{immune?: true}} ->
+        broadcast_magic_miss(attacker, target, skill_id, skill_level)
 
-        :reflect
+        {:miss,
+         missed_coma(attacker, target, target_pid, target_type,
+           skill_id: skill_id,
+           delivery: delivery
+         )}
 
-      :hit ->
-        :hit
+      {:reflect, :equipment, damage, hit_info} ->
+        display = hit_display(skill_id, target, divisions, opts)
+
+        {:reflect,
+         deliver_reflected_hits(
+           attacker,
+           target,
+           [damage],
+           hit_info,
+           {skill_id, skill_level, divisions, display},
+           effect
+         )}
+
+      {:deliver, _damage, _hit_info} = delivered ->
+        delivered
     end
   end
 
@@ -896,16 +886,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
       Keyword.get(opts, :delivery, :direct),
       divisions,
       display_overrides(opts)
-    )
-  end
-
-  defp splash_display(skill_id, target, divisions, splash) do
-    SkillHitDisplay.resolve(
-      skill_id,
-      target,
-      Map.get(splash, :delivery, :direct),
-      divisions,
-      Map.get(splash, :display, [])
     )
   end
 
@@ -1412,16 +1392,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
           range: range
         )
 
-      case MagicDefense.resolve(target, Map.put(hit_info, :damage, damage)) do
-        :miss ->
-          broadcast_magic_miss(attacker, target, skill_id, skill_level)
+      struck = {target_type, target_pid, target_id, target_state, target}
 
-          coma? =
-            missed_coma(attacker, target, target_pid, target_type,
-              skill_id: skill_id,
-              delivery: Map.get(splash, :delivery, :direct)
-            )
+      opts =
+        Keyword.merge(splash.display,
+          delivery: splash.delivery,
+          packet_divisions: packet_divisions
+        )
 
+      effect = &run_reflected_effect(&1, &2, splash, target)
+
+      case settle_on_target(attacker, struck, damage, hit_info, opts, effect) do
+        {:miss, coma?} ->
           result = %{
             target_ref: target_ref,
             target_state: target_state,
@@ -1435,42 +1417,31 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
 
           {[target_ref], result}
 
-        :reflect ->
-          caster_ref = {attacker.unit_type, attacker.unit_id}
-
-          reflected_hits =
-            deliver_reflected_hits(
-              attacker,
-              target,
-              [damage],
-              hit_info,
-              {skill_id, skill_level, packet_divisions,
-               splash_display(skill_id, target, packet_divisions, splash)},
-              &run_reflected_effect(&1, &2, splash, target)
-            )
+        {:reflect, reflected_hits} ->
+          caster_ref = unit_ref(attacker)
+          settled = reflected_hits |> Enum.map(&elem(&1, 0)) |> Enum.sum()
 
           result = %{
             target_ref: caster_ref,
             target_state: nil,
             target: attacker,
             target_type: attacker.unit_type,
-            damage: damage,
-            settled: reflected_hits |> Enum.map(&elem(&1, 0)) |> Enum.sum(),
+            damage: settled,
+            settled: settled,
             coma_decision: false,
             delivery: :reflect
           }
 
           {[caster_ref], result}
 
-        :hit ->
+        {:deliver, damage, hit_info} ->
           deliver_magic_splash_hit(
-            {target_ref, target_pid, target_state, target_type, target},
+            struck,
             attacker,
             damage,
             hit_info,
-            {skill_id, skill_level},
-            {packet_divisions, splash.additional_effect, Map.get(splash, :delivery, :direct),
-             Map.get(splash, :display, [])}
+            splash.additional_effect,
+            opts
           )
       end
     else
@@ -1479,34 +1450,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   end
 
   defp deliver_magic_splash_hit(
-         {target_ref, target_pid, target_state, target_type, target},
+         {target_type, target_pid, target_id, target_state, target},
          attacker,
          damage,
          hit_info,
-         {skill_id, skill_level},
-         {packet_divisions, additional_effect, delivery, display}
+         additional_effect,
+         opts
        ) do
-    target_id = target.unit_id
+    %{skill_id: skill_id, skill_level: skill_level, proc: %{immediate?: immediate?}} = hit_info
+    packet_divisions = hit_info.div
     source = damage_source(attacker, target_type)
-    immediate? = EquipProcDispatch.immediate?(skill_id, delivery)
-
-    hit_info =
-      hit_info
-      |> Map.merge(%{coma?: false, div: packet_divisions, defer_devotion?: true})
-      |> Map.put(
-        :proc,
-        EquipProcDispatch.spec(attacker, target, target_state, magic_attack_flag(hit_info),
-          divisions: packet_divisions,
-          skill_id: skill_id,
-          immediate?: immediate?
-        )
-      )
-
-    {damage, hit_info} =
-      prepare_magic_hit(target_type, target_id, damage, hit_info, source)
-
-    if damage > 1,
-      do: EquipVanish.after_hit(attacker, target, target_pid, magic_attack_flag(hit_info))
 
     shown_divisions = DamageShared.display_divisions(attacker, hit_info, damage, packet_divisions)
 
@@ -1518,7 +1471,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         skill_level,
         damage,
         [div: shown_divisions, missed: hit_info[:magic_rod_miss?] == true] ++
-          SkillHitDisplay.resolve(skill_id, target, delivery, shown_divisions, display)
+          hit_display(skill_id, target, shown_divisions, opts)
       )
 
     broadcast_cast_packet(target_type, target, packet)
@@ -1546,13 +1499,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         hit_info: hit_info,
         source: source,
         skill_id: skill_id,
-        delivery: delivery,
+        delivery: Keyword.fetch!(opts, :delivery),
         immediate?: immediate?,
         land: land,
         attacker: attacker
       })
 
     landed = Map.get(hit, :delivery, :ok)
+
+    target_ref = {target_type, target_id}
 
     result = %{
       target_ref: target_ref,
@@ -1614,7 +1569,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   defp successful_delivery(_delivery, :ok), do: :ok
   defp successful_delivery(_previous, delivery), do: delivery
 
-  # A reflected spell: its damage against the caster is prepared and shown at
+  # A reflected spell: the caster takes what the reflector's defenses left,
+  # after one element step against itself, its Energy Coat and its return
+  # reduction, unless its Magic Rod catches it. That is prepared and shown at
   # cast, and lands after the caster's attack motion from the reflector's
   # session (`DelayedHit.return_delay/3`), against the caster as it is then:
   # the HP loss, the reflector's coma roll, `effect.(reflected_hit,
@@ -1631,9 +1588,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
          {skill_id, skill_level, divisions, display},
          effect
        ) do
+    {caster_type, caster_id} = unit_ref(attacker)
     attacker_modifiers = DamageShared.attacker_modifiers(attacker)
-    hit_info = Map.merge(hit_info, %{reflected: true, div: divisions})
-    source = damage_source(reflector, attacker.unit_type)
+    source = damage_source(reflector, caster_type)
     reduction = reflected_magic_reduction(attacker)
 
     prepared_hits =
@@ -1642,8 +1599,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         |> DamageShared.apply_element_step(hit_info.element, attacker, attacker,
           attacker_modifiers: attacker_modifiers
         )
+        |> then(&StatusInterpreter.absorb_reflected(caster_type, caster_id, &1))
         |> reduce_reflected_magic(reduction, divisions)
-        |> then(&prepare_magic_hit(attacker.unit_type, attacker.unit_id, &1, hit_info, source))
+        |> then(&DamageApplication.prepare_reflected(caster_type, caster_id, &1, hit_info))
       end)
 
     Enum.each(prepared_hits, fn {damage, prepared_hit_info} ->
@@ -1772,13 +1730,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     do: {state.__struct__.get_unit_type(state), state.__struct__.get_unit_id(state)}
 
   # The caster's own bReduceDamageReturn cuts the equipment-reflected spell
-  # after its element step; a positive amount keeps at least one per division.
+  # after its Energy Coat; a positive amount is at least one per division, even
+  # without a reduction.
   defp reflected_magic_reduction(%{unit_type: :player} = caster),
     do: Map.get(caster.equip_modifiers, :reduce_damage_return, 0)
 
   defp reflected_magic_reduction(_caster), do: 0
 
-  defp reduce_reflected_magic(damage, 0, _divisions), do: damage
   defp reduce_reflected_magic(damage, _rate, _divisions) when damage <= 0, do: damage
 
   defp reduce_reflected_magic(damage, rate, divisions),
@@ -1867,38 +1825,20 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     end
   end
 
-  defp deliver_magic_hits(
+  defp deliver_magic_hit(
          {target_type, target_pid, target_id, target_state, target},
-         damages,
+         damage,
          hit_info,
          attacker,
-         {skill_id, skill_level},
          opts
        ) do
+    %{skill_id: skill_id, skill_level: skill_level, proc: %{immediate?: immediate?}} = hit_info
+    packet_divisions = hit_info.div
     source = damage_source(attacker, target_type)
     delivery_kind = Keyword.get(opts, :delivery, :direct)
-    immediate? = EquipProcDispatch.immediate?(skill_id, delivery_kind)
-    packet_divisions = Keyword.get(opts, :packet_divisions, 1)
-
-    hit_info =
-      hit_info
-      |> Map.merge(%{coma?: false, div: packet_divisions, defer_devotion?: true})
-      |> Map.put(
-        :proc,
-        EquipProcDispatch.spec(attacker, target, target_state, magic_attack_flag(hit_info),
-          divisions: packet_divisions,
-          skill_id: skill_id,
-          immediate?: immediate?
-        )
-      )
-
-    [{damage, prepared_hit_info}] =
-      Enum.map(damages, &prepare_magic_hit(target_type, target_id, &1, hit_info, source))
-
-    apply_vanish_hits(attacker, target, target_pid, [damage], hit_info)
 
     shown_divisions =
-      DamageShared.display_divisions(attacker, prepared_hit_info, damage, packet_divisions)
+      DamageShared.display_divisions(attacker, hit_info, damage, packet_divisions)
 
     packet =
       PacketFactory.build_splash_damage_packet(
@@ -1907,17 +1847,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         skill_id,
         skill_level,
         damage,
-        [div: shown_divisions, missed: prepared_hit_info[:magic_rod_miss?] == true] ++
+        [div: shown_divisions, missed: hit_info[:magic_rod_miss?] == true] ++
           hit_display(skill_id, target, shown_divisions, opts)
       )
 
     broadcast_cast_packet(target_type, target, packet)
 
-    prepared_hit_info =
+    hit_info =
       DamageApplication.record_skill_copy(
         target_type,
         target_pid,
-        prepared_hit_info,
+        hit_info,
         damage,
         target_state
       )
@@ -1932,14 +1872,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
 
     hit =
       damage
-      |> SkillLanding.connected_hit(prepared_hit_info, packet_divisions, immediate?)
+      |> SkillLanding.connected_hit(hit_info, packet_divisions, immediate?)
       |> SkillLanding.pending(%{
         target_type: target_type,
         target_pid: target_pid,
         target: target,
         target_state: target_state,
         damage: damage,
-        hit_info: prepared_hit_info,
+        hit_info: hit_info,
         source: source,
         skill_id: skill_id,
         delivery: delivery_kind,
@@ -1962,7 +1902,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     hit = SkillLanding.settle(attacker, hit, push)
 
     {Map.get(hit, :delivery, :ok),
-     %{hit?: hit.class == :hit, damage: DamageShared.settled_total(prepared_hit_info, damage)}}
+     %{hit?: hit.class == :hit, damage: DamageShared.settled_total(hit_info, damage)}}
   end
 
   # The push's view of a hit at cast: its coma is not rolled yet, and a target
@@ -2057,11 +1997,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   defp landing_coma?(_hit_info, attacker, target, _immediate?),
     do: decide_coma(attacker, target, nil)
 
-  defp apply_vanish_hits(attacker, target, target_pid, [damage], hit_info) when damage > 1,
-    do: EquipVanish.after_hit(attacker, target, target_pid, magic_attack_flag(hit_info))
-
-  defp apply_vanish_hits(_attacker, _target, _target_pid, _damages, _hit_info), do: :ok
-
   # A magic hit's battle flag carries the range class its hit information took.
   defp magic_attack_flag(%{is_short: true}), do: BattleFlags.build(:magic, :short, true)
   defp magic_attack_flag(_hit_info), do: BattleFlags.build(:magic, :long, true)
@@ -2097,10 +2032,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
 
   defp damage_source(%{unit_id: unit_id}, _target_type), do: unit_id
 
-  defp prepare_magic_hit(:skill_unit, _target_id, damage, hit_info, _attacker_id),
-    do: {damage, hit_info}
+  defp prepare_magic_hit(:skill_unit, _target_id, damage, hit_info, _attacker, _on_settled),
+    do: {:deliver, damage, hit_info}
 
-  defp prepare_magic_hit(target_type, target_id, damage, hit_info, attacker_id) do
-    DamageApplication.prepare_unit_damage(target_type, target_id, damage, hit_info, attacker_id)
-  end
+  defp prepare_magic_hit(target_type, target_id, damage, hit_info, attacker, on_settled),
+    do:
+      DamageApplication.prepare_reflectable(
+        target_type,
+        target_id,
+        damage,
+        hit_info,
+        attacker,
+        on_settled
+      )
 end

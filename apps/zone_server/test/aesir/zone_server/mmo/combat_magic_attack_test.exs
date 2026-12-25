@@ -428,9 +428,9 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
         {:ok, %{damage: 100, is_critical: false}}
       end)
 
-      expect(StatusInterpreter, :absorb_hit, fn :player, @caster_id, 50, hit_info ->
-        assert hit_info.reflected
-        {50, :hit}
+      expect(StatusInterpreter, :absorb_hit, fn :player, @target_id, 100, hit_info ->
+        refute hit_info.reflected
+        {100, :hit}
       end)
 
       expect(StatusInterpreter, :after_damage_taken, fn :player, @caster_id, hit_info ->
@@ -441,17 +441,19 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
       expect(Broadcast, :to_in_range, fn @map_name, 150, 150, _range, %SkillDamage{} = packet ->
         assert packet.src_id == @target_id
         assert packet.target_id == @caster_id
-        assert packet.damage == 50
+        assert packet.damage == 100
         assert packet.div == 1
         :ok
       end)
 
-      expect(PlayerSession, :apply_damage, fn pid, 50, {:player, @target_id}, _metadata ->
+      expect(PlayerSession, :apply_damage, fn pid, 100, {:player, @target_id}, _metadata ->
         assert pid == caster_pid
         :ok
       end)
 
-      reject(&EquipVanish.after_hit/4)
+      expect(EquipVanish, :after_hit, fn %{unit_id: @caster_id}, %{unit_id: @target_id}, _, _ ->
+        :ok
+      end)
 
       expect(EquipComa, :trigger?, fn %{unit_id: @target_id}, %{unit_id: @caster_id} ->
         false
@@ -2205,8 +2207,8 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
         {:ok, %{damage: 100, is_critical: false}}
       end)
 
-      expect(StatusInterpreter, :absorb_hit, fn :player, @caster_id, 100, hit_info ->
-        assert hit_info.reflected
+      expect(StatusInterpreter, :absorb_hit, fn :player, @target_id, 100, hit_info ->
+        refute hit_info.reflected
         {100, :hit}
       end)
 
@@ -2227,7 +2229,9 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
         :ok
       end)
 
-      reject(&EquipVanish.after_hit/4)
+      expect(EquipVanish, :after_hit, fn %{unit_id: @caster_id}, %{unit_id: @target_id}, _, _ ->
+        :ok
+      end)
 
       expect(EquipComa, :trigger?, fn %{unit_id: @target_id}, %{unit_id: @caster_id} ->
         false
@@ -2265,9 +2269,13 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
         {:ok, %{damage: 100, is_critical: false}}
       end)
 
-      stub(StatusInterpreter, :absorb_hit, fn :player, @caster_id, 100, _info -> {30, :hit} end)
+      stub(StatusInterpreter, :absorb_hit, fn :player, @target_id, 100, _info -> {30, :hit} end)
       stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
-      stub(PlayerSession, :apply_damage, fn _pid, 30, {:player, @target_id}, _metadata -> :ok end)
+
+      stub(PlayerSession, :apply_damage, fn _pid, damage, {:player, @target_id}, _metadata ->
+        send(test_pid, {:taken, damage})
+        :ok
+      end)
 
       MagicAttack.execute_magic_splash(caster, @center, 1,
         skill_id: 88,
@@ -2276,6 +2284,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
         additional_effect: fn source, ref -> send(test_pid, {:effect, source.unit_id, ref}) end
       )
 
+      assert_received {:taken, 30}
       assert_received {:effect, @target_id, {:player, @caster_id}}
     end
 

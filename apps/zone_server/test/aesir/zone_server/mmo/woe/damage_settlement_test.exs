@@ -575,14 +575,14 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
              StatusStorage.get_status(:mob, 56, :sc_kyrie)
   end
 
-  test "reflected original magic retains skill reduction, Lex and one destination rate" do
+  test "a reflected spell lands whole: no reduction, damage status or siege rate of its caster's" do
     reflector = register_player(57, @castle_map, %{magic_damage_return: 100})
     caster = register_player(58, @castle_map, %{no_magic_damage: 50, magic_damage_return: 100})
     _crusader = register_player(59, @castle_map)
     link_devotion(58, 59, @castle_map)
     :ok = StatusInterpreter.apply_status(:player, 58, :sc_aeterna)
     :ok = StatusInterpreter.apply_status(:player, 58, :sc_kyrie, val2: 1_000, val3: 5)
-    expect_damage(caster.pid, 60, {:player, 57})
+    expect_damage(caster.pid, 100, {:player, 57})
 
     expect(PlayerSession, :record_skill_hit, fn pid, 19, 1 ->
       assert pid == caster.pid
@@ -590,19 +590,19 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
     end)
 
     reflected = Map.put(skill_hit(:magic), :reflected, true)
-    assert {60, prepared} = prepare(58, 100, reflected, {:player, 57})
+    assert {100, prepared} = DamageApplication.prepare_reflected(:player, 58, 100, reflected)
     assert prepared.skill_id == 19
     assert prepared.skill_level == 1
-    assert :ok = deliver(caster, 60, prepared, {:player, 57})
-    refute StatusStorage.has_status?(:player, 58, :sc_aeterna)
+    assert :ok = deliver(caster, 100, prepared, {:player, 57})
+    assert StatusStorage.has_status?(:player, 58, :sc_aeterna)
 
-    assert %{state: %{shield_hp: 900, hits_remaining: 4}} =
+    assert %{state: %{shield_hp: 1_000, hits_remaining: 5}} =
              StatusStorage.get_status(:player, 58, :sc_kyrie)
 
     assert Process.alive?(reflector.pid)
   end
 
-  test "fully immune redirected magic stays zero without consuming Lex" do
+  test "a spell cast at a fully immune target deals nothing and keeps its Lex Aeterna" do
     _reflector = register_player(60, @castle_map)
     caster = register_player(61, @castle_map, %{no_magic_damage: 100})
     :ok = StatusInterpreter.apply_status(:player, 61, :sc_aeterna)
@@ -613,8 +613,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
       :ok
     end)
 
-    reflected = Map.put(skill_hit(:magic), :reflected, true)
-    assert {0, prepared} = prepare(61, 100, reflected, {:player, 60})
+    assert {0, prepared} = prepare(61, 100, skill_hit(:magic), {:player, 60})
     assert :ok = deliver(caster, 0, prepared, {:player, 60})
     assert StatusStorage.has_status?(:player, 61, :sc_aeterna)
   end
@@ -868,7 +867,9 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementDeliveryTest do
     refute StatusStorage.has_status?(:player, target_id, :sc_aeterna)
   end
 
-  for {reduction, damage} <- [{50, 60}, {100, 0}] do
+  # The reflector's 60 percent siege rate leaves 60 of the 100; the caster's
+  # reduction and Lex Aeterna never touch it.
+  for reduction <- [50, 100] do
     test "original reflected spell with #{reduction}% equipment reduction matches packet and HP" do
       caster =
         player({150, 150}, %{no_magic_damage: unquote(reduction), magic_damage_return: 100})
@@ -894,12 +895,12 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementDeliveryTest do
                       %SkillDamage{
                         target_id: ^caster_id,
                         skill_id: 19,
-                        damage: unquote(damage)
+                        damage: 60
                       }, _}
 
-      assert_eventually(fn -> hp(caster) == before_caster - unquote(damage) end)
+      assert_eventually(fn -> hp(caster) == before_caster - 60 end)
       assert hp(reflector) == before_reflector
-      assert StatusStorage.has_status?(:player, caster_id, :sc_aeterna) == (unquote(damage) == 0)
+      assert StatusStorage.has_status?(:player, caster_id, :sc_aeterna)
     end
   end
 

@@ -15,9 +15,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicDefense do
   @type outcome :: :hit | :miss | :reflect
 
   @doc """
-  Decides a from-caster magic hit before any packet is built. Only a hit that
-  deals damage (`hit_info.damage`, when given) can be reflected; one that deals
-  nothing never rolls.
+  Decides a from-caster magic hit once it has settled on its target and before
+  any packet is built. `hit_info.damage` is what the target's reductions, damage
+  statuses and siege rate left: a hit left with nothing cannot be reflected and
+  never rolls.
   """
   @spec resolve(Combatant.t(), map()) :: outcome()
   def resolve(%Combatant{} = defender, hit_info) do

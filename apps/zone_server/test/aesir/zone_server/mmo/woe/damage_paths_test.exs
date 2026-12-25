@@ -224,7 +224,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamagePathsTest do
     end)
   end
 
-  test "reflected explicit magic settles at the caster with one skill rate" do
+  test "reflected explicit magic takes one skill rate, at its target" do
     :ok = MapFlags.set_runtime("prontera", :gvg_castle, true)
     :ok = MapFlags.set_runtime("prontera", :pvp, true)
     caster = player(104, "prontera", {150, 150})
@@ -245,12 +245,12 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamagePathsTest do
                skip_range: true
              )
 
-    assert_receive {:packet_sent, %SkillDamage{target_id: ^caster_id, skill_id: 19, damage: 120},
+    assert_receive {:packet_sent, %SkillDamage{target_id: ^caster_id, skill_id: 19, damage: 60},
                     _}
 
-    assert_eventually(fn -> player_hp(caster) == caster_hp - 120 end)
+    assert_eventually(fn -> player_hp(caster) == caster_hp - 60 end)
     assert player_hp(reflector) == reflector_hp
-    refute StatusStorage.has_status?(:player, caster_id, :sc_aeterna)
+    assert StatusStorage.has_status?(:player, caster_id, :sc_aeterna)
   end
 
   test "Self Destruction rates enemy damage, gates an inactive objective, and keeps its self-cost raw" do

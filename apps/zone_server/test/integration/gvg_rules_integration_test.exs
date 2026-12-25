@@ -205,7 +205,7 @@ defmodule Aesir.ZoneServer.Integration.GvgRulesIntegrationTest do
              StatusStorage.get_status(:player, crusader.character.id, :sc_kyrie)
   end
 
-  test "the reflected original spell settles once at its actual recipient and consumes Lex there" do
+  test "the reflected original spell settles once at its target and leaves its caster's Lex" do
     :ok = MapFlags.set_runtime(@map, :gvg, true)
     attacker = fighter(@map)
     reflector = fighter(@map, class: 1, items: [%{nameid: 2106, equip: 32, card0: 4146}])
@@ -231,10 +231,10 @@ defmodule Aesir.ZoneServer.Integration.GvgRulesIntegrationTest do
     packet = assert_packet_sent(SkillDamage)
     assert packet.target_id == attacker.character.id
     assert packet.src_id == reflector.character.id
-    assert packet.damage == 1200
-    assert_eventually(fn -> hp(attacker) == attacker_hp - 1200 end)
+    assert packet.damage == 600
+    assert_eventually(fn -> hp(attacker) == attacker_hp - 600 end)
     assert hp(reflector) == reflector_hp
-    refute StatusStorage.has_status?(:player, attacker.character.id, :sc_aeterna)
+    assert StatusStorage.has_status?(:player, attacker.character.id, :sc_aeterna)
   end
 
   test "misc, ground magic and staged hits settle at delivery with matching damage packets" do
