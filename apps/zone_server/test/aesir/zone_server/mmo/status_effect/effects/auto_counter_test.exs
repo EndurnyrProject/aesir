@@ -95,14 +95,14 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounterTest do
       assert StatusStorage.has_status?(:mob, defender_id, :sc_auto_counter)
     end
 
-    test "a ranged basic attack never triggers the counter" do
+    test "a ranged basic attack from close by is countered" do
       defender_id = 8003
       defender = build_defender(defender_id, 150, 150, 6)
       arm(defender_id, 5)
 
       stub_defender(defender_id, defender)
       stub_entity_info()
-      reject(&Combat.execute_skill_attack/3)
+      expect(Combat, :execute_skill_attack, fn _state, 9003, _opts -> :ok end)
 
       info =
         attack_info({:mob, 9003}, defender_id,
@@ -111,8 +111,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounterTest do
           distance: 1
         )
 
-      assert :continue = Interpreter.before_weapon_hit(:mob, defender_id, info)
-      assert StatusStorage.has_status?(:mob, defender_id, :sc_auto_counter)
+      assert {:intercept, :auto_counter} = Interpreter.before_weapon_hit(:mob, defender_id, info)
+      refute StatusStorage.has_status?(:mob, defender_id, :sc_auto_counter)
     end
 
     test "a front-arc melee swing beyond weapon range plus one does not trigger" do

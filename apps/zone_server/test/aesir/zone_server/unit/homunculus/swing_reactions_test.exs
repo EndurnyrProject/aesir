@@ -48,10 +48,10 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.SwingReactionsTest do
     :ok
   end
 
-  test "Auto Counter answers it with a strike at the Homunculus" do
+  test "Auto Counter answers it, ranged or not, with a strike at the Homunculus" do
     :ok = Interpreter.apply_status(:mob, @mob, :sc_auto_counter, val1: 5, duration: 5_000)
 
-    assert :intercepted = swing(homunculus())
+    assert :intercepted = swing(homunculus(attack_range: 9))
     refute StatusStorage.has_status?(:mob, @mob, :sc_auto_counter)
 
     assert_received {:"$gen_cast",

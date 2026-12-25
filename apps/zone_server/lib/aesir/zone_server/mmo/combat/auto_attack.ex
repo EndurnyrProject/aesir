@@ -691,7 +691,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         attacker_boss?: attacker.class == :boss,
         attacker_root_level: attacker_root_level,
         attacker_position: attacker.position,
-        attacker_short?: not long_range_attack?(attacker),
         distance: cell_distance(attacker, target),
         basic_attack?: true,
         element: primary_attack_element(attacker_type, attacker)

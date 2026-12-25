@@ -3,7 +3,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnAutocounter do
   Auto Counter (KN_AUTOCOUNTER). Enemy-targeted self-buff applying
   SC_AUTOCOUNTER to the caster for `400 * level` ms.
 
-  While the buff is active, the next basic melee weapon attack that lands from
+  While the buff is active, the next basic weapon attack that lands from
   the caster's front or side arc, within their own weapon range, is intercepted:
   the incoming swing deals nothing and the caster answers with a guaranteed
   critical weapon strike. The interception and the counter live entirely in
@@ -15,7 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Knight.KnAutocounter do
 
   Renewal and pre-renewal agree: the stance accepts unarmed combat and the
   enumerated melee/ranged weapon types (not bows), lasts 0.4 s per level, and
-  turns the next front or side melee swing into a guaranteed critical counter
+  turns the next front or side swing into a guaranteed critical counter
   at 100% plus 10% per level.
   """
   use Aesir.ZoneServer.Mmo.Skill,

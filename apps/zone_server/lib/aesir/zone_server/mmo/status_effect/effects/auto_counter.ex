@@ -3,7 +3,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounter do
   Auto Counter (SC_AUTOCOUNTER).
 
   A single-use counter stance armed on a Knight by KN_AUTOCOUNTER, carrying the
-  skill level in `val1`. The next basic melee weapon attack that lands from the
+  skill level in `val1`. The next basic weapon attack that lands from the
   holder's front or side arc, within the holder's own weapon range, is caught by
   `before_weapon_hit/4`: the incoming swing is intercepted (deals nothing), the
   stance is consumed, and the holder answers with a guaranteed critical weapon
@@ -12,9 +12,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounter do
 
   Trigger conditions, matching the Renewal source:
 
-  - The incoming attack must be a basic **melee** weapon swing. Ranged basic
-    attacks never trigger it, and skill attacks never reach this hook (only the
-    basic-attack path dispatches `before_weapon_hit`).
+  - The incoming attack must be a basic weapon swing, melee or ranged: only its
+    distance counts. Skill attacks never reach this hook (only the basic-attack
+    path dispatches `before_weapon_hit`).
   - The attacker must be at the same cell (distance `<= 0`), or in the holder's
     front/side arc (its direction from the holder differs from the holder's
     facing by at most two 45-degree steps) and no farther than the holder's
@@ -61,7 +61,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounter do
           map()
         ) :: :continue | {:intercept, :auto_counter}
   def before_weapon_hit({unit_type, unit_id}, _instance, attack_info, _context) do
-    with true <- melee_basic_attack?(attack_info),
+    with true <- Map.get(attack_info, :basic_attack?, true),
          {:ok, defender_state} <- resolve_defender(unit_id),
          true <- within_counter_arc?(defender_state, attack_info),
          %StatusEntry{val1: level} <- claim(unit_type, unit_id) do
@@ -99,11 +99,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounter do
         entry
     end
   end
-
-  defp melee_basic_attack?(%{attacker_short?: true} = attack_info),
-    do: Map.get(attack_info, :basic_attack?, true)
-
-  defp melee_basic_attack?(_attack_info), do: false
 
   defp resolve_defender(unit_id) do
     case TargetResolver.resolve(unit_id) do
