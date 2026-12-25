@@ -141,6 +141,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierReadersTest do
 
   # Tuple-shaped keys read by the damage calculators.
   @read_tuple_tags [
+    :own_percent,
     :element_ratio,
     :magic_addsize,
     :magic_addrace,

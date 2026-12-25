@@ -8,8 +8,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Modifiers do
 
   In `status_effects`, what a food adds to a stat sits under `{:own, stat}`,
   apart from every other status, which adds to `stat`
-  (`Stats.get_own_stat/2`). `{:zeroed, stat}` is set while a status holds the
-  stat at 0.
+  (`Stats.get_own_stat/2`). `{:own_percent, stat}` is a percentage of the own
+  stat, and `{:zeroed, stat}` is set while a status holds the stat at 0.
+
+  In `equipment`, `{:card, stat}` repeats the part of `stat` that comes from
+  cards, random options, a temporary card and the pet, which such a percentage
+  leaves out.
   """
 
   use TypedStruct
@@ -603,10 +607,35 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
   """
   @spec get_effective_stat(t(), atom()) :: 0..65_535
   def get_effective_stat(%__MODULE__{} = stats, stat_name) when stat_name in @stats do
-    if get_status_flag(stats, {:zeroed, stat_name}),
-      do: 0,
-      else: cap_stat(get_own_stat(stats, stat_name) + get_status_modifier(stats, stat_name))
+    if get_status_flag(stats, {:zeroed, stat_name}) do
+      0
+    else
+      own = get_own_stat(stats, stat_name)
+
+      cap_stat(
+        own + own_percent_bonus(stats, stat_name, own) + get_status_modifier(stats, stat_name)
+      )
+    end
   end
+
+  defp own_percent_bonus(stats, stat_name, own) do
+    case get_status_modifier(stats, {:own_percent, stat_name}) do
+      0 ->
+        0
+
+      percent ->
+        div((own - card_bonus(stats, stat_name) - food_bonus(stats, stat_name)) * percent, 100)
+    end
+  end
+
+  defp card_bonus(stats, stat_name) when stat_name in @primary_stats,
+    do:
+      get_equipment_modifier(stats, {:card, stat_name}) +
+        get_equipment_modifier(stats, {:card, :all_stats})
+
+  defp card_bonus(stats, stat_name), do: get_equipment_modifier(stats, {:card, stat_name})
+
+  defp food_bonus(stats, stat_name), do: get_status_modifier(stats, {:own, stat_name})
 
   @doc """
   Gets the player's own value of a stat, the one statuses add to: allocated
@@ -619,11 +648,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
 
     job_bonus = Map.get(stats.modifiers.job_bonuses, stat_name, 0)
     equipment_bonus = Map.get(stats.modifiers.equipment, stat_name, 0)
-    food_bonus = Map.get(stats.modifiers.status_effects, {:own, stat_name}, 0)
     passive_bonus = stats.modifiers |> Map.get(:passive, %{}) |> Map.get(stat_name, 0)
 
     cap_stat(
-      base_value + job_bonus + equipment_bonus + food_bonus + passive_bonus +
+      base_value + job_bonus + equipment_bonus + food_bonus(stats, stat_name) + passive_bonus +
         all_stats_bonus(stats, stat_name)
     )
   end
@@ -647,7 +675,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
   ## Returns
   The combined value of all modifiers for the given key, or 0 if none exist
   """
-  @spec get_status_modifier(t(), atom()) :: number()
+  @spec get_status_modifier(t(), atom() | {atom(), atom()}) :: number()
   def get_status_modifier(%__MODULE__{} = stats, modifier_key) do
     Map.get(stats.modifiers.status_effects, modifier_key, 0)
   end

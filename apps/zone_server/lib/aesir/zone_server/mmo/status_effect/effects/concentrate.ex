@@ -2,9 +2,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Concentrate do
   @moduledoc """
   Improve Concentration (SC_CONCENTRATE).
 
-  Raises AGI and DEX by a percentage (val2) of the stat above the caster's
-  equipment modifier for it (val3 for AGI, val4 for DEX), so gear-granted
-  points are excluded from the percentage. Blocked by Quagmire.
+  Raises AGI and DEX by a percentage (val2) of the holder's own stat, read when
+  the stats are calculated: allocated points, job, passive skill and worn item
+  bonuses count; cards, random options, the pet and foods do not. Quagmire
+  blocks it and ends it.
   """
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
     id: :sc_concentrate,
@@ -18,12 +19,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Concentrate do
     icon: :concentration
 
   @impl true
-  def modifiers(instance, context) do
-    stats = context.target
-
-    %{
-      agi: div((stats.agi - instance.val3) * instance.val2, 100),
-      dex: div((stats.dex - instance.val4) * instance.val2, 100)
-    }
-  end
+  def modifiers(%{val2: percent}, _context),
+    do: %{{:own_percent, :agi} => percent, {:own_percent, :dex} => percent}
 end

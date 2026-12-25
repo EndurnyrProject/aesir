@@ -295,7 +295,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
 
         %{
           fold
-          | modifier_steps: [result.modifiers | fold.modifier_steps],
+          | modifier_steps: [mark_card_stats(result.modifiers) | fold.modifier_steps],
             visible: with_grants(fold.visible, granted_by([{:temporary_card, result}]))
         }
 
@@ -332,7 +332,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
 
     %{
       fold
-      | modifier_steps: [result.modifiers | fold.modifier_steps],
+      | modifier_steps: [mark_card_stats(result.modifiers) | fold.modifier_steps],
         visible: with_grants(fold.visible, granted_by([{:pet, result}])),
         auto_casts: fold.auto_casts ++ Enum.map(result.auto_casts, &{order, &1, 0}),
         add_effs: fold.add_effs ++ add_effs,
@@ -827,7 +827,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
 
     %{
       fold
-      | modifier_steps: [result.modifiers | fold.modifier_steps],
+      | modifier_steps: [mark_card_stats(result.modifiers) | fold.modifier_steps],
         visible: with_grants(fold.visible, granted_by([{source, result}])),
         auto_casts: fold.auto_casts ++ Enum.map(result.auto_casts, &{source.order, &1, 0}),
         add_effs: fold.add_effs ++ add_effs,
@@ -889,11 +889,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
       )
 
     auto_casts = source_auto_casts(result.auto_casts, item, card_slot, source_def.id)
+    modifiers = if card_slot, do: mark_card_stats(result.modifiers), else: result.modifiers
 
     %{
       fold
       | bonuses: accumulate_host_bonus(fold.bonuses, source),
-        modifier_steps: [result.modifiers | fold.modifier_steps],
+        modifier_steps: [modifiers | fold.modifier_steps],
         visible: with_grants(fold.visible, granted_by([{source, result}])),
         auto_casts: fold.auto_casts ++ auto_casts,
         add_effs: fold.add_effs ++ source_add_effs(result.add_effs, item, card_slot),
@@ -1092,6 +1093,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
       stats: stat_params,
       job_id: progression.job_id
     }
+  end
+
+  # Repeats a card-like source's stat bonuses under `{:card, stat}`, so they can
+  # be told apart from a worn item's own.
+  defp mark_card_stats(modifiers) do
+    for {stat, value} <- modifiers, stat in [:all_stats | @stat_param_keys], into: modifiers do
+      {{:card, stat}, value}
+    end
   end
 
   defp merge_equip_modifiers(acc, modifiers) do

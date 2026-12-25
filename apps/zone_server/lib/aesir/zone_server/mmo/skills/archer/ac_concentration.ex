@@ -43,7 +43,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcConcentration do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit
-  alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -56,8 +55,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcConcentration do
     params = [
       val1: level,
       val2: 2 + level,
-      val3: Stats.get_equipment_modifier(caster.stats, :agi),
-      val4: Stats.get_equipment_modifier(caster.stats, :dex),
       caster_id: caster_id,
       duration: Definition.table_at_level(definition.duration, level)
     ]

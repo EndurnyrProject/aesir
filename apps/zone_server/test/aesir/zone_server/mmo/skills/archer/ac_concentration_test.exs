@@ -74,16 +74,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcConcentrationTest do
       assert {:ok, _} = AcConcentration.cast(@caster, :self, 10, AcConcentration.definition())
     end
 
-    test "excludes the caster's equipment AGI/DEX bonus via val3/val4" do
-      expect(StatusInterpreter, :apply_status, fn :player, 1000, :sc_concentrate, params ->
-        assert params[:val3] == 5
-        assert params[:val4] == 3
-        :ok
-      end)
-
-      assert {:ok, _} = AcConcentration.cast(@caster, :self, 1, AcConcentration.definition())
-    end
-
     test "keeps the cast and still reveals when the status is refused" do
       stub(StatusInterpreter, :apply_status, fn :player, 1000, :sc_concentrate, _ ->
         {:error, :immune}

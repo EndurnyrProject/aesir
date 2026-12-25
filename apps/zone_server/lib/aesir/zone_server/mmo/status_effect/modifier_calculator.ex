@@ -27,6 +27,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator do
     :speed_rate_bonus
   ]
 
+  @suppressed_by_quagmire [:aspd_fixed_max, {:own_percent, :agi}, {:own_percent, :dex}]
+
   @stats [:str, :agi, :vit, :int, :dex, :luk, :pow, :sta, :wis, :spl, :con, :crt]
 
   # Status contributions that stay live at a monster's battle stages. Every
@@ -128,7 +130,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator do
       end)
 
     if Enum.any?(statuses, &(&1.type == :sc_quagmire)),
-      do: Map.delete(modifiers, :aspd_fixed_max),
+      do: Map.drop(modifiers, @suppressed_by_quagmire),
       else: modifiers
   end
 
