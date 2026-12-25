@@ -642,10 +642,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
   end
 
   defp soft_magic_defense(stats, base) do
-    case stats.modifiers.defense_statuses do
-      %{sc_berserk: _, sc_ska: _} -> 0
-      %{sc_ska: _} -> 90
-      _statuses -> apply_rate(base, Stats.get_status_modifier(stats, :mdef2_rate))
+    case stats.modifiers do
+      %{defense_statuses: %{sc_berserk: _, sc_ska: _}} -> 0
+      %{defense_statuses: %{sc_ska: _}} -> 90
+      _modifiers -> apply_rate(base, Stats.get_status_modifier(stats, :mdef2_rate))
     end
   end
 
