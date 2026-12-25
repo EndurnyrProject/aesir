@@ -205,6 +205,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     # Post-map-load and revive invincibility (`Unit.Player.Invincibility`).
     field :invincible_timer, reference()
     field :invincible_generation, non_neg_integer(), default: 0
+    # Whether the Super Novice save (`Handlers.RevivalHandler`) was spent at
+    # this base level. Session-life only.
+    field :guardian_angel_used, boolean(), default: false
     field :fame, non_neg_integer(), default: 0
     field :potion_success_counter, non_neg_integer(), default: 0
     field :pending_fame_awards, [Fame.award_event()], default: []

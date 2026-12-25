@@ -1590,7 +1590,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
           HealthHandler.apply_damage(
             150,
             2001,
-            build_recalculable_state(100, :idle, %{base_exp: 100, job_exp: 40, job_id: job_id})
+            build_recalculable_state(100, :idle, %{
+              base_level: 50,
+              base_exp: 100,
+              job_exp: 40,
+              job_id: job_id
+            })
           )
 
         assert game_state.stats.progression.base_exp == base_exp

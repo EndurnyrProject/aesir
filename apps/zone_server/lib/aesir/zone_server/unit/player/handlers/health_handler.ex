@@ -52,6 +52,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SitHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler
@@ -97,7 +98,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   death moves the window into the past.
   Active zero-damage notifications reach statuses without changing HP. A hit
   carrying a `:proc_event` runs this player's when-hit equipment procs once its
-  HP changed, unless the hit killed them.
+  HP changed, unless the hit killed them: a player saved from the death
+  (`RevivalHandler`) lived through the hit.
   """
   @spec apply_damage(integer(), Ref.t() | integer() | nil, SessionState.t()) ::
           {:noreply, SessionState.t()}
@@ -144,10 +146,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     StatusInterpreter.on_damage(:player, char_id, damage_info)
 
     if new_hp == 0 do
-      handle_death(normalize_attacker(attacker_id), state)
+      state = maybe_interrupt_cast(state, metadata, damage)
+      {:noreply, state} = handle_death(normalize_attacker(attacker_id), state)
+
+      if PlayerState.living?(state.game_state), do: settle_survival(state, attacker_id, metadata)
+      {:noreply, state}
     else
-      DamageApplication.notify_survival(metadata)
-      dispatch_when_hit(state, attacker_id, metadata)
+      settle_survival(state, attacker_id, metadata)
       {:noreply, state |> maybe_interrupt_cast(metadata, damage) |> maybe_hit_stop(metadata)}
     end
   end
@@ -174,6 +179,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   end
 
   def apply_damage(_damage, _attacker_id, _metadata, state), do: {:noreply, state}
+
+  defp settle_survival(state, attacker_id, metadata) do
+    DamageApplication.notify_survival(metadata)
+    dispatch_when_hit(state, attacker_id, metadata)
+  end
 
   # Coma settles the triggering hit in apply_coma/3, not the HP it takes.
   defp settle_sourced_damage(state, nil, _metadata), do: state
@@ -969,7 +979,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
   def handle_restart(_type, state), do: {:noreply, state}
 
-  defp handle_death(attacker_id, %{game_state: game_state} = state) do
+  defp handle_death(attacker_id, state) do
+    case RevivalHandler.guardian_angel(state) do
+      {:saved, state} -> {:noreply, state}
+      :none -> settle_death(attacker_id, state)
+    end
+  end
+
+  defp settle_death(attacker_id, %{game_state: game_state} = state) do
     Logger.info("Player #{game_state.character_id} died (killed by #{inspect(attacker_id)})")
 
     state = state |> Logout.reset_on_death() |> TradeHandler.cancel_if_trading(:dead)

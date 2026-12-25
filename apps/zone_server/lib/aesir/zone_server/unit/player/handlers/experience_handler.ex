@@ -4,7 +4,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ExperienceHandler do
   session.
 
   Experience is applied through the pure `Leveling` module. When base levels are
-  gained the character is healed to full; job levels grant skill points.
+  gained the character is healed to full and a Super Novice's spent guardian
+  angel is armed again; job levels grant skill points.
   Recalculated stats, experience bars and skill points are pushed to the client
   and persisted.
 
@@ -22,6 +23,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ExperienceHandler do
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.StatPoint
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
+  alias Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
@@ -101,7 +103,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ExperienceHandler do
       |> Calculator.calculate_stats(char_id)
       |> maybe_full_heal(base_gained)
 
-    game_state = %{game_state | stats: stats}
+    game_state = rearm_guardian_angel(%{game_state | stats: stats}, base_gained)
     new_state = %{state | game_state: game_state}
 
     sync_client(new_state, progression)
@@ -146,6 +148,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ExperienceHandler do
     Map.get(equipment, {:exp_add_class, mob_class}, 0) +
       Map.get(equipment, {:exp_add_class, :all}, 0)
   end
+
+  defp rearm_guardian_angel(game_state, 0), do: game_state
+
+  defp rearm_guardian_angel(game_state, _base_gained),
+    do: RevivalHandler.rearm_guardian_angel(game_state)
 
   defp maybe_full_heal(stats, 0), do: stats
 
