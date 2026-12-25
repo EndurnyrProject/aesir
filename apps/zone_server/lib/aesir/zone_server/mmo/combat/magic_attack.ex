@@ -730,6 +730,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
       skill ratio and `:bonus_matk` (the heal skills' strike); later stages run
     - `:ignore_mdef` - skip both MDEF components (IgnoreDefense) (default `false`)
     - `:element` - the skill's magic element (default `:neutral`)
+    - `:reflected_element` - the element of the spell once reflected, from the
+      reflector's ref, for a spell whose element is its dealer's (default: the
+      element it was cast with)
     - `:display_type`, `:level_display`, `:splash_recipient` and
       `:display_skill_id` - display overrides (see `SkillHitDisplay`)
     - `:hit_divisions` - signed divisions of one calculated attack (default `1`);
@@ -885,6 +888,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
 
       {:reflect, kind, damage, hit_info} ->
         display = hit_display(skill_id, target, divisions, opts)
+        hit_info = reflected_element(hit_info, target, opts[:reflected_element])
 
         {:reflect,
          Origin.report_skill_attack(unit_ref(target), fn ->
@@ -905,6 +909,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         delivered
     end
   end
+
+  defp reflected_element(hit_info, _reflector, nil), do: hit_info
+
+  defp reflected_element(hit_info, reflector, element_of),
+    do: %{hit_info | element: element_of.(unit_ref(reflector))}
 
   # The display of `skill_id`'s hit on `target` (see `SkillHitDisplay`), from
   # the `:delivery` and the fixed display in `opts`.

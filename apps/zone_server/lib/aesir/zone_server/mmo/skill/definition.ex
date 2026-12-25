@@ -240,7 +240,10 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   """
   @type damage_base :: :weapon | :shield
 
-  @typedoc "Attack element atom (rAthena `Element`)."
+  @typedoc """
+  Attack element atom (rAthena `Element`). `:weapon` is the attacker's weapon
+  element and `:endowed` its endow's alone, both resolved when the skill strikes.
+  """
   @type element :: atom()
 
   @typedoc "A catalyst item consumed on cast (rAthena `RequiredItems`)."

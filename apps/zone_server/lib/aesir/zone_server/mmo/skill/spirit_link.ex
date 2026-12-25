@@ -59,10 +59,20 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SpiritLink do
     end
   end
 
-  @doc "Opens the caster's three-second Esma window at the granting skill's level."
-  @spec grant_esma_ready(Active.caster(), pos_integer()) :: :ok
+  @doc "Opens a unit's three-second Esma window at the granting skill's level."
+  @spec grant_esma_ready(Active.caster() | Ref.t(), pos_integer()) :: :ok
+  def grant_esma_ready({type, id}, level) do
+    StatusInterpreter.apply_status(type, id, :sc_sma,
+      val1: level,
+      caster_id: id,
+      duration: @esma_ready_duration
+    )
+
+    :ok
+  end
+
   def grant_esma_ready(caster, level),
-    do: caster |> CastConditions.caster_ref() |> start_esma_ready(level)
+    do: caster |> CastConditions.caster_ref() |> grant_esma_ready(level)
 
   @doc "Applies a link, shows its effect and grants Esma Ready to its caster on success."
   @spec cast_and_grant(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
@@ -91,16 +101,5 @@ defmodule Aesir.ZoneServer.Mmo.Skill.SpiritLink do
     with :ok <- StatusInterpreter.apply_status(type, id, :sc_spirit, params) do
       Effect.show(caster, target, level, definition)
     end
-  end
-
-  @spec start_esma_ready(Ref.t(), pos_integer()) :: :ok
-  defp start_esma_ready({type, id}, level) do
-    StatusInterpreter.apply_status(type, id, :sc_sma,
-      val1: level,
-      caster_id: id,
-      duration: @esma_ready_duration
-    )
-
-    :ok
   end
 end
