@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   alias Aesir.ZoneServer.Mmo.Skill.UseRestrictions
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
   alias Aesir.ZoneServer.Mmo.SkillTree
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
@@ -902,7 +903,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Player do
   defp maybe_consume_catalysts(caster, _definition, false), do: caster
 
   defp maybe_consume_catalysts(caster, definition, true) do
-    Enum.reduce(effective_item_cost(caster, definition), caster, fn
+    items = effective_item_cost(caster, definition)
+
+    keep_gemstones? =
+      definition.name != :hw_ganbantein and
+        Enum.any?(items, &(&1.id in @waivable_gemstone_ids)) and
+        SoulLink.held?({:player, caster.character_id}, :wizard)
+
+    Enum.reduce(items, caster, fn
+      %{id: id}, state when keep_gemstones? and id in @waivable_gemstone_ids -> state
       %{id: id, amount: amount}, state -> remove_item(state, id, amount)
     end)
   end
