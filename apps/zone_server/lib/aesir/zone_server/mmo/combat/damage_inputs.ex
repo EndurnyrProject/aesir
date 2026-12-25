@@ -36,10 +36,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
   @doc """
   A unit's total `stat`, with equipment and status contributions.
 
-  A live player reads its own stats. A monster's combatant stats already carry
-  its status changes. Any other unit, or a player no longer in the registry,
-  sums its base stat, its equipment stat and its status stat; the player's sum
-  is capped to 0..65535 like its live stat.
+  A registered player reads its live stats. A player no longer in the registry
+  sums its base, equipment and status contributions, capped to 0..65535.
+  Other units read their combatant snapshot; monsters and Homunculi already
+  have their status changes included there.
   """
   @spec effective_stat(Combatant.t(), :str | :agi | :vit | :int | :dex | :luk) :: integer()
   def effective_stat(%Combatant{unit_type: :player, unit_id: unit_id} = unit, stat) do
@@ -52,10 +52,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputs do
     end
   end
 
-  def effective_stat(%Combatant{unit_type: :mob, base_stats: stats}, stat),
-    do: Map.fetch!(stats, stat)
-
-  def effective_stat(%Combatant{} = unit, stat), do: summed_stat(unit, stat)
+  def effective_stat(%Combatant{base_stats: stats}, stat), do: Map.fetch!(stats, stat)
 
   @doc "A unit's effective LUK (`effective_stat/2`)."
   @spec effective_luk(Combatant.t()) :: integer()

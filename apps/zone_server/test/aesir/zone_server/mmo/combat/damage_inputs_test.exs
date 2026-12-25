@@ -6,6 +6,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputsTest do
 
   alias Aesir.TestMob
   alias Aesir.ZoneServer.Mmo.Combat.DamageInputs
+  alias Aesir.ZoneServer.Mmo.Homunculus.Stats, as: HomunculusStats
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
+  alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -65,6 +70,51 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageInputsTest do
 
     assert DamageInputs.effective_stat(MobState.to_combatant(mob), :vit) == mob.calculated.vit
     assert DamageInputs.effective_stat(MobState.to_combatant(mob), :int) == mob.calculated.int
+  end
+
+  describe "Homunculus LUK" do
+    setup do
+      homunculus =
+        build(:homunculus_state,
+          world_gid: 7_005,
+          lifecycle: :active,
+          hp: 100,
+          raw_luk: 20,
+          luk: 20,
+          map_name: "prontera",
+          x: 0,
+          y: 0
+        )
+
+      gid = homunculus.world_gid
+      :ok = UnitRegistry.register_unit(:homunculus, gid, HomunculusState, homunculus)
+      :ok = StatusInterpreter.apply_status(:homunculus, gid, :sc_gloria, duration: 10_000)
+      %{homunculus: homunculus}
+    end
+
+    test "Gloria adds 30 once", %{homunculus: homunculus} do
+      assert DamageInputs.effective_stat(calculated_combatant(homunculus), :luk) == 50
+    end
+
+    test "Curse keeps LUK at zero even with Gloria held", %{homunculus: homunculus} do
+      :ok =
+        StatusInterpreter.apply_status(:homunculus, homunculus.world_gid, :sc_curse,
+          bypass_resistance: true,
+          duration: 10_000
+        )
+
+      assert DamageInputs.effective_stat(calculated_combatant(homunculus), :luk) == 0
+    end
+  end
+
+  defp calculated_combatant(homunculus) do
+    gid = homunculus.world_gid
+    modifiers = ModifierCalculator.get_battle_modifiers(:homunculus, gid)
+    statuses = StatusStorage.get_unit_statuses(:homunculus, gid)
+
+    homunculus
+    |> HomunculusStats.recompute(modifiers, statuses)
+    |> HomunculusState.to_combatant()
   end
 
   describe "hard DEF while a cast bar runs" do
