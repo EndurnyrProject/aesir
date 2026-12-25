@@ -5,9 +5,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow do
   10 plus 2 per level percent of the time, for 16 to 34 SP at 1 cell.
 
   Renewal: 200% plus 100% per level, half again below half HP; Sonic Acceleration
-  adds 90% HIT and 90% damage; a 4.5 s stun and a 1 s cooldown with no delay.
+  adds 90% of the hit rate and 90% of the damage after defense; a 4.5 s stun and
+  a 1 s cooldown with no delay.
   Pre-renewal: 300% plus 50% per level; Sonic Acceleration adds a tenth of the
-  damage and 50% HIT; a 5 s stun and a 2 s delay with no cooldown.
+  ratio and half of the hit rate; a 5 s stun and a 2 s delay with no cooldown.
 
   Under the Assassin link the damage before defense grows by 100%, or by 25%
   when the player stands on a GvG map (castles included, siege or not). Outside
@@ -61,12 +62,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow do
   @impl Active
   def cast(caster, {:unit, target_ref}, level, definition) do
     with {:ok, _pid, target, target_type} <- TargetResolver.resolve(target_ref) do
+      below_half? = below_half?(target)
       accelerated? = accelerated?(caster)
 
       opts = [
         skill_id: definition.id,
         skill_level: level,
-        skill_ratio: skill_ratio(level, below_half?(target), accelerated?),
+        skill_ratio: {:running, &skill_ratio(level, below_half?, accelerated?, &1)},
         accelerated: accelerated?,
         acceleration: acceleration(),
         status_damage_rate: link_damage_rate(caster),
@@ -91,29 +93,30 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow do
     do: if(link_favoured?(caster, caster.map_name), do: base / 2, else: base)
 
   @doc """
-  The weapon ratio. Renewal: 200% plus 100% per level, half again against a target
-  below half HP (Sonic Acceleration is applied later as a 190% damage rate).
-  Pre-renewal: 300% plus 50% per level, plus a tenth with Sonic Acceleration.
+  The weapon ratio, from the `running` one the status adds (Over Thrust) already
+  joined. Renewal: 100% plus 100% per level more, then half again against a target
+  below half HP (Sonic Acceleration's damage comes after defense). Pre-renewal:
+  200% plus 50% per level more, then a tenth again with Sonic Acceleration.
   """
-  @spec skill_ratio(pos_integer(), boolean(), boolean()) :: pos_integer()
-  def skill_ratio(level, below_half?, accelerated?) do
+  @spec skill_ratio(pos_integer(), boolean(), boolean(), integer()) :: integer()
+  def skill_ratio(level, below_half?, accelerated?, running \\ 100) do
     case GameMode.mode() do
       :renewal ->
-        ratio = 200 + 100 * level
-        if below_half?, do: div(ratio * 3, 2), else: ratio
+        ratio = running + 100 + 100 * level
+        if below_half?, do: ratio + div(ratio, 2), else: ratio
 
       :pre_renewal ->
-        ratio = 300 + 50 * level
+        ratio = running + 200 + 50 * level
         if accelerated?, do: ratio + div(ratio, 10), else: ratio
     end
   end
 
-  # Sonic Acceleration: renewal adds 90% HIT and 90% damage at delivery; classic adds
-  # 50% HIT (its damage share already sits in the ratio).
+  # What Sonic Acceleration adds to the attack; the classic damage share already
+  # sits in the ratio.
   defp acceleration do
     case GameMode.mode() do
-      :renewal -> %{hit_rate: 90, damage_rate: 190}
-      :pre_renewal -> %{hit_rate: 50, damage_rate: 100}
+      :renewal -> [hit_rate_bonus_pct: 90, post_defense_rate: 90]
+      :pre_renewal -> [hit_rate_bonus_pct: 50]
     end
   end
 

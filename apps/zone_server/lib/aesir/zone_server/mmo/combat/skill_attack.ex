@@ -72,7 +72,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.Woe.Rules
-  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -157,6 +156,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     - `:status_damage_rate` - percent one of a player attacker's statuses adds
       to the damage before DEF, as `DamageCalculator.calculate_damage/3`
       documents (default `0`)
+    - `:post_defense_rate` - renewal only: percent the skill adds to a player's
+      damage right after DEF, as `DamageCalculator.calculate_damage/3` documents
+      (default `0`)
     - `:base_atk_rate` - percent of the Renewal non-mastery attack core (default `100`)
     - `:weight_atk` - flat weapon equipment ATK from item weight (default `0`)
     - `:ignore_size` - bypass weapon-size penalty for this hit (default `false`)
@@ -169,8 +171,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       (`DamageShared.normalize_damage_divisions/2`); the normalized count is
       the packet division. The caller resolves the source's runtime overrides
       (target size, weapon, spheres) before passing it.
-    - `:hit_rate_bonus_pct` - relative percent bonus applied to the
-      already-clamped hit rate for this attack's hit/flee roll only (e.g. a
+    - `:hit_rate_bonus_pct` - relative percent bonus applied to the raw hit
+      rate, before its clamp, for this attack's hit/flee roll only (e.g. a
       skill's own `+5%` per level accuracy bonus), not a flat addition to the
       `hit` stat (default `0`, see `HitCalculations.calculate_hit_rate/2`)
     - `:hit_rate_bonus_flat` - flat percentage points added to the hit rate
@@ -312,29 +314,24 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   end
 
   @doc """
-  Executes Sonic Blow through the ordinary primary-hand weapon path.
+  Executes Sonic Blow through `execute_skill_attack/3`.
 
-  When `:accelerated` is true, the player's HIT and the fully calculated damage
-  gain the `:acceleration` rates (`%{hit_rate: 90, damage_rate: 190}` by
-  default, the renewal Sonic Acceleration bonus) immediately before delivery.
-  Mob casters are never accelerated.
+  When `:accelerated` is true, the attack also takes the `:acceleration` options
+  (by default the renewal Sonic Acceleration bonus: 90% of the hit rate left
+  after the target's flee and 90% of the damage after DEF).
   """
   @spec execute_sonic_blow_attack(struct(), integer() | Ref.t(), keyword()) ::
           :ok
           | {:ok, hit_report()}
           | {:error, atom()}
   def execute_sonic_blow_attack(caster_state, target_id, opts) do
-    accelerated? = Keyword.get(opts, :accelerated, false) and match?(%PlayerState{}, caster_state)
-    rates = Keyword.get(opts, :acceleration, %{hit_rate: 90, damage_rate: 190})
-    caster_state = maybe_accelerate_hit(caster_state, accelerated?, rates.hit_rate)
-    opts = Keyword.drop(opts, [:accelerated, :acceleration])
+    {accelerated?, opts} = Keyword.pop(opts, :accelerated, false)
 
-    calculator =
-      if accelerated?,
-        do: &calculate_accelerated_damage(&1, &2, &3, rates.damage_rate),
-        else: &DamageCalculator.calculate_damage/3
+    {acceleration, opts} =
+      Keyword.pop(opts, :acceleration, hit_rate_bonus_pct: 90, post_defense_rate: 90)
 
-    execute_single_target_attack(caster_state, target_id, opts, calculator)
+    opts = if accelerated?, do: opts ++ acceleration, else: opts
+    execute_skill_attack(caster_state, target_id, opts)
   end
 
   @doc """
@@ -362,20 +359,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
     execute_single_target_attack(caster_state, target_id, opts, calculator)
   end
-
-  defp calculate_accelerated_damage(attacker, defender, calc_opts, damage_rate) do
-    with {:ok, result} <- DamageCalculator.calculate_damage(attacker, defender, calc_opts) do
-      {:ok, %{result | damage: div(result.damage * damage_rate, 100)}}
-    end
-  end
-
-  defp maybe_accelerate_hit(%PlayerState{stats: stats} = caster, true, hit_rate) do
-    hit = stats.combat_stats.hit
-    combat_stats = %{stats.combat_stats | hit: hit + div(hit * hit_rate, 100)}
-    %{caster | stats: %{stats | combat_stats: combat_stats}}
-  end
-
-  defp maybe_accelerate_hit(caster, _accelerated?, _hit_rate), do: caster
 
   @doc """
   Executes the forced-hit, no-attacker-card physical path used by Venom Knife.
@@ -960,6 +943,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       :post_element_atk,
       :late_atk_bonus,
       :status_damage_rate,
+      :post_defense_rate,
       :base_atk_rate,
       :weight_atk,
       :ignore_size,

@@ -61,7 +61,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat do
   """
   defdelegate execute_skill_attack(caster_state, target_id, opts), to: SkillAttack
 
-  @doc "Executes Sonic Blow with its optional final damage and HIT acceleration."
+  @doc "Executes Sonic Blow with its optional damage and hit rate acceleration."
   defdelegate execute_sonic_blow_attack(caster_state, target_id, opts), to: SkillAttack
 
   @doc "Executes Stave Crasher with one rolled MATK value at its mode's damage stages."

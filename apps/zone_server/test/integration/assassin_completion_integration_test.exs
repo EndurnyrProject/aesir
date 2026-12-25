@@ -193,7 +193,9 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
     expect(Combat, :execute_sonic_blow_attack, 2, fn _caster, target_id, opts ->
       assert target_id == target.unit_id
       assert opts[:skill_level] in [1, 10]
-      assert opts[:skill_ratio] in mode_value([300, 1_200], [350, 385, 800, 880])
+      # From 100: 300 and 1200; in classic 350 and 800, each plus its accelerated tenth.
+      assert {:running, ratio} = opts[:skill_ratio]
+      assert ratio.(100) in mode_value([300, 1_200], [385, 880])
       assert opts[:accelerated]
       assert opts[:hit_divisions] == -8
       :ok

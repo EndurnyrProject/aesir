@@ -13,8 +13,9 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
   (`:post_card_weapon_atk`), the status damage rate (`:status_damage_rate`) on
   every component but the percentage part, and EDP, the critical or signed
   non-critical equipment bonus, the skill ratio (started from the ATK percent,
-  with the status ratio adds), Advanced Katar Mastery's rate (`:katar_atk_rate`)
-  and defense, and
+  with the status ratio adds), Advanced Katar Mastery's rate (`:katar_atk_rate`),
+  defense, the skill's own post-defense rate (`:post_defense_rate`) and the
+  equipment skill rates, and
   `finish_attack/2` runs the critical tail after any post-defense attribute step.
   """
 
@@ -102,8 +103,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
 
   @doc """
   Runs component cards, late equipment ATK, the status damage rate, EDP, the
-  summation, the skill ratio and defense, ending at the reference post-defense
-  minimum of 1.
+  summation, the skill ratio and defense, the post-defense minimum of 1 and
+  then the skill's own post-defense rate and the equipment skill rates.
   """
   @spec calculate_components(components(), PhysicalAttack.context()) :: integer()
   def calculate_components(components, context) do
@@ -148,9 +149,10 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
     |> PhysicalAttack.apply_defense(context, Defense)
     |> trunc()
     |> Kernel.+(Map.get(context, :post_defense_atk, 0))
+    |> max(1)
+    |> PhysicalAttack.add_rate(Map.get(context, :post_defense_rate, 0))
     |> PhysicalAttack.add_rate(Map.get(context, :skill_atk_rate, 0))
     |> PhysicalAttack.add_rate(-Map.get(context, :skill_taken_rate, 0))
-    |> max(1)
   end
 
   @doc """

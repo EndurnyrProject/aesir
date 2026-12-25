@@ -120,7 +120,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
 
     expect(Combat, :execute_sonic_blow_attack, fn ^caster, @target_id, opts ->
-      assert opts[:skill_ratio] == 450
+      assert ratio(opts) == 450
       assert opts[:accelerated] == false
       assert opts[:hit_divisions] == -8
       assert opts[:skip_crit] == true
@@ -149,9 +149,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
 
     expect(Combat, :execute_sonic_blow_attack, fn ^caster, @target_id, opts ->
-      assert opts[:skill_ratio] == 350
+      assert ratio(opts) == 350
       assert opts[:accelerated] == false
-      assert opts[:acceleration] == %{hit_rate: 50, damage_rate: 100}
+      # Classic scales only the hit rate; the damage share is in the ratio.
+      assert opts[:acceleration] == [hit_rate_bonus_pct: 50]
       assert opts[:notify_on_survive] == {self(), AsSonicblow, {:mob, @target_id, 1}}
       :ok
     end)
@@ -169,7 +170,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
     accelerated = player(%{1003 => 1})
 
     expect(Combat, :execute_sonic_blow_attack, fn ^accelerated, @target_id, opts ->
-      assert opts[:skill_ratio] == 880
+      assert ratio(opts) == 880
       assert opts[:accelerated] == true
       assert opts[:notify_on_survive] == {self(), AsSonicblow, {:mob, @target_id, 10}}
       :ok
@@ -186,7 +187,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
 
     expect(Combat, :execute_sonic_blow_attack, fn ^caster, @target_id, opts ->
-      assert opts[:skill_ratio] == 300
+      assert ratio(opts) == 300
       assert opts[:notify_on_survive] == {self(), AsSonicblow, {:mob, @target_id, 1}}
       :ok
     end)
@@ -203,7 +204,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :mob} end)
 
     expect(Combat, :execute_sonic_blow_attack, fn ^caster, @target_id, opts ->
-      assert opts[:skill_ratio] == 1_200
+      assert ratio(opts) == 1_200
       assert opts[:accelerated] == true
       assert opts[:notify_on_survive] == {self(), AsSonicblow, {:mob, @target_id, 10}}
       :ok
@@ -228,7 +229,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, :player} end)
 
     expect(Combat, :execute_sonic_blow_attack, fn ^caster, @target_id, opts ->
-      assert opts[:skill_ratio] == 1_800
+      assert ratio(opts) == 1_800
       assert opts[:accelerated] == false
       assert opts[:notify_on_survive] == {self(), AsSonicblow, {:player, @target_id, 10}}
       :ok
@@ -245,7 +246,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
     assert :ok = AsSonicblow.deferred({:player, @target_id, 10}, caster)
   end
 
-  test "real combat boundary accelerates HIT and final damage once before the eight-way split" do
+  # Sonic Acceleration leaves HIT at 101 and scales the hit rate left after the
+  # target's flee by 90%. Its damage rate belongs to the calculation, so the 101
+  # calculated here is only split: 8 hits of 12 make 96.
+  test "real combat boundary passes the acceleration rates once before the eight-way split" do
     caster = player(%{1003 => 1})
     attacker = combatant(@caster_id, :player, 101)
     target = combatant(@target_id, :mob, 0)
@@ -271,13 +275,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
     stub(StatusInterpreter, :before_weapon_hit, fn :mob, @target_id, _info -> :continue end)
 
     expect(HitCalculations, :calculate_hit_result, fn attacker_stats, _target_stats ->
-      assert attacker_stats.hit == 191
+      assert attacker_stats.hit == 101
+      assert attacker_stats.skill_hit_rate_bonus_pct == 90
       :hit
     end)
 
     expect(DamageCalculator, :calculate_damage, fn passed_attacker, ^target, opts ->
-      assert passed_attacker.combat_stats.hit == 191
+      assert passed_attacker.combat_stats.hit == 101
       assert opts[:skill_ratio] == 300
+      assert opts[:post_defense_rate] == 90
       {:ok, %{damage: 101, is_critical: false}}
     end)
 
@@ -303,12 +309,59 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
                notify_on_survive: expected_notice
              )
 
-    assert_received {:accelerated_hit, 191}
-    assert_received {:packet, %SkillDamage{damage: 184, div: 8}}
+    assert_received {:accelerated_hit, 101}
+    assert_received {:packet, %SkillDamage{damage: 96, div: 8}}
 
     assert_received {:"$gen_cast",
                      {:combat,
-                      {:apply_damage, 184, @caster_id, %{notify_on_survive: ^expected_notice}}}}
+                      {:apply_damage, 96, @caster_id, %{notify_on_survive: ^expected_notice}}}}
+  end
+
+  test "Sonic Acceleration scales the hit rate left after flee, in the real combat path" do
+    defender = combatant(@target_id, :mob, 0)
+    defender = %{defender | combat_stats: %{defender.combat_stats | flee: 140}}
+    target_state = mob(@target_id, 100, 100)
+    test_pid = self()
+
+    stub(PlayerState, :to_combatant, fn caster ->
+      combatant(@caster_id, :player, caster.stats.combat_stats.hit)
+    end)
+
+    stub(MobState, :to_combatant, fn _target -> defender end)
+    stub(TargetResolver, :resolve, fn _target -> {:ok, self(), target_state, :mob} end)
+
+    stub(HitCalculations, :calculate_hit_result, fn attacker_stats, target_stats ->
+      send(test_pid, {:rate, HitCalculations.calculate_hit_rate(attacker_stats, target_stats)})
+      :miss
+    end)
+
+    rate = fn caster ->
+      assert {:ok, ^caster} = AsSonicblow.cast(caster, {:unit, @target_id}, 1, definition())
+      assert_received {:rate, rate}
+      rate
+    end
+
+    # Renewal: 101 - 140 is -39, so 90% more of it stays at the 5% floor.
+    # Classic: 80 + 101 - 140 is 41, plus 50% is 61.
+    {plain, accelerated} = if GameMode.mode() == :renewal, do: {5, 5}, else: {41, 61}
+    assert rate.(player()) == plain
+    assert rate.(player(%{1003 => 1})) == accelerated
+  end
+
+  @tag game_mode: :renewal
+  test "below half HP the whole running ratio grows by half" do
+    opts = attack_opts(player(), mob(@target_id, 49, 100), :mob, 10)
+
+    # Over Thrust's 25 points: 125 + 1100 = 1225, plus 612.
+    assert ratio(opts, 125) == 1_837
+  end
+
+  @tag game_mode: :pre_renewal
+  test "classic Sonic Acceleration grows the whole running ratio by a tenth" do
+    opts = attack_opts(player(%{1003 => 1}), mob(@target_id, 100, 100), :mob, 10)
+
+    # Over Thrust's 25 points: 125 + 700 = 825, plus 82.
+    assert ratio(opts, 125) == 907
   end
 
   test "the cast skips Stun until a survival notice arrives" do
@@ -417,12 +470,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
     %{caster | map_name: "#{flag}_map"}
   end
 
-  defp ratio_against(target, type), do: attack_opts(player(), target, type)[:skill_ratio]
+  defp ratio_against(target, type), do: ratio(attack_opts(player(), target, type))
+
+  # The ratio once the status stages built `running` from 100.
+  defp ratio(opts, running \\ 100) do
+    assert {:running, ratio} = opts[:skill_ratio]
+    ratio.(running)
+  end
 
   defp damage_rate(caster),
     do: attack_opts(caster, mob(@target_id, 100, 100), :mob)[:status_damage_rate]
 
-  defp attack_opts(caster, target, type) do
+  defp attack_opts(caster, target, type, level \\ 1) do
     test_pid = self()
     stub(TargetResolver, :resolve, fn @target_id -> {:ok, self(), target, type} end)
 
@@ -431,7 +490,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblowTest do
       :ok
     end)
 
-    assert {:ok, ^caster} = AsSonicblow.cast(caster, {:unit, @target_id}, 1, definition())
+    assert {:ok, ^caster} = AsSonicblow.cast(caster, {:unit, @target_id}, level, definition())
     assert_received {:attack, opts}
     opts
   end

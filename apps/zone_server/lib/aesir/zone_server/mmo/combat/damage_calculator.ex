@@ -143,6 +143,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       and the ATK percent; in renewal the status, weapon, equipment and mastery
       parts, never the equipment percentage part. A non-player's hit and a
       `:base_damage` one do not take it. Default `0`.
+    - `:post_defense_rate` - renewal only: percent the skill adds to a player's
+      weapon hit right after DEF and its minimum of 1, before the equipment skill
+      rates (Sonic Blow with Sonic Acceleration). Default `0`.
     - `:refine_atk` - with `:base_damage`, a classic player's refine bonus,
       added after DEF unless the skill takes no refine bonus. Default `0`.
 
@@ -1450,6 +1453,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
       bonus_atk: Keyword.get(opts, :bonus_atk, 0),
       splash_divisor: Keyword.get(opts, :splash_divisor, 1),
       status_damage_rate: Keyword.get(opts, :status_damage_rate, 0),
+      post_defense_rate: Keyword.get(opts, :post_defense_rate, 0),
       post_defense_atk: post_defense_atk(attacker_modifiers, skill_id),
       skill_atk_rate: EquipmentBonuses.skill_atk_rate(attacker, skill_id),
       skill_taken_rate: EquipmentBonuses.sub_skill_rate(defender, skill_id),

@@ -250,6 +250,30 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttackTest do
     end
   end
 
+  describe "renewal post-defense rate" do
+    test "it scales the defended damage before the equipment skill rates" do
+      context =
+        neutral_context()
+        |> put_in([:defense, :hard_def], 20)
+        |> put_in([:defense, :soft_def], 10)
+        |> Map.put(:post_defense_rate, 90)
+
+      # 165 at 4020/4200 less 10 is 147, plus 132 (90%, truncated).
+      assert renewal(parts(), context) == 279
+      # Then 33% of 279 is 92; taken before the 90% it would end at 370.
+      assert renewal(parts(), Map.put(context, :skill_atk_rate, 33)) == 371
+    end
+
+    test "the minimum of 1 comes before every later rate" do
+      context = put_in(neutral_context(), [:defense, :soft_def], 1_000)
+
+      # 1 plus 90% is still 1, and only a full equipment rate doubles it.
+      assert renewal(parts(), Map.put(context, :post_defense_rate, 90)) == 1
+      assert renewal(parts(), Map.put(context, :skill_atk_rate, 100)) == 2
+      assert renewal(parts(), Map.put(context, :skill_taken_rate, 100)) == 0
+    end
+  end
+
   test "simple defense subtracts both DEF buckets and does not apply Renewal Res" do
     context =
       neutral_context()

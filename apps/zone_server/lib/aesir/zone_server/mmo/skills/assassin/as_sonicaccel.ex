@@ -3,8 +3,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicaccel do
   Sonic Acceleration (AS_SONICACCEL). The Assassin quest passive that sharpens Sonic
   Blow.
 
-  Renewal: 90% more HIT and 90% more damage on Sonic Blow. Pre-renewal: 50% more HIT
-  and a tenth more damage.
+  Renewal: Sonic Blow's hit rate grows by 90% of itself and its damage after
+  defense by 90%. Pre-renewal: its hit rate grows by half and its damage ratio by
+  a tenth.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,
