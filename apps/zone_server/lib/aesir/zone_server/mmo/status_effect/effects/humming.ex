@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Humming do
     icon: :humming
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport
 
   @impl true
   def modifiers(instance, _context) do
@@ -32,4 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Humming do
       :pre_renewal -> %{hit: instance.val2}
     end
   end
+
+  @impl true
+  defdelegate on_run_out(target, instance), to: FieldSupport, as: :renew_song
 end

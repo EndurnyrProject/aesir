@@ -197,7 +197,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field do
     end
   end
 
-  @doc "Keeps the living units one cell's effect may reach, never its performers."
+  @doc "Keeps the living units one cell's effect may reach (`Field.Tick.target?/3`)."
   @spec unit_targets(Group.t(), Ground.cell(), [{atom(), integer()}]) :: [{atom(), integer()}]
   def unit_targets(%Group{} = group, cell, refs) do
     case effect(group, cell) do
@@ -293,6 +293,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field do
 
   defp eligible_unit?(:all, _group, type, _target) when type in [:player, :mob], do: true
   defp eligible_unit?(:everyone, _group, :player, _target), do: true
+
+  defp eligible_unit?(:party, %{caster_type: :player, caster_id: id}, :player, %{character_id: id}),
+       do: true
 
   defp eligible_unit?(:party, %{party_id: party_id}, :player, %{party_id: party_id})
        when is_integer(party_id) and party_id > 0,

@@ -8,8 +8,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaWhistle do
   within 15 cells. Pre-renewal: FLEE level plus AGI/10 plus Musical Lesson/2 and
   perfect dodge (level plus 1)/2 plus LUK/30 plus Musical Lesson/5, read from the
   performer at cast, an instant cast and no cooldown. Its 7x7 field lasts
-  one minute, buffs everyone inside except the performer, costs 1 SP every
-  5 seconds, and lingers on recipients for 20 seconds after they leave.
+  one minute, buffs everyone inside (the performer only under the Bard and
+  Dancer link), costs 1 SP every 5 seconds, and lingers on recipients for
+  20 seconds after they leave.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,

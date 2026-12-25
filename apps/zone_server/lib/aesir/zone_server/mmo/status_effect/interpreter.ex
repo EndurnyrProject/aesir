@@ -173,6 +173,18 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Interpreter do
   end
 
   @doc """
+  Whether a status whose duration ran out renewed itself (`on_run_out/2`)
+  instead of ending.
+  """
+  @spec renewed?(unit_type(), integer(), StatusEntry.t()) :: boolean()
+  def renewed?(unit_type, unit_id, %StatusEntry{type: status_id} = entry) do
+    case Registry.get_definition(status_id) do
+      %{module: module} -> module.on_run_out({unit_type, unit_id}, entry) == :renewed
+      nil -> false
+    end
+  end
+
+  @doc """
   Runs the timeout of a status that was just removed for running out its duration.
 
   Calls the definition's `on_timeout` callback with the expired `instance` and

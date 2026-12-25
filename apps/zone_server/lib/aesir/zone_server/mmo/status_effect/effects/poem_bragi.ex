@@ -19,6 +19,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.PoemBragi do
 
   import Aesir.ZoneServer.Mmo.StatusEffect.Helpers
 
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport
+
   @impl true
   def on_apply(_target, instance, _context) do
     {:ok,
@@ -35,4 +37,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.PoemBragi do
   @impl true
   def after_cast_delay_reduction(instance, _definition),
     do: Map.get(instance.state || %{}, :delay_reduction, 0)
+
+  @impl true
+  defdelegate on_run_out(target, instance), to: FieldSupport, as: :renew_song
 end

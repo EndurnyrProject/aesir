@@ -17,15 +17,19 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport do
       `on_place` runs first (Hermode strips its allies' buffs on every
       placement). A solo performer is never placed on its own song; an
       ensemble's caster counts as placed but gets nothing, its partner is
-      placed like any ally.
+      placed like any ally. A performer holding the Bard and Dancer link is
+      placed on its own field like anyone else.
     * `onout/2` - a target leaving a cell: `:left` when the step remembers the
-      field, `:performing` for a solo performer (its own song never ends on
-      it).
+      field, `:performing` for a solo performer without the link (its own song
+      never ends on it, even one it still holds from a link since lost).
     * `onleft/2` - a unit that left the field entirely: Quagmire lets monsters
       keep it; a solo song or dance restarts a player's status once as the
       skill's linger (`val4` marks it, re-entry never refreshes it) and ends it
       on anyone else; an ensemble ends a performer's own performing lock and,
       Lullaby aside, the status; every other field ends the status.
+    * `renew_song/2` - a solo song or dance status that ran out on a unit still
+      standing in that song: it lasts the group's whole lifetime once more. The
+      only one run by the status clock instead, from storage alone.
     * `dissonance_step/2` - a unit stepping on or off a dissonant song cell:
       the song leaves it there and then (no target check).
     * `leave/3` - a unit removed from play: a target runs the handler's
@@ -37,16 +41,25 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport do
 
   The linger restarts the held entry only while it is still the one that was
   read, so a status ended or dispelled meanwhile stays ended.
+
+  A renewal races the unit leaving the song. It too replaces only the entry it
+  read, so it loses to a linger that began meanwhile. An entry already lingering
+  gives a leave nothing to write, so the renewal looks again after its own write
+  and leaves the song itself if the unit is gone, or its cell is. `out/3` marks
+  the cells it empties (`Group.vacating`) before their occupants leave, so the
+  second look also sees a song that let them go but is still stored.
   """
 
   require Logger
 
+  alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Performance.Overlap
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -101,7 +114,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport do
   Places a target on one of the field's cells. Returns `:placed` when the
   event ran to its end (the status started, was already held, or the ensemble
   caster was counted) and `:skipped` when the cell refused it (dissonance, a
-  Basilica cell, hiding, a solo performer on its own song).
+  Basilica cell, hiding, an unlinked solo performer on its own song).
   """
   @spec onplace(Group.t(), mover(), [non_neg_integer()]) :: :placed | :skipped
   def onplace(%Group{} = group, mover, except \\ []) do
@@ -129,7 +142,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport do
   end
 
   defp grant(group, spec, {unit_type, unit_id} = mover) do
-    case {kind(group), caster?(group, mover)} do
+    case {kind(group), excluded_performer?(group, mover)} do
       {:solo, true} ->
         :skipped
 
@@ -145,18 +158,20 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport do
   end
 
   @doc """
-  A target leaving one of the field's cells: `:performing` for a solo
-  performer on its own song (nothing follows), `:left` otherwise.
+  A target leaving one of the field's cells: `:performing` for an unlinked
+  solo performer on its own song (nothing follows), `:left` otherwise.
   """
   @spec onout(Group.t(), mover()) :: :left | :performing
   def onout(%Group{} = group, mover) do
-    if kind(group) == :solo and caster?(group, mover), do: :performing, else: :left
+    if kind(group) == :solo and excluded_performer?(group, mover),
+      do: :performing,
+      else: :left
   end
 
   @doc """
   A unit stepping on or off a dissonant cell of this song or dance leaves it
-  there and then, whether or not the cell targets it; the performer's own song
-  never ends on it.
+  there and then, whether or not the cell targets it; an unlinked performer's
+  own song never ends on it.
   """
   @spec dissonance_step(Group.t(), mover()) :: :ok
   def dissonance_step(%Group{} = group, mover) do
@@ -222,6 +237,55 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport do
   end
 
   @doc """
+  Meets a solo song or dance status whose time ran out: `:renewed` for the
+  song's whole lifetime, its linger forgotten, while the unit still stands as a
+  target on a sound cell of that song, `:end` otherwise. An unlinked
+  performer's own song is never renewed, nor is any song in renewal mode, where
+  songs have no field. Only the stored deadline moves: the status neither starts
+  again nor shows the client anything.
+  """
+  @spec renew_song(mover(), StatusEntry.t()) :: :renewed | :end
+  def renew_song({unit_type, unit_id} = mover, %StatusEntry{type: status_type} = held) do
+    with :pre_renewal <- GameMode.mode(),
+         {group, _cell} <- song_under(mover, status_type),
+         expires_at = System.monotonic_time(:millisecond) + lifetime(group),
+         renewed = %{held | val4: 0, expires_at: expires_at},
+         true <-
+           StatusStorage.replace_status_if_current(unit_type, unit_id, status_type, held, renewed) do
+      unless stays_on_song?(mover, status_type), do: dissonance_step(group, mover)
+      :renewed
+    else
+      _ends -> :end
+    end
+  end
+
+  defp stays_on_song?(mover, status_type) do
+    case song_under(mover, status_type) do
+      {%Group{vacating: vacating}, cell} -> cell not in vacating
+      nil -> false
+    end
+  end
+
+  defp song_under({unit_type, unit_id} = mover, status_type) do
+    with {:ok, {x, y, map_name}} <- SpatialIndex.get_unit_position(unit_type, unit_id),
+         cell = {x, y},
+         groups = Storage.get_groups_at_cell(map_name, x, y),
+         %Group{} = group <- Enum.find(groups, &song_on?(&1, cell, status_type)),
+         false <- Overlap.dissonant?(group, cell),
+         true <- living?(mover) and target?(group, mover),
+         :left <- onout(group, mover) do
+      {group, cell}
+    else
+      _none -> nil
+    end
+  end
+
+  defp song_on?(group, cell, status_type) do
+    kind(group) == :solo and cell in group.cells and
+      match?({:ok, %{status_type: ^status_type}}, spec(group))
+  end
+
+  @doc """
   A unit removed from play while on the field: a target runs `on_out` (the
   handler's callback, run by the caller) and then `onleft`; a non-target that
   performs this ensemble runs `onleft` alone.
@@ -243,14 +307,21 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport do
 
   @doc """
   Cells vanishing under their occupants: a target runs `on_out` and, unless it
-  is a solo performer on its own song, `onleft`; a non-target runs `onleft`
-  when the field is a solo song or dance, or its own ensemble.
+  is an unlinked solo performer on its own song, `onleft`; a non-target runs
+  `onleft` when the field is a solo song or dance, or its own ensemble.
   """
   @spec out(Group.t(), [Group.cell()], (mover() -> :ok)) :: :ok
   def out(%Group{} = group, cells, on_out) do
+    if kind(group) == :solo, do: mark_vacating(group.group_id, cells)
+
     group
     |> occupants(cells)
     |> Enum.each(&vanish(group, &1, on_out))
+  end
+
+  # The caller's write that drops the cells drops the mark with them.
+  defp mark_vacating(group_id, cells) do
+    if group = Storage.get(group_id), do: Storage.update(%{group | vacating: cells})
   end
 
   defp vanish(group, mover, on_out) do
@@ -309,7 +380,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport do
       spec
       |> params_for(mover)
       |> normalize()
-      |> Keyword.put(:duration, group.expires_at - group.created_at + extra_ms(group))
+      |> Keyword.put(:duration, lifetime(group) + extra_ms(group))
 
     case Interpreter.apply_status(unit_type, unit_id, spec.status_type, params) do
       :ok ->
@@ -322,6 +393,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport do
         )
     end
   end
+
+  defp lifetime(group), do: group.expires_at - group.created_at
 
   defp extra_ms(group), do: if(kind(group) == :solo, do: Manager.tick_interval(), else: 0)
 
@@ -365,6 +438,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport do
   defp ensemble?(group), do: kind(group) == :ensemble
 
   defp caster?(%Group{caster_type: type, caster_id: id}, mover), do: mover == {type, id}
+
+  defp excluded_performer?(group, mover),
+    do: caster?(group, mover) and not SoulLink.held?(mover, :bard_dancer)
 
   defp performer?(%Group{state: %{performance: %{performers: performers}}} = group, mover) do
     case mover do

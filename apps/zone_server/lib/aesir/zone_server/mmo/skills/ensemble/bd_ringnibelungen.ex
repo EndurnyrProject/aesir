@@ -7,7 +7,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdRingnibelungen do
   Pre-renewal: an instant cast with no cooldown for the classic SP. An adjacent
   partner maintains a stationary 9x9 field for one minute, with 1 SP upkeep every
   3 seconds each, granting `(level + 2) * 25` weapon ATK to level-4 weapons. Party
-  occupants other than the performers lose the effect immediately when leaving.
+  occupants, the caster only under the Bard and Dancer link, receive the effect
+  and lose it immediately when leaving.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,

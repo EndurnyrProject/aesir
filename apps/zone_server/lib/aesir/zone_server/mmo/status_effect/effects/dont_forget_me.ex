@@ -38,6 +38,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DontForgetMe do
     icon: :dontforgetme
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport
 
   @impl true
   def modifiers(instance, _context) do
@@ -46,4 +47,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DontForgetMe do
       :pre_renewal -> %{aspd_rate: -instance.val2, movement_speed: instance.val3}
     end
   end
+
+  @impl true
+  defdelegate on_run_out(target, instance), to: FieldSupport, as: :renew_song
 end

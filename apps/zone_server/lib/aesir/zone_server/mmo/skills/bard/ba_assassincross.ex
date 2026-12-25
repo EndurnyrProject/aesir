@@ -7,9 +7,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaAssassincross do
   cast plus 0.3 s fixed, a 0.3 s delay, a 20 s cooldown, and 3 minutes within 15
   cells. Pre-renewal: an attack speed rate of 5 plus level plus AGI/20 plus
   Musical Lesson/2 percent read from the performer at cast, an instant cast, no
-  cooldown and a 2-minute 7x7 field. Everyone inside except the performer
-  receives its buff, which lingers 20 seconds after leaving; the performer
-  pays 1 SP every 3 seconds.
+  cooldown and a 2-minute 7x7 field. Everyone inside, the performer only under
+  the Bard and Dancer link, receives its buff, which lingers 20 seconds after
+  leaving; the performer pays 1 SP every 3 seconds.
   """
 
   import Bitwise

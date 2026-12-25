@@ -25,6 +25,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Group do
   registered with the manager), from the same counter a moved cell's fresh
   stamp comes from (`block_entry/2`).
 
+  `vacating` lists the cells a song or dance is about to give up, from before
+  their occupants leave it until the write that drops the cells.
+
   `handler` carries the group's tick/trigger module for casters that bypass
   `Skill.Catalog` (e.g. mob ground skills built without a catalog entry). When
   `nil`, `Skill.Unit.Manager` resolves the handler from `skill_name` via
@@ -79,6 +82,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Group do
     field :visibility, visibility(), default: :public
     field :state, skill_state(), default: %{}
     field :cell_entries, %{optional(cell()) => integer()}, default: %{}
+    field :vacating, [cell()], default: []
     field :handler, module() | nil, default: nil
   end
 

@@ -7,10 +7,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaAppleidun do
   a 1 s cast plus 0.3 s fixed, a 0.3 s delay, a 20 s cooldown, and 3 minutes
   within 15 cells. Pre-renewal: max HP 5 plus 2 per level plus VIT/10 plus
   Musical Lesson/2 percent read from the performer at cast, an instant cast, no
-  cooldown and a 3-minute 7x7 field. Everyone inside except the performer
-  receives the buff, which lingers for 20 seconds after leaving; the performer
-  pays 1 SP every 6 seconds. The field heals occupants every 6 seconds for
-  30 plus 5 per level plus VIT/2 plus 5 per Musical Lesson level.
+  cooldown and a 3-minute 7x7 field. Everyone inside receives the buff, which
+  lingers for 20 seconds after leaving; the performer pays 1 SP every 6 seconds.
+  The field heals occupants every 6 seconds for 30 plus 5 per level plus VIT/2
+  plus 5 per Musical Lesson level. Buff and heal reach the performer only under
+  the Bard and Dancer link.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,

@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DancingTest do
   alias Aesir.Commons.GameMode
   alias Aesir.Commons.Models.Character
   alias Aesir.ZoneServer.Mmo.Skill.Unit
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Dancing
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
@@ -156,6 +157,28 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DancingTest do
 
     :ok = UnitRegistry.update_unit_state(:player, 17, %{dancer | sex: "M"})
     assert %{movement_speed: 100} = Dancing.modifiers(entry, context)
+  end
+
+  test "a performer's own class link lightens the slow from 100 to nothing at Lesson 10" do
+    dancer = put_in(player(17).stats.progression.learned_skills, %{323 => 10})
+    :ok = UnitRegistry.register_player(dancer, self())
+    entry = %StatusEntry{type: :sc_dancing}
+    context = %{unit_type: :player, target_id: 17}
+    assert %{movement_speed: 100} = Dancing.modifiers(entry, context)
+
+    dancer = put_in(dancer.stats.progression.learned_skills, %{323 => 4})
+    :ok = UnitRegistry.update_unit_state(:player, 17, dancer)
+    :ok = StatusStorage.apply_status(:player, 17, :sc_spirit, val2: SoulLink.skill_id(:knight))
+    assert %{movement_speed: 340} = Dancing.modifiers(entry, context)
+
+    :ok =
+      StatusStorage.apply_status(:player, 17, :sc_spirit, val2: SoulLink.skill_id(:bard_dancer))
+
+    assert %{movement_speed: 300} = Dancing.modifiers(entry, context)
+
+    dancer = put_in(dancer.stats.progression.learned_skills, %{323 => 10})
+    :ok = UnitRegistry.update_unit_state(:player, 17, dancer)
+    assert %{movement_speed: 0} = Dancing.modifiers(entry, context)
   end
 
   test "stops only natural SP regeneration" do

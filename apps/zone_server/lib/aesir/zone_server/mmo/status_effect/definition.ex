@@ -343,6 +343,14 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
   """
   @callback on_timeout(target(), StatusEntry.t(), context()) :: [{atom(), keyword()}]
 
+  @doc """
+  Invoked in the status clock when the duration ran out, before the status
+  ends: `:renewed` when the callback stored a later deadline on the instance,
+  which the clock then arms, so nothing ends. It must never wait on another
+  process, as every status shares the clock. Defaults to `:end`.
+  """
+  @callback on_run_out(target(), StatusEntry.t()) :: :renewed | :end
+
   @typedoc """
   How a status meets a request to end it: `{:end, after_end}` ends it,
   `{:keep, instance, after_end}` keeps it as `instance`. `after_end` runs once
@@ -722,6 +730,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
       def on_expire(_target, _instance, _context), do: :ok
 
       @impl true
+      def on_run_out(_target, _instance), do: :end
+
+      @impl true
       def on_tick(_target, instance, _context), do: {:ok, instance}
 
       @impl true
@@ -770,6 +781,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
                      before_overlap: 3,
                      on_apply: 3,
                      on_expire: 3,
+                     on_run_out: 2,
                      on_tick: 3,
                      after_upkeep: 3,
                      resolve_duration: 2,

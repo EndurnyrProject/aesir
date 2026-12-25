@@ -8,8 +8,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaPoembragi do
   3 per level plus DEX/10 plus Musical Lesson percent and delay 3 per level (50 at
   level 10) plus INT/5 plus twice Musical Lesson percent, read from the performer
   at cast, an instant cast and no cooldown. Its 7x7 field lasts 3 minutes,
-  buffs everyone inside except the performer, lingers for 20 seconds after
-  leaving, and costs 1 SP every 5 seconds to maintain.
+  buffs everyone inside (the performer only under the Bard and Dancer link),
+  lingers for 20 seconds after leaving, and costs 1 SP every 5 seconds to
+  maintain.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,

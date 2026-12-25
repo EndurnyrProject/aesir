@@ -6,7 +6,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field.Tick do
   bAddEff entries on each target first (`OnHitEffects.direct/5`).
 
   Dissonance, Ugly Dance and Lullaby reach the caster's living enemies, Apple of
-  Idun every living unit. None reaches a performer. Which unit types a cell can
+  Idun every living unit. None reaches a performer, except that Apple of Idun
+  heals its own under the Bard and Dancer link. Which unit types a cell can
   reach comes from the field's own skill, even on a dissonant cell (rAthena's
   dance switch keeps the unit's `bl_flag`): a NoMob song never reaches a
   monster. Dissonance, Ugly Dance and Apple of Idun read the performer's
@@ -21,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field.Tick do
   alias Aesir.ZoneServer.Mmo.Skill.Performance.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Resource
@@ -50,11 +52,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field.Tick do
   @doc "Whether `effect` may reach `target` from this field."
   @spec target?(Group.t(), effect(), {atom(), integer()}) :: boolean()
   def target?(%Group{} = group, effect, {type, id} = target) do
-    performer? =
-      target == {group.caster_type, group.caster_id} or
-        (type == :player and id in group.state.performance.performers)
-
-    with false <- performer?,
+    with false <- excluded_performer?(group, effect, target),
          true <- type in types(group),
          {:ok, {_module, state, _pid}} <- UnitRegistry.get_unit(type, id),
          true <- Unit.living?(state) do
@@ -64,6 +62,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field.Tick do
     else
       _ -> false
     end
+  end
+
+  defp excluded_performer?(group, effect, {type, id} = target) do
+    performer? =
+      target == {group.caster_type, group.caster_id} or
+        (type == :player and id in group.state.performance.performers)
+
+    performer? and not (effect == :idun_heal and SoulLink.held?(target, :bard_dancer))
   end
 
   @doc "Applies `effect` to one unit, while the field's caster is present."

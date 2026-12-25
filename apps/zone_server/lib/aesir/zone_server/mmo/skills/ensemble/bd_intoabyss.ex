@@ -5,8 +5,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdIntoabyss do
   Renewal: cast, fixed cast, delay, cooldown, SP, and duration as declared, applied
   as a party buff within its area. Pre-renewal: an instant cast with no cooldown
   for the classic SP. An adjacent partner maintains a stationary 9x9 field
-  for one minute, with 1 SP upkeep every 5 seconds each. Party occupants other
-  than the performers lose the effect immediately when leaving.
+  for one minute, with 1 SP upkeep every 5 seconds each. Party occupants, the
+  caster only under the Bard and Dancer link, receive the effect and lose it
+  immediately when leaving.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,

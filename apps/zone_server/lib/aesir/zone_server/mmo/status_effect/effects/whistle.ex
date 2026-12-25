@@ -17,8 +17,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Whistle do
     remove_on_map_change: false,
     icon: :whistle
 
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport
+
   @impl true
   def modifiers(instance, _context) do
     %{flee: instance.val2, perfect_dodge: instance.val3}
   end
+
+  @impl true
+  defdelegate on_run_out(target, instance), to: FieldSupport, as: :renew_song
 end

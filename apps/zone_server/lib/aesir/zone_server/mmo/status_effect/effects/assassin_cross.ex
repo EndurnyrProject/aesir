@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AssassinCross do
     icon: :assassincross
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport
 
   @excluded_weapons [:bow, :revolver, :rifle, :gatling, :shotgun, :grenade]
 
@@ -41,4 +42,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AssassinCross do
   end
 
   defp excluded_weapon?(_context), do: false
+
+  @impl true
+  defdelegate on_run_out(target, instance), to: FieldSupport, as: :renew_song
 end

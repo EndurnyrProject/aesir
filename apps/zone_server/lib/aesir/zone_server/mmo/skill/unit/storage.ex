@@ -15,44 +15,34 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Storage do
   Inserts (or replaces) a group, keyed by its `group_id`.
   """
   @spec insert(Group.t()) :: :ok
-  def insert(%Group{group_id: group_id} = group) do
-    case get(group_id) do
-      nil -> :ok
-      old_group -> delete_indexes(old_group)
-    end
-
-    store(group)
-  end
+  def insert(%Group{group_id: group_id} = group), do: store(group, get(group_id))
 
   @doc """
-  Replaces an existing group and all of its secondary keys.
+  Replaces an existing group and moves the secondary keys that changed. The keys
+  it keeps are never dropped, so a reader in another process sees the group on
+  every cell it holds before and after.
 
   A no-op when teardown already removed the group.
   """
   @spec update(Group.t()) :: :ok
   def update(%Group{group_id: group_id} = group) do
     case get(group_id) do
-      nil ->
-        :ok
-
-      old_group ->
-        :ok = delete_indexes(old_group)
-        store(group)
+      nil -> :ok
+      old_group -> store(group, old_group)
     end
   end
 
-  defp store(%Group{group_id: group_id} = group) do
+  defp store(%Group{group_id: group_id} = group, old_group) do
+    keys = index_keys(group)
+    old_keys = if old_group, do: index_keys(old_group), else: MapSet.new()
+
     :ets.insert(table_for(:skill_units), {group_id, group})
 
-    :ets.insert(
-      table_for(:skill_unit_caster_index),
-      {{group.caster_type, group.caster_id}, group_id}
-    )
+    keys
+    |> MapSet.difference(old_keys)
+    |> Enum.each(fn {table, row} -> :ets.insert(table_for(table), row) end)
 
-    insert_coordinate_indexes(group)
-    insert_timing_indexes(group)
-    insert_target_index(group)
-    :ok
+    old_keys |> MapSet.difference(keys) |> delete_index_keys()
   end
 
   @doc """
@@ -180,7 +170,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Storage do
         :ok
 
       group ->
-        delete_indexes(group)
+        group |> index_keys() |> delete_index_keys()
         group.group_id |> get_cells_by_group() |> Enum.each(&delete_cell(&1.cell_id))
     end
 
@@ -278,94 +268,37 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Storage do
     groups_due_for(:expiry, now_ms)
   end
 
-  defp insert_coordinate_indexes(%Group{} = group) do
-    Enum.each(group.cells, fn {x, y} ->
-      :ets.insert(
-        table_for(:skill_unit_coordinate_index),
-        {{group.map_name, x, y}, group.group_id}
-      )
-    end)
+  # Every secondary key of a group, as `{table, row}`.
+  defp index_keys(%Group{group_id: group_id, map_name: map_name, cells: cells} = group) do
+    caster = {:skill_unit_caster_index, {{group.caster_type, group.caster_id}, group_id}}
 
-    if Group.materialized?(group) do
-      Enum.each(group.cells, fn {x, y} ->
-        :ets.insert(
-          table_for(:skill_unit_map_index),
-          {{group.map_name, x, y, group.group_id}, true}
-        )
-      end)
-    end
+    coordinates =
+      for {x, y} <- cells, do: {:skill_unit_coordinate_index, {{map_name, x, y}, group_id}}
+
+    visible =
+      for {x, y} <- cells,
+          Group.materialized?(group),
+          do: {:skill_unit_map_index, {{map_name, x, y, group_id}, true}}
+
+    timing =
+      for {kind, at} <- [due: group.next_tick_at, expiry: group.expires_at],
+          at != nil,
+          do: {timing_table(kind), {{at, group_id}, true}}
+
+    target =
+      for {type, id} <- [{group.target_type, group.target_id}],
+          type != nil and id != nil,
+          do: {:skill_unit_target_index, {{type, id}, group_id}}
+
+    MapSet.new([caster | coordinates ++ visible ++ timing ++ target])
   end
 
-  defp insert_timing_indexes(%Group{} = group) do
-    insert_timing_index(:due, group.next_tick_at, group.group_id)
-    insert_timing_index(:expiry, group.expires_at, group.group_id)
-  end
-
-  defp insert_timing_index(_kind, nil, _group_id), do: :ok
-
-  defp insert_timing_index(kind, timestamp, group_id) do
-    :ets.insert(table_for(timing_table(kind)), {{timestamp, group_id}, true})
-    :ok
-  end
+  defp delete_index_keys(keys),
+    do: Enum.each(keys, fn {table, row} -> :ets.delete_object(table_for(table), row) end)
 
   defp groups_due_for(kind, now_ms) do
     table = table_for(timing_table(kind))
     collect_due(table, :ets.first(table), now_ms, [])
-  end
-
-  defp insert_target_index(%Group{target_type: nil}), do: :ok
-  defp insert_target_index(%Group{target_id: nil}), do: :ok
-
-  defp insert_target_index(%Group{} = group) do
-    :ets.insert(
-      table_for(:skill_unit_target_index),
-      {{group.target_type, group.target_id}, group.group_id}
-    )
-
-    :ok
-  end
-
-  defp delete_indexes(%Group{} = group) do
-    Enum.each(group.cells, fn {x, y} ->
-      :ets.delete_object(
-        table_for(:skill_unit_coordinate_index),
-        {{group.map_name, x, y}, group.group_id}
-      )
-    end)
-
-    Enum.each(group.cells, fn {x, y} ->
-      :ets.delete(table_for(:skill_unit_map_index), {group.map_name, x, y, group.group_id})
-    end)
-
-    delete_timing_index(:due, group.next_tick_at, group.group_id)
-    delete_timing_index(:expiry, group.expires_at, group.group_id)
-
-    :ets.delete_object(
-      table_for(:skill_unit_caster_index),
-      {{group.caster_type, group.caster_id}, group.group_id}
-    )
-
-    delete_target_index(group)
-    :ok
-  end
-
-  defp delete_timing_index(_kind, nil, _group_id), do: :ok
-
-  defp delete_timing_index(kind, timestamp, group_id) do
-    :ets.delete(table_for(timing_table(kind)), {timestamp, group_id})
-    :ok
-  end
-
-  defp delete_target_index(%Group{target_type: nil}), do: :ok
-  defp delete_target_index(%Group{target_id: nil}), do: :ok
-
-  defp delete_target_index(%Group{} = group) do
-    :ets.delete_object(
-      table_for(:skill_unit_target_index),
-      {{group.target_type, group.target_id}, group.group_id}
-    )
-
-    :ok
   end
 
   defp indexed_groups(table, unit_type, unit_id) do

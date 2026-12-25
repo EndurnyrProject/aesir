@@ -10,9 +10,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgHermode do
   Pre-renewal requires a warp or NPC touch area within one cell, costs twenty
   to sixty SP and maintains a seven-by-seven field that grants immunity to
   every unit standing in it, players and monsters alike, lost immediately on
-  exit; the caster gets none. Every placement strips the Hermode removal-set
-  buffs from party and guild allies. The caster is always rooted and pays one
-  SP every five seconds. No partner is required.
+  exit; the caster gets it only under the Bard and Dancer link. Every placement
+  strips the Hermode removal-set buffs from party and guild allies, never from
+  the caster. The caster is always rooted and pays one SP every five seconds.
+  No partner is required.
 
   A caster whose account group bans it from acting on players reaches no ally
   in either mode: renewal grants it to nobody, the caster included, and the

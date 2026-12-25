@@ -8,9 +8,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcServiceForYou do
   3 minutes within 15 cells. Pre-renewal: max SP 15 plus level plus INT/10 plus
   Dancing Lesson/2 percent and SP costs 20 plus 3 per level plus INT/10 plus
   Dancing Lesson/2 percent lower, read from the performer at cast, an instant
-  cast, no cooldown and a 3-minute 7x7 field. Everyone inside except the
-  performer receives the buff, which lingers 20 seconds after leaving; the
-  performer pays 1 SP every 5 seconds.
+  cast, no cooldown and a 3-minute 7x7 field. Everyone inside, the performer
+  only under the Bard and Dancer link, receives the buff, which lingers
+  20 seconds after leaving; the performer pays 1 SP every 5 seconds.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,

@@ -6,9 +6,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Dancer.DcHumming do
   Renewal: HIT 4 per level, a 1 s cast plus 0.3 s fixed, a 0.3 s delay, a 20 s
   cooldown, and 3 minutes within 15 cells. Pre-renewal: HIT 1 plus 2 per level plus
   DEX/10 plus Dancing Lesson read from the performer at cast, an instant cast, no
-  cooldown and a 1-minute 7x7 field. Everyone inside except the performer
-  receives the buff, which lingers 20 seconds after leaving; the performer
-  pays 1 SP every 5 seconds.
+  cooldown and a 1-minute 7x7 field. Everyone inside, the performer only under
+  the Bard and Dancer link, receives the buff, which lingers 20 seconds after
+  leaving; the performer pays 1 SP every 5 seconds.
   """
 
   use Aesir.ZoneServer.Mmo.Skill,

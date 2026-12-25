@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ServiceForYou do
     icon: :serviceforyou
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport
 
   @impl true
   def modifiers(instance, _context) do
@@ -37,4 +38,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.ServiceForYou do
     max_sp_rate = if level < 10, do: 9 + level, else: 20
     %{max_sp_rate: max_sp_rate, sp_cost_rate: -(5 + level)}
   end
+
+  @impl true
+  defdelegate on_run_out(target, instance), to: FieldSupport, as: :renew_song
 end

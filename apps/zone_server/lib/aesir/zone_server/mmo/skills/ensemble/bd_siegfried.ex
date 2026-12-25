@@ -5,8 +5,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ensemble.BdSiegfried do
   Renewal: cast, fixed cast, delay, cooldown, SP, and duration as declared, applied
   as a party buff within its area. Pre-renewal: an instant cast with no cooldown
   for the classic SP. An adjacent partner maintains a stationary 9x9 field
-  for one minute, with 1 SP upkeep every 3 seconds each. Party occupants other
-  than the performers lose the effect immediately when leaving.
+  for one minute, with 1 SP upkeep every 3 seconds each. Party occupants, the
+  caster only under the Bard and Dancer link, receive the effect and lose it
+  immediately when leaving.
 
   Renewal grants 3% resistance to Water, Earth, Fire and Wind and 5% ailment
   resistance per level; pre-renewal grants `55 + 5 * level`% to every element

@@ -17,6 +17,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AppleIdun do
     remove_on_map_change: false,
     icon: :appleidun
 
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport
+
   @impl true
   def modifiers(instance, _context), do: %{max_hp_rate: instance.val2}
+
+  @impl true
+  defdelegate on_run_out(target, instance), to: FieldSupport, as: :renew_song
 end

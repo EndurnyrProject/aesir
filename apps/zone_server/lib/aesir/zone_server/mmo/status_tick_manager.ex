@@ -7,10 +7,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManager do
   fires, a tick that is due runs first and its next deadline is anchored to the
   tick's own deadline, not to the processing time; a tick run more than a second
   late anchors to the present instead. The entry is then re-read: an expiry that
-  is due ends the status (a tick landing on the expiry runs before it), anything
-  else re-arms from storage, so an expiry pushed later simply waits longer. A
-  deadline whose stored generation changed is dropped and the replacement is
-  armed from storage. A writer that shortens a stored deadline through
+  is due ends the status (a tick landing on the expiry runs before it) unless
+  the status renews itself (`Interpreter.renewed?/3`), anything else re-arms
+  from storage, so an expiry pushed later simply waits longer. A deadline whose
+  stored generation changed is dropped and the replacement is armed from
+  storage. A writer that shortens a stored deadline through
   `StatusStorage.update_status/4` must call `arm/3` afterwards.
 
   `force_tick/0` sweeps storage for everything already due (tests and
@@ -250,7 +251,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManager do
   end
 
   defp run_expiry(unit_type, unit_id, %StatusEntry{type: status_id} = entry) do
-    events = Interpreter.expire_status_events_if_current(unit_type, unit_id, status_id, entry)
+    events =
+      if Interpreter.renewed?(unit_type, unit_id, entry),
+        do: [],
+        else: Interpreter.expire_status_events_if_current(unit_type, unit_id, status_id, entry)
 
     if events != [] do
       Interpreter.run_timeout(unit_type, unit_id, status_id, entry)

@@ -187,6 +187,26 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.StorageTest do
       assert [%Group{group_id: 1}] = Storage.get_due_groups(300)
       assert [%Group{group_id: 1}] = Storage.get_expired_groups(400)
     end
+
+    test "never hides the group from another process reading a cell it keeps" do
+      cells = for x <- 97..103, y <- 97..103, do: {x, y}
+      :ok = Storage.insert(group(1, cells: cells))
+
+      writer =
+        Task.async(fn ->
+          for tick <- Stream.iterate(1, &(&1 + 1)),
+              do: :ok = Storage.update(group(1, cells: cells, next_tick_at: tick))
+        end)
+
+      missed =
+        Enum.count(1..20_000, fn _read ->
+          Storage.get_groups_at_cell("prontera", 100, 100) == []
+        end)
+
+      Task.shutdown(writer, :brutal_kill)
+
+      assert missed == 0
+    end
   end
 
   describe "get_due_groups/1" do

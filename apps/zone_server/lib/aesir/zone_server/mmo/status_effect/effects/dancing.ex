@@ -16,8 +16,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Dancing do
   Longing, or `:always` for Moonlit and Hermode. Older entries infer the root
   from a positive partner character id in `val4`. A player walking without
   Longing (pre-renewal) or Ensemble Fatigue (renewal) is slowed by
-  `500 - 40 * Lesson` percent, reading the performer's current sex-specific
-  Lesson level; a monster is not slowed.
+  `500 - 40 * Lesson` percent, or `500 - 50 * Lesson` under the Bard and Dancer
+  link, reading the performer's current sex-specific Lesson level; a monster is
+  not slowed.
   """
 
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
@@ -38,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Dancing do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Skill.Unit
+  alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Upkeep
   alias Aesir.ZoneServer.Mmo.StatusEntry
@@ -50,11 +52,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Dancing do
   @spec modifiers(StatusEntry.t(), Definition.context()) :: map()
   def modifiers(_entry, context) do
     unit_type = Map.get(context, :unit_type)
+    id = Map.get(context, :target_id)
 
     slow =
-      if unit_type == :mob or slow_lifted?(unit_type, Map.get(context, :target_id)),
+      if unit_type == :mob or slow_lifted?(unit_type, id),
         do: 0,
-        else: 500 - 40 * lesson(Map.get(context, :target_id))
+        else: 500 - lesson_relief({unit_type, id}) * lesson(id)
 
     %{no_natural_sp_regen: true, movement_speed: slow}
   end
@@ -126,6 +129,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Dancing do
         0
     end
   end
+
+  defp lesson_relief(performer),
+    do: if(SoulLink.held?(performer, :bard_dancer), do: 50, else: 40)
 
   defp longing?(type, id), do: StatusStorage.has_status?(type, id, :sc_longing)
 
