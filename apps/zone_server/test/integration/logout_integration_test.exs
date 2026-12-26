@@ -9,12 +9,15 @@ defmodule Aesir.ZoneServer.Integration.LogoutIntegrationTest do
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.SessionManager
   alias Aesir.Net.ActionRequest
+  alias Aesir.Net.MapLoaded
+  alias Aesir.Net.MapMove
   alias Aesir.Net.Respawn
   alias Aesir.Net.RespawnResult
   alias Aesir.Repo
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
+  alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup do
@@ -131,6 +134,40 @@ defmodule Aesir.ZoneServer.Integration.LogoutIntegrationTest do
     assert hp(back.pid) == 1
   end
 
+  test "a logout on a nosave map comes back at the save point" do
+    character = nosave_character("NoSave")
+    player = start_player_session(character: character, map_name: "gld_dun01", position: {60, 60})
+    end_player_session(player)
+
+    assert %Character{last_map: "prontera", last_x: 156, last_y: 191} =
+             Repo.get!(Character, character.id)
+  end
+
+  test "a login on a nosave map enters the world only at the save point" do
+    character = nosave_character("NoSaveIn")
+
+    player =
+      start_player_session(
+        character: character,
+        map_name: "gld_dun01",
+        position: {60, 60},
+        return_to_save_point?: true
+      )
+
+    on_exit(fn -> end_player_session(player) end)
+
+    assert_received {:packet_sent, %MapMove{map_name: "prontera", x: 156, y: 191}, _channel}
+    assert %{map_name: "prontera", pending_map_load: :login} = get_player_state(player.pid)
+    assert {:error, :not_found} = SpatialIndex.get_unit_position(:player, character.id)
+
+    simulate_incoming_message(player.pid, %MapLoaded{})
+
+    assert %{map_name: "prontera", pending_map_load: nil} = get_player_state(player.pid)
+
+    assert {:ok, {156, 191, "prontera"}} =
+             SpatialIndex.get_unit_position(:player, character.id)
+  end
+
   test "a character saved at 0 HP logs in dead and can ask to respawn" do
     character = insert(:castle_owner_character, name: "CutOff", class: 7, hp: 0)
     player = start_player_session(character: character, position: {150, 150})
@@ -146,6 +183,17 @@ defmodule Aesir.ZoneServer.Integration.LogoutIntegrationTest do
   # A stand-in for the zone QUIC connection: it holds the account's online
   # presence, as the real one does after the zone handshake, and is not linked
   # to the test so it can be killed.
+  defp nosave_character(name) do
+    start_per_test_map("gld_dun01")
+
+    insert(:castle_owner_character,
+      name: name,
+      save_map: "prontera",
+      save_x: 156,
+      save_y: 191
+    )
+  end
+
   defp start_connection(account_id) do
     test = self()
 

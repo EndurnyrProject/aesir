@@ -24,11 +24,13 @@ defmodule Aesir.ZoneServer do
   alias Aesir.Net.TimeSync
   alias Aesir.Net.TimeSyncAck
   alias Aesir.ZoneServer.CharacterLoader
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerSupervisor
 
   @protocol_version 1
+  @jail_map "sec_pri"
 
   @impl true
   def handle_message(%Hello{protocol_version: version}, :control, session_data) do
@@ -69,7 +71,8 @@ defmodule Aesir.ZoneServer do
          {:ok, player_pid} <-
            PlayerSupervisor.start_player(%{
              character: character,
-             connection_pid: self()
+             connection_pid: self(),
+             return_to_save_point?: return_to_save_point?(character.last_map)
            }),
          final_session <- Map.put(updated_session, :player_session_pid, player_pid) do
       Logger.debug("Started PlayerSession #{inspect(player_pid)} for char #{char_id}")
@@ -153,6 +156,11 @@ defmodule Aesir.ZoneServer do
         {:ok, session_data}
     end
   end
+
+  # A jailed player stays in jail; any other `nosave` map sends a login to the
+  # save point, whatever position was saved.
+  defp return_to_save_point?(@jail_map), do: false
+  defp return_to_save_point?(map_name), do: MapFlags.get(map_name, :nosave)
 
   defp verify_zone_token(account_id, char_id, token) do
     case SessionManager.consume_zone_token(account_id, char_id, token) do

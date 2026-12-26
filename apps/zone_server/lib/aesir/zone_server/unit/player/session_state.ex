@@ -44,6 +44,9 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
   `map_move_hold` is set while `WarpHandler.holding_map_move/3` runs: `:holding`
   until a warp inside it holds its `MapMove` back, `:pending` after; `nil`
   otherwise.
+
+  `return_to_save_point?` is true from a login on a `nosave` map until the first
+  map load, which warps the player to the save point.
   """
 
   use TypedStruct
@@ -178,6 +181,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
     field :castle_regen_map, String.t()
     field :equip_regen_generation, non_neg_integer()
     field :map_move_hold, :holding | :pending
+    field :return_to_save_point?, boolean(), default: false
 
     field :swing_landing, %{
       swing: reference(),

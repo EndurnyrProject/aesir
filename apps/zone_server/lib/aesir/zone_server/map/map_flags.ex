@@ -32,7 +32,8 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
   rejected so typos stay inert. `nopetcapture` is for pet capture restrictions;
   `noexppenalty` and `nozenypenalty` are for death penalties; `nobranch` refuses
   Dead Branch items; `monster_noteleport` refuses a scripted warp (`unitwarp`)
-  of a monster that is not a slave; `nocostume` hides hat effects.
+  of a monster that is not a slave; `nocostume` hides hat effects; `nosave`
+  returns a player who logs out there, or logs in there, to the save point.
   """
 
   import Aesir.ZoneServer.EtsTable, only: [table_for: 1]

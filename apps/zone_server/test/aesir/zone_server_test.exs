@@ -105,6 +105,30 @@ defmodule Aesir.ZoneServerTest do
       assert session.player_session_pid == player_pid
     end
 
+    test "a saved position on a nosave map returns to the save point, jail excepted" do
+      stub(SessionManager, :validate_session, fn 100, 1234, 5678 -> {:ok, %{}} end)
+      stub(SessionManager, :consume_zone_token, fn 100, 50, _token -> :ok end)
+      stub(SessionManager, :set_user_online, fn 100, :zone_server, 50, _map -> :ok end)
+      test_pid = self()
+
+      stub(PlayerSupervisor, :start_player, fn args ->
+        send(test_pid, {:return?, args.character.last_map, args.return_to_save_point?})
+        {:ok, test_pid}
+      end)
+
+      auth = %SessionAuth{account_id: 100, login_id1: 1234, login_id2: 5678, char_id: 50}
+
+      for {map, return?} <- [{"gld_dun01", true}, {"sec_pri", false}, {"prontera", false}] do
+        character = %Character{id: 50, account_id: 100, last_map: map, last_x: 1, last_y: 1}
+        stub(CharacterLoader, :load_character, fn 50, 100 -> {:ok, character} end)
+
+        assert {:ok, _session, [{:enter_ack, _ack}]} =
+                 ZoneServer.handle_message(auth, :control, %{})
+
+        assert_received {:return?, ^map, ^return?}
+      end
+    end
+
     test "invalid credentials return an error" do
       stub(SessionManager, :validate_session, fn 100, 1234, 5678 ->
         {:error, :invalid_credentials}

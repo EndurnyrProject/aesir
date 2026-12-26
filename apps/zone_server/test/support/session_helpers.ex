@@ -74,7 +74,8 @@ defmodule Aesir.ZoneServer.SessionHelpers do
     {:ok, pid} =
       PlayerSession.start_link(%{
         character: character,
-        connection_pid: connection_pid
+        connection_pid: connection_pid,
+        return_to_save_point?: opts[:return_to_save_point?]
       })
 
     load_map(pid, Keyword.get(opts, :invincible, false))

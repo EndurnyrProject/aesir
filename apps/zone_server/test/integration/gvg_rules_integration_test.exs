@@ -955,14 +955,20 @@ defmodule Aesir.ZoneServer.Integration.GvgRulesIntegrationTest do
   end
 
   defp guild_pair(map, opts) do
+    position = Keyword.get(opts, :position, {150, 150})
     caster = fighter(map, opts)
-    friendly = fighter(map, position: Keyword.get(opts, :position, {150, 150}), agi: 0)
+    friendly = fighter(map, position: position, agi: 0)
     {:ok, guild} = GuildManager.create("Field#{caster.character.id}", caster.character)
     {:ok, _guild} = GuildManager.add_member(guild.guild_id, friendly.character)
     :ok = end_player_session(caster)
     :ok = end_player_session(friendly)
-    caster = start_player_session(character: Repo.get!(Character, caster.character.id))
-    friendly = start_player_session(character: Repo.get!(Character, friendly.character.id))
+
+    [caster, friendly] =
+      for %{character: %{id: id}} <- [caster, friendly] do
+        character = Repo.get!(Character, id)
+        start_player_session(character: character, map_name: map, position: position)
+      end
+
     assert get_player_state(caster.pid).guild_id == get_player_state(friendly.pid).guild_id
     {caster, friendly}
   end

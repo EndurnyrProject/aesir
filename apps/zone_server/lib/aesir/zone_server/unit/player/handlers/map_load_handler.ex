@@ -45,6 +45,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatsManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler
   alias Aesir.ZoneServer.Unit.Player.HatEffects
   alias Aesir.ZoneServer.Unit.Player.InventoryView
   alias Aesir.ZoneServer.Unit.Player.Invincibility
@@ -53,17 +54,41 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   alias Aesir.ZoneServer.Unit.Player.PvpScore
   alias Aesir.ZoneServer.Unit.Player.QuestInfoView
   alias Aesir.ZoneServer.Unit.Player.QuestView
+  alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SkillListView
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.StatusSync
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
+  # Where a login ends up when its save map does not exist.
+  @fallback_cell {"prontera", 273, 354}
+
   @doc """
   Processes the map-loaded acknowledgement (protobuf analogue of
   CZ_NOTIFY_ACTORINIT).
+
+  A login on a `nosave` map answers the first one with the warp to the save
+  point: the client loads the map it was given at character select first and
+  cannot take another one before that. The next one then runs the full entry.
   """
   @spec handle_map_loaded(map()) :: {:noreply, map()} | {:stop, term(), map()}
   def handle_map_loaded(%{game_state: %{pending_map_load: nil}} = state), do: {:noreply, state}
+
+  def handle_map_loaded(%SessionState{return_to_save_point?: true} = state) do
+    %PlayerState{save_map: map, save_x: x, save_y: y} = state.game_state
+    state = %{state | return_to_save_point?: false}
+
+    case WarpHandler.warp(state, map, x, y) do
+      {:ok, warped} ->
+        {:noreply, warped}
+
+      {:error, :map_not_found} ->
+        Logger.error("Save map #{map} not found for #{state.game_state.character_id}")
+        {map, x, y} = @fallback_cell
+        {:ok, warped} = WarpHandler.warp(state, map, x, y)
+        {:noreply, warped}
+    end
+  end
 
   def handle_map_loaded(%{game_state: %{pending_map_load: :warp}} = state) do
     {:noreply, state} = StatsManager.handle_recalculate_stats(state)

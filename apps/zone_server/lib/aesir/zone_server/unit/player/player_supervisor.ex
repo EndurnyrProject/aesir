@@ -25,6 +25,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
   @doc """
   Starts a player session, replacing the current owner on re-entry.
   If another connection wins the retry, leave its session alone.
+
+  `return_to_save_point?: true` sends the player to the save point on its first
+  map load.
   """
   def start_player(args) do
     character = args[:character] || args["character"]
@@ -34,7 +37,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
       Aesir.ZoneServer.Unit.Player.PlayerSession,
       [
         character: character,
-        connection_pid: connection_pid
+        connection_pid: connection_pid,
+        return_to_save_point?: args[:return_to_save_point?] || false
       ]
     }
 

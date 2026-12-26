@@ -6,7 +6,7 @@ defmodule Mix.Tasks.Aesir.Import.MapFlags do
   and writes the resulting `gvg`, `gvg_te`, `gvg_castle`, `gvg_te_castle`,
   `gvg_dungeon`, `gvg_noparty`, `battleground`, `noskill`, `noteleport`, `nowarp`,
   `noicewall`, `novending`, `nopetcapture`, `noexppenalty`, `nozenypenalty`,
-  `nobranch`, `nocostume` and `restricted` zone flags to
+  `nobranch`, `nocostume`, `nosave` and `restricted` zone flags to
   `apps/zone_server/priv/db/<mode>/map_flags/scripts.yml`.
 
       mix aesir.import.map_flags [<rathena_root>] [--mode re|pre-re]
@@ -16,7 +16,8 @@ defmodule Mix.Tasks.Aesir.Import.MapFlags do
   `battleground`; a castle flag clears the other castle flag and `pvp`;
   `gvg_dungeon` clears `pvp`; `battleground` clears `pvp`, `gvg`,
   `gvg_dungeon` and `gvg_castle`; the skill-restriction flags only set
-  themselves. `nopenalty` sets or unsets both penalty flags.
+  themselves. `nopenalty` sets or unsets both penalty flags. `nosave` keeps no
+  return point: every line of the loaded scripts names the save point.
   A value of `off` unsets the flag, and
   `restricted off` clears every zone. `restricted <n>` adds zone bit
   `1 << (n + 4)`; a `restricted` line without a number is skipped. `pvp` takes
@@ -48,6 +49,7 @@ defmodule Mix.Tasks.Aesir.Import.MapFlags do
     :noexppenalty,
     :noicewall,
     :nopetcapture,
+    :nosave,
     :noskill,
     :noteleport,
     :novending,

@@ -56,6 +56,14 @@ defmodule Mix.Tasks.Aesir.Import.MapFlagsTest do
            ]
   end
 
+  test "nosave is written and an off line clears it" do
+    assert rows([
+             "quest\tmapflag\tnosave\tSavePoint\n",
+             "cleared\tmapflag\tnosave\tSavePoint\n",
+             "cleared\tmapflag\tnosave\toff\n"
+           ]) == [%{"map" => "quest", "flags" => ["nosave"]}]
+  end
+
   test "GvG noparty is independent of versus flags and can be unset" do
     assert rows([
              "arena\tmapflag\tgvg\n",

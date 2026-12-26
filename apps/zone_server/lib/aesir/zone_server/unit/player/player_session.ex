@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.Net.VendingBuy
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Constants.DespawnReason
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
@@ -960,7 +961,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     state = %SessionState{
       game_state: final_game_state,
       connection_pid: connection_pid,
-      connection_monitor_ref: connection_monitor_ref
+      connection_monitor_ref: connection_monitor_ref,
+      return_to_save_point?: args[:return_to_save_point?] || false
     }
 
     {:ok, state} = HomunculusCommandHandler.restore(state, loaded_homunculus(character))
@@ -2168,23 +2170,14 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     :ok
   end
 
-  # A player who logs out dead comes back at the save point.
-  defp save_position(%{action_state: :dead} = player) do
-    CharacterPersistence.update_position(
-      player.character_id,
-      player.save_x,
-      player.save_y,
-      player.save_map
-    )
-  end
-
+  # A player who logs out dead or on a `nosave` map comes back at the save point.
   defp save_position(player) do
-    CharacterPersistence.update_position(
-      player.character_id,
-      player.x,
-      player.y,
-      player.map_name
-    )
+    {map, x, y} =
+      if player.action_state == :dead or MapFlags.get(player.map_name, :nosave),
+        do: {player.save_map, player.save_x, player.save_y},
+        else: {player.map_name, player.x, player.y}
+
+    CharacterPersistence.update_position(player.character_id, x, y, map)
   end
 
   # In the reference, logout runs the attached timer's quit handler first,
