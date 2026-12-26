@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
   alias Aesir.ZoneServer.Unit.Mob.SpawnView
   alias Aesir.ZoneServer.Unit.Mob.StateCommit
   alias Aesir.ZoneServer.Unit.Mob.StealOps
+  alias Aesir.ZoneServer.Unit.Player.Handlers.WarmthHandler
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -624,6 +625,15 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
   def handle_info({:timeout, timer, {:movement, :tick}}, state) do
     MovementHandler.handle_step(timer, state)
   end
+
+  def handle_info({:warmth_pass, id, time, targets}, state),
+    do: {:noreply, WarmthHandler.pass(state, id, time, targets)}
+
+  def handle_info({:warmth_settled, token, outcome}, state),
+    do: {:noreply, WarmthHandler.settled(state, token, outcome)}
+
+  def handle_info({:DOWN, ref, :process, _, _}, %{warmth: %{monitor: ref, token: token}} = state),
+    do: {:noreply, WarmthHandler.settled(state, token, :gone)}
 
   # Skill: the generic deferred-effect seam (`Skill.defer/3`) that runs
   # `module.deferred/2` on the mob's own state.

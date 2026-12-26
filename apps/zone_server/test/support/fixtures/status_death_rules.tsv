@@ -319,6 +319,7 @@ sc_vitata_500	ends	ends
 sc_vitfood	ends	ends
 sc_vitalize_potion	ends	absent
 sc_volcano	ends	ends
+sc_warm	ends	ends
 sc_waterweapon	ends	ends
 sc_watk_element	ends	ends
 sc_watkfood	ends	ends

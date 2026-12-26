@@ -194,6 +194,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
     field :last_damage_time, integer() | nil, default: nil
     field :respawn_delay, integer(), default: 0
     field :deferred_epoch, non_neg_integer(), default: 0
+    field :warmth, map() | nil, default: nil
 
     # Status effects
     field :status_effects, map(), default: %{}

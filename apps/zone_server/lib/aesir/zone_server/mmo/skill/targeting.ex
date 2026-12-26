@@ -1142,6 +1142,22 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
        when is_binary(map_name),
        do: :ok
 
+  defp validate_field_source(
+         %Group{
+           caster_type: :mob,
+           caster_id: id,
+           map_name: map,
+           skill_id: skill,
+           skill_name: name
+         },
+         %{unit_type: :mob, unit_id: id, map_name: map}
+       )
+       when is_binary(map) and skill in 428..430 do
+    if Map.fetch(@field_skills, skill) == {:ok, name},
+      do: :ok,
+      else: {:error, :invalid_field_source}
+  end
+
   defp validate_field_source(%Group{}, _attacker), do: {:error, :invalid_field_source}
 
   defp validate_field_target_map(%Group{map_name: map_name}, %{map_name: map_name}), do: :ok

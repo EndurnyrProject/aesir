@@ -18,11 +18,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarmthHandler do
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Resource
 
+  @type owner :: SessionState.t() | MobState.t()
+
   @doc "Enqueues the selected targets in field order, dropping passes from a retired group."
-  @spec pass(SessionState.t(), non_neg_integer(), integer(), [Warmth.selection()]) ::
-          SessionState.t()
-  def pass(%SessionState{} = state, id, time, targets) do
-    if active(state.game_state, id) do
+  @spec pass(owner(), non_neg_integer(), integer(), [Warmth.selection()]) :: owner()
+  def pass(state, id, time, targets) do
+    if active(caster(state), id) do
       queue = Enum.map(targets, &{time, &1})
 
       case state.warmth do
@@ -42,8 +43,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarmthHandler do
   end
 
   @doc "Resumes only the exact attempt that owns this reply."
-  @spec settled(SessionState.t(), reference(), term()) :: SessionState.t()
-  def settled(%SessionState{warmth: %{token: token} = work} = state, token, result) do
+  @spec settled(owner(), reference(), term()) :: owner()
+  def settled(%{warmth: %{token: token} = work} = state, token, result) do
     Process.demonitor(work.monitor, [:flush])
     state = %{state | warmth: nil}
 
@@ -69,12 +70,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarmthHandler do
     run(state, %{id: id, time: time, target: target, rest: rest, attempt: nil})
   end
 
-  defp run(%{game_state: player} = state, work) do
-    with group when not is_nil(group) <- active(player, work.id),
+  defp caster(%SessionState{game_state: player}), do: player
+  defp caster(%MobState{} = mob), do: mob
+
+  defp run(state, work) do
+    source = caster(state)
+
+    with group when not is_nil(group) <- active(source, work.id),
          %_{} = unit <- current(work.target),
          true <- adjacent?(group.center, work.target.cell),
-         :ok <- Targeting.validate_field_target(group, player, unit) do
-      sp = player.stats.current_state.sp
+         :ok <- Targeting.validate_field_target(group, source, unit) do
+      sp = available(state)
       attempt = work.attempt || Warmth.start(kind(unit), sp)
       step(state, group, %{work | attempt: %{attempt | sp: sp}})
     else
@@ -82,11 +88,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarmthHandler do
     end
   end
 
-  defp active(player, id) do
-    with true <- Unit.living?(player),
-         %{val4: ^id} <- StatusStorage.get_status(:player, player.character_id, :sc_warm),
-         %{caster_type: :player, caster_id: caster, map_name: map, skill_id: skill} = group
-         when caster == player.character_id and map == player.map_name and skill in 428..430 <-
+  defp active(%module{} = source, id) do
+    type = module.get_unit_type(source)
+    caster = module.get_unit_id(source)
+
+    with true <- Unit.living?(source),
+         %{val4: ^id} <- StatusStorage.get_status(type, caster, :sc_warm),
+         %{caster_type: ^type, caster_id: ^caster, map_name: map, skill_id: skill} = group
+         when map == source.map_name and skill in 428..430 <-
            Storage.get(id) do
       group
     else
@@ -132,8 +141,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarmthHandler do
 
   defp advance(work, outcome), do: %{work | attempt: Warmth.advance(work.attempt, outcome)}
 
-  defp strike(state, group, work, offset) do
+  # Monster skills satisfy the fee without spending SP.
+  defp available(%MobState{}), do: Warmth.fee()
+  defp available(%SessionState{game_state: player}), do: player.stats.current_state.sp
+
+  defp pay(%MobState{} = mob), do: mob
+
+  defp pay(%SessionState{} = state) do
     {:reply, :ok, paid} = HealthHandler.try_consume_sp(Warmth.fee(), state)
+    paid
+  end
+
+  defp strike(state, group, work, offset) do
+    paid = pay(state)
     token = make_ref()
 
     options = [
@@ -148,7 +168,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarmthHandler do
       observer: {Warmth, {self(), token}}
     ]
 
-    case SkillAttack.execute_field_skill_attack(paid.game_state, work.target.ref, group, options) do
+    case SkillAttack.execute_field_skill_attack(caster(paid), work.target.ref, group, options) do
       :ok -> wait(paid, advance(work, :struck), token)
       {:error, _} -> take(paid, work.id, work.rest)
     end

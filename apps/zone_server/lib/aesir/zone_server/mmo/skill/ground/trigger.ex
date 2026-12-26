@@ -33,6 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Ground.Trigger do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapState
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
   @typedoc "The unit that entered the cell: `{unit_type, unit_id}`."
@@ -143,6 +144,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Ground.Trigger do
     unit_type
     |> Storage.get_groups_by_caster(unit_id)
     |> Enum.filter(&Group.follows_caster?/1)
+    |> Enum.reject(
+      &(&1.skill_id in 428..430 and StatusStorage.has_status?(unit_type, unit_id, :sc_dancing))
+    )
     |> Enum.each(&Manager.follow_caster(&1.group_id, map_name, {x, y}))
   end
 end
