@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Mechanics
   alias Aesir.ZoneServer.Mmo.Opt1
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Fusion
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
 
@@ -48,6 +49,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
           :hit => non_neg_integer(),
           :char_id => integer(),
           optional(:critical) => (-> boolean()),
+          optional(:unit_type) => atom(),
           optional(:perfect_hit) => non_neg_integer(),
           optional(:raw_hit_rate_bonus) => integer(),
           optional(:skill_hit_rate_bonus_pct) => integer(),
@@ -106,12 +108,26 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HitCalculations do
   @spec calculate_hit_result(attacker_stats(), target_stats()) :: hit_result()
   def calculate_hit_result(attacker_stats, target_stats) do
     cond do
-      perfect_dodge_triggered?(target_stats) -> :perfect_dodge
-      Map.get(attacker_stats, :critical, fn -> false end).() -> :critical
-      perfect_hit_triggered?(attacker_stats) -> :hit
-      always_hit_body_state?(Map.get(target_stats, :body_state, 0)) -> :hit
-      hit_successful?(calculate_hit_rate(attacker_stats, target_stats)) -> :hit
-      true -> :miss
+      perfect_dodge_triggered?(target_stats) ->
+        :perfect_dodge
+
+      Map.get(attacker_stats, :critical, fn -> false end).() ->
+        :critical
+
+      perfect_hit_triggered?(attacker_stats) ->
+        :hit
+
+      Map.get(attacker_stats, :unit_type) == :player and Fusion.active?(attacker_stats.char_id) ->
+        :hit
+
+      always_hit_body_state?(Map.get(target_stats, :body_state, 0)) ->
+        :hit
+
+      hit_successful?(calculate_hit_rate(attacker_stats, target_stats)) ->
+        :hit
+
+      true ->
+        :miss
     end
   end
 

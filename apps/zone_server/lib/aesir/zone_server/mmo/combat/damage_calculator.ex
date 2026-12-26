@@ -45,6 +45,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   alias Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscKatar
   alias Aesir.ZoneServer.Mmo.Skills.StarGladiator.Anger
 
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Fusion
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.WeaponTypes
@@ -1587,7 +1588,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
 
   defp hand_defense_mode(mode, attacker, defender, attack_path, skill_id) do
     hand = attack_hand(attacker, attack_path, skill_id)
-    ignore? = EquipmentBonuses.hand_ignores_def?(attacker, defender, hand, skill_id)
+
+    ignore? =
+      (attacker.unit_type == :player and Fusion.active?(attacker.unit_id)) or
+        EquipmentBonuses.hand_ignores_def?(attacker, defender, hand, skill_id)
+
     piercing = hand_piercing(attacker, defender, hand, skill_id)
 
     cond do

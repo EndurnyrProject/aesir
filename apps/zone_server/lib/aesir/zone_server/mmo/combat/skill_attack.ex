@@ -2497,6 +2497,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     %{
       hit: attacker.combat_stats.hit,
       char_id: attacker.unit_id,
+      unit_type: attacker.unit_type,
       perfect_hit: EquipmentBonuses.perfect_hit_rate(attacker),
       raw_hit_rate_bonus: Map.get(hit_opts, :raw_hit_rate_bonus, 0),
       skill_hit_rate_bonus_pct: hit_opts.hit_rate_bonus_pct,

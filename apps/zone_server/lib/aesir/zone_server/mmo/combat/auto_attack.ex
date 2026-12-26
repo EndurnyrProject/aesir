@@ -413,6 +413,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     attacker_stats = %{
       hit: attacker.combat_stats.hit,
       char_id: attacker.unit_id,
+      unit_type: attacker.unit_type,
       perfect_hit: EquipmentBonuses.perfect_hit_rate(attacker)
     }
 
@@ -2051,6 +2052,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     attacker_stats = %{
       hit: attacker_combatant.combat_stats.hit,
       char_id: attacker_combatant.unit_id,
+      unit_type: attacker_combatant.unit_type,
       perfect_hit: EquipmentBonuses.perfect_hit_rate(attacker_combatant),
       hit_rate_bonus_pct: Map.get(attacker_combatant.combat_stats, :hit_rate_bonus_pct, 0)
     }

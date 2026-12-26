@@ -94,6 +94,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HandedAttack do
         critical: fn ->
           Critical.normal_attack?(attacker, defender, critical_allowed: critical_allowed?)
         end,
+        unit_type: attacker.unit_type,
         perfect_hit: EquipmentBonuses.perfect_hit_rate(attacker),
         hit_rate_bonus_pct: Map.get(attacker.combat_stats, :hit_rate_bonus_pct, 0)
       },
