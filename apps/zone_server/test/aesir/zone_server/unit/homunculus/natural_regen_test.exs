@@ -20,6 +20,16 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.NaturalRegenTest do
     assert recovered.sp - homunculus.sp == 14
   end
 
+  test "a doubled recovery rate halves the interval since the last recovery" do
+    homunculus = Stats.recompute(amistr(1), %{hp_regen_tick_rate: 100})
+    {_, armed} = NaturalRegen.tick(homunculus, runtime(), 1_000)
+
+    assert {^homunculus, ^armed} = NaturalRegen.tick(homunculus, armed, 1_999)
+    {recovered, _runtime} = NaturalRegen.tick(homunculus, armed, 2_000)
+    assert recovered.hp > homunculus.hp
+    assert recovered.sp == homunculus.sp
+  end
+
   test "full, moving, rested, and dead Homunculi do not recover" do
     base = amistr(5)
 

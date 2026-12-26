@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DontForgetMe do
 
   Renewal derives the penalties from the dance level; pre-renewal reads the
   attack speed percent and movement percent the performer snapshotted at cast.
+  Only a player loses attack speed.
   """
 
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
@@ -50,6 +51,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.DontForgetMe do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport
 
   @impl true
+  def modifiers(instance, %{unit_type: type}) when type != :player,
+    do: Map.take(modifiers(instance, %{}), [:movement_speed])
+
   def modifiers(instance, _context) do
     case GameMode.mode() do
       :renewal -> %{aspd_rate: -3 * instance.val1, movement_speed: 5 + 2 * instance.val1}

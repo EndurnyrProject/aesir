@@ -21,7 +21,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas do
   Already aggregated stat-derivation modifiers, not damage-stage rates. `batk`
   and `batk_rate` are the status ATK stages, `watk` the status weapon ATK and
   `matk` the flat status MATK. The strongest quicken is `aspd_fixed_max` in
-  renewal and `aspd_rate_max`, in percent, in classic. `hom_attack_delay_cut` is
+  renewal and `aspd_rate_max`, in percent, in classic. `aspd_assncross` and
+  `aspd_rate` are renewal's Assassin Cross of Sunset and percent attack speed. `hom_attack_delay_cut` is
   the attack speed potion, a percentage of the delay in renewal and milliseconds
   in classic, where a status slowdown makes it negative.
   """
@@ -36,6 +37,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas do
             | :hit
             | :flee
             | :aspd_fixed_max
+            | :aspd_assncross
+            | :aspd_rate
             | :aspd_rate_max
             | :hom_attack_delay_cut
             | :blind_accuracy_rate

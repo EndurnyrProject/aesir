@@ -2,6 +2,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot do
   @moduledoc """
   Applies finite performances to a completion-time recipient snapshot and
   remembers completed performances.
+
+  An ally song reaches the Homunculi and summoned monsters standing on the
+  caster's side too, wherever their owner is.
   """
 
   require Logger
@@ -13,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot do
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Party.State, as: PartyState
@@ -58,6 +62,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot do
     caster
     |> recipients(scope, radius)
     |> Enum.filter(eligible?)
+    |> Enum.concat(companions(caster, scope, radius))
     |> Enum.each(fn recipient ->
       if direct?, do: OnHitEffects.direct(caster, recipient, @song_flag, definition.id)
       apply_status(recipient, caster.character_id, status_id, status_params, duration)
@@ -114,6 +119,23 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot do
     )
   end
 
+  defp companions(_caster, :enemy, _radius), do: []
+
+  defp companions(%PlayerState{x: x, y: y} = caster, scope, radius) do
+    sides = if scope == :party, do: [:party], else: [:party, :guild]
+
+    caster.map_name
+    |> SpatialIndex.units_in_area(x - radius, y - radius, x + radius, y + radius)
+    |> Enum.filter(fn {type, id} ->
+      with true <- type in [:homunculus, :mob],
+           {:ok, {_module, state, _pid}} <- UnitRegistry.get_unit(type, id) do
+        Unit.living?(state) and Targeting.on_side?(caster, state, sides)
+      else
+        _ -> false
+      end
+    end)
+  end
+
   # An ally song's group ban still applies to every recipient, the caster included.
   defp reachable?(caster, player) do
     Unit.living?(player) and not Invincibility.active?(player) and
@@ -127,14 +149,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Snapshot do
     do: []
 
   defp party_recipients(%PlayerState{} = caster, radius) do
-    case PartyManager.get(caster.party_id) do
-      {:ok, party} ->
-        party
-        |> PartyState.online_members()
-        |> Enum.flat_map(&resolve_nearby_member(&1.char_id, caster, radius))
-
-      {:error, :not_found} ->
-        []
+    with false <- Targeting.party_disabled?(caster.map_name),
+         {:ok, party} <- PartyManager.get(caster.party_id) do
+      party
+      |> PartyState.online_members()
+      |> Enum.flat_map(&resolve_nearby_member(&1.char_id, caster, radius))
+    else
+      _no_party -> []
     end
   end
 

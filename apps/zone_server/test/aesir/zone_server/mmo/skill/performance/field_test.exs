@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.FieldTest do
   use ExUnit.Case, async: false
 
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.Factory
   import Mimic
 
   alias Aesir.Commons.GameMode
@@ -21,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.FieldTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Resource
@@ -309,6 +311,53 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.FieldTest do
     refute enemy.target?.({:player, 18})
   end
 
+  test "reach takes a Homunculus by its owner's side, less the unit type a field excludes" do
+    caster = %{player(17) | party_id: 2, guild_id: 10}
+    ally = %{player(18) | party_id: 2}
+    stranger = %{player(19) | party_id: 3}
+    for state <- [caster, ally, stranger], do: :ok = UnitRegistry.register_player(state, self())
+
+    for {owner, gid} <- [{18, 77}, {19, 78}] do
+      homunculus =
+        build(:homunculus_state,
+          owner_character_id: owner,
+          lifecycle: :active,
+          hp: 50,
+          max_hp: 100,
+          world_gid: gid,
+          map_name: "prontera",
+          x: 10,
+          y: 10
+        )
+
+      :ok = UnitRegistry.register_unit(:homunculus, gid, HomunculusState, homunculus, self())
+    end
+
+    {:ok, definition} = Catalog.by_name(:ba_whistle)
+
+    {:ok, _} =
+      Field.start(caster, definition, 5, :sc_whistle, [], kind: :song, upkeep: 5, linger_ms: 0)
+
+    [group] = Storage.get_groups_by_caster(:player, 17)
+
+    reached = fn options ->
+      performance = Map.merge(group.state.performance, Map.new(options))
+      support = Field.field_support(put_in(group.state.performance, performance))
+
+      Enum.filter(
+        [{:player, 18}, {:homunculus, 77}, {:homunculus, 78}],
+        &support.target?.(&1)
+      )
+    end
+
+    everyone = [{:player, 18}, {:homunculus, 77}, {:homunculus, 78}]
+    assert reached.(reach: :everyone) == everyone
+    assert reached.(reach: :all) == everyone
+    assert reached.(reach: :party) == [{:player, 18}, {:homunculus, 77}]
+    assert reached.(reach: :party_or_guild) == [{:player, 18}, {:homunculus, 77}]
+    assert reached.(reach: :all, excludes: :player) == [{:homunculus, 77}, {:homunculus, 78}]
+  end
+
   test "renewal performs through the unchanged snapshot with only snapshot options" do
     stub(GameMode, :mode, fn -> :renewal end)
     caster = player(17)
@@ -370,7 +419,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.FieldTest do
   end
 
   test "party-or-guild reach accepts the performer, a party member, guildmate and ally but not a stranger" do
-    stub(Relations, :allied?, fn a, b -> {a, b} == {10, 20} end)
+    stub(Relations, :friendly?, fn a, b -> a == 10 and b in [10, 20] end)
     caster = %{player(17) | party_id: 2, guild_id: 10}
 
     targets = [

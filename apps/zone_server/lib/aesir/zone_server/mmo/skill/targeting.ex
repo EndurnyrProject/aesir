@@ -332,12 +332,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
 
   defp cash_party_related?(caster, target) do
     caster.party_id > 0 and caster.party_id == target.party_id and
-      not cash_party_disabled?(target.map_name) and
+      not party_disabled?(target.map_name) and
       (not MapFlags.get(target.map_name, :battleground) or
          caster.battleground_team_id == target.battleground_team_id)
   end
 
-  defp cash_party_disabled?(map_name) do
+  @doc "Whether the map's versus rules keep party members from counting as such."
+  @spec party_disabled?(String.t()) :: boolean()
+  def party_disabled?(map_name) do
     (MapFlags.get(map_name, :pvp) and MapFlags.get(map_name, :pvp_noparty)) or
       (MapFlags.gvg?(map_name) and MapFlags.get(map_name, :gvg_noparty))
   end
@@ -600,15 +602,25 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
   defp on_support_side?(caster, target, name) do
     with {type, id} <- target,
          {:ok, {_module, unit, _pid}} <- UnitRegistry.get_unit(type, id) do
-      Relationship.on_side?(
-        caster |> relationship_combatant() |> owner_affiliation(),
-        unit |> relationship_combatant() |> owner_affiliation(),
-        versus_context(Map.get(caster, :map_name)),
-        support_reach(name)
-      )
+      on_side?(caster, unit, support_reach(name))
     else
       _unit_gone -> false
     end
+  end
+
+  @doc """
+  Whether `target` stands on `caster`'s side with only `sides` counted
+  (`Relationship.on_side?/4` under the map's versus rules). A homunculus or a
+  player's monster stands in its owner's party and guild.
+  """
+  @spec on_side?(map(), map(), [:party | :guild]) :: boolean()
+  def on_side?(caster, target, sides) do
+    Relationship.on_side?(
+      caster |> relationship_combatant() |> owner_affiliation(),
+      target |> relationship_combatant() |> owner_affiliation(),
+      versus_context(Map.get(caster, :map_name)),
+      sides
+    )
   end
 
   defp attack_type?(%Definition{target_type: type, name: name}),

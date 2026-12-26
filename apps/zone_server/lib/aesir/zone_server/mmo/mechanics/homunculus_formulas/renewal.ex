@@ -6,7 +6,9 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas.Renewal do
   quotients read the bare stat. The weapon bounds are set once from the base
   stats and no status moves them. DEX and AGI attack-delay reductions truncate
   separately, then the strongest quicken and the attack speed potion are summed
-  and taken off as one percentage. Effective MATK is fixed at its maximum, while
+  and taken off as one percentage, with Assassin Cross of Sunset on top of a
+  weaker quicken. The percent attack speed only joins that product before it is
+  divided, so it is worth a millisecond at most. Effective MATK is fixed at its maximum, while
   displayed critical never grants a combat chance.
   """
 
@@ -54,7 +56,14 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas.Renewal do
 
     delay = input.base_attack_delay_ms
     stat_delay = delay - div(delay * (stats.dex + w), 1_000) - div((stats.agi + w) * delay, 250)
-    haste = Map.get(mods, :aspd_fixed_max, 0) + Map.get(mods, :hom_attack_delay_cut, 0)
-    HomunculusFormulas.finish(combat, input, stat_delay - div(stat_delay * haste, 100))
+    haste = quicken(mods) + Map.get(mods, :hom_attack_delay_cut, 0)
+    cut = div(stat_delay * haste + Map.get(mods, :aspd_rate, 0), 100)
+    HomunculusFormulas.finish(combat, input, stat_delay - cut)
+  end
+
+  defp quicken(mods) do
+    quicken = Map.get(mods, :aspd_fixed_max, 0)
+    song = Map.get(mods, :aspd_assncross, 0)
+    if quicken < song, do: quicken + song, else: quicken
   end
 end

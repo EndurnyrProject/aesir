@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.SnapshotTest do
   @moduletag :capture_log
 
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.Factory
 
   alias Aesir.Commons.Models.Character
   alias Aesir.ZoneServer.Mmo.Combat
@@ -16,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.SnapshotTest do
   alias Aesir.ZoneServer.Party.Member
   alias Aesir.ZoneServer.Party.State, as: PartyState
   alias Aesir.ZoneServer.TestSupport.EnsembleSkill
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -95,6 +97,45 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.SnapshotTest do
     refute_received {:applied, 4}
     refute_received {:applied, 5}
     refute_received {:applied, 6}
+  end
+
+  test "an ally song reaches the Homunculi of the caster's party in its area" do
+    caster = player(1, party_id: 10)
+    register(caster)
+    register(player(2, party_id: 10, map: "geffen"))
+    register(player(3, party_id: 11))
+    stub(PartyManager, :get, fn 10 -> {:error, :not_found} end)
+
+    for {owner, gid, x} <- [{2, 70, 110}, {2, 71, 116}, {3, 72, 110}] do
+      homunculus =
+        build(:homunculus_state,
+          owner_character_id: owner,
+          lifecycle: :active,
+          hp: 50,
+          max_hp: 100,
+          world_gid: gid,
+          map_name: "prontera",
+          x: x,
+          y: 100
+        )
+
+      :ok = UnitRegistry.register_unit(:homunculus, gid, HomunculusState, homunculus, self())
+      :ok = SpatialIndex.add_unit(:homunculus, gid, x, 100, "prontera")
+    end
+
+    test_pid = self()
+
+    stub(StatusInterpreter, :apply_status, fn type, id, :sc_whistle, _params ->
+      send(test_pid, {:applied, type, id})
+      :ok
+    end)
+
+    assert {:ok, _result} =
+             Song.snapshot(caster, BaWhistle.definition(), 1, :sc_whistle, [val2: 20], radius: 15)
+
+    assert_received {:applied, :player, 1}
+    assert_received {:applied, :homunculus, 70}
+    refute_received {:applied, _type, _id}
   end
 
   test "enemy scope applies only to hostile player and mob targets" do

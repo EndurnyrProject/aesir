@@ -1,5 +1,10 @@
 defmodule Aesir.ZoneServer.Unit.Homunculus.NaturalRegen do
-  @moduledoc "Natural HP/SP recovery advanced by the existing Homunculus AI clock."
+  @moduledoc """
+  Natural HP/SP recovery advanced by the existing Homunculus AI clock.
+
+  Each deadline is the base interval after the last recovery; a status that
+  recovers faster brings it forward by the current rate.
+  """
 
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
@@ -35,7 +40,9 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.NaturalRegen do
   end
 
   defp recover_hp({homunculus, %Runtime{hp_regen_deadline_ms: deadline} = runtime}, now_ms)
-       when now_ms >= deadline do
+       when now_ms >=
+              deadline - @hp_interval +
+                div(@hp_interval * 100, 100 + homunculus.combat_stats.hp_regen_tick_rate) do
     base = div(homunculus.vit, 5) + max(1, div(homunculus.max_hp, 200))
     amount = apply_rate(base, homunculus.combat_stats.hp_regen_rate)
     healed = %{homunculus | hp: min(homunculus.hp + amount, homunculus.max_hp)}
@@ -49,7 +56,9 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.NaturalRegen do
   end
 
   defp recover_sp({homunculus, %Runtime{sp_regen_deadline_ms: deadline} = runtime}, now_ms)
-       when now_ms >= deadline do
+       when now_ms >=
+              deadline - @sp_interval +
+                div(@sp_interval * 100, 100 + homunculus.combat_stats.sp_regen_tick_rate) do
     runtime = %{runtime | sp_regen_deadline_ms: now_ms + @sp_interval}
 
     if StatusStorage.has_status?(:homunculus, homunculus.world_gid, :sc_maximizepower) do

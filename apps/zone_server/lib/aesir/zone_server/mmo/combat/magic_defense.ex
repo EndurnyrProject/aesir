@@ -1,11 +1,13 @@
 defmodule Aesir.ZoneServer.Mmo.Combat.MagicDefense do
   @moduledoc """
   Resolves equipment-based magic reflection and equipment/status-based magic
-  reduction and immunity in renewal and pre-renewal.
+  reduction and immunity in renewal and pre-renewal. A monster or Homunculus has
+  no reduction but Wand of Hermode's, which is complete.
   """
 
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -38,7 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicDefense do
     end
   end
 
-  @doc "Applies a player's resolved magic reduction to incoming damage; non-players read zero."
+  @doc "Applies the target's magic reduction to incoming damage."
   @spec reduce(integer(), Unit.unit_type(), integer()) :: integer()
   def reduce(damage, :player, target_id) do
     case UnitRegistry.get_unit_info(:player, target_id) do
@@ -50,7 +52,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicDefense do
     end
   end
 
-  def reduce(damage, _target_type, _target_id), do: damage
+  def reduce(damage, target_type, target_id),
+    do: if(hermode?(target_type, target_id), do: 0, else: damage)
 
   @doc "Returns whether a unit has enough magic reduction to refuse magic-applied effects."
   @spec immune?(Ref.t()) :: boolean()
@@ -64,11 +67,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicDefense do
     end
   end
 
-  def immune?({_unit_type, _unit_id}), do: false
+  def immune?({unit_type, unit_id}), do: hermode?(unit_type, unit_id)
 
   @doc "Returns whether a combatant has complete magic immunity after clamping."
   @spec full_immunity?(Combatant.t()) :: boolean()
-  def full_immunity?(%Combatant{} = combatant) do
-    combatant.magic_reduction == 100
-  end
+  def full_immunity?(%Combatant{unit_type: :player} = combatant),
+    do: combatant.magic_reduction == 100
+
+  def full_immunity?(%Combatant{unit_type: type, unit_id: id}), do: hermode?(type, id)
+
+  defp hermode?(unit_type, unit_id),
+    do: StatusStorage.has_status?(unit_type, unit_id, :sc_hermode)
 end

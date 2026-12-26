@@ -28,7 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AfterCastDelay do
 
   @combo_skill_ids [263, 272, 273, 371, 372]
 
-  @doc "The after-cast delay of `definition` at `level` for the player `caster`."
+  @doc "The after-cast delay of `definition` at `level` for the player or Homunculus `caster`."
   @spec resolve(map(), Definition.t(), pos_integer()) :: non_neg_integer()
   def resolve(caster, %Definition{} = definition, level) do
     base = Definition.table_at_level(definition.after_cast_delay, level)
@@ -63,9 +63,17 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AfterCastDelay do
 
   defp status_reduction(_caster, %Definition{ignore_status_delay: true}), do: 0
 
-  defp status_reduction(%{character_id: id}, definition) when is_integer(id) do
-    :player
-    |> StatusStorage.get_unit_statuses(id)
+  defp status_reduction(%{character_id: id}, definition) when is_integer(id),
+    do: held_reduction(:player, id, definition)
+
+  defp status_reduction(%{world_gid: gid}, definition) when is_integer(gid),
+    do: held_reduction(:homunculus, gid, definition)
+
+  defp status_reduction(_caster, _definition), do: 0
+
+  defp held_reduction(unit_type, unit_id, definition) do
+    unit_type
+    |> StatusStorage.get_unit_statuses(unit_id)
     |> Enum.reduce(0, fn entry, acc ->
       case StatusRegistry.get_definition(entry.type) do
         %{module: module} -> acc + module.after_cast_delay_reduction(entry, definition)
@@ -73,8 +81,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AfterCastDelay do
       end
     end)
   end
-
-  defp status_reduction(_caster, _definition), do: 0
 
   defp item_reduction(_stats, %Definition{ignore_item_delay: true}), do: 0
   defp item_reduction(stats, _definition), do: -equipment(stats, :delay_rate)

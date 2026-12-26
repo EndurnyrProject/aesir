@@ -28,7 +28,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field do
 
   require Logger
 
-  alias Aesir.ZoneServer.Guild.Relations
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
@@ -76,6 +75,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field do
         status_id: status_id,
         status_params: params,
         reach: Keyword.get(opts, :reach, :everyone),
+        excludes: Keyword.get(opts, :excludes),
         upkeep: Keyword.fetch!(opts, :upkeep),
         upkeep_sp: Keyword.get(opts, :upkeep_sp, 1),
         root: Keyword.get(opts, :root, if(kind == :ensemble, do: :ensemble, else: :none)),
@@ -235,7 +235,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field do
 
   @doc """
   Describes the field-owned status: who the field targets (its reach, the
-  performers included wherever the reach lets a unit target itself) and which
+  performers included wherever the reach lets a unit target itself, less the unit
+  type it `excludes`) and which
   placement grants it (never on a Basilica cell; a dissonant cell and the
   performers' own placement are handled by the manager).
   """
@@ -245,7 +246,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field do
       status_type: perf.status_id,
       params: perf.status_params ++ [caster_id: group.caster_id, source_type: group.caster_type],
       linger_ms: perf.linger_ms,
-      target?: &reaches?(perf.reach, group, &1),
+      target?: &(elem(&1, 0) != perf[:excludes] and reaches?(perf.reach, group, &1)),
       grants?: fn mover -> not on_basilica?(group, mover) end
     }
   end
@@ -291,29 +292,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field do
     end
   end
 
-  defp eligible_unit?(:all, _group, type, _target) when type in [:player, :mob], do: true
-  defp eligible_unit?(:everyone, _group, :player, _target), do: true
+  defp eligible_unit?(:all, _group, type, _target), do: type in [:player, :mob, :homunculus]
+  defp eligible_unit?(:everyone, _group, type, _target), do: type in [:player, :homunculus]
+  defp eligible_unit?(:party, group, _type, target), do: on_side?(group, target, [:party])
 
-  defp eligible_unit?(:party, %{caster_type: :player, caster_id: id}, :player, %{character_id: id}),
-       do: true
-
-  defp eligible_unit?(:party, %{party_id: party_id}, :player, %{party_id: party_id})
-       when is_integer(party_id) and party_id > 0,
-       do: true
-
-  defp eligible_unit?(:party_or_guild, group, :player, target) do
-    case UnitRegistry.get_unit(group.caster_type, group.caster_id) do
-      {:ok, {_module, caster, _pid}} ->
-        (is_integer(caster.party_id) and caster.party_id > 0 and
-           caster.party_id == target.party_id) or
-          (is_integer(caster.guild_id) and caster.guild_id > 0 and
-             caster.guild_id == target.guild_id) or
-          Relations.allied?(caster.guild_id, target.guild_id)
-
-      _ ->
-        false
-    end
-  end
+  defp eligible_unit?(:party_or_guild, group, _type, target),
+    do: on_side?(group, target, [:party, :guild])
 
   defp eligible_unit?(:enemy, group, _type, target) do
     case UnitRegistry.get_unit(group.caster_type, group.caster_id) do
@@ -323,6 +307,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field do
   end
 
   defp eligible_unit?(_reach, _group, _type, _target), do: false
+
+  defp on_side?(group, target, sides) do
+    case UnitRegistry.get_unit(group.caster_type, group.caster_id) do
+      {:ok, {_module, caster, _pid}} -> Targeting.on_side?(caster, target, sides)
+      _ -> false
+    end
+  end
 
   # Song and ensemble statuses never take hold on a Basilica sanctuary cell.
   defp on_basilica?(group, {type, id}) do

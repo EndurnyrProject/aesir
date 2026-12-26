@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance do
   @typedoc "Options for a maintained performance field in either mode."
   @type field_opt ::
           {:reach, :everyone | :all | :party | :party_or_guild | :enemy}
+          | {:excludes, :player | :mob | nil}
           | {:upkeep, pos_integer()}
           | {:upkeep_sp, pos_integer()}
           | {:root, :none | :ensemble | :always}
@@ -40,7 +41,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance do
   Pre-renewal options: `:kind` (`:song`, `:dance` or `:ensemble`), positive
   `:upkeep` and `:linger_ms` (the time a recipient keeps a solo song or dance
   after leaving it, zero when it never lingers) are required. `:reach`
-  defaults to `:everyone`; `:layout_radius` defaults to 3 (use 4 for ensembles);
+  defaults to `:everyone`, every player and Homunculus; `:all` adds monsters.
+  `:excludes` names a unit type the reach leaves out. `:layout_radius` defaults to 3 (use 4 for ensembles);
   `:tick` defaults to nil and `:tick_interval` (the Unit interval of the
   field's own effect) to 3 seconds; `:no_overlap` (default false) shares that
   interval across every field of the skill; `:ignore_land_protector` defaults to
@@ -48,7 +50,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance do
   defaults to `[]`, and the frozen `:lesson_level` and `:caster_vit` to zero.
   `:upkeep_sp` defaults to one; `:root` defaults to `:ensemble` for ensembles,
   else `:none`. Use `:always` for an unrelaxable root. `:party_or_guild` reach
-  includes same-party, same-guild and allied-guild players.
+  includes same-party, same-guild and allied-guild units; a Homunculus or a
+  summoned monster stands in its owner's party and guild.
   Renewal only forwards `:scope`, `:radius`, `:duration` and `:eligible?`.
 
   A monster may start a pre-renewal song or dance field; a monster's renewal

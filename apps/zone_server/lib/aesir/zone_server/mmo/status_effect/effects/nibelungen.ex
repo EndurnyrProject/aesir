@@ -6,8 +6,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Nibelungen do
   `0..11`. Outcome 0 grants nothing; 1 to 11 grant, in order, ASPD +20%,
   status ATK +20%, MATK +20%, Max HP +30%, Max SP +30%, all stats +15,
   HIT +50, FLEE +50, skill SP cost -30%, HP recovery +100% and SP recovery
-  +100%. The rolled value itself is also added to the mastery ATK of both
-  hands. A status restored at login keeps its rolled value.
+  +100%. Only a player gains the MATK and Max SP outcomes. The rolled value
+  itself is also added to the mastery ATK of both hands. A status restored at login keeps its rolled value.
 
   Pre-renewal: the ensemble field starts the status with `val2 = (level + 2) * 25`
   and there is no roll. That value raises the weapon ATK (the weapon roll's
@@ -76,7 +76,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Nibelungen do
   @impl true
   def modifiers(%{val2: value}, %{unit_type: unit_type}) when is_integer(value) do
     case {GameMode.mode(), unit_type} do
-      {:renewal, _any} -> value |> outcome_modifiers() |> with_mastery_atk(value)
+      {:renewal, :player} -> value |> outcome_modifiers() |> with_mastery_atk(value)
+      {:renewal, _other} when value in [3, 5] -> with_mastery_atk(%{}, value)
+      {:renewal, _other} -> value |> outcome_modifiers() |> with_mastery_atk(value)
       {:pre_renewal, _any} when value <= 0 -> %{}
       {:pre_renewal, :player} -> %{level4_watk: value}
       {:pre_renewal, _other} -> %{watk: value}

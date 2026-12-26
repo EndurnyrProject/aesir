@@ -50,12 +50,12 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.Stats do
     effective = effective_stats(base, statuses)
 
     max_hp =
-      max(
-        state.raw_max_hp + div(state.raw_max_hp * 2 * skin, 100) + modifier(modifiers, :max_hp),
-        1
-      )
+      (state.raw_max_hp + div(state.raw_max_hp * 2 * skin, 100) + modifier(modifiers, :max_hp))
+      |> maximum(modifier(modifiers, :max_hp_rate))
 
-    max_sp = state.raw_max_sp + div(state.raw_max_sp * brain, 100)
+    max_sp =
+      (state.raw_max_sp + div(state.raw_max_sp * brain, 100))
+      |> maximum(modifier(modifiers, :max_sp_rate))
 
     inputs = %{
       level: state.level,
@@ -76,6 +76,8 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.Stats do
             :hit,
             :flee,
             :aspd_fixed_max,
+            :aspd_assncross,
+            :aspd_rate,
             :aspd_rate_max,
             :hom_attack_delay_cut,
             :blind_accuracy_rate
@@ -87,7 +89,13 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.Stats do
     %{combat_stats: combat, attack_delay_ms: delay} =
       Mechanics.homunculus_formulas().derive(inputs)
 
-    combat = Map.merge(combat, %{hp_regen_rate: 5 * skin, sp_regen_rate: 3 * brain})
+    combat =
+      Map.merge(combat, %{
+        hp_regen_rate: 5 * skin,
+        sp_regen_rate: 3 * brain,
+        hp_regen_tick_rate: modifier(modifiers, :hp_regen_tick_rate),
+        sp_regen_tick_rate: modifier(modifiers, :sp_regen_tick_rate)
+      })
 
     combat =
       cond do
@@ -202,6 +210,8 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.Stats do
     mode = GameMode.mode()
     Map.new(base, fn {stat, value} -> {stat, PrimaryStats.calculate(stat, value, held, mode)} end)
   end
+
+  defp maximum(value, rate), do: max(div(value * (100 + rate), 100), 1)
 
   defp ranked(_values, 0), do: 0
   defp ranked(values, rank), do: Enum.at(values, rank - 1, 0)

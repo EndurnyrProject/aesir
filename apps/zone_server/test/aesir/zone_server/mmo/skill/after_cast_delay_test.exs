@@ -32,6 +32,20 @@ defmodule Aesir.ZoneServer.Mmo.Skill.AfterCastDelayTest do
     assert AfterCastDelay.resolve(caster, definition(6, [720]), 1) == 503
   end
 
+  test "Bragi shortens a Homunculus's delay too" do
+    homunculus = build(:homunculus_state, world_gid: 77)
+
+    :ok =
+      StatusStorage.apply_status(:homunculus, 77, :sc_poembragi,
+        val1: 10,
+        val2: 0,
+        val3: 50,
+        state: %{delay_reduction: 50}
+      )
+
+    assert AfterCastDelay.resolve(homunculus, definition(6, [2_000]), 1) == 1_000
+  end
+
   test "the per-skill equipment delay is added before the reduction" do
     caster = caster(%{{:skill_delay, 6} => 100, delay_rate: -50})
 

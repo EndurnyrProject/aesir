@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicDefenseTest do
   import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.PlayerStateFixture
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
@@ -96,6 +97,20 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicDefenseTest do
     register_player(1_200, %{no_magic_damage: 100})
 
     assert MagicDefense.reduce(101, :player, 1_200) == 0
+  end
+
+  test "Wand of Hermode makes a monster or Homunculus fully immune" do
+    for type <- [:mob, :homunculus] do
+      defender = %{build(:mob_combatant, unit_id: 1_300) | unit_type: type}
+      assert MagicDefense.resolve(defender, %{from_caster?: true}) == :hit
+      refute MagicDefense.immune?({type, 1_300})
+
+      :ok = StatusStorage.apply_status(type, 1_300, :sc_hermode, val1: 1)
+
+      assert MagicDefense.resolve(defender, %{from_caster?: true}) == :miss
+      assert MagicDefense.reduce(101, type, 1_300) == 0
+      assert MagicDefense.immune?({type, 1_300})
+    end
   end
 
   test "magic status immunity begins at fifty percent" do

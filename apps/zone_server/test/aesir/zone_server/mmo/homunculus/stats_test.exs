@@ -214,6 +214,28 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.StatsTest do
     assert effective.combat_stats.matk_max == mode_value(128, 80)
   end
 
+  test "maximum HP and SP rates apply over the passives" do
+    amistr = state(6_002, %{8_007 => 4})
+    assert Stats.recompute(amistr, %{max_hp_rate: 25}).max_hp == 1_350
+    assert Stats.recompute(state(6_001, %{8_003 => 5}), %{max_sp_rate: 20}).max_sp == 252
+  end
+
+  @tag game_mode: :renewal
+  test "Assassin Cross of Sunset adds to a weaker quicken only" do
+    delay = fn modifiers ->
+      Stats.recompute(state(6_001, %{}), modifiers).attack_delay_ms
+    end
+
+    assert delay.(%{}) == 603
+    # 603 - 603 * 20 / 100, then with a quicken of 7: 603 - 603 * 27 / 100.
+    assert delay.(%{aspd_assncross: 20}) == 483
+    assert delay.(%{aspd_assncross: 20, aspd_fixed_max: 7}) == 441
+    assert delay.(%{aspd_assncross: 5, aspd_fixed_max: 7}) == 561
+    # The percent attack speed only tips the division: (603 * 5 + 85) / 100.
+    assert delay.(%{aspd_fixed_max: 5}) == 573
+    assert delay.(%{aspd_fixed_max: 5, aspd_rate: 85}) == 572
+  end
+
   describe "walk_speed/3" do
     @tag game_mode: :renewal
     test "renewal starts from the owner's current speed and applies the Homunculus's statuses" do

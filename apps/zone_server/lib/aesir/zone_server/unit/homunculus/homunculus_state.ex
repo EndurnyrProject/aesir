@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.HomunculusState do
   @type race :: :demi_human | :brute | :formless
   @type movement_state :: :standing | :moving
 
+  @regen_stats [:hp_regen_rate, :sp_regen_rate, :hp_regen_tick_rate, :sp_regen_tick_rate]
   @living_actions [:idle, :moving, :attacking, :casting]
   @type base_stats :: %{
           str: integer(),
@@ -48,7 +49,9 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.HomunculusState do
           mdef: integer(),
           soft_mdef: integer(),
           hp_regen_rate: integer(),
-          sp_regen_rate: integer()
+          sp_regen_rate: integer(),
+          hp_regen_tick_rate: integer(),
+          sp_regen_tick_rate: integer()
         }
 
   typedstruct enforce: true do
@@ -124,7 +127,9 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.HomunculusState do
         mdef: 0,
         soft_mdef: 0,
         hp_regen_rate: 0,
-        sp_regen_rate: 0
+        sp_regen_rate: 0,
+        hp_regen_tick_rate: 0,
+        sp_regen_tick_rate: 0
       }
   end
 
@@ -243,8 +248,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.HomunculusState do
       social_root: {:player, state.owner_character_id},
       reward_root: {:player, state.owner_character_id},
       base_stats: struct!(BaseStats, base_stats(state)),
-      combat_stats:
-        struct!(CombatStats, Map.drop(state.combat_stats, [:hp_regen_rate, :sp_regen_rate])),
+      combat_stats: struct!(CombatStats, Map.drop(state.combat_stats, @regen_stats)),
       max_hp: state.max_hp,
       max_sp: state.max_sp,
       progression: %{base_level: state.level, job_level: 1},

@@ -6,7 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Siegfried do
   status defense adds to an inflicted status's `sc_def` share. Renewal resists
   Water, Earth, Fire and Wind and ends the other ensembles' statuses.
   Pre-renewal resists every element but Neutral, ends no other status and lasts
-  60 seconds.
+  60 seconds. Only a player gains the elemental resistance.
   """
 
   use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
@@ -49,6 +49,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Siegfried do
                   [:subele_poison, :subele_holy, :subele_shadow, :subele_ghost, :subele_undead]
 
   @impl true
+  def modifiers(_instance, %{unit_type: type}) when type != :player, do: %{}
+
   def modifiers(%{val1: resist}, _context) do
     keys = if GameMode.mode() == :renewal, do: @renewal_keys, else: @classic_keys
     Map.new(keys, &{&1, resist})

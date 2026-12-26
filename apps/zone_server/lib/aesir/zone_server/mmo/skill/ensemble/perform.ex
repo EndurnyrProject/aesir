@@ -111,12 +111,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Ensemble.Perform do
   defp online?(partner_id), do: match?({:ok, _unit}, UnitRegistry.get_unit(:player, partner_id))
 
   defp field_options(306), do: [reach: :enemy, upkeep: 4, tick: :lullaby, tick_interval: 6_000]
-  defp field_options(307), do: [reach: :enemy, upkeep: 3]
+  defp field_options(307), do: [reach: :enemy, excludes: :player, upkeep: 3]
   defp field_options(308), do: [reach: :enemy, upkeep: 4]
   defp field_options(309), do: [reach: :party, upkeep: 3]
   defp field_options(310), do: [reach: :party, upkeep: 3]
   defp field_options(311), do: [reach: :all, upkeep: 4]
-  defp field_options(312), do: [reach: :party, upkeep: 5]
+  defp field_options(312), do: [reach: :party, excludes: :mob, upkeep: 5]
   defp field_options(313), do: [reach: :party, upkeep: 3]
 
   defp renewal(caster, definition, level, status_id, params_fun, opts) do
