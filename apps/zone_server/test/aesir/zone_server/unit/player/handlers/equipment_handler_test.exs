@@ -297,11 +297,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
     dead = %{
       game_state
       | inventory: %{0 => item},
-        action_state: :dead,
-        visible_players: MapSet.new([1001])
+        action_state: :dead
     }
 
     state = %SessionState{connection_pid: self(), game_state: dead}
+    SpatialIndex.add_player(1001, dead.x, dead.y, dead.map_name)
     stub(UnitRegistry, :get_player_pid, fn 1001 -> {:ok, self()} end)
 
     assert {:noreply, ^state} = EquipmentHandler.handle_equip(0, 2, state)
@@ -319,11 +319,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
       game_state
       | inventory: %{0 => item},
         action_state: :dead,
-        pending_map_load: nil,
-        visible_players: MapSet.new([1001])
+        pending_map_load: nil
     }
 
     state = %SessionState{connection_pid: self(), game_state: dead}
+    SpatialIndex.add_player(1001, dead.x, dead.y, dead.map_name)
     stub(UnitRegistry, :get_player_pid, fn 1001 -> {:ok, self()} end)
 
     assert {:noreply, ^state} =

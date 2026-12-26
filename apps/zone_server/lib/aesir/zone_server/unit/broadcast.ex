@@ -63,14 +63,23 @@ defmodule Aesir.ZoneServer.Unit.Broadcast do
   end
 
   @doc """
-  Broadcasts a packet to all visible players tracked in the game state.
+  Sends a packet to every player who sees `game_state`'s player now, that player
+  included. They are looked up by position: `visible_players` is only refreshed
+  when the player itself moves, so it misses those who came up to it since and
+  keeps those who left.
 
   Accepts the same `:exclude_id` option as `to_players/3`.
   """
   @spec to_visible_players(PlayerState.t(), struct(), exclude_id: integer()) :: :ok
   def to_visible_players(game_state, packet, opts \\ []) do
-    ensure_area_delivery!(packet)
-    send_to_players(game_state.visible_players, packet, opts)
+    to_in_range(
+      game_state.map_name,
+      game_state.x,
+      game_state.y,
+      game_state.view_range,
+      packet,
+      opts
+    )
   end
 
   defp send_to_players(char_ids, packet, opts) do

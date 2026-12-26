@@ -75,6 +75,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandlerTest do
         current_state: %CurrentState{hp: 100, sp: 50, ap: 0},
         derived_stats: %DerivedStats{max_hp: 100, max_sp: 50, max_ap: 0}
       },
+      view_range: 14,
       visible_players: MapSet.new([2001]),
       visible_mobs: MapSet.new([9001]),
       last_visibility_cell: {18, 18}

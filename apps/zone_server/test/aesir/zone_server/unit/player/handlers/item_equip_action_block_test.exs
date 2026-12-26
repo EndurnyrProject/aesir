@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemEquipActionBlockTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.ItemHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.RentalExpiry
+  alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :set_mimic_from_context
@@ -38,15 +39,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemEquipActionBlockTest do
 
   for {item_use, action_blocks} <- [{"blocked", 0x008}, {"unblocked", 0}] do
     test "dead player with #{item_use} item use only resends the death notification" do
+      Aesir.TestEtsSetup.setup_ets_tables(%{})
       observer = build(:player_state).character_id
+      SpatialIndex.add_player(observer, 151, 150, "prontera")
       inventory = %{0 => %InventoryItem{nameid: 501, amount: 5, identify: 1}}
 
       player =
         build(:player_state,
           action_state: :dead,
           action_blocks: unquote(action_blocks),
-          inventory: inventory,
-          visible_players: MapSet.new([observer])
+          inventory: inventory
         )
 
       state = build(:session_state, game_state: player)

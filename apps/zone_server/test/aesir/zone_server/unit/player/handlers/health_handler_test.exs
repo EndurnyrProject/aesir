@@ -2073,6 +2073,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
       save_map: "save_map",
       save_x: 60,
       save_y: 70,
+      view_range: 14,
       visible_players: MapSet.new(),
       stats: stats
     }

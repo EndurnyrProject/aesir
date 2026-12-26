@@ -148,6 +148,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
     def handle_call(:resurrect, _from, %{game_state: game_state, target_pid: target_pid} = state) do
       {:reply, PlayerSession.resurrect(target_pid, game_state.character_id, 30), state}
     end
+
+    # The packets of what it sees nearby.
+    @impl true
+    def handle_cast({:send_packet, _packet}, state), do: {:noreply, state}
   end
 
   setup :verify_on_exit!

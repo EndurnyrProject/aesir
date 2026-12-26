@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   # Stands in for another player's session and forwards its casts to the test.
@@ -34,6 +35,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
   setup :set_mimic_from_context
   setup :verify_on_exit!
 
+  setup do
+    Aesir.TestEtsSetup.setup_ets_tables(%{})
+    :ok
+  end
+
   @char_id 1
   @char_name "TestChar"
   @link "￼"
@@ -45,7 +51,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
         %PlayerState{
           character_id: @char_id,
           character_name: @char_name,
-          visible_players: MapSet.new()
+          map_name: "prontera",
+          x: 150,
+          y: 150,
+          view_range: 14
         },
         attrs
       )
@@ -60,7 +69,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
   defp other_player(char_id) do
     {:ok, pid} = MockOtherPlayerSession.start_link(self())
     expect(UnitRegistry, :get_player_pid, fn ^char_id -> {:ok, pid} end)
+    in_view(char_id)
   end
+
+  defp in_view(char_id), do: SpatialIndex.add_player(char_id, 151, 150, "prontera")
 
   defp unique_id, do: System.unique_integer([:positive])
 
@@ -74,7 +86,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
   describe "CHAT_LOCAL" do
     test "reaches the sender and the players that see it, with the name in its own field" do
       other_player(2)
-      state = state_for(visible_players: MapSet.new([2]))
+      state = state_for()
 
       say(state, channel: :CHAT_LOCAL, text: "Hello, world!")
 
@@ -99,7 +111,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
     test "skips a visible player whose session is gone" do
       expect(UnitRegistry, :get_player_pid, fn 2 -> {:error, :not_found} end)
 
-      say(state_for(visible_players: MapSet.new([2])), channel: :CHAT_LOCAL, text: "Anyone?")
+      in_view(2)
+
+      say(state_for(), channel: :CHAT_LOCAL, text: "Anyone?")
 
       assert_receive {:send, :world, {:chat_line, %ChatLine{text: "Anyone?"}}}
     end
@@ -123,11 +137,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
     {:ok, pid} = MockOtherPlayerSession.start_link(self())
     stub(UnitRegistry, :get_player_pid, fn 2 -> {:ok, pid} end)
     stub(UnitRegistry, :find_char_id_by_name, fn "Friend" -> {:ok, 2} end)
+    in_view(2)
 
     state =
       state_for(
         action_blocks: 0x010,
-        visible_players: MapSet.new([2]),
         party_id: party_id,
         guild_id: guild_id
       )

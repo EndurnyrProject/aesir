@@ -1,6 +1,6 @@
 defmodule Aesir.ZoneServer.Unit.Player.Handlers.NameHandler do
   @moduledoc """
-  Resolves entity-name requests against the player's visible sets.
+  Resolves entity-name requests for the units in the player's view.
 
   Answers player, mob and NPC name requests with one `NameResponse`: players
   fill party/guild/position, mobs/NPCs leave them empty.
@@ -17,13 +17,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NameHandler do
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @doc """
   Processes a name request (`NameRequest`).
 
-  Resolves the id against, in order: the player's own character, the visible
-  player set, the visible mob set, and finally static NPC placements. An id
+  Resolves the id against, in order: the player's own character, the players
+  and the mobs in view, and finally static NPC placements. A unit that came up
+  to the player since it last moved is in view by its position, before the
+  visible sets hold it. An id
   that resolves nowhere is ignored (out of view range). An NPC answers only
   when it is on the player's map and within `Config.view_range/0` cells on
   both axes.
@@ -43,7 +46,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NameHandler do
           position_name: position_name(game_state.guild_id, game_state.character_id)
         })
 
-      MapSet.member?(game_state.visible_players, entity_id) ->
+      in_view?(game_state, :player, game_state.visible_players, entity_id) ->
         case UnitRegistry.get_unit(:player, entity_id) do
           {:ok, {_module, player_state, _pid}} ->
             MessageRouter.send_to(connection_pid, %NameResponse{
@@ -60,7 +63,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NameHandler do
             )
         end
 
-      MapSet.member?(game_state.visible_mobs, entity_id) ->
+      in_view?(game_state, :mob, game_state.visible_mobs, entity_id) ->
         case UnitRegistry.get_unit(:mob, entity_id) do
           {:ok, {_module, mob_state, _pid}} ->
             MessageRouter.send_to(connection_pid, %NameResponse{
@@ -80,6 +83,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NameHandler do
 
     {:noreply, state}
   end
+
+  defp in_view?(game_state, type, visible, unit_id),
+    do: MapSet.member?(visible, unit_id) or in_range?(game_state, type, unit_id)
+
+  defp in_range?(%{map_name: map, x: x, y: y}, type, unit_id) do
+    case SpatialIndex.get_unit_position(type, unit_id) do
+      {:ok, {unit_x, unit_y, ^map}} ->
+        Geometry.in_tile_range?(x, y, unit_x, unit_y, Config.view_range())
+
+      _elsewhere ->
+        false
+    end
+  end
+
+  defp in_range?(_game_state, _type, _unit_id), do: false
 
   # Resolves a party_id to its party name, defaulting to the proto3 zero-value
   # for a player with no party or a stale party_id (entry not live).
@@ -122,7 +140,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NameHandler do
   end
 
   # Resolves entity_id to a static NPC placement and replies with its name.
-  # Reached only after the own-char/visible_players/visible_mobs branches
+  # Reached only after the own-char, player and mob branches
   # decline the id; an id that resolves to no NPC module, or to an NPC on
   # another map (a floating NPC is on none) or past the view range, is ignored.
   defp reply_npc_name(connection_pid, game_state, entity_id) do

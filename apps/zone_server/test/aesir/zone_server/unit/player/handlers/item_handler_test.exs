@@ -303,7 +303,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
             %{progression | base_exp: 0, job_exp: 0}
           end
         )
-        |> put_in([:game_state, Access.key!(:visible_players)], MapSet.new())
+        |> put_in([:game_state, Access.key!(:view_range)], 14)
         |> then(&struct!(SessionState, &1))
 
       stub(Items, :by_id, fn @red_potion_id ->
