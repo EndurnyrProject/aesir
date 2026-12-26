@@ -145,6 +145,18 @@ defmodule Aesir.ZoneServer.Unit.Player.LinkSkillsTest do
     assert PlayerCaster.skill_level(landed.game_state, @advanced_adrenaline_rush) == 1
   end
 
+  test "a hold any status change left is a full recalculation once the hit lands" do
+    raised = raise_adrenaline_rush(merchant(5))
+    landing = pending_landing(raised.game_state)
+
+    held = StatusManager.refresh_events(raised, [{:sc_increaseagi, :apply}])
+    assert PlayerCaster.skill_level(held.game_state, @advanced_adrenaline_rush) == 0
+
+    {:noreply, landed} = CombatActionHandler.land_hits(held, landing)
+    assert landed.game_state.stats.generation > raised.game_state.stats.generation
+    assert PlayerCaster.skill_level(landed.game_state, @advanced_adrenaline_rush) == 1
+  end
+
   test "learning every skill at once unlocks behind an active prerequisite alone" do
     session = linked(:blacksmith, @blacksmith, %{})
     {:noreply, maxed} = SkillLearningHandler.give_all_skills(session)

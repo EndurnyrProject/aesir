@@ -543,7 +543,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
 
   @doc """
   Lands the hits due at `at` whose targets are still eligible, then releases
-  a held recalculation once no landing of the player is pending.
+  a held recalculation once no landing of the player is pending, always as a full
+  one whatever held it.
   """
   @spec land_hits(SessionState.t(), integer()) :: {:noreply, SessionState.t()}
   def land_hits(%SessionState{} = state, at) do
@@ -557,7 +558,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
 
   defp commit_impact(state, player) do
     if player.stats.recalc_held and not DelayedHit.pending?({:player, player.character_id}) do
-      StatusManager.recalculate_from(state, player)
+      StatusManager.recalculate_from(
+        state,
+        %{player | stats: Stats.force_full_recalculation(player.stats)}
+      )
     else
       StateCommit.commit(state, player)
     end
