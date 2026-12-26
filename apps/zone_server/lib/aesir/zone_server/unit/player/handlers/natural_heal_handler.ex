@@ -10,9 +10,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandler do
   `NaturalHeal.plan/1` and `NaturalHeal.tick/4` over the session's
   `regen_timing`, and stores the new timing.
 
-  Only a tick that restores HP or SP commits the game state, pushes the changed
-  `SP_HP`/`SP_SP` to the client and persists asynchronously; any other tick
-  touches nothing but the session's `regen_timing`.
+  A tick that restores HP or SP commits the game state, pushes the changed
+  `SP_HP`/`SP_SP` to the client and persists asynchronously. Angel persists its
+  reset separately even on a zero-point recovery.
 
   The skill channels' full-HP/SP gate reads HP and SP from before the equipment
   tick; the heals land on the values after it.
@@ -28,21 +28,25 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandler do
   holding the TaeKwon rest for a TaeKwon, Star Gladiator or Soul Linker (baby
   versions included), never for anyone else. The tick that spends it on a skill
   SP interval starts Earth Scroll at the player's Happy Break level, when it
-  knows Happy Break, before the heal lands.
+  knows Happy Break, then rolls Angel for Star Gladiators before the heal lands.
   """
 
   alias Aesir.Commons.StatusParams
   alias Aesir.ZoneServer.CharacterPersistence
+  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Passives
+  alias Aesir.ZoneServer.Mmo.Skill.StarGladiator
+  alias Aesir.ZoneServer.Mmo.Skills.StarGladiator.Info
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Concealment
   alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipRegenHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler
   alias Aesir.ZoneServer.Unit.Player.NaturalHeal
   alias Aesir.ZoneServer.Unit.Player.NaturalHeal.Inputs
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -81,15 +85,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandler do
   Runs one natural-heal tick of `elapsed_ms` for the player session.
   """
   @spec handle_tick(SessionState.t(), non_neg_integer()) :: {:noreply, SessionState.t()}
-  def handle_tick(%SessionState{game_state: %{stats: before}} = state, elapsed_ms) do
+  def handle_tick(state, elapsed_ms),
+    do: handle_tick(state, elapsed_ms, fn -> :rand.uniform(10_000) - 1 end)
+
+  @doc "Runs the tick with an explicit zero-based Angel draw."
+  @spec handle_tick(SessionState.t(), non_neg_integer(), (-> 0..9999)) ::
+          {:noreply, SessionState.t()}
+  def handle_tick(%SessionState{game_state: %{stats: before}} = state, elapsed_ms, draw) do
     {:noreply, state} = EquipRegenHandler.handle_tick(state, elapsed_ms)
 
     if Application.get_env(:zone_server, :natural_regen, true),
-      do: run_tick(state, elapsed_ms, before.current_state),
+      do: run_tick(state, elapsed_ms, before.current_state, draw),
       else: {:noreply, state}
   end
 
-  defp run_tick(%SessionState{game_state: game_state} = state, elapsed_ms, before) do
+  defp run_tick(%SessionState{game_state: game_state} = state, elapsed_ms, before, draw) do
     %{stats: stats, character_id: id} = game_state
     castle_regen_map = castle_regen_map(state)
 
@@ -123,8 +133,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandler do
 
     spent? = state.regen_timing.doridori and not timing.doridori
     state = %{state | regen_timing: timing, castle_regen_map: castle_regen_map}
-    if spent?, do: start_earth_scroll(game_state)
+    state = if spent?, do: spend_doridori(state, draw), else: state
     {:noreply, apply_regen(state, hp_delta, sp_delta)}
+  end
+
+  defp spend_doridori(%{game_state: player} = state, draw) do
+    start_earth_scroll(player)
+
+    with true <- StarGladiator.lineage?(player.stats.progression.job_id),
+         true <- draw.() < Config.sg_angel_skill_ratio(),
+         {:ok, cleared} <- StarGladiator.save(player, StarGladiator.clear(player.star_gladiator)) do
+      state = state |> StateCommit.commit(cleared) |> SkillMenuHandler.clear_feeling()
+      Info.reset(state.connection_pid)
+      state
+    else
+      _ -> state
+    end
   end
 
   defp start_earth_scroll(%PlayerState{character_id: id, stats: stats}) do
