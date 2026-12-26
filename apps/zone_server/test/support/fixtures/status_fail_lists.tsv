@@ -270,6 +270,7 @@ sc_ska	-	-
 sc_ske	-	-
 sc_skf_aspd	-	absent
 sc_skf_cast	-	absent
+sc_skillrate_up	-	-
 sc_sleep	sc_gvg_sleep,sc_inspiration,sc_protection,sc_refresh,sc_sleep	sc_gvg_sleep,sc_inspiration,sc_refresh,sc_sleep
 sc_slowdown	-	-
 sc_slowpoison	-	-

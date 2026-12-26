@@ -31,13 +31,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoTripleattack do
   alias Aesir.ZoneServer.Mmo.Skill.AfterCastDelay
   alias Aesir.ZoneServer.Mmo.Skill.Passive
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Formulas
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.SkillrateUp
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Passive
 
   @impl Passive
-  def attack_replacement(level, _ctx) do
-    if :rand.uniform(100) <= Formulas.trifecta_activation_rate(level) do
+  def attack_replacement(level, ctx) do
+    base = Formulas.trifecta_activation_rate(level)
+    rate = SkillrateUp.consume(Map.get(ctx, :character_id), 263, base)
+
+    if :rand.uniform(100) <= rate do
       {:skill_attack,
        [
          skill_id: 263,

@@ -58,8 +58,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Passives do
   Players without such a passive return `:normal` without affecting combat.
   """
   @spec attack_replacement(PlayerState.t()) :: Passive.attack_replacement()
-  def attack_replacement(%PlayerState{stats: %PlayerStats{} = stats}) do
-    ctx = build_ctx(stats)
+  def attack_replacement(%PlayerState{character_id: id, stats: %PlayerStats{} = stats}) do
+    ctx = Map.put(build_ctx(stats), :character_id, id)
 
     stats
     |> PlayerStats.effective_skills()

@@ -271,6 +271,7 @@ sc_ska	-	-
 sc_ske	-	-
 sc_skf_aspd	-	absent
 sc_skf_cast	-	absent
+sc_skillrate_up	-	-
 sc_sleep	NoMove,NoCast,NoAttack	NoMove,NoCast,NoAttack
 sc_slowdown	-	-
 sc_slowpoison	-	-

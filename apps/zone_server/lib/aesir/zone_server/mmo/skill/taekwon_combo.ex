@@ -28,6 +28,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonRanker
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.SkillrateUp
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit
@@ -91,7 +92,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
 
   defp stance_proc?(id, {status, _stance, 419, chance}) do
     if StatusStorage.has_status?(:player, id, status) do
-      chance = counter_chance(id, chance)
+      chance = SkillrateUp.consume(id, 419, chance)
       :rand.uniform(100) <= chance
     else
       false
@@ -100,17 +101,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
 
   defp stance_proc?(id, {status, _stance, _kick, chance}) do
     StatusStorage.has_status?(:player, id, status) and :rand.uniform(100) <= chance
-  end
-
-  defp counter_chance(id, chance) do
-    case StatusStorage.get_status(:player, id, :sc_skillrate_up) do
-      %{val1: 419, val2: rate} ->
-        Interpreter.remove_status(:player, id, :sc_skillrate_up)
-        chance + div(chance * rate, 100)
-
-      _other ->
-        chance
-    end
   end
 
   defp open(%PlayerState{stats: stats} = player, skill_id, now) do

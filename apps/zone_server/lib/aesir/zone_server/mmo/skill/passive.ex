@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Passive do
   term that reads another skill sees granted levels.
   """
   @type ctx :: %{
+          optional(:character_id) => integer() | nil,
           weapon_type: atom(),
           base_level: pos_integer(),
           job_level: non_neg_integer(),
