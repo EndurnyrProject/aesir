@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.GospelSlow do
     reference_status: :sc_gospel
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Mmo.StatusEffect.AspdPenalty
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Gospel
 
   @impl true
@@ -36,8 +37,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.GospelSlow do
     do: if(Gospel.script_side(params) == :enemy, do: {:ok, params}, else: :other)
 
   @impl true
-  def modifiers(_instance, _context) do
-    aspd_rate = if GameMode.mode() == :renewal, do: -75, else: -25
-    %{movement_speed: 75, aspd_rate: aspd_rate}
+  def modifiers(_instance, context) do
+    percent = if GameMode.mode() == :renewal, do: 75, else: 25
+    Map.put(AspdPenalty.modifiers(percent, context), :movement_speed, 75)
   end
 end

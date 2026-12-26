@@ -7,7 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas.PreRenewal do
   an excessive DEX collapses it to its maximum. The DEX/AGI attack-delay
   reduction uses one combined division. The strongest quicken and the attack
   speed potion then come off that delay as milliseconds, one per thousandth of
-  their rate. Effective MATK is fixed at its maximum.
+  their rate, and a status slowdown joins it the same way. Effective MATK is fixed at its maximum.
   """
 
   @behaviour Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas

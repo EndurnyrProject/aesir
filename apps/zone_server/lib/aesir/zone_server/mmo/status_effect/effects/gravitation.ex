@@ -28,9 +28,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Gravitation do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
+  alias Aesir.ZoneServer.Mmo.StatusEffect.AspdPenalty
 
   @impl true
-  def modifiers(%{val1: level}, _context), do: %{aspd_rate: -5 * level}
+  def modifiers(%{val1: level}, context), do: AspdPenalty.modifiers(5 * level, context)
 
   @impl true
   def on_damage(_target, %{state: %{self?: true, group_id: group_id}} = instance, _info, _ctx)

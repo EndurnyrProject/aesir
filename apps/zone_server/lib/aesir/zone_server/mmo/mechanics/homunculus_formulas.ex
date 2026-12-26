@@ -23,7 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas do
   `matk` the flat status MATK. The strongest quicken is `aspd_fixed_max` in
   renewal and `aspd_rate_max`, in percent, in classic. `hom_attack_delay_cut` is
   the attack speed potion, a percentage of the delay in renewal and milliseconds
-  in classic.
+  in classic, where a status slowdown makes it negative.
   """
   @type modifiers :: %{
           optional(

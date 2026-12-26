@@ -7,6 +7,9 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.StatsTest do
   alias Aesir.ZoneServer.Mmo.Combat.CriticalHits
   alias Aesir.ZoneServer.Mmo.Homunculus.Stats
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Blind
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.GospelSlow
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Gravitation
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Jointbeat
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
 
@@ -39,6 +42,23 @@ defmodule Aesir.ZoneServer.Mmo.Homunculus.StatsTest do
 
     assert Stats.recompute(blinded, modifiers) == blinded
     assert Stats.recompute(blinded) == baseline
+  end
+
+  @tag game_mode: :pre_renewal
+  test "classic slowdowns add their thousandths to the attack delay as milliseconds" do
+    state = state(6_001, %{})
+    delay = Stats.recompute(state).attack_delay_ms
+    context = %{unit_type: :homunculus}
+
+    for {modifiers, added} <- [
+          {Jointbeat.modifiers(status(:sc_jointbeat, val2: Jointbeat.flag(:wrist)), context),
+           250},
+          {Jointbeat.modifiers(status(:sc_jointbeat, val2: Jointbeat.flag(:knee)), context), 100},
+          {Gravitation.modifiers(status(:sc_gravitation, val1: 3), context), 150},
+          {GospelSlow.modifiers(status(:sc_gospel_slow, []), context), 250}
+        ] do
+      assert Stats.recompute(state, modifiers).attack_delay_ms == delay + added
+    end
   end
 
   test "Divest percent cuts apply after the additive status bonuses" do

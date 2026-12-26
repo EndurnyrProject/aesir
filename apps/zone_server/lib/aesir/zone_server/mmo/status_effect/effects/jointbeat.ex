@@ -3,7 +3,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Jointbeat do
   Joint Beat (SC_JOINTBEAT) wounds for 30 seconds. Wounds stack: `val2` holds
   every broken part as a bitmask (`flag/1`), and each new break joins the held
   ones. A broken ankle and knee slow movement by 50 and 30, a wrist and knee
-  lower the attack speed rate by 25 and 10, a shoulder and waist lower soft DEF
+  lower the attack speed rate by 25 and 10 (on a classic Homunculus they add 250
+  and 100 ms to its attack delay instead), a shoulder and waist lower soft DEF
   by 50 and 25 percent, a waist lowers ATK by 25 percent, and a neck break
   starts Bleeding. While the neck is broken no new wound lands. Renewal and
   pre-renewal share these effects.
@@ -18,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Jointbeat do
     calc_flags: [:batk, :def2, :speed, :aspd],
     icon: :jointbeat
 
+  alias Aesir.ZoneServer.Mmo.StatusEffect.AspdPenalty
   alias Aesir.ZoneServer.Mmo.StatusEffect.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEntry
@@ -46,12 +48,14 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Jointbeat do
   def defense_step(_channel, _entry, value, _context), do: value
 
   @impl true
-  def modifiers(%StatusEntry{val2: wounds}, _context) do
+  def modifiers(%StatusEntry{val2: wounds}, context) do
     %{
       movement_speed: part(wounds, :ankle, 50) + part(wounds, :knee, 30),
-      aspd_rate: -(part(wounds, :wrist, 25) + part(wounds, :knee, 10)),
       atk_rate: -part(wounds, :waist, 25)
     }
+    |> Map.merge(
+      AspdPenalty.modifiers(part(wounds, :wrist, 25) + part(wounds, :knee, 10), context)
+    )
     |> Map.reject(fn {_key, value} -> value == 0 end)
   end
 
