@@ -444,6 +444,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
     end
   end
 
+  @doc """
+  Settles the skill tree alone after an active skill took a skill point, which
+  is no recalculation: once the last point is spent, a TaeKwon ranker holds its
+  ranker's levels at once, while the stats they and the rank change wait for the
+  next recalculation. Settling the tree also drops the skills worn equipment
+  grants until then.
+  """
+  @spec settle_skill_tree(Stats.t(), integer()) :: Stats.t()
+  def settle_skill_tree(%Stats{progression: %{skill_point: 0} = progression} = stats, player_id) do
+    if ranker?(player_id, progression),
+      do: %{apply_ranker_tree(stats, player_id) | granted_skills: %{}},
+      else: stats
+  end
+
+  def settle_skill_tree(%Stats{} = stats, _player_id), do: stats
+
   # Only a full recalculation reads the link's skills again: raising an active
   # prerequisite while linked is none, so what it unlocks waits for the next
   # one. No stage above reads them, as they are all active skills.

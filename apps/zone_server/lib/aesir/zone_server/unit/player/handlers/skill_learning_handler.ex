@@ -3,8 +3,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler do
   Handles LearnSkill: spends one skill point to learn or raise a skill.
 
   Modeled on `StatAllocationHandler`: validates the request against the
-  server-authoritative `SkillTree`, recalculates stats (a learned passive such as
-  `SM_SWORD` changes derived ATK), persists, and syncs the client (the updated
+  server-authoritative `SkillTree`, recalculates stats for a passive skill (one
+  such as `SM_SWORD` changes derived ATK; an active skill only settles the skill
+  tree, `Calculator.settle_skill_tree/2`), persists, and syncs the client (the updated
   enriched `SkillList` plus the new skill-point balance). The refreshed list +
   skill-point `ParamChange` are the success ack, so no `LearnSkillResult` is sent
   on success. Failures send a `LearnSkillResult{ok: false}` carrying a stable
@@ -34,6 +35,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler do
   alias Aesir.ZoneServer.Unit.Player.SkillListView
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats
+  alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Player.StatusSync
 
   @doc """
@@ -114,12 +116,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler do
 
   defp commit(skill_id, progression, state, game_state) do
     char_id = game_state.character_id
+    learned = %{game_state | stats: %{game_state.stats | progression: progression}}
 
     new_game_state =
-      StatusManager.recalculate_stats(%{
-        game_state
-        | stats: %{game_state.stats | progression: progression}
-      })
+      if active?(skill_id),
+        do: %{learned | stats: Calculator.settle_skill_tree(learned.stats, char_id)},
+        else: StatusManager.recalculate_stats(learned)
 
     stats = new_game_state.stats
 
@@ -133,6 +135,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler do
 
     {:noreply, new_state}
   end
+
+  defp active?(skill_id),
+    do:
+      match?({:ok, %Definition{target_type: type}} when type != :passive, Catalog.by_id(skill_id))
 
   @spec maybe_recompute_riding(map(), non_neg_integer()) :: map()
   defp maybe_recompute_riding(state, skill_id) do

@@ -128,6 +128,26 @@ defmodule Aesir.ZoneServer.Unit.Player.TaekwonRankerSkillTreeTest do
       assert_received {:stored, %{learned_skills: %{"1" => 9, "411" => 4}, skill_point: 0}}
     end
 
+    test "raising an active skill never recalculates: the last point settles the tree alone" do
+      row = taekwon_row()
+      player = player(row, %{@basic => 9, @running => 3}, skill_point: 2)
+      player = put_in(player.stats.granted_skills, %{28 => 1})
+      :ok = UnitRegistry.register_unit(:player, row.id, PlayerState, player, self())
+      start_supervised!(TaekwonBoard)
+      session = build(:session_state, game_state: player)
+      max_hp = player.stats.derived_stats.max_hp
+      assert Calculator.calculate_stats(player.stats, row.id).derived_stats.max_hp > max_hp
+
+      {:noreply, raised} = SkillLearningHandler.handle_learn_skill(@running, session)
+      assert raised.game_state.stats.derived_stats.max_hp == max_hp
+      assert Stats.temporary_skills(raised.game_state.stats) == %{28 => 1}
+
+      {:noreply, last} = SkillLearningHandler.handle_learn_skill(@running, raised)
+      assert last.game_state.stats.derived_stats.max_hp == max_hp
+      assert PlayerCaster.skill_level(last.game_state, @happy_break) == 10
+      refute Map.has_key?(Stats.temporary_skills(last.game_state.stats), 28)
+    end
+
     test "a ranker's skill reset changes nothing; anyone else's refunds all but Basic Skill" do
       ranked = ranker(%{@basic => 9, @running => 3})
       session = build(:session_state, game_state: ranked)
