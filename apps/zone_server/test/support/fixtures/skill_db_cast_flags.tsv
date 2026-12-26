@@ -362,6 +362,7 @@
 439	SG_MOON_BLESS	Passive	none	none	none	Passive	none	none	none
 440	SG_STAR_BLESS	Passive	none	none	none	Passive	none	none	none
 441	SG_DEVIL	Passive	none	none	none	Passive	none	none	none
+442	SG_FRIEND	Passive	none	none	none	Passive	none	none	none
 445	SL_ALCHEMIST	Support	none	none	NoTargetSelf	Support	none	none	NoTargetSelf
 446	AM_BERSERKPITCHER	Support	none	none	none	Support	none	none	none
 447	SL_MONK	Support	none	none	NoTargetSelf	Support	none	none	NoTargetSelf

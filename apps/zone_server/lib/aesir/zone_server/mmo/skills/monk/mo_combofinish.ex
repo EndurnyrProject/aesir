@@ -66,6 +66,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoCombofinish do
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Formulas
+  alias Aesir.ZoneServer.Mmo.Skills.StarGladiator.SgFriend
   alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
@@ -91,6 +92,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoCombofinish do
     now = now()
 
     with :ok <- attack(caster, target_id, level, definition) do
+      SgFriend.trigger(caster, :thrust)
       duration = Definition.table_at_level(definition.after_cast_delay, level)
       Combo.open_follow_up(caster, :thrust, now, duration)
     end

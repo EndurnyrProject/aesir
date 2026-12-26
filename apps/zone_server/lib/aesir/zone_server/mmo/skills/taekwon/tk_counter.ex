@@ -23,6 +23,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkCounter do
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonRunning, as: Running
 
+  alias Aesir.ZoneServer.Mmo.Skills.StarGladiator.SgFriend
+
   @behaviour Active
 
   @impl Active
@@ -41,7 +43,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkCounter do
              late_atk_bonus: Running.kick_atk(caster),
              skip_crit: true,
              skip_range: true
-           ),
-         do: {:ok, caster}
+           ) do
+      SgFriend.trigger(caster, :kick)
+      {:ok, caster}
+    end
   end
 end
