@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandlerTest do
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
 
+  alias Aesir.Commons.GameMode
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.StatusParams
   alias Aesir.Net.ParamChange
@@ -233,6 +234,57 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandlerTest do
       exp = needed(:super_novice, @level + 1)
       leveled = put_in(leveled.game_state.stats.progression.base_exp, exp)
       assert {:saved, _state} = RevivalHandler.guardian_angel(leveled)
+    end
+  end
+
+  describe "the angel's blessing at a base level gained from experience" do
+    test "buffs a Super Novice at level 1 for 2 minutes" do
+      %{character_id: id, stats: stats} = gain_level(:super_novice)
+      barrier = div(stats.derived_stats.max_hp * 12, 100)
+
+      assert %{val1: 1, val2: 5} = held(id, :sc_impositio, 120_000)
+      assert %{val1: 1, val2: suffragium} = held(id, :sc_suffragium, 120_000)
+      assert suffragium == if(GameMode.mode() == :renewal, do: 10, else: 15)
+      assert %{val1: 1, val2: ^barrier, val3: 5} = held(id, :sc_kyrie, 120_000)
+      assert %{val1: 1} = held(id, :sc_magnificat, 120_000)
+      assert %{val1: 1} = held(id, :sc_gloria, 120_000)
+      refute StatusStorage.has_status?(:player, id, :sc_blessing)
+      assert stats.modifiers.status_effects.luk == 30
+    end
+
+    test "buffs every TaeKwon class at level 10 for 10 minutes" do
+      for job <- [:taekwon, :star_gladiator, :soul_linker] do
+        %{character_id: id} = gain_level(job)
+
+        assert %{val1: 10, val2: 10} = held(id, :sc_blessing, 600_000)
+        assert %{val1: 10, val2: 12} = held(id, :sc_increaseagi, 600_000)
+        refute StatusStorage.has_status?(:player, id, :sc_kyrie)
+      end
+    end
+
+    test "gives other classes nothing, nor experience without a level" do
+      %{character_id: id} = gain_level(:knight)
+      assert StatusStorage.get_unit_statuses(:player, id) == []
+
+      state = session()
+      ExperienceHandler.handle_gain_exp(1, 0, state)
+      assert StatusStorage.get_unit_statuses(:player, state.game_state.character_id) == []
+    end
+
+    defp gain_level(job) do
+      {:ok, next} = JobManagement.get_base_exp(job, @level)
+
+      {:noreply, state} =
+        ExperienceHandler.handle_gain_exp(next, 0, session(%{}, progression(job)))
+
+      assert state.game_state.stats.progression.base_level == @level + 1
+      state.game_state
+    end
+
+    defp held(id, status, duration) do
+      entry = StatusStorage.get_status(:player, id, status)
+      assert_in_delta entry.expires_at, System.monotonic_time(:millisecond) + duration, 5_000
+      entry
     end
   end
 

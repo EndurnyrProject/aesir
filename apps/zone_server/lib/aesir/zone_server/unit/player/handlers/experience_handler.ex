@@ -4,8 +4,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ExperienceHandler do
   session.
 
   Experience is applied through the pure `Leveling` module. When base levels are
-  gained the character is healed to full and a Super Novice's spent guardian
-  angel is armed again; job levels grant skill points.
+  gained the character is healed to full, a Super Novice's spent guardian
+  angel is armed again and an angel blesses the Super Novice and TaeKwon
+  classes: level 1 Impositio Manus, Suffragium, Kyrie Eleison, Magnificat and
+  Gloria for 2 minutes, or level 10 Blessing and Increase AGI for 10 minutes.
+  Job levels grant skill points.
   Recalculated stats, experience bars and skill points are pushed to the client
   and persisted.
 
@@ -20,14 +23,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ExperienceHandler do
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Guild.Tax
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
+  alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
+  alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
   alias Aesir.ZoneServer.Mmo.Leveling
+  alias Aesir.ZoneServer.Mmo.Skills.Priest.PrKyrie
   alias Aesir.ZoneServer.Mmo.StatPoint
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.Player.StatusSync
+
+  @first_job_mask 0xFF
+  @super_novice_angel_ms 120_000
+  @taekwon_angel_ms 600_000
 
   @doc """
   Applies gained base/job experience to the session, leveling up as needed.
@@ -108,7 +119,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ExperienceHandler do
 
     sync_client(new_state, progression)
     persist(char_id, stats)
-    new_state = StateCommit.commit(state, game_state)
+    new_state = state |> StateCommit.commit(game_state) |> angel_blessing(base_gained)
 
     # Announce a base/job level-up (skip the far more frequent no-level-change
     # EXP ticks) so reactors like quest-icon bubbles can respond.
@@ -153,6 +164,45 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ExperienceHandler do
 
   defp rearm_guardian_angel(game_state, _base_gained),
     do: RevivalHandler.rearm_guardian_angel(game_state)
+
+  defp angel_blessing(state, 0), do: state
+
+  defp angel_blessing(%{game_state: %{character_id: id, stats: stats}} = state, _base_gained) do
+    stats
+    |> angel_statuses()
+    |> Enum.reduce(state, fn {status_id, params}, state ->
+      {:reply, _outcome, state} =
+        StatusManager.handle_apply_status(status_id, [caster_id: id] ++ params, state)
+
+      state
+    end)
+  end
+
+  defp angel_statuses(%{progression: %{job_id: job_id}, derived_stats: %{max_hp: max_hp}}) do
+    cond do
+      JobLineage.super_novice_classed?(job_id) ->
+        duration = [duration: @super_novice_angel_ms]
+
+        [
+          sc_impositio: [val1: 1, val2: 5] ++ duration,
+          sc_suffragium: [val1: 1] ++ duration,
+          sc_kyrie: PrKyrie.barrier(max_hp, 1) ++ duration,
+          sc_magnificat: [val1: 1] ++ duration,
+          sc_gloria: [val1: 1] ++ duration
+        ]
+
+      Bitwise.band(JobMapid.from_job(job_id), @first_job_mask) == JobMapid.from_job(:taekwon) ->
+        duration = [duration: @taekwon_angel_ms]
+
+        [
+          sc_blessing: [val1: 10, val2: 10] ++ duration,
+          sc_increaseagi: [val1: 10, val2: 12] ++ duration
+        ]
+
+      true ->
+        []
+    end
+  end
 
   defp maybe_full_heal(stats, 0), do: stats
 
