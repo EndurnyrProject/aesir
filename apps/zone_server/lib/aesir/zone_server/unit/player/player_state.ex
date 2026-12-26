@@ -99,6 +99,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     field :view_clothes_color, non_neg_integer()
     # Active hat effect ids, oldest first (`HatEffects`). Session-only.
     field :hat_effects, [pos_integer()], default: []
+    # Whether the player hides its costume items (`Costumes`). Persisted.
+    field :hide_costumes, boolean(), default: false
     # The dye status hiding the view: its id, entry generation and the hidden
     # colour (`Handlers.DyeHandler`). Session-only, never persisted.
     field :dye, {atom(), pos_integer(), pos_integer()} | nil
@@ -391,6 +393,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
       head_mid: character.head_mid,
       head_bottom: character.head_bottom,
       robe: character.robe,
+      hide_costumes: character.hide_costumes,
       map_name: character.last_map,
       x: character.last_x,
       y: character.last_y,

@@ -11,7 +11,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   already queued behind it finds the player on the map. Both branches clear the warp cooldown, run the
   on-spawn touch check (the warp underfoot, else the NPC trigger areas) and
   publish the player's own vending state (its open shop, or none) with
-  request ID zero, and its hat effects. An ack from a player already on its map is ignored:
+  request ID zero, its hat effects, and the looks a worn costume item changes. An ack from a player already on its map is ignored:
   nothing restarts, nothing is sent and the player is not spawned again.
   """
 
@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.LookType
   alias Aesir.ZoneServer.Unit.Pet.Handlers.LifecycleHandler, as: PetLifecycleHandler
+  alias Aesir.ZoneServer.Unit.Player.Costumes
   alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.NavigationHandler
@@ -62,6 +63,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
     {:noreply, state} = StatsManager.handle_recalculate_stats(state)
     game_state = state.game_state
     HatEffects.send_active(state.connection_pid, game_state)
+    Costumes.send_looks(state.connection_pid, game_state)
 
     state =
       Map.put(
@@ -133,6 +135,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
     maybe_send_cart_info(connection_pid, game_state)
     send_own_status_sync(connection_pid, game_state.character_id)
     HatEffects.send_active(connection_pid, game_state)
+    Costumes.send_looks(connection_pid, game_state)
+    Costumes.send_setting(connection_pid, game_state)
 
     skill_list = SkillListView.build(game_state)
     MessageRouter.send_to(connection_pid, skill_list)

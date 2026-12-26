@@ -319,6 +319,9 @@ message Envelope {
     TaekwonMissionInfo taekwon_mission_info = 246;  // s2c zone gameplay
     // 247: persistent hat effects worn by a unit
     UnitHatEffects unit_hat_effects = 247;  // s2c zone world
+    // 248-249: a player setting changed by its owner, and its saved value
+    PlayerSettingRequest player_setting_request = 248;  // c2s zone
+    PlayerSettingState player_setting_state = 249;  // s2c zone gameplay
   }
 }
 
@@ -1935,6 +1938,27 @@ message UnitHatEffects {
   uint32 gid = 1;
   bool enabled = 2;
   repeated uint32 effect_ids = 3;  // HAT_EF_* / FOOTPRINT_EF_* ids
+}
+
+// An on/off setting the server keeps for a character.
+enum PlayerSetting {
+  PLAYER_SETTING_UNSPECIFIED = 0;
+  // Draw the ordinary headgear and garment instead of worn costume items, for
+  // everyone who sees the player.
+  PLAYER_SETTING_HIDE_COSTUMES = 1;
+}
+
+// Client -> server, change a setting (replaces RO CZ_CONFIG 0x02D8).
+message PlayerSettingRequest {
+  PlayerSetting setting = 1;
+  bool enabled = 2;
+}
+
+// Server -> client, a setting's current value (replaces RO ZC_CONFIG 0x02D9).
+// Sent at login and as the answer to a PlayerSettingRequest.
+message PlayerSettingState {
+  PlayerSetting setting = 1;
+  bool enabled = 2;
 }
 
 // Server -> client, an entity was resurrected (replaces RO ZC_RESURRECTION 0x0148).

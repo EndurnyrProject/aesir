@@ -55,6 +55,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.LookType
   alias Aesir.ZoneServer.Unit.Player.Appearance
+  alias Aesir.ZoneServer.Unit.Player.Costumes
   alias Aesir.ZoneServer.Unit.Player.DieCounter
   alias Aesir.ZoneServer.Unit.Player.Handlers.CartHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
@@ -769,7 +770,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
       )
 
     game_state.character_id
-    |> Appearance.equipment_looks(stats.equipment, StatusDisplay.player_option(game_state))
+    |> Appearance.equipment_looks(
+      Costumes.shown_equipment(stats.equipment, game_state),
+      StatusDisplay.player_option(game_state)
+    )
     |> Enum.each(&send_sprite(state, game_state, &1))
 
     {:ok, end_soul_link(new_state)}

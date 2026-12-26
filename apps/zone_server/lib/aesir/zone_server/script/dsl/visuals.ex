@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   alias Aesir.ZoneServer.Unit.Emote
   alias Aesir.ZoneServer.Unit.LookType
   alias Aesir.ZoneServer.Unit.Player.Appearance
+  alias Aesir.ZoneServer.Unit.Player.Costumes
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.SpecialEffect
@@ -50,7 +51,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   def getlook(%Ctx{game_state: gs}, type) do
     case type do
       2 -> Appearance.weapon_view(gs.stats.equipment)
-      4 -> Appearance.head_top_view(gs.stats.equipment)
+      4 -> gs.stats.equipment |> Costumes.shown_equipment(gs) |> Appearance.head_top_view()
       8 -> Appearance.shield_view(gs.stats.equipment)
       _ -> cosmetic_look(gs, type)
     end

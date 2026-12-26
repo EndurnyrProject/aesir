@@ -63,6 +63,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
   alias Aesir.Net.PartyOptionsRequest
   alias Aesir.Net.PetRequest
   alias Aesir.Net.PickupItemRequest
+  alias Aesir.Net.PlayerSettingRequest
   alias Aesir.Net.QuestActiveRequest
   alias Aesir.Net.RankingRequest
   alias Aesir.Net.Respawn
@@ -101,6 +102,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler, as: HomunculusCommandHandler
   alias Aesir.ZoneServer.Unit.Pet.Handlers.CommandHandler, as: PetCommandHandler
+  alias Aesir.ZoneServer.Unit.Player.Costumes
   alias Aesir.ZoneServer.Unit.Player.Handlers.CardHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.CartHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.ChatHandler
@@ -224,6 +226,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
   end
 
   def handle_message(%DoridoriRequest{}, state), do: NaturalHealHandler.handle_doridori(state)
+
+  def handle_message(
+        %PlayerSettingRequest{setting: :PLAYER_SETTING_HIDE_COSTUMES, enabled: hidden?},
+        state
+      ),
+      do: {:noreply, Costumes.set_hidden(state, hidden?)}
 
   def handle_message(%HomunculusRequest{} = request, state) do
     HomunculusCommandHandler.request(request, state)

@@ -41,6 +41,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   alias Aesir.ZoneServer.Unit.Pet.Handlers.AccessoryHandler
   alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.Appearance
+  alias Aesir.ZoneServer.Unit.Player.Costumes
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
@@ -698,8 +699,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   defp notify_appearance(state, old_equipment, game_state) do
     game_state.character_id
     |> Appearance.diff(
-      old_equipment,
-      game_state.stats.equipment,
+      Costumes.shown_equipment(old_equipment, game_state),
+      Costumes.shown_equipment(game_state.stats.equipment, game_state),
       StatusDisplay.player_option(game_state)
     )
     |> Enum.each(fn change ->

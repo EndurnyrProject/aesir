@@ -10,6 +10,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Appearance do
   Weapon and shield collapse into the single `weapon` look slot (`val` carries the
   weapon view, `val2` the shield view), matching the client convention. A
   headgear covering several head slots shows only in the highest one it covers.
+  A costume item takes over the look of the slot it covers. The equipment given
+  is drawn as it is: `Costumes.shown_equipment/2` drops hidden costume items.
 
   The look functions take the unit's option mask (`0` for none). While a
   costume option holds (wedding, xmas, summer, hanbok, oktoberfest, summer2),
@@ -95,6 +97,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Appearance do
     end
   end
 
+  @doc "The looks a costume item can change, one `SpriteChange` each, empty slots included."
+  @spec costume_looks(non_neg_integer(), Equipment.t()) :: [SpriteChange.t()]
+  def costume_looks(gid, %Equipment{} = equipment) do
+    views = look_views(equipment)
+
+    for slot <- [:head_bottom, :head_mid, :head_top, :robe] do
+      {val, val2} = views[slot]
+      %SpriteChange{gid: gid, type: Keyword.fetch!(@slot_look_types, slot), val: val, val2: val2}
+    end
+  end
+
   @doc """
   Builds the `UnitSpawn` appearance fields from the same view extractors.
   """
@@ -156,37 +169,50 @@ defmodule Aesir.ZoneServer.Unit.Player.Appearance do
   end
 
   @doc """
-  Returns the client view (sprite) id of the equipped head-top item, or `0` when none.
+  Returns the client view (sprite) id shown on the head top, the costume's when
+  one is worn there, or `0` when none.
   """
   @spec head_top_view(Equipment.t()) :: non_neg_integer()
-  def head_top_view(%Equipment{head_top: nil}), do: 0
-  def head_top_view(%Equipment{head_top: nameid}), do: view_of(nameid)
+  def head_top_view(%Equipment{costume_head_top: nil, head_top: nameid}), do: view_of(nameid)
+  def head_top_view(%Equipment{costume_head_top: nameid}), do: view_of(nameid)
 
   @doc """
-  Returns the client view (sprite) id of the equipped head-mid item, or `0` when
-  none or when that item also covers the head top.
+  Returns the client view (sprite) id shown on the head mid, the costume's when
+  one is worn there, or `0` when none or when that item also covers the head top.
   """
   @spec head_mid_view(Equipment.t()) :: non_neg_integer()
-  def head_mid_view(%Equipment{head_mid: nil}), do: 0
-  def head_mid_view(%Equipment{head_mid: nameid, head_top: nameid}), do: 0
-  def head_mid_view(%Equipment{head_mid: nameid}), do: view_of(nameid)
+  def head_mid_view(%Equipment{costume_head_mid: nil} = equipment),
+    do: view_below(equipment.head_mid, [equipment.head_top])
+
+  def head_mid_view(%Equipment{} = equipment),
+    do: view_below(equipment.costume_head_mid, [equipment.costume_head_top])
 
   @doc """
-  Returns the client view (sprite) id of the equipped head-low (head-bottom) item,
-  or `0` when none or when that item also covers the head mid or head top.
+  Returns the client view (sprite) id shown on the head low (head bottom), the
+  costume's when one is worn there, or `0` when none or when that item also
+  covers the head mid or head top.
   """
   @spec head_bottom_view(Equipment.t()) :: non_neg_integer()
-  def head_bottom_view(%Equipment{head_low: nil}), do: 0
-  def head_bottom_view(%Equipment{head_low: nameid, head_mid: nameid}), do: 0
-  def head_bottom_view(%Equipment{head_low: nameid, head_top: nameid}), do: 0
-  def head_bottom_view(%Equipment{head_low: nameid}), do: view_of(nameid)
+  def head_bottom_view(%Equipment{costume_head_low: nil} = equipment),
+    do: view_below(equipment.head_low, [equipment.head_mid, equipment.head_top])
+
+  def head_bottom_view(%Equipment{} = equipment) do
+    view_below(equipment.costume_head_low, [
+      equipment.costume_head_mid,
+      equipment.costume_head_top
+    ])
+  end
+
+  defp view_below(nameid, higher_slots),
+    do: if(nameid in higher_slots, do: 0, else: view_of(nameid))
 
   @doc """
-  Returns the client view (sprite) id of the equipped garment (robe), or `0` when none.
+  Returns the client view (sprite) id of the garment shown (robe), the costume's
+  when one is worn, or `0` when none.
   """
   @spec robe_view(Equipment.t()) :: non_neg_integer()
-  def robe_view(%Equipment{garment: nil}), do: 0
-  def robe_view(%Equipment{garment: nameid}), do: view_of(nameid)
+  def robe_view(%Equipment{costume_garment: nil, garment: nameid}), do: view_of(nameid)
+  def robe_view(%Equipment{costume_garment: nameid}), do: view_of(nameid)
 
   @doc """
   Returns the look of the equipped shoes, their item id (the client draws shoes

@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SpawnView do
   alias Aesir.ZoneServer.Guild.Identity, as: GuildIdentity
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Unit.Player.Appearance
+  alias Aesir.ZoneServer.Unit.Player.Costumes
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
 
@@ -32,7 +33,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SpawnView do
 
     appearance =
       Appearance.spawn_fields(
-        game_state.stats.equipment,
+        Costumes.shown_equipment(game_state.stats.equipment, game_state),
         bor(game_state.option || 0, effect_state)
       )
 

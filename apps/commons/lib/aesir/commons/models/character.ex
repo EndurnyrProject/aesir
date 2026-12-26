@@ -88,6 +88,7 @@ defmodule Aesir.Commons.Models.Character do
           last_login: NaiveDateTime.t() | nil,
           title_id: integer(),
           show_equip: integer(),
+          hide_costumes: boolean(),
           pow: integer(),
           sta: integer(),
           wis: integer(),
@@ -180,6 +181,7 @@ defmodule Aesir.Commons.Models.Character do
     field :last_login, :naive_datetime
     field :title_id, :integer, default: 0
     field :show_equip, :integer, default: 0
+    field :hide_costumes, :boolean, default: false
     field :pow, :integer, default: 0
     field :sta, :integer, default: 0
     field :wis, :integer, default: 0
@@ -270,6 +272,7 @@ defmodule Aesir.Commons.Models.Character do
       :last_login,
       :title_id,
       :show_equip,
+      :hide_costumes,
       :pow,
       :sta,
       :wis,
