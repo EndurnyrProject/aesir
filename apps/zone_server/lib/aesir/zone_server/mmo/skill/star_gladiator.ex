@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.StarGladiator do
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
+  alias Aesir.ZoneServer.Mmo.Skills.StarGladiator.Calendar
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @type slot :: :sun | :moon | :star
@@ -90,6 +91,34 @@ defmodule Aesir.ZoneServer.Mmo.Skill.StarGladiator do
   defp fits?(:moon, %{size: :medium, max_hp: hp}), do: hp >= 6000
   defp fits?(:star, %{size: :large, max_hp: hp}), do: hp >= 20_000
   defp fits?(_, _), do: false
+
+  @type influence :: :normal | :miracle
+  @slots [:sun, :moon, :star]
+
+  @doc "Checks the actual map designation, independent of day or Miracle."
+  @spec marked?(t(), slot(), String.t()) :: boolean()
+  def marked?(choices, slot, map_name), do: feeling(choices, slot) == map_name
+
+  @doc "Comfort needs the right map and day unless Miracle is active."
+  @spec comfort?(t(), slot(), String.t(), Date.t(), influence()) :: boolean()
+  def comfort?(_, _, _, _, :miracle), do: true
+
+  def comfort?(choices, slot, map_name, date, :normal) do
+    marked?(choices, slot, map_name) and Calendar.eligible?(slot, date)
+  end
+
+  @doc "Selects the first matching class before checking the learned Anger level."
+  @spec anger_slot(t(), integer(), influence()) :: slot() | nil
+  def anger_slot(_, _, :miracle), do: :star
+  def anger_slot(choices, id, :normal), do: Enum.find(@slots, &(hatred(choices, &1) == id))
+
+  @doc "Selects the first matching class eligible on the day of the kill."
+  @spec blessing_slot(t(), integer(), influence(), Date.t()) :: slot() | nil
+  def blessing_slot(_, _, :miracle, _), do: :star
+
+  def blessing_slot(choices, id, :normal, date) do
+    Enum.find(@slots, &(hatred(choices, &1) == id and Calendar.eligible?(&1, date)))
+  end
 
   @doc "Empties all three maps and all three classes together."
   @spec clear(t()) :: t()
