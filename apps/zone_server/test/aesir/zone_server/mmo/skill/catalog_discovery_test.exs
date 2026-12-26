@@ -244,6 +244,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CatalogDiscoveryTest do
       Aesir.ZoneServer.Mmo.Skills.Sniper.Formulas,
       Aesir.ZoneServer.Mmo.Skills.Rogue.PlagiarismCopyable,
       Aesir.ZoneServer.Mmo.Skills.Rogue.StripCommon,
+      Aesir.ZoneServer.Mmo.Skills.StarGladiator.Anger,
       Aesir.ZoneServer.Mmo.Skills.StarGladiator.Calendar,
       Aesir.ZoneServer.Mmo.Skills.StarGladiator.Comfort,
       Aesir.ZoneServer.Mmo.Skills.StarGladiator.Info,

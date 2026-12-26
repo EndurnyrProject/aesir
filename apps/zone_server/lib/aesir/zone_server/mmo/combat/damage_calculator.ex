@@ -43,6 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
   alias Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal, as: RenewalAttack
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscKatar
+  alias Aesir.ZoneServer.Mmo.Skills.StarGladiator.Anger
 
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -1481,6 +1482,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageCalculator do
           Map.get(attacker_modifiers, :crit_atk_rate, 0),
       non_crit_atk_rate: EquipmentBonuses.non_crit_atk_rate(attacker),
       ignore_noncrit_atk_bonus: Catalog.flag?(skill_id, :ignore_noncrit_atk_bonus),
+      anger_rate: Anger.rate(attacker, defender),
       kihop_rate:
         if(Catalog.flag?(skill_id, :ignore_kihop),
           do: 0,

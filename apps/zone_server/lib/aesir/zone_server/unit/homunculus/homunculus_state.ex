@@ -251,6 +251,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.HomunculusState do
       combat_stats: struct!(CombatStats, Map.drop(state.combat_stats, @regen_stats)),
       max_hp: state.max_hp,
       max_sp: state.max_sp,
+      homunculus_class_id: state.class_id,
       progression: %{base_level: state.level, job_level: 1},
       element: state.element,
       race: state.race,

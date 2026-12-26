@@ -94,6 +94,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.PreRenewal do
     |> PhysicalAttack.add_rate(-Map.get(context, :skill_taken_rate, 0))
     |> PhysicalAttack.status_damage(context)
     |> PhysicalAttack.add_rate(Map.get(context, :status_damage_rate, 0))
+    |> PhysicalAttack.add_rate(Map.get(context, :anger_rate, 0))
   end
 
   @doc "Applies the shared defense decision, then the hand's refine, minimum and masteries."

@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Combatant do
 
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
   alias Aesir.ZoneServer.Mmo.MobManagement.MobMode
+  alias Aesir.ZoneServer.Mmo.Skill.StarGladiator
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.WeaponHand
   alias Aesir.ZoneServer.Unit.Ref
@@ -104,6 +105,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Combatant do
     field :advanced_katar_level, integer(), default: 0
     field :faith_level, integer(), default: 0
     field :skin_temper_level, integer(), default: 0
+
+    field :anger,
+          {StarGladiator.t(), %{sun: integer(), moon: integer(), star: integer()}}
+
     field :kihop_level, integer(), default: 0
     # Learned levels that extend flagged skill ranges (0 for non-players).
     field :vulture_eye_level, non_neg_integer(), default: 0
@@ -126,6 +131,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Combatant do
     # Monster database id (mob class), set only for mob defenders. Keys the
     # per-monster physical damage bonus (add_damage_class); nil for players.
     field :monster_id, integer()
+    field :homunculus_class_id, integer()
 
     # The player whose equipment procs answer for this attacker's hits. Set for
     # a player-owned monster summon (its owner), nil otherwise.

@@ -109,11 +109,19 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
   """
   @spec calculate_components(components(), PhysicalAttack.context()) :: integer()
   def calculate_components(components, context) do
+    anger = Map.get(context, :anger_rate, 0)
+
     status =
-      components.status_atk |> modified_component(context, :status) |> status_rate(context)
+      components.status_atk
+      |> modified_component(context, :status)
+      |> status_rate(context)
+      |> PhysicalAttack.add_rate(anger)
 
     mastery =
-      components.mastery_atk |> modified_component(context, :status) |> status_rate(context)
+      components.mastery_atk
+      |> modified_component(context, :status)
+      |> status_rate(context)
+      |> PhysicalAttack.add_rate(anger)
 
     weapon =
       components.weapon_atk
@@ -122,6 +130,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
       |> Kernel.+(Map.get(context, :post_card_weapon_atk, 0))
       |> status_rate(context)
       |> edp_component(context)
+      |> PhysicalAttack.add_rate(anger)
 
     equipment =
       components.flat_atk
@@ -129,6 +138,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
       |> Kernel.+(Map.get(context, :post_card_equip_atk, 0))
       |> status_rate(context)
       |> edp_component(context)
+      |> PhysicalAttack.add_rate(anger)
 
     percent_atk = PhysicalAttack.damage_multiplier(components.percent_atk, context)
 

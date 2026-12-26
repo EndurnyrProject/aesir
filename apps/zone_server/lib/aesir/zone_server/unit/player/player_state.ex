@@ -1190,6 +1190,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
       beast_bane_level: PlayerStats.skill_level(state.stats, 126),
       dragonology_level: PlayerStats.skill_level(state.stats, 284),
       advanced_katar_level: PlayerStats.skill_level(state.stats, 376),
+      anger: anger(state),
       kihop_level: PlayerStats.skill_level(state.stats, 424),
       faith_level: PlayerStats.skill_level(state.stats, 248),
       skin_temper_level: PlayerStats.skill_level(state.stats, 109),
@@ -1203,6 +1204,13 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
       spirit_spheres: held_spirit_spheres(state),
       cast_defense_reduction: Catalog.cast_defense_reduction(cast_skill(state))
     })
+  end
+
+  defp anger(%{stats: stats, star_gladiator: choices}) do
+    sun = PlayerStats.skill_level(stats, 435)
+    moon = PlayerStats.skill_level(stats, 436)
+    star = PlayerStats.skill_level(stats, 437)
+    if sun + moon + star > 0, do: {choices, %{sun: sun, moon: moon, star: star}}
   end
 
   defp cast_skill(%{casting: %{skill_id: id}}), do: id

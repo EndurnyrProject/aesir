@@ -355,6 +355,9 @@
 432	SG_MOON_COMFORT	Self	none	none	none	Self	none	none	none
 433	SG_STAR_COMFORT	Self	none	none	none	Self	none	none	none
 434	SG_HATE	Attack	none	none	none	Attack	none	none	none
+435	SG_SUN_ANGER	Passive	none	none	none	Passive	none	none	none
+436	SG_MOON_ANGER	Passive	none	none	none	Passive	none	none	none
+437	SG_STAR_ANGER	Passive	none	none	none	Passive	none	none	none
 441	SG_DEVIL	Passive	none	none	none	Passive	none	none	none
 445	SL_ALCHEMIST	Support	none	none	NoTargetSelf	Support	none	none	NoTargetSelf
 446	AM_BERSERKPITCHER	Support	none	none	none	Support	none	none	none
