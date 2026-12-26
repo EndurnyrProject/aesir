@@ -220,6 +220,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     field :pending_fame_awards, [Fame.award_event()], default: []
     field :star_gladiator, StarGladiator.t(), default: %StarGladiator{}
 
+    field :pending_star_gladiator_info,
+          {:saved | :existing, StarGladiator.slot(), String.t() | non_neg_integer()}
+
     # TaeKwon Mission (`Mmo.Skill.TaekwonMission`), and the mission feedback a
     # Taekwon Mission cast staged for the owner after its cost is published.
     field :taekwon_mission, TaekwonMission.t(), default: %TaekwonMission{}

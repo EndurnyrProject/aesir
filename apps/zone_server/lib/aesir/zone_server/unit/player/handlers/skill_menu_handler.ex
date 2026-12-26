@@ -35,6 +35,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
   alias Aesir.Net.SkillMenuReply
   alias Aesir.ZoneServer.Mmo.ItemManagement.Production.Produce
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.Skills.StarGladiator.Info, as: StarGladiatorInfo
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Network.MessageRouter
@@ -180,6 +181,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
   @spec clear(SessionState.t() | map()) :: SessionState.t() | map()
   def clear(state), do: Map.replace(state, :pending_skill_menu, nil)
 
+  @doc "Drops only a pending Feeling confirmation, leaving unrelated menus alone."
+  @spec clear_feeling(SessionState.t()) :: SessionState.t()
+  def clear_feeling(%{pending_skill_menu: %{skill_id: 427}} = state), do: clear(state)
+  def clear_feeling(state), do: state
+
   @doc """
   Handles a client `SkillMenuReply` against the pending menu.
 
@@ -192,6 +198,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
   a `selected_id: 0` cancel sentinel would have swallowed.
   """
   @spec handle_reply(SkillMenuReply.t(), map()) :: {:noreply, map()}
+  def handle_reply(%SkillMenuReply{}, %{game_state: nil} = state), do: {:noreply, clear(state)}
+
   def handle_reply(%SkillMenuReply{} = reply, %{pending_skill_menu: nil} = state) do
     debug_drop(state, "no menu is pending", reply)
     {:noreply, state}
@@ -303,6 +311,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
 
         cleared
         |> StateCommit.commit(drain_production_result(state.connection_pid, game_state))
+        |> StarGladiatorInfo.drain()
         |> reconcile_worn_change(state.game_state)
         |> SkillHandler.drain_warp()
 

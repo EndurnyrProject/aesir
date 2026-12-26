@@ -45,6 +45,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcher
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
+  alias Aesir.ZoneServer.Mmo.Skills.StarGladiator.Info, as: StarGladiatorInfo
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Earthscroll
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -2210,6 +2211,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     state
     |> SpiritSphereHandler.apply_skill_cost_effects(sphere_cost_plan)
     |> drain_taekwon_mission_info()
+    |> StarGladiatorInfo.drain()
     |> drain_hp_loss()
     |> drain_production_result()
     |> drain_forced_movement(skill_id)

@@ -39,6 +39,26 @@ defmodule Aesir.ZoneServer.Mmo.Skill.StarGladiator do
     )
   end
 
+  @doc "The celestial designation selected by skill level."
+  @spec slot(1..3) :: slot()
+  def slot(1), do: :sun
+  def slot(2), do: :moon
+  def slot(3), do: :star
+
+  @maps %{sun: :feel_sun, moon: :feel_moon, star: :feel_star}
+
+  @doc "The map remembered in this slot, if any."
+  @spec feeling(t(), slot()) :: String.t() | nil
+  def feeling(choices, slot), do: Map.fetch!(choices, Map.fetch!(@maps, slot))
+
+  @doc "A map may be shared across slots, but an occupied slot cannot change."
+  @spec feel(t(), slot(), String.t()) :: {:ok, t()} | {:error, :occupied}
+  def feel(choices, slot, map_name) do
+    if feeling(choices, slot),
+      do: {:error, :occupied},
+      else: {:ok, Map.replace!(choices, Map.fetch!(@maps, slot), map_name)}
+  end
+
   @doc "Empties all three maps and all three classes together."
   @spec clear(t()) :: t()
   def clear(%__MODULE__{}), do: %__MODULE__{}
@@ -66,7 +86,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.StarGladiator do
     end
   end
 
-  defp lineage?(job_id) do
+  @doc "Whether the job belongs to the Star Gladiator branch."
+  @spec lineage?(non_neg_integer()) :: boolean()
+  def lineage?(job_id) do
     {:ok, mask} = JobMapid.constant("EAJ_UPPERMASK")
     Bitwise.band(JobMapid.from_job(job_id), mask) == JobMapid.from_job(:star_gladiator)
   end

@@ -344,6 +344,7 @@
 424	TK_POWER	Normal	Normal
 425	TK_SEVENWIND	Single	Single
 426	TK_HIGHJUMP	Single	Single
+427	SG_FEEL	Single	Single
 445	SL_ALCHEMIST	Single	Single
 446	AM_BERSERKPITCHER	Single	Single
 447	SL_MONK	Single	Single

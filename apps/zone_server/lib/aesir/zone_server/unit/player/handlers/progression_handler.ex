@@ -64,6 +64,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.FalconHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.MountHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerEvents
@@ -468,6 +469,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
 
     %{dismissed_state | game_state: %{game_state | stats: stats}}
     |> cleanup_dropped_skills(dropped_ids)
+    |> SkillMenuHandler.clear_feeling()
     |> finish_reset_skills(previous_game_state)
   end
 
@@ -783,6 +785,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
       StatusDisplay.player_option(game_state)
     )
     |> Enum.each(&send_sprite(state, game_state, &1))
+
+    new_state =
+      if StarGladiator.lineage?(job_id),
+        do: new_state,
+        else: SkillMenuHandler.clear_feeling(new_state)
 
     {:ok, end_soul_link(new_state)}
   end

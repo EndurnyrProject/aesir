@@ -5,6 +5,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.Info do
   alias Aesir.ZoneServer.Mmo.Skill.StarGladiator
   alias Aesir.ZoneServer.Network.MessageRouter
 
+  alias Aesir.ZoneServer.Unit.Player.SessionState
+
+  @doc "Sends a result once, after the owning session commits the cast or reply."
+  @spec drain(SessionState.t()) :: SessionState.t()
+  def drain(%{game_state: %{pending_star_gladiator_info: {result, slot, value}} = player} = state) do
+    send_result(state.connection_pid, result, slot, value)
+    %{state | game_state: %{player | pending_star_gladiator_info: nil}}
+  end
+
+  def drain(state), do: state
+
   @results %{saved: :SAVED, existing: :EXISTING}
   @slots %{sun: :SUN, moon: :MOON, star: :STAR}
 
