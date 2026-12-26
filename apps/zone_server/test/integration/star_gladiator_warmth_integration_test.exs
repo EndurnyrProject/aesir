@@ -24,6 +24,8 @@ defmodule Aesir.ZoneServer.Integration.StarGladiatorWarmthIntegrationTest do
         base_level: 90,
         job_level: 50,
         sp: 100,
+        hp: 3000,
+        max_hp: 3000,
         int: 60,
         last_map: "prontera",
         sg_feel_star: "prontera",
@@ -48,6 +50,9 @@ defmodule Aesir.ZoneServer.Integration.StarGladiatorWarmthIntegrationTest do
                level: 5
              })
 
+    StatusStorage.apply_status(:player, id, :sc_fusion, val1: 1)
+    stats = get_player_state(player.pid).stats
+    charge = div(stats.derived_stats.max_hp * 2, 100)
     target = start_mob_session(position: {154, 150}, max_hp: 50_000, vit: 0, agi: 0, luk: 0)
     cast = %SkillCast{skill_id: 430, level: 3, target_id: id}
     simulate_incoming_message(player.pid, cast)
@@ -64,6 +69,11 @@ defmodule Aesir.ZoneServer.Integration.StarGladiatorWarmthIntegrationTest do
     Manager.tick(manager)
     assert_eventually(fn -> get_mob_state(target.pid).x in 156..159 end)
     assert sp(player) == 88
+
+    assert_eventually(fn ->
+      get_player_state(player.pid).stats.current_state.hp == stats.current_state.hp - charge
+    end)
+
     assert get_mob_state(target.pid).hp < 50_000
     end_player_session(player)
     assert_eventually(fn -> is_nil(Storage.get(gid)) end)

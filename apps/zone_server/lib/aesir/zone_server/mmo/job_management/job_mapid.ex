@@ -319,6 +319,8 @@ defmodule Aesir.ZoneServer.Mmo.JobManagement.JobMapid do
   mounted `*2` forms and the `max_basic`/`job_max` placeholders).
   """
   @spec from_job(atom() | integer()) :: integer()
+  def from_job(:star_gladiator2), do: from_job(:star_gladiator)
+  def from_job(:baby_star_gladiator2), do: from_job(:baby_star_gladiator)
   def from_job(job) when is_atom(job), do: Map.get(@atom_to_mapid, job, -1)
 
   def from_job(job_id) when is_integer(job_id) do

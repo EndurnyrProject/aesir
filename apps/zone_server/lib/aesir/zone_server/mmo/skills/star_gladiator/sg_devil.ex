@@ -35,7 +35,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.SgDevil do
   @spec sync(pid() | nil, PlayerState.t(), PlayerState.t() | nil) :: :ok
   def sync(pid, player, previous \\ nil)
 
-  def sync(pid, %PlayerState{stats: stats} = player, previous) when is_pid(pid) do
+  def sync(pid, %PlayerState{stats: %Stats{} = stats} = player, previous) when is_pid(pid) do
     if is_nil(previous) or previous.stats.progression != stats.progression or
          previous.stats.granted_skills != stats.granted_skills do
       on = active?(stats)

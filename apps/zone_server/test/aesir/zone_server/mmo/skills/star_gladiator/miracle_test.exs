@@ -113,6 +113,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.MiracleTest do
     OnHitEffects.counter_stage(
       build(:player_combatant, unit_id: @id),
       build(:mob_combatant),
-      event, attack_flag: flag, miracle_draw: draw)
+      event,
+      attack_flag: flag,
+      miracle_draw: draw
+    )
   end
 end

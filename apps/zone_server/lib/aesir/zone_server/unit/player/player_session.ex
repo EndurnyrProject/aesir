@@ -131,7 +131,16 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   @doc "Queues one Union debit against the HP in the owning session."
   @spec fusion_loss(pid(), atom()) :: :ok
-  def fusion_loss(pid, target_type), do: GenServer.cast(pid, {:unit, {:fusion_loss, target_type}})
+  def fusion_loss(pid, target_type) when pid == self() do
+    # Finish this swing before queued actions can change HP. The one-shot
+    # alias retires on delivery, preserving order among multiple charges.
+    :erlang.send(:erlang.alias([:priority, :reply]), {:fusion_loss, target_type}, [:priority])
+  end
+
+  def fusion_loss(pid, target_type) do
+    send(pid, {:fusion_loss, target_type})
+    :ok
+  end
 
   @doc """
   Applies passive, nonlethal HP loss: at most down to 1 HP, without the damage
@@ -1068,6 +1077,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     {:noreply, state}
   end
 
+  def handle_info({:fusion_loss, target_type}, state),
+    do: HealthHandler.fusion_loss(target_type, state)
+
   def handle_info({:warmth_pass, id, time, targets}, state),
     do: {:noreply, WarmthHandler.pass(state, id, time, targets)}
 
@@ -1792,9 +1804,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
-  def handle_cast({:unit, {:fusion_loss, target_type}}, state),
-    do: HealthHandler.fusion_loss(target_type, state)
-
   def handle_cast({:unit, {:apply_passive_hp_loss, amount}}, state) do
     HealthHandler.apply_passive_hp_loss(amount, state)
   end

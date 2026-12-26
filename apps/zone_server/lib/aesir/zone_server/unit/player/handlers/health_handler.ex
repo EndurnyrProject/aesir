@@ -455,7 +455,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   @spec fusion_loss(atom(), SessionState.t()) :: {:noreply, SessionState.t()}
   def fusion_loss(target_type, %{game_state: %{stats: stats}} = state) do
     amount = Fusion.loss(target_type, stats.current_state.hp, stats.derived_stats.max_hp)
-    if amount > 0, do: apply_damage(amount, nil, state), else: {:noreply, state}
+
+    if amount > 0,
+      do: apply_damage(amount, nil, %{passive?: true}, state),
+      else: {:noreply, state}
   end
 
   # Legacy callers (mostly tests) hand death attribution a bare character id;

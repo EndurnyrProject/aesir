@@ -750,6 +750,31 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
     game_state = %{game_state | stats: stats, view_clothes_color: view_clothes_color}
     progression = stats.progression
 
+    {choices, choice_fields} =
+      StarGladiator.on_job_change(
+        game_state.star_gladiator,
+        previous_game_state.stats.progression.job_id,
+        job_id
+      )
+
+    fields =
+      [
+        class: job_id,
+        job_change_levels: progression.job_change_levels,
+        learned_skills: Learned.dump(progression.learned_skills)
+      ] ++ mission_persist ++ choice_fields
+
+    game_state = %{game_state | star_gladiator: choices}
+
+    with {:ok, _} <- persist(game_state, fields) do
+      publish_job_change(state, previous_game_state, game_state)
+    end
+  end
+
+  defp publish_job_change(state, previous_game_state, game_state) do
+    stats = game_state.stats
+    progression = stats.progression
+    job_id = progression.job_id
     StatusSync.send_param(state.connection_pid, StatusParams.job_level(), progression.job_level)
     push_ap_params(state.connection_pid, stats)
     send_look(state, game_state, LookType.base(), job_id)
@@ -758,26 +783,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
     send_look(state, game_state, LookType.body2(), job_id)
     MessageRouter.send_to(state.connection_pid, SkillListView.build(progression))
 
-    {choices, choice_fields} =
-      StarGladiator.on_job_change(
-        game_state.star_gladiator,
-        previous_game_state.stats.progression.job_id,
-        job_id
-      )
+    {:noreply, new_state} = publish(previous_game_state, state, game_state, progression)
 
-    {:noreply, new_state} =
-      commit_from(
-        previous_game_state,
-        state,
-        %{game_state | star_gladiator: choices},
-        progression,
-        [
-          class: job_id,
-          job_change_levels: progression.job_change_levels,
-          learned_skills: Learned.dump(progression.learned_skills)
-        ] ++
-          mission_persist ++ choice_fields
+    Enum.each([TaekwonBoard, AlchemistBoard], fn board ->
+      board.job_changed(
+        game_state.character_id,
+        previous_game_state.stats.progression.job_id,
+        job_id,
+        game_state.fame
       )
+    end)
 
     game_state.character_id
     |> Appearance.equipment_looks(
@@ -839,32 +854,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   end
 
   defp commit_from(previous_game_state, state, game_state, progression, extra_persist) do
-    new_state = %{state | game_state: game_state}
+    persist(game_state, extra_persist)
+    publish(previous_game_state, state, game_state, progression)
+  end
 
-    sync_client(new_state, progression)
-    persisted = persist(game_state, extra_persist)
-
-    game_state =
-      case persisted do
-        {:error, _} -> %{game_state | star_gladiator: previous_game_state.star_gladiator}
-        _ -> game_state
-      end
-
+  defp publish(previous_game_state, state, game_state, progression) do
+    sync_client(%{state | game_state: game_state}, progression)
     new_state = StateCommit.commit(%{state | game_state: previous_game_state}, game_state)
-
     PlayerEvents.progression_changed(game_state.character_id)
-
-    if Keyword.has_key?(extra_persist, :class) and match?({:ok, _}, persisted) do
-      Enum.each([TaekwonBoard, AlchemistBoard], fn board ->
-        board.job_changed(
-          game_state.character_id,
-          previous_game_state.stats.progression.job_id,
-          progression.job_id,
-          game_state.fame
-        )
-      end)
-    end
-
     {:noreply, new_state}
   end
 

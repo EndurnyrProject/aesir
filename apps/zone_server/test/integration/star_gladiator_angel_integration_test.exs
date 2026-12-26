@@ -74,6 +74,10 @@ defmodule Aesir.ZoneServer.Integration.StarGladiatorAngelIntegrationTest do
     end_player_session(session)
     next = start.()
     on_exit(fn -> end_player_session(next) end)
-    assert get_player_state(next.pid).star_gladiator == %StarGladiator{}
+    choices = get_player_state(next.pid).star_gladiator
+    assert choices == %StarGladiator{}
+    refute StarGladiator.marked?(choices, :star, "prontera")
+    refute StarGladiator.anger_slot(choices, 1002, :normal)
+    refute StarGladiator.blessing_slot(choices, 1002, :normal, ~D[2026-01-01])
   end
 end
