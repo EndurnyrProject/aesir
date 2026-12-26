@@ -40,6 +40,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Learned
+  alias Aesir.ZoneServer.Mmo.Skill.StarGladiator
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonMission
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonRanker
   alias Aesir.ZoneServer.Mmo.Skills.Hunter.HtFalcon
@@ -755,18 +756,25 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
     send_look(state, game_state, LookType.body2(), job_id)
     MessageRouter.send_to(state.connection_pid, SkillListView.build(progression))
 
+    {choices, choice_fields} =
+      StarGladiator.on_job_change(
+        game_state.star_gladiator,
+        previous_game_state.stats.progression.job_id,
+        job_id
+      )
+
     {:noreply, new_state} =
       commit_from(
         previous_game_state,
         state,
-        game_state,
+        %{game_state | star_gladiator: choices},
         progression,
         [
           class: job_id,
           job_change_levels: progression.job_change_levels,
           learned_skills: Learned.dump(progression.learned_skills)
         ] ++
-          mission_persist
+          mission_persist ++ choice_fields
       )
 
     game_state.character_id
@@ -828,6 +836,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
 
     sync_client(new_state, progression)
     persisted = persist(game_state, extra_persist)
+
+    game_state =
+      case persisted do
+        {:error, _} -> %{game_state | star_gladiator: previous_game_state.star_gladiator}
+        _ -> game_state
+      end
+
     new_state = StateCommit.commit(%{state | game_state: previous_game_state}, game_state)
 
     PlayerEvents.progression_changed(game_state.character_id)
@@ -945,6 +960,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
         Logger.error(
           "Failed to update character #{game_state.character_id}: #{inspect(reason)}, fields: #{inspect(fields)}"
         )
+
+        {:error, reason}
 
       result ->
         result

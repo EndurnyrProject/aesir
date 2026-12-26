@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.ForcedMovement
   alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
+  alias Aesir.ZoneServer.Mmo.Skill.StarGladiator
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonMission
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
@@ -217,6 +218,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     field :fame, non_neg_integer(), default: 0
     field :potion_success_counter, non_neg_integer(), default: 0
     field :pending_fame_awards, [Fame.award_event()], default: []
+    field :star_gladiator, StarGladiator.t(), default: %StarGladiator{}
+
     # TaeKwon Mission (`Mmo.Skill.TaekwonMission`), and the mission feedback a
     # Taekwon Mission cast staged for the owner after its cost is published.
     field :taekwon_mission, TaekwonMission.t(), default: %TaekwonMission{}
@@ -446,6 +449,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
       temp_vars: %{},
       zeny: character.zeny,
       fame: character.fame,
+      star_gladiator: StarGladiator.load(character),
       taekwon_mission: TaekwonMission.load(character),
 
       # e_option sprite-state bitmask (persisted; carries the riding bit)

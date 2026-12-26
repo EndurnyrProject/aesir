@@ -76,6 +76,12 @@ defmodule Aesir.Commons.Models.Character do
           fame_order: integer(),
           taekwon_mission_mob_id: integer(),
           taekwon_mission_count: integer(),
+          sg_feel_sun: String.t() | nil,
+          sg_feel_moon: String.t() | nil,
+          sg_feel_star: String.t() | nil,
+          sg_hate_sun: integer() | nil,
+          sg_hate_moon: integer() | nil,
+          sg_hate_star: integer() | nil,
           rename: integer(),
           delete_date: NaiveDateTime.t() | nil,
           moves: integer(),
@@ -169,6 +175,12 @@ defmodule Aesir.Commons.Models.Character do
     field :fame_order, :integer, default: 0
     field :taekwon_mission_mob_id, :integer, default: 0
     field :taekwon_mission_count, :integer, default: 0
+    field :sg_feel_sun, :string
+    field :sg_feel_moon, :string
+    field :sg_feel_star, :string
+    field :sg_hate_sun, :integer
+    field :sg_hate_moon, :integer
+    field :sg_hate_star, :integer
     field :rename, :integer, default: 0
     field :delete_date, :naive_datetime
     field :moves, :integer, default: 0
@@ -260,6 +272,12 @@ defmodule Aesir.Commons.Models.Character do
       :fame,
       :taekwon_mission_mob_id,
       :taekwon_mission_count,
+      :sg_feel_sun,
+      :sg_feel_moon,
+      :sg_feel_star,
+      :sg_hate_sun,
+      :sg_hate_moon,
+      :sg_hate_star,
       :rename,
       :delete_date,
       :moves,
