@@ -43,6 +43,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel do
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.LifecyclePolicy
   alias Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel.Tick
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.SplitStatus
@@ -89,7 +90,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Paladin.PaGospel do
        interval: @interval,
        duration: @duration,
        unit_range: 0,
-       no_overlap: true
+       no_overlap: true,
+       lifecycle_policy: %LifecyclePolicy{on_caster_death: :expire}
      }}
   end
 

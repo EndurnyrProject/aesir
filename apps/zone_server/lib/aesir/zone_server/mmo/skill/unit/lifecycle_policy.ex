@@ -3,16 +3,22 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.LifecyclePolicy do
   Bounded actions for a skill-unit group when its caster or target disappears,
   plus an optional exclusive family.
 
-  A group either expires or skips its scheduled action until normal expiry.
-  A caster death event uses `on_caster_death` when set, otherwise it uses the
-  same policy as caster departure. An override does not change scheduled
-  availability checks.
+  A caster that leaves the map ends its group (`on_caster_loss`), or the group
+  skips its scheduled actions until normal expiry. A caster that dies leaves
+  its group acting until it expires (`on_caster_death: :continue`): a dead
+  player's field still strikes, a dead monster's deals no damage. A group that
+  belongs to a status or a sequence the death ends declares `:expire`. A monster
+  no spawn placed leaves the world as it dies, so its groups follow
+  `on_caster_loss`.
   """
 
   use TypedStruct
 
   @typedoc "A supported loss action for a persistent skill-unit group."
   @type action :: :expire | :skip_action
+
+  @typedoc "What a group does when its caster dies."
+  @type death_action :: :continue | :expire
 
   @typedoc """
   The optional mutually exclusive family this group belongs to.
@@ -39,7 +45,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.LifecyclePolicy do
 
   typedstruct do
     field :on_caster_loss, action(), default: :expire
-    field :on_caster_death, action() | nil, default: nil
+    field :on_caster_death, death_action(), default: :continue
     field :on_target_loss, action(), default: :expire
     field :exclusive_family, exclusive_family(), default: nil
     field :inherit_family_duration, boolean(), default: false

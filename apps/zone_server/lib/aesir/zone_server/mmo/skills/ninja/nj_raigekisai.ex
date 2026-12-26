@@ -45,7 +45,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjRaigekisai do
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
-  alias Aesir.ZoneServer.Mmo.Skill.Unit.LifecyclePolicy
 
   @behaviour Active
   @behaviour Ground
@@ -83,8 +82,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjRaigekisai do
        interval: @interval,
        duration: @lifetime,
        unit_range: 0,
-       path_check: true,
-       lifecycle_policy: %LifecyclePolicy{on_caster_death: :skip_action}
+       path_check: true
      }}
   end
 

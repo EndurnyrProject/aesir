@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Traps do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombat
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapState
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapTransition
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @trap_item 1065
@@ -190,13 +191,22 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Traps do
          unit_available?
        )
        when is_integer(item_id) and item_id > 0 do
-    if unit_available?.(:player, caster_id, group.map_name) and TrapCombat.intact?(group) do
+    if owner_present?(caster_id, group.map_name, unit_available?) and TrapCombat.intact?(group) do
       {x, y} = group.center
       Coordinator.drop_items(group.map_name, [{item_id, 1, x, y, true}], x, y)
     end
   end
 
   defp maybe_drop_expired_trap(_group, _trap, _unit_available?), do: :ok
+
+  # A dead owner still lying on the map counts.
+  defp owner_present?(id, map_name, unit_available?) do
+    unit_available?.(:player, id, map_name) or
+      match?(
+        {:ok, {_module, %PlayerState{map_name: ^map_name, action_state: :dead}, _pid}},
+        UnitRegistry.get_unit(:player, id)
+      )
+  end
 
   @doc """
   The one unit a Spring Trap (`:spring`) or Remove Trap (`{:reclaim, owner}`)

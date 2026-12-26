@@ -42,6 +42,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterball do
   alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.LifecyclePolicy
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.Skills.Shared.WaterState
@@ -93,6 +94,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzWaterball do
             expires_at: System.monotonic_time(:millisecond) + @duration,
             next_tick_at: System.monotonic_time(:millisecond),
             visibility: :none,
+            lifecycle_policy: %LifecyclePolicy{on_caster_death: :expire},
             state: %{water_ball_sequence: true}
           },
           candidate_cells(map_name, {x, y}, level)

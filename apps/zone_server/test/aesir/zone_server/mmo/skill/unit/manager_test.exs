@@ -2286,7 +2286,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
   end
 
   describe "unit lifecycle events" do
-    test "caster death expires only indexed groups and duplicate events stay idempotent" do
+    test "caster death ends only the caster's groups tied to it, and duplicate events stay idempotent" do
       now = 10_000
       manager = start_manager(now)
 
@@ -2295,7 +2295,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
           next_tick_at: now + 5_000,
           expires_at: now + 10_000,
           state: %{test_pid: self()},
-          lifecycle_policy: %LifecyclePolicy{on_caster_loss: :expire}
+          lifecycle_policy: %LifecyclePolicy{on_caster_death: :expire}
         )
 
       unrelated =
@@ -2320,6 +2320,68 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
       assert :ok = Manager.tick(manager, now + 10_000)
       refute_received {:expired, 1}
       assert ^unrelated = Storage.get(2)
+    end
+
+    test "a dead caster's groups go on acting until they expire" do
+      now = 10_000
+
+      manager =
+        start_supervised!(
+          {Manager, name: nil, clock: fn -> now end, schedule_tick: fn _pid, _interval -> :ok end}
+        )
+
+      dead_player = %{build(:player_state) | action_state: :dead}
+      dead_mob = %{build(:mob_state, instance_id: 70) | is_dead: true, hp: 0}
+      register = &UnitRegistry.register_unit(&1, &2, &3.__struct__, &3, self())
+      :ok = register.(:player, dead_player.character_id, dead_player)
+      :ok = register.(:mob, 70, dead_mob)
+
+      group = fn id, type, caster_id ->
+        group(id,
+          caster_type: type,
+          caster_id: caster_id,
+          map_name: "prontera",
+          next_tick_at: now,
+          expires_at: now + 10_000,
+          state: %{test_pid: self()}
+        )
+      end
+
+      :ok = Manager.register(manager, group.(1, :player, dead_player.character_id))
+      :ok = Manager.register(manager, group.(2, :mob, 70))
+      :ok = Lifecycle.publish_death(:player, dead_player.character_id, "prontera")
+      :ok = Lifecycle.publish_death(:mob, 70, "prontera")
+      assert :ok = Manager.tick(manager, now)
+
+      # The monster's session is gone before its field is.
+      :ok = UnitRegistry.unregister_unit(:mob, 70)
+      assert :ok = Manager.tick(manager, now + 9_999)
+      assert %Group{} = Storage.get(1)
+      assert %Group{} = Storage.get(2)
+      refute_received {:expired, _group_id}
+
+      assert :ok = Manager.tick(manager, now + 10_000)
+      assert_received {:expired, 1}
+      assert_received {:expired, 2}
+    end
+
+    test "a monster no spawn placed takes its groups with it" do
+      now = 10_000
+      manager = start_manager(now)
+      summoned = build(:mob_state, instance_id: 71)
+      summoned = put_in(summoned.spawn_ref.summoned, true)
+      :ok = UnitRegistry.register_unit(:mob, 71, summoned.__struct__, summoned, self())
+
+      :ok =
+        Manager.register(
+          manager,
+          group(1, caster_type: :mob, caster_id: 71, state: %{test_pid: self()})
+        )
+
+      :ok = Lifecycle.publish_death(:mob, 71, "prontera")
+      assert :ok = Manager.tick(manager, now)
+
+      assert_received {:expired, 1}
     end
 
     test "map loss skips scheduled actions only on the old map" do

@@ -81,6 +81,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpBasilica do
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.LifecyclePolicy
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.SplitStatus
@@ -177,7 +178,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpBasilica do
        state: %{basilica: true},
        interval: @interval,
        duration: duration(level),
-       unit_range: 0
+       unit_range: 0,
+       lifecycle_policy: %LifecyclePolicy{on_caster_death: :expire}
      }}
   end
 

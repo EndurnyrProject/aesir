@@ -45,7 +45,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHyousyouraku do
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
-  alias Aesir.ZoneServer.Mmo.Skill.Unit.LifecyclePolicy
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Active
@@ -71,8 +70,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjHyousyouraku do
        interval: definition.hit_interval,
        duration: Definition.level_value(definition.unit_duration, level),
        unit_range: 0,
-       path_check: true,
-       lifecycle_policy: %LifecyclePolicy{on_caster_death: :skip_action}
+       path_check: true
      }}
   end
 

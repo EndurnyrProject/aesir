@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteorTest do
   use ExUnit.Case, async: false
 
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.Factory, only: [build: 2]
   import Mimic
 
   alias Aesir.Net.GroundSkill
@@ -14,7 +15,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteorTest do
   alias Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteor
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Lifecycle
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :setup_ets_tables
   setup :verify_on_exit!
@@ -301,6 +305,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteorTest do
 
       refute_received {:impact, _}
       assert Storage.get(1) == nil
+    end
+
+    test "a meteor whose caster died since the cast still falls and strikes" do
+      dead = build(:player_state, character_id: @caster_id, map_name: @map_name)
+      dead = %{dead | action_state: :dead}
+      :ok = UnitRegistry.register_unit(:player, @caster_id, PlayerState, dead, self())
+      manager = start_manager(unit_available?: &Manager.default_unit_available?/3)
+      :ok = Manager.register(manager, meteor(1))
+      :ok = Lifecycle.publish_death(:player, @caster_id, @map_name)
+
+      :ok = Manager.tick(manager, 0)
+      assert_received %GroundSkill{skill_id: 83}
+      :ok = Manager.tick(manager, 700)
+      assert_received {:impact, {:mob, 2001}}
     end
 
     test "a meteor whose caster is gone never falls and ends at its full duration unstruck" do

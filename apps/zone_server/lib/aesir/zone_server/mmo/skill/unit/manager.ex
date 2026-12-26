@@ -588,7 +588,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
   defp apply_lifecycle_event(group_id, relation, event) do
     with %Group{} = group <- Storage.get(group_id),
          true <- affects_group?(event, group) do
-      apply_lifecycle_policy(group, relation, event.reason)
+      apply_lifecycle_policy(group, relation, event)
     else
       _ -> :ok
     end
@@ -600,18 +600,32 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
     old_map == map_name
   end
 
-  defp apply_lifecycle_policy(%Group{lifecycle_policy: policy} = group, relation, reason) do
-    case event_policy_action(policy, relation, reason) do
+  defp apply_lifecycle_policy(%Group{lifecycle_policy: policy} = group, relation, event) do
+    case event_policy_action(policy, relation, event) do
       :expire -> GroupLifecycle.cleanup_with_reason(group, :SKILL_UNIT_DESPAWN_REASON_LIFECYCLE)
       :skip_action -> :ok
+      :continue -> outlive_caster(group)
     end
   end
 
-  defp event_policy_action(policy, :caster, :death),
-    do: policy.on_caster_death || policy.on_caster_loss
+  # A dead monster's session ends before its group does; a dead player's stays.
+  defp outlive_caster(%Group{caster_type: :player}), do: :ok
+  defp outlive_caster(%Group{} = group), do: Storage.update(%{group | caster_dead?: true})
 
-  defp event_policy_action(policy, relation, _reason),
+  defp event_policy_action(policy, :caster, %Event{reason: :death} = event),
+    do: if(leaves_world?(event), do: policy.on_caster_loss, else: policy.on_caster_death)
+
+  defp event_policy_action(policy, relation, _event),
     do: Map.fetch!(policy, policy_field(relation))
+
+  defp leaves_world?(%Event{unit_type: :mob, unit_id: id}) do
+    match?(
+      {:ok, {_module, %MobState{spawn_ref: %{summoned: true}}, _pid}},
+      UnitRegistry.get_unit(:mob, id)
+    )
+  end
+
+  defp leaves_world?(_event), do: false
 
   defp policy_field(:caster), do: :on_caster_loss
   defp policy_field(:target), do: :on_target_loss
@@ -738,9 +752,25 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
   end
 
   defp lifecycle_action(%Group{} = group, unit_available?) do
-    case loss_action(group, :caster, unit_available?) do
+    case caster_action(group, unit_available?) do
       :continue -> loss_action(group, :target, unit_available?)
       action -> action
+    end
+  end
+
+  defp caster_action(%Group{caster_dead?: true}, _unit_available?), do: :continue
+
+  defp caster_action(%Group{} = group, unit_available?) do
+    if dead_on_map?(group),
+      do: group.lifecycle_policy.on_caster_death,
+      else: loss_action(group, :caster, unit_available?)
+  end
+
+  defp dead_on_map?(%Group{caster_type: type, caster_id: id, map_name: map_name}) do
+    case UnitRegistry.get_unit(type, id) do
+      {:ok, {_module, %PlayerState{map_name: ^map_name, action_state: :dead}, _pid}} -> true
+      {:ok, {_module, %MobState{map_name: ^map_name, is_dead: true}, _pid}} -> true
+      _other -> false
     end
   end
 

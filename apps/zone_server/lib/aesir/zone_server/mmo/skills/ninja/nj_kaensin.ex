@@ -72,8 +72,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKaensin do
        unit_range: 0,
        path_check: true,
        lifecycle_policy: %LifecyclePolicy{
-         family_companion: ElementField.family(),
-         on_caster_death: :skip_action
+         family_companion: ElementField.family()
        }
      }}
   end

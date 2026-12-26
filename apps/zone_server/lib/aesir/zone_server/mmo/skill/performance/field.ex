@@ -169,7 +169,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.Field do
       state: %{},
       interval: 1_000,
       duration: Definition.table_at_level(definition.duration, level),
-      lifecycle_policy: %LifecyclePolicy{exclusive_family: :performance}
+      lifecycle_policy: %LifecyclePolicy{exclusive_family: :performance, on_caster_death: :expire}
     }
 
     if perf.kind in [:song, :dance] or perf.tick != nil,

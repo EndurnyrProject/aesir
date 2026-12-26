@@ -7,8 +7,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteor do
   no meteor. Meteor `i` starts falling `i - 1` seconds after the cast, shown to
   everyone in range, and lands 700 ms later, striking every enemy within 3
   cells of it in line of sight with one fire hit of several divisions that
-  stuns 3% per level. A meteor whose caster is gone when it would start
-  falling never falls; one landing on Land Protector strikes nobody.
+  stuns 3% per level. A meteor still falls after its caster died, but
+  never once its caster left the map; one landing on Land Protector strikes nobody.
 
   Renewal: each meteor strikes 2 to 7 times by level at 125% MATK per hit, with
   a 4.5 s stun, a 6.3 s cast plus 1.5 s fixed, a 1 s delay and a 2.5 to 7 s

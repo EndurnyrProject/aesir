@@ -64,8 +64,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjSuiton do
        path_check: true,
        lifecycle_policy: %{
          ElementField.policy()
-         | family_clear: :always,
-           on_caster_death: :skip_action
+         | family_clear: :always
        }
      }}
   end
