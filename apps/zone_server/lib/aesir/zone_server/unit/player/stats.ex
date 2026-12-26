@@ -664,12 +664,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
     end
   end
 
-  defp card_bonus(stats, stat_name) when stat_name in @primary_stats,
+  @doc "The part of a stat's equipment bonus that comes from card-like sources (`{:card, stat}`)."
+  @spec card_bonus(t(), atom()) :: integer()
+  def card_bonus(stats, stat_name)
+
+  def card_bonus(stats, stat_name) when stat_name in @primary_stats,
     do:
       get_equipment_modifier(stats, {:card, stat_name}) +
         get_equipment_modifier(stats, {:card, :all_stats})
 
-  defp card_bonus(stats, stat_name), do: get_equipment_modifier(stats, {:card, stat_name})
+  def card_bonus(stats, stat_name), do: get_equipment_modifier(stats, {:card, stat_name})
 
   defp food_bonus(stats, stat_name), do: get_status_modifier(stats, {:own, stat_name})
 

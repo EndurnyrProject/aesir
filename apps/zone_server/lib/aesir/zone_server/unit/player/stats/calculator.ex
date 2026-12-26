@@ -755,9 +755,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
   defp equipped_weapon_type(%Stats{right_hand: %WeaponHand{subtype: subtype}}), do: subtype
   defp equipped_weapon_type(%Stats{equipment: equipment}), do: Stats.weapon_type(equipment)
 
+  # Only what the worn items, ammunition and combos give of a stat adds to the
+  # maximum HP or SP: not what their cards, options, a pet or a temporary card do.
   defp equipment_primary_stat_bonus(stats, stat_name) do
     Stats.get_equipment_modifier(stats, stat_name) +
-      Stats.get_equipment_modifier(stats, :all_stats)
+      Stats.get_equipment_modifier(stats, :all_stats) -
+      Stats.card_bonus(stats, stat_name)
   end
 
   @doc """

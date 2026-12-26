@@ -2109,6 +2109,37 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
       refute Map.has_key?(arrow, :str)
     end
 
+    test "only an item's own VIT and INT give a point of max HP and SP, not its card's or option's" do
+      stub(RandomOptions, :option, fn id ->
+        stat = %{3 => :vit, 4 => :int}[id]
+        program = [{:bonus, stat, {:random_option, :value}}]
+        {:ok, %Option{id: id, name: "STAT", program: program}}
+      end)
+
+      item = fn id, fields ->
+        struct!(ItemDefinition, [id: id, aegis_name: "hp_#{id}", name: "Hp #{id}"] ++ fields)
+      end
+
+      defs = %{
+        90_153 => item.(90_153, type: :armor, slots: 1, on_equip: [{:bonus, :all_stats, 10}]),
+        90_154 => item.(90_154, type: :card, on_equip: [{:bonus, :all_stats, 20}])
+      }
+
+      stub(ItemManagement, :get_item_by_id, &Map.fetch(defs, &1))
+
+      row = %{
+        equipped(90_153, @armor_pos)
+        | card0: 90_154,
+          random_options: [%{id: 3, value: 30, param: 0}, %{id: 4, value: 30, param: 0}]
+      }
+
+      stats = Calculator.calculate_stats(swordman(%Equipment{}, %{}), nil, [row])
+
+      # A level 1 Novice has 40 HP and 11 SP; all 60 points raise them by 1% each.
+      assert stats.derived_stats.max_hp == trunc(40 * 1.6 + 10)
+      assert stats.derived_stats.max_sp == trunc(11 * 1.6 + 10)
+    end
+
     test "on a map that restricts them, an item's own script, its card and its options do not run" do
       stub(RandomOptions, :option, fn 3 ->
         {:ok, %Option{id: 3, name: "STR", program: [{:bonus, :str, {:random_option, :value}}]}}
