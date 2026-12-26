@@ -28,6 +28,15 @@ defmodule Aesir.ZoneServer.Content.Npc.PreRe.Jobs.Novice.Novice.Helper do
       }
     ]
 
+  alias Aesir.ZoneServer.Content.Npc.PreRe.Jobs.Novice.Novice.TrainingRooms
+
+  @impl true
+  def on_event("OnInit", ctx) do
+    questinfo(ctx, 0, 1, fn player ->
+      TrainingRooms.novice_in?(player, :combat) and get_char_var(player, :nov_2nd_cos) == 0
+    end)
+  end
+
   @impl true
   def on_talk(ctx) do
     if get_char_var(ctx, :nov_2nd_cos, 0) < 11 do

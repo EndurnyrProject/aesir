@@ -65,8 +65,23 @@ defmodule Aesir.ZoneServer.Content.Npc.PreRe.Jobs.Novice.Novice.Shion do
     ]
 
   @impl true
+  def on_event("OnInit", ctx) do
+    ctx
+    |> questinfo(0, 1, fn player -> introduction_stage(player) == 0 end)
+    |> questinfo(0, 2, fn player -> introduction_stage(player) in [1, 2] end)
+  end
+
+  defp introduction_stage(ctx) do
+    if class(ctx) == :novice and not returning?(ctx), do: get_char_var(ctx, :nov_1st_cos)
+  end
+
+  defp returning?(ctx) do
+    get_char_var(ctx, :nov_get_item04, 0) > 9 or get_char_var(ctx, :nov_get_item05, 0) > 9
+  end
+
+  @impl true
   def on_talk(ctx) do
-    if get_char_var(ctx, :nov_get_item04, 0) > 9 or get_char_var(ctx, :nov_get_item05, 0) > 9 do
+    if returning?(ctx) do
       return_to_training(ctx)
     else
       greet(ctx, get_char_var(ctx, :nov_1st_cos, 0))

@@ -28,6 +28,13 @@ defmodule Aesir.ZoneServer.Content.Npc.PreRe.Jobs.Novice.Novice.Bruce do
     ]
 
   @impl true
+  def on_event("OnInit", ctx) do
+    questinfo(ctx, 0, 1, fn player ->
+      class(player) == :novice and get_char_var(player, :nov_3_swordman) not in [20, 40]
+    end)
+  end
+
+  @impl true
   def on_talk(ctx) do
     if class(ctx) == :novice do
       explain_jobs(ctx, get_char_var(ctx, :nov_3_swordman, 0))

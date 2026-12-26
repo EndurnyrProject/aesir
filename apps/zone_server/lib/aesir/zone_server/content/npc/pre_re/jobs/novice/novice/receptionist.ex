@@ -64,6 +64,13 @@ defmodule Aesir.ZoneServer.Content.Npc.PreRe.Jobs.Novice.Novice.Receptionist do
       }
     ]
 
+  alias Aesir.ZoneServer.Content.Npc.PreRe.Jobs.Novice.Novice.TrainingRooms
+
+  @impl true
+  def on_event("OnInit", ctx) do
+    questinfo(ctx, 0, 1, fn player -> TrainingRooms.novice_in?(player, :reception) end)
+  end
+
   @impl true
   def on_talk(ctx) do
     {ctx, name} =

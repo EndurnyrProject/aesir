@@ -32,6 +32,14 @@ defmodule Aesir.ZoneServer.Content.Npc.PreRe.Jobs.Novice.Novice.Hanson do
   alias Aesir.ZoneServer.Script.Rathena
 
   @impl true
+  def on_event("OnInit", ctx) do
+    questinfo(ctx, 0, 2, fn player ->
+      class(player) == :novice and get_char_var(player, :nov_3_swordman) in [20, 40] and
+        checkweight(player, [{909, 400}]) == 1
+    end)
+  end
+
+  @impl true
   def on_talk(ctx) do
     cond do
       checkweight(ctx, [{909, 400}]) == 0 -> too_heavy(ctx)

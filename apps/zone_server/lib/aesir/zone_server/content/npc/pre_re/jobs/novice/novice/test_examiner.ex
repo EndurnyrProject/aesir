@@ -65,6 +65,11 @@ defmodule Aesir.ZoneServer.Content.Npc.PreRe.Jobs.Novice.Novice.TestExaminer do
     ]
 
   @impl true
+  def on_event("OnInit", ctx) do
+    questinfo(ctx, 0, 2, fn player -> class(player) == :novice end)
+  end
+
+  @impl true
   def on_talk(ctx) do
     {ctx, choice} =
       ctx

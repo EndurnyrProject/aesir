@@ -30,6 +30,19 @@ defmodule Aesir.ZoneServer.Content.Npc.PreRe.Jobs.Novice.Novice.InterfacesTutor 
 
   alias Aesir.ZoneServer.Script.Rathena
 
+  alias Aesir.ZoneServer.Content.Npc.PreRe.Jobs.Novice.Novice.TrainingRooms
+
+  @impl true
+  def on_event("OnInit", ctx) do
+    ctx
+    |> questinfo(0, 1, fn player ->
+      TrainingRooms.novice_in?(player, :classroom) and get_char_var(player, :nov_get_item02) < 10
+    end)
+    |> questinfo(0, 2, fn player ->
+      TrainingRooms.novice_in?(player, :classroom) and essential_courses_complete?(player)
+    end)
+  end
+
   @impl true
   def on_talk(ctx) do
     cond do
