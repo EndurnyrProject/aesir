@@ -245,7 +245,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CatalogDiscoveryTest do
       Aesir.ZoneServer.Mmo.Skills.Rogue.PlagiarismCopyable,
       Aesir.ZoneServer.Mmo.Skills.Rogue.StripCommon,
       Aesir.ZoneServer.Mmo.Skills.StarGladiator.Calendar,
-      Aesir.ZoneServer.Mmo.Skills.StarGladiator.Info
+      Aesir.ZoneServer.Mmo.Skills.StarGladiator.Info,
+      Aesir.ZoneServer.Mmo.Skills.StarGladiator.Warmth
     ]
 
     test "every module under mmo/skills/ is either discovered or a declared helper" do
