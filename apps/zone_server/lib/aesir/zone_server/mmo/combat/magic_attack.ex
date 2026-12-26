@@ -733,6 +733,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     - `:reflected_element` - the element of the spell once reflected, from the
       reflector's ref, for a spell whose element is its dealer's (default: the
       element it was cast with)
+    - `:immune_miss_ends` - the skill's own status, which a target immune to
+      magic loses as the spell misses it
     - `:display_type`, `:level_display`, `:splash_recipient` and
       `:display_skill_id` - display overrides (see `SkillHitDisplay`)
     - `:hit_divisions` - signed divisions of one calculated attack (default `1`);
@@ -876,6 +878,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     case prepare_magic_hit(target_type, target_id, damage, hit_info, caster, vanish) do
       {:deliver, _nothing, %{immune?: true}} ->
         mark_skill_attack(delivery)
+        end_status_on_miss(target_type, target_id, opts[:immune_miss_ends])
         broadcast_magic_miss(attacker, target, skill_id, skill_level)
 
         {:miss,
@@ -907,6 +910,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
         delivered
     end
   end
+
+  defp end_status_on_miss(_type, _id, nil), do: :ok
+  defp end_status_on_miss(type, id, status), do: StatusInterpreter.remove_status(type, id, status)
 
   defp reflected_element(hit_info, _reflector, nil), do: hit_info
 
@@ -966,6 +972,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
       nor struck, but still counts toward `:split`
     - `:display_type`, `:level_display`, `:splash_recipient` and
       `:display_skill_id` - display overrides (see `SkillHitDisplay`)
+    - `:immune_miss_ends` - as `execute_magic_attack/3`
     - `:target_filter` - a one-arity predicate on each selected `{unit_type,
       unit_id}`; a rejected unit is not struck and does not count toward `:split`
     - `:additional_effect` - the skill's on-hit effect (`t:additional_effect/0`),
@@ -1068,6 +1075,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
       hit_divisions: Keyword.get(opts, :hit_divisions, 1),
       delivery: Keyword.get(opts, :delivery, :direct),
       display: display_overrides(opts),
+      immune_miss_ends: Keyword.get(opts, :immune_miss_ends),
       additional_effect: Keyword.get(opts, :additional_effect),
       caster_state: caster_state
     }
@@ -1427,7 +1435,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
       opts =
         Keyword.merge(splash.display,
           delivery: splash.delivery,
-          packet_divisions: packet_divisions
+          packet_divisions: packet_divisions,
+          immune_miss_ends: splash.immune_miss_ends
         )
 
       effect = &run_reflected_effect(&1, &2, splash, target)

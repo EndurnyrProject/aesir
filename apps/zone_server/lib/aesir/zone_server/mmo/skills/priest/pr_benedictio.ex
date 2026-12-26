@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrBenedictio do
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
+  alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
   alias Aesir.ZoneServer.Mmo.Combat.SkillHeal
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
@@ -162,14 +163,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrBenedictio do
       skill_level: level,
       element: definition.element,
       ignore_mdef: true,
-      skip_range: true
+      skip_range: true,
+      immune_miss_ends: :sc_benedictio
     ]
 
     caster.map_name
     |> Combat.splash_targets({x, y}, definition.splash_radius, caster.character_id)
     |> Enum.each(fn {unit_type, target_id} ->
       with {:ok, {module, state, _pid}} <- UnitRegistry.get_unit(unit_type, target_id),
-           true <- undead_or_demon?(module, state) do
+           true <- undead_or_demon?(module, state) or magic_immune?(module, state) do
         Combat.execute_magic_attack(
           caster,
           target_id,
@@ -188,6 +190,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrBenedictio do
     combatant = module.to_combatant(state)
     combatant.race == :demon or RaceModifiers.undead_target?(combatant)
   end
+
+  defp magic_immune?(module, state),
+    do: state |> module.to_combatant() |> MagicDefense.full_immunity?()
 
   defp units_in_square(map_name, x, y, radius),
     do: SpatialIndex.get_all_units_in_range(map_name, x, y, radius)

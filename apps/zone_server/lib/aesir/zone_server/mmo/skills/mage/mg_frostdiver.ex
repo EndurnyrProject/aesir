@@ -5,7 +5,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFrostdiver do
   A single water hit worth `100 + 10` percent of magic attack per level. On a
   connecting hit it rolls `min(3 * level + 35, level + 60)` percent to freeze the
   target for three seconds per level. Both modes share the damage, the freeze
-  chance and the freeze duration.
+  chance and the freeze duration. It misses a target immune to magic, which
+  thaws if it was frozen.
 
   Renewal casts it in a flat 0.64 seconds of variable time plus a 0.16 second
   fixed component and locks the caster for half a second.
@@ -49,6 +50,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgFrostdiver do
       skill_ratio: 100 + 10 * level,
       element: definition.element,
       skip_range: true,
+      immune_miss_ends: :sc_freeze,
       additional_effect: &freeze(&1, &2, level, definition)
     ]
 

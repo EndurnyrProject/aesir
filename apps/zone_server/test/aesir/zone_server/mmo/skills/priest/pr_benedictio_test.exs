@@ -304,6 +304,29 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrBenedictioTest do
     refute_received {:buff, 2_004}
   end
 
+  test "the enemy pass misses an enemy immune to magic whatever its race, ending its Benedictio" do
+    test_pid = self()
+    {_minimal, _west, _east} = register_formation()
+    caster = register_player(%{real_player(@caster_id, 150, 150) | dir: 4})
+    immune = real_player(2_001, 160, 160)
+    register_player(put_in(immune.stats.modifiers.equipment[:no_magic_damage], 100))
+    register_player(real_player(2_002, 160, 161))
+
+    stub(PlayerSession, :try_consume_sp, fn _pid, 10 -> :ok end)
+    stub(StatusInterpreter, :apply_status, fn _type, _id, _status, _params -> :ok end)
+    stub(Combat, :splash_targets, fn _map, _center, 1, _id -> [player: 2_001, player: 2_002] end)
+
+    stub(Combat, :execute_magic_attack, fn ^caster, target_id, opts ->
+      send(test_pid, {:strike, target_id, opts[:immune_miss_ends]})
+      {:ok, {:player, target_id}}
+    end)
+
+    PrBenedictio.cast(caster, {:ground, 160, 160}, 5, PrBenedictio.definition())
+
+    assert_received {:strike, 2_001, :sc_benedictio}
+    refute_received {:strike, 2_002, _status}
+  end
+
   test "the immediate enemy pass strikes undead and demon characters with a Heal-based magic attack" do
     test_pid = self()
     {_minimal, _west, _east} = register_formation()

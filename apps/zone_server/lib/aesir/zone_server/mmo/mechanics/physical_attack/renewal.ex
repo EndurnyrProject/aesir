@@ -14,7 +14,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
   every component but the percentage part, and EDP, the critical or signed
   non-critical equipment bonus, the skill ratio (started from the ATK percent,
   with the status ratio adds), Advanced Katar Mastery's rate (`:katar_atk_rate`),
-  defense, the skill's own post-defense rate (`:post_defense_rate`) and the
+  defense and its minimum (1, 0 for the left hand), the skill's own
+  post-defense rate (`:post_defense_rate`) and the
   equipment skill rates, and
   `finish_attack/2` runs the critical tail after any post-defense attribute step.
   """
@@ -103,8 +104,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
 
   @doc """
   Runs component cards, late equipment ATK, the status damage rate, EDP, the
-  summation, the skill ratio and defense, the post-defense minimum of 1 and
-  then the skill's own post-defense rate and the equipment skill rates.
+  summation, the skill ratio and defense, the post-defense minimum of 1 (0 for
+  the left hand) and then the skill's own post-defense rate and the equipment skill rates.
   """
   @spec calculate_components(components(), PhysicalAttack.context()) :: integer()
   def calculate_components(components, context) do
@@ -149,7 +150,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
     |> PhysicalAttack.apply_defense(context, Defense)
     |> trunc()
     |> Kernel.+(Map.get(context, :post_defense_atk, 0))
-    |> max(1)
+    |> max(minimum(components))
     |> PhysicalAttack.add_rate(Map.get(context, :post_defense_rate, 0))
     |> PhysicalAttack.add_rate(Map.get(context, :skill_atk_rate, 0))
     |> PhysicalAttack.add_rate(-Map.get(context, :skill_taken_rate, 0))
@@ -161,6 +162,9 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttack.Renewal do
   """
   @spec finish_attack(integer(), PhysicalAttack.context()) :: integer()
   def finish_attack(damage, context), do: critical_damage(damage, context)
+
+  defp minimum(%{hand: :left_hand}), do: 0
+  defp minimum(_components), do: 1
 
   defp status_rate(damage, context),
     do: PhysicalAttack.add_rate(damage, Map.get(context, :status_damage_rate, 0))

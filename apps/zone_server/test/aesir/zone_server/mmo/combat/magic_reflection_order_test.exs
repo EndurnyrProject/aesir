@@ -12,6 +12,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicReflectionOrderTest do
   alias Aesir.ZoneServer.Mmo.Combat.MagicAttack
   alias Aesir.ZoneServer.Mmo.Combat.MagicDamageCalculator
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skills.HighWizard.HwNapalmvulcan
+  alias Aesir.ZoneServer.Mmo.Skills.Mage.MgFrostdiver
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -48,6 +50,24 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicReflectionOrderTest do
     end)
 
     :ok
+  end
+
+  describe "a spell missing a target immune to magic" do
+    for {module, status} <- [{MgFrostdiver, :sc_freeze}, {HwNapalmvulcan, :sc_curse}] do
+      test "ends the #{status} it could have given" do
+        caster = player(@caster, @field)
+        player(@target, @field, %{no_magic_damage: 100})
+        :ok = StatusStorage.apply_status(:player, @target, unquote(status))
+        :ok = StatusStorage.apply_status(:player, @target, :sc_blind)
+
+        assert {:ok, _caster} =
+                 unquote(module).cast(caster, {:unit, @target}, 5, unquote(module).definition())
+
+        assert_received {:packet, %SkillDamage{damage: 0, missed: true}}
+        refute StatusStorage.has_status?(:player, @target, unquote(status))
+        assert StatusStorage.has_status?(:player, @target, :sc_blind)
+      end
+    end
   end
 
   describe "what the spell's target does before reflecting it" do
@@ -260,6 +280,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicReflectionOrderTest do
         x: x,
         y: 100,
         stats: %{
+          progression: %{base_level: 99},
           current_state: %{hp: 1_000, sp: 100},
           derived_stats: %{max_hp: 1_000, max_sp: 100, aspd: 150},
           combat_stats: %CombatStats{},

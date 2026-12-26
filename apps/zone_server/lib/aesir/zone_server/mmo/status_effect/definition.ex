@@ -406,7 +406,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
   The hook may atomically consume a single-use entry of the target (the
   `StatusStorage.take_status/3` claim pattern the Lex Aeterna hit path uses) and
   return `{:intercept, result}` to end the swing without damage, or `:continue`
-  to leave the hit untouched. The first status returning an interception wins.
+  to leave the hit untouched. The first status returning an interception wins,
+  and calls the attack info's `:show_miss` where the swing shows as a miss.
   A block that depends on the hit connecting (Guard, Parrying) belongs in
   `absorb_damage/4` instead, which runs after the hit roll.
   """

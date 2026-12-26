@@ -621,6 +621,20 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.PhysicalAttackTest do
     assert PreRenewal.pre_element(%{parts | hand: :left_hand}, context) == 0
   end
 
+  test "renewal post-defense keeps the right hand at 1 and the left hand at 0" do
+    parts = %{parts() | status_atk: 0, flat_atk: 0, weapon_atk: 10, refine_atk: 0}
+    parts = %{parts | overrefine_atk: 0, mastery_atk: 0}
+
+    context = %{
+      size_rate: 100,
+      attacker_cards: [],
+      defense: %{hard_def: 0, soft_def: 50, ignore_soft_def?: false}
+    }
+
+    assert renewal(parts, context) == 1
+    assert renewal(%{parts | hand: :left_hand}, context) == 0
+  end
+
   # The stages composed as one hit, with `weapon_element` and `neutral_element`
   # standing in for the coordinator's attribute steps (default 1.0).
   defp renewal(parts, context) do

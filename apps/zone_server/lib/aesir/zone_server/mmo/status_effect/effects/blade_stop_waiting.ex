@@ -5,7 +5,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BladeStopWaiting do
   A single-use waiting entry applied to the Monk by MO_BLADESTOP, carrying the
   Monk's Root level and immobilizing them while armed. The next eligible swing
   against the Monk claims it atomically and establishes the paired `sc_bladestop`
-  Root on both the Monk and the attacker, suppressing that swing. A lost race
+  Root on the attacker, shows the swing as a miss, and Roots the Monk, suppressing
+  that swing. A lost race
   leaves the entry intact and the hit resolves normally.
 
   Eligibility, per the Renewal source: a player attacker is always caught (ranged
@@ -90,23 +91,26 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BladeStopWaiting do
     %{
       attacker: {attacker_type, attacker_id} = attacker,
       attacker_boss?: boss?,
-      attacker_root_level: attacker_root_level
+      attacker_root_level: attacker_root_level,
+      show_miss: show_miss
     } = attack_info
 
     link_id = make_ref()
     monk = {monk_type, monk_id}
     duration = Formulas.root_duration(boss?, monk_root_level)
 
-    apply_pair(monk_type, monk_id, monk_id, duration, %{
-      peer: attacker,
-      link_id: link_id,
-      root_level: monk_root_level
-    })
-
     apply_pair(attacker_type, attacker_id, monk_id, duration, %{
       peer: monk,
       link_id: link_id,
       root_level: attacker_root_level
+    })
+
+    show_miss.()
+
+    apply_pair(monk_type, monk_id, monk_id, duration, %{
+      peer: attacker,
+      link_id: link_id,
+      root_level: monk_root_level
     })
 
     {:intercept, :blade_stop}

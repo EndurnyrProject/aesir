@@ -5,10 +5,14 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.MagicRodTest do
 
   import Aesir.ZoneServer.Factory
 
+  alias Aesir.Commons.GameMode
+  alias Aesir.Net.SkillEffect
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.MagicRod
   alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
+  alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.SpatialIndex
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
@@ -45,6 +49,23 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.MagicRodTest do
       stub_sp_cost(19, List.duplicate(30, 10))
       expect(Helpers, :restore_sp, fn @target, 30 -> :ok end)
       assert :miss == MagicRod.intercept(@target, entry(5), magic_hit())
+    end
+
+    test "only classic shows Magic Rod on the holder, at the caught spell's level" do
+      stub_sp_cost(19, List.duplicate(30, 10))
+      stub(Helpers, :restore_sp, fn @target, _sp -> :ok end)
+      stub(SpatialIndex, :get_unit_position, fn :player, 1000 -> {:ok, {50, 50, "prontera"}} end)
+
+      stub(Broadcast, :to_in_range, fn "prontera", 50, 50, _range, packet ->
+        send(self(), packet)
+        :ok
+      end)
+
+      assert :miss == MagicRod.intercept(@target, entry(5), magic_hit(skill_level: 7))
+
+      if GameMode.mode() == :pre_renewal,
+        do: assert_received(%SkillEffect{skill_id: 276, level: 7, src_id: 1000, target_id: 1000}),
+        else: refute_received(%SkillEffect{})
     end
 
     test "lower levels refund a fraction" do

@@ -13,6 +13,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.MagicRod do
   under-absorbing, so the hook fails closed: any hit whose `hit_info` does not
   positively assert both conditions is ignored.
 
+  Pre-renewal shows Magic Rod on the holder, at the caught spell's level, for
+  every spell it catches.
+
   Water Ball's SP cost pays for the whole barrage, so above level 1 the gain is
   divided by `(lv ||| 1) * (lv ||| 1)` per ball absorbed.
   """
@@ -29,20 +32,26 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.MagicRod do
 
   import Bitwise, only: [|||: 2]
 
+  alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
 
+  @magic_rod_id 276
   @waterball_id 86
 
   @doc "Intercepts a direct magic skill hit, returning :miss for a caught spell."
   @spec intercept({atom(), integer()}, Aesir.ZoneServer.Mmo.StatusEntry.t(), map()) ::
           :miss | :continue
   def intercept(
-        target,
+        {_type, id} = target,
         instance,
         %{dmg_type: :magic, from_caster?: true, skill_id: skill_id, skill_level: skill_level}
       )
       when is_integer(skill_id) and is_integer(skill_level) do
+    if GameMode.mode() == :pre_renewal,
+      do: Effect.show_as(id, target, @magic_rod_id, skill_level)
+
     skill_id
     |> spell_sp_cost(skill_level)
     |> absorbed_sp(skill_id, skill_level, instance.val2)

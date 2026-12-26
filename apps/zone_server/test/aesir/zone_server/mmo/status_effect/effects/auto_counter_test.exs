@@ -41,6 +41,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounterTest do
 
       refute StatusStorage.has_status?(:mob, defender_id, :sc_auto_counter)
 
+      assert {:messages, [:miss_shown, {:counter, _, _, _} | _]} =
+               Process.info(self(), :messages)
+
       assert_received {:counter, ^defender, 9001, opts}
       assert Keyword.fetch!(opts, :skip_crit) == true
       refute Keyword.has_key?(opts, :force_crit)
@@ -179,7 +182,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounterTest do
       attacker_root_level: 0,
       attacker_position: Keyword.fetch!(opts, :attacker_position),
       attacker_short?: Keyword.get(opts, :attacker_short?, true),
-      distance: Keyword.fetch!(opts, :distance)
+      distance: Keyword.fetch!(opts, :distance),
+      show_miss: fn -> send(self(), :miss_shown) end
     }
   end
 

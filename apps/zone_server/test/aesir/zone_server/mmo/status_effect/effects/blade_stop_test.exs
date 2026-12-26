@@ -206,6 +206,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BladeStopTest do
         position: {150, 150},
         attack_range: 1,
         weapon: %{element: :neutral},
+        amotion: 500,
         map_name: "prontera"
       }
 
@@ -477,7 +478,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.BladeStopTest do
       target: {:player, monk_id},
       attacker_boss?: Keyword.get(opts, :attacker_boss?, false),
       attacker_root_level: Keyword.get(opts, :attacker_root_level, 0),
-      distance: Keyword.get(opts, :distance, 1)
+      distance: Keyword.get(opts, :distance, 1),
+      show_miss: fn -> :ok end
     }
   end
 

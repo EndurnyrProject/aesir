@@ -664,7 +664,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   end
 
   # The swing reactions own their own feedback (a counter strike, a caught
-  # blade); an intercepted swing broadcasts nothing here.
+  # blade, the swing shown missing through `:show_miss`); an intercepted swing
+  # broadcasts nothing here.
   defp before_weapon_hit(
          _attacker_type,
          _attacker,
@@ -694,7 +695,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         attacker_position: attacker.position,
         distance: cell_distance(attacker, target),
         basic_attack?: true,
-        element: primary_attack_element(attacker_type, attacker)
+        element: primary_attack_element(attacker_type, attacker),
+        show_miss: fn ->
+          packet = PacketFactory.build_intercepted_packet(attacker, target)
+          DamageApplication.broadcast_nearby(target, packet)
+        end
       }
     )
   end

@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.SwingReactionsTest do
   import Aesir.ZoneServer.DelayedHitTestHelper, only: [disable_delay: 1]
   import Aesir.ZoneServer.Factory
 
+  alias Aesir.Net.DamageDealt
   alias Aesir.ZoneServer.Mmo.Combat.AutoAttack
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
@@ -35,7 +36,11 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.SwingReactionsTest do
     stub(HitCalculations, :calculate_hit_result, fn _, _ -> :hit end)
     stub(DamageCalculator, :calculate_damage, fn _, _, _ -> damage(20) end)
     stub(DamageCalculator, :calculate_damage, fn _, _ -> damage(20) end)
-    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, packet ->
+      send(self(), packet)
+      :ok
+    end)
 
     owner =
       build(:player_state, character_id: @owner, stats: %{combat_stats: %CombatStats{}})
@@ -53,6 +58,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.SwingReactionsTest do
 
     assert :intercepted = swing(homunculus(attack_range: 9))
     refute StatusStorage.has_status?(:mob, @mob, :sc_auto_counter)
+    assert_received %DamageDealt{src_id: @gid, target_id: @mob, damage: 0, dmg_speed: 1}
 
     assert_received {:"$gen_cast",
                      {:homunculus, {:apply_damage, @gid, 20, %{skill_id: 61}, {:mob, @mob}}}}
@@ -68,6 +74,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.SwingReactionsTest do
 
     assert :intercepted = swing(homunculus(element: {:poison, 1}))
     assert_received {:attack_intent, {:homunculus, @gid}}
+    refute_received %DamageDealt{dmg_speed: 1}
   end
 
   test "Root catches it within two cells only" do
@@ -77,6 +84,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.SwingReactionsTest do
     assert StatusStorage.has_status?(:mob, @mob, :sc_bladestop_wait)
 
     assert :intercepted = swing(homunculus(x: 99, attack_range: 3))
+    assert_received %DamageDealt{src_id: @gid, target_id: @mob, damage: 0, dmg_speed: 1}
 
     assert %{state: %{root_level: 5, peer: {:mob, @mob}}} =
              StatusStorage.get_status(:homunculus, @gid, :sc_bladestop)

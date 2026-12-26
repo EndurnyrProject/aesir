@@ -677,7 +677,8 @@ defmodule Aesir.ZoneServer.Integration.MonkIntegrationTest do
       target: {:player, 0},
       attacker_boss?: false,
       attacker_root_level: 5,
-      distance: distance
+      distance: distance,
+      show_miss: fn -> :ok end
     }
   end
 

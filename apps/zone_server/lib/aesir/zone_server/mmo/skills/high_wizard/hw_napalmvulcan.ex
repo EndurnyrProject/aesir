@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwNapalmvulcan do
 
   The curse is the skill's on-hit effect: it rolls only for a hit that dealt
   damage to a surviving target, and a reflected round curses the caster instead.
+  A target immune to magic is missed and loses its curse.
   A pre-renewal caster channelling their own Gravitation Field strikes nobody.
 
   Monsters cast it through `cast/4`, which is caster-generic.
@@ -63,6 +64,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighWizard.HwNapalmvulcan do
         skill_ratio: ratio(combatant, level),
         split: GameMode.mode() == :pre_renewal,
         delivery: {:splash, {primary.unit_type, primary.unit_id}},
+        immune_miss_ends: :sc_curse,
         additional_effect: &maybe_curse(&2, &1, level)
       )
 

@@ -289,6 +289,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
     attack_packet(attacker, defender, %DamageDealt{div: 1, type: @dmg_normal})
   end
 
+  @doc "Builds the miss shown for a swing Auto Counter or Root catches, with a 1 ms flinch."
+  @spec build_intercepted_packet(Combatant.t(), Combatant.t()) :: DamageDealt.t()
+  def build_intercepted_packet(attacker, defender),
+    do: %{build_miss_packet(attacker, defender) | dmg_speed: 1}
+
   @doc """
   Builds a perfect dodge packet for perfectly dodged attacks.
 

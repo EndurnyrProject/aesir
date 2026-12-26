@@ -6,7 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounter do
   skill level in `val1`. The next basic weapon attack that lands from the
   holder's front or side arc, within the holder's own weapon range, is caught by
   `before_weapon_hit/4`: the incoming swing is intercepted (deals nothing), the
-  stance is consumed, and the holder answers with a guaranteed critical weapon
+  stance is consumed, the swing shows as a miss, and the holder answers with a guaranteed critical weapon
   strike at `100 + 10 * level` percent against the attacker. While the stance
   holds, the holder cannot move, attack, sit or stand.
 
@@ -128,7 +128,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.AutoCounter do
   end
 
   # The strike is a certain critical, but only from a holder that can crit at all.
-  defp counter(defender_state, %{attacker: attacker}, level) do
+  defp counter(defender_state, %{attacker: attacker, show_miss: show_miss}, level) do
+    show_miss.()
     holder = defender_state.__struct__.to_combatant(defender_state)
     critical = if Critical.capable?(holder), do: :force_crit, else: :skip_crit
 

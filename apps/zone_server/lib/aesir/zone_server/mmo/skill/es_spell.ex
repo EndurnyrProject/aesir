@@ -180,10 +180,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.EsSpell do
 
   # Returns who dealt the spell, nil when it missed or was suppressed.
   defp strike(caster, target, level, definition, opts) do
-    {type, id} = target_ref = Active.target_unit_ref(caster, target)
+    target_ref = Active.target_unit_ref(caster, target)
 
     if immune?(caster, target) do
-      if definition.status, do: StatusInterpreter.remove_status(type, id, definition.status)
       with {:ok, _missed} <- attack(caster, target_ref, level, definition, opts), do: {:ok, nil}
     else
       with :ok <- gate(caster, target, level),
@@ -207,6 +206,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.EsSpell do
         reflected_element: &endow_element/1,
         hit_divisions: Definition.hit_count_at_level(definition, level),
         base_distance: definition.knockback,
+        immune_miss_ends: definition.status,
         skip_range: true
       ] ++ opts
     )

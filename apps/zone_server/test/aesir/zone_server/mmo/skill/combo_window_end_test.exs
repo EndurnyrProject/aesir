@@ -210,7 +210,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ComboWindowEndTest do
                  attacker: {:mob, mob.instance_id},
                  attacker_position: {11, 10},
                  attacker_short?: true,
-                 distance: 0
+                 distance: 0,
+                 show_miss: fn -> :ok end
                })
 
       assert_received {:skill, {:attacked, _generations}}

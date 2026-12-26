@@ -8,8 +8,10 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
 
   @moduletag :capture_log
 
+  alias Aesir.Commons.GameMode
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.SkillDamage
+  alias Aesir.Net.SkillEffect
   alias Aesir.ZoneServer.CombatTestHelper
   alias Aesir.ZoneServer.Factory
   alias Aesir.ZoneServer.Map.Cell
@@ -1652,6 +1654,13 @@ defmodule Aesir.ZoneServer.Mmo.CombatMagicAttackTest do
 
     test "Magic Rod catches each Water Ball shot and the Ruwach reveal hit", %{caster: caster} do
       for {id, level, element, ratio, refund} <- @direct_shots do
+        if GameMode.mode() == :pre_renewal do
+          expect(Broadcast, :to_in_range, fn _, _, _, _, packet ->
+            assert %SkillEffect{skill_id: 276, level: ^level} = packet
+            :ok
+          end)
+        end
+
         expect(Broadcast, :to_in_range, fn _, _, _, _, packet ->
           assert %SkillDamage{skill_id: ^id, damage: 0, missed: true} = packet
           :ok
