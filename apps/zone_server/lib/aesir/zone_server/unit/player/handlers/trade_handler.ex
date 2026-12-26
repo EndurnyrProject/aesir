@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TradeHandler do
   alias Aesir.ZoneServer.Mmo.Skills.Novice.NvBasic
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit
+  alias Aesir.ZoneServer.Unit.ItemContainer
   alias Aesir.ZoneServer.Unit.Player.InventoryView
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -261,11 +262,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TradeHandler do
     do: {:noreply, state}
 
   def handle_trade_event(state, {:completed, delta}) do
-    old_inventory = state.game_state.inventory
-    notify_item_changes(state.connection_pid, old_inventory, delta.inventory, delta.item_changes)
+    inventory =
+      Enum.reduce(
+        delta.item_changes,
+        state.game_state.inventory,
+        &apply_item_change(state.connection_pid, &1, &2)
+      )
+
     StatusSync.send_param(state.connection_pid, StatusParams.zeny(), delta.zeny)
 
-    game_state = %{state.game_state | inventory: delta.inventory, zeny: delta.zeny}
+    game_state = %{state.game_state | inventory: inventory, zeny: delta.zeny}
     {:ok, game_state} = PlayerState.transition_to(game_state, :idle)
     state = finish_trade(state, game_state)
 
@@ -431,29 +437,34 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TradeHandler do
     end
   end
 
-  defp notify_item_changes(connection_pid, old_inventory, inventory, changes) do
-    Enum.each(changes, fn
-      {:removed, index} ->
+  # The exchange is already persisted; the live inventory takes the same change,
+  # as the player may have used or gained items since it confirmed.
+  defp apply_item_change(connection_pid, {:given, row_id, amount}, inventory) do
+    case Enum.find(inventory, fn {_index, row} -> row.id == row_id end) do
+      {index, %{amount: held} = row} ->
         MessageRouter.send_to(
           connection_pid,
-          InventoryView.item_removed(index, PlayerState.get_by_index(old_inventory, index).amount)
+          InventoryView.item_removed(index, min(amount, held))
         )
 
-      {:reduced, index, left} ->
-        removed = PlayerState.get_by_index(old_inventory, index).amount - left
-        MessageRouter.send_to(connection_pid, InventoryView.item_removed(index, removed))
+        if held > amount,
+          do: PlayerState.put_item(inventory, index, %{row | amount: held - amount}),
+          else: PlayerState.delete_index(inventory, index)
 
-      {:added, index, _item} ->
-        send_item_added(connection_pid, inventory, index)
-
-      {:stacked, index, _total} ->
-        send_item_added(connection_pid, inventory, index)
-    end)
+      nil ->
+        inventory
+    end
   end
 
-  defp send_item_added(connection_pid, inventory, index) do
-    item = PlayerState.get_by_index(inventory, index)
+  defp apply_item_change(connection_pid, {:received, %{id: row_id} = row, amount}, inventory) do
+    {index, item} =
+      case Enum.find(inventory, fn {_index, held} -> held.id == row_id end) do
+        {index, held} -> {index, %{held | amount: held.amount + amount}}
+        nil -> {ItemContainer.lowest_free_index(inventory), row}
+      end
+
     MessageRouter.send_to(connection_pid, InventoryView.item_added(item, index))
+    PlayerState.put_item(inventory, index, item)
   end
 
   defp clear_trade(%{trade: nil} = state, _reason), do: state

@@ -121,6 +121,54 @@ defmodule Aesir.ZoneServer.Integration.TradeIntegrationTest do
            end)
   end
 
+  test "items used or gained while waiting for the partner's confirm stay so" do
+    {a, [stack, fed, _sold]} =
+      persisted_player("TradeLiveA", {150, 150}, 100, [
+        %{nameid: 501, amount: 10, identify: 1},
+        %{nameid: 537, amount: 5, identify: 1},
+        %{nameid: 1101, amount: 1, identify: 1}
+      ])
+
+    {b, [gift]} =
+      persisted_player("TradeLiveB", {151, 150}, 100, [%{nameid: 501, amount: 3, identify: 1}])
+
+    open_trade(a, b)
+    flush_packets()
+
+    simulate_incoming_message(b.pid, %TradeAddItem{index: client_index(b.pid, gift.id), amount: 3})
+
+    assert_offer_pair(fn update -> length(update.own ++ update.partner) == 1 end)
+    simulate_incoming_message(a.pid, %TradeLock{})
+    simulate_incoming_message(b.pid, %TradeLock{})
+    simulate_incoming_message(a.pid, %TradeConfirm{})
+    assert PlayerSession.get_state(a.pid).trade != nil
+
+    :sys.replace_state(a.pid, fn state ->
+      inventory =
+        Map.new(state.game_state.inventory, fn {index, row} ->
+          {:ok, row} =
+            if row.id in [stack.id, fed.id],
+              do: Persistence.update_item(row, %{amount: row.amount - 1}),
+              else: {:ok, row}
+
+          {index, row}
+        end)
+
+      {:ok, gained} = Persistence.insert_item(a.character.id, %{nameid: 512, amount: 2})
+      put_in(state.game_state.inventory, Map.put(inventory, 50, gained))
+    end)
+
+    simulate_incoming_message(b.pid, %TradeConfirm{})
+    assert length(collect_packets_of_type(TradeCompleted, 100)) == 2
+    assert_eventually(fn -> PlayerSession.get_state(a.pid).trade == nil end)
+
+    held = PlayerSession.get_state(a.pid).game_state.inventory
+    assert inventory_rows(held) == persisted_rows(a.character.id)
+
+    assert held |> Map.values() |> Enum.map(&{&1.nameid, &1.amount}) |> Enum.sort() ==
+             [{501, 12}, {512, 2}, {537, 4}, {1101, 1}]
+  end
+
   test "locked offers reject mutation and confirm waits for both locks" do
     {a, [row]} =
       persisted_player("TradeLockedA", {150, 150}, 500, [

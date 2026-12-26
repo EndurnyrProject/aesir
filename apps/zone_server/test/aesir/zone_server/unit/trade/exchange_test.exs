@@ -82,6 +82,24 @@ defmodule Aesir.ZoneServer.Unit.Trade.ExchangeTest do
     assert length(deltas.b.item_changes) == 2
   end
 
+  test "counts items spent and gained since the confirm snapshot", %{a: a, b: b} do
+    stack = seed_item(a.id, @potion, 10, %{identify: 1})
+    spent = seed_item(a.id, 512, 1, %{identify: 1})
+    gift = seed_item(b.id, @potion, 3, %{identify: 1})
+    side_a = side(a, Offer.new())
+
+    {:ok, _} = Persistence.update_item(stack, %{amount: 9})
+    {:ok, _} = Persistence.delete_item(spent)
+    gained = seed_item(a.id, 513, 2, %{identify: 1})
+
+    assert {:ok, %{a: delta}} = Exchange.run(side_a, side(b, offer(gift, 3, 0)))
+
+    held = [{stack.id, 12}, {gained.id, 2}]
+    assert Enum.map(Persistence.load_inventory(a.id), &{&1.id, &1.amount}) == held
+    assert Enum.sort(Enum.map(Map.values(delta.inventory), &{&1.id, &1.amount})) == held
+    assert [{:received, %InventoryItem{amount: 12}, 3}] = delta.item_changes
+  end
+
   for scenario <- [
         :missing_row,
         :wrong_owner,

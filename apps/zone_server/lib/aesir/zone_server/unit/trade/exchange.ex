@@ -2,9 +2,11 @@ defmodule Aesir.ZoneServer.Unit.Trade.Exchange do
   @moduledoc """
   Atomically exchanges the items and zeny in two player trade offers.
 
-  Offered rows and character balances are re-read under database locks. The
-  supplied inventories and stats are confirm-time snapshots used for capacity
-  checks and for constructing the deltas each player session applies locally.
+  Both characters' rows and balances are re-read under database locks, so an
+  item spent or gained since a side confirmed counts as it stands now. The
+  supplied inventories only give the held rows their session indexes; the stats
+  are confirm-time snapshots used for the weight checks. Each player session
+  applies its delta's changes to its live inventory.
   """
 
   import Ecto.Query
@@ -18,6 +20,7 @@ defmodule Aesir.ZoneServer.Unit.Trade.Exchange do
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.Inventory.Persistence
   alias Aesir.ZoneServer.Unit.Inventory.Weight
+  alias Aesir.ZoneServer.Unit.ItemContainer
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Trade
@@ -31,9 +34,14 @@ defmodule Aesir.ZoneServer.Unit.Trade.Exchange do
           stats: Stats.t()
         }
 
+  @typedoc "One row a side gave away or received, received rows as persisted."
+  @type item_change ::
+          {:given, row_id :: integer(), pos_integer()}
+          | {:received, InventoryItem.t(), pos_integer()}
+
   @type delta :: %{
           inventory: Inventory.t(),
-          item_changes: [Inventory.change()],
+          item_changes: [item_change()],
           zeny: non_neg_integer()
         }
 
@@ -49,7 +57,9 @@ defmodule Aesir.ZoneServer.Unit.Trade.Exchange do
 
   defp transact(side_a, side_b) do
     with {:ok, characters} <- fetch_characters(side_a.char_id, side_b.char_id),
-         rows <- fetch_rows(side_a.offer, side_b.offer),
+         rows <- fetch_rows(side_a, side_b),
+         side_a <- refresh_inventory(side_a, rows),
+         side_b <- refresh_inventory(side_b, rows),
          {:ok, offered_a} <- validate_offer(side_a, rows),
          {:ok, offered_b} <- validate_offer(side_b, rows),
          {:ok, new_zeny_a, new_zeny_b} <- validate_zeny(side_a, side_b, characters),
@@ -91,18 +101,35 @@ defmodule Aesir.ZoneServer.Unit.Trade.Exchange do
       else: {:error, :character_not_found}
   end
 
-  defp fetch_rows(offer_a, offer_b) do
-    row_ids =
-      (offer_a.entries ++ offer_b.entries)
-      |> Enum.map(& &1.row_id)
-      |> Enum.sort()
+  defp fetch_rows(side_a, side_b) do
+    char_ids = [side_a.char_id, side_b.char_id]
+    offered_ids = Enum.map(side_a.offer.entries ++ side_b.offer.entries, & &1.row_id)
 
     InventoryItem
-    |> where([item], item.id in ^row_ids)
+    |> where([item], item.char_id in ^char_ids or item.id in ^offered_ids)
     |> order_by([item], item.id)
     |> lock("FOR UPDATE")
     |> Repo.all()
     |> Map.new(&{&1.id, &1})
+  end
+
+  # The rows the character holds now, at the indexes its snapshot gives them.
+  defp refresh_inventory(side, rows) do
+    held = Map.filter(rows, fn {_id, row} -> row.char_id == side.char_id end)
+
+    kept =
+      for {index, %{id: id}} <- side.inventory, row = held[id], into: %{}, do: {index, row}
+
+    gained = Map.drop(held, Enum.map(kept, fn {_index, row} -> row.id end))
+
+    inventory =
+      gained
+      |> Enum.sort()
+      |> Enum.reduce(kept, fn {_id, row}, inventory ->
+        PlayerState.put_item(inventory, ItemContainer.lowest_free_index(inventory), row)
+      end)
+
+    %{side | inventory: inventory}
   end
 
   defp validate_offer(side, rows) do
@@ -183,7 +210,7 @@ defmodule Aesir.ZoneServer.Unit.Trade.Exchange do
 
   defp persist_removal(inventory, index, %InventoryItem{amount: amount} = row, amount) do
     with {:ok, _} <- Persistence.delete_item(row) do
-      {:ok, PlayerState.delete_index(inventory, index), {:removed, index}}
+      {:ok, PlayerState.delete_index(inventory, index), {:given, row.id, amount}}
     end
   end
 
@@ -191,7 +218,7 @@ defmodule Aesir.ZoneServer.Unit.Trade.Exchange do
     left = row.amount - amount
 
     with {:ok, persisted} <- Persistence.update_item(row, %{amount: left}) do
-      {:ok, PlayerState.put_item(inventory, index, persisted), {:reduced, index, left}}
+      {:ok, PlayerState.put_item(inventory, index, persisted), {:given, row.id, amount}}
     end
   end
 
@@ -208,8 +235,8 @@ defmodule Aesir.ZoneServer.Unit.Trade.Exchange do
 
       with {:ok, new_inventory, change} <-
              Inventory.add_item(current, item_def, source, amount, :infinity),
-           {:ok, persisted} <- persist_change(char_id, current, new_inventory, change) do
-        {:cont, {:ok, persisted, [change | changes]}}
+           {:ok, persisted, row} <- persist_change(char_id, current, new_inventory, change) do
+        {:cont, {:ok, persisted, [{:received, row, amount} | changes]}}
       else
         {:error, reason} -> {:halt, {:error, reason}}
       end
@@ -222,7 +249,7 @@ defmodule Aesir.ZoneServer.Unit.Trade.Exchange do
 
   defp persist_change(char_id, _old, new_inventory, {:added, index, item}) do
     with {:ok, row} <- Persistence.insert_item(char_id, item_attrs(item)) do
-      {:ok, PlayerState.put_item(new_inventory, index, row)}
+      {:ok, PlayerState.put_item(new_inventory, index, row), row}
     end
   end
 
@@ -232,7 +259,7 @@ defmodule Aesir.ZoneServer.Unit.Trade.Exchange do
 
   defp update_at(old, new_inventory, index, attrs) do
     with {:ok, row} <- Persistence.update_item(PlayerState.get_by_index(old, index), attrs) do
-      {:ok, PlayerState.put_item(new_inventory, index, row)}
+      {:ok, PlayerState.put_item(new_inventory, index, row), row}
     end
   end
 
