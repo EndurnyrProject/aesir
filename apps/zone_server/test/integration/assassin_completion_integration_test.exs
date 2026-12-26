@@ -449,6 +449,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
        definition(
          id: 135,
          name: :as_cloaking,
+         effect_level: :unleveled,
          display_name: "Cloaking",
          max_level: 10,
          target_type: :self,
@@ -472,6 +473,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
          sp_cost: Enum.to_list(16..34//2),
          cooldown: mode_value(List.duplicate(1_000, 10), []),
          after_cast_delay: mode_value([], List.duplicate(2_000, 10)),
+         after_cast_walk_delay: mode_value([], List.duplicate(2_000, 10)),
          duration: mode_value(List.duplicate(4_500, 10), List.duplicate(5_000, 10)),
          duration2: mode_value(List.duplicate(4_500, 10), List.duplicate(5_000, 10)),
          require_weapon: [:katar],
@@ -515,6 +517,7 @@ defmodule Aesir.ZoneServer.Integration.AssassinCompletionIntegrationTest do
        definition(
          id: 139,
          name: :as_poisonreact,
+         effect_source: :caster,
          display_name: "Poison React",
          max_level: 10,
          target_type: :self,

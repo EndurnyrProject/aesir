@@ -23,7 +23,13 @@ defmodule Aesir.ZoneServer.Integration.SniperMobCastTest do
         position: {158, 150}
       )
 
-    mob = start_mob_session(unit_id: 99_101, map_name: "prontera", position: {150, 150})
+    mob =
+      start_mob_session(
+        unit_id: 99_101,
+        map_name: "prontera",
+        position: {150, 150},
+        modes: [:can_attack]
+      )
 
     on_exit(fn ->
       if Process.alive?(player.pid), do: end_player_session(player)

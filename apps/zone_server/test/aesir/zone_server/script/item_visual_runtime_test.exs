@@ -25,6 +25,11 @@ defmodule Aesir.ZoneServer.Script.ItemVisualRuntimeTest do
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  # Restores the real item scripts this file replaces.
+  setup_all do
+    on_exit(fn -> ScriptCompiler.compile_all!() end)
+  end
+
   setup :set_mimic_from_context
 
   setup context do

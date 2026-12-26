@@ -48,6 +48,11 @@ defmodule Aesir.ZoneServer.Mmo.Woe.CastItemRestrictionsTest do
     def validate(_caster, :self, 1, _definition), do: :ok
   end
 
+  # Restores the real item scripts this file replaces.
+  setup_all do
+    on_exit(fn -> ScriptCompiler.compile_all!() end)
+  end
+
   setup :set_mimic_from_context
   setup :verify_on_exit!
   setup :setup_ets

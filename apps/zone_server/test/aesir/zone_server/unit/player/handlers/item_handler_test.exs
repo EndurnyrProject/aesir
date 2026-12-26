@@ -50,6 +50,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
   @warp_item_id 502
   @fly_wing_id 601
 
+  # Restores the real item scripts this file replaces.
+  setup_all do
+    on_exit(fn -> ScriptCompiler.compile_all!() end)
+  end
+
   # Private mode (not global) keeps stubs process-local so background mob
   # sessions never hit them; async stays false because each test redefines the
   # shared `CompiledItemScripts` module via `ScriptCompiler.compile_all!/1`.

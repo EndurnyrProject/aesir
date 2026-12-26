@@ -27,6 +27,11 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.ItemscriptScrollsTes
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  # Restores the real item scripts this file replaces.
+  setup_all do
+    on_exit(fn -> ScriptCompiler.compile_all!() end)
+  end
+
   setup :set_mimic_from_context
   setup :setup_ets_tables
 

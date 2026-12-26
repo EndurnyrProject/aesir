@@ -300,7 +300,8 @@ defmodule Aesir.ZoneServer.Integration.ClownSkillsTest do
         hp: 100_000,
         max_hp: 100_000,
         vit: 0,
-        luk: 0
+        luk: 0,
+        modes: [:can_attack]
       )
 
     on_exit(fn -> if Process.alive?(mob.pid), do: end_mob_session(mob) end)

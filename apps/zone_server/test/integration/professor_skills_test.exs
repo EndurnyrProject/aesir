@@ -78,7 +78,7 @@ defmodule Aesir.ZoneServer.Integration.ProfessorSkillsTest do
     test "turns a monster on the Professor" do
       professor = start_caster(@professor, %{"#{@mind_breaker}" => 1})
       Mimic.allow(PfMindbreaker, self(), professor.pid)
-      mob = start_target({153, 150})
+      mob = start_target({153, 150}, modes: [:can_attack])
 
       cast(professor, @mind_breaker, 1, mob.unit_id)
 

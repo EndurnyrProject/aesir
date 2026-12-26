@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SurvivalTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skills.Mage.MgFirewall
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler
@@ -100,6 +101,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SurvivalTest do
   end
 
   test "effects still reach a player whose session is settling a death it comes back from" do
+    stub(Resistance, :roll_rate, fn _rate -> true end)
     held = player(:knight) |> kaizel() |> at_zero_hp()
     knight = player(:knight) |> at_zero_hp()
 

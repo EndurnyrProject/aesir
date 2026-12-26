@@ -14,6 +14,11 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.TranspilerTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Script.Ctx
 
+  # Restores the real item scripts this file replaces.
+  setup_all do
+    on_exit(fn -> ScriptCompiler.compile_all!() end)
+  end
+
   setup :set_mimic_from_context
 
   setup do

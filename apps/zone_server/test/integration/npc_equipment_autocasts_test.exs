@@ -134,7 +134,18 @@ defmodule Aesir.ZoneServer.Integration.NpcEquipmentAutocastsTest do
 
   test "mob rows dispatch the same weapon and wide skills with monster source identity" do
     target = player("MobTarget", nil, {152, 150})
-    mob = start_mob_session(position: {150, 150}, level: 99, atk: 1, atk2: 1, vit: 0, luk: 0)
+
+    mob =
+      start_mob_session(
+        position: {150, 150},
+        level: 99,
+        atk: 1,
+        atk2: 1,
+        vit: 0,
+        luk: 0,
+        modes: [:can_attack]
+      )
+
     on_exit(fn -> if Process.alive?(mob.pid), do: end_mob_session(mob) end)
     MobSession.set_target(mob.pid, {:player, target.character.id})
 

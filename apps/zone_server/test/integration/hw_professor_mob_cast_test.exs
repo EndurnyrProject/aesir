@@ -25,7 +25,7 @@ defmodule Aesir.ZoneServer.Integration.HwProfessorMobCastTest do
     player = start_player_session(id: 99_201, base_level: 99, position: {155, 150})
     on_exit(fn -> if Process.alive?(player.pid), do: end_player_session(player) end)
 
-    mob = start_target({150, 150})
+    mob = start_target({150, 150}, modes: [:can_attack])
     trap = register_trap({156, 150}, mob.unit_id)
 
     MobSession.set_target(mob.pid, {:player, player.character.id})
@@ -39,7 +39,7 @@ defmodule Aesir.ZoneServer.Integration.HwProfessorMobCastTest do
     player = start_player_session(id: 99_202, base_level: 99, position: {155, 150})
     on_exit(fn -> if Process.alive?(player.pid), do: end_player_session(player) end)
 
-    mob = start_target({150, 150})
+    mob = start_target({150, 150}, modes: [:can_attack])
     MobSession.set_target(mob.pid, {:player, player.character.id})
     row = %{skill: "PF_SPIDERWEB", skill_id: 405, level: 1, target: :target}
 
