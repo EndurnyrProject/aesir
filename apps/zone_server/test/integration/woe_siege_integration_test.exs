@@ -2,7 +2,7 @@ defmodule Aesir.ZoneServer.Integration.WoeSiegeIntegrationTest do
   @moduledoc """
   End-to-end coverage of the WoE siege loop against the real subsystems:
   `Woe.Server`, `CastleStore`, `Woe.Persistence`, `MapFlags`, attributed mob
-  lifecycle capture, the respawn at the save point, and the map-aware guild-skill
+  lifecycle capture, the forced respawn, and the map-aware guild-skill
   GvG gate.
 
   Each test boots its own per-test seeded world (see `IntegrationCase`), so a
@@ -30,7 +30,6 @@ defmodule Aesir.ZoneServer.Integration.WoeSiegeIntegrationTest do
   alias Aesir.Net.GuildActionResult
   alias Aesir.Net.GuildCreateRequest
   alias Aesir.Net.GuildInfo
-  alias Aesir.Net.Respawn
   alias Aesir.Net.SkillCast
   alias Aesir.Net.SkillCastFailed
   alias Aesir.Repo
@@ -173,7 +172,7 @@ defmodule Aesir.ZoneServer.Integration.WoeSiegeIntegrationTest do
   end
 
   describe "WoE respawn" do
-    test "a player dying on a gvg-active castle map respawns at the save point" do
+    test "a player dying on a gvg-active castle map is sent to the save point unasked" do
       :ok = MapFlags.set_runtime(castle().map, :gvg, true)
 
       character =
@@ -196,8 +195,6 @@ defmodule Aesir.ZoneServer.Integration.WoeSiegeIntegrationTest do
       :ok = PlayerSession.apply_damage(session.pid, 999_999, nil)
 
       assert_eventually(fn -> get_player_state(session.pid).action_state == :dead end)
-
-      simulate_incoming_message(session.pid, %Respawn{type: 0})
 
       assert_eventually(
         fn ->

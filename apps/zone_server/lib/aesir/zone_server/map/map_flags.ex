@@ -25,7 +25,8 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
   Only `@flags` are accepted. The WoE-consumed subset (`gvg`, `gvg_castle`,
   `nosave`, `noteleport`, `nowarp`, `noreturn`) drives behavior this phase;
   `gvg_noparty`, `pvp`, `pvp_noparty`, and `pvp_noguild` are consumed by the targeting layer to
-  resolve player-versus-player hostility; `nomobloot` and `nomvploot` suppress a
+  resolve player-versus-player hostility; `pvp_nocalcrank` keeps no PvP score;
+  `nomobloot` and `nomvploot` suppress a
   dead monster's ordinary and MVP drop pools; `noskill`, `noteleport`, `nowarp`
   and `noicewall` refuse a player's skill request, `novending` refuses Vending; and any other atom is
   rejected so typos stay inert. `nopetcapture` is for pet capture restrictions;
@@ -64,6 +65,7 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
           | :pvp
           | :pvp_noparty
           | :pvp_noguild
+          | :pvp_nocalcrank
           | :nochat
           | :nomemo
           | :nowarpto
@@ -95,6 +97,7 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
     :pvp,
     :pvp_noparty,
     :pvp_noguild,
+    :pvp_nocalcrank,
     :nochat,
     :nomemo,
     :nowarpto,

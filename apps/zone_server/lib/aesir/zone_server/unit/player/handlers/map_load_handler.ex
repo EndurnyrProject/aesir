@@ -10,7 +10,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   The player enters the map before the acknowledgement returns, so a request
   already queued behind it finds the player on the map. Both branches clear the
   warp cooldown, run the on-spawn touch check (the warp underfoot, else the NPC
-  trigger areas) and publish the player's own vending state (its open shop, or none) with request
+  trigger areas), start the player's score over on a PvP map (`PvpScore`) and
+  publish the player's own vending state (its open shop, or none) with request
   ID zero, its hat effects, and the looks a worn costume item changes. An ack
   from a player already on its map is ignored: nothing restarts, nothing is sent
   and the player is not spawned again.
@@ -49,6 +50,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.PvpScore
   alias Aesir.ZoneServer.Unit.Player.QuestInfoView
   alias Aesir.ZoneServer.Unit.Player.QuestView
   alias Aesir.ZoneServer.Unit.Player.SkillListView
@@ -94,6 +96,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
       |> spawn_touch()
       |> VendingHandler.publish_owner_snapshot()
       |> Invincibility.start_on_map_load()
+      |> PvpScore.start()
       |> DyeHandler.reconcile()
 
     resend_view_palette(state)
@@ -160,6 +163,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
     |> spawn_touch()
     |> VendingHandler.publish_owner_snapshot()
     |> Invincibility.start_on_map_load()
+    |> PvpScore.start()
     |> enter_map()
   end
 

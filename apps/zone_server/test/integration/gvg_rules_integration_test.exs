@@ -617,8 +617,8 @@ defmodule Aesir.ZoneServer.Integration.GvgRulesIntegrationTest do
   test "Redemptio refuses off-hours castle ground after its caster self-cost" do
     # Pre-renewal Redemptio needs 1% of the next level's base EXP, which at max
     # level is the 99,999,999 cap.
-    caster = fighter(@map, class: 8, skills: %{"1014" => 1}, base_exp: 1_000_000)
-    corpse = fighter(@map)
+    caster = fighter("prontera", class: 8, skills: %{"1014" => 1}, base_exp: 1_000_000)
+    corpse = fighter("prontera")
     {:ok, party} = PartyManager.create("Rescue#{caster.character.id}", caster.character)
     {:ok, _party} = PartyManager.add_member(party.party_id, corpse.character)
     :ok = end_player_session(caster)
@@ -627,6 +627,9 @@ defmodule Aesir.ZoneServer.Integration.GvgRulesIntegrationTest do
     corpse = start_player_session(character: Repo.get!(Character, corpse.character.id))
     :ok = PlayerSession.apply_damage(corpse.pid, hp(corpse), nil)
     assert_eventually(fn -> hp(corpse) == 0 end)
+    # A corpse on castle ground is respawned after a second, so this one fell
+    # before the ground became a castle's.
+    :ok = MapFlags.set_runtime("prontera", :gvg_castle, true)
     before = get_player_state(caster.pid).stats.current_state
 
     simulate_incoming_message(caster.pid, %SkillCast{

@@ -78,6 +78,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Unit.Player.Logout
   alias Aesir.ZoneServer.Unit.Player.PartySync
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.PvpScore
   alias Aesir.ZoneServer.Unit.Player.QuestInfoView
   alias Aesir.ZoneServer.Unit.Player.QuestPersistence
   alias Aesir.ZoneServer.Unit.Player.SessionState
@@ -1206,6 +1207,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   def handle_info({:combat, {:pvp_kill_credit, _killer_id}}, state) do
     CombatActionHandler.handle_pvp_kill_credit(state)
   end
+
+  @impl true
+  def handle_info({:combat, :start_pvp_score}, state), do: {:noreply, PvpScore.start(state)}
+
+  @impl true
+  def handle_info({:combat, :forced_respawn}, state), do: HealthHandler.forced_respawn(state)
 
   @impl true
   def handle_info({:combat, {:auto_attack, target_id}}, state) do

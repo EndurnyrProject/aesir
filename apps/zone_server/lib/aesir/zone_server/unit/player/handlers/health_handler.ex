@@ -14,7 +14,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   Respawn stands the player up with little HP (`saved_vitals/1`) and warps them
   to their save point; if that warp fails (e.g. the save map is unknown) it
   falls back to resurrecting in place and standing the sprite back up via a
-  `Resurrect`.
+  `Resurrect`. One second after a death on a GvG map or castle, or one that
+  took the PvP points below 0, the server respawns the player itself.
   """
 
   require Logger
@@ -31,6 +32,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.Combat.Endure
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
+  alias Aesir.ZoneServer.Mmo.Combat.Relationship
+  alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.Skill.Effect
@@ -71,6 +74,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Unit.Player.NaturalHeal.Timing
   alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.PvpScore
   alias Aesir.ZoneServer.Unit.Player.ScriptVitals
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SkillListView
@@ -86,6 +90,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   @mapid_second_mask 0xFFF
   @new_insurance_id 6413
   @heal_skill_id 28
+  @forced_respawn_ms 1_000
 
   @doc """
   Computes the HP after taking `damage`, clamped at 0.
@@ -1094,13 +1099,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
   defp death_context(map_name) do
     cond do
-      MapFlags.get(map_name, :gvg) -> :gvg
-      MapFlags.get(map_name, :pvp) -> :pvp
+      MapFlags.gvg2?(map_name) -> :gvg
+      PvpScore.scored?(map_name) -> :pvp
       true -> :normal
     end
   end
 
-  defp apply_death_rules(:gvg, _attacker, state), do: state
+  defp apply_death_rules(:gvg, _attacker, state), do: schedule_respawn(state)
 
   defp apply_death_rules(:normal, _attacker, state), do: apply_death_penalty(state)
 
@@ -1109,11 +1114,32 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     {state, loss_accepted?} = record_pvp_loss(state, attacker)
 
     if loss_accepted? do
-      credit_player_killer(attacker)
+      attacker |> player_behind() |> credit_player_killer()
     end
 
+    if state.game_state.pvp_point < 0, do: schedule_respawn(state), else: state
+  end
+
+  # Nothing cancels it: a player who left the corpse before it runs only loses
+  # the points, and one who died again meanwhile is respawned by it.
+  defp schedule_respawn(state) do
+    Process.send_after(self(), {:combat, :forced_respawn}, @forced_respawn_ms)
     state
   end
+
+  @doc "Clears the player's PvP points and respawns them if they are still dead."
+  @spec forced_respawn(SessionState.t()) :: {:noreply, SessionState.t()}
+  def forced_respawn(state), do: handle_restart(0, PvpScore.clear_points(state))
+
+  # A Homunculus or a player's monster kills for its owner.
+  defp player_behind({type, _id} = attacker) when type in [:homunculus, :mob] do
+    case TargetResolver.resolve_combatant(attacker) do
+      {:ok, combatant} -> Relationship.social_root(combatant)
+      {:error, _reason} -> attacker
+    end
+  end
+
+  defp player_behind(attacker), do: attacker
 
   defp record_pvp_loss(%{game_state: game_state} = state, attacker) do
     pvp_point = game_state.pvp_point - 5

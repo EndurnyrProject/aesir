@@ -17,7 +17,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandler do
   """
 
   alias Aesir.Net.Resurrect
-  alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
@@ -38,6 +37,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.PvpScore
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -175,12 +175,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandler do
     state
   end
 
-  defp clear_pvp_points(%{game_state: %{pvp_point: points} = player} = state) do
-    if points != 0 and MapFlags.gvg2?(player.map_name) do
-      CharacterPersistence.update_character(player.character_id, %{pvp_point: 0}, async: true)
-      StateCommit.commit(state, %{player | pvp_point: 0})
-    else
-      state
-    end
-  end
+  defp clear_pvp_points(%{game_state: %{map_name: map_name}} = state),
+    do: if(MapFlags.gvg2?(map_name), do: PvpScore.clear_points(state), else: state)
 end

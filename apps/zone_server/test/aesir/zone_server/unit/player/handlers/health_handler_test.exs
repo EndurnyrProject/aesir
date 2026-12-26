@@ -3,6 +3,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
   use Mimic
 
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.Factory, only: [build: 2]
 
   @moduletag :capture_log
 
@@ -1841,6 +1842,100 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
 
       assert {:noreply, %{game_state: %{action_state: :dead, pvp_point: -5, pvp_lost: 1}}} =
                HealthHandler.apply_damage(150, {:player, 999}, build_state(100, :idle))
+    end
+  end
+
+  describe "the respawn the server forces" do
+    setup do
+      stub(Leveling, :death_penalty, fn _prog, _b, _j -> {0, 0} end)
+      stub(CharacterPersistence, :update_character, fn _, _, _ -> {:ok, %Character{}} end)
+
+      stub(WarpHandler, :warp, fn state, map, _x, _y ->
+        send(self(), {:warp_called, map})
+        {:ok, state}
+      end)
+
+      :ok
+    end
+
+    test "comes a second after a death below 0 PvP points or on a castle, and after no other" do
+      ordinary = die(build_state(100, :idle))
+      :ok = MapFlags.set_runtime("prontera", :pvp, true)
+      zero = die(put_in(build_state(100, :idle).game_state.pvp_point, 5))
+      :ok = MapFlags.set_runtime("prontera", :pvp_nocalcrank, true)
+      unscored = die(build_state(100, :idle))
+
+      assert {0, 0, 0} ==
+               {ordinary.game_state.pvp_point, zero.game_state.pvp_point,
+                unscored.game_state.pvp_point}
+
+      refute_receive {:combat, :forced_respawn}, 1_100
+
+      :ok = MapFlags.set_runtime("prontera", :pvp_nocalcrank, false)
+      below = die(put_in(build_state(100, :idle).game_state.pvp_point, 4))
+      assert below.game_state.pvp_point == -1
+      :ok = MapFlags.set_runtime("prontera", :pvp, false)
+      :ok = MapFlags.set_runtime("prontera", :gvg_castle, true)
+      die(build_state(100, :idle))
+
+      refute_received {:combat, :forced_respawn}
+      assert_receive {:combat, :forced_respawn}, 1_500
+      assert_receive {:combat, :forced_respawn}, 1_500
+    end
+
+    test "clears the PvP points and warps the corpse to its save point" do
+      state = put_in(build_state(0, :dead).game_state.pvp_point, -5)
+
+      {:noreply, respawned} = HealthHandler.forced_respawn(state)
+
+      assert %{pvp_point: 0, action_state: :idle} = respawned.game_state
+      assert_received {:warp_called, "save_map"}
+    end
+
+    test "only clears the points of a player who is no longer dead" do
+      state = put_in(build_state(100, :idle).game_state.pvp_point, -5)
+
+      {:noreply, after_timer} = HealthHandler.forced_respawn(state)
+
+      assert after_timer.game_state.pvp_point == 0
+      refute_received {:warp_called, _map}
+    end
+
+    defp die(state) do
+      {:noreply, dead} = HealthHandler.apply_damage(150, nil, state)
+      dead
+    end
+  end
+
+  test "a Homunculus's and a player's monster's PvP kill credits the owner" do
+    :ok = MapFlags.set_runtime("prontera", :pvp, true)
+    stub(Leveling, :death_penalty, fn _prog, _b, _j -> {0, 0} end)
+    stub(CharacterPersistence, :update_character, fn _, _, _ -> {:ok, %Character{}} end)
+
+    homunculus =
+      build(:homunculus_state, owner_character_id: 2_002, lifecycle: :active, world_gid: 7_001)
+
+    summon = build(:mob_state, instance_id: 7_002, owner_player_id: 2_003)
+
+    :ok =
+      UnitRegistry.register_unit(
+        :homunculus,
+        homunculus.world_gid,
+        homunculus.__struct__,
+        homunculus,
+        self()
+      )
+
+    :ok =
+      UnitRegistry.register_unit(:mob, summon.instance_id, summon.__struct__, summon, self())
+
+    for {killer, owner} <- [
+          {{:homunculus, homunculus.world_gid}, 2_002},
+          {{:mob, summon.instance_id}, 2_003}
+        ] do
+      :ok = PubSub.subscribe(Aesir.PubSub, "player:#{owner}")
+      {:noreply, _state} = HealthHandler.apply_damage(150, killer, build_state(100, :idle))
+      assert_received {:combat, {:pvp_kill_credit, ^owner}}
     end
   end
 
