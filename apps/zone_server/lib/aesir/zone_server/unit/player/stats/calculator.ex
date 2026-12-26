@@ -812,7 +812,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
             aspd_status_flat_bonus(stats) + Stats.get_equipment_modifier(stats, :aspd) +
               Passives.aspd_bonus(stats),
           rate_bonus: aspd_percent_bonus(stats),
-          penalty_rate: Stats.get_status_modifier(stats, :aspd_penalty_rate),
+          penalty_rate: aspd_penalty_rate(stats),
           max_aspd: AttackSpeed.max_aspd(stats.progression.job_id)
         }
 
@@ -821,6 +821,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
       err ->
         raise "Failed to get job name for ASPD calculation: #{inspect(err)}"
     end
+  end
+
+  # Classic Comfort competes with quicken in thousandths, before rounding motion.
+  defp aspd_penalty_rate(stats) do
+    penalty = Stats.get_status_modifier(stats, :aspd_penalty_rate)
+    quicken = 10 * Stats.get_status_modifier(stats, :aspd_rate_max)
+    comfort = Stats.get_status_modifier(stats, :comfort_rate)
+    penalty - max(0, comfort - quicken)
   end
 
   defp aspd_status_flat_bonus(stats) do

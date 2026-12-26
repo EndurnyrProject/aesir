@@ -351,6 +351,9 @@
 428	SG_SUN_WARM	Self	none	none	none	Self	none	none	none
 429	SG_MOON_WARM	Self	none	none	none	Self	none	none	none
 430	SG_STAR_WARM	Self	none	none	none	Self	none	none	none
+431	SG_SUN_COMFORT	Self	none	none	none	Self	none	none	none
+432	SG_MOON_COMFORT	Self	none	none	none	Self	none	none	none
+433	SG_STAR_COMFORT	Self	none	none	none	Self	none	none	none
 434	SG_HATE	Attack	none	none	none	Attack	none	none	none
 441	SG_DEVIL	Passive	none	none	none	Passive	none	none	none
 445	SL_ALCHEMIST	Support	none	none	NoTargetSelf	Support	none	none	NoTargetSelf

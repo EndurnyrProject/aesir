@@ -213,6 +213,7 @@ sc_mindbreaker	-	-
 sc_minor_bbq	-	-
 sc_miracle	-	-
 sc_modechange	-	-
+sc_moon_comfort	-	-
 sc_moonstar	-	-
 sc_mustle_m	-	-
 sc_mysticpowder	-	absent
@@ -286,6 +287,7 @@ sc_spl_def	-	-
 sc_spl_matk	-	-
 sc_splasher	-	-
 sc_spurt	-	-
+sc_star_comfort	-	-
 sc_steelbody	-	-
 sc_stone	sc_burning,sc_freeze,sc_gvg_stone,sc_inspiration,sc_power_of_gaia,sc_protection,sc_refresh,sc_sleep,sc_stun,sc_whiteimprison	sc_burning,sc_freeze,sc_gvg_stone,sc_inspiration,sc_power_of_gaia,sc_refresh,sc_sleep,sc_stun
 sc_stonewait	sc_burning,sc_freeze,sc_sleep,sc_stun,sc_whiteimprison	sc_burning,sc_freeze,sc_sleep,sc_stun
@@ -302,6 +304,7 @@ sc_sub_weaponproperty	-	absent
 sc_suffragium	-	-
 sc_suiton	-	-
 sc_summer	-	-
+sc_sun_comfort	-	-
 sc_super_star	-	-
 sc_swoo	-	-
 sc_tarotcard	-	-

@@ -214,6 +214,7 @@ sc_mindbreaker	-	-
 sc_minor_bbq	-	-
 sc_miracle	-	-
 sc_modechange	-	-
+sc_moon_comfort	-	-
 sc_moonstar	-	-
 sc_mustle_m	-	-
 sc_mysticpowder	-	absent
@@ -287,6 +288,7 @@ sc_spl_def	-	-
 sc_spl_matk	-	-
 sc_splasher	-	-
 sc_spurt	-	-
+sc_star_comfort	-	-
 sc_steelbody	NoCast	NoCast
 sc_stone	NoMove,NoCast,NoAttack	NoMove,NoCast,NoAttack
 sc_stonewait	NoCast,NoAttack	NoCast,NoAttack
@@ -303,6 +305,7 @@ sc_sub_weaponproperty	-	absent
 sc_suffragium	-	-
 sc_suiton	-	-
 sc_summer	NoAttack	NoAttack
+sc_sun_comfort	-	-
 sc_super_star	-	-
 sc_swoo	-	-
 sc_tarotcard	-	-

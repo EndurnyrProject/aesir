@@ -146,6 +146,7 @@ sc_kaite	ends	ends
 sc_kaizel	ends	ends
 sc_kaupe	ends	ends
 sc_madnesscancel	ends	ends
+sc_moon_comfort	ends	ends
 sc_onehand	ends	ends
 sc_ska	ends	ends
 sc_ske	ends	ends
@@ -283,6 +284,7 @@ sc_spiderweb	survives	survives
 sc_spirit	ends	ends
 sc_splasher	ends	ends
 sc_spurt	ends	ends
+sc_star_comfort	ends	ends
 sc_steelbody	ends	ends
 sc_stone	ends	ends
 sc_stonewait	ends	ends
@@ -303,6 +305,7 @@ sc_s_lifepotion	ends	survives
 sc_suffragium	ends	ends
 sc_suiton	survives	survives
 sc_summer	survives	survives
+sc_sun_comfort	ends	ends
 sc_super_star	survives	survives
 sc_swoo	ends	ends
 sc_tarotcard	ends	ends

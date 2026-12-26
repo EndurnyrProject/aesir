@@ -284,7 +284,8 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas.Combat do
     flee =
       flee + value(entries, :sc_incflee, :val1) + value(entries, :sc_whistle, :val2) +
         value(entries, :sc_windwalk, :val2) + value(entries, :sc_violentgale, :val2) +
-        value(entries, :sc_closeconfine, :val3) + fixed(entries, :sc_speed, 10) +
+        value(entries, :sc_moon_comfort, :val2) + value(entries, :sc_closeconfine, :val3) +
+        fixed(entries, :sc_speed, 10) +
         value(entries, :sc_speed, :val1) * 10
 
     flee =

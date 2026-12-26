@@ -11,7 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Defense do
     sc_concentration sc_ske sc_provoke sc_stripshield sc_fling
   )a
   @soft ~w(
-    sc_berserk sc_eternalchaos sc_defset sc_ska sc_angelus sc_concentration sc_poison sc_dpoison
+    sc_berserk sc_eternalchaos sc_defset sc_sun_comfort sc_ska sc_angelus sc_concentration sc_poison sc_dpoison
     sc_ske sc_provoke sc_jointbeat sc_fling
   )a
 
