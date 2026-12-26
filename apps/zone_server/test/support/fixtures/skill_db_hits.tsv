@@ -346,6 +346,7 @@
 426	TK_HIGHJUMP	Single	Single
 427	SG_FEEL	Single	Single
 434	SG_HATE	Single	Single
+441	SG_DEVIL	Normal	Normal
 445	SL_ALCHEMIST	Single	Single
 446	AM_BERSERKPITCHER	Single	Single
 447	SL_MONK	Single	Single

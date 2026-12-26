@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   alias Aesir.ZoneServer.Constants.DespawnReason
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
+  alias Aesir.ZoneServer.Mmo.Skills.StarGladiator.SgDevil
   alias Aesir.ZoneServer.Mmo.StatPoint
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Basilica
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
@@ -95,6 +96,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
     game_state = state.game_state
     HatEffects.send_active(state.connection_pid, game_state)
     Costumes.send_looks(state.connection_pid, game_state)
+    SgDevil.sync(state.connection_pid, game_state)
 
     state =
       Map.put(
@@ -168,6 +170,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
     send_own_status_sync(connection_pid, game_state.character_id)
     HatEffects.send_active(connection_pid, game_state)
     Costumes.send_looks(connection_pid, game_state)
+    SgDevil.sync(connection_pid, game_state)
     Costumes.send_setting(connection_pid, game_state)
 
     skill_list = SkillListView.build(game_state)

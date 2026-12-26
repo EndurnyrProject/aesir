@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
   alias Aesir.ZoneServer.Mmo.Skill.Learned
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skills.Sage.SaFreecast
+  alias Aesir.ZoneServer.Mmo.Skills.StarGladiator.SgDevil
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.Player.GuildSync
@@ -85,6 +86,7 @@ defmodule Aesir.ZoneServer.Unit.Player.StateCommit do
     UnitRegistry.update_unit_state(:player, game_state.character_id, game_state)
     sync_cast_speed(session, previous, game_state)
     sync_tumble_aim(session, previous, game_state)
+    SgDevil.sync(Map.get(session, :connection_pid), game_state, previous)
     store_ranker_basic_skill(previous, game_state)
     sync_lent_skills(session, previous, game_state)
     sync_released_hold(session, previous, game_state)
