@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Basilica
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Knowledge
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.Woe.CastleStore
   alias Aesir.ZoneServer.Mmo.Woe.Rules
@@ -153,6 +154,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
 
   defp prepare_map_departure(%{game_state: game_state} = state) do
     StatusInterpreter.remove_on_map_change(:player, game_state.character_id)
+    Knowledge.warp(game_state.character_id)
 
     case EquipmentHandler.recheck_requirements(state) do
       {:ok, checked} ->

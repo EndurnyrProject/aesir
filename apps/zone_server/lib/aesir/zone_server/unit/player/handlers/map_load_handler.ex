@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   alias Aesir.ZoneServer.Mmo.Skills.StarGladiator.SgDevil
   alias Aesir.ZoneServer.Mmo.StatPoint
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Basilica
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Knowledge
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Mmo.Woe.CastleStore
   alias Aesir.ZoneServer.Network.MessageRouter
@@ -132,6 +133,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   end
 
   def handle_map_loaded(%{connection_pid: connection_pid} = state) do
+    Knowledge.login(state.game_state)
     {:noreply, state} = StatsManager.handle_recalculate_stats(state)
     game_state = state.game_state
     state = Map.put(state, :castle_regen_map, landing_castle(game_state))

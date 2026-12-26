@@ -346,6 +346,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
     modifiers =
       Map.merge(stats.modifiers, %{
         status_effects: Map.merge(status_modifiers, zeroed),
+        knowledge: get_in(by_type, [:sc_knowledge, Access.key(:val1)]) || 0,
         chase_walk_haste: chase_walk_haste,
         defense_statuses: Defense.index(entries),
         statuses_active?: active?

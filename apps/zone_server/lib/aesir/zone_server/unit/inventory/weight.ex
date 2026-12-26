@@ -49,7 +49,9 @@ defmodule Aesir.ZoneServer.Unit.Inventory.Weight do
     str = Stats.get_effective_stat(stats, :str)
     passive_bonus = Map.get(stats.modifiers.passive, :max_weight_bonus, 0)
 
-    job_base(stats.progression.job_id) + str * @str_weight_per_point + passive_bonus
+    limit = job_base(stats.progression.job_id) + str * @str_weight_per_point + passive_bonus
+    knowledge = Map.get(stats.modifiers, :knowledge, 0)
+    limit + div(limit * knowledge, 10) + 2_000 * Stats.skill_level(stats, 681)
   end
 
   @doc """

@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.WalkSpeed
+  alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SitHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -124,6 +125,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
       StatusSync.send_stat_updates(state.connection_pid, updated.stats)
     end
 
+    publish_weight(state, previous.stats, updated.stats)
     publish_speed(state, previous, updated)
 
     state
@@ -245,8 +247,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
     end
 
     updated = %{player | stats: updated_stats, walk_speed: updated_walk_speed}
+    publish_weight(state, previous.stats, updated.stats)
     publish_speed(state, previous, updated)
     StateCommit.commit(state, updated)
+  end
+
+  defp publish_weight(state, before, current) do
+    if Map.get(before.modifiers, :knowledge, 0) != Map.get(current.modifiers, :knowledge, 0),
+      do:
+        StatusSync.send_param(
+          state.connection_pid,
+          StatusParams.max_weight(),
+          Weight.max_weight(current)
+        )
   end
 
   # A released hold's speed is published by its commit (`StateCommit`).

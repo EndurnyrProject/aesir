@@ -368,6 +368,7 @@
 440	SG_STAR_BLESS	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 441	SG_DEVIL	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 442	SG_FRIEND	Weapon	false	Weapon	false	none	none	none	0,0,0	none	0,0,0
+443	SG_KNOWLEDGE	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 445	SL_ALCHEMIST	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 446	AM_BERSERKPITCHER	None	true	None	true	none	none	none	0	none	0
 447	SL_MONK	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
