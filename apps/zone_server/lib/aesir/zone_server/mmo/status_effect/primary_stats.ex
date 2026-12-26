@@ -9,7 +9,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.PrimaryStats do
   (STR: All Status Up, Chase Walk, Battle Orders, Leadership, Loud, True Sight,
   Spurt, Nen; INT: All Status Up, Mental Change, Battle Orders, True Sight;
   DEX: Concentration, All Status Up, Battle Orders, Hawk Eyes, True Sight,
-  Quagmire). Curse sets LUK to 0 outright (`zeroed/1`). The result is capped at
+  Quagmire). A Marionette Control puppet's gains come after all of these and
+  before Divest's cuts. Curse sets LUK to 0 outright (`zeroed/1`). The result is capped at
   0..65535 and then stored as a signed 16-bit value.
 
   Player-only bonuses (food, equipment scripts) never reach this calculation. A
@@ -49,20 +50,22 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.PrimaryStats do
         fixed(held, :sc_loud, 4) + fixed(held, :sc_truesight, 5) + fixed(held, :sc_spurt, 10) +
         value(held, :sc_nen, :val1)
 
-    blessing(value, held)
+    blessing(value, held) + puppet_gain(held, :str)
   end
 
   defp stat(:agi, base, held) do
     concentrate(base, held, :val3) + value(held, :sc_incallstatus, :val1) +
       value(held, :sc_gd_soulcold, :val1) + fixed(held, :sc_truesight, 5) +
       value(held, :sc_increaseagi, :val2) + fixed(held, :sc_increasing, 4) -
-      value(held, :sc_decreaseagi, :val2) - value(held, :sc_quagmire, :val2) - suiton(held)
+      value(held, :sc_decreaseagi, :val2) - value(held, :sc_quagmire, :val2) - suiton(held) +
+      puppet_gain(held, :agi)
   end
 
   defp stat(:vit, base, held) do
     value =
       base + value(held, :sc_incallstatus, :val1) + value(held, :sc_change, :val2) +
-        value(held, :sc_gd_glorywounds, :val1) + fixed(held, :sc_truesight, 5)
+        value(held, :sc_gd_glorywounds, :val1) + fixed(held, :sc_truesight, 5) +
+        puppet_gain(held, :vit)
 
     value - div(value * value(held, :sc_striparmor, :val2), 100)
   end
@@ -72,7 +75,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.PrimaryStats do
       base + value(held, :sc_incallstatus, :val1) + value(held, :sc_change, :val3) +
         fixed(held, :sc_battleorder, 5) + fixed(held, :sc_truesight, 5)
 
-    value = blessing(value, held) + value(held, :sc_nen, :val1)
+    value = blessing(value, held) + value(held, :sc_nen, :val1) + puppet_gain(held, :int)
     value - div(value * value(held, :sc_striphelm, :val2), 100)
   end
 
@@ -82,12 +85,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.PrimaryStats do
         fixed(held, :sc_battleorder, 5) + value(held, :sc_gd_hawkeyes, :val1) +
         fixed(held, :sc_truesight, 5) - value(held, :sc_quagmire, :val2)
 
-    blessing(value, held) + fixed(held, :sc_increasing, 4)
+    blessing(value, held) + fixed(held, :sc_increasing, 4) + puppet_gain(held, :dex)
   end
 
   defp stat(:luk, base, held) do
     base + value(held, :sc_incallstatus, :val1) + fixed(held, :sc_truesight, 5) +
-      fixed(held, :sc_gloria, 30)
+      fixed(held, :sc_gloria, 30) + puppet_gain(held, :luk)
   end
 
   defp concentrate(base, held, field) do
@@ -109,6 +112,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.PrimaryStats do
       %{val2: bonus} -> value + bonus
     end
   end
+
+  defp puppet_gain(%{sc_marionette2: %{state: %{gains: gains}}}, stat),
+    do: Map.get(gains, stat, 0)
+
+  defp puppet_gain(_held, _stat), do: 0
 
   defp suiton(%{sc_suiton: %{val3: slow, val2: agi}}) when slow not in [nil, 0], do: agi
   defp suiton(_held), do: 0
