@@ -1,0 +1,13 @@
+---
+- id: '#to_ac01-2'
+  map: new_1-3
+  name: ''
+  sprite: 45
+  to:
+    map: iz_ac01
+    x: 49
+    'y': 73
+  x: 96
+  xs: 1
+  'y': 176
+  ys: 1
