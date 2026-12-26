@@ -70,8 +70,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   `{:stat, atom}` (source `stat(ctx, :str)`) is an expression that reads one of
   the wearer's character stats (`readparam(bStr)` in the corpus). It consults
   the optional `:stats` input, a `%{stat_atom => integer}` map of the wearer's
-  base stats (allocated points plus job bonuses, excluding this equipment's own
-  contribution so the read is non-circular); a stat the map lacks reads `0`. The
+  allocated stat points, without any bonus; a stat the map lacks reads `0`. The
   supported atoms are the six base stats (`:str :agi :vit :int :dex :luk`) and
   the six trait stats (`:pow :sta :wis :spl :con :crt`).
 

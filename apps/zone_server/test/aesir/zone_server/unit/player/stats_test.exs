@@ -2741,7 +2741,7 @@ defmodule Aesir.ZoneServer.Unit.Player.StatsTest do
 
       result = EquipmentFold.apply_equipment_modifiers(base, [row])
 
-      assert result.modifiers.equipment.atk == 296
+      assert result.modifiers.equipment.atk == 292
     end
 
     test "preserves every modifier destination semantic across host and duplicate cards" do

@@ -35,7 +35,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
   alias Aesir.ZoneServer.Mmo.Refine.RefineDatabase
   alias Aesir.ZoneServer.Script.Rathena
   alias Aesir.ZoneServer.Unit.Player.Stats
-  alias Aesir.ZoneServer.Unit.Player.Stats.Modifiers
   alias Aesir.ZoneServer.Unit.Player.WeaponHand
 
   @typedoc "Inputs merged into every equipment program's `EquipScript.inputs/0`."
@@ -616,20 +615,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
   # variance band while non-weapon MATK stays flat. Refine bonuses, overrefine,
   # and trait riders accumulate in the same pass; armor refine DEF rounds once
   # after the reduction. `aspd_rate` defaults to 100 (no modifier).
-  # The wearer's base stats (allocated points plus job bonuses) that an
-  # `on_equip` `readparam(bStr)` reads. Deliberately excludes equipment, status
-  # and passive contributions: equip scripts run before those in the recompute
-  # pipeline, and reading them would make an equipment bonus depend on the very
-  # bonuses being computed.
+  # The wearer's allocated stat points, all an `on_equip` `readparam(bStr)`
+  # reads: no job, equipment, status or passive bonus counts.
   @stat_param_keys [:str, :agi, :vit, :int, :dex, :luk, :pow, :sta, :wis, :spl, :con, :crt]
 
   @spec equip_stat_params(Stats.t()) :: %{atom() => integer()}
-  defp equip_stat_params(%Stats{base_stats: base, modifiers: %Modifiers{job_bonuses: job}})
-       when not is_nil(base) do
-    Map.new(@stat_param_keys, fn stat ->
-      {stat, Map.get(base, stat, 0) + Map.get(job, stat, 0)}
-    end)
-  end
+  defp equip_stat_params(%Stats{base_stats: base}) when not is_nil(base),
+    do: Map.new(@stat_param_keys, &{&1, Map.get(base, &1, 0)})
 
   defp equip_stat_params(%Stats{}), do: %{}
 
