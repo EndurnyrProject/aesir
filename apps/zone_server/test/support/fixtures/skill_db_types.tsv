@@ -353,6 +353,7 @@
 425	TK_SEVENWIND	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0,0,0	none	0,0,0,0,0,0,0
 426	TK_HIGHJUMP	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 427	SG_FEEL	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
+434	SG_HATE	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 445	SL_ALCHEMIST	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 446	AM_BERSERKPITCHER	None	true	None	true	none	none	none	0	none	0
 447	SL_MONK	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0

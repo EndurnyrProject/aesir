@@ -348,6 +348,7 @@
 425	TK_SEVENWIND	Self	none	none	none	Self	none	none	none
 426	TK_HIGHJUMP	Self	none	none	none	Self	none	none	none
 427	SG_FEEL	Self	none	none	none	Self	none	none	none
+434	SG_HATE	Attack	none	none	none	Attack	none	none	none
 445	SL_ALCHEMIST	Support	none	none	NoTargetSelf	Support	none	none	NoTargetSelf
 446	AM_BERSERKPITCHER	Support	none	none	none	Support	none	none	none
 447	SL_MONK	Support	none	none	NoTargetSelf	Support	none	none	NoTargetSelf

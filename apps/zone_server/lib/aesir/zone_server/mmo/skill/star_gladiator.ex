@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.StarGladiator do
 
   alias Aesir.Commons.Models.Character
   alias Aesir.ZoneServer.CharacterPersistence
+  alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -58,6 +59,37 @@ defmodule Aesir.ZoneServer.Mmo.Skill.StarGladiator do
       do: {:error, :occupied},
       else: {:ok, Map.replace!(choices, Map.fetch!(@maps, slot), map_name)}
   end
+
+  @classes %{sun: :hate_sun, moon: :hate_moon, star: :hate_star}
+  @type target_facts :: %{
+          class_id: non_neg_integer(),
+          size: :small | :medium | :large,
+          max_hp: non_neg_integer()
+        }
+
+  @doc "The class remembered in this slot, including Novice (zero)."
+  @spec hatred(t(), slot()) :: non_neg_integer() | nil
+  def hatred(choices, slot), do: Map.fetch!(choices, Map.fetch!(@classes, slot))
+
+  @doc "Remembers an enemy class. Player jobs bypass the monster size and health checks."
+  @spec hate(t(), slot(), target_facts()) :: {:ok, t()} | {:error, :occupied | :ineligible}
+  def hate(choices, slot, %{class_id: id} = target) do
+    cond do
+      hatred(choices, slot) != nil ->
+        {:error, :occupied}
+
+      match?({:ok, _}, AvailableJobs.job_id_to_name(id)) or fits?(slot, target) ->
+        {:ok, Map.replace!(choices, Map.fetch!(@classes, slot), id)}
+
+      true ->
+        {:error, :ineligible}
+    end
+  end
+
+  defp fits?(:sun, %{size: :small}), do: true
+  defp fits?(:moon, %{size: :medium, max_hp: hp}), do: hp >= 6000
+  defp fits?(:star, %{size: :large, max_hp: hp}), do: hp >= 20_000
+  defp fits?(_, _), do: false
 
   @doc "Empties all three maps and all three classes together."
   @spec clear(t()) :: t()
