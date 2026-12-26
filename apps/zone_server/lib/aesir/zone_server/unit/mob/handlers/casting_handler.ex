@@ -15,7 +15,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.MobSkill.Db, as: MobSkillDb
   alias Aesir.ZoneServer.Mmo.MobSkill.Executor, as: MobSkillExecutor
+  alias Aesir.ZoneServer.Mmo.Skill.Catalog, as: SkillCatalog
+  alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.HitStop
   alias Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Mob.SpawnView
@@ -53,7 +56,12 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
     if can_use_skill?(state, row) do
       previous_hp = state.hp
       signal = MobSkillExecutor.run_cast(state, row, :cast_begin)
-      state = signal |> executed_state(state) |> finish_action_delay(signal, now)
+
+      state =
+        signal
+        |> executed_state(state)
+        |> hold_walk(signal, row)
+        |> finish_action_delay(signal, now)
 
       {:ok,
        %{state | last_skill_id: current_skill(signal, row)}
@@ -107,7 +115,12 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
     previous_hp = state.hp
     signal = MobSkillExecutor.run_cast(state, row, :cast_end)
     now = System.system_time(:millisecond)
-    state = signal |> executed_state(state) |> finish_action_delay(signal, now)
+
+    state =
+      signal
+      |> executed_state(state)
+      |> hold_walk(signal, row)
+      |> finish_action_delay(signal, now)
 
     updated_state =
       %{state | last_skill_id: current_skill(signal, row)}
@@ -182,6 +195,21 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler do
     if committed.hp != previous_hp, do: SpawnView.notify_hp_update(committed)
     committed
   end
+
+  # A monster's walk waits only for the skill's own walk delay, and a
+  # status-immune one's never does.
+  defp hold_walk(state, {:ran, _result}, row) do
+    with {:ok, definition} <- SkillCatalog.by_id(row.skill_id),
+         delay when delay > 0 <-
+           Definition.table_at_level(definition.after_cast_walk_delay, row.level),
+         false <- MobState.status_immune?(state) do
+      MobState.apply_walk_delay(state, delay, HitStop.now())
+    else
+      _unheld -> state
+    end
+  end
+
+  defp hold_walk(state, {:refused, _reason}, _row), do: state
 
   # Monsters bypass skill-specific action delays, retaining the 100 ms minimum
   # once the effect ran, whatever it returned.

@@ -230,6 +230,50 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.MovementHandler do
     end
   end
 
+  @doc """
+  Starts the walk a walk delay held back, unless the Homunculus died, casts or
+  has no path left to its destination.
+  """
+  @spec walk_delay_over(reference(), SessionState.t()) :: SessionState.t()
+  def walk_delay_over(ref, %SessionState{} = session) do
+    runtime = session.homunculus_runtime
+
+    if runtime.walk_delay_timer_ref == ref do
+      cleared = %{runtime | walk_delay_timer_ref: nil, delayed_destination: nil}
+      start_delayed_path(%{session | homunculus_runtime: cleared}, runtime.delayed_destination)
+    else
+      session
+    end
+  end
+
+  defp start_delayed_path(session, destination) do
+    with %HomunculusState{action_state: :idle} = homunculus <- session.homunculus,
+         {:ok, cells} <- path(session, destination) do
+      start_path(session, cells, homunculus.target, homunculus.standby?)
+    else
+      _held -> session
+    end
+  end
+
+  @doc """
+  Gives the exact living Homunculus a skill's walk delay of `duration` ms: it
+  may not walk until the delay ends, and a walk in progress stops as a hit
+  stop does. A delay already running past `duration` is kept and stops nothing.
+  """
+  @spec walk_delay(SessionState.t(), pos_integer(), pos_integer()) :: SessionState.t()
+  def walk_delay(%SessionState{} = session, gid, duration) do
+    now = HitStop.now()
+
+    with %HomunculusState{world_gid: ^gid} = homunculus <- session.homunculus,
+         true <- HomunculusState.living?(homunculus),
+         false <- HomunculusState.walk_delayed?(homunculus, now + duration) do
+      delayed = HomunculusState.apply_walk_delay(homunculus, duration, now)
+      session |> StateCommit.commit(delayed) |> hit_stop()
+    else
+      _unchanged -> session
+    end
+  end
+
   @doc "Arms or cancels the singleton separation timer from current owner distance."
   @spec sync_separation(SessionState.t()) :: SessionState.t()
   def sync_separation(%SessionState{} = session) do
@@ -316,8 +360,9 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.MovementHandler do
       session.homunculus_runtime
       |> Clock.cancel_field(:movement_timer_ref)
       |> Clock.cancel_field(:separation_timer_ref)
+      |> clear_path()
 
-    %{session | homunculus_runtime: %{runtime | movement_path: [], movement_redirect: nil}}
+    %{session | homunculus_runtime: runtime}
   end
 
   defp tick_current(%SessionState{} = session) do
@@ -433,6 +478,27 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.MovementHandler do
   end
 
   defp start_path(session, cells, target, standby?) do
+    if HomunculusState.walk_delayed?(session.homunculus, HitStop.now()),
+      do: delay_path(session, List.last(cells), target, standby?),
+      else: walk_path(session, cells, target, standby?)
+  end
+
+  # A walk asked for during a walk delay starts one millisecond after it ends.
+  defp delay_path(session, destination, target, standby?) do
+    session = session |> stop(false) |> put_target(target) |> put_standby(standby?)
+    wait = session.homunculus.walk_delay_until + 1 - HitStop.now()
+    ref = Clock.arm(max(wait, 0), :walk_delay_over)
+
+    runtime = %{
+      session.homunculus_runtime
+      | walk_delay_timer_ref: ref,
+        delayed_destination: destination
+    }
+
+    %{session | homunculus_runtime: runtime}
+  end
+
+  defp walk_path(session, cells, target, standby?) do
     session = cancel_movement(session)
 
     runtime =
@@ -511,8 +577,15 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.MovementHandler do
   end
 
   defp cancel_movement(session) do
-    runtime = Clock.cancel_field(session.homunculus_runtime, :movement_timer_ref)
-    %{session | homunculus_runtime: %{runtime | movement_path: [], movement_redirect: nil}}
+    runtime =
+      session.homunculus_runtime |> Clock.cancel_field(:movement_timer_ref) |> clear_path()
+
+    %{session | homunculus_runtime: runtime}
+  end
+
+  defp clear_path(runtime) do
+    runtime = Clock.cancel_field(runtime, :walk_delay_timer_ref)
+    %{runtime | movement_path: [], movement_redirect: nil, delayed_destination: nil}
   end
 
   defp stopped_action(:moving), do: :idle
@@ -587,7 +660,8 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.MovementHandler do
         target: nil
     }
 
-    StateCommit.commit_warp(%{session | homunculus_runtime: runtime}, homunculus)
+    session = %{session | homunculus_runtime: runtime}
+    StateCommit.commit_warp(session, HomunculusState.release_skills(homunculus))
   end
 
   defp path(%SessionState{} = session, {x, y}) when is_integer(x) and is_integer(y) do

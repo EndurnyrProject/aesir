@@ -85,14 +85,19 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastSettlement do
         settle_refusal(reason, context)
 
       :ok ->
+        game_state =
+          adapter
+          |> stop_at_cast_end(game_state, definition)
+          |> CastPacing.hold_walk(definition, level, opts.now)
+
+        context = %{context | game_state: game_state}
+
         if CastConditions.dead_target_skip?(definition, target) do
           {:skipped, settle_skipped(context), :target_dead}
         else
-          game_state = stop_at_cast_end(adapter, game_state, definition)
-
           module
           |> CastExecution.run_cast(game_state, target, level, definition, origin, input, adapter)
-          |> resolve_effect(%{context | game_state: game_state})
+          |> resolve_effect(context)
         end
     end
   end

@@ -156,24 +156,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoFingeroffensiveTest do
     assert StatusStorage.has_status?(:player, @caster_id, :sc_bladestop)
   end
 
-  test "a successful hit above level one locks the caster's own walk speed" do
-    caster = caster()
-    stub(Combat, :resolve_target_position, fn @target_id -> {:ok, :mob, {10, 10, "prontera"}} end)
-    stub(Combat, :execute_skill_attack, fn ^caster, @target_id, _opts -> :ok end)
-
-    now = System.monotonic_time(:millisecond)
-
-    assert {:ok, updated} =
-             MoFingeroffensive.cast(
-               caster,
-               {:unit, @target_id},
-               3,
-               MoFingeroffensive.definition()
-             )
-
-    assert PlayerState.walk_delayed?(updated, now)
-  end
-
   test "a failed attack charges nothing and leaves an eligible Root pair open" do
     caster = caster()
     stub(Combat, :resolve_target_position, fn @target_id -> {:ok, :mob, {10, 10, "prontera"}} end)

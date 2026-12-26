@@ -2,20 +2,25 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastPacing do
   @moduledoc """
   What paces a caster between skill uses, written at the cast end: the
   skill's cooldown with the caster's equipment delta, the after-cast act
-  delay with its reductions, and the per-cast overrides a skill may make to
-  its cast-time and after-cast-delay tables.
+  delay with its reductions, the hold on the caster's walk, and the per-cast
+  overrides a skill may make to its cast-time and after-cast-delay tables.
   """
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.AfterCastDelay
   alias Aesir.ZoneServer.Mmo.Skill.Cooldown
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   # Monk and Champion combo skills: their resolved delay sizes the window they open.
   @combo_delay_skill_ids [272, 273, 371, 372]
   # How much an ordinary or item cast may shorten an act delay already armed.
   @act_delay_slack 100
+  # How soon after a cast begins a Homunculus may use another skill, in ms.
+  @homunculus_act_delay 200
+  # The walk hold of every player and Homunculus cast, in ms.
+  @default_walk_delay 300
 
   @doc "How much an ordinary or item cast may shorten an act delay already armed, in ms."
   @spec act_delay_slack() :: non_neg_integer()
@@ -75,6 +80,18 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastPacing do
     adapter.put_cooldown(game_state, skill_id, expires_at)
   end
 
+  @doc """
+  Holds the caster's walk as its cast ends, before the effect: 300 ms plus the
+  skill's own `after_cast_walk_delay`, never shortening a hold under way.
+  """
+  @spec hold_walk(Active.caster(), Definition.t(), pos_integer(), integer()) :: Active.caster()
+  def hold_walk(caster, %Definition{no_walk_delay: true}, _level, _now), do: caster
+
+  def hold_walk(caster, definition, level, now) do
+    own = Definition.table_at_level(definition.after_cast_walk_delay, level)
+    caster.__struct__.apply_walk_delay(caster, @default_walk_delay + own, now)
+  end
+
   @doc "Lets a skill re-arm other cooldowns after its own (`rearm_cooldowns/4`)."
   @spec rearm_cooldowns(Active.caster(), module(), pos_integer(), Definition.t(), integer()) ::
           Active.caster()
@@ -103,9 +120,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastPacing do
   Arms a resolved after-cast act delay when the cast has one. The delay was
   reduced by delay-rate sources (Bragi `:delay_reduction`), not ASPD, then
   scaled by the caster's equipment `:delay_rate`; see `Skill.AfterCastDelay`.
+  A Homunculus's next skill also waits 200 ms from the start of the last cast.
   """
   @spec put_resolved_act_delay(Active.caster(), boolean(), non_neg_integer(), integer()) ::
           Active.caster()
+  def put_resolved_act_delay(%HomunculusState{casting: casting} = caster, _apply?, delay, now) do
+    since_begin = if casting, do: casting.total, else: 0
+    arm_act_delay(caster, now + max(delay, @homunculus_act_delay - since_begin), 0)
+  end
+
   def put_resolved_act_delay(game_state, false, _delay, _now), do: game_state
 
   def put_resolved_act_delay(game_state, true, delay, now),

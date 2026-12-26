@@ -248,7 +248,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemCast do
          :ok <- CastConditions.check_placement(caster, definition, target),
          {:ok, module} <- validate_item_cast(caster, target, level, definition) do
       if CastConditions.dead_target_skip?(definition, target) do
-        {:ok, pace_item_cast(caster, module, skill_id, definition, level, now)}
+        {:ok, end_item_cast(caster, module, skill_id, definition, level, now)}
         |> retain_menu_requirements(false)
       else
         run_item_effect(module, caster, target, level, definition, now)
@@ -258,11 +258,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemCast do
 
   defp run_item_effect(module, caster, target, level, definition, now) do
     with :ok <- CastConditions.castend_refusal(definition, caster, target) do
-      caster =
-        caster
-        |> pace_item_cast(module, definition.id, definition, level, now)
-        |> Caster.Player.at_cast_end(definition)
-
+      caster = end_item_cast(caster, module, definition.id, definition, level, now)
       run_paced_item_effect(module, caster, target, level, definition)
     end
   end
@@ -286,11 +282,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.ItemCast do
     end
   end
 
-  defp pace_item_cast(caster, module, skill_id, definition, level, now) do
+  defp end_item_cast(caster, module, skill_id, definition, level, now) do
     caster
     |> CastPacing.put_cooldown(skill_id, definition, level, now)
     |> CastPacing.rearm_cooldowns(module, level, definition, now)
     |> CastPacing.put_act_delay(definition, level, now)
+    |> Caster.Player.at_cast_end(definition)
+    |> CastPacing.hold_walk(definition, level, now)
   end
 
   defp retain_menu_requirements(

@@ -17,6 +17,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifChange do
     damage_type: :no_damage,
     sp_cost: List.duplicate(100, 3),
     duration: [60_000, 180_000, 300_000],
+    after_cast_delay: [renewal: [], pre_renewal: [600_000, 900_000, 1_200_000]],
+    after_cast_walk_delay: List.duplicate(1_000, 3),
     cooldown: [600_000, 900_000, 1_200_000],
     status: :sc_change,
     damage_kind: :none

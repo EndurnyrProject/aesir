@@ -70,13 +70,14 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.StateCommit do
 
   @doc """
   Removes active world presence for a map transfer while retaining identity,
-  clocks, and the nested world snapshot for destination re-entry.
+  clocks, and the nested world snapshot for destination re-entry. Leaving the
+  map ends the skill hold (`HomunculusState.release_skills/1`).
   """
   @spec detach(SessionState.t()) :: SessionState.t()
   def detach(%SessionState{homunculus: %HomunculusState{world_gid: gid} = homunculus} = session)
       when is_integer(gid) do
     detach_world_presence(homunculus)
-    session
+    %{session | homunculus: HomunculusState.release_skills(homunculus)}
   end
 
   def detach(%SessionState{} = session), do: session
@@ -93,7 +94,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.StateCommit do
     session = remember_departure(session)
 
     offline = %{
-      homunculus
+      HomunculusState.release_skills(homunculus)
       | world_gid: nil,
         owner_session_pid: nil,
         map_name: nil,

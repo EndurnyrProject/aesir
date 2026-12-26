@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkRun do
     damage_type: :no_damage,
     damage_kind: :misc,
     keeps_walk: true,
+    no_walk_delay: true,
     toggleable: true,
     status: :sc_run,
     knockback: 4,

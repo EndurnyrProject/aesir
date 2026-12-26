@@ -81,4 +81,30 @@ defmodule Aesir.ZoneServer.Unit.Mob.CastingHandlerHpBroadcastTest do
       refute_received {:broadcast, %UnitHp{}}
     end
   end
+
+  test "a cast holds a monster's walk for the skill's own delay only, never a boss's", %{row: row} do
+    delay = [after_cast_walk_delay: [2_000]]
+    held = build(:skill_definition, [id: 9_000, target_type: :self] ++ delay)
+    free = build(:skill_definition, id: 9_001, target_type: :self)
+    stub(Catalog, :by_id, fn id -> {:ok, if(id == 9_000, do: held, else: free)} end)
+
+    cast = fn id, modes ->
+      mob =
+        build(:mob_state,
+          ai_awake: false,
+          mob_data: %{TestMob.definition() | hp: 1_000, modes: modes}
+        )
+
+      :ok = UnitRegistry.register_unit(:mob, mob.instance_id, MobState, mob)
+      now = System.monotonic_time(:millisecond)
+      {:ok, updated} = CastingHandler.begin_cast(mob, %{row | skill_id: id}, 0)
+      {updated, now}
+    end
+
+    {updated, now} = cast.(9_000, [])
+    assert_in_delta updated.walk_delay_until, now + 2_000, 50
+
+    assert {%{walk_delay_until: 0}, _now} = cast.(9_001, [])
+    assert {%{walk_delay_until: 0}, _now} = cast.(9_000, [:status_immune])
+  end
 end

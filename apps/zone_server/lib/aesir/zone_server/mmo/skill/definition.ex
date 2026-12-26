@@ -49,6 +49,12 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   `keeps_walk` (default `false`) lets a walking player caster walk on through
   the cast's end (Running); every other cast stops the walk there.
 
+  `after_cast_walk_delay` is the source's per-level AfterCastWalkDelay in ms
+  (mode-keyable): how long the caster may not walk once its cast ends, on top
+  of the 300 ms every player and Homunculus cast holds it. `no_walk_delay`
+  (default `false`) drops both, for a skill that makes its caster walk
+  (Running). See `Skill.CastPacing.hold_walk/4`.
+
   `duration2` is the skill DB's per-level `Duration2` (an empty list means 0),
   mode-keyable; read it through `duration2_at_level/2`.
 
@@ -365,6 +371,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :unhalved_heal_strike, boolean(), default: false
     field :equip_lock_after_cast, :duration1 | nil, default: nil
     field :after_cast_delay, [non_neg_integer()], default: []
+    field :after_cast_walk_delay, [non_neg_integer()], default: []
+    field :no_walk_delay, boolean(), default: false
     field :cooldown, [non_neg_integer()], default: []
     field :damage_kind, damage_kind(), default: :weapon
     field :damage_base, damage_base(), default: :weapon
@@ -486,6 +494,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     unhalved_heal_strike: :boolean,
     equip_lock_after_cast: {:enum, [nil, :duration1]},
     after_cast_delay: {:list, :integer},
+    after_cast_walk_delay: {:list, {:integer, {:gte, 0}}},
+    no_walk_delay: :boolean,
     cooldown: {:list, :integer},
     damage_kind: {:enum, [:weapon, :magic, :misc, :none]},
     damage_base: {:enum, [:weapon, :shield]},
@@ -556,6 +566,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     :is_trap,
     :ranged_single_unit,
     :after_cast_delay,
+    :after_cast_walk_delay,
     :cooldown,
     :item_cost,
     :require_weapon,

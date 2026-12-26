@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HvanChaotic do
     damage_type: :no_damage,
     damage_kind: :magic,
     sp_cost: List.duplicate(40, 5),
+    after_cast_walk_delay: List.duplicate(1_500, 5),
     cooldown: [renewal: List.duplicate(3_000, 5), pre_renewal: []]
 
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication

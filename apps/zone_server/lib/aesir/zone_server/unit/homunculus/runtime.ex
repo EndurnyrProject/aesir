@@ -27,6 +27,8 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Runtime do
     field :movement_path, [{integer(), integer()}], default: []
     field :movement_step, {integer(), non_neg_integer()} | nil, default: nil
     field :movement_redirect, {integer(), integer()} | nil, default: nil
+    field :walk_delay_timer_ref, timer_ref(), default: nil
+    field :delayed_destination, {integer(), integer()} | nil, default: nil
     field :last_basic_attack_at_ms, integer() | nil, default: nil
     field :hp_regen_deadline_ms, integer() | nil, default: nil
     field :sp_regen_deadline_ms, integer() | nil, default: nil

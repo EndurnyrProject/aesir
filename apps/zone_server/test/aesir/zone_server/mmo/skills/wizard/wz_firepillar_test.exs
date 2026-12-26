@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFirepillarTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.Skills.Wizard.WzFirepillar
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
   setup :set_mimic_from_context
@@ -190,13 +191,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFirepillarTest do
                                               ^level,
                                               :fire,
                                               160,
-                                              bonus_matk: 400,
-                                              hit_divisions: 8,
-                                              divide_hits_for_player?: true ->
+                                              opts ->
       assert caster.unit_id == @caster_id
+
+      assert [bonus_matk: 400, hit_divisions: 8, divide_hits_for_player?: true] =
+               Keyword.delete(opts, :additional_effect)
+
+      opts[:additional_effect].(caster, {unit_type, target_id})
       send(test_pid, {:hit, unit_type, target_id})
       :ok
     end)
+
+    expect(Helpers, :walk_delay, 2, fn _struck, 1_600 -> :ok end)
 
     active =
       group(level, %{phase: :active, activated_at: 5_000, hit_budget: 8})

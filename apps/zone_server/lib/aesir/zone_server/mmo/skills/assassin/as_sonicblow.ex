@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsSonicblow do
     hit_count: -8,
     sp_cost: Enum.to_list(16..34//2),
     after_cast_delay: [renewal: [], pre_renewal: List.duplicate(2_000, 10)],
+    after_cast_walk_delay: [renewal: [], pre_renewal: List.duplicate(2_000, 10)],
     cooldown: [renewal: List.duplicate(1_000, 10), pre_renewal: []],
     duration: [renewal: List.duplicate(4_500, 10), pre_renewal: List.duplicate(5_000, 10)],
     duration2: [renewal: List.duplicate(4500, 10), pre_renewal: List.duplicate(5000, 10)],

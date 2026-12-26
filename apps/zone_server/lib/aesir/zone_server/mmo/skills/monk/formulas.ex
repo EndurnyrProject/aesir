@@ -210,9 +210,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.Formulas do
   @spec throw_spirit_sphere_sp_cost(pos_integer()) :: pos_integer()
   def throw_spirit_sphere_sp_cost(level), do: 8 + 4 * level
 
-  @spec throw_spirit_sphere_walk_delay(pos_integer()) :: non_neg_integer()
-  def throw_spirit_sphere_walk_delay(level), do: 200 * (level - 1)
-
   @spec asura_sp_cost() :: 1
   def asura_sp_cost, do: 1
 

@@ -39,6 +39,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDesperado do
     equip_lock_after_cast: :duration1,
     sp_cost: Enum.map(1..10, &(30 + 2 * &1)),
     after_cast_delay: List.duplicate(1_000, 10),
+    after_cast_walk_delay: List.duplicate(1_000, 10),
     duration: List.duplicate(1_000, 10)
 
   alias Aesir.ZoneServer.Mmo.Combat
@@ -60,13 +61,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDesperado do
   @lifetime 1_000
   @interval 100
 
-  # The reference's `default_walk_delay` (300) plus AfterCastWalkDelay (1000),
-  # armed at cast end for a player (`skill_castend_id`).
-  @player_walk_delay 1_300
-
   @impl Active
   def cast(caster, _target, level, definition) do
-    caster = hold_walk(caster)
     opts = [state: deferred_ammo(caster, level, definition)]
 
     case Unit.place(caster, :gs_desperado, level, {caster.x, caster.y}, opts) do
@@ -147,16 +143,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Gunslinger.GsDesperado do
        if fallen_angel?, do: ratio * 2, else: ratio
      end}
   end
-
-  defp hold_walk(%PlayerState{} = caster),
-    do:
-      PlayerState.apply_walk_delay(
-        caster,
-        @player_walk_delay,
-        System.monotonic_time(:millisecond)
-      )
-
-  defp hold_walk(caster), do: caster
 
   defp deferred_ammo(%PlayerState{character_id: id}, level, definition) do
     case Definition.ammo_qty_at_level(definition, level) do

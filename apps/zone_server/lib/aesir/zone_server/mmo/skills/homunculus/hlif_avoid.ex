@@ -17,6 +17,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifAvoid do
     target_type: :self,
     damage_type: :no_damage,
     sp_cost: [20, 25, 30, 35, 40],
+    after_cast_delay: [renewal: [], pre_renewal: List.duplicate(35_000, 5)],
+    after_cast_walk_delay: List.duplicate(1_000, 5),
     cooldown: List.duplicate(35_000, 5),
     duration: [40_000, 35_000, 30_000, 25_000, 20_000],
     status: :sc_avoid,

@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.WaterBall do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Handler
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Id
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
 
   @doc """
   Stores an invisible sequence group and one cell per entry of `cells`, in
@@ -85,15 +86,24 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.WaterBall do
   end
 
   defp advance(%Group{state: %{water_ball_fired: false}} = group, now, _module) do
+    hold_caster(group)
     Storage.update(%{group | next_tick_at: now + group.interval})
   end
 
   defp advance(group, now, module) do
     case claim_next_cell(group) do
-      {:ok, group} -> GroupLifecycle.update_after_interval(group, now, module)
-      :empty -> GroupLifecycle.cleanup(group, module)
+      {:ok, group} ->
+        hold_caster(group)
+        GroupLifecycle.update_after_interval(group, now, module)
+
+      :empty ->
+        GroupLifecycle.cleanup(group, module)
     end
   end
+
+  # The caster may not walk until the next ball.
+  defp hold_caster(%Group{caster_type: type, caster_id: id, interval: interval}),
+    do: Helpers.walk_delay({type, id}, interval)
 
   defp claim_next_cell(%Group{} = group) do
     case Enum.min_by(

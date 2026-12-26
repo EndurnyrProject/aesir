@@ -104,7 +104,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaMusicalstrikeTest do
     stub(Cell, :blocks_projectiles?, fn _map, _x, _y -> false end)
 
     expect(Combat, :execute_skill_attack, fn paid, @target_id, opts ->
-      assert paid == paid(caster, 3)
+      assert %{paid | walk_delay_until: nil} == paid(caster, 3)
       assert opts[:hit_divisions] == 2
       :ok
     end)
@@ -128,7 +128,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaMusicalstrikeTest do
     stub(Cell, :blocks_projectiles?, fn _map, _x, _y -> false end)
 
     expect(Combat, :execute_skill_attack, fn paid, @target_id, _opts ->
-      assert paid == paid(caster, 3)
+      assert %{paid | walk_delay_until: nil} == paid(caster, 3)
       {:error, :target_dead}
     end)
 
@@ -223,7 +223,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Bard.BaMusicalstrikeTest do
     stub(Cell, :blocks_projectiles?, fn _map, _x, _y -> false end)
 
     expect(Combat, :execute_skill_attack, fn paid, @target_id, opts ->
-      assert paid == paid(caster, 3)
+      assert %{paid | walk_delay_until: nil} == paid(caster, 3)
       assert opts[:hit_divisions] == 1
       :ok
     end)

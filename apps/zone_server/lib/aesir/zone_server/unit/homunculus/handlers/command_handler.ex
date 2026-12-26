@@ -118,6 +118,9 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
   def info(:movement_tick, ref, session),
     do: {:noreply, MovementHandler.tick(ref, session)}
 
+  def info(:walk_delay_over, ref, session),
+    do: {:noreply, MovementHandler.walk_delay_over(ref, session)}
+
   def info(:separation_timeout, ref, session),
     do: {:noreply, MovementHandler.separation_timeout(ref, session)}
 
@@ -136,6 +139,9 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
   def cast({:warp, gid, expected_x, expected_y, map_name, x, y}, session) do
     {:noreply, MovementHandler.warp(session, gid, expected_x, expected_y, map_name, x, y)}
   end
+
+  def cast({:walk_delay, gid, duration}, session),
+    do: {:noreply, MovementHandler.walk_delay(session, gid, duration)}
 
   def cast({:apply_damage, _gid, _damage, _hit_info, _source} = combat_event, session),
     do: CombatHandler.handle(combat_event, session)

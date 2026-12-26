@@ -95,6 +95,9 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.HomunculusState do
     field :movement_state, movement_state(), default: :standing
     field :standby?, boolean(), default: false
     field :target, Ref.t() | nil, default: nil
+    # Monotonic ms, 0 when none: until when a cast holds its walk, and its skills.
+    field :walk_delay_until, integer(), default: 0
+    field :act_delay_until, integer(), default: 0
     field :casting, map() | nil, default: nil
     field :race, race(), default: :formless
     field :element, {Unit.entity_element(), pos_integer()}, default: {:neutral, 1}
@@ -124,6 +127,29 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.HomunculusState do
         sp_regen_rate: 0
       }
   end
+
+  @doc "Holds the Homunculus's walk for `duration` ms, never shortening a hold under way."
+  @spec apply_walk_delay(t(), non_neg_integer(), integer()) :: t()
+  def apply_walk_delay(%__MODULE__{walk_delay_until: 0} = state, duration, now),
+    do: %{state | walk_delay_until: now + duration}
+
+  def apply_walk_delay(%__MODULE__{walk_delay_until: until} = state, duration, now),
+    do: %{state | walk_delay_until: max(until, now + duration)}
+
+  @doc "Whether a walk delay still holds the Homunculus at the monotonic `now`."
+  @spec walk_delayed?(t(), integer()) :: boolean()
+  def walk_delayed?(%__MODULE__{walk_delay_until: 0}, _now), do: false
+  def walk_delayed?(%__MODULE__{walk_delay_until: until}, now), do: until > now
+
+  @doc "Cuts the hold on skill use to the walk delay, as a unit leaving its map does."
+  @spec release_skills(t()) :: t()
+  def release_skills(%__MODULE__{} = state),
+    do: %{state | act_delay_until: state.walk_delay_until}
+
+  @doc "Whether the delay of an earlier cast lets the Homunculus use a skill at the monotonic `now`."
+  @spec act_ready?(t(), integer()) :: boolean()
+  def act_ready?(%__MODULE__{act_delay_until: 0}, _now), do: true
+  def act_ready?(%__MODULE__{act_delay_until: until}, now), do: now >= until
 
   @doc "Returns the Homunculus race for status and combat calculations."
   @impl Unit

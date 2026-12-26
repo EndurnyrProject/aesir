@@ -15,7 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HfliMoon do
     range: 15,
     hit_count: [-1, -2, -2, -2, -3],
     sp_cost: [4, 8, 12, 16, 20],
-    cooldown: List.duplicate(2_000, 5)
+    cooldown: [renewal: List.duplicate(2_000, 5), pre_renewal: []]
 
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active

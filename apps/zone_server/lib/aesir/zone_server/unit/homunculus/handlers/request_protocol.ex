@@ -197,7 +197,9 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.RequestProtocol do
   defp protocol_error(reason) when reason in [:invalid_level, :max_rank, :invalid_rank],
     do: :HOMUNCULUS_ERROR_INVALID_SKILL_RANK
 
-  defp protocol_error(:on_cooldown), do: :HOMUNCULUS_ERROR_ON_COOLDOWN
+  defp protocol_error(reason) when reason in [:on_cooldown, :act_delayed],
+    do: :HOMUNCULUS_ERROR_ON_COOLDOWN
+
   defp protocol_error(:insufficient_sp), do: :HOMUNCULUS_ERROR_INSUFFICIENT_SP
 
   defp protocol_error(reason)

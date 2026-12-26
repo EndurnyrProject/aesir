@@ -98,7 +98,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SelfprovokeParityTest do
   end
 
   test "the item cast returns local consequences without dropping them", %{player: player} do
-    assert {:instant, ^player, effects} = SkillInterpreter.begin_item_cast(player, 473, 1, :self)
+    assert {:instant, held, effects} = SkillInterpreter.begin_item_cast(player, 473, 1, :self)
+    assert %{held | walk_delay_until: player.walk_delay_until} == player
     assert_received {:visual, %SkillEffect{skill_id: 6, level: 1, result: 1}}
     assert {:player, {:status_events, [{:sc_provoke, :apply}]}} in effects
     assert {:player, {:conditional_cast_cancel}} in effects

@@ -23,7 +23,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HlifHeal do
     damage_type: :no_damage,
     damage_kind: :magic,
     sp_cost: [13, 16, 19, 22, 25],
-    cooldown: List.duplicate(20_000, 5),
+    after_cast_delay: [renewal: [], pre_renewal: List.duplicate(2_000, 5)],
+    after_cast_walk_delay: List.duplicate(1_000, 5),
+    cooldown: [renewal: List.duplicate(20_000, 5), pre_renewal: List.duplicate(2_000, 5)],
     item_cost: [%{id: 545, amount: 1}]
 
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication

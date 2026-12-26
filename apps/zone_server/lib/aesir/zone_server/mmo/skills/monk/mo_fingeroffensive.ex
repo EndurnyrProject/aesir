@@ -55,6 +55,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoFingeroffensive do
     ],
     fixed_cast_time: [renewal: List.duplicate(@timing.fixed_cast_time, 5), pre_renewal: []],
     after_cast_delay: List.duplicate(@timing.after_cast_delay, 5),
+    after_cast_walk_delay: [0, 200, 400, 600, 800],
     cooldown: [renewal: List.duplicate(@timing.cooldown, 5), pre_renewal: []]
 
   alias Aesir.Commons.GameMode
@@ -120,14 +121,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoFingeroffensive do
          :ok <- Combat.execute_skill_attack(caster, target_id, opts) do
       if Root.rooted?(:player, caster_id), do: Root.close(:player, caster_id)
 
-      updated =
-        PlayerState.apply_walk_delay(
-          caster,
-          Formulas.throw_spirit_sphere_walk_delay(level),
-          now()
-        )
-
-      {:ok, updated}
+      {:ok, caster}
     end
   end
 
@@ -164,6 +158,4 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.MoFingeroffensive do
     do: SpiritSpheres.count(spheres)
 
   defp held_spheres(_caster), do: 0
-
-  defp now, do: System.monotonic_time(:millisecond)
 end

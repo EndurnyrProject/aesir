@@ -47,6 +47,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Audit do
     {["CastTime"], "Time", :cast_time, true},
     {["FixedCastTime"], "Time", :fixed_cast_time, true},
     {["AfterCastActDelay"], "Time", :after_cast_delay, true},
+    {["AfterCastWalkDelay"], "Time", :after_cast_walk_delay, true},
     {["Cooldown"], "Time", :cooldown, true},
     {["Duration2"], "Time", :duration2, false},
     {["Requires", "SpCost"], "Amount", :sp_cost, true},

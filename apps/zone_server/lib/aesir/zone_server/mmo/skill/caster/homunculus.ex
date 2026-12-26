@@ -184,8 +184,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Caster.Homunculus do
   end
 
   @impl true
-  def act_ready?(%HomunculusState{action_state: action}, _now) when action in [:idle, :moving],
-    do: true
+  def act_ready?(%HomunculusState{action_state: action} = caster, now)
+      when action in [:idle, :moving],
+      do: HomunculusState.act_ready?(caster, now)
 
   def act_ready?(%HomunculusState{}, _now), do: false
 

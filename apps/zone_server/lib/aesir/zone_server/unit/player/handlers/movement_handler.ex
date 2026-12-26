@@ -552,7 +552,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   defp cast_allows_walk?(game_state), do: SaFreecast.known?(game_state)
 
   defp request_move(
-         %{game_state: game_state, connection_pid: connection_pid} = state,
+         %{game_state: game_state} = state,
          dest_x,
          dest_y,
          opts
@@ -561,9 +561,30 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
          not PlayerState.walk_delayed?(game_state, SessionState.input_time(state)) do
       do_request_move(state, game_state, dest_x, dest_y, opts)
     else
+      delay_or_refuse_move(state, dest_x, dest_y, opts)
+    end
+  end
+
+  # A walk the player's own action starts (toward a target, a skill's range or
+  # an item) stands in for the client's walk request, so it waits for a walk
+  # delay as one does. Any other refused walk gives its action up.
+  defp delay_or_refuse_move(
+         %{game_state: game_state, connection_pid: connection_pid} = state,
+         dest_x,
+         dest_y,
+         opts
+       ) do
+    if opts != [] and delayed_walk?(game_state, SessionState.input_time(state)) do
+      retry_walk(state, {:delayed_walk, dest_x, dest_y, opts, walk_action(game_state)})
+      {:noreply, StateCommit.commit(state, game_state)}
+    else
       packet = %MoveStop{gid: game_state.character_id, x: game_state.x, y: game_state.y}
       MessageRouter.send_to(connection_pid, packet)
-      {:noreply, state}
+
+      if opts == [],
+        do: {:noreply, state},
+        else:
+          {:noreply, StateCommit.commit(state, maybe_clear_action_intent(game_state, [], :idle))}
     end
   end
 
@@ -622,18 +643,42 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   defp end_attack(game_state), do: PlayerState.stop_attack(game_state)
 
   defp walk_or_retry(%{game_state: game_state} = state, dest_x, dest_y) do
-    arrived_at = SessionState.input_time(state)
-    remaining = (game_state.walk_delay_until || 0) - arrived_at
-
-    if Interpreter.can_move?(:player, game_state.character_id) and
-         PlayerState.walk_delayed?(game_state, arrived_at) and
-         remaining < @walk_delay_retry_window do
-      retry_in = game_state.walk_delay_until + 1 - System.monotonic_time(:millisecond)
-      Process.send_after(self(), {:movement, {:delayed_walk, dest_x, dest_y}}, max(retry_in, 0))
+    if delayed_walk?(game_state, SessionState.input_time(state)) do
+      retry_walk(state, {:delayed_walk, dest_x, dest_y})
       {:noreply, state}
     else
       handle_request_move(state, dest_x, dest_y)
     end
+  end
+
+  # Only a walk delay with less than 2 s left holds the player back.
+  defp delayed_walk?(game_state, arrived_at) do
+    Interpreter.can_move?(:player, game_state.character_id) and
+      PlayerState.walk_delayed?(game_state, arrived_at) and
+      game_state.walk_delay_until - arrived_at < @walk_delay_retry_window
+  end
+
+  defp retry_walk(%{game_state: game_state}, event) do
+    retry_in = game_state.walk_delay_until + 1 - System.monotonic_time(:millisecond)
+    Process.send_after(self(), {:movement, event}, max(retry_in, 0))
+  end
+
+  # What a walking action heads for; any newer action changes it.
+  defp walk_action(game_state) do
+    Map.take(game_state, [:action_state, :state_context, :combat_target_id, :pickup_target_id])
+  end
+
+  @doc """
+  Walks a delayed walk toward an action's target: it starts if the player may
+  move now and is still at that action, else nothing happens.
+  """
+  @spec handle_delayed_walk(SessionState.t(), integer(), integer(), keyword(), map()) ::
+          {:noreply, SessionState.t()}
+  def handle_delayed_walk(%{game_state: game_state} = state, dest_x, dest_y, opts, action) do
+    if walk_action(game_state) == action and game_state.movement_state != :moving and
+         can_move?(game_state),
+       do: do_request_move(state, game_state, dest_x, dest_y, opts),
+       else: {:noreply, state}
   end
 
   @doc """

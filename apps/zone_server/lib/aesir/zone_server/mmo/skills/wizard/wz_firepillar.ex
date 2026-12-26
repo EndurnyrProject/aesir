@@ -51,6 +51,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFirepillar do
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
 
   @blue_gemstone 717
   @active_duration 1_000
@@ -172,9 +173,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzFirepillar do
       skill_ratio(group.level),
       bonus_matk: 100 + 50 * group.level,
       hit_divisions: hits,
-      divide_hits_for_player?: true
+      divide_hits_for_player?: true,
+      additional_effect:
+        &hold_walk(&1, &2, Definition.duration2_at_level(definition, group.level))
     )
   end
+
+  defp hold_walk(_source, struck, duration), do: Helpers.walk_delay(struck, duration)
 
   @spec hit_count(pos_integer()) :: pos_integer()
   defp hit_count(level), do: level + 2

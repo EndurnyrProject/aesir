@@ -601,6 +601,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     )
   end
 
+  @doc "Gives the owner's Homunculus `gid` a skill's walk delay of `duration` ms."
+  @spec delay_homunculus_walk(pid(), pos_integer(), pos_integer()) :: :ok
+  def delay_homunculus_walk(owner_pid, gid, duration),
+    do: GenServer.cast(owner_pid, {:homunculus, {:walk_delay, gid, duration}})
+
   @doc "Halts this owner's exact active Homunculus where it stands (a forced stop)."
   @spec force_stop_homunculus(pid(), pos_integer()) :: :ok
   def force_stop_homunculus(owner_pid, gid),
@@ -1119,6 +1124,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   def handle_info({:movement, {:delayed_walk, x, y}}, state) do
     MovementHandler.handle_delayed_walk(state, x, y)
+  end
+
+  def handle_info({:movement, {:delayed_walk, x, y, opts, action}}, state) do
+    MovementHandler.handle_delayed_walk(state, x, y, opts, action)
   end
 
   def handle_info({:movement, :resume_run}, state) do

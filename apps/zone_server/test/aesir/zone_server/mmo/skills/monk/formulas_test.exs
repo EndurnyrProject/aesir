@@ -130,9 +130,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.FormulasTest do
     assert Formulas.throw_spirit_sphere_sp_cost(1) == 12
     assert Formulas.throw_spirit_sphere_sp_cost(3) == 20
     assert Formulas.throw_spirit_sphere_sp_cost(5) == 28
-    assert Formulas.throw_spirit_sphere_walk_delay(1) == 0
-    assert Formulas.throw_spirit_sphere_walk_delay(3) == 400
-    assert Formulas.throw_spirit_sphere_walk_delay(5) == 800
   end
 
   test "combo and Asura level tables retain their source arithmetic" do

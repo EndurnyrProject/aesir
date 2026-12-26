@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.AiHandler do
   alias Aesir.ZoneServer.Mmo.Homunculus.Ai.OwnerSnapshot
   alias Aesir.ZoneServer.Mmo.Homunculus.Ai.SkillSnapshot
   alias Aesir.ZoneServer.Mmo.Skill.Catalog, as: SkillCatalog
+  alias Aesir.ZoneServer.Mmo.Skill.Cooldown
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit
@@ -308,8 +309,8 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.AiHandler do
       target: target,
       sp_cost: cost,
       cooldown_ready?:
-        not Map.has_key?(homunculus.cooldowns, id) or
-          homunculus.cooldowns[id] <= Clock.now_ms()
+        HomunculusState.act_ready?(homunculus, Clock.now_ms()) and
+          Cooldown.ready?(homunculus.cooldowns, id, Clock.now_ms())
     }
   end
 

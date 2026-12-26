@@ -14,7 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HvanCaprice do
     damage_kind: :magic,
     range: 9,
     sp_cost: [22, 24, 26, 28, 30],
-    cooldown: [2_000, 2_200, 2_400, 2_600, 2_800]
+    cooldown: [renewal: [2_000, 2_200, 2_400, 2_600, 2_800], pre_renewal: []]
 
   alias Aesir.ZoneServer.Mmo.Combat.MagicAttack
   alias Aesir.ZoneServer.Mmo.Skill.Active

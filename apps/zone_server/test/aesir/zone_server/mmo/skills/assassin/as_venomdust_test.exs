@@ -107,9 +107,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomdustTest do
 
   test "commits one Red Gemstone only after player placement succeeds" do
     caster = player_caster()
-    paid = put_in(caster.stats.current_state.sp, 80)
 
-    expect(Unit, :place, fn ^paid,
+    expect(Unit, :place, fn %{stats: %{current_state: %{sp: 80}}},
                             :as_venomdust,
                             3,
                             @center,
@@ -126,9 +125,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomdustTest do
 
   test "a refused placement still commits SP and the Red Gemstone" do
     caster = player_caster()
-    paid = put_in(caster.stats.current_state.sp, 80)
 
-    expect(Unit, :place, fn ^paid,
+    expect(Unit, :place, fn %{stats: %{current_state: %{sp: 80}}},
                             :as_venomdust,
                             3,
                             @center,

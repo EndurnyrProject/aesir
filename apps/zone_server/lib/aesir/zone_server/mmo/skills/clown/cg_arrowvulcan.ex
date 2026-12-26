@@ -34,6 +34,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Clown.CgArrowvulcan do
       renewal: List.duplicate(500, 10),
       pre_renewal: List.duplicate(2800, 5) ++ List.duplicate(3000, 5)
     ],
+    after_cast_walk_delay: List.duplicate(2_000, 10),
     cooldown: [renewal: List.duplicate(1500, 10), pre_renewal: []]
 
   alias Aesir.ZoneServer.Mmo.Combat

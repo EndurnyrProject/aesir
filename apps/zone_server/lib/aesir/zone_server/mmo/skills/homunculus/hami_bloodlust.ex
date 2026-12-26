@@ -11,6 +11,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiBloodlust do
     damage_type: :no_damage,
     sp_cost: List.duplicate(120, 3),
     duration: [60_000, 180_000, 300_000],
+    after_cast_delay: [renewal: [], pre_renewal: [300_000, 600_000, 900_000]],
+    after_cast_walk_delay: List.duplicate(1_000, 3),
     cooldown: [300_000, 600_000, 900_000],
     status: :sc_bloodlust,
     damage_kind: :none

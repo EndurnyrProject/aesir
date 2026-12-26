@@ -17,6 +17,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Homunculus.HamiCastle do
     target_type: :self,
     damage_type: :no_damage,
     sp_cost: List.duplicate(10, 5),
+    after_cast_delay: [renewal: [], pre_renewal: List.duplicate(1_000, 5)],
+    after_cast_walk_delay: List.duplicate(1_000, 5),
     cooldown: List.duplicate(1_000, 5),
     damage_kind: :none
 

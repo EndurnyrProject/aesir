@@ -113,11 +113,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Assassin.AsVenomknifeTest do
   @tag game_mode: :renewal
   test "successful completion spends 35 SP and stages exactly one Venom Knife removal" do
     caster = player_state(1771)
-    paid = put_in(caster.stats.current_state.sp, 65)
     stub_target()
     stub(Cell, :blocks_projectiles?, fn _map, _x, _y -> false end)
 
-    expect(SkillAttack, :execute_forced_no_card_attack, fn ^paid, 2_000, opts ->
+    expect(SkillAttack, :execute_forced_no_card_attack, fn %{stats: %{current_state: %{sp: 65}}},
+                                                           2_000,
+                                                           opts ->
       assert opts[:notify_on_survive] == {self(), AsVenomknife, {{:mob, 2_000}, 1}}
       :ok
     end)

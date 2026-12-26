@@ -106,8 +106,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Helpers do
   def consume_sp(_target, _amount), do: :ok
 
   @doc """
-  Gives a player or mob target a skill's walk delay of `duration` ms in its own
-  session, fire-and-forget. Other targets, or one no longer registered, are a
+  Gives a player, mob or Homunculus target a skill's walk delay of `duration` ms
+  in its own session (a Homunculus in its owner's), fire-and-forget. Other targets, or one no longer registered, are a
   no-op.
   """
   @spec walk_delay(Definition.target(), pos_integer()) :: :ok
@@ -121,6 +121,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Helpers do
   def walk_delay({:mob, unit_id}, duration) do
     case UnitRegistry.get_unit(:mob, unit_id) do
       {:ok, {_module, _state, pid}} -> MobSession.walk_delay(pid, duration)
+      {:error, :not_found} -> :ok
+    end
+  end
+
+  def walk_delay({:homunculus, unit_id}, duration) do
+    case UnitRegistry.get_unit(:homunculus, unit_id) do
+      {:ok, {_module, _state, pid}} -> PlayerSession.delay_homunculus_walk(pid, unit_id, duration)
       {:error, :not_found} -> :ok
     end
   end

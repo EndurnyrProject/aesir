@@ -84,7 +84,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.HomunculusInterpreterTest do
     assert :error = Catalog.active_module_for(:hlif_brain)
 
     assert HlifHeal.definition().sp_cost == [13, 16, 19, 22, 25]
-    assert HlifHeal.definition().cooldown == List.duplicate(20_000, 5)
+    assert HlifHeal.definition(:renewal).cooldown == List.duplicate(20_000, 5)
+    assert HlifHeal.definition(:pre_renewal).cooldown == List.duplicate(2_000, 5)
     assert HlifAvoid.definition().sp_cost == [20, 25, 30, 35, 40]
     assert HlifAvoid.definition().cooldown == List.duplicate(35_000, 5)
     assert HlifAvoid.definition().duration == [40_000, 35_000, 30_000, 25_000, 20_000]
@@ -94,6 +95,24 @@ defmodule Aesir.ZoneServer.Mmo.Skill.HomunculusInterpreterTest do
     assert HlifChange.definition().cooldown == [600_000, 900_000, 1_200_000]
     assert {:ok, %{id: 8_005, name: :hami_castle}} = Catalog.by_id(8_005)
     assert :error = Catalog.by_id(8_017)
+  end
+
+  test "a cast holds every other skill: 200 ms, and in classic the skill's whole delay" do
+    caster = homunculus(%{sp: 100, max_sp: 100, learned_skills: %{8_001 => 1, 8_002 => 1}})
+    register_active(caster, owner())
+    before = System.monotonic_time(:millisecond)
+
+    assert {:instant, held, _effects} = Interpreter.begin_cast(caster, 8_002, 1, :self)
+
+    delay = if GameMode.mode() == :renewal, do: 200, else: 35_000
+    assert_in_delta held.act_delay_until, before + delay, 50
+    assert_in_delta held.walk_delay_until, before + 1_300, 50
+    assert {:error, :act_delayed} = Interpreter.begin_cast(held, 8_001, 1, :self)
+
+    ready = %{held | act_delay_until: System.monotonic_time(:millisecond)}
+    assert {:instant, _healed, _effects} = Interpreter.begin_cast(ready, 8_001, 1, :self)
+
+    assert HomunculusState.release_skills(held).act_delay_until == held.walk_delay_until
   end
 
   test "auto-cast charges a Homunculus only two thirds SP and skips other requirements" do

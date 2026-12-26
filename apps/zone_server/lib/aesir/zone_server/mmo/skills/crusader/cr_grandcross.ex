@@ -47,6 +47,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
     cast_time: [renewal: List.duplicate(1_000, 10), pre_renewal: List.duplicate(3_000, 10)],
     fixed_cast_time: [renewal: List.duplicate(500, 10), pre_renewal: []],
     after_cast_delay: [renewal: List.duplicate(500, 10), pre_renewal: List.duplicate(1_500, 10)],
+    after_cast_walk_delay: List.duplicate(1_000, 10),
     cooldown: [renewal: List.duplicate(1_000, 10), pre_renewal: []],
     duration: [renewal: List.duplicate(18_000, 10), pre_renewal: List.duplicate(30_000, 10)]
 

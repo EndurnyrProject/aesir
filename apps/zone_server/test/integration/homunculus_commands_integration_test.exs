@@ -91,6 +91,23 @@ defmodule Aesir.ZoneServer.Integration.HomunculusCommandsIntegrationTest do
     assert casted.sp < casted.max_sp
   end
 
+  test "a move asked for right after a cast starts once the cast's walk hold ends" do
+    owner = start_owner()
+    cast = %HomunculusCastSkillCommand{skill_id: 8002, level: 1, target: {:self, true}}
+    assert_success(owner, 1, {:cast_skill, cast})
+
+    moved = assert_success(owner, 2, {:move, %HomunculusMoveCommand{x: 153, y: 150}})
+    assert moved.activity != :HOMUNCULUS_ACTIVITY_MOVING
+    held_until = PlayerSession.get_state(owner.pid).homunculus.walk_delay_until
+
+    assert_eventually(
+      fn -> PlayerSession.get_state(owner.pid).homunculus.movement_state == :moving end,
+      2_000
+    )
+
+    assert System.monotonic_time(:millisecond) >= held_until
+  end
+
   test "routes feed, rename, AI replacement, and learning as durable commands" do
     feed = start_owner(food?: true)
     before_feed = inspect_state(feed, 10)
