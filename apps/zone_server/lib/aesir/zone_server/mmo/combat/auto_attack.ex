@@ -51,6 +51,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.Skills.Monk.MoTripleattack
   alias Aesir.ZoneServer.Mmo.Skills.Thief.TfSteal
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnchantPoison
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Fusion
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.WeaponTypes
@@ -323,6 +324,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          {modifier, delivery}
        ) do
     with {:ok, swing} <- HandedAttack.calculate(player_state, attacker, target) do
+      Fusion.charge(attacker, target_type, swing.outcome, swing.primary)
+
       swing =
         swing
         |> apply_poison_rider_on_hit(

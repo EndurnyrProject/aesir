@@ -69,6 +69,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.TrapCombatTarget
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Fusion
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.Woe.Rules
@@ -1734,6 +1735,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
         case fled_or_calculated(fled, attacker, target, calc_opts) do
           {:ok, damage_result} ->
+            Fusion.charge(attacker, target_type, hit_result, damage_result)
             {damage_result, divisions} = normalize_divisions(damage_result, hit_divisions)
 
             {:ok,
@@ -2093,6 +2095,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
     case damage_calculator.(attacker, target, calc_opts) do
       {:ok, damage_result} ->
+        Fusion.charge(attacker, target.unit_type, :hit, damage_result)
         {damage_result, divisions} = normalize_divisions(damage_result, hit_divisions)
 
         hit =

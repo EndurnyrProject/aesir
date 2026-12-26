@@ -129,6 +129,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     GenServer.cast(pid, {:unit, {:apply_vanish, hp_percent, sp_percent, source}})
   end
 
+  @doc "Queues one Union debit against the HP in the owning session."
+  @spec fusion_loss(pid(), atom()) :: :ok
+  def fusion_loss(pid, target_type), do: GenServer.cast(pid, {:unit, {:fusion_loss, target_type}})
+
   @doc """
   Applies passive, nonlethal HP loss: at most down to 1 HP, without the damage
   notification, cast interruption or death an attack's damage triggers.
@@ -1788,6 +1792,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
+  def handle_cast({:unit, {:fusion_loss, target_type}}, state),
+    do: HealthHandler.fusion_loss(target_type, state)
+
   def handle_cast({:unit, {:apply_passive_hp_loss, amount}}, state) do
     HealthHandler.apply_passive_hp_loss(amount, state)
   end

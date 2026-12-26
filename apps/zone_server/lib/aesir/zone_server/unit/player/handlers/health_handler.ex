@@ -42,6 +42,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skills.Rogue.PlagiarismCopyable
   alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Fusion
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Kaahi
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
@@ -448,6 +449,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
         else: {:noreply, state}
 
     if sp_amount > 0, do: consume_sp(sp_amount, state), else: {:noreply, state}
+  end
+
+  @doc "Settles a committed Union charge as unsourced damage, including lethal loss."
+  @spec fusion_loss(atom(), SessionState.t()) :: {:noreply, SessionState.t()}
+  def fusion_loss(target_type, %{game_state: %{stats: stats}} = state) do
+    amount = Fusion.loss(target_type, stats.current_state.hp, stats.derived_stats.max_hp)
+    if amount > 0, do: apply_damage(amount, nil, state), else: {:noreply, state}
   end
 
   # Legacy callers (mostly tests) hand death attribution a bare character id;
