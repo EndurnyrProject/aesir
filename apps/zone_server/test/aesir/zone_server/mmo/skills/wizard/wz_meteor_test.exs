@@ -56,7 +56,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteorTest do
       expires_at: placement.duration,
       unit_range: placement.unit_range,
       path_check: placement.path_check,
-      lifecycle_policy: placement.lifecycle_policy,
       handler: WzMeteor
     )
   end
@@ -119,7 +118,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteorTest do
     assert placement.unit_range == 3
     assert placement.path_check == true
     assert placement.announce == false
-    assert placement.lifecycle_policy.on_caster_loss == :skip_action
+    refute Map.has_key?(placement, :lifecycle_policy)
     refute Map.has_key?(placement, :visibility)
   end
 
@@ -321,17 +320,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteorTest do
       assert_received {:impact, {:mob, 2001}}
     end
 
-    test "a meteor whose caster is gone never falls and ends at its full duration unstruck" do
-      manager = start_manager(unit_available?: fn _type, _id, _map -> false end)
-      :ok = Manager.register(manager, meteor(2))
+    test "the caster changing maps removes a meteor already falling, before it lands" do
+      manager = start_manager([])
+      :ok = Manager.register(manager, meteor(1))
 
-      :ok = Manager.tick(manager, 1_000)
-      :ok = Manager.tick(manager, 1_700)
-      assert %Group{state: %{falling: false}} = Storage.get(1)
+      :ok = Manager.tick(manager, 0)
+      assert %Group{state: %{falling: true}} = Storage.get(1)
 
-      :ok = Manager.tick(manager, 2_000)
+      :ok = Lifecycle.publish_transition(:player, @caster_id, @map_name, "geffen")
+      :ok = Manager.tick(manager, 700)
 
-      refute_received %GroundSkill{}
       refute_received {:impact, _}
       assert Storage.get(1) == nil
     end

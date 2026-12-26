@@ -8,7 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteor do
   everyone in range, and lands 700 ms later, striking every enemy within 3
   cells of it in line of sight with one fire hit of several divisions that
   stuns 3% per level. A meteor still falls after its caster died, but
-  never once its caster left the map; one landing on Land Protector strikes nobody.
+  its caster leaving the map removes it; one landing on Land Protector strikes nobody.
 
   Renewal: each meteor strikes 2 to 7 times by level at 125% MATK per hit, with
   a 4.5 s stun, a 6.3 s cast plus 1.5 s fixed, a 1 s delay and a 2.5 to 7 s
@@ -55,7 +55,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteor do
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
-  alias Aesir.ZoneServer.Mmo.Skill.Unit.LifecyclePolicy
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Broadcast
 
@@ -130,8 +129,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteor do
        duration: meteor * definition.hit_interval,
        unit_range: @unit_range,
        path_check: true,
-       announce: false,
-       lifecycle_policy: %LifecyclePolicy{on_caster_loss: :skip_action}
+       announce: false
      }}
   end
 

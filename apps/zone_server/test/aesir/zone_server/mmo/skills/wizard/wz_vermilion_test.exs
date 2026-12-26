@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilionTest do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Storage
   alias Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilion
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Lifecycle
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
   setup :set_mimic_from_context
@@ -69,7 +70,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilionTest do
       assert placement.interval == 1_250
       assert placement.initial_delay == 0
       assert placement.duration == 1_000
-      assert placement.lifecycle_policy.on_caster_loss == :skip_action
+      refute Map.has_key?(placement, :lifecycle_policy)
     end
 
     @tag game_mode: :pre_renewal
@@ -235,10 +236,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilionTest do
       assert Storage.get(1) == nil
     end
 
-    test "skips hits after caster loss while retaining the field until its normal expiry" do
-      manager = start_manager(unit_available?: fn _type, _id, _map -> false end)
-
-      assert {:ok, placement} = WzVermilion.on_place(group())
+    test "the caster changing maps removes the field at once, before another strike" do
+      manager = start_manager()
 
       :ok =
         Manager.register(
@@ -248,21 +247,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilionTest do
             unit_range: 1,
             cells: [@center],
             next_tick_at: 1_250,
-            expires_at: 18_000,
-            lifecycle_policy: placement.lifecycle_policy
+            expires_at: 18_000
           )
         )
 
-      stub(Combat, :resolve_combatant, fn @caster_id -> {:error, :target_not_found} end)
+      stub(Combat, :resolve_combatant, fn @caster_id -> {:ok, %{unit_id: @caster_id}} end)
+      stub(SplashTargets, :eligible, fn refs, _caster -> refs end)
       SpatialIndex.add_unit(:mob, 2001, 150, 150, @map_name)
-      reject(&Combat.splash_targets/4)
       reject(&Combat.apply_skill_unit_damage/8)
       reject(&StatusInterpreter.apply_status/4)
 
-      assert :ok = Manager.tick(manager, 1_250)
-      assert %Group{} = Storage.get(1)
+      :ok = Lifecycle.publish_transition(:player, @caster_id, @map_name, "geffen")
 
-      assert :ok = Manager.tick(manager, 18_000)
+      assert :ok = Manager.tick(manager, 1_250)
       assert Storage.get(1) == nil
     end
   end

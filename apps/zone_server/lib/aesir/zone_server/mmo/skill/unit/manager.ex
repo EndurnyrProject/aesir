@@ -603,7 +603,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
   defp apply_lifecycle_policy(%Group{lifecycle_policy: policy} = group, relation, event) do
     case event_policy_action(policy, relation, event) do
       :expire -> GroupLifecycle.cleanup_with_reason(group, :SKILL_UNIT_DESPAWN_REASON_LIFECYCLE)
-      :skip_action -> :ok
       :continue -> outlive_caster(group)
     end
   end
@@ -735,7 +734,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
     case lifecycle_action(group, unit_available?) do
       :continue -> run_sequence_interval(group, now)
       :expire -> GroupLifecycle.cleanup_with_reason(group, :SKILL_UNIT_DESPAWN_REASON_LIFECYCLE)
-      :skip_action -> Storage.update(%{group | next_tick_at: now + group.interval})
     end
   end
 

@@ -59,7 +59,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilion do
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
-  alias Aesir.ZoneServer.Mmo.Skill.Unit.LifecyclePolicy
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
 
   @behaviour Ground
@@ -76,7 +75,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilion do
        interval: definition.hit_interval,
        initial_delay: 0,
        duration: Definition.table_at_level(definition.unit_duration, level),
-       lifecycle_policy: %LifecyclePolicy{on_caster_loss: :skip_action},
        unit_range: 1,
        no_overlap: true,
        path_check: true

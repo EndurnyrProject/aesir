@@ -2384,37 +2384,20 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
       assert_received {:expired, 1}
     end
 
-    test "map loss skips scheduled actions only on the old map" do
+    test "map loss expires groups only on the old map" do
       now = 10_000
 
-      manager =
-        start_manager(now,
-          unit_available?: fn
-            :player, 1, "prontera" -> false
-            _unit_type, _unit_id, _map_name -> true
-          end
-        )
+      manager = start_manager(now)
+      old_map = group(1, next_tick_at: now + 5_000, state: %{test_pid: self()})
+      new_map = group(2, map_name: "geffen", next_tick_at: now + 5_000)
 
-      skip =
-        group(1,
-          next_tick_at: now,
-          lifecycle_policy: %LifecyclePolicy{on_caster_loss: :skip_action}
-        )
-
-      new_map =
-        group(2,
-          map_name: "geffen",
-          next_tick_at: now + 5_000,
-          lifecycle_policy: %LifecyclePolicy{on_caster_loss: :skip_action}
-        )
-
-      Enum.each([skip, new_map], &Manager.register(manager, &1))
+      Enum.each([old_map, new_map], &Manager.register(manager, &1))
 
       :ok = Lifecycle.publish_transition(:player, 1, "prontera", "geffen")
       assert :ok = Manager.tick(manager, now)
 
-      assert %Group{next_tick_at: 10_450} = Storage.get(1)
-      assert Storage.get(1).state == %{}
+      assert_received {:expired, 1}
+      assert nil == Storage.get(1)
       assert ^new_map = Storage.get(2)
     end
 
