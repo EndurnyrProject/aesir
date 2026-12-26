@@ -51,7 +51,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
     :ok
   end
 
-  test "catalog exposes exact Filir definitions and Renewal tables" do
+  test "catalog exposes exact Filir definitions and tables" do
     assert_definition(
       @moon,
       :hfli_moon,
@@ -59,17 +59,16 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
       :target_enemy,
       15,
       [4, 8, 12, 16, 20],
-      List.duplicate(2_000, 5)
+      if(GameMode.mode() == :renewal, do: List.duplicate(2_000, 5), else: [])
     )
 
+    cooldowns =
+      if GameMode.mode() == :renewal,
+        do: [60_000, 75_000, 90_000, 105_000, 120_000],
+        else: [60_000, 70_000, 80_000, 90_000, 120_000]
+
     for {id, name} <- [{@fleet, :hfli_fleet}, {@speed, :hfli_speed}] do
-      assert_definition(id, name, 5, :self, 0, [30, 40, 50, 60, 70], [
-        60_000,
-        75_000,
-        90_000,
-        105_000,
-        120_000
-      ])
+      assert_definition(id, name, 5, :self, 0, [30, 40, 50, 60, 70], cooldowns)
 
       assert {:ok, definition} = Catalog.by_id(id)
       assert definition.duration == [60_000, 55_000, 50_000, 45_000, 40_000]
@@ -165,7 +164,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusFilirSkillsTest do
                     {:combat, {:apply_damage, ^damage, {:homunculus, @gid}, _metadata}}}
 
     assert ai_cast.homunculus.sp == direct_cast.homunculus.sp
-    assert Map.has_key?(ai_cast.homunculus.cooldowns, @moon)
+    assert Map.has_key?(ai_cast.homunculus.cooldowns, @moon) == (GameMode.mode() == :renewal)
   end
 
   test "Fleeting Move and Speed store exact rank values, durations, and effective modifiers" do

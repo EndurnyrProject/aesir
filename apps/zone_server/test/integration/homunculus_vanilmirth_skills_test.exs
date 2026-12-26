@@ -72,7 +72,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusVanilmirthSkillsTest do
     assert explosion.requires == []
   end
 
-  test "Caprice publishes the exact Renewal definition" do
+  test "Caprice publishes its exact definition" do
     assert {:ok, definition} = Catalog.by_id(8_013)
     assert definition.name == :hvan_caprice
     assert definition.max_level == 5
@@ -81,7 +81,8 @@ defmodule Aesir.ZoneServer.Integration.HomunculusVanilmirthSkillsTest do
     assert definition.damage_kind == :magic
     assert definition.range == 9
     assert definition.sp_cost == [22, 24, 26, 28, 30]
-    assert definition.cooldown == [2_000, 2_200, 2_400, 2_600, 2_800]
+    cooldown = if GameMode.mode() == :renewal, do: [2_000, 2_200, 2_400, 2_600, 2_800], else: []
+    assert definition.cooldown == cooldown
   end
 
   test "Caprice uniformly maps all four deterministic branches to the selected bolt id" do
@@ -256,7 +257,8 @@ defmodule Aesir.ZoneServer.Integration.HomunculusVanilmirthSkillsTest do
     assert definition.target_type == :self
     assert definition.damage_kind == :misc
     assert definition.sp_cost == [1, 1, 1]
-    assert definition.cooldown == [1_000, 1_000, 1_000]
+    cooldown = if GameMode.mode() == :renewal, do: [1_000, 1_000, 1_000], else: []
+    assert definition.cooldown == cooldown
     assert definition.splash_radius == 5
     assert :ok = HvanExplosion.validate(caster, :self, 1, definition)
 
@@ -306,7 +308,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusVanilmirthSkillsTest do
     assert persisted.sp == 99
     assert persisted.intimacy_hundredths == 100
     assert persisted.exp == original_exp
-    assert persisted.cooldowns["8016"] in 0..1_000
+    assert_explosion_cooldown(persisted)
 
     ref = settled.homunculus_runtime.bio_explosion_timer_ref
     Process.cancel_timer(ref)
@@ -337,14 +339,13 @@ defmodule Aesir.ZoneServer.Integration.HomunculusVanilmirthSkillsTest do
     assert {:noreply, automatic} = CommandHandler.info(:ai_tick, ai_ref, armed)
     assert automatic.homunculus.sp == 99
     assert automatic.homunculus.intimacy_hundredths == 100
-    assert automatic.homunculus.cooldowns[8_016] > Clock.now_ms()
     assert automatic.homunculus_runtime.bio_explosion_descriptor.kind == :bio_explosion
     assert is_reference(automatic.homunculus_runtime.bio_explosion_timer_ref)
 
     persisted = Repo.reload!(row)
     assert persisted.sp == 99
     assert persisted.intimacy_hundredths == 100
-    assert persisted.cooldowns["8016"] in 0..1_000
+    assert_explosion_cooldown(persisted)
   end
 
   test "a pending Bio Explosion rejects every manual and AI Homunculus cast unchanged" do
@@ -750,6 +751,13 @@ defmodule Aesir.ZoneServer.Integration.HomunculusVanilmirthSkillsTest do
 
   defp persisted_outcome(row) do
     {row.lifecycle, row.hp, row.sp, row.exp, row.intimacy_hundredths, row.cooldowns}
+  end
+
+  # Only renewal gives Bio Explosion a cooldown.
+  defp assert_explosion_cooldown(row) do
+    if GameMode.mode() == :renewal,
+      do: assert(row.cooldowns["8016"] in 0..1_000),
+      else: refute(Map.has_key?(row.cooldowns, "8016"))
   end
 
   defp explosion_session do

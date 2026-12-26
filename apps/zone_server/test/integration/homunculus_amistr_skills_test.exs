@@ -35,7 +35,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusAmistrSkillsTest do
     :ok
   end
 
-  test "Amistr skill definitions expose Renewal costs and timing" do
+  test "Amistr skill definitions expose costs and timing" do
     assert {:ok, castle} = Catalog.by_id(8005)
     assert castle.name == :hami_castle
     assert castle.max_level == 5
@@ -43,7 +43,8 @@ defmodule Aesir.ZoneServer.Integration.HomunculusAmistrSkillsTest do
     assert castle.damage_type == :no_damage
     assert castle.sp_cost == List.duplicate(10, 5)
     assert castle.cooldown == List.duplicate(1_000, 5)
-    assert castle.after_cast_delay == []
+    delay = if GameMode.mode() == :renewal, do: [], else: List.duplicate(1_000, 5)
+    assert castle.after_cast_delay == delay
 
     assert {:ok, defence} = Catalog.by_id(8006)
     assert defence.sp_cost == [20, 25, 30, 35, 40]

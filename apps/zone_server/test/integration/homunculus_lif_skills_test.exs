@@ -88,7 +88,8 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifSkillsTest do
 
     row = Persistence.load_for_character(after_state.game_state.character_id)
     assert row.sp == after_state.homunculus.sp
-    assert row.cooldowns["8001"] > 19_000
+    cooldown = if GameMode.mode() == :renewal, do: 20_000, else: 2_000
+    assert row.cooldowns["8001"] in (cooldown - 1_000)..cooldown
     assert row.active_remaining_ms > 0
 
     assert InventoryPersistence.load_inventory(row.character_id) |> hd() |> Map.fetch!(:amount) ==
@@ -168,7 +169,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusLifSkillsTest do
 
     casting =
       :sys.replace_state(session.pid, fn state ->
-        cast = %{token: token, skill_id: 8_001, level: 1, target: :self}
+        cast = %{token: token, skill_id: 8_001, level: 1, target: :self, total: 0}
         homunculus = %{state.homunculus | action_state: :casting, casting: cast}
         runtime = %{state.homunculus_runtime | cast_timer_ref: timer_ref}
         %{state | homunculus: homunculus, homunculus_runtime: runtime}
