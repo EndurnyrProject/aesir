@@ -57,6 +57,15 @@
       respawn_variance: 100000
     - amount: 1
       area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 1068
+      respawn_time: 269000
+      respawn_variance: 100000
+    - amount: 1
+      area:
         x: 51
         xs: 0
         'y': 160
@@ -546,6 +555,15 @@
         x: 169
         xs: 0
         'y': 41
+        ys: 0
+      mob: 1068
+      respawn_time: 313000
+      respawn_variance: 100000
+    - amount: 1
+      area:
+        x: 0
+        xs: 0
+        'y': 0
         ys: 0
       mob: 1068
       respawn_time: 313000

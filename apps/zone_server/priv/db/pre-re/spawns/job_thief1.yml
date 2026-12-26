@@ -1,0 +1,39 @@
+---
+- map: job_thief1
+  spawns:
+    - amount: 180
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 1182
+      respawn_time: 0
+      respawn_variance: 0
+    - amount: 50
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 1184
+      respawn_time: 0
+      respawn_variance: 0
+    - amount: 50
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 1183
+      respawn_time: 0
+      respawn_variance: 0
+    - amount: 30
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 1014
+      respawn_time: 0
+      respawn_variance: 0

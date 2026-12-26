@@ -1,0 +1,12 @@
+---
+- map: jupe_core2
+  spawns:
+    - amount: 100
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 1669
+      respawn_time: 0
+      respawn_variance: 0

@@ -1,0 +1,67 @@
+---
+- map: gld_dun03_2
+  spawns:
+    - amount: 2
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 2818
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 13
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 2284
+      respawn_time: 5000
+      respawn_variance: 0
+    - amount: 23
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 2285
+      respawn_time: 5000
+      respawn_variance: 0
+    - amount: 23
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 2286
+      respawn_time: 5000
+      respawn_variance: 0
+    - amount: 23
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 2287
+      respawn_time: 5000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 1296
+      respawn_time: 14400000
+      respawn_variance: 7200000
+    - amount: 1
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      boss: true
+      mob: 1785
+      respawn_time: 28800000
+      respawn_variance: 600000

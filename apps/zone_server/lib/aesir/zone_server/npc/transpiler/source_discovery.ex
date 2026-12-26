@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.SourceDiscovery do
 
   require Logger
 
+  alias Aesir.ZoneServer.Db.Layout
   alias Aesir.ZoneServer.Npc.ContentScope
 
   @roots ["npc/re/scripts_main.conf", "npc/pre-re/scripts_main.conf"]
@@ -34,7 +35,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.SourceDiscovery do
     canonical_root = canonical_path!(root)
 
     case Keyword.get(opts, :only) do
-      nil -> discover_enabled(root, canonical_root)
+      nil -> discover_enabled(root, canonical_root, @roots)
       glob -> discover_only(root, canonical_root, glob)
     end
   end
@@ -69,10 +70,18 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.SourceDiscovery do
     |> reject_castle_sources()
   end
 
-  defp discover_enabled(root, canonical_root) do
+  @doc "Returns the scripts enabled by one mode's configuration in declaration order."
+  @spec discover_mode!(Path.t(), Layout.mode()) :: [source()]
+  def discover_mode!(rathena_root, mode) do
+    root = Path.expand(rathena_root)
+    conf = Path.join(["npc", Layout.mode_dir(mode), "scripts_main.conf"])
+    discover_enabled(root, canonical_path!(root), [conf])
+  end
+
+  defp discover_enabled(root, canonical_root, roots) do
     initial = {[], MapSet.new(), MapSet.new()}
 
-    @roots
+    roots
     |> Enum.reduce(initial, &visit_conf(root, canonical_root, &1, [], nil, &2))
     |> elem(0)
     |> Enum.reverse()

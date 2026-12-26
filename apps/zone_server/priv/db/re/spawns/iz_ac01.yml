@@ -1,0 +1,39 @@
+---
+- map: iz_ac01
+  spawns:
+    - amount: 1
+      area:
+        x: 47
+        xs: 0
+        'y': 68
+        ys: 0
+      mob: 2413
+      respawn_time: 5000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 50
+        xs: 0
+        'y': 68
+        ys: 0
+      mob: 2413
+      respawn_time: 5000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 53
+        xs: 0
+        'y': 68
+        ys: 0
+      mob: 2408
+      respawn_time: 5000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 56
+        xs: 0
+        'y': 68
+        ys: 0
+      mob: 2408
+      respawn_time: 5000
+      respawn_variance: 0

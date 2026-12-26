@@ -1,6 +1,15 @@
 ---
 - map: ice_dun02
   spawns:
+    - amount: 1
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 2077
+      respawn_time: 1000
+      respawn_variance: 0
     - amount: 2
       area:
         x: 0

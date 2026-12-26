@@ -228,6 +228,15 @@
       respawn_variance: 0
     - amount: 1
       area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 1195
+      respawn_time: 300000
+      respawn_variance: 150000
+    - amount: 1
+      area:
         x: 97
         xs: 0
         'y': 180

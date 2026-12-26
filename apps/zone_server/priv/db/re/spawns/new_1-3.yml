@@ -1,0 +1,21 @@
+---
+- map: new_1-3
+  spawns:
+    - amount: 30
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 2398
+      respawn_time: 50000
+      respawn_variance: 0
+    - amount: 2
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 2776
+      respawn_time: 180000
+      respawn_variance: 0

@@ -1,0 +1,165 @@
+---
+- map: job3_gen01
+  spawns:
+    - amount: 1
+      area:
+        x: 26
+        xs: 0
+        'y': 34
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 23
+        xs: 0
+        'y': 33
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 21
+        xs: 0
+        'y': 30
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 26
+        xs: 0
+        'y': 34
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 23
+        xs: 0
+        'y': 33
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 21
+        xs: 0
+        'y': 30
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 26
+        xs: 0
+        'y': 34
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 23
+        xs: 0
+        'y': 33
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 21
+        xs: 0
+        'y': 30
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 26
+        xs: 0
+        'y': 34
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 23
+        xs: 0
+        'y': 33
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 21
+        xs: 0
+        'y': 30
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 26
+        xs: 0
+        'y': 34
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 23
+        xs: 0
+        'y': 33
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 21
+        xs: 0
+        'y': 30
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 26
+        xs: 0
+        'y': 34
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 23
+        xs: 0
+        'y': 33
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 21
+        xs: 0
+        'y': 30
+        ys: 0
+      mob: 1428
+      respawn_time: 7000
+      respawn_variance: 0

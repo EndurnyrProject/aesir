@@ -1,0 +1,66 @@
+---
+- map: lasa_fild01
+  spawns:
+    - amount: 30
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 3495
+      respawn_time: 0
+      respawn_variance: 0
+    - amount: 30
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 3496
+      respawn_time: 0
+      respawn_variance: 0
+    - amount: 30
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 3497
+      respawn_time: 0
+      respawn_variance: 0
+    - amount: 50
+      area:
+        x: 100
+        xs: 75
+        'y': 330
+        ys: 50
+      mob: 3495
+      respawn_time: 0
+      respawn_variance: 0
+    - amount: 50
+      area:
+        x: 100
+        xs: 75
+        'y': 330
+        ys: 50
+      mob: 3496
+      respawn_time: 0
+      respawn_variance: 0
+    - amount: 50
+      area:
+        x: 100
+        xs: 75
+        'y': 330
+        ys: 50
+      mob: 3497
+      respawn_time: 0
+      respawn_variance: 0
+    - amount: 5
+      area:
+        x: 140
+        xs: 15
+        'y': 365
+        ys: 15
+      mob: 1078
+      respawn_time: 0
+      respawn_variance: 0

@@ -7,6 +7,15 @@
         xs: 0
         'y': 0
         ys: 0
+      mob: 2076
+      respawn_time: 1000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
       mob: 2831
       respawn_time: 180000
       respawn_variance: 0

@@ -1,0 +1,408 @@
+---
+- map: que_qaru04
+  spawns:
+    - amount: 1
+      area:
+        x: 116
+        xs: 0
+        'y': 313
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 120
+        xs: 0
+        'y': 285
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 117
+        xs: 0
+        'y': 236
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 103
+        xs: 0
+        'y': 223
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 85
+        xs: 0
+        'y': 204
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 79
+        xs: 0
+        'y': 186
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 73
+        xs: 0
+        'y': 167
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 68
+        xs: 0
+        'y': 150
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 71
+        xs: 0
+        'y': 128
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 69
+        xs: 0
+        'y': 118
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 117
+        xs: 0
+        'y': 78
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 110
+        xs: 0
+        'y': 79
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 141
+        xs: 0
+        'y': 80
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 158
+        xs: 0
+        'y': 84
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 193
+        xs: 0
+        'y': 104
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 119
+        xs: 0
+        'y': 269
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 155
+        xs: 0
+        'y': 77
+        ys: 0
+      mob: 1932
+      respawn_time: 180000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 110
+        xs: 0
+        'y': 317
+        ys: 0
+      mob: 1933
+      respawn_time: 600000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 115
+        xs: 0
+        'y': 295
+        ys: 0
+      mob: 1933
+      respawn_time: 1200000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 116
+        xs: 0
+        'y': 256
+        ys: 0
+      mob: 1933
+      respawn_time: 600000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 113
+        xs: 0
+        'y': 242
+        ys: 0
+      mob: 1933
+      respawn_time: 1200000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 99
+        xs: 0
+        'y': 223
+        ys: 0
+      mob: 1933
+      respawn_time: 600000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 94
+        xs: 0
+        'y': 216
+        ys: 0
+      mob: 1933
+      respawn_time: 1200000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 77
+        xs: 0
+        'y': 198
+        ys: 0
+      mob: 1933
+      respawn_time: 600000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 70
+        xs: 0
+        'y': 174
+        ys: 0
+      mob: 1933
+      respawn_time: 1200000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 72
+        xs: 0
+        'y': 147
+        ys: 0
+      mob: 1933
+      respawn_time: 600000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 64
+        xs: 0
+        'y': 134
+        ys: 0
+      mob: 1933
+      respawn_time: 1200000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 77
+        xs: 0
+        'y': 107
+        ys: 0
+      mob: 1933
+      respawn_time: 600000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 84
+        xs: 0
+        'y': 88
+        ys: 0
+      mob: 1933
+      respawn_time: 1200000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 98
+        xs: 0
+        'y': 82
+        ys: 0
+      mob: 1933
+      respawn_time: 600000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 129
+        xs: 0
+        'y': 79
+        ys: 0
+      mob: 1933
+      respawn_time: 1200000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 91
+        xs: 0
+        'y': 124
+        ys: 0
+      mob: 1933
+      respawn_time: 600000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 173
+        xs: 0
+        'y': 95
+        ys: 0
+      mob: 1933
+      respawn_time: 1200000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 179
+        xs: 0
+        'y': 127
+        ys: 0
+      mob: 1933
+      respawn_time: 600000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 195
+        xs: 0
+        'y': 120
+        ys: 0
+      mob: 1933
+      respawn_time: 1200000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 178
+        xs: 0
+        'y': 159
+        ys: 0
+      mob: 1933
+      respawn_time: 600000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 88
+        xs: 0
+        'y': 145
+        ys: 0
+      mob: 1933
+      respawn_time: 1200000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 94
+        xs: 0
+        'y': 157
+        ys: 0
+      mob: 1933
+      respawn_time: 600000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 95
+        xs: 0
+        'y': 177
+        ys: 0
+      mob: 1933
+      respawn_time: 1200000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 129
+        xs: 0
+        'y': 196
+        ys: 0
+      mob: 1933
+      respawn_time: 600000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 154
+        xs: 0
+        'y': 196
+        ys: 0
+      mob: 1933
+      respawn_time: 1200000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 170
+        xs: 0
+        'y': 187
+        ys: 0
+      mob: 1933
+      respawn_time: 600000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 194
+        xs: 0
+        'y': 180
+        ys: 0
+      mob: 1933
+      respawn_time: 1200000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 214
+        xs: 0
+        'y': 181
+        ys: 0
+      mob: 1933
+      respawn_time: 600000
+      respawn_variance: 0
+    - amount: 1
+      area:
+        x: 243
+        xs: 0
+        'y': 199
+        ys: 0
+      mob: 1933
+      respawn_time: 1200000
+      respawn_variance: 0

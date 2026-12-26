@@ -1,0 +1,12 @@
+---
+- map: pvp_n_8-2
+  spawns:
+    - amount: 4
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 1209
+      respawn_time: 360000
+      respawn_variance: 180000

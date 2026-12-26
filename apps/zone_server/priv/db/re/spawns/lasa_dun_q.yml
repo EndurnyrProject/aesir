@@ -1,0 +1,21 @@
+---
+- map: lasa_dun_q
+  spawns:
+    - amount: 70
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 3502
+      respawn_time: 0
+      respawn_variance: 0
+    - amount: 30
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 3501
+      respawn_time: 0
+      respawn_variance: 0

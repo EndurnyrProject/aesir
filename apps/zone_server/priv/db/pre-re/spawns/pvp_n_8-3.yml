@@ -1,0 +1,21 @@
+---
+- map: pvp_n_8-3
+  spawns:
+    - amount: 3
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 1179
+      respawn_time: 360000
+      respawn_variance: 180000
+    - amount: 2
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 1186
+      respawn_time: 360000
+      respawn_variance: 180000

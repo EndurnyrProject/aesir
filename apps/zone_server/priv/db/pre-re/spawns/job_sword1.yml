@@ -1,0 +1,165 @@
+---
+- map: job_sword1
+  spawns:
+    - amount: 20
+      area:
+        x: 0
+        xs: 0
+        'y': 0
+        ys: 0
+      mob: 1183
+      respawn_time: 0
+      respawn_variance: 0
+    - amount: 3
+      area:
+        x: 35
+        xs: 0
+        'y': 79
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000
+    - amount: 3
+      area:
+        x: 50
+        xs: 0
+        'y': 108
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000
+    - amount: 3
+      area:
+        x: 61
+        xs: 0
+        'y': 28
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000
+    - amount: 3
+      area:
+        x: 61
+        xs: 0
+        'y': 92
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000
+    - amount: 2
+      area:
+        x: 110
+        xs: 0
+        'y': 112
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000
+    - amount: 2
+      area:
+        x: 161
+        xs: 0
+        'y': 94
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000
+    - amount: 2
+      area:
+        x: 130
+        xs: 0
+        'y': 76
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000
+    - amount: 2
+      area:
+        x: 103
+        xs: 0
+        'y': 58
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000
+    - amount: 5
+      area:
+        x: 130
+        xs: 0
+        'y': 24
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000
+    - amount: 2
+      area:
+        x: 201
+        xs: 0
+        'y': 36
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000
+    - amount: 2
+      area:
+        x: 201
+        xs: 0
+        'y': 16
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000
+    - amount: 3
+      area:
+        x: 239
+        xs: 0
+        'y': 44
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000
+    - amount: 2
+      area:
+        x: 239
+        xs: 0
+        'y': 76
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000
+    - amount: 2
+      area:
+        x: 231
+        xs: 0
+        'y': 101
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000
+    - amount: 2
+      area:
+        x: 234
+        xs: 0
+        'y': 117
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000
+    - amount: 2
+      area:
+        x: 198
+        xs: 0
+        'y': 91
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000
+    - amount: 2
+      area:
+        x: 200
+        xs: 0
+        'y': 63
+        ys: 0
+      mob: 1184
+      respawn_time: 60000
+      respawn_variance: 30000

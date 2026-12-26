@@ -1,19 +1,16 @@
 defmodule Mix.Tasks.Aesir.Import.Spawns do
   @shortdoc "Imports selected rAthena mob spawns into mode-scoped YAML"
   @moduledoc """
-  Converts enabled spawn scripts from shared `npc/scripts_monsters.conf` and
-  selected `npc/{re,pre-re}/scripts_monsters.conf` into
+  Converts static spawns from all scripts enabled for the selected mode into
   `apps/zone_server/priv/db/<mode>/spawns/*.yml`.
 
       mix aesir.import.spawns [<rathena_root>] [--mode re|pre-re]
 
   `<rathena_root>` defaults to `../rathena`. Both `monster` and `boss_monster`
   lines are imported. Every spawn is checked against
-  the live `maps.mcache` and `Mobs`: a spawn on an unknown map, referencing an
-  unknown mob id, or a fixed single-cell spawn on a non-walkable cell is dropped
-  at import so `Spawns.load` stays boot-safe. The run prints how many spawns were
-  written, across how many maps, and how many were skipped, by reason. Run only
-  when syncing rAthena.
+  the live `maps.mcache` and `Mobs`. Unknown maps, unknown mob ids and invalid
+  coordinates are skipped. Blocked fixed cells fall back to map-wide placement.
+  The run reports map and spawn counts and any skipped rows by reason.
   """
   use Mix.Task
 
@@ -23,24 +20,23 @@ defmodule Mix.Tasks.Aesir.Import.Spawns do
 
   alias Aesir.ZoneServer.Db.Layout
   alias Aesir.ZoneServer.Map.MapCache
+  alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.MobManagement.Spawns.Importer
-
-  @shared_conf Path.join(~w(npc scripts_monsters.conf))
-  @mode_conf "scripts_monsters.conf"
+  alias Aesir.ZoneServer.Npc.Transpiler.SourceDiscovery
 
   @impl Mix.Task
   def run(args) do
     {rathena, mode} = Import.parse!(args)
+    Application.put_env(:commons, :game_mode, mode)
     out_dir = Import.path("spawns", mode)
     boot_map_cache!()
 
-    files = spawn_files(rathena, mode)
-    {parsed, errors} = parse_files(files)
+    {files, parsed, errors} = read_sources!(rathena, mode)
     Enum.each(errors, fn {file, line, reason} -> report_error(file, line, reason) end)
 
     spawns = Enum.map(parsed, &resolve_mob/1)
-    classified = Enum.map(spawns, fn spawn -> {spawn, skip_reason(spawn)} end)
+    classified = Enum.map(spawns, &classify/1)
     kept = for {spawn, nil} <- classified, do: spawn
     skipped = for {spawn, reason} <- classified, not is_nil(reason), do: {spawn, reason}
 
@@ -54,35 +50,19 @@ defmodule Mix.Tasks.Aesir.Import.Spawns do
     MapCache.init()
   end
 
-  @spec spawn_files(Path.t(), Layout.mode()) :: [Path.t()]
-  defp spawn_files(rathena, mode) do
-    mode_conf = Path.join(["npc", Layout.mode_dir(mode), @mode_conf])
+  @doc "Reads the enabled scripts and returns their paths, static spawns and parse errors."
+  @spec read_sources!(Path.t(), Layout.mode()) ::
+          {[Path.t()], [Importer.spawn_map()], [{Path.t(), pos_integer(), term()}]}
+  def read_sources!(rathena, mode) do
+    files = Enum.map(SourceDiscovery.discover_mode!(rathena, mode), & &1.path)
 
-    [@shared_conf, mode_conf]
-    |> Enum.flat_map(fn conf ->
-      conf
-      |> then(&Path.join(rathena, &1))
-      |> File.read!()
-      |> String.split("\n")
-      |> Enum.flat_map(&conf_entry(&1, rathena))
-    end)
-    |> Enum.uniq()
-  end
+    {parsed, errors} =
+      Enum.flat_map_reduce(files, [], fn file, errors ->
+        {spawns, file_errors} = parse_file(file)
+        {spawns, errors ++ file_errors}
+      end)
 
-  @spec conf_entry(String.t(), Path.t()) :: [Path.t()]
-  defp conf_entry(line, rathena) do
-    case Regex.run(~r/^\s*npc:\s*(\S+\.txt)\s*$/, line) do
-      [_, rel] -> [Path.join(rathena, rel)]
-      nil -> []
-    end
-  end
-
-  @spec parse_files([Path.t()]) :: {[Importer.spawn_map()], [{Path.t(), pos_integer(), term()}]}
-  defp parse_files(files) do
-    Enum.reduce(files, {[], []}, fn file, {spawns, errors} ->
-      {file_spawns, file_errors} = parse_file(file)
-      {spawns ++ file_spawns, errors ++ file_errors}
-    end)
+    {files, parsed, errors}
   end
 
   @spec parse_file(Path.t()) :: {[Importer.spawn_map()], [{Path.t(), pos_integer(), term()}]}
@@ -114,28 +94,41 @@ defmodule Mix.Tasks.Aesir.Import.Spawns do
 
   defp resolve_mob(spawn_map), do: spawn_map
 
-  @spec skip_reason(Importer.spawn_map()) :: atom() | nil
-  defp skip_reason(%{"map" => map, "spawns" => [%{"mob" => mob, "area" => area}]}) do
-    %{"x" => x, "y" => y, "xs" => xs, "ys" => ys} = area
-
-    cond do
-      not map_known?(map) -> :unknown_map
-      not mob_known?(mob) -> :unknown_mob
-      blocked_cell?(map, x, y, xs, ys) -> :blocked_cell
-      true -> nil
+  @spec classify(Importer.spawn_map()) :: {Importer.spawn_map(), atom() | nil}
+  defp classify(%{"map" => map, "spawns" => [%{"mob" => mob, "area" => area} = row]} = spawn) do
+    with {:ok, terrain} <- MapCache.get(map),
+         true <- mob_known?(mob),
+         {:ok, area} <- place(terrain, area) do
+      {%{spawn | "spawns" => [%{row | "area" => area}]}, nil}
+    else
+      {:error, :not_found} -> {spawn, :unknown_map}
+      false -> {spawn, :unknown_mob}
+      {:error, reason} -> {spawn, reason}
     end
   end
 
-  @spec map_known?(String.t()) :: boolean()
-  defp map_known?(map), do: match?({:ok, _}, MapCache.get(map))
+  @doc "Uses map-wide placement when the only possible spawn cell is blocked."
+  @spec place(MapData.t(), map()) :: {:ok, map()} | {:error, :out_of_bounds}
+  def place(terrain, %{"x" => x, "y" => y, "xs" => xs, "ys" => ys} = area) do
+    fixed = fixed_axis?(x, xs) and fixed_axis?(y, ys)
+
+    cond do
+      is_nil(MapData.get_cell(terrain, x, y)) ->
+        {:error, :out_of_bounds}
+
+      fixed and not MapData.walkable?(terrain, x, y) ->
+        {:ok, %{"x" => 0, "y" => 0, "xs" => 0, "ys" => 0}}
+
+      true ->
+        {:ok, area}
+    end
+  end
+
+  defp fixed_axis?(coordinate, span), do: span == 1 or (span == 0 and coordinate > 0)
 
   @spec mob_known?(integer() | String.t()) :: boolean()
   defp mob_known?(mob) when is_integer(mob), do: match?({:ok, _}, Mobs.by_id(mob))
   defp mob_known?(_mob), do: false
-
-  @spec blocked_cell?(String.t(), integer(), integer(), integer(), integer()) :: boolean()
-  defp blocked_cell?(map, x, y, 0, 0) when {x, y} != {0, 0}, do: not MapCache.walkable?(map, x, y)
-  defp blocked_cell?(_map, _x, _y, _xs, _ys), do: false
 
   @spec write!([Importer.spawn_map()], Path.t()) :: :ok
   defp write!(kept, out_dir) do
