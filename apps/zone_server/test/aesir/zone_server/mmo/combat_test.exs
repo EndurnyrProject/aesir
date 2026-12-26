@@ -486,9 +486,9 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
 
       expect(EquipComa, :trigger?, fn _attacker, _target -> true end)
 
-      expect(StatusInterpreter, :absorb_hit, fn :mob, 2001, 500, hit_info ->
+      expect(StatusInterpreter, :absorb_hit, fn :mob, 2001, 50, hit_info ->
         assert hit_info.coma?
-        {500, :hit}
+        {50, :hit}
       end)
 
       reject(&MobSession.apply_damage/4)
@@ -524,7 +524,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
       end)
 
       reject(&EquipComa.trigger?/2)
-      reject(&StatusInterpreter.absorb_hit/4)
+      expect(StatusInterpreter, :absorb_hit, fn :mob, 2001, 50, _hit_info -> {50, :hit} end)
       reject(&MobSession.apply_coma/2)
       reject(&MobSession.apply_damage/4)
 

@@ -356,6 +356,59 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
              StatusStorage.get_status(:player, 41, :sc_kyrie)
   end
 
+  test "a race vanish replaces the settled swing, uncut by shields and the siege rate" do
+    attacker = register_player(71, @castle_map)
+    target = register_player(72, @castle_map, %{short_weapon_damage_return: 30})
+    :ok = StatusInterpreter.apply_status(:player, 72, :sc_kyrie, val2: 30, val3: 5)
+    :ok = StatusInterpreter.apply_status(:player, 72, :sc_reflectshield, val1: 10)
+
+    # Returned from the swing itself: 80% of 40% of the settled 56, and 80% of
+    # 30% of the raw 100.
+    expect_damage(attacker.pid, 41, {:player, 72})
+    expect_damage(target.pid, 1_600, {:player, 71})
+
+    assert {settled, :ok} = vanish_swing(target, {:hp, 1_600}, {:player, 71})
+    assert %{primary: %{damage: 1_600}, secondary: nil, sp_damage?: false} = settled
+  end
+
+  test "an SP race vanish takes the target's SP and no HP" do
+    _attacker = register_player(73, @castle_map)
+    target = %{pid: target_pid} = register_player(74, @castle_map)
+    reject(&PlayerSession.apply_damage/4)
+    expect(PlayerSession, :consume_sp, fn ^target_pid, 50 -> :ok end)
+
+    assert {settled, :ok} = vanish_swing(target, {:sp, 50}, {:player, 73})
+    assert %{primary: %{damage: 50}, secondary: nil, sp_damage?: true} = settled
+  end
+
+  for {resource, id} <- [hp: 75, sp: 77] do
+    test "a fully absorbed swing gets no #{resource} race vanish" do
+      attacker_id = unquote(id)
+      _attacker = register_player(attacker_id, @castle_map)
+      target = register_player(attacker_id + 1, @castle_map)
+      :ok = StatusInterpreter.apply_status(:player, attacker_id + 1, :sc_kyrie, val2: 1_000)
+      expect_damage(target.pid, 0, {:player, attacker_id})
+      reject(&PlayerSession.consume_sp/2)
+
+      assert {settled, :ok} =
+               vanish_swing(target, {unquote(resource), 50}, {:player, attacker_id})
+
+      assert %{primary: %{damage: 0}, sp_damage?: false} = settled
+    end
+  end
+
+  test "Devotion forwards an SP race vanish to the Crusader as HP damage" do
+    _attacker = register_player(79, @castle_map)
+    target = register_player(80, @castle_map)
+    crusader = register_player(81, @castle_map)
+    link_devotion(80, 81, @castle_map)
+    expect_damage(crusader.pid, 50, {:player, 79})
+    stub(PlayerSession, :consume_sp, fn _pid, 0 -> :ok end)
+
+    assert {settled, :ok} = vanish_swing(target, {:sp, 50}, {:player, 79})
+    assert %{primary: %{damage: 0}, forwarded_primary: 50} = settled
+  end
+
   test "zero hands and scalar zero do not consume Lex or create returns" do
     _attacker = register_player(42, @castle_map)
     target = register_player(43, @castle_map, %{short_weapon_damage_return: 100})
@@ -685,6 +738,17 @@ defmodule Aesir.ZoneServer.Mmo.Woe.DamageSettlementTest do
 
     assert settled.primary.damage == 0
     assert settled.secondary.damage == 1
+  end
+
+  defp vanish_swing(target, vanish, attacker) do
+    DamageApplication.apply_weapon_swing(
+      :player,
+      target.pid,
+      target.state.character_id,
+      %{swing(100, 0) | secondary: nil},
+      Map.put(ordinary_hit(), :race_vanish, vanish),
+      attacker
+    )
   end
 
   defp skill_hit(type) do

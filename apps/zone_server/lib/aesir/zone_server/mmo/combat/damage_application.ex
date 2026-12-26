@@ -42,6 +42,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Ref
+  alias Aesir.ZoneServer.Unit.Resource
   alias Aesir.ZoneServer.Unit.UnitRegistry
   alias Phoenix.PubSub
 
@@ -546,7 +547,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
   The target's damage statuses run once per hand, right hand first, and on
   siege ground each hand then receives its own map rate and minimum. Devotion
-  then forwards the settled sum when it is above zero. The returned swing
+  then forwards the settled sum when it is above zero. A `:race_vanish` in the
+  hit info (`EquipVanish.normal_attack_override/3`) first replaces a settled sum
+  above zero, uncut by the statuses and the rate; as SP damage it takes the
+  target's SP and nothing else, though Devotion still forwards it as HP damage.
+  The returned swing
   retains its raw total, its settled components sum to the one
   delivered HP mutation (zero for a devotee), and `stages` holds the hit's
   `EquipProcDispatch.hit_event/2` (nil for a swing that dealt nothing raw).
@@ -630,8 +635,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     {damage, prepared_hit} =
       settle_infinite_defense(target_id, swing.raw_total, hit_info, attacker)
 
-    settled = settle_components(swing, damage)
-    release_swing(settled, :mob, target_pid, target_id, damage, prepared_hit, attacker)
+    settled = swing |> settle_components(damage) |> apply_race_vanish(prepared_hit)
+
+    release_swing(
+      settled,
+      :mob,
+      target_pid,
+      target_id,
+      component_total(settled),
+      prepared_hit,
+      attacker
+    )
   end
 
   defp settle_weapon_swing(target_type, target_pid, target_id, swing, hit_info, attacker) do
@@ -639,81 +653,63 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
       {:ok, target} ->
         absorb_ground_swing(target_type, target_id, swing, hit_info, attacker, target)
         |> after_swing_step(
-          &deliver_ground_swing(&1, target_type, target_pid, target_id, swing, attacker)
+          &deliver_settled_swing(&1, target_type, target_pid, target_id, swing, attacker)
         )
 
       :not_ground ->
         absorb_swing(swing, target_type, target_id, hit_info, attacker, nil)
         |> after_swing_step(
-          &deliver_ordinary_swing(&1, target_type, target_pid, target_id, swing, attacker)
+          &deliver_settled_swing(&1, target_type, target_pid, target_id, swing, attacker)
         )
     end
   end
 
-  defp deliver_ground_swing(
-         {settled, prepared_hit},
-         target_type,
-         target_pid,
-         target_id,
-         _swing,
-         attacker
-       ) do
-    settled = final_weapon_swing(settled, target_type, target_id, prepared_hit, attacker)
-
-    {damage, prepared_hit} =
-      finish_ground_hit(
-        target_type,
-        target_id,
-        component_total(settled),
-        prepared_hit,
-        attacker
-      )
-
-    settled = if(damage == 0, do: settle_components(settled, 0), else: settled)
-    release_swing(settled, target_type, target_pid, target_id, damage, prepared_hit, attacker)
-  end
-
-  defp deliver_ordinary_swing(
-         {absorbed, hit_info},
+  # The race-gated vanish replaces the swing here: after everything that reads
+  # the settled damage, before Devotion takes what is left of it.
+  defp deliver_settled_swing(
+         {settled, hit_info},
          target_type,
          target_pid,
          target_id,
          swing,
          attacker
        ) do
-    settled = final_weapon_swing(absorbed, target_type, target_id, hit_info, attacker)
-
-    final_damage = component_total(settled)
-    on_settled(hit_info, final_damage)
+    settled = final_weapon_swing(settled, target_type, target_id, hit_info, attacker)
+    settled_damage = component_total(settled)
+    on_settled(hit_info, settled_damage)
 
     return_damage(
       target_type,
       target_id,
-      {swing.raw_total, final_damage},
+      {swing.raw_total, settled_damage},
       hit_info,
       attacker
     )
 
-    case reroute_to_crusader(target_type, target_id, final_damage, hit_info, attacker) do
-      {:rerouted, :ok} when is_map_key(hit_info, :swing_impact) ->
+    settled = apply_race_vanish(settled, hit_info)
+    final_damage = component_total(settled)
+    prepared_hit = prepared_swing_hit(hit_info, final_damage)
+
+    case reroute_to_crusader(target_type, target_id, final_damage, prepared_hit, attacker) do
+      {:rerouted, delivery}
+      when not is_map_key(hit_info, :swing_impact) and
+             not is_map_key(hit_info, :ground_damage_rate) ->
+        rerouted_hit = forwarded(prepared_hit, final_damage)
+        unless settled.sp_damage?, do: dispatch_swing_procs(delivery, rerouted_hit, 0)
+        {with_stages(forwarded_swing(settled), rerouted_hit, 0), delivery}
+
+      {:rerouted, _delivery} ->
         release_swing(
           forwarded_swing(settled),
           target_type,
           target_pid,
           target_id,
           0,
-          forwarded(hit_info, final_damage),
+          forwarded(prepared_hit, final_damage),
           attacker
         )
 
-      {:rerouted, delivery} ->
-        rerouted_hit = forwarded(hit_info, final_damage)
-        dispatch_swing_procs(delivery, rerouted_hit, 0)
-        {with_stages(forwarded_swing(settled), rerouted_hit, 0), delivery}
-
       :not_rerouted ->
-        prepared_hit = Map.put(hit_info, :pre_delivery_prepared?, true)
-
         release_swing(
           settled,
           target_type,
@@ -725,6 +721,28 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
         )
     end
   end
+
+  defp prepared_swing_hit(%{ground_damage_rate: _rate} = hit_info, damage),
+    do: Map.merge(hit_info, %{pre_delivery_prepared?: true, status_return_basis: damage})
+
+  defp prepared_swing_hit(hit_info, _damage),
+    do: Map.put(hit_info, :pre_delivery_prepared?, true)
+
+  # A swing its target's defenses left nothing of is not replaced.
+  defp apply_race_vanish(settled, %{race_vanish: {resource, amount}}) do
+    if component_total(settled) > 0 do
+      %{
+        settled
+        | primary: %{settled.primary | damage: amount},
+          secondary: nil,
+          sp_damage?: resource == :sp
+      }
+    else
+      settled
+    end
+  end
+
+  defp apply_race_vanish(settled, _hit_info), do: settled
 
   defp forwarded_swing(settled) do
     settle_components(%{settled | forwarded_primary: settled.primary.damage}, 0)
@@ -756,6 +774,22 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
   defp release_swing(swing, type, pid, id, damage, info, source),
     do: deliver_swing(swing, type, pid, id, damage, info, source)
+
+  # SP damage only takes SP: no coma, additional effects or procs. The target's
+  # statuses still answer the hit, which took no HP.
+  defp deliver_swing(
+         %HandedAttack{sp_damage?: true} = swing,
+         type,
+         _pid,
+         id,
+         damage,
+         info,
+         source
+       ) do
+    Resource.drain_sp({type, id}, damage)
+    dispatch_after_damage_taken(type, id, 0, info, source)
+    {with_stages(swing, info, damage), :ok}
+  end
 
   defp deliver_swing(swing, type, pid, id, damage, info, source) do
     delivery = apply_unit_damage(type, pid, id, damage, info, source)

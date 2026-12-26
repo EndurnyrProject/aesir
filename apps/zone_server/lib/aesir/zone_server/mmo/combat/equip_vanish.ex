@@ -9,7 +9,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipVanish do
 
   Race-gated entries are the Vellum normal-attack variant: matching race and
   `:all` values combine, HP is tried before SP, and a successful result replaces
-  the ordinary swing with max-resource damage.
+  whatever the target's defenses left of the swing with max-resource damage.
   """
 
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
@@ -130,11 +130,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipVanish do
     percent = race_value(modifiers, percent_family, race)
 
     if percent > 0 and successful?(rate, roll) and is_integer(maximum) and maximum >= 0 do
-      {resource, div(maximum * percent, 100)}
+      {resource, percent_of(maximum, percent)}
     else
       :none
     end
   end
+
+  # Above 100,000 the percentage is taken of whole hundreds.
+  defp percent_of(maximum, 100), do: maximum
+  defp percent_of(maximum, percent) when maximum > 100_000, do: div(maximum, 100) * percent
+  defp percent_of(maximum, percent), do: div(maximum * percent, 100)
 
   defp race_families(:hp, target),
     do: {:hp_vanish_race_rate, :hp_vanish_race_percent, target.max_hp}

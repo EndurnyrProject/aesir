@@ -113,6 +113,21 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipVanishTest do
                {:sp, 100}
     end
 
+    test "takes the percentage of whole hundreds above 100,000" do
+      attacker =
+        build(:player_combatant)
+        |> with_modifiers(%{
+          {:hp_vanish_race_rate, :player_human} => 1_000,
+          {:hp_vanish_race_percent, :player_human} => 8
+        })
+
+      at_limit = build(:player_combatant, race: :player_human, max_hp: 100_000)
+      above = build(:player_combatant, race: :player_human, max_hp: 100_099)
+
+      assert EquipVanish.normal_attack_override(attacker, at_limit) == {:hp, 8_000}
+      assert EquipVanish.normal_attack_override(attacker, above) == {:hp, 8_000}
+    end
+
     test "returns none without a matching race entry" do
       attacker = build(:player_combatant)
       target = build(:mob_combatant, race: :demon, max_hp: 1_000, max_sp: 100)

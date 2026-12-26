@@ -47,6 +47,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.HandedAttack do
     field :primary_element, atom(), enforce: true
     field :stages, OnHitEffects.stages()
     field :forwarded_primary, non_neg_integer()
+    field :sp_damage?, boolean(), default: false
     field :evasion_effects, [(PlayerState.t() -> PlayerState.t())], default: []
   end
 

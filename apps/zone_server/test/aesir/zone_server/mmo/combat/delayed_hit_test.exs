@@ -195,6 +195,58 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHitTest do
                      {:unit, {:apply_damage, 0, {:player, 100}, %{devotion_rerouted?: true}}}}
   end
 
+  test "an SP race vanish drains when the swing lands, without procs or HP damage" do
+    source = build(:player_combatant, unit_id: 103, position: {50, 50})
+
+    victim =
+      build(:player_state,
+        character_id: 104,
+        x: 51,
+        y: 50,
+        stats: %{combat_stats: %CombatStats{}, derived_stats: %{aspd: 170}}
+      )
+
+    :ok = UnitRegistry.register_unit(:player, 104, PlayerState, victim, self())
+
+    target = PlayerState.to_combatant(victim)
+    impact = DelayedHit.capture(source, target.position, target, self())
+    flag = BattleFlags.build(:weapon, :short, false)
+
+    hit = %{
+      dmg_type: :physical,
+      is_short: true,
+      proc: EquipProcDispatch.spec(source, target, victim, flag),
+      swing_impact: impact,
+      race_vanish: {:sp, 30}
+    }
+
+    swing = %HandedAttack{
+      primary: %{damage: 20, is_critical: false},
+      secondary: nil,
+      raw_total: 20,
+      display_divisions: 1,
+      outcome: :hit,
+      primary_element: :neutral
+    }
+
+    reject(&EquipProcDispatch.dispatch_delivered/3)
+
+    assert {%HandedAttack{primary: %{damage: 30}, sp_damage?: true}, {:in_flight, ^impact, land}} =
+             DamageApplication.apply_weapon_swing(
+               :player,
+               self(),
+               104,
+               swing,
+               hit,
+               {:player, 103}
+             )
+
+    refute_received {:"$gen_cast", _launched}
+    assert {%HandedAttack{sp_damage?: true}, :ok} = land.(victim)
+    assert_received {:"$gen_cast", {:unit, {:drain_sp, 30}}}
+    refute_received {:"$gen_cast", {:unit, {:apply_damage, _, _, _}}}
+  end
+
   test "Cicada can open a stance before the pending swing lands" do
     source =
       build(:player_state,

@@ -61,7 +61,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.Ref
-  alias Aesir.ZoneServer.Unit.Resource
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -921,12 +920,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
           attacker,
           destination,
           cell,
-          flag,
-          :none
+          flag
         )
 
       :resolve_now ->
-        broadcast_weapon_swing(attacker, target, settled, :none)
+        broadcast_weapon_swing(attacker, target, settled)
         push_blast_mine(attacker, target, damage)
         finish_landed_swing(land.(cell), player, attacker, destination, cell, {flag, :now})
     end
@@ -943,10 +941,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     attack_flag = normal_attack_flag(attacker)
     roll_vanish = DamageApplication.roll_vanish(attacker, target, target_pid, attack_flag)
     override = EquipVanish.normal_attack_override(attacker, target)
-    # An SP override deals no damage to settle.
-    if match?({:sp, _amount}, override), do: roll_vanish.(swing.raw_total)
-    swing = apply_vanish_override(swing, override)
-
     coma? = swing_coma_at_launch(override, delivery, attacker, target, target_type)
 
     hit_info = %{
@@ -967,27 +961,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
     hit_info = DamageApplication.mark_infinite_defense(hit_info, swing.primary)
     hit_info = put_swing_impact(hit_info, delivery, attacker, target, target_pid)
+    hit_info = put_race_vanish(hit_info, override)
 
     source = player_damage_source(target_type, attacker.unit_id)
 
     settlement =
-      case {override, Map.get(hit_info, :swing_impact)} do
-        {{:sp, amount}, %DelayedHit.Impact{} = impact} ->
-          {swing, {:in_flight_sp, impact, amount}}
-
-        {{:sp, _amount}, nil} ->
-          {swing, :ok}
-
-        {_health, _impact} ->
-          DamageApplication.apply_weapon_swing(
-            target_type,
-            target_pid,
-            target_id,
-            swing,
-            hit_info,
-            source
-          )
-      end
+      DamageApplication.apply_weapon_swing(
+        target_type,
+        target_pid,
+        target_id,
+        swing,
+        hit_info,
+        source
+      )
 
     finish =
       &finish_player_swing(
@@ -996,8 +982,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
         attacker,
         {target_type, target_id, target_pid, &3},
         target_state,
-        attack_flag,
-        override
+        attack_flag
       )
 
     case settlement do
@@ -1028,6 +1013,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
   defp apply_evasion_effects(player, {%HandedAttack{evasion_effects: effects}, _delivery}),
     do: Enum.reduce(effects, player, fn effect, current -> effect.(current) end)
+
+  defp put_race_vanish(info, :none), do: info
+  defp put_race_vanish(info, override), do: Map.put(info, :race_vanish, override)
 
   defp put_swing_impact(info, :launch, attacker, target, pid),
     do: Map.put(info, :swing_impact, DelayedHit.capture(attacker, target.position, target, pid))
@@ -1068,32 +1056,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   end
 
   defp finish_player_swing(
-         {settled, {:in_flight_sp, impact, amount}},
-         _player_state,
-         attacker,
-         {type, id, _pid, target},
-         _target_state,
-         _attack_flag,
-         override
-       ) do
-    broadcast_weapon_swing(attacker, target, settled, override)
-
-    landing(impact, attacker.amotion, attacker, fn player, _target ->
-      Resource.drain_sp({type, id}, amount)
-      player
-    end)
-  end
-
-  defp finish_player_swing(
          {settled, {:in_flight, impact, land}},
          player_state,
          attacker,
          {_type, _id, _pid, target} = target_context,
          _target_state,
-         attack_flag,
-         override
+         attack_flag
        ) do
-    broadcast_weapon_swing(attacker, target, settled, override)
+    broadcast_weapon_swing(attacker, target, settled)
     launch_damage = if settled.stages, do: settled.stages.damage, else: settled_damage(settled)
     impact = push_delayed_blast_mine(impact, attacker, target, launch_damage)
     run_launch_effects(attacker, target_context, launch_damage, settled)
@@ -1120,40 +1090,47 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          {settled, delivery},
          player_state,
          attacker,
-         {target_type, target_id, _target_pid, target} = target_context,
+         {_type, _id, _target_pid, target} = target_context,
          target_state,
-         attack_flag,
-         override
+         attack_flag
        ) do
     with :ok <- delivery do
-      broadcast_weapon_swing(attacker, target, settled, override)
+      broadcast_weapon_swing(attacker, target, settled)
 
-      case override do
-        {:sp, amount} ->
-          Resource.drain_sp({target_type, target_id}, amount)
-          {:snatcher, player_state}
-
-        _other ->
-          finish_landed_swing(
-            {settled, delivery},
-            player_state,
-            attacker,
-            target_context,
-            target_state,
-            {attack_flag, :now}
-          )
-      end
+      finish_landed_swing(
+        {settled, delivery},
+        player_state,
+        attacker,
+        target_context,
+        target_state,
+        {attack_flag, :now}
+      )
     end
   end
 
-  defp broadcast_weapon_swing(attacker, target, settled, override) do
+  defp broadcast_weapon_swing(attacker, target, settled) do
     DamageApplication.broadcast_nearby(
       target,
       PacketFactory.build_weapon_swing_packet(attacker, target, settled,
-        is_sp_damage: match?({:sp, _amount}, override),
-        div: swing_divisions(attacker, settled, override)
+        is_sp_damage: settled.sp_damage?,
+        div: swing_divisions(attacker, settled)
       )
     )
+  end
+
+  # SP damage has no effects on landing, only those of the launch.
+  defp finish_landed_swing(
+         {%HandedAttack{sp_damage?: true} = settled, :ok},
+         player_state,
+         attacker,
+         target_context,
+         _target_state,
+         {_attack_flag, delivery}
+       ) do
+    if delivery == :now,
+      do: run_launch_effects(attacker, target_context, settled_damage(settled), settled)
+
+    {:snatcher, player_state}
   end
 
   defp finish_landed_swing(
@@ -1198,9 +1175,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
 
   defp open_stance_window(attacker, _stages), do: attacker
 
-  defp swing_divisions(_attacker, settled, {:sp, _amount}), do: settled.display_divisions
+  defp swing_divisions(_attacker, %HandedAttack{sp_damage?: true} = settled),
+    do: settled.display_divisions
 
-  defp swing_divisions(attacker, %HandedAttack{stages: stages} = settled, _override) do
+  defp swing_divisions(attacker, %HandedAttack{stages: stages} = settled) do
     total = if stages, do: stages.damage, else: 0
     DamageShared.display_divisions(attacker, %{}, total, settled.display_divisions)
   end
@@ -2026,17 +2004,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     do: TargetResolver.ensure_targetable(target_state, type)
 
   defp ensure_mob_targetable(_target_state, :player), do: :ok
-
-  defp apply_vanish_override(swing, :none), do: swing
-
-  defp apply_vanish_override(%HandedAttack{} = swing, {_resource, amount}) do
-    %{
-      swing
-      | primary: %{swing.primary | damage: amount},
-        secondary: nil,
-        raw_total: amount
-    }
-  end
 
   defp settled_damage(%HandedAttack{primary: primary, secondary: nil}), do: primary.damage
 
