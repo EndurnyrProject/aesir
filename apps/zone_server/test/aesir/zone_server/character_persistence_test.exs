@@ -84,6 +84,23 @@ defmodule Aesir.ZoneServer.CharacterPersistenceTest do
       assert updated.hp == 50
     end
 
+    test "a process's writes land in the order it made them, a waited one last", %{
+      character: %{id: id}
+    } do
+      for round <- 1..10 do
+        for hp <- 1..20, do: CharacterPersistence.update_character(id, %{hp: hp}, async: true)
+        {:ok, _character} = CharacterPersistence.update_position(id, round, 1, "prontera")
+
+        assert %Character{hp: 20, last_x: ^round} = Repo.get!(Character, id)
+      end
+    end
+
+    test "a write that fails does not hold the next one", %{character: %{id: id}} do
+      :ok = CharacterPersistence.update_character(id, %{base_level: 1000}, async: true)
+
+      assert {:ok, %Character{hp: 5}} = CharacterPersistence.update_character(id, %{hp: 5})
+    end
+
     test "validates field values through changeset", %{character: character} do
       assert {:error, changeset} =
                CharacterPersistence.update_character(character.id, %{base_level: 1000})

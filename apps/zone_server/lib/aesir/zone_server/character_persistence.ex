@@ -13,6 +13,10 @@ defmodule Aesir.ZoneServer.CharacterPersistence do
   - Async (fire-and-forget) and sync update modes
   - Only updates provided fields, leaves others unchanged
   - Proper error handling and logging
+  - Writes one process makes for a character land in the order it made them: an
+    asynchronous write waits for the one before it, and a synchronous write
+    returns with every earlier one landed. A player's own writes all come from
+    its session.
 
   ## Examples
 
@@ -62,10 +66,10 @@ defmodule Aesir.ZoneServer.CharacterPersistence do
     async = Keyword.get(opts, :async, false)
 
     if async do
-      run_async(fn -> do_async_update(character_id, fields) end)
+      run_async(character_id, fn -> do_async_update(character_id, fields) end)
       :ok
     else
-      do_update_character(character_id, fields)
+      write_now(character_id, fields)
     end
   end
 
@@ -106,7 +110,7 @@ defmodule Aesir.ZoneServer.CharacterPersistence do
   character list shows.
   """
   @spec update_looks(integer(), update_fields()) :: {:ok, Character.t()} | {:error, term()}
-  def update_looks(character_id, looks), do: do_update_character(character_id, looks)
+  def update_looks(character_id, looks), do: write_now(character_id, looks)
 
   @doc """
   Updates character stats (HP, SP, etc.).
@@ -126,11 +130,35 @@ defmodule Aesir.ZoneServer.CharacterPersistence do
     update_character(character_id, stats, opts)
   end
 
-  defp run_async(fun) do
+  defp write_now(character_id, fields) do
+    await_write(Process.delete({__MODULE__, character_id}))
+    do_update_character(character_id, fields)
+  end
+
+  defp run_async(character_id, fun) do
     if Application.get_env(:zone_server, :inline_persistence, false) do
       fun.()
     else
-      Task.Supervisor.start_child(@task_supervisor, fun)
+      previous = Process.get({__MODULE__, character_id})
+
+      {:ok, writer} =
+        Task.Supervisor.start_child(@task_supervisor, fn ->
+          await_write(previous)
+          fun.()
+        end)
+
+      Process.put({__MODULE__, character_id}, writer)
+    end
+  end
+
+  # Landed or failed, the write is over once its task is.
+  defp await_write(nil), do: :ok
+
+  defp await_write(writer) do
+    ref = Process.monitor(writer)
+
+    receive do
+      {:DOWN, ^ref, :process, _pid, _reason} -> :ok
     end
   end
 
