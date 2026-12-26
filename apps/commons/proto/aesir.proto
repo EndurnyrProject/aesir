@@ -322,6 +322,7 @@ message Envelope {
     // 248-249: a player setting changed by its owner, and its saved value
     PlayerSettingRequest player_setting_request = 248;  // c2s zone
     PlayerSettingState player_setting_state = 249;  // s2c zone gameplay
+    StarGladiatorInfo star_gladiator_info = 250;  // s2c zone gameplay
   }
 }
 
@@ -1038,6 +1039,29 @@ message ActionRequest {
 // (a Super Novice, or a resting TaeKwon, Star Gladiator or Soul Linker) and sends
 // no reply; the bonus shows as the later SP recovery and status updates.
 message DoridoriRequest {}
+
+// Server -> client, only to the Star Gladiator. SAVED and EXISTING carry one
+// designation for the selected slot. RESET clears both lists (NONE, no value).
+message StarGladiatorInfo {
+  enum Result {
+    UNSPECIFIED = 0;
+    SAVED = 1;
+    EXISTING = 2;
+    RESET = 3;
+  }
+  enum Slot {
+    NONE = 0;
+    SUN = 1;
+    MOON = 2;
+    STAR = 3;
+  }
+  Result result = 1;
+  Slot slot = 2;
+  oneof designation {
+    string map_name = 3;  // Canonical Feeling map.
+    uint32 class_id = 4;  // Hatred monster or job class, including Novice (0).
+  }
+}
 
 // Server -> client, private to the TaeKwon Mission holder (replaces RO ZC_STARSKILL
 // 0x020E with result 20). Sent when Taekwon Mission assigns a target and, before

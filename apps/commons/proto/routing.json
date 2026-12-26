@@ -236,6 +236,7 @@
     {"field": 246, "tag": "taekwon_mission_info", "message": "TaekwonMissionInfo", "direction": "s2c", "servers": ["zone"], "channel": "gameplay"},
     {"field": 247, "tag": "unit_hat_effects", "message": "UnitHatEffects", "direction": "s2c", "servers": ["zone"], "channel": "world"},
     {"field": 248, "tag": "player_setting_request", "message": "PlayerSettingRequest", "direction": "c2s", "servers": ["zone"]},
-    {"field": 249, "tag": "player_setting_state", "message": "PlayerSettingState", "direction": "s2c", "servers": ["zone"], "channel": "gameplay"}
+    {"field": 249, "tag": "player_setting_state", "message": "PlayerSettingState", "direction": "s2c", "servers": ["zone"], "channel": "gameplay"},
+    {"field": 250, "tag": "star_gladiator_info", "message": "StarGladiatorInfo", "direction": "s2c", "servers": ["zone"], "channel": "gameplay"}
   ]
 }
