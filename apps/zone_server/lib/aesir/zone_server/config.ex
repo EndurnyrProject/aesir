@@ -106,6 +106,24 @@ defmodule Aesir.ZoneServer.Config do
     Map.merge(@default_vending_rules, Application.get_env(:zone_server, :vending_rules, %{}))
   end
 
+  @doc "Whether Comfort and Blessing may ignore the celestial day."
+  @spec allow_skill_without_day?() :: boolean()
+  def allow_skill_without_day?,
+    do: Application.get_env(:zone_server, :allow_skill_without_day, false)
+
+  @doc "Miracle chance per 20,000 before the agility check."
+  @spec sg_miracle_skill_ratio() :: non_neg_integer()
+  def sg_miracle_skill_ratio, do: Application.get_env(:zone_server, :sg_miracle_skill_ratio, 1)
+
+  @doc "Miracle duration in milliseconds."
+  @spec sg_miracle_skill_duration() :: pos_integer()
+  def sg_miracle_skill_duration,
+    do: Application.get_env(:zone_server, :sg_miracle_skill_duration, 3_600_000)
+
+  @doc "Angel chance per 10,000."
+  @spec sg_angel_skill_ratio() :: non_neg_integer()
+  def sg_angel_skill_ratio, do: Application.get_env(:zone_server, :sg_angel_skill_ratio, 10)
+
   @doc "The half-width of Frost Joker's global square around its captured cast origin."
   @spec frost_joker_area_size() :: pos_integer()
   def frost_joker_area_size,

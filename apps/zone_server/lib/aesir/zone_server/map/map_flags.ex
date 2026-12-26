@@ -77,6 +77,7 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
           | :gvg_dungeon
           | :battleground
           | :noskill
+          | :nosunmoonstarmiracle
           | :noicewall
           | :novending
           | :nopetcapture
@@ -109,6 +110,7 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
     :gvg_dungeon,
     :battleground,
     :noskill,
+    :nosunmoonstarmiracle,
     :noicewall,
     :novending,
     :nopetcapture,
