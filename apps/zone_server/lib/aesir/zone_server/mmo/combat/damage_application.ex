@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.DamageDisplay
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
@@ -20,6 +21,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   alias Aesir.ZoneServer.Mmo.Combat.Endure
   alias Aesir.ZoneServer.Mmo.Combat.EquipComa
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
+  alias Aesir.ZoneServer.Mmo.Combat.EquipVanish
   alias Aesir.ZoneServer.Mmo.Combat.HandedAttack
   alias Aesir.ZoneServer.Mmo.Combat.MagicDefense
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
@@ -238,6 +240,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
          %{bypass_reductions: true} = hit_info,
          attacker_id
        ) do
+    on_settled(hit_info, damage)
     return_damage(target_type, target_id, {damage, damage}, hit_info, attacker_id)
 
     case reroute_to_crusader(target_type, target_id, damage, hit_info, attacker_id) do
@@ -263,6 +266,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     {settled, hit_info} = intercept_magic(target_type, target_id, settled, hit_info)
     weapon = final_weapon_hit(settled, target_type, target_id, hit_info, attacker_id)
     settled = settle_misc_part(weapon, target_type, target_id, hit_info, attacker_id, nil)
+    on_settled(hit_info, settled)
     return_damage(target_type, target_id, {raw, settled}, hit_info, attacker_id)
 
     case reroute_to_crusader(target_type, target_id, settled, hit_info, attacker_id) do
@@ -270,6 +274,25 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
       :not_rerouted -> {settled, Map.put(hit_info, :pre_delivery_prepared?, true)}
     end
   end
+
+  @doc """
+  The equipment vanish step of a hit, carried as `:on_settled` in its hit info:
+  rolls the attacker's HP and SP vanish once more than 1 damage was left of it.
+  """
+  @spec roll_vanish(Combatant.t(), Combatant.t(), pid(), BattleFlags.flag()) ::
+          (non_neg_integer() -> :ok)
+  def roll_vanish(attacker, target, target_pid, attack_flag) do
+    fn settled ->
+      if settled > 1,
+        do: EquipVanish.after_hit(attacker, target, target_pid, attack_flag),
+        else: :ok
+    end
+  end
+
+  # The attack path's `:on_settled` runs once with what the target's statuses and
+  # the siege rate left of the hit, before Devotion can take it.
+  defp on_settled(%{on_settled: fun}, settled), do: fun.(settled)
+  defp on_settled(_hit_info, _settled), do: :ok
 
   @doc """
   Marks a hit `forwarded` to the Crusader: the devotee takes nothing, but the
@@ -421,6 +444,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   end
 
   defp finish_ground_hit(target_type, target_id, settled, hit_info, attacker) do
+    on_settled(hit_info, settled)
     prepared_hit = Map.put(hit_info, :status_return_basis, settled)
     raw = Map.get(hit_info, :equipment_return_basis, settled)
     return_damage(target_type, target_id, {raw, settled}, prepared_hit, attacker)
@@ -473,6 +497,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
       end
 
     {damage, hit_info} = emperium_siege_check(target_id, damage, hit_info, attacker)
+    on_settled(hit_info, damage)
     {damage, Map.put(hit_info, :pre_delivery_prepared?, true)}
   end
 
@@ -659,6 +684,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     settled = final_weapon_swing(absorbed, target_type, target_id, hit_info, attacker)
 
     final_damage = component_total(settled)
+    on_settled(hit_info, final_damage)
 
     return_damage(
       target_type,
@@ -898,21 +924,23 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
   @doc "Applies nonlethal percentage HP/SP vanish through the target's owning session."
   @spec apply_vanish(
-          :player | :mob | :homunculus | :skill_unit,
+          Ref.t(),
           pid(),
           non_neg_integer(),
           non_neg_integer(),
           Ref.t()
         ) :: :ok
-  def apply_vanish(:player, target_pid, hp_percent, sp_percent, source) do
+  def apply_vanish({:player, _id}, target_pid, hp_percent, sp_percent, source) do
     PlayerSession.apply_vanish(target_pid, hp_percent, sp_percent, source)
   end
 
-  def apply_vanish(:mob, target_pid, hp_percent, _sp_percent, source) do
+  def apply_vanish({:mob, _id}, target_pid, hp_percent, _sp_percent, source) do
     MobSession.apply_vanish(target_pid, hp_percent, source)
   end
 
-  def apply_vanish(_target_type, _target_pid, _hp_percent, _sp_percent, _source), do: :ok
+  def apply_vanish({:homunculus, gid}, owner_pid, hp_percent, sp_percent, source) do
+    PlayerSession.vanish_homunculus(owner_pid, gid, hp_percent, sp_percent, source)
+  end
 
   @typedoc """
   A heal as the recipient takes it: an integer is a final amount a unit in

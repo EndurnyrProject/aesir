@@ -240,6 +240,22 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.CombatDeliveryTest do
     assert PlayerSession.get_state(session.pid).homunculus.sp == 100
   end
 
+  test "equipment vanish takes percentages of its maximum HP and SP, never its last HP", %{
+    session: session,
+    gid: gid
+  } do
+    target = {:homunculus, gid}
+    before = PlayerSession.get_state(session.pid).homunculus
+
+    :ok = DamageApplication.apply_vanish(target, session.pid, 5, 20, {:player, 2_001})
+    after_vanish = PlayerSession.get_state(session.pid).homunculus
+    assert after_vanish.hp == before.hp - div(before.max_hp * 5, 100)
+    assert after_vanish.sp == before.sp - div(before.max_sp * 20, 100)
+
+    :ok = DamageApplication.apply_vanish(target, session.pid, 100, 0, {:player, 2_001})
+    assert PlayerSession.get_state(session.pid).homunculus.hp == 1
+  end
+
   test "skill knockback displaces only the Homunculus through its owner session", %{
     session: session,
     gid: gid

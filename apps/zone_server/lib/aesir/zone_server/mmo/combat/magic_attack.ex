@@ -24,7 +24,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Combat.EquipComa
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
-  alias Aesir.ZoneServer.Mmo.Combat.EquipVanish
   alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Combat.LineTargets
   alias Aesir.ZoneServer.Mmo.Combat.MagicDamageCalculator
@@ -870,9 +869,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
 
     # The caster's HP and SP vanish rolls on what the target's defenses left of
     # the spell, before the target can reflect it or its Magic Rod restores SP.
-    vanish = fn settled ->
-      if settled > 1, do: EquipVanish.after_hit(attacker, target, target_pid, proc.attack_flag)
-    end
+    vanish = DamageApplication.roll_vanish(attacker, target, target_pid, proc.attack_flag)
 
     caster = unit_ref(attacker)
 

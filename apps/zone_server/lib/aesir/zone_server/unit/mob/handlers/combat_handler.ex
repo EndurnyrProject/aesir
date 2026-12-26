@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Combat.Endure
+  alias Aesir.ZoneServer.Mmo.Combat.EquipVanish
   alias Aesir.ZoneServer.Mmo.ItemDrop.LootOwnership
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.Skill.Effect, as: CastEffect
@@ -332,7 +333,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   def handle_vanish(_hp_percent, _source, %{is_dead: true} = state), do: {:noreply, state}
 
   def handle_vanish(hp_percent, source, state) do
-    hp_amount = div(state.calculated.max_hp * max(hp_percent, 0), 100)
+    hp_amount = EquipVanish.amount(state.calculated.max_hp, hp_percent)
     hp_damage = min(hp_amount, max(state.hp - 1, 0))
 
     if hp_damage > 0,

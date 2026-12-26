@@ -163,6 +163,40 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DevotionRerouteTest do
     assert_received {:"$gen_cast", {:action, :stand_on_damage}}
   end
 
+  describe "the settlement step of a hit" do
+    test "sees the whole hit once when Devotion takes it" do
+      arm_devotion(make_ref())
+      stub_alive_crusader(spawn_session(:crusader))
+      stub_positions(in_range_pos())
+
+      DamageApplication.apply_weapon_swing(
+        :player,
+        spawn_session(:devotee),
+        @devotee_id,
+        swing(100, 50),
+        Map.put(melee_hit(), :on_settled, &send(self(), {:settled, &1})),
+        @attacker_id
+      )
+
+      assert_received {:settled, 150}
+      refute_received {:settled, _}
+    end
+
+    test "sees what the target's statuses left" do
+      stub_unit_info()
+
+      :ok =
+        StatusStorage.apply_status(:player, @devotee_id, :sc_kyrie,
+          state: %{shield_hp: 1_000, hits_remaining: 5}
+        )
+
+      hit = Map.put(melee_hit(), :on_settled, &send(self(), {:settled, &1}))
+      DamageApplication.prepare_unit_damage(:player, @devotee_id, 100, hit, @attacker_id)
+
+      assert_received {:settled, 0}
+    end
+  end
+
   describe "devotion damage reroute" do
     test "redirects one dual-component aggregate and zeroes the devotee components" do
       devotee = spawn_session(:devotee)

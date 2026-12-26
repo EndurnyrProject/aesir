@@ -2,7 +2,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipVanish do
   @moduledoc """
   Equipment-granted percentage HP/SP loss.
 
-  Category-gated entries roll independently after a positive hit, sum the
+  Category-gated entries roll independently once a hit has settled at more than
+  1 damage on its target, after the target's statuses and the siege rate, sum the
   percentages of successful entries, and ask the target's owning session to
   apply the nonlethal HP loss and clamped SP loss.
 
@@ -33,18 +34,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipVanish do
 
   def after_hit(
         %Combatant{unit_type: :player} = attacker,
-        %Combatant{unit_type: target_type},
+        %Combatant{unit_type: target_type, unit_id: target_id},
         target_pid,
         attack_flag,
         opts
       )
-      when target_type in [:player, :mob] and is_pid(target_pid) do
+      when target_type in [:player, :mob, :homunculus] and is_pid(target_pid) do
     roll = Keyword.get(opts, :roll, &default_roll/1)
     %{hp: hp_percent, sp: sp_percent} = roll_generic(attacker, attack_flag, roll)
 
     if hp_percent > 0 or sp_percent > 0 do
       DamageApplication.apply_vanish(
-        target_type,
+        {target_type, target_id},
         target_pid,
         hp_percent,
         sp_percent,
@@ -56,6 +57,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipVanish do
   end
 
   def after_hit(_attacker, _target, _target_pid, _attack_flag, _opts), do: :ok
+
+  @doc "What `percent` of a maximum HP or SP takes: at least 1 for any percentage."
+  @spec amount(non_neg_integer(), integer()) :: non_neg_integer()
+  def amount(maximum, percent) when percent > 0, do: max(div(maximum * percent, 100), 1)
+  def amount(_maximum, _percent), do: 0
 
   @doc "Rolls the race-gated replacement for one landed normal weapon swing."
   @spec normal_attack_override(Combatant.t(), Combatant.t(), keyword()) :: override()

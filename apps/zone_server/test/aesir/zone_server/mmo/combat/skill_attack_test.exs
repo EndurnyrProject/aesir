@@ -655,8 +655,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttackTest do
 
     assert event_sequence(10) == [
              :calculate,
-             :vanish,
              :prepare,
+             :vanish,
              {:packet, 120, 3},
              :knockback,
              :coma,

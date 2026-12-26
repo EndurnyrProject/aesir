@@ -155,6 +155,9 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler do
   def cast({:apply_heal, _gid, _amount, _source} = combat_event, session),
     do: CombatHandler.handle(combat_event, session)
 
+  def cast({:apply_vanish, _gid, _hp, _sp, _source} = combat_event, session),
+    do: CombatHandler.handle(combat_event, session)
+
   def cast({:drain_sp, _gid, _amount} = combat_event, session),
     do: CombatHandler.handle(combat_event, session)
 

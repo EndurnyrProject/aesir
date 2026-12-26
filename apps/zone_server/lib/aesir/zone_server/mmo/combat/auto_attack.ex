@@ -936,8 +936,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          delivery
        ) do
     attack_flag = normal_attack_flag(attacker)
-    if swing.raw_total > 1, do: EquipVanish.after_hit(attacker, target, target_pid, attack_flag)
+    roll_vanish = DamageApplication.roll_vanish(attacker, target, target_pid, attack_flag)
     override = EquipVanish.normal_attack_override(attacker, target)
+    # An SP override deals no damage to settle.
+    if match?({:sp, _amount}, override), do: roll_vanish.(swing.raw_total)
     swing = apply_vanish_override(swing, override)
 
     coma? = swing_coma_at_launch(override, delivery, attacker, target, target_type)
@@ -954,6 +956,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       div: swing.display_divisions,
       coma?: coma?,
       proc: EquipProcDispatch.spec(attacker, target, target_state, attack_flag),
+      on_settled: roll_vanish,
       on_swing_evasion: fn -> choose_evasion_window(player_state) end
     }
 
@@ -1418,6 +1421,15 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
          %{coma?: coma?, proc: proc} = swing
        ) do
     display = Map.get(swing, :display, :swing)
+
+    roll_vanish =
+      DamageApplication.roll_vanish(
+        attacker_combatant,
+        target_combatant,
+        target_pid,
+        proc.attack_flag
+      )
+
     damage = damage_result.damage
     is_critical = damage_result.is_critical
 
@@ -1437,7 +1449,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
           basic_attack?: true,
           div: 1,
           coma?: coma?,
-          proc: proc
+          proc: proc,
+          on_settled: roll_vanish
         }
 
         hit_info = DamageApplication.mark_infinite_defense(hit_info, damage_result)
@@ -1485,7 +1498,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
           from_caster?: true,
           basic_attack?: true,
           coma?: coma?,
-          proc: proc
+          proc: proc,
+          on_settled: roll_vanish
         }
 
         {final_damage, prepared_hit_info} =
@@ -1527,7 +1541,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
           from_caster?: true,
           basic_attack?: true,
           coma?: coma?,
-          proc: proc
+          proc: proc,
+          on_settled: roll_vanish
         }
 
         {final_damage, prepared_hit_info} =

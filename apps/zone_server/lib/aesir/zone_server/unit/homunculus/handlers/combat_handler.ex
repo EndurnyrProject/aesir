@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Mmo.Combat.AutoAttack
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.Endure
+  alias Aesir.ZoneServer.Mmo.Combat.EquipVanish
   alias Aesir.ZoneServer.Mmo.Homunculus.Catalog
   alias Aesir.ZoneServer.Mmo.Homunculus.Stats
   alias Aesir.ZoneServer.Mmo.StatusEffect.CalcFlags
@@ -40,6 +41,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
           | {:apply_passive_hp_loss, pos_integer(), pos_integer()}
           | {:apply_heal, pos_integer(), DamageApplication.heal_amount(), tuple() | nil}
           | {:drain_sp, pos_integer(), non_neg_integer()}
+          | {:apply_vanish, pos_integer(), non_neg_integer(), non_neg_integer(), tuple()}
           | {:kaahi, pos_integer(), pos_integer()}
           | {:basic_attack, pos_integer(), tuple()}
           | {:status_changed, pos_integer(), atom(), :applied | :tick | :expired | :removed}
@@ -134,6 +136,19 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
 
   def handle({:apply_heal, _gid, _amount, _source}, session), do: {:noreply, session}
 
+  def handle({:apply_vanish, gid, hp_percent, sp_percent, source}, session) do
+    with {:ok, homunculus} <- active_homunculus(session, gid),
+         amount = EquipVanish.amount(homunculus.max_hp, hp_percent),
+         damage when damage > 0 <- min(amount, homunculus.hp - 1),
+         {:noreply, session} <-
+           handle({:apply_damage, gid, damage, %{passive?: true}, source}, session) do
+      drain_vanished_sp(session, gid, sp_percent)
+    else
+      {:stop, _reason, _session} = stop -> stop
+      _nothing_to_lose -> drain_vanished_sp(session, gid, sp_percent)
+    end
+  end
+
   def handle({:drain_sp, gid, amount}, session) when is_integer(amount) and amount > 0 do
     case active_homunculus(session, gid) do
       {:ok, homunculus} ->
@@ -203,6 +218,16 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
 
       {:error, reason} ->
         {:error, normalize_attack_error(reason, target_ref), session}
+    end
+  end
+
+  defp drain_vanished_sp(session, gid, percent) do
+    case active_homunculus(session, gid) do
+      {:ok, %{max_sp: max_sp}} ->
+        handle({:drain_sp, gid, EquipVanish.amount(max_sp, percent)}, session)
+
+      {:error, :stale_target} ->
+        {:noreply, session}
     end
   end
 

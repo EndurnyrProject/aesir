@@ -601,6 +601,14 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     )
   end
 
+  @doc "Applies nonlethal equipment HP and SP vanish to the owner's Homunculus `gid`."
+  @spec vanish_homunculus(pid(), pos_integer(), non_neg_integer(), non_neg_integer(), Ref.t()) ::
+          :ok
+  def vanish_homunculus(owner_pid, gid, hp_percent, sp_percent, source) do
+    event = {:apply_vanish, gid, hp_percent, sp_percent, source}
+    GenServer.cast(owner_pid, {:homunculus, event})
+  end
+
   @doc "Gives the owner's Homunculus `gid` a skill's walk delay of `duration` ms."
   @spec delay_homunculus_walk(pid(), pos_integer(), pos_integer()) :: :ok
   def delay_homunculus_walk(owner_pid, gid, duration),

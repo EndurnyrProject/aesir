@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipVanishTest do
   import Aesir.ZoneServer.Factory
 
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
+  alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.EquipVanish
 
   defp with_modifiers(combatant, modifiers), do: %{combatant | equip_modifiers: modifiers}
@@ -54,6 +55,28 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipVanishTest do
 
       refute_receive {:"$gen_cast", _message}
     end
+  end
+
+  test "amount/2 takes at least 1 for any percentage, and nothing for none" do
+    assert EquipVanish.amount(1_000, 5) == 50
+    assert EquipVanish.amount(40, 2) == 1
+    assert EquipVanish.amount(1_000, 0) == 0
+  end
+
+  test "a hit rolls only when more than 1 damage was left of it" do
+    flag = BattleFlags.build(:weapon, :short, false)
+
+    attacker =
+      build(:player_combatant, unit_id: 1001)
+      |> with_modifiers(%{{:hp_vanish_rate, flag} => 1_000, {:hp_vanish_percent, flag} => 4})
+
+    roll = DamageApplication.roll_vanish(attacker, build(:player_combatant), self(), flag)
+
+    assert :ok = roll.(1)
+    refute_received {:"$gen_cast", _message}
+
+    assert :ok = roll.(2)
+    assert_received {:"$gen_cast", {:unit, {:apply_vanish, 4, 0, {:player, 1001}}}}
   end
 
   describe "normal_attack_override/3" do

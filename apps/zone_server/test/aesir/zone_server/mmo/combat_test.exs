@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.AutoAttack
+  alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.EquipBreak
@@ -1467,11 +1468,14 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
 
       {stats, player_state} = dagger_player()
 
+      flag = BattleFlags.build(:weapon, :short, false)
+      vanish = %{{:hp_vanish_rate, flag} => 1_000, {:hp_vanish_percent, flag} => 5}
+
       stats = %{
         stats
         | modifiers: %{
             stats.modifiers
-            | equipment: %{splash_range: 3}
+            | equipment: Map.put(vanish, :splash_range, 3)
           }
       }
 
@@ -1536,6 +1540,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
                       }}
 
       assert_receive {:"$gen_cast", {:unit, {:apply_damage, 50, {:player, 1001}, _metadata}}}
+      assert_received {:"$gen_cast", {:unit, {:apply_vanish, 5, 0, {:player, 1001}}}}
       refute_received {:"$gen_cast", {:unit, {:apply_damage, _, _, _metadata}}}
     end
 

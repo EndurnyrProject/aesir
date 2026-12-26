@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.Combat.Endure
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
+  alias Aesir.ZoneServer.Mmo.Combat.EquipVanish
   alias Aesir.ZoneServer.Mmo.Combat.Relationship
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
@@ -428,7 +429,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     {:noreply, state}
   end
 
-  @doc "Applies nonlethal equipment vanish from max-HP/SP percentages."
+  @doc "Applies nonlethal equipment vanish from max-HP/SP percentages, each at least 1."
   @spec apply_vanish(
           non_neg_integer(),
           non_neg_integer(),
@@ -437,8 +438,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
         ) :: {:noreply, SessionState.t()}
   def apply_vanish(hp_percent, sp_percent, source, state) do
     stats = state.game_state.stats
-    hp_amount = div(stats.derived_stats.max_hp * max(hp_percent, 0), 100)
-    sp_amount = div(stats.derived_stats.max_sp * max(sp_percent, 0), 100)
+    hp_amount = EquipVanish.amount(stats.derived_stats.max_hp, hp_percent)
+    sp_amount = EquipVanish.amount(stats.derived_stats.max_sp, sp_percent)
     hp_damage = min(hp_amount, max(stats.current_state.hp - 1, 0))
 
     {:noreply, state} =

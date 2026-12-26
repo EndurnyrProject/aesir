@@ -48,7 +48,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   alias Aesir.ZoneServer.Mmo.Combat.EquipComa
   alias Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
-  alias Aesir.ZoneServer.Mmo.Combat.EquipVanish
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Combat.LineTargets
@@ -1508,14 +1507,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
           Map.merge(hit_info, %{
             proc: proc,
+            on_settled: DamageApplication.roll_vanish(attacker, target, target_pid, attack_flag),
             defer_devotion?: true,
             bypass_reductions: Map.get(misc_opts, :bypass_reductions?, false)
           })
         end
-
-      if not fixed? and calculated > 1 do
-        EquipVanish.after_hit(attacker, target, target_pid, attack_flag)
-      end
 
       {damage, hit_info} =
         if fixed?,
@@ -2162,6 +2158,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       skill_id: skill_id,
       skill_level: skill_level,
       coma?: coma? || false,
+      on_settled: DamageApplication.roll_vanish(attacker, target, target_pid, attack_flag),
       defer_devotion?: true,
       div: divisions,
       proc:
@@ -2179,10 +2176,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       |> put_misc_part(damage_result)
 
     source = damage_source(attacker, target_type)
-
-    if damage_result.damage + Map.get(damage_result, :misc_part, 0) > 1 do
-      EquipVanish.after_hit(attacker, target, target_pid, attack_flag)
-    end
 
     {damage, hit_info} =
       DamageApplication.prepare_unit_damage(
