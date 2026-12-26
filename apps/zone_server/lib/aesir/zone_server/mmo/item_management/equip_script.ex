@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   and parsed back to the tuple form at load time through a closed vocabulary
   (`parse!/1`): `bonus/3`, `autobonus/4`, `status_start/4`, `status_end/2`,
   `heal/3`, `hat_effect/3`, `job_mapid/1`, `refine/1`, `base_level/1`, `job_level/1`, `gettime/2`, `char_info/2`,
+  `current_hp/1`, `map_flag/3`,
   `pet_info/2`, `pet_autobonus/4`,
   `+ - *`, `div/2`, `min/2`, `max/2`, `pow/2`, `band/2`, numeric comparisons, string
   equality/inequality, `&&`/`||`/`not`, `job_is/3`, `job_is_not/3`, `bool/2`,
@@ -88,6 +89,15 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   from the optional `:random_option` input (rAthena `getrandomoptinfo`). A
   script that is not an option's, which has no such input, reads `0`.
 
+  ## Current-state constructs
+
+  `:current_hp` (source `current_hp(ctx)`) reads the wearer's HP from the
+  `:current_hp` input, and `{:map_flag, map, flag}` (source `map_flag(ctx,
+  char_info(ctx, 3), :pvp)`) is `1` when `flag` is set on the map a string
+  expression names, `0` otherwise. Neither change triggers a stats recompute,
+  so an unequip script reading one is evaluated when the row comes off
+  (`reads_current_state?/1`).
+
   ## Pet constructs
 
   `{:pet_info, field}` (source `pet_info(ctx, :intimate)`) reads a field of the
@@ -123,6 +133,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
     a comparison as an integer term, e.g. `bonus bDef,2+3*(getrefine()>5)`.
   """
 
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.EquipAddEff
   alias Aesir.ZoneServer.Mmo.ItemManagement.EquipScript.Result
   alias Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys
@@ -161,6 +172,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
           optional(:learned_skills) => %{integer() => non_neg_integer()},
           optional(:stats) => %{atom() => integer()},
           optional(:job_id) => integer(),
+          optional(:current_hp) => non_neg_integer(),
           optional(:equipped_item_counts) => %{pos_integer() => pos_integer()},
           optional(:equipped_slots) => %{
             integer() => %{id: pos_integer(), refine: non_neg_integer(), view: integer()}
@@ -195,6 +207,11 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
           | {:equip_item, :id | :refine | :view, expr()}
           | {:bool, condition()}
           | {:gettime, expr()}
+          | :current_hp
+          | {:map_flag, string_expr(), map_flag()}
+
+  @typedoc "A map flag a script may read (`getmapflag`)."
+  @type map_flag :: :pvp | :pvp_noparty | :pvp_noguild
 
   @typedoc "An attached-character string expression."
   @type string_expr :: String.t() | {:char_info, expr()} | {:pet_info, :name}
@@ -355,6 +372,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
     :food_id
   ]
 
+  @map_flags [:pvp, :pvp_noparty, :pvp_noguild]
+
   @stat_params [:str, :agi, :vit, :int, :dex, :luk, :pow, :sta, :wis, :spl, :con, :crt]
 
   @doc """
@@ -414,6 +433,19 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   """
   @spec eval(program(), inputs()) :: %{dest() => integer() | value()}
   def eval(program, inputs), do: evaluate(program, inputs).modifiers
+
+  @doc """
+  Whether a program reads state that changes without a stats recompute (the
+  wearer's HP, a map flag), so a result evaluated earlier may be stale.
+  """
+  @spec reads_current_state?(compiled()) :: boolean()
+  def reads_current_state?(program) when is_list(program), do: reads_current?(program)
+
+  defp reads_current?(:current_hp), do: true
+  defp reads_current?({:map_flag, _map, _flag}), do: true
+  defp reads_current?(terms) when is_list(terms), do: Enum.any?(terms, &reads_current?/1)
+  defp reads_current?(term) when is_tuple(term), do: term |> Tuple.to_list() |> reads_current?()
+  defp reads_current?(_term), do: false
 
   defp render_stmts([]), do: "ctx"
   defp render_stmts([instr]), do: render_instr(instr)
@@ -480,6 +512,11 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   defp render_expr(:base_level), do: "base_level(ctx)"
   defp render_expr(:job_level), do: "job_level(ctx)"
   defp render_expr(:job_mapid), do: "job_mapid(ctx)"
+  defp render_expr(:current_hp), do: "current_hp(ctx)"
+
+  defp render_expr({:map_flag, map, flag}),
+    do: "map_flag(ctx, #{render_string_expr(map)}, #{inspect(flag)})"
+
   defp render_expr({:skill_lv, id}), do: "skill_lv(ctx, #{id})"
   defp render_expr({:stat, stat}), do: "stat(ctx, #{inspect(stat)})"
   defp render_expr({:random_option, field}), do: "random_option(ctx, #{inspect(field)})"
@@ -615,6 +652,11 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   defp parse_expr!({:base_level, _, [{:ctx, _, c}]}) when is_atom(c), do: :base_level
   defp parse_expr!({:job_level, _, [{:ctx, _, c}]}) when is_atom(c), do: :job_level
   defp parse_expr!({:job_mapid, _, [{:ctx, _, c}]}) when is_atom(c), do: :job_mapid
+  defp parse_expr!({:current_hp, _, [{:ctx, _, c}]}) when is_atom(c), do: :current_hp
+
+  defp parse_expr!({:map_flag, _, [{:ctx, _, c}, map, flag]})
+       when is_atom(c) and flag in @map_flags,
+       do: {:map_flag, parse_string_expr!(map), flag}
 
   defp parse_expr!({:skill_lv, _, [{:ctx, _, c}, id]}) when is_atom(c),
     do: {:skill_lv, validate_skill_id!(id)}
@@ -1122,10 +1164,13 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
 
   defp eval_expr(int, _inputs) when is_integer(int), do: int
 
-  defp eval_expr(input, inputs) when input in [:refine, :base_level, :job_level],
+  defp eval_expr(input, inputs) when input in [:refine, :base_level, :job_level, :current_hp],
     do: Map.fetch!(inputs, input)
 
   defp eval_expr(:job_mapid, inputs), do: inputs |> Map.get(:job_id, 0) |> JobMapid.from_job()
+
+  defp eval_expr({:map_flag, map, flag}, inputs),
+    do: map |> eval_string_expr(inputs) |> MapFlags.get(flag) |> Rathena.bool_int()
 
   defp eval_expr({:skill_lv, skill_id}, inputs),
     do: inputs |> Map.get(:learned_skills, %{}) |> Learned.learned_level(skill_id)

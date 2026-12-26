@@ -158,12 +158,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
   end
 
   defp put_on({row_id, _refine}, %{game_state: game_state} = state) do
-    inputs = %{character_info: game_state, map_name: game_state.map_name}
-
     game_state.stats
-    |> EquipmentFold.put_on_effects(row_id, inputs)
+    |> EquipmentFold.put_on_effects(row_id, wearer_inputs(game_state))
     |> Enum.reduce(state, &apply_hook_effect/2)
   end
+
+  defp wearer_inputs(game_state),
+    do: %{character_info: game_state, map_name: game_state.map_name}
 
   defp removed_cleanups(previous, current) do
     previous
@@ -176,8 +177,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
     |> Enum.sort_by(fn {_key, cleanup} -> cleanup.source_order end)
   end
 
-  defp apply_cleanup({_key, %{effects: effects}}, state),
-    do: Enum.reduce(effects, state, &apply_hook_effect/2)
+  # Each script sees the state the ones before it left.
+  defp apply_cleanup({_key, cleanup}, %{game_state: game_state} = state) do
+    game_state.stats
+    |> EquipmentFold.unequip_effects(cleanup, wearer_inputs(game_state))
+    |> Enum.reduce(state, &apply_hook_effect/2)
+  end
 
   # A put-on or unequip script runs outside the stat calculation: the owner
   # settles each effect's events in this turn, so an end that draws the

@@ -216,6 +216,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
   defp fold_inputs(stats, worn_items, extra_inputs) do
     stats.progression
     |> equip_script_inputs(equip_stat_params(stats), 0)
+    |> Map.put(:current_hp, current_hp(stats))
     |> Map.put(:equipped_item_counts, equipped_item_counts(worn_items))
     |> Map.put(:equipped_slots, equipped_slots(worn_items))
     |> Map.merge(extra_inputs)
@@ -255,6 +256,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
       _ -> []
     end
   end
+
+  @doc """
+  The effects of a row's or card's unequip script as it comes off. A script
+  that reads the wearer's current state (`EquipScript.reads_current_state?/1`)
+  is evaluated here with the stats after the row came off; any other keeps the
+  effects its last calculation evaluated.
+  """
+  @spec unequip_effects(Stats.t(), Stats.unequip_cleanup(), extra_inputs()) ::
+          [EquipScript.effect()]
+  def unequip_effects(%Stats{} = stats, %{program: program, refine: refine}, extra_inputs) do
+    inputs = stats |> fold_inputs(stats.worn_items, extra_inputs) |> Map.put(:refine, refine)
+    EquipScript.evaluate(program, inputs).effects
+  end
+
+  def unequip_effects(_stats, %{effects: effects}, _extra_inputs), do: effects
 
   defp put_on_program(item) do
     case ItemManagement.get_item_by_id(item.nameid) do
@@ -617,6 +633,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
 
   defp equip_stat_params(%Stats{}), do: %{}
 
+  defp current_hp(%Stats{current_state: %{hp: hp}}), do: hp
+  defp current_hp(%Stats{}), do: 0
+
   defp equipped_slots(worn_items) do
     slots = EquipLocation.equip_index_order() |> Enum.with_index() |> Map.new()
 
@@ -921,7 +940,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
   defp accumulate_weapon_range(bonuses, _item, _equip), do: bonuses
 
   # A worn item's and each card's unequip script, evaluated with the inputs of
-  # this fold and run when the row comes off (the item's first, then its
+  # this fold unless it reads the wearer's current state (`unequip_effects/3`
+  # evaluates it then), and run when the row comes off (the item's first, then its
   # cards' by slot) or is refined, which takes it off and puts it back on.
   defp install_unequip_cleanup(
          cleanups,
@@ -943,11 +963,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold do
        ) do
     row_id = script_row_id!(item)
 
-    cleanup = %{
-      refine: item.refine,
-      source_order: {worn_ordinal, card_slot || -1},
-      effects: EquipScript.evaluate(program, inputs).effects
-    }
+    cleanup = %{refine: item.refine, source_order: {worn_ordinal, card_slot || -1}}
+
+    cleanup =
+      if EquipScript.reads_current_state?(program),
+        do: Map.put(cleanup, :program, program),
+        else: Map.put(cleanup, :effects, EquipScript.evaluate(program, inputs).effects)
 
     Map.put(cleanups, {row_id, card_slot}, cleanup)
   end

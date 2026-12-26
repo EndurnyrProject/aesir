@@ -71,6 +71,36 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegenTest do
               ]} = compile(script, :unequip)
     end
 
+    test "a take-off script reads the current HP and the map's PvP flags (id4263 Samurai Spector Card)" do
+      conditions = """
+      !getmapflag(strcharinfo(3),mf_pvp) && !getmapflag(strcharinfo(3),mf_pvp_noparty) &&
+      !getmapflag(strcharinfo(3),mf_pvp_noguild)
+      """
+
+      renewal =
+        "if ((Hp<=999) && #{conditions}) { heal(1-Hp),0; } else { heal -999,0; }"
+
+      classic =
+        "if (Hp <= 999 && #{conditions}) { heal (1-Hp),0; } else { heal -999,0; }"
+
+      assert {:ok, program} = compile(renewal, :unequip)
+      assert {:ok, ^program} = compile(classic, :unequip)
+
+      not_set = fn flag -> {:not, {:!=, {:map_flag, {:char_info, 3}, flag}, 0}} end
+
+      assert [{:if, condition, [{:heal, {:-, 1, :current_hp}, 0}], [{:heal, -999, 0}]}] = program
+
+      assert condition ==
+               {:and,
+                {:and, {:and, {:<=, :current_hp, 999}, not_set.(:pvp)}, not_set.(:pvp_noparty)},
+                not_set.(:pvp_noguild)}
+
+      assert program |> EquipScript.to_source() |> EquipScript.parse!() == program
+
+      assert {:error, {:unsupported, _reason}} =
+               compile("if (getmapflag(strcharinfo(3),mf_battleground)) heal -1,0;", :unequip)
+    end
+
     test "a status Aesir lacks can be ended but not started" do
       assert {:ok, [{:status_end, :sc_hovering}]} = compile("sc_end SC_HOVERING;", :unequip)
 

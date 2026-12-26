@@ -172,12 +172,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats do
   @typedoc "Stable identity of a worn row's unequip script: the item's own (`nil`) or a card slot's."
   @type unequip_source_key :: {pos_integer(), 0..3 | nil}
 
-  @typedoc "Evaluated unequip script effects, the host's refine level, and the worn-source order."
-  @type unequip_cleanup :: %{
-          refine: non_neg_integer(),
-          source_order: {non_neg_integer(), -1..3},
-          effects: [EquipScript.effect()]
-        }
+  @typedoc """
+  An unequip script's evaluated effects, or its program when it reads the
+  wearer's current state and so runs when the row comes off
+  (`EquipmentFold.unequip_effects/3`), with the host's refine level and the
+  worn-source order.
+  """
+  @type unequip_cleanup ::
+          %{
+            refine: non_neg_integer(),
+            source_order: {non_neg_integer(), -1..3},
+            effects: [EquipScript.effect()]
+          }
+          | %{
+              refine: non_neg_integer(),
+              source_order: {non_neg_integer(), -1..3},
+              program: EquipScript.compiled()
+            }
 
   @typedoc """
   Cached inventory identity and metadata used by equipment refolds.

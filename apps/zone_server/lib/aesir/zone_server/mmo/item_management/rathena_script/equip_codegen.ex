@@ -96,7 +96,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
   - Expressions are input-pure only: integer literals (including negated),
     `getrefine()` -> `:refine`, `eaclass()` -> `:job_mapid` (the wearer's job
     bitfield), the `&` mask -> `:band`, `BaseLevel` -> `:base_level`, `JobLevel` ->
-    `:job_level`, inlined `.@var`, `+ - * /` arithmetic (`/` -> `:div`, matching
+    `:job_level`, `Hp` -> `:current_hp`, `getmapflag(<map>,<mf_*>)` -> `{:map_flag, map, flag}`
+    for the PvP flags, inlined `.@var`, `+ - * /` arithmetic (`/` -> `:div`, matching
     C/Elixir truncating integer division), and the `cond ? a : b` ternary ->
     `{:ternary, cond, a, b}`, `getskilllv(<skill>)` -> `{:skill_lv, id}`
     (the wearer's learned level of a skill, resolved like a `bonus2` skill
@@ -142,6 +143,11 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
   @element_all_id 10
   @compare_ops [:>, :<, :>=, :<=, :==, :!=]
   @logic_ops [:&&, :||]
+  @map_flags %{
+    "mf_pvp" => :pvp,
+    "mf_pvp_noparty" => :pvp_noparty,
+    "mf_pvp_noguild" => :pvp_noguild
+  }
   @normal_vanish_flag BattleFlags.fill_battle(BattleFlag.id(:normal))
 
   @type env :: %{String.t() => EquipScript.expr()}
@@ -1433,6 +1439,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
 
   defp compile_expr({:name, "BaseLevel"}, _env), do: {:ok, :base_level}
   defp compile_expr({:name, "JobLevel"}, _env), do: {:ok, :job_level}
+  defp compile_expr({:name, "Hp"}, _env), do: {:ok, :current_hp}
 
   defp compile_expr({:name, "PET_INTIMATE_" <> _level = symbol}, _env),
     do: resolve(&Resolver.resolve_pet_intimate/1, symbol)
@@ -1473,6 +1480,12 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
   # expression evaluating to 1/0.
   defp compile_expr({:bin, op, _lhs, _rhs} = ast, env) when op in @compare_ops do
     with {:ok, condition} <- compile_cond(ast, env), do: {:ok, {:bool, condition}}
+  end
+
+  defp compile_expr({:call, "getmapflag", [map_ast, {:name, symbol}]}, env)
+       when is_map_key(@map_flags, symbol) do
+    with {:ok, map} <- compile_string_expr(map_ast, env),
+         do: {:ok, {:map_flag, map, Map.fetch!(@map_flags, symbol)}}
   end
 
   defp compile_expr({:call, "getequipid", [slot]}, env),

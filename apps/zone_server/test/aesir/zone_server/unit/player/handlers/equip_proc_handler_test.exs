@@ -11,7 +11,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
   alias Aesir.Net.SkillList
   alias Aesir.Net.SpriteChange
   alias Aesir.ZoneServer.CharacterPersistence
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.ItemManagement
+  alias Aesir.ZoneServer.Mmo.ItemManagement.EquipScript
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -403,6 +405,61 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandlerTest do
     assert_receive {:cleanup, first}
     assert_receive {:cleanup, second}
     assert [first, second] == [:sc_blessing, :sc_summer]
+  end
+
+  describe "an unequip script reading the wearer's current state" do
+    @samurai_script EquipScript.parse!("""
+                    if ((current_hp(ctx) <= 999) && not (map_flag(ctx, char_info(ctx, 3), :pvp) != 0)) do
+                      heal(ctx, (1 - current_hp(ctx)), 0)
+                    else
+                      heal(ctx, -999, 0)
+                    end
+                    """)
+
+    setup do
+      stub_put_on_item(nil, @samurai_script)
+      stub(Calculator, :calculate_stats, fn stats, 1 -> stats end)
+      stub(CharacterPersistence, :update_stats, fn _id, _fields, _opts -> :ok end)
+      stub(CharacterPersistence, :update_character, fn _id, _fields, _opts -> :ok end)
+      :ok
+    end
+
+    test "takes the HP left when the row comes off, not when it was last calculated" do
+      for {hp, left} <- [{5_000, 4_001}, {1_000, 1}, {999, 1}, {1, 1}] do
+        assert take_off([{101, 0}], hp).stats.current_state.hp == left
+      end
+    end
+
+    test "sees the HP the script before it left" do
+      assert take_off([{101, 0}, {102, 0}], 1_500).stats.current_state.hp == 1
+    end
+
+    test "kills below 1,000 HP on a PvP map" do
+      MapFlags.set_runtime("prontera", :pvp, true)
+
+      assert take_off([{101, 0}], 1_000).stats.current_state.hp == 1
+
+      dead = take_off([{101, 0}], 999)
+      assert dead.stats.current_state.hp == 0
+      assert dead.action_state == :dead
+    end
+
+    # Wears `rows` at full HP, sets the HP without a calculation, takes them off.
+    defp take_off(rows, hp) do
+      worn = state_with_equipment() |> with_hp(10_000) |> wear(rows)
+      worn = %{worn | applied_unequip_effects: worn.game_state.stats.unequip_effects}
+      :ok = UnitRegistry.register_player(worn.game_state, self())
+
+      {:noreply, state} =
+        worn |> with_hp(hp) |> wear([]) |> EquipProcHandler.reconcile_inventory_change()
+
+      state.game_state
+    end
+
+    defp with_hp(state, hp) do
+      state = put_in(state.game_state.stats.derived_stats.max_hp, 10_000)
+      put_in(state.game_state.stats.current_state.hp, hp)
+    end
   end
 
   test "a put-on script leaves statuses it does not name" do

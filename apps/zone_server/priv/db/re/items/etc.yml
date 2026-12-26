@@ -5029,6 +5029,17 @@
   locations:
     - right_hand
   name: Samurai Spector Card
+  on_equip: |-
+    ctx = bonus(ctx, {:ignore_def_class_flag, :normal}, 1)
+    ctx = bonus(ctx, :no_regen, 1)
+    ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 666)
+    ctx
+  on_unequip: |-
+    if ((((current_hp(ctx) <= 999) && not (map_flag(ctx, char_info(ctx, 3), :pvp) != 0)) && not (map_flag(ctx, char_info(ctx, 3), :pvp_noparty) != 0)) && not (map_flag(ctx, char_info(ctx, 3), :pvp_noguild) != 0)) do
+      heal(ctx, (1 - current_hp(ctx)), 0)
+    else
+      heal(ctx, -999, 0)
+    end
   type: card
   weight: 10
 - aegis_name: Wind_Ghost_Card
@@ -7936,6 +7947,21 @@
   locations:
     - right_hand
   name: Sealed Samurai Spector Card
+  on_equip: |-
+    ctx = bonus(ctx, {:ignore_def_class_flag, :normal}, 1)
+    ctx = bonus(ctx, :no_regen, 1)
+    ctx = if (refine(ctx) > 14) do
+      bonus(ctx, {:hp_loss_bonus, 8000}, 777)
+    else
+      bonus(ctx, {:hp_loss_bonus, 5000}, 888)
+    end
+    ctx
+  on_unequip: |-
+    if ((((current_hp(ctx) <= 999) && not (map_flag(ctx, char_info(ctx, 3), :pvp) != 0)) && not (map_flag(ctx, char_info(ctx, 3), :pvp_noparty) != 0)) && not (map_flag(ctx, char_info(ctx, 3), :pvp_noguild) != 0)) do
+      heal(ctx, (1 - current_hp(ctx)), 0)
+    else
+      heal(ctx, -999, 0)
+    end
   type: card
   weight: 10
 - aegis_name: Sealed_Orc_Load_Card
@@ -43188,6 +43214,17 @@
   locations:
     - right_hand
   name: Sealed Samurai Spector Card
+  on_equip: |-
+    ctx = bonus(ctx, {:ignore_def_class, :normal}, 30)
+    ctx = bonus(ctx, :no_regen, 1)
+    ctx = bonus(ctx, {:hp_loss_bonus, 10000}, 666)
+    ctx
+  on_unequip: |-
+    if ((((current_hp(ctx) <= 999) && not (map_flag(ctx, char_info(ctx, 3), :pvp) != 0)) && not (map_flag(ctx, char_info(ctx, 3), :pvp_noparty) != 0)) && not (map_flag(ctx, char_info(ctx, 3), :pvp_noguild) != 0)) do
+      heal(ctx, (1 - current_hp(ctx)), 0)
+    else
+      heal(ctx, -999, 0)
+    end
   type: card
   weight: 10
 - aegis_name: SLD_Bacsojin_Card_J
