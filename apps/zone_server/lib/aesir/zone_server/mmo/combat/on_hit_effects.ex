@@ -33,6 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.OnHitEffects do
   alias Aesir.ZoneServer.Mmo.Combat.EquipAddEff
   alias Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Miracle
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -212,10 +213,22 @@ defmodule Aesir.ZoneServer.Mmo.Combat.OnHitEffects do
   @spec counter_stage(party(), party(), stages() | nil, keyword()) :: :ok
   def counter_stage(
         %{unit_type: _, unit_id: _} = attacker,
-        %{unit_type: :player} = wearer,
+        defender,
         %{counter_effects?: true},
         opts
       ) do
+    when_hit(attacker, defender, opts)
+
+    if attacker.unit_type == :player and Keyword.get(opts, :attack_flag, 0) != 0 do
+      Miracle.attempt(attacker.unit_id, Keyword.get(opts, :miracle_draw, &:rand.uniform/1))
+    end
+
+    :ok
+  end
+
+  def counter_stage(_attacker, _wearer, _stages, _opts), do: :ok
+
+  defp when_hit(attacker, %{unit_type: :player} = wearer, opts) do
     roll = Keyword.get(opts, :roll, &default_roll/1)
     attack_flag = Keyword.get(opts, :attack_flag, 0)
 
@@ -228,7 +241,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.OnHitEffects do
     :ok
   end
 
-  def counter_stage(_attacker, _wearer, _stages, _opts), do: :ok
+  defp when_hit(_attacker, _wearer, _opts), do: :ok
 
   @doc """
   The additional-effect stage of an effect the source starts at ATK_DEF

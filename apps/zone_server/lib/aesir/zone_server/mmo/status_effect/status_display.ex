@@ -83,7 +83,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay do
   def on_removed(unit_type, unit_id, status_id, %StatusEntry{} = instance) do
     definition = Registry.get_definition(status_id)
 
-    broadcast_icon(unit_type, unit_id, definition, instance, false)
+    case remaining_link_icon(unit_type, unit_id, status_id) do
+      nil -> broadcast_icon(unit_type, unit_id, definition, instance, false)
+      held -> broadcast_icon(unit_type, unit_id, Registry.get_definition(held.type), held, true)
+    end
+
     broadcast_aggregate_if_opt(unit_type, unit_id, definition)
 
     :ok
@@ -209,7 +213,19 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay do
         icon -> List.wrap(icon_message(unit_id, icon, instance, true))
       end
     end)
+    |> Enum.uniq_by(& &1.efst)
   end
+
+  defp remaining_link_icon(:player, id, type) when type in [:sc_miracle, :sc_spirit] do
+    other = if type == :sc_miracle, do: :sc_spirit, else: :sc_miracle
+
+    case StatusStorage.get_status(:player, id, other) do
+      nil -> nil
+      held -> if not StatusEntry.no_icon?(held), do: held
+    end
+  end
+
+  defp remaining_link_icon(_, _, _), do: nil
 
   defp status_icon(:player, _definition, %StatusEntry{type: :sc_itemscript, val2: icon}),
     do: icon
