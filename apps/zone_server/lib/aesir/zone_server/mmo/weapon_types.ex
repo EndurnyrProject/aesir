@@ -32,6 +32,16 @@ defmodule Aesir.ZoneServer.Mmo.WeaponTypes do
     shield: 24
   }
 
+  # A pair missing here takes its right-hand weapon's id.
+  @dual_wield_ids %{
+    [:dagger, :dagger] => 25,
+    [:one_handed_sword, :one_handed_sword] => 26,
+    [:one_handed_axe, :one_handed_axe] => 27,
+    [:dagger, :one_handed_sword] => 28,
+    [:dagger, :one_handed_axe] => 29,
+    [:one_handed_axe, :one_handed_sword] => 30
+  }
+
   @weapon_atoms_to_ids @weapon_types
   @weapon_ids_to_atoms Map.new(@weapon_types, fn {k, v} -> {v, k} end)
 
@@ -49,6 +59,16 @@ defmodule Aesir.ZoneServer.Mmo.WeaponTypes do
   @spec get_weapon_id(atom()) :: integer()
   def get_weapon_id(weapon_atom) when is_atom(weapon_atom) do
     Map.get(@weapon_atoms_to_ids, weapon_atom, 0)
+  end
+
+  @doc """
+  Get the ID of the weapons wielded together, right hand first (as
+  `Stats.wielded_weapon_types/1` lists them): a pair of daggers, one-handed
+  swords or one-handed axes has an ID of its own, whichever hand holds which.
+  """
+  @spec get_wielded_id([atom()]) :: integer()
+  def get_wielded_id([right | _] = weapons) do
+    Map.get_lazy(@dual_wield_ids, Enum.sort(weapons), fn -> get_weapon_id(right) end)
   end
 
   @doc """

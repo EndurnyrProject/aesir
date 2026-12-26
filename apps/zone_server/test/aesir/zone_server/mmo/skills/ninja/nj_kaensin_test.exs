@@ -140,6 +140,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjKaensinTest do
     assert damage > 0
 
     stub(CharacterPersistence, :update_position, fn _, _, _, _ -> {:ok, nil} end)
+    stub(CharacterPersistence, :update_looks, fn _, _ -> {:ok, nil} end)
     stub(SkillCooldownPersistence, :save_cooldowns, fn _ -> :ok end)
     stub(StatusPersistence, :save_statuses, fn ^caster_id -> :ok end)
 

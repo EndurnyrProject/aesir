@@ -136,6 +136,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionVendingTest do
     setup do
       stub(CharacterPersistence, :update_position, fn _id, _x, _y, _map -> {:ok, %Character{}} end)
 
+      stub(CharacterPersistence, :update_looks, fn _, _ -> {:ok, %Character{}} end)
+
       stub(WarpHandler, :leave_current_map, fn _gs, _reason -> :ok end)
 
       stub(StatusPersistence, :save_statuses, fn _char_id -> :ok end)

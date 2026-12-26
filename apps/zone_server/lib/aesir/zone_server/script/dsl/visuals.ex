@@ -25,7 +25,6 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Emote
   alias Aesir.ZoneServer.Unit.LookType
-  alias Aesir.ZoneServer.Unit.Player.Appearance
   alias Aesir.ZoneServer.Unit.Player.Costumes
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -37,10 +36,9 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
 
   @doc """
   Returns the attached player's current look value for a rAthena look type
-  (rAthena `getlook`). Cosmetic slots read the persisted character
-  appearance (`hair`, `head_bottom`, `head_mid`, `hair_color`,
-  `clothes_color`, `robe`); the equipment-driven slots (`LOOK_WEAPON`,
-  `LOOK_HEAD_TOP`, `LOOK_SHIELD`) read the current equipment views. Look
+  (rAthena `getlook`). Hair and colours read the persisted character
+  appearance; the weapon, shield, head and robe slots read what the player
+  wears now (`Costumes.worn_looks/1`, the weapon as its type). Look
   types with no Aesir representation (`LOOK_SHOES`, `LOOK_BODY`,
   `LOOK_BODY2`, unknown ids) return `-1`, matching rAthena's fallback for
   unhandled types.
@@ -50,9 +48,12 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
 
   def getlook(%Ctx{game_state: gs}, type) do
     case type do
-      2 -> Appearance.weapon_view(gs.stats.equipment)
-      4 -> gs.stats.equipment |> Costumes.shown_equipment(gs) |> Appearance.head_top_view()
-      8 -> Appearance.shield_view(gs.stats.equipment)
+      2 -> Costumes.worn_looks(gs).weapon
+      3 -> Costumes.worn_looks(gs).head_bottom
+      4 -> Costumes.worn_looks(gs).head_top
+      5 -> Costumes.worn_looks(gs).head_mid
+      8 -> Costumes.worn_looks(gs).shield
+      12 -> Costumes.worn_looks(gs).robe
       _ -> cosmetic_look(gs, type)
     end
   end
@@ -62,11 +63,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   defp cosmetic_look(gs, type) do
     case type do
       1 -> gs.hair
-      3 -> gs.head_bottom
-      5 -> gs.head_mid
       6 -> gs.hair_color
       7 -> gs.clothes_color
-      12 -> gs.robe
       _ -> -1
     end
   end

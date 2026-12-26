@@ -39,6 +39,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionLingerTest do
     stub(SkillCooldownPersistence, :save_cooldowns, fn _game_state -> :ok end)
     stub(QuestPersistence, :load_on_spawn, fn state -> state end)
     stub(CharacterPersistence, :update_position, fn _, _, _, _ -> {:ok, %Character{}} end)
+    stub(CharacterPersistence, :update_looks, fn _, _ -> {:ok, %Character{}} end)
     stub(CharacterPersistence, :update_stats, fn _, _, _ -> {:ok, %Character{}} end)
     stub(CharacterPersistence, :update_character, fn _, _, _ -> {:ok, %Character{}} end)
 

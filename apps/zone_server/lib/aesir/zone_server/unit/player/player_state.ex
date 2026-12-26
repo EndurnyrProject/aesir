@@ -104,9 +104,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     # The dye status hiding the view: its id, entry generation and the hidden
     # colour (`Handlers.DyeHandler`). Session-only, never persisted.
     field :dye, {atom(), pos_integer(), pos_integer()} | nil
-    field :head_mid, integer()
-    field :head_bottom, integer()
-    field :robe, integer()
+    # Head and robe looks a script set (`setlook`), 0 when none. They last until
+    # logout and win over the worn ones in `Costumes.worn_looks/1`.
+    field :head_mid, non_neg_integer(), default: 0
+    field :head_bottom, non_neg_integer(), default: 0
+    field :robe, non_neg_integer(), default: 0
 
     # Position & Movement
     field :x, integer()
@@ -390,9 +392,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
       hair_color: LookType.cap_hair_color(character.hair_color),
       clothes_color: LookType.cap_clothes_color(character.clothes_color),
       view_clothes_color: LookType.cap_clothes_color(character.clothes_color),
-      head_mid: character.head_mid,
-      head_bottom: character.head_bottom,
-      robe: character.robe,
       hide_costumes: character.hide_costumes,
       map_name: character.last_map,
       x: character.last_x,

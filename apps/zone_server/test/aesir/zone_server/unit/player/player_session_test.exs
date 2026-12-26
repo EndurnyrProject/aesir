@@ -36,6 +36,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
+  alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
   alias Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold
   alias Aesir.ZoneServer.Unit.Player.StatusPersistence
   alias Aesir.ZoneServer.Unit.Player.StatusSync
@@ -277,6 +278,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       character: character
     } do
       stub(CharacterPersistence, :update_position, fn _, _, _, _ -> {:ok, %Character{}} end)
+      stub(CharacterPersistence, :update_looks, fn _, _ -> {:ok, %Character{}} end)
 
       {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
 
@@ -326,6 +328,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
 
     test "disconnect cancels the owned sphere timer", %{character: character} do
       stub(CharacterPersistence, :update_position, fn _, _, _, _ -> {:ok, %Character{}} end)
+      stub(CharacterPersistence, :update_looks, fn _, _ -> {:ok, %Character{}} end)
 
       {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
       timer_ref = Process.send_after(self(), :spirit_sphere_timer, 60_000)
@@ -345,6 +348,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
 
     test "disconnect cancels pending skill-text input", %{character: character} do
       stub(CharacterPersistence, :update_position, fn _, _, _, _ -> {:ok, %Character{}} end)
+      stub(CharacterPersistence, :update_looks, fn _, _ -> {:ok, %Character{}} end)
 
       {:ok, state} = PlayerSession.init(%{character: character, connection_pid: self()})
       timer_ref = Process.send_after(self(), :skill_text_timeout, 60_000)
@@ -1074,7 +1078,37 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
 
       stub(CharacterPersistence, :update_position, fn _id, _x, _y, _map -> {:ok, %Character{}} end)
 
+      stub(CharacterPersistence, :update_looks, fn _, _ -> {:ok, %Character{}} end)
+
       :ok
+    end
+
+    test "saves the looks worn, which the character list shows", %{character: character} do
+      # Knife, Guard and Ribbon.
+      worn = %Equipment{right_hand: 1201, left_hand: 2101, head_top: 2208}
+      game_state = PlayerState.new(character)
+      game_state = %{game_state | stats: %{game_state.stats | equipment: worn}}
+
+      expect(CharacterPersistence, :update_looks, fn 1, looks ->
+        assert looks == %{
+                 weapon: 1,
+                 shield: 1,
+                 head_top: 17,
+                 head_mid: 0,
+                 head_bottom: 0,
+                 robe: 0
+               }
+
+        {:ok, %Character{}}
+      end)
+
+      state = %SessionState{
+        game_state: game_state,
+        connection_pid: self(),
+        connection_monitor_ref: make_ref()
+      }
+
+      assert :ok = PlayerSession.terminate(:normal, state)
     end
 
     test "publishes exactly one normalized disconnect event", %{character: character} do
@@ -1570,6 +1604,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       stub(CharacterPersistence, :update_stats, fn _, _, _ -> {:ok, %Character{}} end)
       stub(CharacterPersistence, :update_character, fn _, _, _ -> :ok end)
       stub(CharacterPersistence, :update_position, fn _, _, _, _ -> {:ok, %Character{}} end)
+      stub(CharacterPersistence, :update_looks, fn _, _ -> {:ok, %Character{}} end)
 
       {:ok, pid} = PlayerSession.start_link(%{character: character, connection_pid: self()})
       enter_map(pid)
@@ -1609,6 +1644,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       stub(CharacterPersistence, :update_stats, fn _, _, _ -> {:ok, %Character{}} end)
       stub(CharacterPersistence, :update_character, fn _, _, _ -> :ok end)
       stub(CharacterPersistence, :update_position, fn _, _, _, _ -> {:ok, %Character{}} end)
+      stub(CharacterPersistence, :update_looks, fn _, _ -> {:ok, %Character{}} end)
 
       {:ok, target_pid} =
         PlayerSession.start_link(%{character: character, connection_pid: self()})
@@ -1632,6 +1668,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       stub(CharacterPersistence, :update_stats, fn _, _, _ -> {:ok, %Character{}} end)
       stub(CharacterPersistence, :update_character, fn _, _, _ -> :ok end)
       stub(CharacterPersistence, :update_position, fn _, _, _, _ -> {:ok, %Character{}} end)
+      stub(CharacterPersistence, :update_looks, fn _, _ -> {:ok, %Character{}} end)
 
       {:ok, target_pid} =
         PlayerSession.start_link(%{character: character, connection_pid: self()})
@@ -1654,6 +1691,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       stub(CharacterPersistence, :update_stats, fn _, _, _ -> {:ok, %Character{}} end)
       stub(CharacterPersistence, :update_character, fn _, _, _ -> :ok end)
       stub(CharacterPersistence, :update_position, fn _, _, _, _ -> {:ok, %Character{}} end)
+      stub(CharacterPersistence, :update_looks, fn _, _ -> {:ok, %Character{}} end)
 
       stub(WarpHandler, :warp, fn state, "geffen", 1, 1 ->
         :ok = SpatialIndex.remove_player(state.game_state.character_id)

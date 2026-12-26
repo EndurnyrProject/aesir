@@ -102,6 +102,13 @@ defmodule Aesir.ZoneServer.CharacterPersistence do
   end
 
   @doc """
+  Saves the looks a character wears (`Costumes.worn_looks/1`), which the
+  character list shows.
+  """
+  @spec update_looks(integer(), update_fields()) :: {:ok, Character.t()} | {:error, term()}
+  def update_looks(character_id, looks), do: do_update_character(character_id, looks)
+
+  @doc """
   Updates character stats (HP, SP, etc.).
 
   ## Parameters

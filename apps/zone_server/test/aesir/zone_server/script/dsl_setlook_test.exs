@@ -49,18 +49,22 @@ defmodule Aesir.ZoneServer.Script.DslSetlookTest do
       assert Dsl.getlook(ctx, 1) == @hair
       assert Dsl.getlook(ctx, 6) == @hair_color
       assert Dsl.getlook(ctx, 7) == @clothes_color
-      assert Dsl.getlook(ctx, 3) == @head_bottom
-      assert Dsl.getlook(ctx, 5) == @head_mid
-      assert Dsl.getlook(ctx, 12) == @robe
     end
 
-    test "reads the equipment views for weapon, head_top and shield look types" do
+    test "reads what is worn now for the equipment look types, not the looks saved at logout" do
       ctx = register_player()
 
-      # No equipment worn -> the equipment views are all 0.
-      assert Dsl.getlook(ctx, 2) == 0
-      assert Dsl.getlook(ctx, 4) == 0
-      assert Dsl.getlook(ctx, 8) == 0
+      for type <- [2, 3, 4, 5, 8, 12], do: assert(Dsl.getlook(ctx, type) == 0)
+    end
+
+    test "reads the head and robe looks a script set" do
+      ctx = register_player()
+      set = %{ctx.game_state | head_bottom: 7, head_mid: 4, robe: 6}
+      ctx = %{ctx | game_state: set}
+
+      assert Dsl.getlook(ctx, 3) == 7
+      assert Dsl.getlook(ctx, 5) == 4
+      assert Dsl.getlook(ctx, 12) == 6
     end
 
     test "returns -1 for look types with no Aesir representation or unknown ids" do

@@ -13,12 +13,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Costumes do
   alias Aesir.Net.PlayerSettingState
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Mmo.WeaponTypes
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.Appearance
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.StateCommit
+  alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
 
   @doc "`equipment` as it is drawn on the player: without its costume slots while they are hidden."
@@ -27,6 +29,32 @@ defmodule Aesir.ZoneServer.Unit.Player.Costumes do
     if game_state.hide_costumes or MapFlags.get(game_state.map_name, :nocostume),
       do: undressed(equipment),
       else: equipment
+  end
+
+  @doc """
+  The looks the player wears now, keyed by the `Character` field each is saved
+  in. The weapon is its type (`WeaponTypes.get_wielded_id/1`), not its sprite. A
+  head or robe look a script set (`setlook`) replaces the worn one until logout.
+  """
+  @spec worn_looks(PlayerState.t()) :: %{
+          weapon: non_neg_integer(),
+          shield: non_neg_integer(),
+          head_top: non_neg_integer(),
+          head_mid: non_neg_integer(),
+          head_bottom: non_neg_integer(),
+          robe: non_neg_integer()
+        }
+  def worn_looks(%PlayerState{stats: %{equipment: equipment}} = game_state) do
+    shown = shown_equipment(equipment, game_state)
+
+    %{
+      weapon: equipment |> Stats.wielded_weapon_types() |> WeaponTypes.get_wielded_id(),
+      shield: Appearance.shield_view(equipment),
+      head_top: Appearance.head_top_view(shown),
+      head_mid: set_look(game_state.head_mid, Appearance.head_mid_view(shown)),
+      head_bottom: set_look(game_state.head_bottom, Appearance.head_bottom_view(shown)),
+      robe: set_look(game_state.robe, Appearance.robe_view(shown))
+    }
   end
 
   @doc """
@@ -82,6 +110,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Costumes do
 
     :ok
   end
+
+  defp set_look(0, worn), do: worn
+  defp set_look(set, _worn), do: set
 
   defp undressed(equipment) do
     %{

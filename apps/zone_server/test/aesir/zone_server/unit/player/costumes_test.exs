@@ -91,6 +91,19 @@ defmodule Aesir.ZoneServer.Unit.Player.CostumesTest do
     end
   end
 
+  test "the looks saved are those shown, a script's set look first" do
+    worn = [90_311, 90_312, 90_313 | @ordinary]
+    head = fn player -> player |> Costumes.worn_looks() |> Map.drop([:weapon, :shield]) end
+
+    costumed = %{head_top: 21, head_mid: 22, head_bottom: 0, robe: 23}
+    ordinary = %{head_top: 11, head_mid: 0, head_bottom: 12, robe: 13}
+
+    assert head.(player(worn)) == costumed
+    assert head.(player(worn, map_name: @nocostume_map)) == ordinary
+    assert head.(player(worn, hide_costumes: true)) == ordinary
+    assert head.(player(worn, head_mid: 31, robe: 32)) == %{costumed | head_mid: 31, robe: 32}
+  end
+
   test "putting a costume on sends its look, and nothing on a nocostume map" do
     stub(InventoryOps, :apply_change, fn _id, _old, new, _change -> {:ok, new} end)
     costume = %InventoryItem{id: 1, nameid: 90_311, amount: 1, identify: 1}

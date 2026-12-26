@@ -21,6 +21,25 @@ defmodule Aesir.ZoneServer.Mmo.WeaponTypesTest do
     assert WeaponTypes.ammo_subtypes_for(:grenade, :pre_renewal) == [:grenade]
   end
 
+  test "a pair of daggers, swords or axes has its own id, whichever hand holds which" do
+    assert WeaponTypes.get_wielded_id([:fist]) == 0
+    assert WeaponTypes.get_wielded_id([:katar, :katar]) == 16
+
+    for {right, left, id} <- [
+          {:dagger, :dagger, 25},
+          {:one_handed_sword, :one_handed_sword, 26},
+          {:one_handed_axe, :one_handed_axe, 27},
+          {:dagger, :one_handed_sword, 28},
+          {:dagger, :one_handed_axe, 29},
+          {:one_handed_sword, :one_handed_axe, 30}
+        ] do
+      assert WeaponTypes.get_wielded_id([right, left]) == id
+      assert WeaponTypes.get_wielded_id([left, right]) == id
+    end
+
+    assert WeaponTypes.get_wielded_id([:mace, :dagger]) == 8
+  end
+
   describe "get_attack_range/1" do
     test "returns correct range for melee weapons" do
       # Basic melee weapons have range 1

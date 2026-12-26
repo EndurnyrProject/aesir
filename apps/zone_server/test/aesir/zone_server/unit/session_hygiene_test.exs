@@ -320,6 +320,7 @@ defmodule Aesir.ZoneServer.Unit.SessionHygieneTest do
     stub(SkillCooldownPersistence, :save_cooldowns, fn _game_state -> :ok end)
     stub(QuestPersistence, :load_on_spawn, fn state -> state end)
     stub(CharacterPersistence, :update_position, fn _id, _x, _y, _map -> {:ok, %Character{}} end)
+    stub(CharacterPersistence, :update_looks, fn _, _ -> {:ok, %Character{}} end)
 
     character = %Character{
       id: :erlang.unique_integer([:positive]),

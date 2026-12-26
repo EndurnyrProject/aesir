@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Unit.Lifecycle
   alias Aesir.ZoneServer.Unit.Pet.Handlers.CommandHandler, as: PetCommandHandler
   alias Aesir.ZoneServer.Unit.Pet.Handlers.LifecycleHandler, as: PetLifecycleHandler
+  alias Aesir.ZoneServer.Unit.Player.Costumes
   alias Aesir.ZoneServer.Unit.Player.GuildSync
   alias Aesir.ZoneServer.Unit.Player.Handlers.CartHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler
@@ -2124,6 +2125,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
       game_state.y,
       game_state.map_name
     )
+
+    CharacterPersistence.update_looks(game_state.character_id, Costumes.worn_looks(game_state))
 
     if game_state.party_id > 0 do
       PartySync.sync(game_state, online: false)

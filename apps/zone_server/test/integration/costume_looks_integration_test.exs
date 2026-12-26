@@ -1,7 +1,8 @@
 defmodule Aesir.ZoneServer.Integration.CostumeLooksIntegrationTest do
   @moduledoc """
   A worn costume item through live sessions: an observer sees it put on, hidden
-  by its owner's setting, and the setting is saved.
+  by its owner's setting, and the setting is saved. The looks worn at logout are
+  saved for the character list.
   """
   use Aesir.ZoneServer.IntegrationCase
 
@@ -61,6 +62,28 @@ defmodule Aesir.ZoneServer.Integration.CostumeLooksIntegrationTest do
 
     assert head_top_looks(id) == [0, 0]
     assert eventually(fn -> Repo.get!(Character, id).hide_costumes end)
+  end
+
+  test "a logout saves the looks worn" do
+    {:ok, costume} = Items.by_id(Map.fetch!(@costumes, GameMode.mode()))
+    character = insert(:character, base_level: 99)
+
+    # Knife and the costume.
+    for {item_id, slot} <- [{1201, :right_hand}, {costume.id, :costume_head_top}] do
+      insert(:inventory_item,
+        character: character,
+        nameid: item_id,
+        amount: 1,
+        identify: 1,
+        equip: EquipLocation.location_bit(slot)
+      )
+    end
+
+    session = start_player_session(character: character, map_name: "prontera")
+    end_player_session(session)
+
+    assert %Character{weapon: 1, head_top: head_top} = Repo.get!(Character, character.id)
+    assert head_top == costume.view
   end
 
   defp costume_index(wearer, costume) do
