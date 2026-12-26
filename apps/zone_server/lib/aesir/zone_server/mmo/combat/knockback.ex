@@ -62,7 +62,21 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
           equipment_distance(attacker, skill_id, opts)
       )
 
-    request_skill_displacement(skill_result, attacker, target, distance, opts)
+    case {target.unit_type, opts[:observer]} do
+      {:mob, {_, _}} ->
+        from = displacement_origin(attacker, opts)
+
+        request_blow(
+          :mob,
+          target.unit_id,
+          from,
+          distance,
+          Keyword.take(opts, [:stamp, :observer])
+        )
+
+      _ ->
+        request_skill_displacement(skill_result, attacker, target, distance, opts)
+    end
   end
 
   @doc """

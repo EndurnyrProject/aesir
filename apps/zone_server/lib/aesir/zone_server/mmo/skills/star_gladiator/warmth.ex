@@ -3,6 +3,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.Warmth do
   One target's Warmth pass. Each attempt waits for the previous one to settle.
   A skip consumes time but no SP. Movement or death ends just this target's pass.
   """
+  alias Aesir.ZoneServer.Unit
+  alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Ref
+
   @pass_ms 100
   @interval_ms 20
   @fee 2
@@ -16,6 +20,42 @@ defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.Warmth do
           draw: draw()
         }
   @type outcome :: :skipped | :drained | :struck | :moved | :dead | :gone
+
+  @type selection :: %{
+          ref: Ref.t(),
+          owner: pid(),
+          cell: {integer(), integer()},
+          stamp: {String.t(), integer() | nil}
+        }
+
+  @doc "Captures identity and cell from the same observation that selected the target."
+  @spec select(Ref.t(), struct(), pid()) :: selection()
+  def select(ref, unit, pid) do
+    %{
+      ref: ref,
+      owner: pid,
+      cell: {unit.x, unit.y},
+      stamp: {unit.map_name, Map.get(unit, :deferred_epoch)}
+    }
+  end
+
+  @doc "Reports the actual outcome after the monster has handled the hit and push."
+  @spec deferred({pid(), reference()}, MobState.t() | :gone) :: :ok
+  def deferred({owner, token}, unit) do
+    outcome =
+      cond do
+        unit == :gone -> :gone
+        Unit.living?(unit) -> {:alive, {unit.x, unit.y}}
+        true -> :dead
+      end
+
+    send(owner, {:warmth_settled, token, outcome})
+    :ok
+  end
+
+  @doc "Caster SP charged for one non-skipped weapon strike."
+  @spec fee() :: pos_integer()
+  def fee, do: @fee
 
   @doc "Starts a pass with the caster's available SP."
   @spec start(target(), non_neg_integer(), draw()) :: attempt()

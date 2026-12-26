@@ -186,7 +186,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.PacketFactory do
       level: skill_level,
       src_id: attacker.unit_id,
       target_id: defender.unit_id,
-      server_tick: ServerTick.now(),
+      server_tick: Keyword.get_lazy(opts, :server_tick, &ServerTick.now/0),
       src_delay: attacker.attack_delay_ms,
       dst_delay: 500,
       damage: damage_result.damage,

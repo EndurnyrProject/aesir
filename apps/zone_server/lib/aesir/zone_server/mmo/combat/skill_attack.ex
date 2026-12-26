@@ -635,10 +635,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
 
       hit = SkillLanding.settle(attacker, hit, push)
 
-      if report_hit?, do: {:ok, hit_report(hit, result)}, else: :ok
+      case {opts[:observer], push} do
+        {{_, _}, {:error, _} = error} -> error
+        _ when report_hit? -> {:ok, hit_report(hit, result)}
+        _ -> :ok
+      end
     else
-      :suppressed -> suppressed_result(report_hit?)
-      error -> error
+      :suppressed ->
+        if opts[:observer], do: {:error, :suppressed}, else: suppressed_result(report_hit?)
+
+      error ->
+        error
     end
   end
 
@@ -2448,10 +2455,27 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
        ) do
     if damage >= divisions or Catalog.flag?(skill_id, :knockback_on_any_hit),
       do: Knockback.skill(attacker, target, skill_id, result, opts),
+      else: observe_stationary(attacker, target, opts)
+  end
+
+  defp maybe_apply_skill_knockback(attacker, target, _skill_id, _hit, _result, opts),
+    do: observe_stationary(attacker, target, opts)
+
+  # Queue behind immediate damage even when there is no displacement.
+  defp observe_stationary(attacker, %{unit_type: :mob, unit_id: id}, opts) do
+    if opts[:observer],
+      do:
+        Knockback.request_blow(
+          :mob,
+          id,
+          attacker.position,
+          0,
+          Keyword.take(opts, [:stamp, :observer])
+        ),
       else: :ok
   end
 
-  defp maybe_apply_skill_knockback(_attacker, _target, _skill_id, _hit, _result, _opts), do: :ok
+  defp observe_stationary(_, _, _), do: :ok
 
   defp knockback_options(opts) do
     Keyword.take(opts, [
@@ -2461,6 +2485,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       :native_target_types,
       :native_requires_survival,
       :equipment_blow,
+      :observer,
+      :stamp,
       :knockback_direction
     ])
   end

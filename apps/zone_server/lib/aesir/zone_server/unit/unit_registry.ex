@@ -419,6 +419,17 @@ defmodule Aesir.ZoneServer.Unit.UnitRegistry do
     write_combat_flags(char_id, PlayerState.combat_flags(state))
   end
 
+  @doc "Checks a player's job without copying inventory and equipment into the hit resolver."
+  @spec player_job_id(integer()) :: non_neg_integer() | nil
+  def player_job_id(id) do
+    pattern = {{:player, id}, PlayerState, %{stats: %{progression: %{job_id: :"$1"}}}, :_}
+
+    case :ets.match(table_for(:unit_registry), pattern) do
+      [[job_id]] -> job_id
+      [] -> nil
+    end
+  end
+
   @doc "Returns a player's registered combat flags, or an empty set on a miss."
   @spec combat_flags(char_id :: integer()) :: MapSet.t(CombatPermissions.flag())
   def combat_flags(char_id) do

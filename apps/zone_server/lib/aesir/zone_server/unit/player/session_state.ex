@@ -98,6 +98,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
     field :game_state, PlayerState.t(), enforce: true
     field :connection_pid, pid(), enforce: true
     field :parked_swing, map()
+    field :warmth, map()
     field :connection_monitor_ref, reference()
     # The worn rows whose put-on script ran, by row id, with the refine they
     # ran at, and the unequip scripts of the equipment last reconciled.

@@ -74,6 +74,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.VisibilityHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.WarmthHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler
   alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.Player.Logout
@@ -1062,6 +1063,18 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     :ok = DelayedHit.track(landing)
     {:noreply, state}
   end
+
+  def handle_info({:warmth_pass, id, time, targets}, state),
+    do: {:noreply, WarmthHandler.pass(state, id, time, targets)}
+
+  def handle_info({:warmth_settled, token, outcome}, state),
+    do: {:noreply, WarmthHandler.settled(state, token, outcome)}
+
+  def handle_info({:warmth_observe, payload, target}, state),
+    do: {:noreply, WarmthHandler.observe(state, payload, target)}
+
+  def handle_info({:DOWN, ref, :process, _, _}, %{warmth: %{monitor: ref, token: token}} = state),
+    do: {:noreply, WarmthHandler.settled(state, token, :gone)}
 
   def handle_info({:combat, {:swing_resume, token}}, state),
     do: CombatActionHandler.resume_swing(state, token)

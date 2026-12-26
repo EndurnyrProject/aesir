@@ -34,7 +34,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillHitDisplay do
   """
   @type level_display :: :level | :unleveled | :no_animation
 
-  @override_keys [:display_type, :level_display, :splash_recipient, :display_skill_id]
+  @override_keys [
+    :display_type,
+    :level_display,
+    :splash_recipient,
+    :display_skill_id,
+    :server_tick
+  ]
 
   @typedoc "A resolved skill hit display, as `PacketFactory` skill packet options."
   @type t :: [type: type(), level_display: level_display(), display_skill_id: integer()]
@@ -91,10 +97,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillHitDisplay do
       level_display: level_display(override(overrides, :level_display), recipient?)
     ]
 
-    case override(overrides, :display_skill_id) do
-      nil -> shown
-      skill_id -> shown ++ [display_skill_id: skill_id]
-    end
+    shown ++
+      for key <- [:display_skill_id, :server_tick],
+          value = override(overrides, key),
+          do: {key, value}
   end
 
   defp level_display(nil, _recipient?), do: :level

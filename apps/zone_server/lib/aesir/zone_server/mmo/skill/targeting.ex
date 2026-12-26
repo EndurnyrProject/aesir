@@ -115,6 +115,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Targeting do
     @claymore_trap => :ht_claymoretrap,
     229 => :am_demonstration,
     369 => :pa_gospel,
+    428 => :sg_sun_warm,
+    429 => :sg_moon_warm,
+    430 => :sg_star_warm,
     527 => :nj_tatamigaeshi,
     538 => :nj_suiton
   }
