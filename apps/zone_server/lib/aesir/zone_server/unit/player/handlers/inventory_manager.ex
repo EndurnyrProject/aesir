@@ -60,8 +60,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager do
     inventory = PlayerState.from_list(active)
     context = %{job_id: character.class, base_level: character.base_level, sex: character.sex}
 
-    with {:ok, indices} <- Inventory.ineligible_equipment(inventory, context, GameMode.mode()),
-         {:ok, persisted} <- InventoryOps.unequip_many(character.id, inventory, indices) do
+    with {:ok, ineligible} <- Inventory.ineligible_equipment(inventory, context, GameMode.mode()),
+         taken_off =
+           Enum.uniq(
+             Inventory.with_carried_ammo(inventory, ineligible) ++
+               ammo_of_expired(inventory, inventory_items, expired)
+           ),
+         {:ok, persisted} <- InventoryOps.unequip_many(character.id, inventory, taken_off) do
       equipped = Map.values(Inventory.equipped_items(persisted))
 
       stats =
@@ -69,6 +74,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager do
 
       {:ok, %{game_state | inventory: persisted, stats: stats}}
     end
+  end
+
+  # An expired rental weapon takes its ammunition off as it goes.
+  defp ammo_of_expired(inventory, loaded_items, expired) do
+    loaded = PlayerState.from_list(loaded_items)
+    expired_indices = for {index, item} <- loaded, item in expired, do: index
+    ammo = Inventory.with_carried_ammo(loaded, expired_indices) -- expired_indices
+    ammo_ids = Enum.map(ammo, &loaded[&1].id)
+    for {index, item} <- inventory, item.id in ammo_ids, do: index
   end
 
   @doc """
@@ -328,7 +342,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager do
   def handle_break_equip(slot, %{game_state: game_state} = state) do
     case BreakOps.break(game_state, slot) do
       {:ok, inventory, indices} ->
-        state = EquipmentHandler.committed_unequip(indices, inventory, state)
+        taken_off = Inventory.with_carried_ammo(game_state.inventory, indices)
+        state = EquipmentHandler.committed_unequip(taken_off, inventory, state)
 
         Enum.each(indices, fn index ->
           item = inventory[index]

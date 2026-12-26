@@ -201,6 +201,26 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManagerTest do
              Persistence.load_inventory(char.id)
   end
 
+  test "an expired rental bow leaves no arrows worn", %{character: char, stats: stats} do
+    expired_at = NaiveDateTime.add(NaiveDateTime.utc_now(), -1, :second)
+
+    {:ok, _bow} =
+      Persistence.insert_item(char.id, %{
+        nameid: 1701,
+        amount: 1,
+        equip: 34,
+        expire_time: expired_at
+      })
+
+    {:ok, arrow} =
+      Persistence.insert_item(char.id, %{nameid: 1750, amount: 10, identify: 1, equip: 32_768})
+
+    assert {:ok, %{inventory: %{0 => %{equip: 0}}}} =
+             InventoryManager.load_character_inventory(char, state(char.id, stats).game_state)
+
+    assert Repo.get!(InventoryItem, arrow.id).equip == 0
+  end
+
   test "equipment break publishes inventory changed only after the committed success", %{
     character: char,
     stats: stats

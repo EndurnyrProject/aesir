@@ -4,7 +4,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VisibilityHandler do
   session's view.
 
   On entry the entering unit's `UnitSpawn` (built by `SpawnView`), its active
-  status icons, its board when it is running an open vending shop, and its chat
+  status icons, its hat effects, its board when it is running an open vending shop, and its chat
   room bubble when it owns one are pushed to this session's connection. On exit a `UnitDespawn` vanish packet
   is sent.
 
@@ -33,6 +33,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VisibilityHandler do
   alias Aesir.ZoneServer.Unit.Pet.PetState
   alias Aesir.ZoneServer.Unit.Pet.SpawnView, as: PetSpawnView
   alias Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomHandler
+  alias Aesir.ZoneServer.Unit.Player.HatEffects
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SpawnView
@@ -86,6 +87,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VisibilityHandler do
 
         MessageRouter.send_to(state.connection_pid, spawn_packet)
         send_active_icons(:player, other_char_id, state.game_state.character_id)
+        HatEffects.send_active(state.connection_pid, other_game_state)
         maybe_send_vending_board(state.connection_pid, other_char_id)
         maybe_send_room_info(state.connection_pid, other_game_state)
 

@@ -14,9 +14,9 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
 
   and parsed back to the tuple form at load time through a closed vocabulary
   (`parse!/1`): `bonus/3`, `autobonus/4`, `status_start/4`, `status_end/2`,
-  `heal/3`, `refine/1`, `base_level/1`, `job_level/1`, `gettime/2`, `char_info/2`,
+  `heal/3`, `hat_effect/3`, `job_mapid/1`, `refine/1`, `base_level/1`, `job_level/1`, `gettime/2`, `char_info/2`,
   `pet_info/2`, `pet_autobonus/4`,
-  `+ - *`, `div/2`, `min/2`, `max/2`, `pow/2`, numeric comparisons, string
+  `+ - *`, `div/2`, `min/2`, `max/2`, `pow/2`, `band/2`, numeric comparisons, string
   equality/inequality, `&&`/`||`/`not`, `job_is/3`, `job_is_not/3`, `bool/2`,
   `equipped/2`, `if/else` statements, and the inline
   `if(cond, do: a, else: b)` ternary expression. Unlike `on_use` the source is
@@ -37,7 +37,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
 
   ## Effects, autocasts and autobonuses
 
-  Status lifecycle and forced-heal instructions evaluate their arguments from the
+  Status lifecycle, forced-heal and hat effect instructions evaluate their arguments from the
   same pure inputs as modifiers. Autocast instructions evaluate their level and
   chance into ordered registrations, none for the equipped ammunition. Autobonus
   instructions keep their trigger, battle flag, and nested programs as validated
@@ -106,7 +106,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
 
   ## Job-aware constructs
 
-  Two constructs gate on the wearer's job, reading the optional `:job_id` input
+  Three constructs gate on the wearer's job, reading the optional `:job_id` input
   (an absent input reads as job `0`, Novice):
 
   - `{:job_cmp, op, reader, job}` is a condition comparing a job reader against a
@@ -115,6 +115,9 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
     `:base_job` (the trans/baby-collapsed job, rAthena `BaseJob`), computed via
     `JobLineage`. Source forms: `job_is(ctx, :base_class, :swordman)` and
     `job_is_not(ctx, :class, :soul_linker)`.
+  - `:job_mapid` (source `job_mapid(ctx)`) is an expression yielding the job's
+    `JobMapid` bitfield, which scripts mask with `band/2`
+    (`(eaclass()&EAJL_THIRD)`).
   - `{:bool, condition}` (source `bool(ctx, <cond>)`) is an expression yielding
     `1` when the condition holds and `0` otherwise - rAthena's C idiom of using
     a comparison as an integer term, e.g. `bonus bDef,2+3*(getrefine()>5)`.
@@ -125,11 +128,12 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   alias Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.BonusKeys
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.JobManagement.JobLineage
+  alias Aesir.ZoneServer.Mmo.JobManagement.JobMapid
   alias Aesir.ZoneServer.Mmo.Skill.Learned
   alias Aesir.ZoneServer.Mmo.StatusEffect.DurationLookup
   alias Aesir.ZoneServer.Script.Rathena
 
-  @type arith_op :: :+ | :- | :* | :div | :min | :max | :pow
+  @type arith_op :: :+ | :- | :* | :div | :min | :max | :pow | :band
   @type compare_op :: :> | :< | :>= | :<= | :== | :!=
   @type logic_op :: :and | :or
 
@@ -181,6 +185,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
           | :refine
           | :base_level
           | :job_level
+          | :job_mapid
           | {arith_op(), expr(), expr()}
           | {:ternary, condition(), expr(), expr()}
           | {:skill_lv, pos_integer()}
@@ -293,6 +298,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
           {:status_start, atom(), pos_integer() | :infinite, integer()}
           | {:status_end, atom()}
           | {:heal, integer(), integer()}
+          | {:hat_effect, pos_integer(), boolean()}
 
   @typedoc "A temporary equipment-program registration emitted by evaluation."
   @type autobonus :: %{
@@ -316,6 +322,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
           | {:status_start, atom(), expr() | :infinite, expr()}
           | {:status_end, atom()}
           | {:heal, expr(), expr()}
+          | {:hat_effect, pos_integer(), boolean()}
           | {:if, condition(), [instr()], [instr()]}
 
   @typedoc "A bonus program: an ordered list of instructions."
@@ -458,6 +465,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
     "heal(ctx, #{render_expr(hp)}, #{render_expr(sp)})"
   end
 
+  defp render_instr({:hat_effect, id, enabled?}), do: "hat_effect(ctx, #{id}, #{enabled?})"
+
   defp render_instr({:if, condition, then_branch, else_branch}) do
     "if #{render_cond(condition)} do\n" <>
       "#{indent(render_stmts(then_branch))}\nelse\n#{indent(render_stmts(else_branch))}\nend"
@@ -470,6 +479,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   defp render_expr(:refine), do: "refine(ctx)"
   defp render_expr(:base_level), do: "base_level(ctx)"
   defp render_expr(:job_level), do: "job_level(ctx)"
+  defp render_expr(:job_mapid), do: "job_mapid(ctx)"
   defp render_expr({:skill_lv, id}), do: "skill_lv(ctx, #{id})"
   defp render_expr({:stat, stat}), do: "stat(ctx, #{inspect(stat)})"
   defp render_expr({:random_option, field}), do: "random_option(ctx, #{inspect(field)})"
@@ -484,6 +494,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   defp render_expr({:min, l, r}), do: "min(#{render_expr(l)}, #{render_expr(r)})"
   defp render_expr({:max, l, r}), do: "max(#{render_expr(l)}, #{render_expr(r)})"
   defp render_expr({:pow, l, r}), do: "pow(#{render_expr(l)}, #{render_expr(r)})"
+
+  defp render_expr({:band, l, r}), do: "band(#{render_expr(l)}, #{render_expr(r)})"
 
   defp render_expr({:ternary, condition, then_expr, else_expr}) do
     "if(#{render_cond(condition)}, do: #{render_expr(then_expr)}, else: #{render_expr(else_expr)})"
@@ -580,6 +592,10 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
     {:heal, parse_expr!(hp), parse_expr!(sp)}
   end
 
+  defp parse_instr!({:hat_effect, _, [{:ctx, _, c}, id, enabled?]})
+       when is_atom(c) and is_integer(id) and id > 0 and is_boolean(enabled?),
+       do: {:hat_effect, id, enabled?}
+
   defp parse_instr!({:if, _, [condition, [do: then_q, else: else_q]]}) do
     {:if, parse_cond!(condition), parse_stmts(then_q), parse_stmts(else_q)}
   end
@@ -598,6 +614,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   defp parse_expr!({:refine, _, [{:ctx, _, c}]}) when is_atom(c), do: :refine
   defp parse_expr!({:base_level, _, [{:ctx, _, c}]}) when is_atom(c), do: :base_level
   defp parse_expr!({:job_level, _, [{:ctx, _, c}]}) when is_atom(c), do: :job_level
+  defp parse_expr!({:job_mapid, _, [{:ctx, _, c}]}) when is_atom(c), do: :job_mapid
 
   defp parse_expr!({:skill_lv, _, [{:ctx, _, c}, id]}) when is_atom(c),
     do: {:skill_lv, validate_skill_id!(id)}
@@ -623,7 +640,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   defp parse_expr!({:gettime, _, [{:ctx, _, c}, selector]}) when is_atom(c),
     do: {:gettime, parse_expr!(selector)}
 
-  defp parse_expr!({op, _, [l, r]}) when op in [:+, :-, :*, :div, :min, :max, :pow] do
+  defp parse_expr!({op, _, [l, r]}) when op in [:+, :-, :*, :div, :min, :max, :pow, :band] do
     {op, parse_expr!(l), parse_expr!(r)}
   end
 
@@ -1043,6 +1060,9 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
     %{result | effects: [effect | result.effects]}
   end
 
+  defp eval_instr({:hat_effect, _id, _enabled?} = effect, _inputs, %Result{} = result),
+    do: %{result | effects: [effect | result.effects]}
+
   defp eval_instr({:if, condition, then_branch, else_branch}, inputs, acc) do
     branch = if eval_cond(condition, inputs), do: then_branch, else: else_branch
     eval_instrs(branch, inputs, acc)
@@ -1105,6 +1125,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   defp eval_expr(input, inputs) when input in [:refine, :base_level, :job_level],
     do: Map.fetch!(inputs, input)
 
+  defp eval_expr(:job_mapid, inputs), do: inputs |> Map.get(:job_id, 0) |> JobMapid.from_job()
+
   defp eval_expr({:skill_lv, skill_id}, inputs),
     do: inputs |> Map.get(:learned_skills, %{}) |> Learned.learned_level(skill_id)
 
@@ -1133,6 +1155,10 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScript do
   defp eval_expr({:div, a, b}, inputs), do: div(eval_expr(a, inputs), eval_expr(b, inputs))
   defp eval_expr({:min, a, b}, inputs), do: min(eval_expr(a, inputs), eval_expr(b, inputs))
   defp eval_expr({:max, a, b}, inputs), do: max(eval_expr(a, inputs), eval_expr(b, inputs))
+
+  defp eval_expr({:band, a, b}, inputs),
+    do: Bitwise.band(eval_expr(a, inputs), eval_expr(b, inputs))
+
   defp eval_expr({:pow, a, b}, inputs), do: int_pow(eval_expr(a, inputs), eval_expr(b, inputs))
 
   defp eval_expr({:ternary, condition, then_expr, else_expr}, inputs) do

@@ -40,6 +40,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.Player.Handlers.CartHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryStaging
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
@@ -286,8 +287,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
   # bug, not client input, and fails loudly. Only a menu callback returning an
   # error is a real runtime outcome (the selection stopped being valid while the
   # client was deciding); it leaves the session untouched beyond the clear. A
-  # selection that changed the worn equipment (Upgrade Weapon) reconciles the
-  # statuses it grants before the session serves anything else.
+  # selection that changed the worn equipment (Upgrade Weapon) is published to
+  # the owner and reconciles the statuses it grants before the session serves
+  # anything else.
   defp accept(
          %{pending_skill_menu: %{skill_id: skill_id, level: level}} = state,
          %{id: selected_id} = selection
@@ -340,6 +342,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler do
          Inventory.equipped_items(previous.inventory) do
       state
     else
+      EquipmentHandler.publish_worn_change(state, previous)
       {:noreply, state} = EquipProcHandler.reconcile_inventory_change(state)
       state
     end

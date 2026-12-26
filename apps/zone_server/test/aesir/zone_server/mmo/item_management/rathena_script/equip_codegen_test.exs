@@ -47,6 +47,38 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegenTest do
     Enum.reduce(names, 0, &Bitwise.bor(AutoTriggerFlag.id(String.to_atom(&1)), &2))
   end
 
+  describe "hat effects, job bitfield and ended statuses" do
+    test "hateffect compiles in every hook to its numeric id" do
+      for context <- [:equip, :put_on, :unequip] do
+        assert {:ok, [{:hat_effect, 12, true}]} =
+                 compile("hateffect HAT_EF_FLUTTER_BUTTERFLY,true;", context)
+      end
+
+      assert {:ok, [{:hat_effect, 283, false}]} =
+               compile("hateffect(FOOTPRINT_EF_BASIC,false);", :unequip)
+
+      assert {:error, {:unsupported, {:unresolved_param, "HAT_EF_NOPE"}}} =
+               compile("hateffect HAT_EF_NOPE,true;")
+    end
+
+    test "eaclass() masks compile to the job bitfield (id490193 Traveler Ring)" do
+      script = "if ((eaclass()&EAJ_THIRDMASK)==EAJ_MINSTRELWANDERER) sc_end SC_UNLIMIT;"
+
+      assert {:ok,
+              [
+                {:if, {:==, {:band, :job_mapid, 0xFFFF}, 0x1203}, [{:status_end, :sc_unlimit}],
+                 []}
+              ]} = compile(script, :unequip)
+    end
+
+    test "a status Aesir lacks can be ended but not started" do
+      assert {:ok, [{:status_end, :sc_hovering}]} = compile("sc_end SC_HOVERING;", :unequip)
+
+      assert {:error, {:unsupported, {:unresolved_param, "SC_HOVERING"}}} =
+               compile("sc_start SC_HOVERING,1000,1;", :unequip)
+    end
+  end
+
   describe "generate/1 supported corpus scripts" do
     test "flat multi-key bonuses (id490160 ST_Orleans_Glove)" do
       assert {:ok, [{:bonus, :smatk, 3}, {:bonus, :spl, 2}, {:bonus, :crt, 2}]} =

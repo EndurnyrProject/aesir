@@ -195,6 +195,36 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
     end
   end
 
+  test "taking a bow off takes the arrows off with it" do
+    game_state = PlayerState.new(%{character() | class: 3, base_level: 99})
+
+    inventory = %{
+      0 => %InventoryItem{id: 1, nameid: 1701, amount: 1, identify: 1, equip: 34},
+      1 => %InventoryItem{id: 2, nameid: 1750, amount: 10, identify: 1, equip: 32_768}
+    }
+
+    stats = Calculator.calculate_stats(game_state.stats, 1000, Map.values(inventory))
+
+    state = %SessionState{
+      connection_pid: self(),
+      game_state: %{game_state | inventory: inventory, stats: stats}
+    }
+
+    expect(InventoryOps, :unequip_many, fn 1000, ^inventory, [0, 1] ->
+      {:ok, Map.new(inventory, fn {index, item} -> {index, %{item | equip: 0}} end)}
+    end)
+
+    assert {:noreply, bare} = EquipmentHandler.handle_unequip(0, state)
+
+    assert_received {:send, :gameplay,
+                     {:unequip_result, %UnequipResult{index: 2, wear_location: 34, result: 0}}}
+
+    assert_received {:send, :gameplay,
+                     {:unequip_result, %UnequipResult{index: 3, wear_location: 32_768, result: 0}}}
+
+    assert bare.game_state.stats.worn_items == []
+  end
+
   test "publishes inventory changes after equip, replacement, and unequip commits" do
     :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:1000")
 

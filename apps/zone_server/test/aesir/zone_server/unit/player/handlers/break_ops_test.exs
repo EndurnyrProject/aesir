@@ -86,6 +86,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOpsTest do
       assert broken[shield] == inventory[shield]
     end
 
+    test "a broken bow takes the arrows off without breaking them", %{
+      character: char,
+      stats: stats
+    } do
+      seed_inv(char.id, 1701, 1, %{equip: @right_hand + @left_hand})
+      seed_inv(char.id, 1750, 10, %{equip: 32_768})
+      inventory = inv_map(char.id)
+      bow = index_of(inventory, 1701)
+
+      assert {:ok, broken, [^bow]} =
+               BreakOps.break(build_state(char, stats, inventory), :weapon)
+
+      assert %{attribute: 1, equip: 0} = broken[bow]
+      assert %{attribute: 0, equip: 0, amount: 10} = broken[index_of(inventory, 1750)]
+      assert inv_map(char.id) == broken
+    end
+
     test "a two-handed weapon breaks only once", %{character: char, stats: stats} do
       seed_inv(char.id, 1116, 1, %{equip: @right_hand + @left_hand})
       inventory = inv_map(char.id)

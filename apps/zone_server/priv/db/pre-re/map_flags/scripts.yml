@@ -79,6 +79,10 @@
   map: airplane
 - flags:
     - nobranch
+    - noteleport
+  map: airplane_01
+- flags:
+    - nobranch
     - noexppenalty
     - noteleport
     - nozenypenalty
@@ -125,6 +129,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -132,6 +137,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -139,6 +145,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -146,6 +153,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -153,6 +161,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -194,6 +203,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -202,6 +212,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -210,13 +221,33 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
   map: arug_cas03
   zone: 256
 - flags:
+    - gvg_castle
+    - nobranch
+    - nocostume
+    - noicewall
+    - noteleport
+    - nowarp
+  map: arug_cas04
+  zone: 256
+- flags:
+    - gvg_castle
+    - nobranch
+    - nocostume
+    - noicewall
+    - noteleport
+    - nowarp
+  map: arug_cas05
+  zone: 256
+- flags:
     - gvg_dungeon
+    - nocostume
   map: arug_dun01
 - flags:
     - nobranch
@@ -267,6 +298,14 @@
     - noteleport
     - nowarp
     - nozenypenalty
+  map: bat_a02
+- flags:
+    - battleground
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nowarp
+    - nozenypenalty
   map: bat_b01
 - flags:
     - battleground
@@ -275,7 +314,31 @@
     - noteleport
     - nowarp
     - nozenypenalty
+  map: bat_b02
+- flags:
+    - battleground
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nowarp
+    - nozenypenalty
   map: bat_c01
+- flags:
+    - battleground
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nowarp
+    - nozenypenalty
+  map: bat_c02
+- flags:
+    - battleground
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nowarp
+    - nozenypenalty
+  map: bat_c03
 - flags:
     - nobranch
     - noexppenalty
@@ -341,6 +404,63 @@
   map: einbroch
   zone: 2048
 - flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: force_1-1
+  zone: 128
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: force_1-2
+  zone: 128
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: force_1-3
+  zone: 128
+- flags:
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: force_2-1
+  zone: 128
+- flags:
+    - noexppenalty
+    - nozenypenalty
+  map: force_2-2
+- flags:
+    - noexppenalty
+    - nozenypenalty
+  map: force_2-3
+- flags:
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: force_3-1
+  zone: 128
+- flags:
+    - noexppenalty
+    - nozenypenalty
+  map: force_3-2
+- flags:
+    - noexppenalty
+    - nozenypenalty
+  map: force_3-3
+- flags:
+    - noteleport
+  map: force_4-1
+  zone: 128
+- flags:
+    - noteleport
+  map: force_5-1
+  zone: 128
+- flags:
     - noexppenalty
     - noteleport
     - nozenypenalty
@@ -366,6 +486,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -373,6 +494,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -380,6 +502,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -387,6 +510,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -394,6 +518,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -469,6 +594,9 @@
     - noteleport
     - nozenypenalty
   map: guild_vs5
+- flags:
+    - noskill
+  map: himinn
 - flags:
     - nobranch
     - noexppenalty
@@ -655,6 +783,12 @@
   map: kh_vila
 - flags:
     - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: lhz_airport
+- flags:
+    - nobranch
     - noteleport
   map: lhz_cube
 - flags:
@@ -797,6 +931,126 @@
     - noexppenalty
     - noteleport
     - nozenypenalty
+  map: new_1-1
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_1-2
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_1-3
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_1-4
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_2-1
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_2-2
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_2-3
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_2-4
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_3-1
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_3-2
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_3-3
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_3-4
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_4-1
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_4-2
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_4-3
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_4-4
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_5-1
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_5-2
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_5-3
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: new_5-4
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
   map: new_zone01
 - flags:
     - nobranch
@@ -817,6 +1071,38 @@
     - nozenypenalty
   map: new_zone04
 - flags:
+    - gvg_castle
+    - nobranch
+    - nocostume
+    - noicewall
+    - noteleport
+    - nowarp
+  map: nguild_alde
+- flags:
+    - gvg_castle
+    - nobranch
+    - nocostume
+    - noicewall
+    - noteleport
+    - nowarp
+  map: nguild_gef
+- flags:
+    - gvg_castle
+    - nobranch
+    - nocostume
+    - noicewall
+    - noteleport
+    - nowarp
+  map: nguild_pay
+- flags:
+    - gvg_castle
+    - nobranch
+    - nocostume
+    - noicewall
+    - noteleport
+    - nowarp
+  map: nguild_prt
+- flags:
     - nobranch
     - noexppenalty
     - noteleport
@@ -831,6 +1117,24 @@
   map: nyd_dun02
 - flags:
     - nobranch
+  map: ordeal_1-1
+- flags:
+    - nobranch
+  map: ordeal_1-2
+- flags:
+    - nobranch
+  map: ordeal_2-1
+- flags:
+    - nobranch
+  map: ordeal_2-2
+- flags:
+    - nobranch
+  map: ordeal_3-1
+- flags:
+    - nobranch
+  map: ordeal_3-2
+- flags:
+    - nobranch
     - noexppenalty
     - noskill
     - noteleport
@@ -840,12 +1144,21 @@
 - flags:
     - nobranch
     - noexppenalty
+    - noskill
+    - noteleport
+    - nowarp
+    - nozenypenalty
+  map: p_track02
+- flags:
+    - nobranch
+    - noexppenalty
     - nozenypenalty
   map: pay_arche
   zone: 2048
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -853,6 +1166,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -860,6 +1174,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -867,6 +1182,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -874,6 +1190,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -958,6 +1275,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -965,6 +1283,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -972,6 +1291,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -979,6 +1299,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -986,56 +1307,381 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
   map: prtg_cas05
 - flags:
     - nobranch
+    - nocostume
     - noexppenalty
     - noteleport
     - nozenypenalty
   map: pvp_2vs2
 - flags:
+    - nobranch
+  map: pvp_c_room
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_1-1
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_1-2
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_1-3
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_1-4
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_1-5
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_2-1
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_2-2
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_2-3
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_2-4
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_2-5
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_3-1
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_3-2
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_3-3
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_3-4
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_3-5
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_4-1
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_4-2
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_4-3
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_4-4
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_4-5
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_5-1
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_5-2
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_5-3
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_5-4
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_5-5
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_6-1
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_6-2
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_6-3
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_6-4
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_6-5
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_7-1
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_7-2
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_7-3
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_7-4
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_7-5
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_8-1
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_8-2
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_8-3
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_8-4
+- flags:
+    - nocostume
+    - noteleport
+  map: pvp_n_8-5
+- flags:
+    - nobranch
+    - noteleport
+  map: pvp_n_room
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_1-1
+- flags:
+    - nocostume
     - noexppenalty
     - noteleport
     - nozenypenalty
   map: pvp_y_1-2
 - flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_1-3
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_1-4
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_2-1
+- flags:
+    - nocostume
     - noexppenalty
     - noteleport
     - nozenypenalty
   map: pvp_y_2-2
 - flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_2-3
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_2-4
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_3-1
+- flags:
+    - nocostume
     - noexppenalty
     - noteleport
     - nozenypenalty
   map: pvp_y_3-2
 - flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_3-3
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_3-4
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_4-1
+- flags:
+    - nocostume
     - noexppenalty
     - noteleport
     - nozenypenalty
   map: pvp_y_4-2
 - flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_4-3
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_4-4
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_5-1
+- flags:
+    - nocostume
     - noexppenalty
     - noteleport
     - nozenypenalty
   map: pvp_y_5-2
 - flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_5-3
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_5-4
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_6-1
+- flags:
+    - nocostume
     - noexppenalty
     - noteleport
     - nozenypenalty
   map: pvp_y_6-2
 - flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_6-3
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_6-4
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_7-1
+- flags:
+    - nocostume
     - noexppenalty
     - noteleport
     - nozenypenalty
   map: pvp_y_7-2
 - flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_7-3
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_7-4
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_8-1
+- flags:
+    - nocostume
     - noexppenalty
     - noteleport
     - nozenypenalty
   map: pvp_y_8-2
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_8-3
+- flags:
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: pvp_y_8-4
+- flags:
+    - nobranch
+    - noteleport
+  map: pvp_y_room
 - flags:
     - nobranch
     - noteleport
@@ -1073,6 +1719,9 @@
     - noteleport
   map: que_job02
 - flags:
+    - noteleport
+  map: que_job03
+- flags:
     - nobranch
     - noexppenalty
     - noteleport
@@ -1084,7 +1733,70 @@
     - noexppenalty
     - noteleport
     - nozenypenalty
+  map: que_qaru01
+- flags:
+    - monster_noteleport
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: que_qaru02
+- flags:
+    - monster_noteleport
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: que_qaru03
+- flags:
+    - monster_noteleport
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: que_qaru04
+- flags:
+    - monster_noteleport
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: que_qaru05
+- flags:
+    - monster_noteleport
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
   map: que_qsch01
+- flags:
+    - monster_noteleport
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: que_qsch02
+- flags:
+    - monster_noteleport
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: que_qsch03
+- flags:
+    - monster_noteleport
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: que_qsch04
+- flags:
+    - monster_noteleport
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: que_qsch05
 - flags:
     - nobranch
     - noexppenalty
@@ -1093,10 +1805,18 @@
   map: que_rachel
 - flags:
     - nobranch
+  map: que_san04
+- flags:
+    - nobranch
     - noexppenalty
     - noteleport
     - nozenypenalty
   map: que_sign01
+- flags:
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: que_sign02
 - flags:
     - nobranch
     - noteleport
@@ -1112,6 +1832,9 @@
 - flags:
     - noskill
   map: quiz_02
+- flags:
+    - noskill
+  map: quiz_test
 - flags:
     - nobranch
     - noexppenalty
@@ -1144,6 +1867,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -1152,6 +1876,7 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
@@ -1160,14 +1885,38 @@
 - flags:
     - gvg_castle
     - nobranch
+    - nocostume
     - noicewall
     - noteleport
     - nowarp
   map: schg_cas03
   zone: 256
 - flags:
+    - gvg_castle
+    - nobranch
+    - nocostume
+    - noicewall
+    - noteleport
+    - nowarp
+  map: schg_cas04
+  zone: 256
+- flags:
+    - gvg_castle
+    - nobranch
+    - nocostume
+    - noicewall
+    - noteleport
+    - nowarp
+  map: schg_cas05
+  zone: 256
+- flags:
     - gvg_dungeon
+    - nocostume
   map: schg_dun01
+- flags:
+    - nobranch
+    - noteleport
+  map: schg_que01
 - flags:
     - nobranch
     - noexppenalty
@@ -1203,6 +1952,42 @@
   map: splendide
   zone: 2048
 - flags:
+    - nocostume
+  map: te_aldecas1
+- flags:
+    - nocostume
+  map: te_aldecas2
+- flags:
+    - nocostume
+  map: te_aldecas3
+- flags:
+    - nocostume
+  map: te_aldecas4
+- flags:
+    - nocostume
+  map: te_aldecas5
+- flags:
+    - nocostume
+  map: te_prtcas01
+- flags:
+    - nocostume
+  map: te_prtcas02
+- flags:
+    - nocostume
+  map: te_prtcas03
+- flags:
+    - nocostume
+  map: te_prtcas04
+- flags:
+    - nocostume
+  map: te_prtcas05
+- flags:
+    - nocostume
+  map: teg_dun01
+- flags:
+    - nocostume
+  map: teg_dun02
+- flags:
     - noteleport
   map: tha_t07
 - flags:
@@ -1229,6 +2014,65 @@
     - noteleport
     - nozenypenalty
   map: thor_camp
+- flags:
+    - nobranch
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nowarp
+    - nozenypenalty
+  map: turbo_e_16
+  zone: 32
+- flags:
+    - nobranch
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nowarp
+    - nozenypenalty
+  map: turbo_e_4
+  zone: 32
+- flags:
+    - nobranch
+    - nocostume
+    - noexppenalty
+    - noteleport
+    - nowarp
+    - nozenypenalty
+  map: turbo_e_8
+  zone: 32
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nowarp
+    - nozenypenalty
+  map: turbo_n_1
+  zone: 32
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nowarp
+    - nozenypenalty
+  map: turbo_n_16
+  zone: 32
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nowarp
+    - nozenypenalty
+  map: turbo_n_4
+  zone: 32
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nowarp
+    - nozenypenalty
+  map: turbo_n_8
+  zone: 32
 - flags:
     - nobranch
     - noexppenalty
@@ -1277,6 +2121,12 @@
     - noteleport
     - nozenypenalty
   map: xmas_in
+- flags:
+    - nobranch
+    - noexppenalty
+    - noteleport
+    - nozenypenalty
+  map: y_airport
 - flags:
     - nobranch
     - noexppenalty

@@ -9852,6 +9852,25 @@
   locations:
     - garment
   name: Sorcerer Celia Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :sage)) do
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :matk_rate, 10)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) > 174) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 9) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Sura_Card
@@ -9860,6 +9879,25 @@
   locations:
     - garment
   name: Sura Chen Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :monk)) do
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, {:addrace, :all}, 10)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) > 174) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 9) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Minstrel_Card
@@ -9868,6 +9906,25 @@
   locations:
     - garment
   name: Minstel Alphoccio Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :bard)) do
+      ctx = bonus(ctx, :max_hp_rate, 15)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) > 174) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 9) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: GuillotineCross_Card
@@ -9876,6 +9933,25 @@
   locations:
     - garment
   name: Guillotine Cross Eremes Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :assassin)) do
+      ctx = bonus(ctx, :perfect_dodge, 100)
+      ctx = bonus(ctx, {:addrace, :all}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) > 174) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 9) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Archbishop_Card
@@ -9884,6 +9960,25 @@
   locations:
     - garment
   name: Arch Bishop Magaleta Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :priest)) do
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :heal_power, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) > 174) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 9) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Ranger_Card
@@ -9900,6 +9995,25 @@
   locations:
     - garment
   name: Mechanic Howard Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :blacksmith)) do
+      ctx = bonus(ctx, :hit, 20)
+      ctx = bonus(ctx, {:addrace, :all}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) > 174) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 9) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Warlock_Card
@@ -9908,6 +10022,25 @@
   locations:
     - garment
   name: Warlock Kathryne Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :wizard)) do
+      ctx = bonus(ctx, :mdef, 80)
+      ctx = bonus(ctx, :matk_rate, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) > 174) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 9) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: RuneKnight_Card
@@ -9916,6 +10049,25 @@
   locations:
     - garment
   name: Rune Knight Seyren Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :knight)) do
+      ctx = bonus(ctx, :aspd, 2)
+      ctx = bonus(ctx, {:addrace, :all}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) > 174) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 9) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: RoyalGuard_Card
@@ -9924,6 +10076,25 @@
   locations:
     - garment
   name: Royal Guard Randel Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :crusader)) do
+      ctx = bonus(ctx, :def, 350)
+      ctx = bonus(ctx, {:addrace, :all}, 10)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) > 174) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 9) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Genetic_Card
@@ -9932,6 +10103,25 @@
   locations:
     - garment
   name: Genetic Flamel Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :alchemist)) do
+      ctx = bonus(ctx, :flee, 20)
+      ctx = bonus(ctx, {:addrace, :all}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) > 174) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 9) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: ShadowChaser_Card
@@ -9940,6 +10130,25 @@
   locations:
     - garment
   name: Shadow Chaser Gertie Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :rogue)) do
+      ctx = bonus(ctx, :matk_rate, 15)
+      ctx = bonus(ctx, {:addrace, :all}, 5)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) > 174) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 9) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Wanderer_Card
@@ -9948,6 +10157,25 @@
   locations:
     - garment
   name: Wanderer Trentini Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :dancer)) do
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) > 174) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 9) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Real_Eremes_Card
@@ -30226,6 +30454,14 @@
   locations:
     - armor
   name: Kick Step Card
+  on_equip: |-
+    ctx = bonus(ctx, :max_hp_rate, 8)
+    ctx = if (band(job_mapid(ctx), 65535) == 4357) do
+      bonus(ctx, :long_atk_def, 30)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: KickAndKick_Card
@@ -30435,6 +30671,25 @@
   locations:
     - garment
   name: Sorcerer Celia (MVP) Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :sage)) do
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :matk_rate, 10)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 165) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Sura_Card_J
@@ -30443,6 +30698,25 @@
   locations:
     - garment
   name: Sura Chen (MVP) Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :monk)) do
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :atk_rate, 10)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 165) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Minstrel_Card_J
@@ -30451,6 +30725,25 @@
   locations:
     - garment
   name: Minstel Alphoccio (MVP) Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :bard)) do
+      ctx = bonus(ctx, :max_hp_rate, 15)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 165) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: GuillotineCross_Card_J
@@ -30459,6 +30752,25 @@
   locations:
     - garment
   name: Guillotine Cross Eremes (MVP) Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :assassin)) do
+      ctx = bonus(ctx, :perfect_dodge, 100)
+      ctx = bonus(ctx, :atk_rate, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 165) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Archbishop_Card_J
@@ -30467,6 +30779,25 @@
   locations:
     - garment
   name: Arch Bishop Magaleta (MVP) Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :priest)) do
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :heal_power, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 165) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Ranger_Card_J
@@ -30475,6 +30806,25 @@
   locations:
     - garment
   name: Ranger Cecil (MVP) Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :hunter)) do
+      ctx = bonus(ctx, :critical, 20)
+      ctx = bonus(ctx, :long_atk_rate, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 165) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Mechanic_Card_J
@@ -30483,6 +30833,25 @@
   locations:
     - garment
   name: Mechanic Howard (MVP) Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :blacksmith)) do
+      ctx = bonus(ctx, :hit, 20)
+      ctx = bonus(ctx, :atk_rate, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 165) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Warlock_Card_J
@@ -30491,6 +30860,25 @@
   locations:
     - garment
   name: Warlock Kathryne (MVP) Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :wizard)) do
+      ctx = bonus(ctx, :mdef, 80)
+      ctx = bonus(ctx, :matk_rate, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 165) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: RuneKnight_Card_J
@@ -30499,6 +30887,25 @@
   locations:
     - garment
   name: Rune Knight Seyren (MVP) Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :knight)) do
+      ctx = bonus(ctx, :aspd, 2)
+      ctx = bonus(ctx, :atk_rate, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 165) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: RoyalGuard_Card_J
@@ -30507,6 +30914,25 @@
   locations:
     - garment
   name: Royal Guard Randel (MVP) Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :crusader)) do
+      ctx = bonus(ctx, :def, 350)
+      ctx = bonus(ctx, :atk_rate, 10)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 165) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Genetic_Card_J
@@ -30515,6 +30941,25 @@
   locations:
     - garment
   name: Genetic Flamel (MVP) Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :alchemist)) do
+      ctx = bonus(ctx, :flee, 20)
+      ctx = bonus(ctx, :atk_rate, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 165) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: ShadowChaser_Card_J
@@ -30523,6 +30968,25 @@
   locations:
     - garment
   name: Shadow Chaser Gertie (MVP) Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :rogue)) do
+      ctx = bonus(ctx, :matk_rate, 15)
+      ctx = bonus(ctx, :atk_rate, 5)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 165) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Wanderer_Card_J
@@ -30531,6 +30995,25 @@
   locations:
     - garment
   name: Wanderer Trentini (MVP) Card
+  on_equip: |-
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :dancer)) do
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (base_level(ctx) >= 165) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 10)
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Real_Eremes_Card_J
@@ -33594,11 +34077,34 @@
 - aegis_name: Latent_Release_SJ
   id: 27403
   name: Latent Release (Star Emperor)
+  on_equip: |-
+    ctx = bonus(ctx, {:subrace, :player_doram}, 12)
+    ctx = bonus(ctx, {:subrace, :player_human}, 12)
+    ctx = bonus(ctx, :restart_full_recover, 1)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :star_gladiator)) do
+      bonus(ctx, {:ignore_def_race, :all}, 100)
+    else
+      ctx
+    end
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Latent_Release_SP
   id: 27404
   name: Latent Release (Soul Reaper)
+  on_equip: |-
+    ctx = bonus(ctx, {:subrace, :player_doram}, 12)
+    ctx = bonus(ctx, {:subrace, :player_human}, 12)
+    ctx = bonus(ctx, :restart_full_recover, 1)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :soul_linker)) do
+      ctx = bonus(ctx, :max_hp_rate, 20)
+      ctx = bonus(ctx, :max_sp_rate, 20)
+      ctx = grant_skill(ctx, 483, 1)
+      ctx
+    else
+      ctx
+    end
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Latent_Release_KG
@@ -33614,6 +34120,18 @@
 - aegis_name: Latent_Release_RL
   id: 27407
   name: Latent Release (Rebellion)
+  on_equip: |-
+    ctx = bonus(ctx, {:subrace, :player_doram}, 12)
+    ctx = bonus(ctx, {:subrace, :player_human}, 12)
+    ctx = bonus(ctx, :restart_full_recover, 1)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :gunslinger)) do
+      ctx = bonus(ctx, :hp_drain_rate, 1000)
+      ctx = bonus(ctx, :hp_drain_percent, 2)
+      ctx
+    else
+      ctx
+    end
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Immun_Fire
@@ -34204,11 +34722,15 @@
 - aegis_name: Ghost_Effect
   id: 29040
   name: Ghost Effect
+  on_equip: hat_effect(ctx, 96, true)
+  on_unequip: hat_effect(ctx, 96, false)
   subtype: enchant
   type: card
 - aegis_name: Twinkle_Effect
   id: 29041
   name: Twinkle Effect
+  on_equip: hat_effect(ctx, 4, true)
+  on_unequip: hat_effect(ctx, 4, false)
   subtype: enchant
   type: card
 - aegis_name: Storm
@@ -35113,16 +35635,22 @@
 - aegis_name: Electric_Effect
   id: 29142
   name: Electric Effect
+  on_equip: hat_effect(ctx, 15, true)
+  on_unequip: hat_effect(ctx, 15, false)
   subtype: enchant
   type: card
 - aegis_name: Green_Floor_Effect
   id: 29143
   name: Green Flare Effect
+  on_equip: hat_effect(ctx, 16, true)
+  on_unequip: hat_effect(ctx, 16, false)
   subtype: enchant
   type: card
 - aegis_name: Shrink_Effect
   id: 29144
   name: Shrink Effect
+  on_equip: hat_effect(ctx, 17, true)
+  on_unequip: hat_effect(ctx, 17, false)
   subtype: enchant
   type: card
 - aegis_name: EXP2MIDDLE
@@ -35237,16 +35765,22 @@
 - aegis_name: BlueAura_Effect
   id: 29160
   name: Blue Aura Effect
+  on_equip: hat_effect(ctx, 26, true)
+  on_unequip: hat_effect(ctx, 26, false)
   subtype: enchant
   type: card
 - aegis_name: Pink_Glow_Effect
   id: 29161
   name: Pink Glow Effect
+  on_equip: hat_effect(ctx, 32, true)
+  on_unequip: hat_effect(ctx, 32, false)
   subtype: enchant
   type: card
 - aegis_name: Shadow_Effect
   id: 29162
   name: Shadow Effect
+  on_equip: hat_effect(ctx, 31, true)
+  on_unequip: hat_effect(ctx, 31, false)
   subtype: enchant
   type: card
 - aegis_name: Reactor_A_Tolerance
@@ -35763,16 +36297,22 @@
 - aegis_name: WhiteBody_Effect
   id: 29224
   name: White Body Effect
+  on_equip: hat_effect(ctx, 36, true)
+  on_unequip: hat_effect(ctx, 36, false)
   subtype: enchant
   type: card
 - aegis_name: WaterField_Effect
   id: 29225
   name: Water Field Effect
+  on_equip: hat_effect(ctx, 122, true)
+  on_unequip: hat_effect(ctx, 122, false)
   subtype: enchant
   type: card
 - aegis_name: ExplodingWave_Effect
   id: 29226
   name: Crimson Wave Effect
+  on_equip: hat_effect(ctx, 23, true)
+  on_unequip: hat_effect(ctx, 23, false)
   subtype: enchant
   type: card
 - aegis_name: Heal
@@ -38258,16 +38798,31 @@
 - aegis_name: SoulR_Enchant_3
   id: 29721
   name: Soul
+  on_equip: |-
+    if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :soul_linker)) do
+      ctx = bonus(ctx, {:subrace, :player_human}, 3)
+      ctx = bonus(ctx, {:subrace, :player_doram}, 3)
+      ctx = grant_skill(ctx, 289, 5)
+      ctx = bonus(ctx, :max_hp, (50 * base_level(ctx)))
+      ctx = bonus(ctx, :max_sp, (5 * base_level(ctx)))
+      ctx
+    else
+      ctx
+    end
   subtype: enchant
   type: card
 - aegis_name: Curse_Effect_J
   id: 29722
   name: Curse
+  on_equip: hat_effect(ctx, 54, true)
+  on_unequip: hat_effect(ctx, 54, false)
   subtype: enchant
   type: card
 - aegis_name: Star_Effect_J
   id: 29723
   name: Star
+  on_equip: hat_effect(ctx, 81, true)
+  on_unequip: hat_effect(ctx, 81, false)
   subtype: enchant
   type: card
 - aegis_name: Murderous_Grudge
@@ -38288,6 +38843,8 @@
 - aegis_name: Roar_Effect
   id: 29727
   name: Rumble Effect
+  on_equip: hat_effect(ctx, 98, true)
+  on_unequip: hat_effect(ctx, 98, false)
   subtype: enchant
   type: card
 - aegis_name: Rudo_Card_J
@@ -39824,11 +40381,15 @@
 - aegis_name: AngelBlessing_Effect
   id: 300152
   name: Angel Blessing Effect
+  on_equip: hat_effect(ctx, 14, true)
+  on_unequip: hat_effect(ctx, 14, false)
   subtype: enchant
   type: card
 - aegis_name: Time_Effect
   id: 300157
   name: Time Accessory Effect
+  on_equip: hat_effect(ctx, 155, true)
+  on_unequip: hat_effect(ctx, 155, false)
   subtype: enchant
   type: card
 - aegis_name: Card_Of_Emperor_R
@@ -42469,6 +43030,8 @@
 - aegis_name: VF_Effect_TW
   id: 300385
   name: Valhalla Effect Effect
+  on_equip: hat_effect(ctx, 18, true)
+  on_unequip: hat_effect(ctx, 18, false)
   subtype: enchant
   type: card
 - aegis_name: aegis_300386
@@ -42722,6 +43285,8 @@
 - aegis_name: CamelliaEffect
   id: 300419
   name: Camellia Smoke Effect
+  on_equip: hat_effect(ctx, 40, true)
+  on_unequip: hat_effect(ctx, 40, false)
   subtype: enchant
   type: card
 - aegis_name: Labyrinth_Berzebub_Card
@@ -44327,6 +44892,27 @@
   locations:
     - garment
   name: Upgrade Rune Knight Seyren Card
+  on_equip: |-
+    ctx = bonus(ctx, {:addsize, :all}, (4 * div(refine(ctx), 3)))
+    ctx = if (base_level(ctx) >= 175) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :knight)) do
+      ctx = bonus(ctx, :critical, 20)
+      ctx = bonus(ctx, :max_hp_rate, 15)
+      ctx = bonus(ctx, {:addrace, :all}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Upd_RoyalGuard_Card
@@ -44335,6 +44921,27 @@
   locations:
     - garment
   name: Upgrade Royal Guard Randel Card
+  on_equip: |-
+    ctx = bonus(ctx, {:addsize, :all}, (4 * div(refine(ctx), 3)))
+    ctx = if (base_level(ctx) >= 175) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :crusader)) do
+      ctx = bonus(ctx, :def, 350)
+      ctx = bonus(ctx, :max_hp_rate, 15)
+      ctx = bonus(ctx, {:addrace, :all}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Upd_Archbishop_Card
@@ -44343,6 +44950,27 @@
   locations:
     - garment
   name: Upgrade Arch Bishop Margaretha Card
+  on_equip: |-
+    ctx = bonus(ctx, {:magic_addsize, :all}, (4 * div(refine(ctx), 3)))
+    ctx = if (base_level(ctx) >= 175) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :priest)) do
+      ctx = bonus(ctx, :matk_rate, 15)
+      ctx = bonus(ctx, :max_hp_rate, 15)
+      ctx = bonus(ctx, {:magic_addele, :all}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Upd_Sura_Card
@@ -44351,6 +44979,27 @@
   locations:
     - garment
   name: Upgrade Sura Chen Card
+  on_equip: |-
+    ctx = bonus(ctx, {:addsize, :all}, (4 * div(refine(ctx), 3)))
+    ctx = if (base_level(ctx) >= 175) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :monk)) do
+      ctx = bonus(ctx, :long_atk_rate, 15)
+      ctx = bonus(ctx, :max_hp_rate, 15)
+      ctx = bonus(ctx, {:addrace, :all}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Upd_Warlock_Card
@@ -44359,6 +45008,27 @@
   locations:
     - garment
   name: Upgrade Warlock Kathryne Card
+  on_equip: |-
+    ctx = bonus(ctx, {:magic_addsize, :all}, (4 * div(refine(ctx), 3)))
+    ctx = if (base_level(ctx) >= 175) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :wizard)) do
+      ctx = bonus(ctx, :matk_rate, 15)
+      ctx = bonus(ctx, :max_hp_rate, 15)
+      ctx = bonus(ctx, {:magic_addrace, :all}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Upd_Sorcerer_Card
@@ -44367,6 +45037,27 @@
   locations:
     - garment
   name: Upgrade Sorcerer Celia Card
+  on_equip: |-
+    ctx = bonus(ctx, {:magic_addsize, :all}, (4 * div(refine(ctx), 3)))
+    ctx = if (base_level(ctx) >= 175) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :sage)) do
+      ctx = bonus(ctx, :matk_rate, 15)
+      ctx = bonus(ctx, :max_hp_rate, 15)
+      ctx = bonus(ctx, {:magic_addrace, :all}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Upd_Mechanic_Card
@@ -44375,6 +45066,27 @@
   locations:
     - garment
   name: Upgrade Mechanic Howard Card
+  on_equip: |-
+    ctx = bonus(ctx, {:addsize, :all}, (4 * div(refine(ctx), 3)))
+    ctx = if (base_level(ctx) >= 175) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :blacksmith)) do
+      ctx = bonus(ctx, :long_atk_rate, 15)
+      ctx = bonus(ctx, :max_hp_rate, 15)
+      ctx = bonus(ctx, {:addrace, :all}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Upd_Genetic_Card
@@ -44383,6 +45095,27 @@
   locations:
     - garment
   name: Upgrade Genetic Flamel Card
+  on_equip: |-
+    ctx = bonus(ctx, {:addsize, :all}, (4 * div(refine(ctx), 3)))
+    ctx = if (base_level(ctx) >= 175) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :alchemist)) do
+      ctx = bonus(ctx, :long_atk_rate, 15)
+      ctx = bonus(ctx, :max_hp_rate, 15)
+      ctx = bonus(ctx, {:addrace, :all}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Upd_GCross_Card
@@ -44391,6 +45124,27 @@
   locations:
     - garment
   name: Upgrade Guillotine Cross Eremes Card
+  on_equip: |-
+    ctx = bonus(ctx, {:addsize, :all}, (4 * div(refine(ctx), 3)))
+    ctx = if (base_level(ctx) >= 175) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :assassin)) do
+      ctx = bonus(ctx, :critical, 20)
+      ctx = bonus(ctx, :long_atk_rate, 15)
+      ctx = bonus(ctx, {:addrace, :all}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Upd_ShadowChaser_Card
@@ -44399,6 +45153,28 @@
   locations:
     - garment
   name: Upgrade Shadow Chaser Gertie Card
+  on_equip: |-
+    ctx = bonus(ctx, {:addsize, :all}, (4 * div(refine(ctx), 3)))
+    ctx = bonus(ctx, {:magic_addsize, :all}, (4 * div(refine(ctx), 3)))
+    ctx = if (base_level(ctx) >= 175) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :rogue)) do
+      ctx = bonus(ctx, :max_hp_rate, 15)
+      ctx = bonus(ctx, {:addrace, :all}, 15)
+      ctx = bonus(ctx, {:magic_addrace, :all}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Upd_Ranger_Card
@@ -44415,6 +45191,27 @@
   locations:
     - garment
   name: Upgrade Minstrel Alphoccio Card
+  on_equip: |-
+    ctx = bonus(ctx, {:magic_atk_ele, :all}, (4 * div(refine(ctx), 3)))
+    ctx = if (base_level(ctx) >= 175) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && (job_is(ctx, :base_job, :bard) || job_is(ctx, :base_job, :dancer))) do
+      ctx = bonus(ctx, :max_hp_rate, 15)
+      ctx = bonus(ctx, :matk_rate, 15)
+      ctx = bonus(ctx, {:magic_addrace, :all}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: Upd_Wanderer_Card
@@ -44423,6 +45220,27 @@
   locations:
     - garment
   name: Upgrade Wanderer Trentini Card
+  on_equip: |-
+    ctx = bonus(ctx, {:addsize, :all}, (4 * div(refine(ctx), 3)))
+    ctx = if (base_level(ctx) >= 175) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, :all_stats, 15)
+    else
+      ctx
+    end
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && (job_is(ctx, :base_job, :bard) || job_is(ctx, :base_job, :dancer))) do
+      ctx = bonus(ctx, :max_hp_rate, 15)
+      ctx = bonus(ctx, :max_sp_rate, 15)
+      ctx = bonus(ctx, {:addrace, :all}, 15)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: card
   weight: 10
 - aegis_name: aegis_300580
@@ -47499,11 +48317,31 @@
 - aegis_name: Latent_Release_RK
   id: 310310
   name: Latent Release (Rune Knight)
+  on_equip: |-
+    ctx = bonus(ctx, {:subrace, :player_human}, 12)
+    ctx = bonus(ctx, {:subrace, :player_doram}, 12)
+    ctx = bonus(ctx, :restart_full_recover, 1)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :knight)) do
+      bonus(ctx, {:subclass, :boss}, 20)
+    else
+      ctx
+    end
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Latent_Release_LG
   id: 310311
   name: Latent Release (Royal Guard)
+  on_equip: |-
+    ctx = bonus(ctx, {:subrace, :player_human}, 12)
+    ctx = bonus(ctx, {:subrace, :player_doram}, 12)
+    ctx = bonus(ctx, :restart_full_recover, 1)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :crusader)) do
+      bonus(ctx, {:addclass, :boss}, 50)
+    else
+      ctx
+    end
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Latent_Release_SO
@@ -47519,6 +48357,16 @@
 - aegis_name: Latent_Release_SR
   id: 310314
   name: Latent Release (Sura)
+  on_equip: |-
+    ctx = bonus(ctx, {:subrace, :player_human}, 12)
+    ctx = bonus(ctx, {:subrace, :player_doram}, 12)
+    ctx = bonus(ctx, :restart_full_recover, 1)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :monk)) do
+      bonus(ctx, :perfect_hit, 20)
+    else
+      ctx
+    end
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Latent_Release_SC
@@ -47529,6 +48377,16 @@
 - aegis_name: Latent_Release_NC
   id: 310316
   name: Latent Release (Mechanic)
+  on_equip: |-
+    ctx = bonus(ctx, {:subrace, :player_human}, 12)
+    ctx = bonus(ctx, {:subrace, :player_doram}, 12)
+    ctx = bonus(ctx, :restart_full_recover, 1)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :blacksmith)) do
+      bonus(ctx, :no_walk_delay, 1)
+    else
+      ctx
+    end
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Latent_Release_GN
@@ -47563,6 +48421,8 @@
 - aegis_name: MagicFeather_Effect
   id: 310322
   name: Magic Feather Effect
+  on_equip: hat_effect(ctx, 45, true)
+  on_unequip: hat_effect(ctx, 45, false)
   subtype: enchant
   type: card
 - aegis_name: Extreme_Magic
@@ -47620,6 +48480,16 @@
 - aegis_name: Latent_Release_GC_JP
   id: 310332
   name: Latent Release (Guillotine Cross)
+  on_equip: |-
+    ctx = bonus(ctx, {:subrace, :player_doram}, 12)
+    ctx = bonus(ctx, {:subrace, :player_human}, 12)
+    ctx = bonus(ctx, :restart_full_recover, 1)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :assassin)) do
+      autobonus(ctx, %{primary: [{:bonus, :perfect_dodge, 1000}], trigger: {:on_skill, 406}, secondary: [], battle_flag: 0}, 1000, 3000)
+    else
+      ctx
+    end
+    ctx
   subtype: enchant
   type: card
 - aegis_name: Latent_Release_MI_JP
@@ -53020,6 +53890,8 @@
 - aegis_name: Firework_Effect
   id: 310850
   name: Firework
+  on_equip: hat_effect(ctx, 51, true)
+  on_unequip: hat_effect(ctx, 51, false)
   subtype: enchant
   type: card
 - aegis_name: Mad_Bunny_Enchant_1_1
@@ -58038,6 +58910,8 @@
 - aegis_name: RR_Effect_TW
   id: 311926
   name: Romance Rose Effect
+  on_equip: hat_effect(ctx, 134, true)
+  on_unequip: hat_effect(ctx, 134, false)
   subtype: enchant
   type: card
 - aegis_name: Bio_Jam_Df1
@@ -66086,26 +66960,36 @@
 - aegis_name: aegis_313065
   id: 313065
   name: Footprint Effect
+  on_equip: hat_effect(ctx, 226, true)
+  on_unequip: hat_effect(ctx, 226, false)
   subtype: enchant
   type: card
 - aegis_name: aegis_313066
   id: 313066
   name: Whirlwind Footprint
+  on_equip: hat_effect(ctx, 227, true)
+  on_unequip: hat_effect(ctx, 227, false)
   subtype: enchant
   type: card
 - aegis_name: aegis_313067
   id: 313067
   name: Purple Star Footprint
+  on_equip: hat_effect(ctx, 228, true)
+  on_unequip: hat_effect(ctx, 228, false)
   subtype: enchant
   type: card
 - aegis_name: aegis_313068
   id: 313068
   name: Yellow Star Footprint
+  on_equip: hat_effect(ctx, 229, true)
+  on_unequip: hat_effect(ctx, 229, false)
   subtype: enchant
   type: card
 - aegis_name: aegis_313069
   id: 313069
   name: Red Star Footprint
+  on_equip: hat_effect(ctx, 230, true)
+  on_unequip: hat_effect(ctx, 230, false)
   subtype: enchant
   type: card
 - aegis_name: Ep21_4_Def
@@ -67668,6 +68552,8 @@
 - aegis_name: aegis_313345
   id: 313345
   name: Puppy Footprint
+  on_equip: hat_effect(ctx, 240, true)
+  on_unequip: hat_effect(ctx, 240, false)
   subtype: enchant
   type: card
 - aegis_name: aegis_313346
@@ -68500,16 +69386,22 @@
 - aegis_name: aegis_313558
   id: 313558
   name: Dumpling Footprint
+  on_equip: hat_effect(ctx, 244, true)
+  on_unequip: hat_effect(ctx, 244, false)
   subtype: enchant
   type: card
 - aegis_name: aegis_313559
   id: 313559
   name: Panda Basic Footprint
+  on_equip: hat_effect(ctx, 245, true)
+  on_unequip: hat_effect(ctx, 245, false)
   subtype: enchant
   type: card
 - aegis_name: aegis_313560
   id: 313560
   name: Panda Color Footprint
+  on_equip: hat_effect(ctx, 246, true)
+  on_unequip: hat_effect(ctx, 246, false)
   subtype: enchant
   type: card
 - aegis_name: DK_Soul_DP
@@ -69602,16 +70494,22 @@
 - aegis_name: aegis_313955
   id: 313955
   name: Blue Butterfly Footprint
+  on_equip: hat_effect(ctx, 259, true)
+  on_unequip: hat_effect(ctx, 259, false)
   subtype: enchant
   type: card
 - aegis_name: Butterfly_purple_Foot
   id: 313956
   name: Purple Butterfly Footprints
+  on_equip: hat_effect(ctx, 260, true)
+  on_unequip: hat_effect(ctx, 260, false)
   subtype: enchant
   type: card
 - aegis_name: Butterfly_yellow_Foot
   id: 313957
   name: Yellow Butterfly Footprints
+  on_equip: hat_effect(ctx, 261, true)
+  on_unequip: hat_effect(ctx, 261, false)
   subtype: enchant
   type: card
 - aegis_name: aegis_314021
@@ -69677,26 +70575,36 @@
 - aegis_name: ROS2025Victory_Foot
   id: 314066
   name: ROS 2025 Footprint
+  on_equip: hat_effect(ctx, 263, true)
+  on_unequip: hat_effect(ctx, 263, false)
   subtype: enchant
   type: card
 - aegis_name: aegis_314094
   id: 314094
   name: Blue Fighting Spirit Effect
+  on_equip: hat_effect(ctx, 269, true)
+  on_unequip: hat_effect(ctx, 269, false)
   subtype: enchant
   type: card
 - aegis_name: aegis_314095
   id: 314095
   name: Red Fighting Spirit Effect
+  on_equip: hat_effect(ctx, 268, true)
+  on_unequip: hat_effect(ctx, 268, false)
   subtype: enchant
   type: card
 - aegis_name: aegis_314171
   id: 314171
   name: Footprint (2D)
+  on_equip: hat_effect(ctx, 264, true)
+  on_unequip: hat_effect(ctx, 264, false)
   subtype: enchant
   type: card
 - aegis_name: aegis_314172
   id: 314172
   name: Footprint (3D)
+  on_equip: hat_effect(ctx, 265, true)
+  on_unequip: hat_effect(ctx, 265, false)
   subtype: enchant
   type: card
 - aegis_name: Greed_T
@@ -69774,16 +70682,22 @@
 - aegis_name: Nyar_Foot_BU
   id: 314212
   name: Nyar's Blue Footprints
+  on_equip: hat_effect(ctx, 272, true)
+  on_unequip: hat_effect(ctx, 272, false)
   subtype: enchant
   type: card
 - aegis_name: Nyar_Foot_PP
   id: 314213
   name: Nyar's Purple Footprints
+  on_equip: hat_effect(ctx, 273, true)
+  on_unequip: hat_effect(ctx, 273, false)
   subtype: enchant
   type: card
 - aegis_name: Divine_Light_Foot
   id: 314214
   name: Divine Light Footprints
+  on_equip: hat_effect(ctx, 271, true)
+  on_unequip: hat_effect(ctx, 271, false)
   subtype: enchant
   type: card
 - aegis_name: Ch01_1_Fighter
@@ -70167,16 +71081,22 @@
 - aegis_name: aegis_314813
   id: 314813
   name: Phoenix Operation Footprints
+  on_equip: hat_effect(ctx, 287, true)
+  on_unequip: hat_effect(ctx, 287, false)
   subtype: enchant
   type: card
 - aegis_name: aegis_314846
   id: 314846
   name: Blue Star Footprints
+  on_equip: hat_effect(ctx, 286, true)
+  on_unequip: hat_effect(ctx, 286, false)
   subtype: enchant
   type: card
 - aegis_name: aegis_314847
   id: 314847
   name: Sacred Blue Light Footprints
+  on_equip: hat_effect(ctx, 285, true)
+  on_unequip: hat_effect(ctx, 285, false)
   subtype: enchant
   type: card
 - aegis_name: BP9_Snow_Melee
@@ -70230,6 +71150,8 @@
 - aegis_name: aegis_315055
   id: 315055
   name: Flower Garden
+  on_equip: hat_effect(ctx, 291, true)
+  on_unequip: hat_effect(ctx, 291, false)
   subtype: enchant
   type: card
 - aegis_name: IDTest_event

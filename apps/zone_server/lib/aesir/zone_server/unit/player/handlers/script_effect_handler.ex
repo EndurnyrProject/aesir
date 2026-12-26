@@ -405,13 +405,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
 
   # rAthena `successrefitem`: force a script-driven refine success (+`up`)
   # on the equipped item at `index` with no material cost. The level is
-  # mutated and stats recalculated in `RefineOps`; the owner's item view is
-  # re-sent for the new +N. Error replies are passed through untouched.
+  # mutated and stats recalculated in `RefineOps`; the owner is sent the item's
+  # new +N and its new stats. Error replies are passed through untouched.
   def apply_op({:successrefitem, index, nameid, up}, %{game_state: gs} = state) do
     case RefineOps.success(gs, index, nameid, up) do
       {new_gs, {:ok, _new_refine}} ->
         push_item_view(state.connection_pid, new_gs, index)
-        commit(state, new_gs)
+        commit_refined(state, new_gs)
 
       {_gs, {:error, reason}} ->
         {{:error, reason}, state}
@@ -435,12 +435,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
 
   # rAthena `failedrefitem`: force a script-driven refine failure that destroys
   # the equipped item at `index`. The removal is persisted and stats recalculated
-  # in `RefineOps`; the owner's item view reflects the removal.
+  # in `RefineOps`; the owner is sent the removal and its new stats.
   def apply_op({:failedrefitem, index, nameid}, %{game_state: gs} = state) do
     case RefineOps.fail(gs, index, nameid) do
       {new_gs, {:ok, :destroyed}} ->
         MessageRouter.send_to(state.connection_pid, InventoryView.item_removed(index, 1))
-        commit(state, new_gs)
+        commit_refined(state, new_gs)
 
       {_gs, {:error, reason}} ->
         {{:error, reason}, state}
@@ -668,20 +668,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
     {{:ok, new_state.game_state}, new_state}
   end
 
-  # ponytail: only the owner's inventory view is re-sent here (design step 5).
-  # Design step 4's own-client stat-param push after an equipped-item refine
-  # is deferred — RefineOps already recalculates `new_gs.stats` server-side and
-  # the registry sync below keeps other players' view of this unit correct;
-  # only the owning client's own StatusParams push (str/def/atk/etc.) is
-  # missing. Add a StatusSync push here (as `HealthHandler` pushes HP/SP) if
-  # a real refine NPC needs the owner's stat window to update live.
   def apply_op({:refine, index, nameid, cost_type, use_blessing?}, %{game_state: gs} = state) do
     {new_gs, result} = RefineOps.apply(gs, index, nameid, cost_type, use_blessing?)
     push_refine_view(state.connection_pid, new_gs, index, result)
 
     case result do
-      {:error, _reason} -> {result, state}
-      _refined -> {result, StateCommit.commit(state, new_gs)}
+      {:error, _reason} ->
+        {result, state}
+
+      _refined ->
+        {_reply, refined} = commit_refined(state, new_gs)
+        {result, refined}
     end
   end
 
@@ -953,6 +950,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
 
   @spec commit(state(), PlayerState.t()) :: {reply(), state()}
   defp commit(state, new_gs), do: {{:ok, new_gs}, %{state | game_state: new_gs}}
+
+  defp commit_refined(%{game_state: previous} = state, new_gs) do
+    committed = StateCommit.commit(state, new_gs)
+    EquipmentHandler.publish_worn_change(committed, previous)
+    {{:ok, committed.game_state}, committed}
+  end
 
   # A numeric char variable reads a string by its leading digits, 0 without any.
   defp to_number(value) when is_integer(value), do: value

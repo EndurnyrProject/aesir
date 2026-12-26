@@ -10,7 +10,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOps do
   ## Break
 
   Breaking an equipped item flags its row broken (`attribute = 1`) and unequips
-  it (`equip = 0`) in the same transaction. The caller then runs the unequip
+  it (`equip = 0`) in the same transaction, together with the ammunition a
+  broken weapon carries off (unequipped, never broken). The caller then runs the unequip
   lifecycle (`EquipmentHandler.committed_unequip/3`): a break takes the item off
   as an unequip does. This module does not message the client or recalculate.
 
@@ -34,6 +35,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOps do
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.Inventory.Persistence
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @typedoc "Why a break was rejected."
@@ -41,14 +43,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOps do
 
   @doc """
   Breaks and unequips all matching items in one transaction, returning the
-  committed inventory and affected indices, or `{:error, :no_item}` if empty.
+  committed inventory and the broken indices, or `{:error, :no_item}` if empty.
   """
   @spec break(PlayerState.t(), atom()) ::
           {:ok, Inventory.t(), [non_neg_integer()]} | {:error, reason()}
-  def break(%PlayerState{inventory: inventory}, slot) when is_atom(slot) do
+  def break(%PlayerState{inventory: inventory} = state, slot) when is_atom(slot) do
     case EquipmentHandler.worn_indices(inventory, slot) do
       [] -> {:error, :no_item}
-      indices -> do_break(inventory, indices)
+      indices -> do_break(state.character_id, inventory, indices)
     end
   end
 
@@ -85,12 +87,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.BreakOps do
     end
   end
 
-  @spec do_break(Inventory.t(), [non_neg_integer()]) ::
+  @spec do_break(integer(), Inventory.t(), [non_neg_integer()]) ::
           {:ok, Inventory.t(), [non_neg_integer()]} | {:error, reason()}
-  defp do_break(inventory, indices) do
+  defp do_break(char_id, inventory, indices) do
+    carried_ammo = Inventory.with_carried_ammo(inventory, indices) -- indices
+
     result =
       Persistence.transaction(fn ->
-        Enum.reduce_while(indices, {:ok, inventory}, &break_row/2)
+        with {:ok, broken} <- Enum.reduce_while(indices, {:ok, inventory}, &break_row/2),
+             do: InventoryOps.unequip_many(char_id, broken, carried_ammo)
       end)
 
     with {:ok, persisted} <- result, do: {:ok, persisted, indices}

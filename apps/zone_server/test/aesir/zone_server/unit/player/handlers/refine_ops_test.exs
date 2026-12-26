@@ -8,10 +8,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOpsTest do
   alias Aesir.Commons.Models.Account
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.InventoryItem
+  alias Aesir.Commons.StatusParams
+  alias Aesir.Net.ParamChange
+  alias Aesir.Net.UnequipResult
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Unit.Inventory.Persistence, as: InventoryPersistence
   alias Aesir.ZoneServer.Unit.Player.Handlers.RefineOps
+  alias Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
 
@@ -582,6 +587,55 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOpsTest do
       state = build_state(char, stats, inventory)
 
       assert {^state, {:error, :no_item}} = RefineOps.fail(state, index, 9_999_999)
+    end
+  end
+
+  describe "refining a worn bow" do
+    setup %{character: char, stats: stats} do
+      seed_inv(char.id, 1701, 1, %{equip: 34})
+      seed_inv(char.id, 1750, 10, %{equip: 32_768})
+      inventory = inv_map(char.id)
+      archer = put_in(stats.progression.job_id, 3)
+      worn = Calculator.calculate_stats(archer, char.id, Map.values(inventory))
+      state = %{build_state(char, worn, inventory) | visible_players: MapSet.new()}
+      %{bow: index_of(inventory, 1701), state: state}
+    end
+
+    test "takes the arrows off for good and puts the bow back on", %{bow: bow, state: state} do
+      arrow = index_of(state.inventory, 1750)
+
+      assert {refined, {:ok, 1}} = RefineOps.success(state, bow, 1701)
+
+      assert %{refine: 1, equip: 34} = refined.inventory[bow]
+      assert %{equip: 0, amount: 10} = refined.inventory[arrow]
+      assert inv_map(state.character_id) == refined.inventory
+      assert [%{nameid: 1701}] = refined.stats.worn_items
+    end
+
+    test "a destroyed bow takes the arrows off too", %{bow: bow, state: state} do
+      arrow = index_of(state.inventory, 1750)
+
+      assert {destroyed, {:ok, :destroyed}} = RefineOps.fail(state, bow, 1701)
+
+      assert %{^arrow => %{equip: 0}} = destroyed.inventory
+      assert destroyed.stats.worn_items == []
+    end
+
+    test "sends the owner the arrows' removal and the new stats", %{bow: bow, state: state} do
+      session = %SessionState{connection_pid: self(), game_state: state}
+      arrow = PlayerState.client_index(index_of(state.inventory, 1750))
+
+      assert {{:ok, _game_state}, refined} =
+               ScriptEffectHandler.apply_op({:successrefitem, bow, 1701, 1}, session)
+
+      assert_received {:send, _channel,
+                       {:unequip_result, %UnequipResult{index: ^arrow, wear_location: 32_768}}}
+
+      crit = refined.game_state.stats.combat_stats.critical
+      crit_param = StatusParams.critical()
+
+      assert_received {:send, _channel,
+                       {:param_change, %ParamChange{var_id: ^crit_param, value: ^crit}}}
     end
   end
 

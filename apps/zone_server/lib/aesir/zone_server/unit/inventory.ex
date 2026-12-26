@@ -380,6 +380,35 @@ defmodule Aesir.ZoneServer.Unit.Inventory do
   end
 
   @doc """
+  The rows that come off when the worn rows at `indices` are taken off: those
+  rows, then the worn ammunition when one of them is a weapon that fires any.
+  A weapon replaced by another item keeps the ammunition (`equip/4`).
+  """
+  @spec with_carried_ammo(t(), [non_neg_integer()]) :: [non_neg_integer()]
+  def with_carried_ammo(inventory, indices) when is_map(inventory) and is_list(indices) do
+    if Enum.any?(indices, &ammo_weapon_worn?(inventory[&1])),
+      do: Enum.uniq(indices ++ worn_ammo_indices(inventory)),
+      else: indices
+  end
+
+  defp ammo_weapon_worn?(%InventoryItem{equip: equip, nameid: nameid}) when equip > 0 do
+    case ItemManagement.get_item_by_id(nameid) do
+      {:ok, %ItemDefinition{type: :weapon, subtype: subtype}} ->
+        WeaponTypes.ammo_subtypes_for(subtype, GameMode.mode()) != []
+
+      _other ->
+        false
+    end
+  end
+
+  defp ammo_weapon_worn?(_item), do: false
+
+  defp worn_ammo_indices(inventory) do
+    ammo = EquipLocation.location_bit(:ammo)
+    for {index, %InventoryItem{equip: equip}} <- inventory, (equip &&& ammo) != 0, do: index
+  end
+
+  @doc """
   Returns the equipped items (those with a non-zero `equip` bitmask), keyed by
   their session index.
   """

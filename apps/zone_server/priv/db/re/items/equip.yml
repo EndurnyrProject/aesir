@@ -18,6 +18,27 @@
   locations:
     - right_hand
   name: Taurus Sword
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = bonus(ctx, :atk, (50 + base_level(ctx)))
+    ctx = bonus(ctx, {:add_item_heal, 501}, 100)
+    ctx = bonus(ctx, {:add_item_heal, 502}, 100)
+    ctx = bonus(ctx, {:add_item_heal, 503}, 100)
+    ctx = bonus(ctx, {:add_item_heal, 504}, 100)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :alchemist)) do
+      ctx = bonus(ctx, :hit, 20)
+      ctx = bonus(ctx, :aspd_rate, 10)
+      ctx = bonus(ctx, :atk_rate, 50)
+      ctx = if (refine(ctx) >= 7) do
+        bonus(ctx, {:ignore_def_race, :all}, if((refine(ctx) >= 9), do: (50 + 50), else: 50))
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   slots: 1
@@ -2001,6 +2022,21 @@
   locations:
     - both_hand
   name: Tae Goo Lyeon
+  on_equip: |-
+    ctx = bonus(ctx, :perfect_dodge, 100)
+    ctx = if ((job_level(ctx) >= 70) || ((band(job_mapid(ctx), 4096) != 0) && (job_level(ctx) >= 50))) do
+      autobonus(ctx, %{primary: [{:bonus, :atk, 50}], trigger: :attack, secondary: [], battle_flag: 849}, 10, 10000)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) > 8) do
+      ctx = bonus(ctx, :delay_rate, -20)
+      ctx = bonus(ctx, :sp_cost_rate, -20)
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   slots: 2
@@ -30075,6 +30111,30 @@
   locations:
     - shoes
   name: Pollux Shoes
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :aspd_rate, 10)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :star_gladiator)) do
+      ctx = bonus(ctx, :atk, 80)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = bonus(ctx, :sp_drain_value, 2)
+      ctx = bonus(ctx, {:subclass, :boss}, 5)
+      ctx = if (refine(ctx) >= 8) do
+        ctx = bonus(ctx, :fixcast_rate, -60)
+        ctx = bonus(ctx, {:skill_atk, 421}, (5 * base_level(ctx)))
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 400
@@ -41389,6 +41449,7 @@
     - both_accessory
   name: Hovering Booster
   on_equip: bonus(ctx, :agi, 1)
+  on_unequip: status_end(ctx, :sc_hovering)
   slots: 1
   type: armor
   weight: 2000
@@ -65982,6 +66043,8 @@
   locations:
     - costume_head_low
   name: Costume Flutter Butterfly
+  on_equip: hat_effect(ctx, 12, true)
+  on_unequip: hat_effect(ctx, 12, false)
   type: armor
 - aegis_name: C_Angel_Veil
   armor_level: 1
@@ -66037,6 +66100,12 @@
   locations:
     - head_top
   name: Camellia Hair Ornament
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 20)
+    ctx = auto_cast(ctx, %{force: 1, flag: 593, trigger: :attack, skill_id: 25}, 1, (30 + (refine(ctx) * 5)))
+    ctx = hat_effect(ctx, 40, true)
+    ctx
+  on_unequip: hat_effect(ctx, 40, false)
   refineable: true
   slots: 1
   type: armor
@@ -66091,6 +66160,19 @@
   locations:
     - head_top
   name: Magical Feather
+  on_equip: |-
+    ctx = bonus(ctx, {:magic_addele, :shadow}, (5 + ((refine(ctx) - 5) * 5)))
+    ctx = bonus(ctx, {:magic_addele, :ghost}, (5 + ((refine(ctx) - 5) * 5)))
+    ctx = bonus(ctx, {:magic_addele, :holy}, (5 + ((refine(ctx) - 5) * 5)))
+    ctx = bonus(ctx, {:magic_addele, :poison}, (5 + ((refine(ctx) - 5) * 5)))
+    ctx = bonus(ctx, {:magic_addele, :undead}, (5 + ((refine(ctx) - 5) * 5)))
+    ctx = auto_cast(ctx, %{force: 1, flag: 593, trigger: :attack, skill_id: 156}, 1, (50 + (skill_lv(ctx, 23) * 10)))
+    ctx = bonus(ctx, {:skill_atk, 156}, (80 * skill_lv(ctx, 66)))
+    ctx = bonus(ctx, {:skill_use_sp, 156}, (-15 * skill_lv(ctx, 66)))
+    ctx = autobonus(ctx, %{primary: [], trigger: {:on_skill, 142}, secondary: [], battle_flag: 0}, 1000, 10000)
+    ctx = hat_effect(ctx, 45, true)
+    ctx
+  on_unequip: hat_effect(ctx, 45, false)
   refineable: true
   slots: 1
   type: armor
@@ -66627,6 +66709,8 @@
   locations:
     - costume_head_low
   name: Costume Fluttering Angel's Wing
+  on_equip: hat_effect(ctx, 13, true)
+  on_unequip: hat_effect(ctx, 13, false)
   type: armor
 - aegis_name: C_Classical_Fhat
   armor_level: 1
@@ -84481,6 +84565,26 @@
   locations:
     - armor
   name: Leo Mail
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_armor, 1)
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :flee, 20)
+    ctx = bonus(ctx, :max_hp, 1000)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :monk)) do
+      ctx = bonus(ctx, :atk, 80)
+      ctx = bonus(ctx, :max_hp, 10)
+      ctx = bonus(ctx, :max_sp, 10)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :no_knockback, 1)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -84591,6 +84695,26 @@
   locations:
     - armor
   name: Libra Mail
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_armor, 1)
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :max_hp, 1000)
+    ctx = bonus(ctx, :delay_rate, -10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :knight)) do
+      ctx = bonus(ctx, :atk, 80)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, {:subclass, :boss}, 5)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -84699,6 +84823,26 @@
   locations:
     - armor
   name: Scorpio Mail
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_armor, 1)
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :flee, 20)
+    ctx = bonus(ctx, :max_hp, 1000)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :assassin)) do
+      ctx = bonus(ctx, :atk, 80)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :no_knockback, 1)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -85109,6 +85253,26 @@
   locations:
     - armor
   name: Pollux Robe
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_armor, 1)
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :aspd_rate, 10)
+    ctx = bonus(ctx, :max_hp, 1000)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :star_gladiator)) do
+      ctx = bonus(ctx, :atk, 80)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, {:subclass, :boss}, 5)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -85121,6 +85285,26 @@
   locations:
     - armor
   name: Procyon Robe
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :unbreakable_armor, 1)
+    ctx = bonus(ctx, :matk, 50)
+    ctx = bonus(ctx, :max_hp, 1000)
+    ctx = bonus(ctx, :varcast_rate, -10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :soul_linker)) do
+      ctx = bonus(ctx, :matk, 80)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :no_knockback, 1)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -86133,6 +86317,30 @@
   locations:
     - head_top
   name: Pollux Crown
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_helm, 1)
+    ctx = bonus(ctx, :mdef, 15)
+    ctx = bonus(ctx, :str, 10)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :aspd_rate, 10)
+    ctx = bonus(ctx, {:addrace, :all}, 10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :star_gladiator)) do
+      ctx = bonus(ctx, {:subclass, :boss}, 20)
+      ctx = bonus(ctx, :hp_gain_value, 500)
+      ctx = bonus(ctx, :sp_gain_value, 50)
+      ctx = if (refine(ctx) >= 8) do
+        ctx = bonus(ctx, :all_stats, 10)
+        ctx = bonus(ctx, {:hp_regen_bonus, 5000}, 500)
+        ctx = bonus(ctx, {:sp_regen_bonus, 5000}, 50)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   view: 597
@@ -86145,6 +86353,30 @@
   locations:
     - head_top
   name: Procyon Crown
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_helm, 1)
+    ctx = bonus(ctx, :mdef, 15)
+    ctx = bonus(ctx, :int, 10)
+    ctx = bonus(ctx, :matk, 50)
+    ctx = bonus(ctx, :varcast_rate, -10)
+    ctx = bonus(ctx, {:magic_addrace, :all}, 10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :soul_linker)) do
+      ctx = bonus(ctx, {:subclass, :boss}, 20)
+      ctx = bonus(ctx, :hp_gain_value, 500)
+      ctx = bonus(ctx, :sp_gain_value, 50)
+      ctx = if (refine(ctx) >= 8) do
+        ctx = bonus(ctx, :all_stats, 10)
+        ctx = bonus(ctx, {:hp_regen_bonus, 5000}, 500)
+        ctx = bonus(ctx, {:sp_regen_bonus, 5000}, 50)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   view: 840
@@ -86948,6 +87180,8 @@
   locations:
     - costume_head_top
   name: Costume Magic Time
+  on_equip: hat_effect(ctx, 135, true)
+  on_unequip: hat_effect(ctx, 135, false)
   type: armor
   view: 1998
 - aegis_name: C_Hunters_Dinner
@@ -87162,6 +87396,8 @@
     - costume_head_top
   name: Costume Phigasia Scarf
   no_guild_storage: true
+  on_equip: hat_effect(ctx, 152, true)
+  on_unequip: hat_effect(ctx, 152, false)
   type: armor
   view: 2079
 - aegis_name: Ermac_Veil_EXE
@@ -87945,6 +88181,8 @@
   locations:
     - costume_head_top
   name: Costume 15th Nov Helmet
+  on_equip: hat_effect(ctx, 221, true)
+  on_unequip: hat_effect(ctx, 221, false)
   type: armor
   view: 2296
 - aegis_name: C_Somtam
@@ -90823,6 +91061,24 @@
   locations:
     - right_hand
   name: Leo Mace
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = bonus(ctx, :atk, (50 + base_level(ctx)))
+    ctx = bonus(ctx, :varcast_rate, -10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :monk)) do
+      ctx = bonus(ctx, :aspd_rate, 10)
+      ctx = bonus(ctx, :varcast_rate, -5)
+      ctx = bonus(ctx, :atk_rate, 50)
+      ctx = if (refine(ctx) >= 7) do
+        bonus(ctx, {:ignore_def_race, :all}, if((refine(ctx) >= 9), do: (50 + 50), else: 50))
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   slots: 1
@@ -105225,6 +105481,154 @@
   locations:
     - head_top
   name: Wild Poring Rider
+  on_equip: |-
+    if (band(job_mapid(ctx), 4095) == 257) do
+      ctx = bonus(ctx, {:add_monster_drop, 1034}, 13)
+      ctx = bonus(ctx, {:add_monster_drop, 7030}, 15)
+      ctx = bonus(ctx, {:add_monster_drop, 7097}, 12)
+      ctx = bonus(ctx, {:add_monster_drop, 7938}, 11)
+      ctx = bonus(ctx, {:add_monster_drop, 7221}, 12)
+      ctx = bonus(ctx, {:add_monster_drop, 1035}, 13)
+      ctx = bonus(ctx, {:add_monster_drop, 1096}, 13)
+      ctx = bonus(ctx, {:add_monster_drop, 7002}, 13)
+      ctx = bonus(ctx, {:add_monster_drop, 7123}, 12)
+      ctx = bonus(ctx, {:add_monster_drop, 1048}, 13)
+      ctx = bonus(ctx, {:add_monster_drop, 518}, 10)
+      ctx = bonus(ctx, {:add_monster_drop, 716}, 13)
+      ctx = bonus(ctx, {:add_monster_drop, 7069}, 12)
+      ctx = bonus(ctx, {:add_monster_drop, 7099}, 13)
+      ctx = bonus(ctx, {:add_monster_drop, 7210}, 13)
+      ctx = bonus(ctx, {:add_monster_drop, 714}, 2)
+      ctx
+    else
+      if (band(job_mapid(ctx), 4095) == 513) do
+        ctx = bonus(ctx, {:add_monster_drop, 532}, 1000)
+        ctx = bonus(ctx, {:add_monster_drop, 531}, 1000)
+        ctx = bonus(ctx, {:add_monster_drop, 534}, 1000)
+        ctx = bonus(ctx, {:add_monster_drop, 536}, 2000)
+        ctx
+      else
+        if (band(job_mapid(ctx), 4095) == 260) do
+          bonus(ctx, {:add_monster_drop, 523}, 200)
+        else
+          if (band(job_mapid(ctx), 4095) == 516) do
+            bonus(ctx, {:add_monster_drop, 605}, 125)
+          else
+            if (band(job_mapid(ctx), 4095) == 258) do
+              ctx = bonus(ctx, {:add_monster_drop, 717}, 350)
+              ctx = bonus(ctx, {:add_monster_drop, 716}, 300)
+              ctx = bonus(ctx, {:add_monster_drop, 715}, 300)
+              ctx
+            else
+              if (band(job_mapid(ctx), 4095) == 514) do
+                ctx = bonus(ctx, {:add_monster_drop, 947}, 100)
+                ctx = bonus(ctx, {:add_monster_drop, 1013}, 100)
+                ctx = bonus(ctx, {:add_monster_drop, 904}, 100)
+                ctx = bonus(ctx, {:add_monster_drop, 946}, 100)
+                ctx
+              else
+                if (band(job_mapid(ctx), 4095) == 262) do
+                  ctx = bonus(ctx, {:add_monster_drop, 7937}, 7)
+                  ctx = bonus(ctx, {:add_monster_drop, 709}, 3)
+                  ctx = bonus(ctx, {:add_monster_drop, 7934}, 7)
+                  ctx = bonus(ctx, {:add_monster_drop, 7935}, 7)
+                  ctx = bonus(ctx, {:add_monster_drop, 7933}, 7)
+                  ctx = bonus(ctx, {:add_monster_drop, 7932}, 14)
+                  ctx = bonus(ctx, {:add_monster_drop, 7936}, 7)
+                  ctx = bonus(ctx, {:add_monster_drop, 7565}, 53)
+                  ctx = bonus(ctx, {:add_monster_drop, 7155}, 55)
+                  ctx = bonus(ctx, {:add_monster_drop, 7033}, 55)
+                  ctx = bonus(ctx, {:add_monster_drop, 957}, 55)
+                  ctx = bonus(ctx, {:add_monster_drop, 7003}, 55)
+                  ctx = bonus(ctx, {:add_monster_drop, 950}, 55)
+                  ctx
+                else
+                  if (band(job_mapid(ctx), 4095) == 518) do
+                    ctx = bonus(ctx, {:add_monster_drop, 23059}, 70)
+                    ctx = bonus(ctx, {:add_monster_drop, 23060}, 30)
+                    ctx
+                  else
+                    if (band(job_mapid(ctx), 4095) == 259) do
+                      ctx = bonus(ctx, {:add_monster_drop, 12008}, 35)
+                      ctx = bonus(ctx, {:add_monster_drop, 12010}, 34)
+                      ctx = bonus(ctx, {:add_monster_drop, 12011}, 34)
+                      ctx = bonus(ctx, {:add_monster_drop, 12012}, 34)
+                      ctx = bonus(ctx, {:add_monster_drop, 23061}, 24)
+                      ctx
+                    else
+                      if (band(job_mapid(ctx), 4095) == 515) do
+                        ctx = bonus(ctx, {:add_monster_drop, 12008}, 35)
+                        ctx = bonus(ctx, {:add_monster_drop, 12010}, 34)
+                        ctx = bonus(ctx, {:add_monster_drop, 12011}, 34)
+                        ctx = bonus(ctx, {:add_monster_drop, 12012}, 34)
+                        ctx = bonus(ctx, {:add_monster_drop, 12014}, 5)
+                        ctx
+                      else
+                        if (band(job_mapid(ctx), 4095) == 261) do
+                          ctx = bonus(ctx, {:add_monster_drop, 998}, 300)
+                          ctx = bonus(ctx, {:add_monster_drop, 7054}, 100)
+                          ctx = bonus(ctx, {:add_monster_drop, 999}, 50)
+                          ctx
+                        else
+                          if (band(job_mapid(ctx), 4095) == 517) do
+                            ctx = bonus(ctx, {:add_monster_drop, 510}, 30)
+                            ctx = bonus(ctx, {:add_monster_drop, 507}, 90)
+                            ctx = bonus(ctx, {:add_monster_drop, 508}, 70)
+                            ctx = bonus(ctx, {:add_monster_drop, 509}, 50)
+                            ctx = bonus(ctx, {:add_monster_drop, 511}, 110)
+                            ctx = bonus(ctx, {:add_monster_drop, 952}, 20)
+                            ctx = bonus(ctx, {:add_monster_drop, 1017}, 16)
+                            ctx = bonus(ctx, {:add_monster_drop, 1061}, 10)
+                            ctx
+                          else
+                            if (band(job_mapid(ctx), 4095) == 256) do
+                              bonus(ctx, {:add_monster_drop, 12709}, 146)
+                            else
+                              if (band(job_mapid(ctx), 4095) == 9) do
+                                ctx = bonus(ctx, {:add_monster_drop, 12638}, 2)
+                                ctx = bonus(ctx, {:add_monster_drop, 12639}, 2)
+                                ctx = bonus(ctx, {:add_monster_drop, 12640}, 100)
+                                ctx
+                              else
+                                if (band(job_mapid(ctx), 4095) == 8) do
+                                  ctx = bonus(ctx, {:add_monster_drop, 12150}, 6)
+                                  ctx = bonus(ctx, {:add_monster_drop, 12151}, 100)
+                                  ctx = bonus(ctx, {:add_monster_drop, 12637}, 5)
+                                  ctx
+                                else
+                                  if (band(job_mapid(ctx), 4095) == 519) do
+                                    ctx = bonus(ctx, {:add_monster_drop, 748}, 5)
+                                    ctx = bonus(ctx, {:add_monster_drop, 732}, 4)
+                                    ctx = bonus(ctx, {:add_monster_drop, 929}, 150)
+                                    ctx
+                                  else
+                                    if (band(job_mapid(ctx), 4095) == 263) do
+                                      ctx = bonus(ctx, {:add_monster_drop, 994}, 20)
+                                      ctx = bonus(ctx, {:add_monster_drop, 995}, 20)
+                                      ctx = bonus(ctx, {:add_monster_drop, 997}, 20)
+                                      ctx = bonus(ctx, {:add_monster_drop, 996}, 20)
+                                      ctx = bonus(ctx, {:add_monster_drop, 1000}, 20)
+                                      ctx = bonus(ctx, {:add_monster_drop, 1001}, 110)
+                                      ctx
+                                    else
+                                      bonus(ctx, {:add_monster_drop, 522}, 100)
+                                    end
+                                  end
+                                end
+                              end
+                            end
+                          end
+                        end
+                      end
+                    end
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+    end
   refineable: true
   slots: 1
   type: armor
@@ -105238,6 +105642,12 @@
   locations:
     - head_mid
   name: Valhalla Idol
+  on_equip: |-
+    ctx = bonus(ctx, :max_sp, 50)
+    ctx = auto_cast(ctx, %{force: 0, flag: 849, trigger: :when_hit, skill_id: 12}, 10, 50)
+    ctx = hat_effect(ctx, 18, true)
+    ctx
+  on_unequip: hat_effect(ctx, 18, false)
   type: armor
   view: 1423
   weight: 300
@@ -105249,6 +105659,12 @@
   locations:
     - head_mid
   name: Valhalla Idol
+  on_equip: |-
+    ctx = bonus(ctx, :max_sp, 50)
+    ctx = auto_cast(ctx, %{force: 0, flag: 849, trigger: :when_hit, skill_id: 12}, 10, 50)
+    ctx = hat_effect(ctx, 18, true)
+    ctx
+  on_unequip: hat_effect(ctx, 18, false)
   slots: 1
   type: armor
   view: 1423
@@ -107926,6 +108342,7 @@
       ctx
     end
     ctx
+  on_unequip: status_end(ctx, :sc_telekinesis_intense)
   refineable: true
   slots: 1
   type: armor
@@ -109265,6 +109682,16 @@
   locations:
     - head_mid
   name: Magic Star
+  on_equip: |-
+    ctx = bonus(ctx, {:magic_atk_ele, :neutral}, (2 * div(stat(ctx, :str), 12)))
+    ctx = bonus(ctx, {:magic_atk_ele, :wind}, (2 * div(stat(ctx, :agi), 12)))
+    ctx = bonus(ctx, {:magic_atk_ele, :water}, (2 * div(stat(ctx, :vit), 12)))
+    ctx = bonus(ctx, {:magic_atk_ele, :fire}, (2 * div(stat(ctx, :int), 12)))
+    ctx = bonus(ctx, {:magic_atk_ele, :earth}, (2 * div(stat(ctx, :dex), 12)))
+    ctx = bonus(ctx, {:magic_atk_ele, :holy}, (2 * div(stat(ctx, :luk), 12)))
+    ctx = hat_effect(ctx, 86, true)
+    ctx
+  on_unequip: hat_effect(ctx, 86, false)
   type: armor
   weight: 200
 - aegis_name: Racing_C_Star
@@ -109685,6 +110112,38 @@
   locations:
     - head_top
   name: Ancient Resonance
+  on_equip: |-
+    ctx = bonus(ctx, :aspd, 1)
+    ctx = bonus(ctx, :atk, 20)
+    ctx = bonus(ctx, :matk, 20)
+    ctx = if (refine(ctx) >= 7) do
+      ctx = bonus(ctx, :aspd, 1)
+      ctx = if (refine(ctx) >= 9) do
+        ctx = bonus(ctx, :atk_rate, 3)
+        ctx = bonus(ctx, :matk_rate, 3)
+        ctx = if (refine(ctx) >= 10) do
+          ctx = bonus(ctx, :atk_rate, (10 + (refine(ctx) - 10)))
+          ctx = bonus(ctx, :matk_rate, (10 + (refine(ctx) - 10)))
+          ctx = if (refine(ctx) >= 12) do
+            bonus(ctx, :aspd, 1)
+          else
+            ctx
+          end
+          ctx
+        else
+          ctx
+        end
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx = hat_effect(ctx, 98, true)
+    ctx
+  on_unequip: hat_effect(ctx, 98, false)
   refineable: true
   slots: 1
   type: armor
@@ -109865,6 +110324,30 @@
   locations:
     - head_top
   name: Leo Crown
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_helm, 1)
+    ctx = bonus(ctx, :mdef, 15)
+    ctx = bonus(ctx, :str, 10)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :hit, 20)
+    ctx = bonus(ctx, {:addrace, :all}, 10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :monk)) do
+      ctx = bonus(ctx, {:skill_varcast_rate, 401}, -50)
+      ctx = bonus(ctx, :hp_gain_value, 500)
+      ctx = bonus(ctx, :sp_gain_value, 50)
+      ctx = if (refine(ctx) >= 8) do
+        ctx = bonus(ctx, :all_stats, 10)
+        ctx = bonus(ctx, {:hp_regen_bonus, 5000}, 500)
+        ctx = bonus(ctx, {:sp_regen_bonus, 5000}, 50)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   view: 565
@@ -109877,6 +110360,30 @@
   locations:
     - head_top
   name: Cancer Crown
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_helm, 1)
+    ctx = bonus(ctx, :mdef, 15)
+    ctx = bonus(ctx, :str, 10)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :hit, 20)
+    ctx = bonus(ctx, {:addrace, :all}, 10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :blacksmith)) do
+      ctx = bonus(ctx, :hp_gain_value, 500)
+      ctx = bonus(ctx, :sp_gain_value, 50)
+      ctx = bonus(ctx, {:add_monster_drop, 748}, 20)
+      ctx = if (refine(ctx) >= 8) do
+        ctx = bonus(ctx, :all_stats, 10)
+        ctx = bonus(ctx, {:hp_regen_bonus, 5000}, 500)
+        ctx = bonus(ctx, {:sp_regen_bonus, 5000}, 50)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   view: 561
@@ -110083,6 +110590,30 @@
   locations:
     - head_top
   name: Scorpio Crown
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_helm, 1)
+    ctx = bonus(ctx, :mdef, 15)
+    ctx = bonus(ctx, :str, 10)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :hit, 20)
+    ctx = bonus(ctx, {:addrace, :all}, 10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :assassin)) do
+      ctx = bonus(ctx, :flee, 50)
+      ctx = bonus(ctx, :hp_gain_value, 500)
+      ctx = bonus(ctx, :sp_gain_value, 50)
+      ctx = if (refine(ctx) >= 8) do
+        ctx = bonus(ctx, :all_stats, 10)
+        ctx = bonus(ctx, {:hp_regen_bonus, 5000}, 500)
+        ctx = bonus(ctx, {:sp_regen_bonus, 5000}, 50)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   view: 605
@@ -110103,6 +110634,30 @@
   locations:
     - head_top
   name: Taurus Diadem
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_helm, 1)
+    ctx = bonus(ctx, :mdef, 15)
+    ctx = bonus(ctx, :str, 10)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :hit, 20)
+    ctx = bonus(ctx, {:addrace, :all}, 10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :alchemist)) do
+      ctx = grant_skill(ctx, 1013, 1)
+      ctx = bonus(ctx, :hp_gain_value, 500)
+      ctx = bonus(ctx, :sp_gain_value, 50)
+      ctx = if (refine(ctx) >= 8) do
+        ctx = bonus(ctx, :all_stats, 10)
+        ctx = bonus(ctx, {:hp_regen_bonus, 5000}, 500)
+        ctx = bonus(ctx, {:sp_regen_bonus, 5000}, 50)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   view: 535
@@ -110552,6 +111107,29 @@
   locations:
     - head_top
   name: Aquarius Crown
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_helm, 1)
+    ctx = bonus(ctx, :mdef, 15)
+    ctx = bonus(ctx, :int, 10)
+    ctx = bonus(ctx, :matk, 50)
+    ctx = bonus(ctx, :delay_rate, -20)
+    ctx = bonus(ctx, {:magic_addrace, :all}, 10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :wizard)) do
+      ctx = bonus(ctx, :magic_hp_gain_value, 500)
+      ctx = bonus(ctx, :magic_sp_gain_value, 50)
+      ctx = if (refine(ctx) >= 8) do
+        ctx = bonus(ctx, :all_stats, 10)
+        ctx = bonus(ctx, {:hp_regen_bonus, 5000}, 500)
+        ctx = bonus(ctx, {:sp_regen_bonus, 5000}, 50)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   view: 510
@@ -117933,6 +118511,8 @@
   locations:
     - costume_head_low
   name: Costume Gift of Snow
+  on_equip: hat_effect(ctx, 149, true)
+  on_unequip: hat_effect(ctx, 149, false)
   type: armor
 - aegis_name: C_Eclipse_Hat
   armor_level: 1
@@ -118337,6 +118917,8 @@
   locations:
     - costume_head_low
   name: Costume Dancing Fallen Sakura
+  on_equip: hat_effect(ctx, 1, true)
+  on_unequip: hat_effect(ctx, 1, false)
   type: armor
   view: 1331
 - aegis_name: C_Under_Rim_Glasses_Red
@@ -119447,6 +120029,8 @@
   locations:
     - costume_head_mid
   name: Costume Blessing of Angel
+  on_equip: hat_effect(ctx, 14, true)
+  on_unequip: hat_effect(ctx, 14, false)
   type: armor
   view: 1425
 - aegis_name: C_Eremes_Scarf
@@ -119722,6 +120306,8 @@
   locations:
     - costume_head_top
   name: Costume Camellia Hair Pin
+  on_equip: hat_effect(ctx, 40, true)
+  on_unequip: hat_effect(ctx, 40, false)
   type: armor
   view: 1203
 - aegis_name: C_Angeling_KnitCap
@@ -119758,6 +120344,8 @@
   locations:
     - costume_head_mid
   name: Costume New Year Shine
+  on_equip: hat_effect(ctx, 20, true)
+  on_unequip: hat_effect(ctx, 20, false)
   type: armor
 - aegis_name: C_Tone_Of_Gold
   armor_level: 1
@@ -119914,6 +120502,8 @@
   locations:
     - costume_head_low
   name: Costume Fluttering Feathers
+  on_equip: hat_effect(ctx, 39, true)
+  on_unequip: hat_effect(ctx, 39, false)
   type: armor
   view: 1461
 - aegis_name: C_Wild_Poring_Rider
@@ -119932,6 +120522,8 @@
   locations:
     - costume_head_mid
   name: Costume Valhalla Idol
+  on_equip: hat_effect(ctx, 18, true)
+  on_unequip: hat_effect(ctx, 18, false)
   type: armor
   view: 1423
 - aegis_name: C_Thornbush_Hairband
@@ -120175,6 +120767,8 @@
   locations:
     - costume_head_low
   name: Costume Floral Waltz
+  on_equip: hat_effect(ctx, 44, true)
+  on_unequip: hat_effect(ctx, 44, false)
   type: armor
   view: 1473
 - aegis_name: C_Pope_Ribbon
@@ -120425,6 +121019,8 @@
   locations:
     - costume_garment
   name: Costume Magic Circle
+  on_equip: hat_effect(ctx, 56, true)
+  on_unequip: hat_effect(ctx, 56, false)
   type: armor
 - aegis_name: C_Wings_of_Michael
   armor_level: 1
@@ -120459,6 +121055,8 @@
   locations:
     - costume_garment
   name: Costume Full Bloom Cherry Tree
+  on_equip: hat_effect(ctx, 79, true)
+  on_unequip: hat_effect(ctx, 79, false)
   type: armor
 - aegis_name: C_Costume07_L
   armor_level: 1
@@ -120466,6 +121064,8 @@
   locations:
     - costume_garment
   name: Rental Costume Full Bloom Cherry Tree
+  on_equip: hat_effect(ctx, 79, true)
+  on_unequip: hat_effect(ctx, 79, false)
   type: armor
 - aegis_name: C_BlackCatBag_TW
   armor_level: 1
@@ -120482,6 +121082,8 @@
   locations:
     - costume_garment
   name: Costume Blessings Of Soul
+  on_equip: hat_effect(ctx, 80, true)
+  on_unequip: hat_effect(ctx, 80, false)
   type: armor
 - aegis_name: C_2018_RTC_Cape_TW
   armor_level: 1
@@ -120498,6 +121100,8 @@
   locations:
     - costume_garment
   name: Costume Shining Angel Wings
+  on_equip: hat_effect(ctx, 85, true)
+  on_unequip: hat_effect(ctx, 85, false)
   type: armor
 - aegis_name: C_Bloody_Wing
   armor_level: 1
@@ -120599,6 +121203,8 @@
   locations:
     - costume_garment
   name: Costume Flaming Burst Wave(Garment)
+  on_equip: hat_effect(ctx, 23, true)
+  on_unequip: hat_effect(ctx, 23, false)
   type: armor
 - aegis_name: C_PinkButterfly_Wing_T
   armor_level: 1
@@ -120624,6 +121230,8 @@
   locations:
     - costume_garment
   name: Costume Digital Space
+  on_equip: hat_effect(ctx, 87, true)
+  on_unequip: hat_effect(ctx, 87, false)
   type: armor
 - aegis_name: C_Violet_Halo
   armor_level: 1
@@ -120640,6 +121248,8 @@
   locations:
     - costume_garment
   name: Costume Falling Red Foliage
+  on_equip: hat_effect(ctx, 89, true)
+  on_unequip: hat_effect(ctx, 89, false)
   type: armor
 - aegis_name: C_Magic_Circle_Rainbow
   armor_level: 1
@@ -120648,6 +121258,8 @@
   locations:
     - costume_garment
   name: Costume Magic Circle Rainbow
+  on_equip: hat_effect(ctx, 90, true)
+  on_unequip: hat_effect(ctx, 90, false)
   type: armor
 - aegis_name: C_CherryFesRibbon_TW
   armor_level: 1
@@ -120663,6 +121275,8 @@
   locations:
     - costume_garment
   name: Costume Cookie Party
+  on_equip: hat_effect(ctx, 79, true)
+  on_unequip: hat_effect(ctx, 79, false)
   type: armor
 - aegis_name: C_AngelRibbonWing_TW
   armor_level: 1
@@ -120695,6 +121309,8 @@
   locations:
     - costume_garment
   name: Costume Golden Shower
+  on_equip: hat_effect(ctx, 48, true)
+  on_unequip: hat_effect(ctx, 48, false)
   type: armor
 - aegis_name: C_Chrismas_Tree
   armor_level: 1
@@ -120720,6 +121336,8 @@
   locations:
     - costume_garment
   name: Costume Ghost Effect
+  on_equip: hat_effect(ctx, 96, true)
+  on_unequip: hat_effect(ctx, 96, false)
   type: armor
 - aegis_name: C_Popping_Poring_Aura
   armor_level: 1
@@ -120728,6 +121346,8 @@
   locations:
     - costume_garment
   name: Costume Popping Poring Aura
+  on_equip: hat_effect(ctx, 97, true)
+  on_unequip: hat_effect(ctx, 97, false)
   type: armor
 - aegis_name: C_99LV_Royal_Guard_Blue
   armor_level: 1
@@ -120736,6 +121356,8 @@
   locations:
     - costume_garment
   name: Costume Aura of the Sea Glow
+  on_equip: hat_effect(ctx, 100, true)
+  on_unequip: hat_effect(ctx, 100, false)
   type: armor
 - aegis_name: C_99LV_Warlock_Violet
   armor_level: 1
@@ -120744,6 +121366,8 @@
   locations:
     - costume_garment
   name: Costume Violet Energy
+  on_equip: hat_effect(ctx, 101, true)
+  on_unequip: hat_effect(ctx, 101, false)
   type: armor
 - aegis_name: C_99LV_Sorcerer_LBlue
   armor_level: 1
@@ -120752,6 +121376,8 @@
   locations:
     - costume_garment
   name: Costume Light Blue Energy
+  on_equip: hat_effect(ctx, 102, true)
+  on_unequip: hat_effect(ctx, 102, false)
   type: armor
 - aegis_name: C_99LV_Ranger_Green
   armor_level: 1
@@ -120760,6 +121386,8 @@
   locations:
     - costume_garment
   name: Costume Green Energy
+  on_equip: hat_effect(ctx, 103, true)
+  on_unequip: hat_effect(ctx, 103, false)
   type: armor
 - aegis_name: C_99LV_Minstrel_Pink
   armor_level: 1
@@ -120768,6 +121396,8 @@
   locations:
     - costume_garment
   name: Costume Pink Energy
+  on_equip: hat_effect(ctx, 104, true)
+  on_unequip: hat_effect(ctx, 104, false)
   type: armor
 - aegis_name: C_99LV_Archbishop_White
   armor_level: 1
@@ -120776,6 +121406,8 @@
   locations:
     - costume_garment
   name: Costume Aura of Sanctity
+  on_equip: hat_effect(ctx, 105, true)
+  on_unequip: hat_effect(ctx, 105, false)
   type: armor
 - aegis_name: C_99LV_Guill_Silver
   armor_level: 1
@@ -120784,6 +121416,8 @@
   locations:
     - costume_garment
   name: Costume Silver Energy
+  on_equip: hat_effect(ctx, 106, true)
+  on_unequip: hat_effect(ctx, 106, false)
   type: armor
 - aegis_name: C_99LV_ShadowC_Black
   armor_level: 1
@@ -120792,6 +121426,8 @@
   locations:
     - costume_garment
   name: Costume Aura of Night
+  on_equip: hat_effect(ctx, 107, true)
+  on_unequip: hat_effect(ctx, 107, false)
   type: armor
 - aegis_name: C_99LV_Mechanic_Gold
   armor_level: 1
@@ -120800,6 +121436,8 @@
   locations:
     - costume_garment
   name: Costume Gold Energy
+  on_equip: hat_effect(ctx, 108, true)
+  on_unequip: hat_effect(ctx, 108, false)
   type: armor
 - aegis_name: C_99LV_Genetic_YGreen
   armor_level: 1
@@ -120808,6 +121446,8 @@
   locations:
     - costume_garment
   name: Costume Yellow Green Energy
+  on_equip: hat_effect(ctx, 109, true)
+  on_unequip: hat_effect(ctx, 109, false)
   type: armor
 - aegis_name: C_160LV_Rune_Red
   armor_level: 1
@@ -120816,6 +121456,8 @@
   locations:
     - costume_garment
   name: Costume Red Aura
+  on_equip: hat_effect(ctx, 110, true)
+  on_unequip: hat_effect(ctx, 110, false)
   type: armor
 - aegis_name: C_160LV_Royal_G_Blue
   armor_level: 1
@@ -120824,6 +121466,8 @@
   locations:
     - costume_garment
   name: Costume Aura of the Depths
+  on_equip: hat_effect(ctx, 111, true)
+  on_unequip: hat_effect(ctx, 111, false)
   type: armor
 - aegis_name: C_160LV_Warlock_Violet
   armor_level: 1
@@ -120832,6 +121476,8 @@
   locations:
     - costume_garment
   name: Costume Violet Aura
+  on_equip: hat_effect(ctx, 112, true)
+  on_unequip: hat_effect(ctx, 112, false)
   type: armor
 - aegis_name: C_160LV_Sorcerer_LBlue
   armor_level: 1
@@ -120840,6 +121486,8 @@
   locations:
     - costume_garment
   name: Costume Light Blue Aura
+  on_equip: hat_effect(ctx, 113, true)
+  on_unequip: hat_effect(ctx, 113, false)
   type: armor
 - aegis_name: C_160LV_Ranger_Green
   armor_level: 1
@@ -120848,6 +121496,8 @@
   locations:
     - costume_garment
   name: Costume Green Aura
+  on_equip: hat_effect(ctx, 114, true)
+  on_unequip: hat_effect(ctx, 114, false)
   type: armor
 - aegis_name: C_160LV_Minstrel_Pink
   armor_level: 1
@@ -120856,6 +121506,8 @@
   locations:
     - costume_garment
   name: Costume Pink Aura
+  on_equip: hat_effect(ctx, 115, true)
+  on_unequip: hat_effect(ctx, 115, false)
   type: armor
 - aegis_name: C_160LV_Archb_White
   armor_level: 1
@@ -120864,6 +121516,8 @@
   locations:
     - costume_garment
   name: Costume Aura Thunder
+  on_equip: hat_effect(ctx, 116, true)
+  on_unequip: hat_effect(ctx, 116, false)
   type: armor
 - aegis_name: C_160LV_Guill_Silver
   armor_level: 1
@@ -120872,6 +121526,8 @@
   locations:
     - costume_garment
   name: Costume Silver Aura
+  on_equip: hat_effect(ctx, 117, true)
+  on_unequip: hat_effect(ctx, 117, false)
   type: armor
 - aegis_name: C_160LV_ShadowC_Black
   armor_level: 1
@@ -120880,6 +121536,8 @@
   locations:
     - costume_garment
   name: Costume Aura of Darkness
+  on_equip: hat_effect(ctx, 118, true)
+  on_unequip: hat_effect(ctx, 118, false)
   type: armor
 - aegis_name: C_160LV_Mechanic_Gold
   armor_level: 1
@@ -120888,6 +121546,8 @@
   locations:
     - costume_garment
   name: Costume Gold Aura
+  on_equip: hat_effect(ctx, 119, true)
+  on_unequip: hat_effect(ctx, 119, false)
   type: armor
 - aegis_name: C_160LV_Genetic_YGreen
   armor_level: 1
@@ -120896,6 +121556,8 @@
   locations:
     - costume_garment
   name: Costume Yellow Green Aura
+  on_equip: hat_effect(ctx, 120, true)
+  on_unequip: hat_effect(ctx, 120, false)
   type: armor
 - aegis_name: C_HeartChocoBag
   armor_level: 1
@@ -120912,6 +121574,8 @@
   locations:
     - costume_garment
   name: Costume Valkyrie Wings
+  on_equip: hat_effect(ctx, 123, true)
+  on_unequip: hat_effect(ctx, 123, false)
   type: armor
   view: 48
 - aegis_name: C_WingOfHeart
@@ -121092,6 +121756,8 @@
   locations:
     - costume_garment
   name: Costume Illusion Crystal
+  on_equip: hat_effect(ctx, 86, true)
+  on_unequip: hat_effect(ctx, 86, false)
   type: armor
 - aegis_name: C_Big_Foxtail
   armor_level: 1
@@ -121243,6 +121909,8 @@
   locations:
     - costume_garment
   name: Costume Red Energy
+  on_equip: hat_effect(ctx, 99, true)
+  on_unequip: hat_effect(ctx, 99, false)
   type: armor
 - aegis_name: C_Seraphim_Wing_TW
   armor_level: 1
@@ -121298,6 +121966,8 @@
   locations:
     - costume_garment
   name: Costume Midnight Blue Energy
+  on_equip: hat_effect(ctx, 144, true)
+  on_unequip: hat_effect(ctx, 144, false)
   type: armor
 - aegis_name: C_160LV_Star_E_MBlue
   armor_level: 1
@@ -121305,6 +121975,8 @@
   locations:
     - costume_garment
   name: Costume Midnight Blue Aura
+  on_equip: hat_effect(ctx, 145, true)
+  on_unequip: hat_effect(ctx, 145, false)
   type: armor
 - aegis_name: C_99LV_Soul_R_Gray
   armor_level: 1
@@ -121312,6 +121984,8 @@
   locations:
     - costume_garment
   name: Costume Gray Energy
+  on_equip: hat_effect(ctx, 146, true)
+  on_unequip: hat_effect(ctx, 146, false)
   type: armor
 - aegis_name: C_160LV_Soul_R_Gray
   armor_level: 1
@@ -121319,6 +121993,8 @@
   locations:
     - costume_garment
   name: Costume Gray Aura
+  on_equip: hat_effect(ctx, 147, true)
+  on_unequip: hat_effect(ctx, 147, false)
   type: armor
 - aegis_name: C_Ten_G_Shield_TW
   armor_level: 1
@@ -121406,6 +122082,8 @@
   locations:
     - costume_garment
   name: Costume Dark Lord Manteau
+  on_equip: hat_effect(ctx, 187, true)
+  on_unequip: hat_effect(ctx, 187, false)
   type: armor
   view: 175
 - aegis_name: C_2023RTC_S_Robe1
@@ -121453,6 +122131,8 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: hat_effect(ctx, 218, true)
+  on_unequip: hat_effect(ctx, 218, false)
   type: armor
   view: 197
 - aegis_name: C_ROS2023_Cape_2
@@ -121464,6 +122144,8 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: hat_effect(ctx, 220, true)
+  on_unequip: hat_effect(ctx, 220, false)
   type: armor
   view: 198
 - aegis_name: C_Pitaya_R_Bag
@@ -125937,6 +126619,7 @@
     - garment
   name: Prism Rangers Scarf
   no_guild_storage: true
+  on_unequip: status_end(ctx, :sc_unlimit)
   refineable: true
   type: armor
   weight: 300
@@ -126416,6 +127099,27 @@
   locations:
     - garment
   name: Leo Manteau
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 20)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, {:subele, :neutral}, 20)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :monk)) do
+      ctx = bonus(ctx, :atk, 30)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = bonus(ctx, :no_cast_cancel, 1)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :aspd_rate, 20)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 300
@@ -126454,6 +127158,27 @@
   locations:
     - garment
   name: Cancer Manteau
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 20)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, {:subele, :neutral}, 20)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :blacksmith)) do
+      ctx = bonus(ctx, :atk, 30)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = bonus(ctx, :no_cast_cancel, 1)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :no_knockback, 1)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 300
@@ -126781,6 +127506,28 @@
   locations:
     - garment
   name: Libra Manteau
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 20)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, :delay_rate, -5)
+    ctx = bonus(ctx, {:subele, :neutral}, 20)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :knight)) do
+      ctx = bonus(ctx, :atk, 30)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = bonus(ctx, {:subclass, :boss}, 5)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :long_atk_rate, 20)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 300
@@ -126792,6 +127539,27 @@
   locations:
     - garment
   name: Taurus Manteau
+  on_equip: |-
+    ctx = bonus(ctx, :atk, 20)
+    ctx = bonus(ctx, :aspd_rate, 5)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, {:subele, :neutral}, 20)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :alchemist)) do
+      ctx = bonus(ctx, :atk, 30)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = bonus(ctx, {:subele, :wind}, 70)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :aspd_rate, 25)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 300
@@ -126803,6 +127571,26 @@
   locations:
     - garment
   name: Aquarius Manteau
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :matk, 20)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, :delay_rate, -5)
+    ctx = bonus(ctx, {:subele, :neutral}, 20)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :wizard)) do
+      ctx = bonus(ctx, :matk, 30)
+      ctx = bonus(ctx, {:subele, :neutral}, 20)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :aspd_rate, 20)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 300
@@ -126873,6 +127661,26 @@
   locations:
     - garment
   name: Procyon Mantle
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :matk, 20)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, :varcast_rate, -10)
+    ctx = bonus(ctx, {:subele, :neutral}, 20)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :soul_linker)) do
+      ctx = bonus(ctx, :matk, 30)
+      ctx = bonus(ctx, {:subele, :neutral}, 20)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :aspd_rate, 20)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 300
@@ -126926,6 +127734,8 @@
   locations:
     - costume_garment
   name: Costume Rotating Gears
+  on_equip: hat_effect(ctx, 148, true)
+  on_unequip: hat_effect(ctx, 148, false)
   type: armor
 - aegis_name: Fairy_Of_Eden
   armor_level: 1
@@ -132771,6 +133581,27 @@
   locations:
     - shoes
   name: Leo Shoes
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, {:hp_regen_bonus, 10000}, 250)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :monk)) do
+      ctx = bonus(ctx, :atk, 80)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = bonus(ctx, {:skill_varcast_rate, 401}, -50)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, {:sp_regen_bonus, 10000}, 50)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 400
@@ -132827,6 +133658,31 @@
   locations:
     - shoes
   name: Cancer Shoes
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, {:hp_regen_bonus, 10000}, 250)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :blacksmith)) do
+      ctx = bonus(ctx, :atk, 80)
+      ctx = bonus(ctx, :aspd_rate, 10)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = if (refine(ctx) >= 8) do
+        ctx = bonus(ctx, {:subele, :fire}, 20)
+        ctx = bonus(ctx, {:subele, :water}, 20)
+        ctx = bonus(ctx, {:subele, :wind}, 20)
+        ctx = bonus(ctx, {:subele, :earth}, 20)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 400
@@ -132951,6 +133807,27 @@
   locations:
     - shoes
   name: Taurus Shoes
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, {:hp_regen_bonus, 10000}, 250)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :alchemist)) do
+      ctx = bonus(ctx, :atk, 80)
+      ctx = bonus(ctx, :aspd_rate, 10)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, {:subele, :fire}, 30)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 400
@@ -133146,6 +134023,29 @@
   locations:
     - shoes
   name: Procyon Shoes
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :matk, 50)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, :varcast_rate, -10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :soul_linker)) do
+      ctx = bonus(ctx, :matk, 80)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = bonus(ctx, {:magic_atk_ele, :shadow}, 30)
+      ctx = if (refine(ctx) >= 8) do
+        ctx = bonus(ctx, :no_cast_cancel, 1)
+        ctx = bonus(ctx, :fixcast_rate, -60)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 400
@@ -151917,6 +152817,24 @@
   locations:
     - both_hand
   name: Scorpio Katar
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = bonus(ctx, :atk, (100 + base_level(ctx)))
+    ctx = bonus(ctx, :aspd_rate, 10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :assassin)) do
+      ctx = bonus(ctx, :flee, 50)
+      ctx = bonus(ctx, :atk_rate, 50)
+      ctx = bonus(ctx, {:subclass, :boss}, 50)
+      ctx = if (refine(ctx) >= 7) do
+        bonus(ctx, {:ignore_def_race, :all}, if((refine(ctx) >= 9), do: (50 + 50), else: 50))
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   slots: 1
@@ -158156,6 +159074,25 @@
   locations:
     - right_hand
   name: Pollux Book
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = bonus(ctx, :atk, (50 + base_level(ctx)))
+    ctx = bonus(ctx, :aspd_rate, 10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :star_gladiator)) do
+      ctx = bonus(ctx, :atk_rate, 50)
+      ctx = bonus(ctx, :sp_drain_value, 2)
+      ctx = bonus(ctx, {:subclass, :boss}, 10)
+      ctx = autobonus(ctx, %{primary: [{:bonus, :atk, 150}], trigger: :attack, secondary: [], battle_flag: 849}, 20, 3000)
+      ctx = if (refine(ctx) >= 7) do
+        bonus(ctx, {:ignore_def_race, :all}, 50)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   slots: 1
@@ -160121,6 +161058,25 @@
     - right_hand
   magic_attack: 10
   name: Procyon Dagger
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = bonus(ctx, :matk, (50 + base_level(ctx)))
+    ctx = bonus(ctx, :varcast_rate, -10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :taekwon)) do
+      ctx = bonus(ctx, :aspd_rate, 10)
+      ctx = bonus(ctx, :matk_rate, 25)
+      ctx = bonus(ctx, {:subclass, :boss}, 10)
+      ctx = bonus(ctx, {:magic_atk_ele, :shadow}, 25)
+      ctx = if (refine(ctx) >= 7) do
+        bonus(ctx, {:ignore_def_race, :all}, if((refine(ctx) >= 9), do: (50 + 50), else: 50))
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   slots: 1
@@ -161677,6 +162633,8 @@
   locations:
     - costume_head_top
   name: Costume Magical Feather
+  on_equip: hat_effect(ctx, 45, true)
+  on_unequip: hat_effect(ctx, 45, false)
   type: armor
   view: 1279
 - aegis_name: C_Cat_Lace_Hairband
@@ -161823,6 +162781,8 @@
   locations:
     - costume_head_mid
   name: Costume Furious Wave
+  on_equip: hat_effect(ctx, 47, true)
+  on_unequip: hat_effect(ctx, 47, false)
   type: armor
 - aegis_name: C_Eremes_Scarf_Black
   armor_level: 1
@@ -162120,6 +163080,8 @@
   locations:
     - costume_head_mid
   name: Costume Exploding Crimson Flame
+  on_equip: hat_effect(ctx, 47, true)
+  on_unequip: hat_effect(ctx, 47, false)
   type: armor
   view: 1500
 - aegis_name: C_Angeling_Wanna_Fly
@@ -162138,6 +163100,11 @@
   locations:
     - costume_head_top
   name: Costume Show Me The Zeny
+  on_equip: |-
+    ctx = hat_effect(ctx, 48, true)
+    ctx = paired_choice(ctx, :get_zeny, 500, 3)
+    ctx
+  on_unequip: hat_effect(ctx, 48, false)
   type: armor
   view: 1528
 - aegis_name: C_Rabbit_Ribbon
@@ -164271,6 +165238,8 @@
   locations:
     - costume_head_low
   name: Costume Black Swallowtail Wings
+  on_equip: hat_effect(ctx, 53, true)
+  on_unequip: hat_effect(ctx, 53, false)
   type: armor
 - aegis_name: C_15th_Anniversary_Wing
   armor_level: 1
@@ -164371,6 +165340,8 @@
     - costume_head_low
     - costume_head_top
   name: Costume Queen Scaraba Helm
+  on_equip: hat_effect(ctx, 54, true)
+  on_unequip: hat_effect(ctx, 54, false)
   type: armor
   view: 1231
 - aegis_name: C_Rolf_Von_Gigue_666
@@ -165817,6 +166788,8 @@
   locations:
     - costume_head_low
   name: Costume Group of Stars
+  on_equip: hat_effect(ctx, 81, true)
+  on_unequip: hat_effect(ctx, 81, false)
   type: armor
   view: 1729
 - aegis_name: C_Jioia_TW
@@ -166803,6 +167776,8 @@
   locations:
     - costume_head_top
   name: Costume Snow Flower
+  on_equip: hat_effect(ctx, 91, true)
+  on_unequip: hat_effect(ctx, 91, false)
   type: armor
   view: 1799
 - aegis_name: C_Gold_Magestic_Goat
@@ -166928,6 +167903,8 @@
   locations:
     - costume_head_top
   name: Costume Rune-Midgarts Glory
+  on_equip: hat_effect(ctx, 92, true)
+  on_unequip: hat_effect(ctx, 92, false)
   type: armor
   view: 1807
 - aegis_name: C_Cat_Ear_ShortK
@@ -167154,6 +168131,8 @@
   locations:
     - costume_head_top
   name: Costume Romantic Rose
+  on_equip: hat_effect(ctx, 134, true)
+  on_unequip: hat_effect(ctx, 134, false)
   type: armor
   view: 1821
 - aegis_name: C_HeartOfCat_TW
@@ -167181,6 +168160,8 @@
   locations:
     - costume_head_low
   name: 'Costume: Wing of Harmony'
+  on_equip: hat_effect(ctx, 95, true)
+  on_unequip: hat_effect(ctx, 95, false)
   type: armor
   view: 1826
 - aegis_name: C_L_Magesic2_TW
@@ -168114,6 +169095,8 @@
   locations:
     - costume_head_top
   name: Costume Ancient Resonance
+  on_equip: hat_effect(ctx, 98, true)
+  on_unequip: hat_effect(ctx, 98, false)
   type: armor
   view: 1823
 - aegis_name: C_Sedora_Hat
@@ -168570,6 +169553,8 @@
   locations:
     - costume_head_low
   name: Costume 3rd Anniversary Balloon
+  on_equip: hat_effect(ctx, 124, true)
+  on_unequip: hat_effect(ctx, 124, false)
   type: armor
   view: 1908
 - aegis_name: C_Orange_Bunny_Band
@@ -169096,6 +170081,8 @@
   locations:
     - costume_head_mid
   name: Costume Fallen Leaves Falling (Red)
+  on_equip: hat_effect(ctx, 89, true)
+  on_unequip: hat_effect(ctx, 89, false)
   type: armor
 - aegis_name: C_Love_China_CN
   armor_level: 1
@@ -169193,6 +170180,8 @@
   locations:
     - costume_head_mid
   name: Costume Urd Wings
+  on_equip: hat_effect(ctx, 95, true)
+  on_unequip: hat_effect(ctx, 95, false)
   type: armor
   view: 1826
 - aegis_name: C_BJ_HeadsetA
@@ -169217,6 +170206,8 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: hat_effect(ctx, 130, true)
+  on_unequip: hat_effect(ctx, 130, false)
   type: armor
   view: 1943
 - aegis_name: C_Striking_hat
@@ -170139,6 +171130,8 @@
   locations:
     - costume_head_mid
   name: Costume Pretty Rose
+  on_equip: hat_effect(ctx, 134, true)
+  on_unequip: hat_effect(ctx, 134, false)
   type: armor
   view: 1999
 - aegis_name: C_Frog_Hood
@@ -170259,6 +171252,8 @@
   locations:
     - costume_head_low
   name: Costume Cons of Poison
+  on_equip: hat_effect(ctx, 163, true)
+  on_unequip: hat_effect(ctx, 163, false)
   type: armor
 - aegis_name: C_SantaPoring_Balloon
   armor_level: 1
@@ -171068,6 +172063,25 @@
   locations:
     - right_hand
   name: Aries Spear
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = bonus(ctx, :atk, (50 + base_level(ctx)))
+    ctx = bonus(ctx, :aspd_rate, 10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :crusader)) do
+      ctx = bonus(ctx, :delay_rate, -10)
+      ctx = bonus(ctx, :atk_rate, 50)
+      ctx = bonus(ctx, {:skill_use_sp, 480}, 25)
+      ctx = bonus(ctx, {:subclass, :boss}, 10)
+      ctx = if (refine(ctx) >= 7) do
+        bonus(ctx, {:ignore_def_race, :all}, if((refine(ctx) >= 9), do: (50 + 50), else: 50))
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 3
   refineable: true
   slots: 1
@@ -171671,6 +172685,31 @@
   locations:
     - both_accessory
   name: Brooch of Hero
+  on_equip: |-
+    ctx = bonus(ctx, {:addclass, :all}, 5)
+    ctx = bonus(ctx, :matk_rate, 5)
+    ctx = if (((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :knight)) || ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :crusader))) do
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, {:addrace, :all}, 5)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :priest)) || ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :monk))) do
+      ctx = bonus(ctx, :aspd_rate, 10)
+      ctx = bonus(ctx, {:addrace, :all}, 5)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :blacksmith)) || ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :alchemist))) do
+      ctx = bonus(ctx, :sp_cost_rate, -10)
+      ctx = bonus(ctx, {:addrace, :all}, 5)
+      ctx
+    else
+      ctx
+    end
+    ctx
   slots: 1
   type: armor
   weight: 400
@@ -172057,6 +173096,20 @@
   locations:
     - both_accessory
   name: Scorpio Ring
+  on_equip: |-
+    ctx = bonus(ctx, :aspd_rate, 5)
+    ctx = bonus(ctx, :max_sp, 100)
+    ctx = bonus(ctx, :atk_rate, 5)
+    ctx = bonus(ctx, {:skill_use_sp, 150}, 2)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :assassin)) do
+      ctx = bonus(ctx, :aspd_rate, 5)
+      ctx = bonus(ctx, :atk_rate, 5)
+      ctx = bonus(ctx, :perfect_hit, 35)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: armor
   weight: 100
 - aegis_name: Luminous_Blue_Stone_TW
@@ -172222,6 +173275,19 @@
   locations:
     - both_accessory
   name: Procyon Ring
+  on_equip: |-
+    ctx = bonus(ctx, :aspd_rate, 5)
+    ctx = bonus(ctx, :max_sp, 100)
+    ctx = bonus(ctx, :matk_rate, 5)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :soul_linker)) do
+      ctx = bonus(ctx, :aspd_rate, 5)
+      ctx = bonus(ctx, :matk_rate, 5)
+      ctx = bonus(ctx, :varcast_rate, -25)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: armor
   weight: 100
 - aegis_name: Crystal_Blade_Necklace
@@ -172890,6 +173956,14 @@
   locations:
     - head_low
   name: 2019 RTC Memorial Poring Pool
+  on_equip: |-
+    ctx = bonus(ctx, {:subrace, :player_human}, 2)
+    ctx = bonus(ctx, {:subrace, :player_doram}, 2)
+    ctx = bonus(ctx, {:subrace, :demi_human}, 2)
+    ctx = bonus(ctx, {:subrace, :brute}, 2)
+    ctx = hat_effect(ctx, 124, true)
+    ctx
+  on_unequip: hat_effect(ctx, 124, false)
   type: armor
   view: 1908
   weight: 100
@@ -172901,6 +173975,32 @@
   locations:
     - head_top
   name: Capricon Diadem
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_helm, 1)
+    ctx = bonus(ctx, :mdef, 15)
+    ctx = bonus(ctx, :dex, 10)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :matk, 50)
+    ctx = bonus(ctx, :hit, 20)
+    ctx = bonus(ctx, {:magic_addrace, :all}, 10)
+    ctx = bonus(ctx, {:addrace, :all}, 10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :rogue)) do
+      ctx = bonus(ctx, :perfect_dodge, 100)
+      ctx = bonus(ctx, :hp_gain_value, 500)
+      ctx = bonus(ctx, :sp_gain_value, 50)
+      ctx = if (refine(ctx) >= 8) do
+        ctx = bonus(ctx, :all_stats, 10)
+        ctx = bonus(ctx, {:hp_regen_bonus, 5000}, 500)
+        ctx = bonus(ctx, {:sp_regen_bonus, 5000}, 50)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   view: 622
@@ -173486,6 +174586,8 @@
   locations:
     - costume_head_low
   name: 'Costume: Blue Devil Wig'
+  on_equip: hat_effect(ctx, 131, true)
+  on_unequip: hat_effect(ctx, 131, false)
   type: armor
   view: 1990
 - aegis_name: C_VIP_Hair_Male
@@ -173494,6 +174596,8 @@
   locations:
     - costume_head_low
   name: 'Costume: Red Lotus Demon Wig'
+  on_equip: hat_effect(ctx, 131, true)
+  on_unequip: hat_effect(ctx, 131, false)
   type: armor
   view: 1989
 - aegis_name: Scorpio_Diadem_K
@@ -173611,6 +174715,8 @@
   locations:
     - costume_head_top
   name: Costume Romantic Rose
+  on_equip: hat_effect(ctx, 134, true)
+  on_unequip: hat_effect(ctx, 134, false)
   type: armor
 - aegis_name: C_Disapear_Time_TW
   armor_level: 1
@@ -173618,6 +174724,8 @@
   locations:
     - costume_head_top
   name: Costume Lost Time
+  on_equip: hat_effect(ctx, 135, true)
+  on_unequip: hat_effect(ctx, 135, false)
   type: armor
   view: 1998
 - aegis_name: Astraea_Helm_TW
@@ -173907,6 +175015,7 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_unequip: hat_effect(ctx, 136, false)
   refineable: true
   slots: 1
   type: armor
@@ -173923,6 +175032,7 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_unequip: hat_effect(ctx, 137, false)
   refineable: true
   slots: 1
   type: armor
@@ -173939,6 +175049,7 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_unequip: hat_effect(ctx, 138, false)
   refineable: true
   slots: 1
   type: armor
@@ -174949,6 +176060,8 @@
   locations:
     - costume_head_mid
   name: Costume Black Thunder
+  on_equip: hat_effect(ctx, 159, true)
+  on_unequip: hat_effect(ctx, 159, false)
   type: armor
 - aegis_name: Thanos_Helm_4
   armor_level: 1
@@ -176914,6 +178027,8 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: hat_effect(ctx, 176, true)
+  on_unequip: hat_effect(ctx, 176, false)
   type: armor
   view: 2284
 - aegis_name: C_Indomitable_Crown
@@ -177891,6 +179006,8 @@
   locations:
     - costume_head_top
   name: Costume GGH 1st Anniversary Hat
+  on_equip: hat_effect(ctx, 181, true)
+  on_unequip: hat_effect(ctx, 181, false)
   type: armor
   view: 2344
 - aegis_name: aegis_400403
@@ -179116,6 +180233,8 @@
   locations:
     - costume_head_top
   name: Costume Neon Poring Circlet
+  on_equip: hat_effect(ctx, 193, true)
+  on_unequip: hat_effect(ctx, 193, false)
   type: armor
   view: 2409
 - aegis_name: Boina_Sustenida_BR
@@ -179174,6 +180293,16 @@
   locations:
     - head_top
   name: Red Commando Beret
+  on_equip: |-
+    ctx = bonus(ctx, :atk, 15)
+    ctx = bonus(ctx, :hit, 30)
+    ctx = bonus(ctx, {:addrace, :demi_human}, 5)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :rogue)) do
+      bonus(ctx, {:skill_atk, 212}, (5 * refine(ctx)))
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -179190,6 +180319,16 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :atk, 15)
+    ctx = bonus(ctx, :hit, 30)
+    ctx = bonus(ctx, {:addrace, :demi_human}, 5)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :rogue)) do
+      bonus(ctx, {:skill_atk, 212}, (5 * refine(ctx)))
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -182796,6 +183935,8 @@
   locations:
     - costume_head_top
   name: Costume Queen Scaraba Helmet (Upper)
+  on_equip: hat_effect(ctx, 54, true)
+  on_unequip: hat_effect(ctx, 54, false)
   type: armor
   view: 1231
 - aegis_name: C_C_F_Aureola_RD
@@ -183721,6 +184862,8 @@
   locations:
     - costume_head_top
   name: Costume Jaow Pirun Sra Yok
+  on_equip: hat_effect(ctx, 290, true)
+  on_unequip: hat_effect(ctx, 290, false)
   type: armor
   view: 2810
 - aegis_name: Hs_Sun_God
@@ -184014,6 +185157,8 @@
   locations:
     - costume_head_mid
   name: Costume Magic Heir
+  on_equip: hat_effect(ctx, 132, true)
+  on_unequip: hat_effect(ctx, 132, false)
   type: armor
   view: 1996
 - aegis_name: C_Sudden_Wealth_TW
@@ -184022,6 +185167,8 @@
   locations:
     - costume_head_mid
   name: Costume Sudden Wealth
+  on_equip: hat_effect(ctx, 133, true)
+  on_unequip: hat_effect(ctx, 133, false)
   type: armor
   view: 1997
 - aegis_name: JP_Helm31_L
@@ -184241,6 +185388,8 @@
   locations:
     - costume_head_mid
   name: Costume Ancient Resonance
+  on_equip: hat_effect(ctx, 98, true)
+  on_unequip: hat_effect(ctx, 98, false)
   type: armor
   view: 1823
 - aegis_name: C_Peking_b_mask_J
@@ -184556,6 +185705,8 @@
   locations:
     - costume_head_mid
   name: Costume Falling Snow
+  on_equip: hat_effect(ctx, 151, true)
+  on_unequip: hat_effect(ctx, 151, false)
   type: armor
   view: 2080
 - aegis_name: C_Exosrcist_Glass
@@ -184867,6 +186018,8 @@
   locations:
     - costume_head_mid
   name: Costume Released Ground
+  on_equip: hat_effect(ctx, 161, true)
+  on_unequip: hat_effect(ctx, 161, false)
   type: armor
   view: 2136
 - aegis_name: C_BirthDay_Balloon_TW
@@ -185447,6 +186600,8 @@
   locations:
     - costume_head_mid
   name: Costume Spotlight
+  on_equip: hat_effect(ctx, 174, true)
+  on_unequip: hat_effect(ctx, 174, false)
   type: armor
 - aegis_name: C_Supplement_P_Income
   armor_level: 1
@@ -185464,6 +186619,7 @@
   locations:
     - head_mid
   name: Phantom Ears
+  on_unequip: status_end(ctx, :sc_recognizedspell)
   type: armor
   view: 2226
   weight: 100
@@ -185475,6 +186631,7 @@
   locations:
     - head_mid
   name: Phantom Ears
+  on_unequip: status_end(ctx, :sc_recognizedspell)
   type: armor
   view: 2226
   weight: 100
@@ -186374,6 +187531,8 @@
   locations:
     - costume_head_mid
   name: Costume Tea Party in Wonderland
+  on_equip: hat_effect(ctx, 184, true)
+  on_unequip: hat_effect(ctx, 184, false)
   type: armor
 - aegis_name: Gambler_Seal_KR
   armor_level: 1
@@ -186631,6 +187790,21 @@
   locations:
     - head_mid
   name: Magic Star-LT
+  on_equip: |-
+    ctx = bonus(ctx, :varcast_rate, -10)
+    ctx = bonus(ctx, {:magic_atk_ele, :neutral}, (2 * div(stat(ctx, :str), 12)))
+    ctx = bonus(ctx, {:magic_atk_ele, :wind}, (2 * div(stat(ctx, :agi), 12)))
+    ctx = bonus(ctx, {:magic_atk_ele, :water}, (2 * div(stat(ctx, :vit), 12)))
+    ctx = bonus(ctx, {:magic_atk_ele, :fire}, (2 * div(stat(ctx, :int), 12)))
+    ctx = bonus(ctx, {:magic_atk_ele, :earth}, (2 * div(stat(ctx, :dex), 12)))
+    ctx = bonus(ctx, {:magic_atk_ele, :holy}, (2 * div(stat(ctx, :luk), 12)))
+    ctx = bonus(ctx, :matk_rate, (10 * div((((((stat(ctx, :str) + stat(ctx, :agi)) + stat(ctx, :vit)) + stat(ctx, :int)) + stat(ctx, :dex)) + stat(ctx, :luk)), 600)))
+    ctx = bonus(ctx, :aspd, div((((((stat(ctx, :str) + stat(ctx, :agi)) + stat(ctx, :vit)) + stat(ctx, :int)) + stat(ctx, :dex)) + stat(ctx, :luk)), 600))
+    ctx = bonus(ctx, :spl, (5 * div((((((stat(ctx, :str) + stat(ctx, :agi)) + stat(ctx, :vit)) + stat(ctx, :int)) + stat(ctx, :dex)) + stat(ctx, :luk)), 160)))
+    ctx = bonus(ctx, :smatk, (5 * div((((((stat(ctx, :str) + stat(ctx, :agi)) + stat(ctx, :vit)) + stat(ctx, :int)) + stat(ctx, :dex)) + stat(ctx, :luk)), 160)))
+    ctx = hat_effect(ctx, 86, true)
+    ctx
+  on_unequip: hat_effect(ctx, 86, false)
   slots: 1
   type: armor
   weight: 100
@@ -186872,6 +188046,8 @@
   locations:
     - costume_head_low
   name: Costume Autumn Fullmoon
+  on_equip: hat_effect(ctx, 216, true)
+  on_unequip: hat_effect(ctx, 216, false)
   type: armor
 - aegis_name: aegis_410280
   armor_level: 1
@@ -186947,6 +188123,8 @@
   locations:
     - costume_garment
   name: Costume Cosmic Connection (Garment)
+  on_equip: hat_effect(ctx, 222, true)
+  on_unequip: hat_effect(ctx, 222, false)
   type: armor
 - aegis_name: aegis_410288
   armor_level: 1
@@ -186962,6 +188140,8 @@
   locations:
     - costume_head_mid
   name: Costume Baby Gloom Under Night
+  on_equip: hat_effect(ctx, 223, true)
+  on_unequip: hat_effect(ctx, 223, false)
   type: armor
   view: 2481
 - aegis_name: C_Jellyfish
@@ -187032,6 +188212,8 @@
   locations:
     - costume_head_mid
   name: Costume Winter Night Bells
+  on_equip: hat_effect(ctx, 224, true)
+  on_unequip: hat_effect(ctx, 224, false)
   type: armor
 - aegis_name: C_One_Sho_Bottle
   armor_level: 1
@@ -187246,6 +188428,7 @@
   locations:
     - head_mid
   name: Eye of the Storm
+  on_unequip: hat_effect(ctx, 159, false)
   type: armor
   weight: 100
 - aegis_name: Comp_EyeStorm_TH
@@ -187258,6 +188441,7 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_unequip: hat_effect(ctx, 159, false)
   type: armor
   weight: 100
 - aegis_name: aegis_410315
@@ -187266,6 +188450,8 @@
   locations:
     - costume_head_mid
   name: Costume Sacred Religious Decoration
+  on_equip: hat_effect(ctx, 192, true)
+  on_unequip: hat_effect(ctx, 192, false)
   type: armor
   view: 2518
 - aegis_name: Bear_Candy_Cart
@@ -187353,6 +188539,12 @@
   locations:
     - head_mid
   name: Interdimensional Rift
+  on_equip: |-
+    ctx = bonus(ctx, :atk, base_level(ctx))
+    ctx = bonus(ctx, :matk, base_level(ctx))
+    ctx = hat_effect(ctx, 236, true)
+    ctx
+  on_unequip: hat_effect(ctx, 236, false)
   type: armor
   view: 2529
   weight: 100
@@ -187364,6 +188556,12 @@
   locations:
     - head_mid
   name: Interdimensional Rift
+  on_equip: |-
+    ctx = bonus(ctx, :atk, base_level(ctx))
+    ctx = bonus(ctx, :matk, base_level(ctx))
+    ctx = hat_effect(ctx, 236, true)
+    ctx
+  on_unequip: hat_effect(ctx, 236, false)
   slots: 1
   type: armor
   view: 2529
@@ -187382,6 +188580,8 @@
   locations:
     - costume_head_mid
   name: Costume Interdimensional Rift
+  on_equip: hat_effect(ctx, 236, true)
+  on_unequip: hat_effect(ctx, 236, false)
   type: armor
   view: 2529
 - aegis_name: C_CLB_SS_EA
@@ -187412,6 +188612,8 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: hat_effect(ctx, 233, true)
+  on_unequip: hat_effect(ctx, 233, false)
   type: armor
   view: 2539
 - aegis_name: C_Dragon_Red_Aura
@@ -187420,6 +188622,8 @@
   locations:
     - costume_head_mid
   name: Costume Red Aura Dragon
+  on_equip: hat_effect(ctx, 234, true)
+  on_unequip: hat_effect(ctx, 234, false)
   type: armor
   view: 2540
 - aegis_name: C_Dragon_Yellow_Aura
@@ -187431,6 +188635,8 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: hat_effect(ctx, 235, true)
+  on_unequip: hat_effect(ctx, 235, false)
   type: armor
   view: 2541
 - aegis_name: Karasu_TenguMask
@@ -187900,6 +189106,8 @@
   locations:
     - costume_head_mid
   name: Costume Aura of Ghost Ship
+  on_equip: hat_effect(ctx, 242, true)
+  on_unequip: hat_effect(ctx, 242, false)
   type: armor
 - aegis_name: C_Wisdom_Core_Headphone
   armor_level: 1
@@ -187924,6 +189132,8 @@
     - costume_head_mid
   name: Costume Permafrost Oblivion
   no_guild_storage: true
+  on_equip: hat_effect(ctx, 248, true)
+  on_unequip: hat_effect(ctx, 248, false)
   type: armor
   view: 2595
 - aegis_name: C_Happy_Pierrot_Mask_V
@@ -188249,6 +189459,8 @@
     - costume_head_mid
   name: Costume Idol Standing Mic
   no_guild_storage: true
+  on_equip: hat_effect(ctx, 275, true)
+  on_unequip: hat_effect(ctx, 275, false)
   type: armor
   view: 2000
 - aegis_name: C_Spot_Flower
@@ -188258,6 +189470,8 @@
     - costume_head_mid
   name: Costume Idol's Flower Stage
   no_guild_storage: true
+  on_equip: hat_effect(ctx, 276, true)
+  on_unequip: hat_effect(ctx, 276, false)
   type: armor
   view: 1893
 - aegis_name: aegis_410489
@@ -188283,6 +189497,8 @@
     - costume_head_mid
   name: Costume Celestial Integrity
   no_guild_storage: true
+  on_equip: hat_effect(ctx, 280, true)
+  on_unequip: hat_effect(ctx, 280, false)
   type: armor
   view: 2750
 - aegis_name: C_Emperor_Penguin
@@ -188307,6 +189523,8 @@
   locations:
     - costume_head_mid
   name: Costume Eye of Necromancer
+  on_equip: hat_effect(ctx, 289, true)
+  on_unequip: hat_effect(ctx, 289, false)
   type: armor
   view: 2809
 - aegis_name: C_Nursing_Poring
@@ -189138,6 +190356,11 @@
   locations:
     - head_low
   name: Magic Star Array
+  on_equip: |-
+    ctx = bonus(ctx, :fixed_cast, -200)
+    ctx = hat_effect(ctx, 171, true)
+    ctx
+  on_unequip: hat_effect(ctx, 171, false)
   type: armor
   weight: 100
 - aegis_name: C_Heart_Angel_TW
@@ -189590,6 +190813,23 @@
   locations:
     - head_low
   name: The Spirit Of World
+  on_equip: |-
+    ctx = bonus(ctx, :matk, 60)
+    ctx = bonus(ctx, {:hp_regen_bonus, 6000}, 60)
+    ctx = bonus(ctx, {:magic_atk_ele, :neutral}, (2 * div(stat(ctx, :str), 10)))
+    ctx = bonus(ctx, {:magic_atk_ele, :wind}, (2 * div(stat(ctx, :agi), 10)))
+    ctx = bonus(ctx, {:magic_atk_ele, :earth}, (2 * div(stat(ctx, :vit), 10)))
+    ctx = bonus(ctx, {:magic_atk_ele, :fire}, (2 * div(stat(ctx, :int), 10)))
+    ctx = bonus(ctx, {:magic_atk_ele, :water}, (2 * div(stat(ctx, :dex), 10)))
+    ctx = bonus(ctx, {:magic_atk_ele, :holy}, (2 * div(stat(ctx, :luk), 10)))
+    ctx = if ((((((stat(ctx, :str) + stat(ctx, :agi)) + stat(ctx, :vit)) + stat(ctx, :int)) + stat(ctx, :dex)) + stat(ctx, :luk)) >= 60) do
+      bonus(ctx, {:magic_atk_ele, :ghost}, 2)
+    else
+      ctx
+    end
+    ctx = hat_effect(ctx, 33, true)
+    ctx
+  on_unequip: hat_effect(ctx, 33, false)
   type: armor
   weight: 600
 - aegis_name: Comp_Isabella_Carrot
@@ -189620,6 +190860,23 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: |-
+    ctx = bonus(ctx, :matk, 60)
+    ctx = bonus(ctx, {:hp_regen_bonus, 6000}, 60)
+    ctx = bonus(ctx, {:magic_atk_ele, :neutral}, (2 * div(stat(ctx, :str), 10)))
+    ctx = bonus(ctx, {:magic_atk_ele, :wind}, (2 * div(stat(ctx, :agi), 10)))
+    ctx = bonus(ctx, {:magic_atk_ele, :earth}, (2 * div(stat(ctx, :vit), 10)))
+    ctx = bonus(ctx, {:magic_atk_ele, :fire}, (2 * div(stat(ctx, :int), 10)))
+    ctx = bonus(ctx, {:magic_atk_ele, :water}, (2 * div(stat(ctx, :dex), 10)))
+    ctx = bonus(ctx, {:magic_atk_ele, :holy}, (2 * div(stat(ctx, :luk), 10)))
+    ctx = if ((((((stat(ctx, :str) + stat(ctx, :agi)) + stat(ctx, :vit)) + stat(ctx, :int)) + stat(ctx, :dex)) + stat(ctx, :luk)) >= 60) do
+      bonus(ctx, {:magic_atk_ele, :ghost}, 2)
+    else
+      ctx
+    end
+    ctx = hat_effect(ctx, 33, true)
+    ctx
+  on_unequip: hat_effect(ctx, 33, false)
   type: armor
   weight: 600
 - aegis_name: FlyingGalapago_ROC
@@ -189684,6 +190941,12 @@
   locations:
     - head_low
   name: Flutter Butterfly
+  on_equip: |-
+    ctx = bonus(ctx, :aspd, 1)
+    ctx = bonus(ctx, :long_atk_rate, min(div(stat(ctx, :dex), 10), 10))
+    ctx = hat_effect(ctx, 12, true)
+    ctx
+  on_unequip: hat_effect(ctx, 12, false)
   type: armor
   weight: 100
 - aegis_name: C_Twinkle_Twin_B
@@ -189840,6 +191103,7 @@
   locations:
     - head_low
   name: Dreaming Red Sheep
+  on_unequip: status_end(ctx, :sc_unlimit)
   type: armor
   view: 2277
   weight: 100
@@ -190069,6 +191333,8 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: hat_effect(ctx, 182, true)
+  on_unequip: hat_effect(ctx, 182, false)
   type: armor
   view: 2345
 - aegis_name: C_Sugared_Fruit_Stick
@@ -190141,6 +191407,8 @@
   locations:
     - costume_head_low
   name: Costume Memorial Claus
+  on_equip: hat_effect(ctx, 178, true)
+  on_unequip: hat_effect(ctx, 178, false)
   type: armor
   view: 2310
 - aegis_name: aegis_420206
@@ -190499,6 +191767,8 @@
   locations:
     - costume_head_mid
   name: Costume Fluttering Haze
+  on_equip: hat_effect(ctx, 214, true)
+  on_unequip: hat_effect(ctx, 214, false)
   type: armor
 - aegis_name: C_HwaHoJumJung_V
   armor_level: 1
@@ -190731,6 +192001,12 @@
   locations:
     - head_low
   name: Cosmic Connection
+  on_equip: |-
+    ctx = bonus(ctx, {:addsize, :all}, 15)
+    ctx = bonus(ctx, {:magic_addsize, :all}, 15)
+    ctx = hat_effect(ctx, 222, true)
+    ctx
+  on_unequip: hat_effect(ctx, 222, false)
   type: armor
   weight: 100
 - aegis_name: C_Cosmic_Connection
@@ -190739,6 +192015,8 @@
   locations:
     - costume_head_low
   name: Costume Cosmic Connection
+  on_equip: hat_effect(ctx, 222, true)
+  on_unequip: hat_effect(ctx, 222, false)
   type: armor
 - aegis_name: aegis_420272
   armor_level: 1
@@ -191002,6 +192280,8 @@
   locations:
     - costume_head_low
   name: Costume Night Sky of Lutie
+  on_equip: hat_effect(ctx, 225, true)
+  on_unequip: hat_effect(ctx, 225, false)
   type: armor
 - aegis_name: C_Octopus_Leg_In_Mouth
   armor_level: 1
@@ -191177,6 +192457,7 @@
   locations:
     - head_low
   name: Charm of Anywhere
+  on_unequip: hat_effect(ctx, 231, false)
   type: armor
   weight: 100
 - aegis_name: Twin_Canon_BR
@@ -191307,6 +192588,8 @@
   locations:
     - costume_head_low
   name: Costume Ancient Runes
+  on_equip: hat_effect(ctx, 232, true)
+  on_unequip: hat_effect(ctx, 232, false)
   type: armor
 - aegis_name: C_CLB_SS_LL
   armor_level: 1
@@ -191317,6 +192600,8 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: hat_effect(ctx, 237, true)
+  on_unequip: hat_effect(ctx, 237, false)
   type: armor
 - aegis_name: C_Kitchen_Car
   armor_level: 1
@@ -191434,6 +192719,8 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: hat_effect(ctx, 241, true)
+  on_unequip: hat_effect(ctx, 241, false)
   type: armor
   view: 383
 - aegis_name: C_Pool
@@ -191611,6 +192898,8 @@
   locations:
     - costume_head_low
   name: Costume Atokwe Poenitentia
+  on_equip: hat_effect(ctx, 247, true)
+  on_unequip: hat_effect(ctx, 247, false)
   type: armor
   view: 2594
 - aegis_name: C_Sparkly_Rainbow_Hair
@@ -191965,6 +193254,8 @@
   locations:
     - costume_head_low
   name: Costume Ink Painting (Daytime)
+  on_equip: hat_effect(ctx, 252, true)
+  on_unequip: hat_effect(ctx, 252, false)
   type: armor
 - aegis_name: C_InkPainting_Night
   armor_level: 1
@@ -191972,6 +193263,8 @@
   locations:
     - costume_head_low
   name: Costume Ink Painting (Night)
+  on_equip: hat_effect(ctx, 253, true)
+  on_unequip: hat_effect(ctx, 253, false)
   type: armor
 - aegis_name: Mob_Scarf_LT
   armor_level: 2
@@ -192012,6 +193305,8 @@
     - costume_head_low
   name: Costume Guide's Letter
   no_guild_storage: true
+  on_equip: hat_effect(ctx, 250, true)
+  on_unequip: hat_effect(ctx, 250, false)
   type: armor
 - aegis_name: C_Medjed_Text
   armor_level: 1
@@ -192019,6 +193314,8 @@
   locations:
     - costume_head_low
   name: Costume Guardian's Letter
+  on_equip: hat_effect(ctx, 251, true)
+  on_unequip: hat_effect(ctx, 251, false)
   type: armor
 - aegis_name: C_Baby_Seal2
   armor_level: 1
@@ -192102,6 +193399,8 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: hat_effect(ctx, 262, true)
+  on_unequip: hat_effect(ctx, 262, false)
   type: armor
 - aegis_name: C_CB_Fullb_Twintails
   armor_level: 1
@@ -192136,6 +193435,8 @@
   locations:
     - costume_head_low
   name: Costume Over the Clouds
+  on_equip: hat_effect(ctx, 266, true)
+  on_unequip: hat_effect(ctx, 266, false)
   type: armor
 - aegis_name: C_Aurora_On_Clouds
   armor_level: 1
@@ -192143,6 +193444,8 @@
   locations:
     - costume_head_low
   name: Costume Aurora on Clouds
+  on_equip: hat_effect(ctx, 267, true)
+  on_unequip: hat_effect(ctx, 267, false)
   type: armor
 - aegis_name: C_Wonderful_Long_N
   armor_level: 1
@@ -192229,6 +193532,8 @@
   locations:
     - costume_head_low
   name: Costume Divine Invitation
+  on_equip: hat_effect(ctx, 270, true)
+  on_unequip: hat_effect(ctx, 270, false)
   type: armor
 - aegis_name: C_Snug_Nyar_Hair
   armor_level: 1
@@ -192276,6 +193581,8 @@
   locations:
     - costume_head_low
   name: Costume Nightmare Chain
+  on_equip: hat_effect(ctx, 274, true)
+  on_unequip: hat_effect(ctx, 274, false)
   type: armor
 - aegis_name: C_Halloween_Candy_Hair
   armor_level: 1
@@ -192439,6 +193746,8 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: hat_effect(ctx, 288, true)
+  on_unequip: hat_effect(ctx, 288, false)
   type: armor
 - aegis_name: C_Spirit_Cat_TH
   armor_level: 1
@@ -192999,6 +194308,8 @@
   locations:
     - costume_head_top
   name: Costume Master
+  on_equip: hat_effect(ctx, 154, true)
+  on_unequip: hat_effect(ctx, 154, false)
   type: armor
 - aegis_name: C_Black_Moon_Cat_kr
   armor_level: 1
@@ -193355,6 +194666,28 @@
   locations:
     - armor
   name: Capricon Mail
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_armor, 1)
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :matk, 50)
+    ctx = bonus(ctx, :perfect_dodge, 30)
+    ctx = bonus(ctx, :max_hp, 1000)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :rogue)) do
+      ctx = bonus(ctx, :atk, 80)
+      ctx = bonus(ctx, :matk, 80)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :sp_cost_rate, -20)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -193471,6 +194804,26 @@
   locations:
     - armor
   name: Virgo Mail
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_armor, 1)
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :matk, 50)
+    ctx = bonus(ctx, :max_hp, 1000)
+    ctx = bonus(ctx, :delay_rate, -10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :priest)) do
+      ctx = bonus(ctx, :matk, 80)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, {:subclass, :boss}, 5)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -197358,6 +198711,26 @@
   locations:
     - armor
   name: Aries Mail
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_armor, 1)
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :max_hp, 1000)
+    ctx = bonus(ctx, :delay_rate, -10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :crusader)) do
+      ctx = bonus(ctx, :atk, 80)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, {:subclass, :boss}, 5)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -197370,6 +198743,30 @@
   locations:
     - armor
   name: Gemini Mail
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_armor, 1)
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :matk, 50)
+    ctx = bonus(ctx, :max_hp, 1000)
+    ctx = bonus(ctx, :delay_rate, -10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && (job_is(ctx, :base_job, :bard) || job_is(ctx, :base_job, :dancer))) do
+      ctx = bonus(ctx, :atk, 80)
+      ctx = bonus(ctx, :matk, 80)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = if (refine(ctx) >= 8) do
+        ctx = bonus(ctx, :atk_rate, 30)
+        ctx = bonus(ctx, :matk_rate, 30)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -197463,6 +198860,32 @@
   locations:
     - armor
   name: Pisces Mail
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_armor, 1)
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :matk, 50)
+    ctx = bonus(ctx, :aspd_rate, 10)
+    ctx = bonus(ctx, :max_hp, 1000)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :sage)) do
+      ctx = bonus(ctx, :matk, 80)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = bonus(ctx, :delay_rate, -10)
+      ctx = if (refine(ctx) >= 8) do
+        ctx = bonus(ctx, {:magic_atk_ele, :fire}, 15)
+        ctx = bonus(ctx, {:magic_atk_ele, :water}, 15)
+        ctx = bonus(ctx, {:magic_atk_ele, :wind}, 15)
+        ctx = bonus(ctx, {:magic_atk_ele, :earth}, 15)
+        ctx = bonus(ctx, {:magic_atk_ele, :neutral}, 15)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -197500,6 +198923,26 @@
   locations:
     - armor
   name: Sagittarius Mail
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_armor, 1)
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :max_hp, 1000)
+    ctx = bonus(ctx, :delay_rate, -10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :hunter)) do
+      ctx = bonus(ctx, :atk, 80)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :perfect_hit, 20)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -198847,6 +200290,7 @@
   locations:
     - armor
   name: Dark Triad
+  on_unequip: status_end(ctx, :sc_unlimit)
   refineable: true
   slots: 1
   type: armor
@@ -201292,6 +202736,26 @@
   locations:
     - left_hand
   name: Aries Shield
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_shield, 1)
+    ctx = bonus(ctx, :mdef, 30)
+    ctx = bonus(ctx, {:subclass, :boss}, 40)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :crusader)) do
+      ctx = bonus(ctx, :def, 150)
+      ctx = bonus(ctx, :max_hp, 1000)
+      ctx = if (refine(ctx) >= 8) do
+        ctx = bonus(ctx, {:subele, :fire}, 20)
+        ctx = bonus(ctx, {:subele, :wind}, 20)
+        ctx = bonus(ctx, {:subele, :poison}, 20)
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   view: 3
@@ -201439,6 +202903,31 @@
   locations:
     - left_hand
   name: Witch Hunt Shield
+  on_equip: |-
+    ctx = bonus(ctx, {:subclass, :normal}, 10)
+    ctx = bonus(ctx, {:subclass, :boss}, 10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :knight)) do
+      ctx = bonus(ctx, {:subclass, :normal}, 10)
+      ctx = bonus(ctx, {:subclass, :boss}, 10)
+      ctx = if (refine(ctx) >= 7) do
+        ctx = bonus(ctx, {:subclass, :normal}, 10)
+        ctx = bonus(ctx, {:subclass, :boss}, 10)
+        ctx = if (refine(ctx) >= 9) do
+          ctx = bonus(ctx, {:subclass, :normal}, 10)
+          ctx = bonus(ctx, {:subclass, :boss}, 10)
+          ctx
+        else
+          ctx
+        end
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -203308,6 +204797,31 @@
   locations:
     - shoes
   name: Sagittarius Shoes
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 50)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, :delay_rate, -10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :hunter)) do
+      ctx = bonus(ctx, :atk, 80)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = bonus(ctx, :delay_rate, -10)
+      ctx = bonus(ctx, {:subele, :fire}, 15)
+      ctx = bonus(ctx, {:subele, :water}, 15)
+      ctx = bonus(ctx, {:subele, :wind}, 15)
+      ctx = bonus(ctx, {:subele, :earth}, 15)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :long_atk_rate, 30)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 400
@@ -205287,6 +206801,41 @@
   locations:
     - shoes
   name: Void Darkness Boots
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 10)
+    ctx = bonus(ctx, :all_stats, 2)
+    ctx = grant_skill(ctx, 51, 1)
+    ctx = bonus(ctx, {:subrace, :all}, 2)
+    ctx = bonus(ctx, :aspd_rate, (3 * div(refine(ctx), 3)))
+    ctx = if (refine(ctx) >= 7) do
+      ctx = bonus(ctx, :max_hp_rate, 5)
+      ctx = bonus(ctx, :max_sp_rate, 5)
+      ctx
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 10) do
+      bonus(ctx, {:subrace, :all}, 10)
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 12) do
+      if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :rogue)) do
+        grant_skill(ctx, 214, 1)
+      else
+        ctx = grant_skill(ctx, 214, 1)
+        ctx = bonus(ctx, {:skill_cooldown, 214}, 60000)
+        ctx
+      end
+    else
+      ctx
+    end
+    ctx = if (refine(ctx) >= 13) do
+      bonus(ctx, {:subrace, :all}, 3)
+    else
+      ctx
+    end
+    ctx
   refineable: true
   slots: 1
   type: armor
@@ -208352,6 +209901,30 @@
   locations:
     - garment
   name: Capricon Manteau
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 20)
+    ctx = bonus(ctx, :matk, 20)
+    ctx = bonus(ctx, :aspd_rate, 10)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, {:subele, :neutral}, 20)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :rogue)) do
+      ctx = bonus(ctx, :atk, 30)
+      ctx = bonus(ctx, :matk, 30)
+      ctx = bonus(ctx, :aspd_rate, 10)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :perfect_dodge, 300)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 300
@@ -208413,6 +209986,27 @@
   locations:
     - garment
   name: Virgo Manteau
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :matk, 20)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, :delay_rate, -5)
+    ctx = bonus(ctx, {:subele, :neutral}, 20)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :priest)) do
+      ctx = bonus(ctx, :matk, 30)
+      ctx = bonus(ctx, {:subclass, :boss}, 5)
+      ctx = bonus(ctx, :no_cast_cancel, 1)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :aspd_rate, 20)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 300
@@ -208720,6 +210314,28 @@
   locations:
     - garment
   name: Aries Manteau
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 20)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, :delay_rate, -5)
+    ctx = bonus(ctx, {:subele, :neutral}, 20)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :crusader)) do
+      ctx = bonus(ctx, :atk, 30)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = bonus(ctx, {:subclass, :boss}, 5)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :long_atk_rate, 20)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 300
@@ -208800,6 +210416,30 @@
   locations:
     - garment
   name: Gemini Manteau
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 20)
+    ctx = bonus(ctx, :matk, 20)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, :delay_rate, -5)
+    ctx = bonus(ctx, {:subele, :neutral}, 20)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && (job_is(ctx, :base_job, :bard) || job_is(ctx, :base_job, :dancer))) do
+      ctx = bonus(ctx, :atk, 30)
+      ctx = bonus(ctx, :matk, 30)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = bonus(ctx, :delay_rate, -5)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :long_atk_rate, 20)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 300
@@ -208811,6 +210451,29 @@
   locations:
     - garment
   name: Pisces Manteau
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :matk, 20)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, :delay_rate, -5)
+    ctx = bonus(ctx, {:subele, :neutral}, 20)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :sage)) do
+      ctx = bonus(ctx, :matk, 30)
+      ctx = bonus(ctx, {:subele, :fire}, 20)
+      ctx = bonus(ctx, {:subele, :water}, 20)
+      ctx = bonus(ctx, {:subele, :wind}, 20)
+      ctx = bonus(ctx, {:subele, :earth}, 20)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :aspd_rate, 20)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 300
@@ -208853,6 +210516,28 @@
   locations:
     - garment
   name: Sagittarius Manteau
+  on_equip: |-
+    ctx = bonus(ctx, :mdef, 5)
+    ctx = bonus(ctx, :atk, 20)
+    ctx = bonus(ctx, :max_hp_rate, 10)
+    ctx = bonus(ctx, :max_sp_rate, 10)
+    ctx = bonus(ctx, :delay_rate, -5)
+    ctx = bonus(ctx, {:subele, :neutral}, 20)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :hunter)) do
+      ctx = bonus(ctx, :atk, 30)
+      ctx = bonus(ctx, :max_hp_rate, 10)
+      ctx = bonus(ctx, :max_sp_rate, 10)
+      ctx = bonus(ctx, :long_atk_rate, 30)
+      ctx = if (refine(ctx) >= 8) do
+        bonus(ctx, :perfect_hit, 20)
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   refineable: true
   type: armor
   weight: 300
@@ -209416,6 +211101,8 @@
   locations:
     - costume_garment
   name: Costume Sudden Wealth
+  on_equip: hat_effect(ctx, 133, true)
+  on_unequip: hat_effect(ctx, 133, false)
   type: armor
   view: 96
 - aegis_name: C_Scepter
@@ -209460,6 +211147,8 @@
   locations:
     - costume_garment
   name: Costume Snow Powder
+  on_equip: hat_effect(ctx, 150, true)
+  on_unequip: hat_effect(ctx, 150, false)
   type: armor
 - aegis_name: 1Para_Manteau_A
   armor_level: 1
@@ -209831,6 +211520,8 @@
   locations:
     - costume_garment
   name: Costume Samba Carnival
+  on_equip: hat_effect(ctx, 162, true)
+  on_unequip: hat_effect(ctx, 162, false)
   type: armor
   view: 112
 - aegis_name: C_Nydhog_Rumor
@@ -209949,6 +211640,8 @@
   locations:
     - costume_garment
   name: Costume Swirling Flame
+  on_equip: hat_effect(ctx, 164, true)
+  on_unequip: hat_effect(ctx, 164, false)
   type: armor
 - aegis_name: Avareco
   armor_level: 1
@@ -210409,6 +212102,8 @@
   locations:
     - costume_garment
   name: Costume Melody Wings
+  on_equip: hat_effect(ctx, 173, true)
+  on_unequip: hat_effect(ctx, 173, false)
   type: armor
   view: 126
 - aegis_name: C_Diabolic_Rock_Guitar
@@ -210939,6 +212634,8 @@
   locations:
     - costume_garment
   name: Costume Blue Magic Circle
+  on_equip: hat_effect(ctx, 171, true)
+  on_unequip: hat_effect(ctx, 171, false)
   type: armor
 - aegis_name: C_Back_Ribbon_Bell_BU
   armor_level: 1
@@ -210954,6 +212651,8 @@
   locations:
     - costume_garment
   name: Costume Astra Blessing
+  on_equip: hat_effect(ctx, 175, true)
+  on_unequip: hat_effect(ctx, 175, false)
   type: armor
 - aegis_name: Comp_Anti_Manteau_TH
   armor_level: 1
@@ -212047,6 +213746,8 @@
   locations:
     - costume_garment
   name: Costume Serpentine Vision
+  on_equip: hat_effect(ctx, 180, true)
+  on_unequip: hat_effect(ctx, 180, false)
   type: armor
 - aegis_name: C_Skia_Doll
   armor_level: 1
@@ -212065,6 +213766,8 @@
   locations:
     - costume_garment
   name: Costume Dark Lord Cloak
+  on_equip: hat_effect(ctx, 185, true)
+  on_unequip: hat_effect(ctx, 185, false)
   type: armor
   view: 164
 - aegis_name: C_Moonlight_Bell
@@ -212199,6 +213902,8 @@
   locations:
     - costume_garment
   name: Costume Sakura Falling
+  on_equip: hat_effect(ctx, 186, true)
+  on_unequip: hat_effect(ctx, 186, false)
   type: armor
 - aegis_name: C_Lop_Bunny_Cloak
   armor_level: 1
@@ -212214,6 +213919,8 @@
   locations:
     - costume_garment
   name: Costume Magic Wonderland
+  on_equip: hat_effect(ctx, 183, true)
+  on_unequip: hat_effect(ctx, 183, false)
   type: armor
 - aegis_name: C_Pope_Doll
   armor_level: 1
@@ -212341,6 +214048,7 @@
   locations:
     - garment
   name: Hunting Scarf
+  on_unequip: status_end(ctx, :sc_unlimit)
   refineable: true
   slots: 1
   type: armor
@@ -212356,6 +214064,7 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_unequip: status_end(ctx, :sc_unlimit)
   refineable: true
   slots: 1
   type: armor
@@ -214193,6 +215902,8 @@
   locations:
     - costume_garment
   name: Costume Interdimensional Rift (Garment)
+  on_equip: hat_effect(ctx, 236, true)
+  on_unequip: hat_effect(ctx, 236, false)
   type: armor
   view: 2529
 - aegis_name: C_CLB_SS_LT
@@ -214316,6 +216027,8 @@
   locations:
     - costume_garment
   name: Costume Fallen Heaven Lost Wing
+  on_equip: hat_effect(ctx, 239, true)
+  on_unequip: hat_effect(ctx, 239, false)
   type: armor
   view: 225
 - aegis_name: C_Archmage_Wand
@@ -214364,6 +216077,8 @@
   locations:
     - costume_garment
   name: Costume Summer Beach
+  on_equip: hat_effect(ctx, 238, true)
+  on_unequip: hat_effect(ctx, 238, false)
   type: armor
 - aegis_name: Olympus_Wing_LT
   armor_level: 2
@@ -214697,6 +216412,8 @@
   no_cart: true
   no_guild_storage: true
   no_trade: true
+  on_equip: hat_effect(ctx, 243, true)
+  on_unequip: hat_effect(ctx, 243, false)
   type: armor
   view: 249
 - aegis_name: C_ROS2024_Wing_2
@@ -214832,6 +216549,8 @@
   locations:
     - costume_garment
   name: Costume Autumn Full Moon
+  on_equip: hat_effect(ctx, 216, true)
+  on_unequip: hat_effect(ctx, 216, false)
   type: armor
 - aegis_name: Blessing_Of_Yggdrasil
   armor_level: 1
@@ -215216,6 +216935,8 @@
   locations:
     - costume_garment
   name: Costume ROS 2025 Champion Coat
+  on_equip: hat_effect(ctx, 277, true)
+  on_unequip: hat_effect(ctx, 277, false)
   type: armor
   view: 282
 - aegis_name: C_Clock_Rod
@@ -215274,6 +216995,8 @@
   locations:
     - costume_garment
   name: Costume Cursed Serpent
+  on_equip: hat_effect(ctx, 282, true)
+  on_unequip: hat_effect(ctx, 282, false)
   type: armor
   view: 291
 - aegis_name: C_Tan_Spear
@@ -215519,6 +217242,8 @@
   locations:
     - costume_garment
   name: Costume Angel's Gift
+  on_equip: hat_effect(ctx, 292, true)
+  on_unequip: hat_effect(ctx, 292, false)
   type: armor
   view: 302
 - aegis_name: C_Sakura_Rod_PK
@@ -215620,6 +217345,22 @@
   locations:
     - both_accessory
   name: Capricon Ring
+  on_equip: |-
+    ctx = bonus(ctx, :perfect_dodge, 100)
+    ctx = bonus(ctx, :max_sp, 100)
+    ctx = bonus(ctx, :atk_rate, 5)
+    ctx = bonus(ctx, :matk_rate, 5)
+    ctx = bonus(ctx, {:skill_use_sp, 150}, 2)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :rogue)) do
+      ctx = bonus(ctx, :aspd_rate, 5)
+      ctx = bonus(ctx, :atk_rate, 5)
+      ctx = bonus(ctx, :matk_rate, 5)
+      ctx = bonus(ctx, :delay_rate, -30)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: armor
   weight: 100
 - aegis_name: Virgo_Ring_J
@@ -215915,6 +217656,23 @@
   locations:
     - both_accessory
   name: Gemini Ring
+  on_equip: |-
+    ctx = bonus(ctx, :hit, 50)
+    ctx = bonus(ctx, :max_sp, 100)
+    ctx = bonus(ctx, :delay_rate, -5)
+    ctx = bonus(ctx, :atk_rate, 5)
+    ctx = bonus(ctx, :matk_rate, 5)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && (job_is(ctx, :base_job, :bard) || job_is(ctx, :base_job, :dancer))) do
+      ctx = bonus(ctx, :delay_rate, -5)
+      ctx = bonus(ctx, :atk_rate, 5)
+      ctx = bonus(ctx, :matk_rate, 5)
+      ctx = bonus(ctx, {:skill_atk, 394}, 300)
+      ctx = bonus(ctx, {:skill_varcast_rate, 394}, -50)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: armor
   weight: 100
 - aegis_name: Fallen_Angel_tear
@@ -215939,6 +217697,27 @@
   locations:
     - both_accessory
   name: Pisces Ring
+  on_equip: |-
+    ctx = bonus(ctx, :max_sp, 100)
+    ctx = bonus(ctx, :delay_rate, -5)
+    ctx = bonus(ctx, :matk_rate, 5)
+    ctx = bonus(ctx, {:skill_use_sp, 14}, 5)
+    ctx = bonus(ctx, {:skill_use_sp, 19}, 5)
+    ctx = bonus(ctx, {:skill_use_sp, 20}, 5)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :sage)) do
+      ctx = bonus(ctx, :aspd_rate, 10)
+      ctx = bonus(ctx, :delay_rate, -5)
+      ctx = bonus(ctx, {:skill_atk, 14}, 50)
+      ctx = bonus(ctx, {:skill_atk, 19}, 50)
+      ctx = bonus(ctx, {:skill_atk, 20}, 50)
+      ctx = bonus(ctx, {:skill_varcast_rate, 14}, -50)
+      ctx = bonus(ctx, {:skill_varcast_rate, 19}, -50)
+      ctx = bonus(ctx, {:skill_varcast_rate, 20}, -50)
+      ctx
+    else
+      ctx
+    end
+    ctx
   type: armor
   weight: 100
 - aegis_name: Pendant_of_Solomon
@@ -216601,6 +218380,7 @@
   locations:
     - both_accessory
   name: Soul Expansion Ring
+  on_unequip: status_end(ctx, :sc_telekinesis_intense)
   slots: 1
   type: armor
   weight: 100
@@ -217382,6 +219162,7 @@
   locations:
     - both_accessory
   name: Ring of Ceryneian
+  on_unequip: status_end(ctx, :sc_unlimit)
   slots: 1
   type: armor
   weight: 100
@@ -218093,6 +219874,12 @@
   locations:
     - both_accessory
   name: Traveler Ring
+  on_unequip: |-
+    if (band(job_mapid(ctx), 65535) == 4611) do
+      status_end(ctx, :sc_unlimit)
+    else
+      ctx
+    end
   slots: 1
   type: armor
   weight: 300
@@ -220928,6 +222715,7 @@
   locations:
     - left_accessory
   name: Ring of Storm
+  on_unequip: status_end(ctx, :sc_unlimit)
   slots: 1
   type: armor
   weight: 100
@@ -223225,6 +225013,7 @@
   locations:
     - right_accessory
   name: Document Archer
+  on_unequip: status_end(ctx, :sc_unlimit)
   slots: 1
   type: armor
   weight: 100
@@ -224103,6 +225892,7 @@
   locations:
     - both_accessory
   name: Drop of Seven Colors
+  on_unequip: status_end(ctx, :sc_telekinesis_intense)
   slots: 1
   type: armor
   weight: 100
@@ -236375,6 +238165,27 @@
     - right_hand
   magic_attack: 10
   name: Gemini Violin
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = bonus(ctx, :atk, (40 + base_level(ctx)))
+    ctx = bonus(ctx, :matk, (40 + base_level(ctx)))
+    ctx = bonus(ctx, :delay_rate, -10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :bard)) do
+      ctx = bonus(ctx, :atk_rate, 50)
+      ctx = bonus(ctx, :matk_rate, 25)
+      ctx = bonus(ctx, {:skill_atk, 394}, 200)
+      ctx = if (refine(ctx) >= 7) do
+        ctx = bonus(ctx, {:ignore_def_race, :all}, if((refine(ctx) >= 9), do: (50 + 50), else: 50))
+        ctx = bonus(ctx, {:ignore_mdef_race, :all}, if((refine(ctx) >= 9), do: (50 + 50), else: 50))
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   slots: 1
@@ -237452,6 +239263,27 @@
     - right_hand
   magic_attack: 10
   name: Gemini Rope
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = bonus(ctx, :atk, (40 + base_level(ctx)))
+    ctx = bonus(ctx, :matk, (40 + base_level(ctx)))
+    ctx = bonus(ctx, :delay_rate, -10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :dancer)) do
+      ctx = bonus(ctx, :atk_rate, 50)
+      ctx = bonus(ctx, :matk_rate, 25)
+      ctx = bonus(ctx, {:skill_atk, 394}, 200)
+      ctx = if (refine(ctx) >= 7) do
+        ctx = bonus(ctx, {:ignore_def_race, :all}, if((refine(ctx) >= 9), do: (50 + 50), else: 50))
+        ctx = bonus(ctx, {:ignore_mdef_race, :all}, if((refine(ctx) >= 9), do: (50 + 50), else: 50))
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 2
   refineable: true
   slots: 1
@@ -243293,6 +245125,32 @@
     - both_hand
   magic_attack: 10
   name: Pisces Staff of Soul
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = bonus(ctx, :matk, (50 + base_level(ctx)))
+    ctx = bonus(ctx, :delay_rate, -10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :sage)) do
+      ctx = bonus(ctx, :aspd_rate, 10)
+      ctx = bonus(ctx, :matk_rate, 25)
+      ctx = bonus(ctx, {:skill_atk, 19}, 100)
+      ctx = bonus(ctx, {:skill_atk, 14}, 100)
+      ctx = bonus(ctx, {:skill_atk, 20}, 100)
+      ctx = bonus(ctx, {:skill_atk, 90}, 100)
+      ctx = bonus(ctx, {:subele, :fire}, 10)
+      ctx = bonus(ctx, {:subele, :water}, 10)
+      ctx = bonus(ctx, {:subele, :wind}, 10)
+      ctx = bonus(ctx, {:subele, :earth}, 10)
+      ctx = bonus(ctx, {:subclass, :boss}, 40)
+      ctx = if (refine(ctx) >= 7) do
+        bonus(ctx, {:ignore_mdef_race, :all}, if((refine(ctx) >= 9), do: (50 + 50), else: 50))
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 1
   refineable: true
   slots: 1
@@ -245231,6 +247089,28 @@
   locations:
     - both_hand
   name: Capricorn Thief Bow
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = bonus(ctx, :atk, (40 + base_level(ctx)))
+    ctx = bonus(ctx, :matk, (40 + base_level(ctx)))
+    ctx = bonus(ctx, :aspd_rate, 10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :rogue)) do
+      ctx = bonus(ctx, :perfect_dodge, 100)
+      ctx = bonus(ctx, :atk_rate, 50)
+      ctx = bonus(ctx, :matk_rate, 25)
+      ctx = bonus(ctx, {:subclass, :boss}, 50)
+      ctx = if (refine(ctx) >= 7) do
+        ctx = bonus(ctx, {:ignore_def_race, :all}, if((refine(ctx) >= 9), do: (50 + 50), else: 50))
+        ctx = bonus(ctx, {:ignore_mdef_race, :all}, if((refine(ctx) >= 9), do: (50 + 50), else: 50))
+        ctx
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 5
   refineable: true
   slots: 1
@@ -245359,6 +247239,25 @@
   locations:
     - both_hand
   name: Sagittarius Hunter Bow
+  on_equip: |-
+    ctx = bonus(ctx, :unbreakable_weapon, 1)
+    ctx = bonus(ctx, :atk, (70 + base_level(ctx)))
+    ctx = bonus(ctx, :aspd_rate, 10)
+    ctx = if ((band(job_mapid(ctx), 4096) != 0) && job_is(ctx, :base_job, :hunter)) do
+      ctx = bonus(ctx, :delay_rate, -10)
+      ctx = bonus(ctx, :atk_rate, 50)
+      ctx = bonus(ctx, :long_atk_rate, 25)
+      ctx = bonus(ctx, {:subclass, :boss}, 50)
+      ctx = if (refine(ctx) >= 7) do
+        bonus(ctx, {:ignore_def_race, :all}, if((refine(ctx) >= 9), do: (50 + 50), else: 50))
+      else
+        ctx
+      end
+      ctx
+    else
+      ctx
+    end
+    ctx
   range: 5
   refineable: true
   slots: 1

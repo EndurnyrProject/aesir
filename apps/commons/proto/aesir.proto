@@ -317,6 +317,8 @@ message Envelope {
     DoridoriRequest doridori_request = 245;  // c2s zone
     // 246: private TaeKwon Mission target and progress
     TaekwonMissionInfo taekwon_mission_info = 246;  // s2c zone gameplay
+    // 247: persistent hat effects worn by a unit
+    UnitHatEffects unit_hat_effects = 247;  // s2c zone world
   }
 }
 
@@ -1924,6 +1926,15 @@ message SpriteChange {
   uint32 type = 2;
   uint32 val = 3;
   uint32 val2 = 4;
+}
+
+// Server -> client, hat effects turned on or off on a unit (replaces RO
+// ZC_EQUIPMENT_EFFECT 0x0A3B). Sent for one effect when it changes, and for
+// every active one after the unit's UnitSpawn and to the owner on map load.
+message UnitHatEffects {
+  uint32 gid = 1;
+  bool enabled = 2;
+  repeated uint32 effect_ids = 3;  // HAT_EF_* / FOOTPRINT_EF_* ids
 }
 
 // Server -> client, an entity was resurrected (replaces RO ZC_RESURRECTION 0x0148).

@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Resolver do
   alias Aesir.ZoneServer.Mmo.BattleFlag
   alias Aesir.ZoneServer.Mmo.EffectId
   alias Aesir.ZoneServer.Mmo.Efst
+  alias Aesir.ZoneServer.Mmo.HatEffectId
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemGroups
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items
   alias Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.CatalogNotLoadedError
@@ -696,6 +697,25 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Resolver do
     end
   end
 
+  # Statuses scripts end that have no Aesir module yet: nobody can hold one, so
+  # ending it does nothing until its status exists. Starting one stays
+  # unresolved.
+  @ended_only_statuses %{
+    "SC_HOVERING" => :sc_hovering,
+    "SC_RECOGNIZEDSPELL" => :sc_recognizedspell,
+    "SC_TELEKINESIS_INTENSE" => :sc_telekinesis_intense,
+    "SC_UNLIMIT" => :sc_unlimit
+  }
+
+  @doc """
+  Resolves the status an `sc_end` names. Besides every status
+  `resolve_status/1` knows, it accepts the ones Aesir does not have yet.
+  """
+  @spec resolve_ended_status(String.t()) :: {:ok, atom()} | error()
+  def resolve_ended_status(symbol) when is_binary(symbol) do
+    with {:error, _unknown} <- resolve_status(symbol), do: lookup(@ended_only_statuses, symbol)
+  end
+
   @spec lookup_folded(map(), String.t()) :: {:ok, term()} | error()
   defp lookup_folded(table, symbol) do
     case Map.fetch(table, String.downcase(symbol)) do
@@ -886,6 +906,19 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Resolver do
   end
 
   def resolve_effect(symbol) when is_binary(symbol), do: unknown(symbol)
+
+  @doc "Resolves a `HAT_EF_*` or `FOOTPRINT_EF_*` constant to its numeric hat effect id."
+  @spec resolve_hat_effect(String.t()) :: {:ok, pos_integer()} | error()
+  def resolve_hat_effect(symbol) when is_binary(symbol) do
+    Code.ensure_loaded(HatEffectId)
+
+    with {:ok, atom} when atom not in [:hat_ef_min, :hat_ef_max] <- existing_atom(symbol),
+         id when is_integer(id) <- HatEffectId.id(atom) do
+      {:ok, id}
+    else
+      _ -> unknown(symbol)
+    end
+  end
 
   @doc "Resolves a known `EFST_*` icon constant to its generated numeric identifier."
   @spec resolve_status_icon(String.t()) :: {:ok, non_neg_integer()} | error()

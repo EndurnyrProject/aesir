@@ -86,13 +86,16 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
     multiset check (optionally negated with `!`), or a job comparison:
     `Class`/`BaseClass`/`BaseJob` `==`/`!=` a `Job_*` constant compiles to
     `{:job_cmp, op, reader, job}`, resolved through `JobLineage` at runtime. A
-    read outside this vocabulary, such as `eaclass()`, is unsupported.
+    read outside this vocabulary is unsupported.
+  - `hateffect <HAT_EF_*>,<flag>` — `{:hat_effect, id, enabled?}`, turning a
+    persistent unit effect on or off; the flag is `true` or `false`.
   - Equipment reads use the wearer's slot snapshot: `getequipid(slot)`,
     `getequiprefinerycnt(slot)`, and `getiteminfo(getequipid(slot), ITEMINFO_VIEW)`.
     Empty slots retain the script command's `-1` id/view and `0` refine defaults.
   - Numeric expressions in conditions use zero/nonzero truthiness.
   - Expressions are input-pure only: integer literals (including negated),
-    `getrefine()` -> `:refine`, `BaseLevel` -> `:base_level`, `JobLevel` ->
+    `getrefine()` -> `:refine`, `eaclass()` -> `:job_mapid` (the wearer's job
+    bitfield), the `&` mask -> `:band`, `BaseLevel` -> `:base_level`, `JobLevel` ->
     `:job_level`, inlined `.@var`, `+ - * /` arithmetic (`/` -> `:div`, matching
     C/Elixir truncating integer division), and the `cond ? a : b` ternary ->
     `{:ternary, cond, a, b}`, `getskilllv(<skill>)` -> `{:skill_lv, id}`
@@ -401,6 +404,9 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
        when context in [:put_on, :unequip | @nested_contexts],
        do: compile_status_end(args)
 
+  defp compile_context_instr({:cmd, "hateffect", args}, _env, _context),
+    do: compile_hat_effect(args)
+
   defp compile_context_instr({:cmd, "heal", args}, env, context)
        when context in [:put_on, :unequip | @nested_contexts],
        do: compile_heal(args, env)
@@ -563,11 +569,19 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
   defp compile_status_start(args, _env), do: unsupported({:status_start_shape, args})
 
   defp compile_status_end([{:name, symbol}]) do
-    with {:ok, status} <- resolve(&Resolver.resolve_status/1, symbol),
+    with {:ok, status} <- resolve(&Resolver.resolve_ended_status/1, symbol),
          do: {:ok, {:status_end, status}}
   end
 
   defp compile_status_end(args), do: unsupported({:status_end_shape, args})
+
+  defp compile_hat_effect([{:name, symbol}, {:name, flag}])
+       when flag in ["true", "false"] do
+    with {:ok, id} <- resolve(&Resolver.resolve_hat_effect/1, symbol),
+         do: {:ok, {:hat_effect, id, flag == "true"}}
+  end
+
+  defp compile_hat_effect(args), do: unsupported({:hat_effect_shape, args})
 
   defp compile_heal([hp_ast, sp_ast], env) do
     with {:ok, hp} <- compile_expr(hp_ast, env),
@@ -1409,6 +1423,10 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
 
   defp compile_expr({:call, "getrefine", []}, _env), do: {:ok, :refine}
 
+  # `eaclass()` and the `&` masks scripts test it with (`eaclass()&EAJL_THIRD`).
+  defp compile_expr({:call, "eaclass", []}, _env), do: {:ok, :job_mapid}
+  defp compile_expr({:bin, :&, lhs, rhs}, env), do: compile_math(:band, lhs, rhs, env)
+
   defp compile_expr({:call, "gettime", [selector]}, env) do
     with {:ok, selector} <- compile_expr(selector, env), do: {:ok, {:gettime, selector}}
   end
@@ -1550,7 +1568,9 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.EquipCodegen do
     with {:ok, expr} <- compile_expr(slot, env), do: {:ok, {:equip_item, field, expr}}
   end
 
-  @spec compile_math(:min | :max | :pow, term(), term(), %{String.t() => EquipScript.expr()}) ::
+  @spec compile_math(:min | :max | :pow | :band, term(), term(), %{
+          String.t() => EquipScript.expr()
+        }) ::
           {:ok, EquipScript.expr()} | {:error, {:unsupported, detail()}}
   defp compile_math(op, lhs, rhs, env) do
     with {:ok, l} <- compile_expr(lhs, env),

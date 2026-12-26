@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.DyeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
+  alias Aesir.ZoneServer.Unit.Player.HatEffects
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SkillListView
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -206,6 +207,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
 
     {state, events}
   end
+
+  defp run_effect({:hat_effect, id, enabled?}, state, _start, _source),
+    do: {HatEffects.set(state, id, enabled?), []}
 
   defp run_effect({:heal, hp, sp}, state, _start, _source) do
     {:noreply, state} = HealthHandler.apply_forced_heal(hp, sp, state)

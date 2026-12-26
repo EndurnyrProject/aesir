@@ -473,6 +473,36 @@ defmodule Aesir.ZoneServer.Unit.InventoryTest do
     end
   end
 
+  describe "with_carried_ammo/2" do
+    test "a weapon that fires ammunition takes the worn ammunition with it" do
+      # Bow, Violin, Rope, Six Shooter (renewal and classic catalogs share them).
+      for weapon <- [1701, 1901, 1950, 13_100] do
+        inv =
+          inventory([
+            item(nameid: weapon, equip: @both_hand),
+            item(nameid: 1750, amount: 10),
+            item(nameid: 1750, amount: 10, equip: 32_768)
+          ])
+
+        assert Inventory.with_carried_ammo(inv, [0]) == [0, 2]
+        assert Inventory.with_carried_ammo(inv, [2, 0]) == [2, 0]
+      end
+    end
+
+    test "any other item, or an unworn weapon, leaves it on" do
+      inv =
+        inventory([
+          item(nameid: @sword, equip: @right_hand),
+          item(nameid: 1701),
+          item(nameid: 1750, amount: 10, equip: 32_768)
+        ])
+
+      assert Inventory.with_carried_ammo(inv, [0]) == [0]
+      assert Inventory.with_carried_ammo(inv, [1]) == [1]
+      assert Inventory.with_carried_ammo(inv, []) == []
+    end
+  end
+
   describe "equipped_items/1" do
     test "returns only items with a non-zero equip bitmask, keyed by index" do
       inv =

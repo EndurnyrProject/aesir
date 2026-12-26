@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScriptTest do
   alias Aesir.ZoneServer.Guild.Manager, as: GuildManager
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.ItemManagement.EquipScript
+  alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
 
   setup :set_mimic_from_context
 
@@ -235,6 +236,21 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.EquipScriptTest do
 
       assert program |> EquipScript.to_source() |> EquipScript.parse!() == program
       assert EquipScript.evaluate(program, on(2)).effects == [{:heal, 50, -30}]
+    end
+
+    test "round-trips and evaluates hat effects and the job bitfield" do
+      program = [
+        {:if, {:!=, {:band, :job_mapid, 0x1000}, 0}, [{:hat_effect, 12, true}],
+         [{:hat_effect, 12, false}]}
+      ]
+
+      assert program |> EquipScript.to_source() |> EquipScript.parse!() == program
+
+      for {job, effect} <- [{:warlock, true}, {:wizard, false}] do
+        {:ok, job_id} = AvailableJobs.job_name_to_id(job)
+        inputs = Map.put(on(0), :job_id, job_id)
+        assert EquipScript.evaluate(program, inputs).effects == [{:hat_effect, 12, effect}]
+      end
     end
 
     test "rejects malformed status shapes and reserves :infinite for duration" do

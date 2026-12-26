@@ -30,7 +30,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
   separate "clear the bitmask" write because the row, bitmask included, ceases
   to exist. A worn item whose refine changed or that broke is taken off (and
   put back on when it survived) in memory by `EquipmentHandler.committed_refine/4`,
-  as the reference's refine commands unequip and re-equip it. Broadcasting the
+  as the reference's refine commands unequip and re-equip it. The ammunition of a
+  worn weapon goes off with it and stays off, in the same transaction. Broadcasting the
   result and re-sending the item view are the caller's job (DSL routing,
   `ScriptEffectHandler`), not this module's.
   """
@@ -156,7 +157,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
     Persistence.transaction(fn ->
       with {:ok, inventory, _change} <-
              InventoryOps.remove(state.character_id, state.inventory, ctx.ore_index, 1) do
-        apply_weapon_skill_outcome(state.character_id, inventory, index, ctx.item, outcome)
+        state.character_id
+        |> apply_weapon_skill_outcome(inventory, index, ctx.item, outcome)
+        |> carry_off_ammo(state, index)
       end
     end)
   end
@@ -223,7 +226,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
           {PlayerState.t(), {:ok, non_neg_integer()} | {:error, reason()}}
   defp apply_success(state, index, item, new_refine) do
     case Persistence.transaction(fn ->
-           update_refine(state.inventory, index, item, new_refine)
+           state.inventory
+           |> update_refine(index, item, new_refine)
+           |> carry_off_ammo(state, index)
          end) do
       {:ok, inventory} ->
         advanced = advance_state(state, inventory, state.zeny, index, {:success, new_refine})
@@ -269,7 +274,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
   defp apply_fail(state, index, item) do
     char_id = state.character_id
 
-    case Persistence.transaction(fn -> destroy_item(char_id, state.inventory, index, item) end) do
+    case Persistence.transaction(fn ->
+           char_id
+           |> destroy_item(state.inventory, index, item)
+           |> carry_off_ammo(state, index)
+         end) do
       {:ok, inventory} ->
         {advance_state(state, inventory, state.zeny, index, {:break}), {:ok, :destroyed}}
 
@@ -435,7 +444,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
                consume_blessing(char_id, inv1, use_blessing?, ctx.blessing_index, level_info),
              {:ok, _character} <-
                CharacterPersistence.update_character(char_id, %{zeny: new_zeny}) do
-          apply_outcome(char_id, inv2, index, item, outcome)
+          apply_outcome(state, inv2, index, item, outcome)
         end
       end)
 
@@ -468,28 +477,36 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
   end
 
   @spec apply_outcome(
-          integer(),
+          PlayerState.t(),
           Inventory.t(),
           non_neg_integer(),
           InventoryItem.t(),
           Refine.result()
         ) ::
           {:ok, Inventory.t()} | {:error, term()}
-  defp apply_outcome(_char_id, inventory, index, item, {:success, new_level}) do
-    update_refine(inventory, index, item, new_level)
+  defp apply_outcome(state, inventory, index, item, {raised_or_lowered, new_level})
+       when raised_or_lowered in [:success, :downgrade] do
+    inventory |> update_refine(index, item, new_level) |> carry_off_ammo(state, index)
   end
 
-  defp apply_outcome(_char_id, inventory, index, item, {:downgrade, new_level}) do
-    update_refine(inventory, index, item, new_level)
+  defp apply_outcome(state, inventory, index, item, {:break}) do
+    state.character_id
+    |> destroy_item(inventory, index, item)
+    |> carry_off_ammo(state, index)
   end
 
-  defp apply_outcome(char_id, inventory, index, item, {:break}) do
-    with {:ok, persisted, _change} <- InventoryOps.remove(char_id, inventory, index, item.amount) do
-      {:ok, persisted}
-    end
+  defp apply_outcome(_state, inventory, _index, _item, {:fail}), do: {:ok, inventory}
+
+  # Refining a worn weapon takes it off, and the ammunition it fires with it;
+  # only the weapon goes back on.
+  @spec carry_off_ammo({:ok, Inventory.t()} | {:error, term()}, PlayerState.t(), integer()) ::
+          {:ok, Inventory.t()} | {:error, term()}
+  defp carry_off_ammo({:ok, inventory}, state, index) do
+    ammo = Inventory.with_carried_ammo(state.inventory, [index]) -- [index]
+    InventoryOps.unequip_many(state.character_id, inventory, ammo)
   end
 
-  defp apply_outcome(_char_id, inventory, _index, _item, {:fail}), do: {:ok, inventory}
+  defp carry_off_ammo({:error, _reason} = error, _state, _index), do: error
 
   @spec update_refine(Inventory.t(), non_neg_integer(), InventoryItem.t(), non_neg_integer()) ::
           {:ok, Inventory.t()} | {:error, term()}

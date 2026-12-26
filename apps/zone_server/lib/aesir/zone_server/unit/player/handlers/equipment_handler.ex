@@ -254,12 +254,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
 
   defp unequip(server_index, %{game_state: game_state} = state) do
     case Inventory.unequip(game_state.inventory, server_index) do
-      {:ok, new_inventory, {:unequipped, _index} = change} ->
+      {:ok, _new_inventory, _change} ->
         if StatusInterpreter.equip_change_blocked?(:player, game_state.character_id) do
           send_packet(state, unequip_failure_result(server_index))
           {:noreply, state}
         else
-          commit_unequip(server_index, new_inventory, change, state)
+          commit_unequip(server_index, state)
         end
 
       {:error, _reason} ->
@@ -275,8 +275,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   @spec force_unequip(non_neg_integer(), SessionState.t()) :: {:noreply, SessionState.t()}
   def force_unequip(server_index, %{game_state: game_state} = state) do
     case Inventory.unequip(game_state.inventory, server_index) do
-      {:ok, new_inventory, {:unequipped, _index} = change} ->
-        commit_unequip(server_index, new_inventory, change, state)
+      {:ok, _new_inventory, _change} ->
+        commit_unequip(server_index, state)
 
       {:error, _reason} ->
         {:noreply, state}
@@ -286,6 +286,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   @doc """
   Acknowledges each item already persisted as unequipped, ends the
   statuses the removal ends and recalculates from the committed inventory.
+  `indices` include the ammunition the items carried off
+  (`Inventory.with_carried_ammo/2`).
   """
   @spec committed_unequip([non_neg_integer()], Inventory.t(), SessionState.t()) ::
           SessionState.t()
@@ -313,7 +315,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
       {:ok, []} ->
         {:ok, state}
 
-      {:ok, indices} ->
+      {:ok, ineligible} ->
+        indices = Inventory.with_carried_ammo(game_state.inventory, ineligible)
+
         with {:ok, persisted} <-
                InventoryOps.unequip_many(
                  game_state.character_id,
@@ -464,23 +468,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
     end
   end
 
-  defp commit_unequip(server_index, new_inventory, change, state) do
-    %{game_state: game_state} = state
-    mask = unequipped_mask(game_state.inventory, server_index)
+  defp commit_unequip(server_index, %{game_state: game_state} = state) do
+    %{character_id: char_id, inventory: inventory} = game_state
+    indices = Inventory.with_carried_ammo(inventory, [server_index])
 
-    case InventoryOps.apply_change(
-           game_state.character_id,
-           game_state.inventory,
-           new_inventory,
-           change
-         ) do
+    case persist_unequip(char_id, inventory, indices) do
       {:ok, persisted} ->
-        acknowledge = fn -> send_packet(state, unequip_success_result(server_index, mask)) end
-
-        state =
-          sync_committed_inventory(game_state, persisted, [server_index], [], state, acknowledge)
-
-        {:noreply, state}
+        {:noreply, committed_unequip(indices, persisted, state)}
 
       {:error, reason} ->
         Logger.warning(
@@ -491,6 +485,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
         {:noreply, state}
     end
   end
+
+  defp persist_unequip(char_id, inventory, [index]) do
+    {:ok, new_inventory, change} = Inventory.unequip(inventory, index)
+    InventoryOps.apply_change(char_id, inventory, new_inventory, change)
+  end
+
+  defp persist_unequip(char_id, inventory, indices),
+    do: InventoryOps.unequip_many(char_id, inventory, indices)
 
   defp unequip_acknowledger(indices, inventory, state) do
     fn ->
@@ -533,8 +535,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
   recalculations (Upgrade Weapon, a destroying refine), `:no_recalculation`
   when only the put-on recalculates (a refine that raises or lowers the item).
   The statuses its scripts end and start are reconciled by the session when it
-  commits the state. No row is written again and no request or synchronous
-  session call is issued. An item not worn only advances the inventory.
+  commits the state. A weapon that fires ammunition carries it off for good
+  (`Inventory.with_carried_ammo/2`; `persisted` already holds it unworn). No row
+  is written again and no request or synchronous session call is issued: the
+  owner is told by `publish_worn_change/2`. An item not worn only advances the
+  inventory.
   """
   @spec committed_refine(
           PlayerState.t(),
@@ -552,13 +557,42 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler do
           item -> Map.put(persisted, index, %{item | equip: 0})
         end
 
-      unrecalculated = if take_off == :recalculate, do: [], else: [index]
-      unequipped = advance_unequipped(previous, taken_off, [index], unrecalculated)
+      removed = Inventory.with_carried_ammo(previous.inventory, [index])
+      unrecalculated = if take_off == :recalculate, do: [], else: removed
+      unequipped = advance_unequipped(previous, taken_off, removed, unrecalculated)
 
       enforce_weapon_requirements(unequipped)
 
       if Map.has_key?(persisted, index), do: advance(unequipped, persisted), else: unequipped
     end
+  end
+
+  @doc """
+  Tells the owner, and the players around for the looks, what a refine
+  (`committed_refine/4`) changed since `previous`: the rows it only took off,
+  the stat window, the granted skills and the appearance. Sends nothing when
+  the worn rows are the same.
+  """
+  @spec publish_worn_change(map(), PlayerState.t()) :: :ok
+  def publish_worn_change(%{game_state: game_state} = state, previous) do
+    worn = Inventory.equipped_items(previous.inventory)
+    now_worn = Inventory.equipped_items(game_state.inventory)
+
+    if now_worn != worn do
+      gone = Map.drop(worn, Map.keys(now_worn))
+
+      for {index, %{equip: mask}} <- gone,
+          Map.has_key?(game_state.inventory, index),
+          do: send_packet(state, unequip_success_result(index, mask))
+
+      sync_after_change(game_state, state)
+      maybe_refresh_skill_list(state, previous.stats, game_state)
+
+      # An item that went back on looks the same.
+      if gone != %{}, do: notify_appearance(state, previous.stats.equipment, game_state)
+    end
+
+    :ok
   end
 
   # Taking items off recalculates in full even while a pending landing holds

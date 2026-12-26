@@ -237,8 +237,8 @@ defmodule Mix.Tasks.Aesir.Import.Items do
   # The item's `Script`, `EquipScript` and `UnEquipScript` are independent
   # hooks: one that does not transpile is dropped and reported, the others are
   # kept. The put-on and take-off hooks run outside the stat calculation, so
-  # only effects (status starts and ends, heals and conditions over them) are
-  # kept there.
+  # only effects (status starts and ends, heals, hat effects and conditions over
+  # them) are kept there.
   defp transpile_equipment(definition, script, equip_script, unequip_script) do
     {definition, script_failure} =
       if is_binary(script),
@@ -284,6 +284,7 @@ defmodule Mix.Tasks.Aesir.Import.Items do
   defp effect_instruction?({:status_start, _status, _duration, _value}), do: true
   defp effect_instruction?({:status_end, _status}), do: true
   defp effect_instruction?({:heal, _hp, _sp}), do: true
+  defp effect_instruction?({:hat_effect, _id, _enabled?}), do: true
 
   defp effect_instruction?({:if, _condition, then_program, else_program}) do
     Enum.all?(then_program ++ else_program, &effect_instruction?/1)

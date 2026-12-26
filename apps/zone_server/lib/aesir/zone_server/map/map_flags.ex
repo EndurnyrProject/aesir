@@ -31,7 +31,7 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
   rejected so typos stay inert. `nopetcapture` is for pet capture restrictions;
   `noexppenalty` and `nozenypenalty` are for death penalties; `nobranch` refuses
   Dead Branch items; `monster_noteleport` refuses a scripted warp (`unitwarp`)
-  of a monster that is not a slave.
+  of a monster that is not a slave; `nocostume` hides hat effects.
   """
 
   import Aesir.ZoneServer.EtsTable, only: [table_for: 1]
@@ -81,6 +81,7 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
           | :nozenypenalty
           | :nobranch
           | :monster_noteleport
+          | :nocostume
   @type map_name :: String.t()
 
   @flags [
@@ -110,7 +111,8 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
     :noexppenalty,
     :nozenypenalty,
     :nobranch,
-    :monster_noteleport
+    :monster_noteleport,
+    :nocostume
   ]
   @static_woe_flags [:gvg_castle, :nosave, :noteleport, :nowarp, :noreturn]
 
