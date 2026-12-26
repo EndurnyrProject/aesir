@@ -1845,6 +1845,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
     end
   end
 
+  test "death ends the NPC dialog the player had open" do
+    script = start_supervised!({Agent, fn -> nil end}, restart: :temporary)
+    lock = {script, Process.monitor(script), 0x5000_0001}
+    state = %{build_state(100, :idle) | interaction_lock: lock}
+
+    {:noreply, dead} = HealthHandler.apply_damage(150, nil, state)
+
+    assert dead.interaction_lock == nil
+    watch = Process.monitor(script)
+    assert_receive {:DOWN, ^watch, :process, ^script, _reason}
+  end
+
   describe "handle_restart/2" do
     test "publishes full restored HP/SP before the save-point warp" do
       stub(WarpHandler, :warp, fn warp_state, _save_map, _save_x, _save_y ->

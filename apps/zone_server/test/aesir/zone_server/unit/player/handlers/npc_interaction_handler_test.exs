@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandlerTest do
 
   alias Aesir.Net.NpcInteract
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
 
   setup do
@@ -68,6 +69,45 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandlerTest do
     {:noreply, ^state} = NpcInteractionHandler.handle_interact(answer, state)
 
     assert_receive {:relayed, {:npc_interact, ^answer}}
+  end
+
+  describe "close_dialog/1" do
+    test "ends the waiting script and the menu beneath it, and closes the shop", context do
+      %{state: state, script: script, menu: menu, script_lock: script_lock, menu_lock: menu_lock} =
+        context
+
+      state = %{
+        state
+        | interaction_lock: script_lock,
+          dialog_backups: [{menu_lock, nil}],
+          npc_shop: 0x5000_0009
+      }
+
+      watches = Enum.map([script, menu], &Process.monitor/1)
+      closed = NpcInteractionHandler.close_dialog(state)
+
+      assert %{interaction_lock: nil, dialog_backups: [], npc_shop: nil} = closed
+      for watch <- watches, do: assert_receive({:DOWN, ^watch, :process, _pid, :shutdown})
+      {_pid, ref, _gid} = script_lock
+      refute_received {:DOWN, ^ref, :process, _pid, _reason}
+    end
+
+    test "leaves a running script and tries again later", context do
+      %{state: state, script: script, script_lock: script_lock} = context
+      state = %{state | interaction_lock: script_lock, dialog_running?: true}
+
+      assert NpcInteractionHandler.close_dialog(state) == state
+      assert Process.alive?(script)
+      assert_receive {:npc, :close_dialog}, 1_000
+    end
+  end
+
+  test "a dead player's click starts nothing and shows no busy notice", %{state: state} do
+    {:ok, dead} = PlayerState.transition_to(state.game_state, :dead)
+    state = %{state | game_state: dead, interaction_lock: nil, dialog_backups: []}
+
+    assert NpcInteractionHandler.handle_talk(0x5000_0001, state) == {:noreply, state}
+    refute_received {:send, _channel, _notice}
   end
 
   describe "handle_attach_script/5" do

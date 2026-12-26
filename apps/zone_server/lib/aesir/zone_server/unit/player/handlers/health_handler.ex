@@ -6,10 +6,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   (SP_HP). `UnitHp` is reserved for monster HP bars and is not used here.
 
   A player's death is first paid for (experience, PvP points, spheres,
-  companions, the natural regeneration timing). Under Kaizel the player then
-  stands back up (`RevivalHandler.kaizel/3`). Otherwise it is marked `:dead` and
-  nearby players receive a `UnitDespawn` with the died reason, while the corpse
-  remains spatially present for observer delivery and corpse-targeted skills.
+  companions, the open NPC dialog, the natural regeneration timing). Under
+  Kaizel the player then stands back up (`RevivalHandler.kaizel/3`). Otherwise
+  it is marked `:dead` and nearby players receive a `UnitDespawn` with the died
+  reason, while the corpse remains spatially present for observer delivery and
+  corpse-targeted skills.
   Respawn revives the player and warps them to their save point — or, on a
   gvg-active castle map, to the castle's same-map respawn point; if that warp
   fails (e.g. the save map is unknown) it falls back to resurrecting in place
@@ -55,6 +56,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SitHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
@@ -1056,6 +1058,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
       |> DieCounter.increment()
       |> PetHungerHandler.owner_died()
       |> HomunculusCommandHandler.owner_died()
+      |> NpcInteractionHandler.close_dialog()
 
     Map.put(state, :regen_timing, Timing.after_death(state.regen_timing))
   end

@@ -31,7 +31,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
   alias Aesir.Commons.GameMode
   alias Aesir.Net.NpcInteract
   alias Aesir.Net.SystemNotice
+  alias Aesir.Net.UnitDespawn
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.Constants.DespawnReason
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Npc.Packets, as: NpcPackets
@@ -40,19 +42,29 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
   alias Aesir.ZoneServer.Npc.Shop.Registry, as: ShopRegistry
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Interaction
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandler
   alias Aesir.ZoneServer.Unit.Player.SessionState
+
+  @close_retry_ms 500
 
   @doc """
   Processes an NPC click (`NpcTalk`).
 
   A click while the player cannot act answers with the busy notice in renewal
   and is dropped silently in pre-renewal, as the reference does. A gid that
-  resolves to neither a shop nor an NPC module is ignored.
+  resolves to neither a shop nor an NPC module is ignored. A dead player's
+  click only shows its corpse again.
   """
   @spec handle_talk(integer(), SessionState.t()) :: {:noreply, SessionState.t()}
+  def handle_talk(_gid, %{game_state: %{action_state: :dead} = game_state} = state) do
+    corpse = %UnitDespawn{gid: game_state.character_id, reason: DespawnReason.died()}
+    Broadcast.to_visible_players(game_state, corpse)
+    {:noreply, state}
+  end
+
   def handle_talk(gid, %{game_state: game_state} = state) do
     if SessionState.interaction_blocked?(state) or SessionState.work_in_progress?(state) or
          SessionState.npc_shop_open?(state) do
@@ -157,16 +169,41 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
   advances if no previous script is restored.
   """
   @spec script_ended(SessionState.t()) :: SessionState.t()
-  def script_ended(%{interaction_lock: {_pid, _ref, gid}} = state) do
-    state =
-      case Map.get(state, :progress_bar) do
-        %{npc_gid: ^gid} -> SessionState.release_progress_bar(state)
-        _not_its_bar -> state
-      end
-
-    case SessionState.end_npc_dialog(state) do
+  def script_ended(%{interaction_lock: {_pid, _ref, _gid}} = state) do
+    case state |> release_own_progress_bar() |> SessionState.end_npc_dialog() do
       {:restored, state} -> grant_attaches(state)
       {:released, state} -> state |> NpcEventQueue.release() |> grant_attaches()
+    end
+  end
+
+  @doc """
+  Ends the script or skill dialog holding a player who dies, and closes its NPC
+  shop. Nothing tells the client, and events queued behind the script stay
+  queued. A script running between two waits is not cut short: the close is
+  tried again every 500 ms until it waits or ends.
+  """
+  @spec close_dialog(SessionState.t()) :: SessionState.t()
+  def close_dialog(%{interaction_lock: nil} = state), do: Map.put(state, :npc_shop, nil)
+
+  def close_dialog(%{dialog_running?: true} = state) do
+    Process.send_after(self(), {:npc, :close_dialog}, @close_retry_ms)
+    state
+  end
+
+  def close_dialog(%{interaction_lock: {pid, ref, _gid}} = state) do
+    Process.demonitor(ref, [:flush])
+    Process.exit(pid, :shutdown)
+
+    {_restored_or_released, state} =
+      state |> release_own_progress_bar() |> SessionState.end_npc_dialog()
+
+    close_dialog(state)
+  end
+
+  defp release_own_progress_bar(%{interaction_lock: {_pid, _ref, gid}} = state) do
+    case Map.get(state, :progress_bar) do
+      %{npc_gid: ^gid} -> SessionState.release_progress_bar(state)
+      _not_its_bar -> state
     end
   end
 

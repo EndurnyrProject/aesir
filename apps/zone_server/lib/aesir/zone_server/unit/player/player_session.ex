@@ -1394,6 +1394,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
+  def handle_info({:npc, :close_dialog}, state),
+    do: {:noreply, NpcInteractionHandler.close_dialog(state)}
+
+  @impl true
   def handle_info({:npc_timer_fire, ref}, state), do: {:noreply, NpcTimerHandler.fire(state, ref)}
 
   # A connection dropped within 10 s of a combat action leaves the character in
