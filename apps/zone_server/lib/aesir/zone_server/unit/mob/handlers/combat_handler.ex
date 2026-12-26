@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Mmo.Skill.Effect, as: CastEffect
   alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
+  alias Aesir.ZoneServer.Mmo.Skills.StarGladiator.Blessing
   alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.RichmanKim
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -537,7 +538,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   end
 
   defp handle_death(state, attacker_ref, reward_owner_id, kill_blow, kill_credit, opts \\ []) do
-    exp_bonus = kill_exp_bonus(state.instance_id)
+    exp_bonus = kill_exp_bonus(state.instance_id) + Blessing.rate(attacker_ref, state.mob_id)
     drops_suppressed? = drops_suppressed?(state)
 
     # Mark as dead and publish before announcing, so observers reacting to
@@ -609,7 +610,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   end
 
   # Distributes typed EXP to every eligible contributor
-  # (`KillExp.distribute_typed/7`), grants the MVP reward for an MVP-tier boss,
+  # (`KillExp.distribute_typed/8`), grants the MVP reward for an MVP-tier boss,
   # then sends the TaeKwon Mission credit, quest credit and drop rolling to the
   # killing blow's reward-owner session when one exists. The Mission credit goes
   # to that owner alone, with or without drops. A rootless final source still
@@ -632,12 +633,13 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
     unless state.no_exp do
       KillExp.distribute_typed(
         MobState.typed_damage_log(state),
-        mob_data.base_exp |> apply_rate(Config.base_exp_rate()) |> apply_rate(100 + exp_bonus),
-        mob_data.job_exp |> apply_rate(Config.job_exp_rate()) |> apply_rate(100 + exp_bonus),
+        apply_rate(mob_data.base_exp, Config.base_exp_rate()),
+        apply_rate(mob_data.job_exp, Config.job_exp_rate()),
         mob_data.level,
         state.map_name,
         mob_data.race,
-        state
+        state,
+        100 + exp_bonus
       )
     end
 

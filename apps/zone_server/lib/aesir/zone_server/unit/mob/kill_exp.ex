@@ -16,7 +16,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
   `aggro_list` down to attackers currently online, alive, and on the mob's
   map.
 
-  `distribute/6` preserves the player-only API. `distribute_typed/7` is
+  `distribute/6` preserves the player-only API. `distribute_typed/8` is
   the mob-death orchestrator: it keeps actual contributors separate through
   splitting, grants active same-map companions 10% of eligible player and
   Homunculus base shares, then aggregates reward owners. Attackers who share an
@@ -81,6 +81,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
 
   `total_damage` must include the complete typed log, including ineligible and
   ownerless entries. The attacker bonus counts these eligible actual entries.
+  Keep each share fractional through the attacker and common kill rates, then
+  truncate once before companion grants and party pooling.
   """
   @spec split_typed(
           non_neg_integer(),
@@ -88,17 +90,28 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
           [map()],
           pos_integer(),
           non_neg_integer(),
-          pos_integer()
+          pos_integer(),
+          non_neg_integer()
         ) :: [map()]
-  def split_typed(base_exp, job_exp, eligible_entries, total_damage, bonus_pct, max_attackers) do
-    bonus = attacker_bonus(length(eligible_entries), bonus_pct, max_attackers)
+  def split_typed(
+        base_exp,
+        job_exp,
+        eligible_entries,
+        total_damage,
+        bonus_pct,
+        max_attackers,
+        common_rate \\ 100
+      ) do
+    rate = attacker_bonus(length(eligible_entries), bonus_pct, max_attackers) * common_rate
 
     Enum.map(eligible_entries, fn entry ->
-      base_share = damage_share(base_exp, entry.damage, total_damage, bonus)
+      numerator = entry.damage * rate
+      denominator = total_damage * 10_000
+      base_share = typed_share(base_exp, numerator, denominator)
 
       entry
       |> Map.put(:base_share, base_share)
-      |> Map.put(:job_share, damage_share(job_exp, entry.damage, total_damage, bonus))
+      |> Map.put(:job_share, typed_share(job_exp, numerator, denominator))
       |> Map.put(:homunculus_share, div(base_share, 10))
     end)
   end
@@ -194,16 +207,56 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
           non_neg_integer(),
           String.t(),
           atom(),
-          MobState.t() | MobMode.class()
+          MobState.t() | MobMode.class(),
+          non_neg_integer()
         ) ::
           :ok
-  def distribute_typed(damage_log, base_exp, job_exp, mob_level, mob_map, mob_race, state)
+  def distribute_typed(
+        damage_log,
+        base_exp,
+        job_exp,
+        mob_level,
+        mob_map,
+        mob_race,
+        source,
+        common_rate \\ 100
+      )
+
+  def distribute_typed(
+        damage_log,
+        base_exp,
+        job_exp,
+        mob_level,
+        mob_map,
+        mob_race,
+        state,
+        common_rate
+      )
       when is_struct(state, MobState) do
     mob_class = MobState.monster_class(state)
-    distribute_typed(damage_log, base_exp, job_exp, mob_level, mob_map, mob_race, mob_class)
+
+    distribute_typed(
+      damage_log,
+      base_exp,
+      job_exp,
+      mob_level,
+      mob_map,
+      mob_race,
+      mob_class,
+      common_rate
+    )
   end
 
-  def distribute_typed(damage_log, base_exp, job_exp, mob_level, mob_map, mob_race, mob_class)
+  def distribute_typed(
+        damage_log,
+        base_exp,
+        job_exp,
+        mob_level,
+        mob_map,
+        mob_race,
+        mob_class,
+        common_rate
+      )
       when mob_class in [:normal, :boss, :guardian, :battlefield] do
     total_damage = Enum.sum_by(damage_log, & &1.damage)
     eligible_entries = Enum.filter(damage_log, &eligible_typed?(&1, mob_map))
@@ -215,7 +268,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
         eligible_entries,
         total_damage,
         Config.exp_bonus_attacker(),
-        Config.exp_bonus_max_attacker()
+        Config.exp_bonus_max_attacker(),
+        common_rate
       )
 
     grant_companion_shares(shares, mob_map)
@@ -233,6 +287,12 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
   end
 
   defp attacker_bonus(_count, _bonus_pct, _max_attackers), do: 100
+
+  defp typed_share(0, _, _), do: 0
+  defp typed_share(_, 0, _), do: 0
+
+  defp typed_share(amount, numerator, denominator),
+    do: max(1, div(amount * numerator, denominator))
 
   defp damage_share(amount, dmg, total_damage, bonus) do
     case div(div(amount * dmg, total_damage) * bonus, 100) do
