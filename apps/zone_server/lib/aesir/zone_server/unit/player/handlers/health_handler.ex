@@ -11,10 +11,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   it is marked `:dead` and nearby players receive a `UnitDespawn` with the died
   reason, while the corpse remains spatially present for observer delivery and
   corpse-targeted skills.
-  Respawn revives the player and warps them to their save point — or, on a
-  gvg-active castle map, to the castle's same-map respawn point; if that warp
-  fails (e.g. the save map is unknown) it falls back to resurrecting in place
-  and standing the sprite back up via a `Resurrect`.
+  Respawn stands the player up with little HP (`saved_vitals/1`) and warps them
+  to their save point; if that warp fails (e.g. the save map is unknown) it
+  falls back to resurrecting in place and standing the sprite back up via a
+  `Resurrect`.
   """
 
   require Logger
@@ -43,7 +43,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.StatusEffect.Upkeep
   alias Aesir.ZoneServer.Mmo.StatusStorage
-  alias Aesir.ZoneServer.Mmo.Woe.CastleDb
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Broadcast
@@ -1087,6 +1086,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     state =
       if had_statuses?, do: StatusManager.recalculate_after_status_change(state), else: state
 
+    CharacterPersistence.update_stats(id, saved_vitals(state.game_state), async: true)
     Broadcast.to_visible_players(dead_state, %UnitDespawn{gid: id, reason: DespawnReason.died()})
     Lifecycle.publish_death(:player, id, map_name)
     state
@@ -1308,12 +1308,36 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     end
   end
 
-  defp respawn(%{game_state: game_state} = state) do
-    stats = game_state.stats
-    max_hp = stats.derived_stats.max_hp
-    max_sp = stats.derived_stats.max_sp
+  @doc """
+  The HP and SP the character is saved with. A dead player's are the ones a
+  respawn builds on: half the maximum HP for the Novice line, 1 HP for everyone
+  else and the SP left at death, at least 1; or both maximums with full
+  recovery equipment.
+  """
+  @spec saved_vitals(PlayerState.t()) :: %{hp: non_neg_integer(), sp: non_neg_integer()}
+  def saved_vitals(%{action_state: :dead, stats: stats}) do
+    %{max_hp: max_hp, max_sp: max_sp} = stats.derived_stats
 
-    revived_stats = %{stats | current_state: %{stats.current_state | hp: max_hp, sp: max_sp}}
+    cond do
+      PlayerStats.get_equipment_modifier(stats, :restart_full_recover) > 0 ->
+        %{hp: max_hp, sp: max_sp}
+
+      novice_line?(stats.progression.job_id) ->
+        %{hp: max(div(max_hp, 2), 1), sp: max(stats.current_state.sp, 1)}
+
+      true ->
+        %{hp: 1, sp: max(stats.current_state.sp, 1)}
+    end
+  end
+
+  def saved_vitals(%{stats: %{current_state: %{hp: hp, sp: sp}}}), do: %{hp: hp, sp: sp}
+
+  # The respawn sets 1 HP and heals the restart HP on top of it.
+  defp respawn(%{game_state: %{stats: stats} = game_state} = state) do
+    %{max_hp: max_hp, max_sp: max_sp} = stats.derived_stats
+    %{hp: restart_hp, sp: sp} = saved_vitals(game_state)
+    vitals = %{hp: min(1 + restart_hp, max_hp), sp: sp}
+    revived_stats = %{stats | current_state: struct!(stats.current_state, vitals)}
 
     {:ok, idle_state} = PlayerState.transition_to(game_state, :idle)
     idle_state = %{idle_state | stats: revived_stats}
@@ -1321,34 +1345,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
     StatusSync.send_params(state.connection_pid, [
       {StatusParams.max_hp(), max_hp},
-      {StatusParams.hp(), max_hp},
+      {StatusParams.hp(), vitals.hp},
       {StatusParams.max_sp(), max_sp},
-      {StatusParams.sp(), max_sp}
+      {StatusParams.sp(), vitals.sp}
     ])
 
-    CharacterPersistence.update_stats(game_state.character_id, %{hp: max_hp, sp: max_sp},
-      async: true
-    )
-
-    respawn_warp(state, idle_state)
-  end
-
-  # On a gvg-active castle map the revived player respawns on the same map at
-  # the castle's respawn point; otherwise they warp to the town save point.
-  defp respawn_warp(state, idle_state) do
-    map = idle_state.map_name
-
-    with true <- MapFlags.get(map, :gvg),
-         {:ok, castle} <- CastleDb.by_map(map) do
-      {rx, ry} = castle.respawn
-
-      case WarpHandler.warp(state, map, rx, ry) do
-        {:ok, warped_state} -> {:noreply, warped_state}
-        {:error, _reason} -> warp_to_save_point(state, idle_state)
-      end
-    else
-      _ -> warp_to_save_point(state, idle_state)
-    end
+    CharacterPersistence.update_stats(game_state.character_id, vitals, async: true)
+    warp_to_save_point(state, idle_state)
   end
 
   # Warp the revived player to their save point. On failure (unknown save map)

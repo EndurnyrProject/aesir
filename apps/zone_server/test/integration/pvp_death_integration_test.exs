@@ -9,7 +9,7 @@ defmodule Aesir.ZoneServer.Integration.PvpDeathIntegrationTest do
       nobody, proving the typed `{:mob, id}` ref is not mistaken for a player;
     * a `nil` attacker (reflection's attribution seam) costs the victim but
       credits nobody;
-    * a `:gvg` death skips the EXP penalty and respawns at the castle;
+    * a `:gvg` death skips the EXP penalty and respawns at the save point;
     * a normal-map death applies the exact base/job penalty (regression guard);
     * `@pvpon`/`@pvpoff` toggles attackability and replies exactly.
 
@@ -165,7 +165,7 @@ defmodule Aesir.ZoneServer.Integration.PvpDeathIntegrationTest do
   end
 
   describe "death penalty" do
-    test "a gvg death skips the penalty and respawns at the castle" do
+    test "a gvg death skips the penalty and respawns at the save point" do
       castle = castle()
       start_per_test_map(castle.map)
 
@@ -202,11 +202,9 @@ defmodule Aesir.ZoneServer.Integration.PvpDeathIntegrationTest do
 
           simulate_incoming_message(session.pid, %Respawn{type: 0})
 
-          {rx, ry} = castle.respawn
-
           assert_eventually(fn ->
             state = get_player_state(session.pid)
-            state.map_name == castle.map and state.x == rx and state.y == ry
+            {state.map_name, state.x, state.y} == {@map, 150, 150}
           end)
         end)
       end)

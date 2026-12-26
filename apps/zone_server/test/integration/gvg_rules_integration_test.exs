@@ -48,7 +48,6 @@ defmodule Aesir.ZoneServer.Integration.GvgRulesIntegrationTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
   alias Aesir.ZoneServer.Mmo.StatusStorage
-  alias Aesir.ZoneServer.Mmo.Woe.CastleDb
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Unit.Inventory.Persistence, as: InventoryPersistence
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -464,9 +463,7 @@ defmodule Aesir.ZoneServer.Integration.GvgRulesIntegrationTest do
     end
   end
 
-  test "a combat death still respawns on the same castle without EXP penalty" do
-    :ok = CastleDb.reload()
-    {:ok, castle} = CastleDb.by_map(@map)
+  test "a combat death on a castle respawns at the save point without EXP penalty" do
     :ok = MapFlags.set_runtime(@map, :gvg, true)
     attacker = fighter(@map)
     victim = fighter(@map, base_exp: 10_000, job_exp: 10_000)
@@ -489,9 +486,9 @@ defmodule Aesir.ZoneServer.Integration.GvgRulesIntegrationTest do
     assert dead.stats.progression.base_exp == initial.stats.progression.base_exp
     assert dead.stats.progression.job_exp == initial.stats.progression.job_exp
     simulate_incoming_message(victim.pid, %Respawn{type: 0})
-    assert_receive {:packet_sent, %MapMove{map_name: @map, x: x, y: y}, _}, 1000
-    assert {x, y} == castle.respawn
-    assert get_player_state(victim.pid).map_name == @map
+    %{save_map: save_map, save_x: x, save_y: y} = dead
+    assert_receive {:packet_sent, %MapMove{map_name: ^save_map, x: ^x, y: ^y}, _}, 1000
+    assert get_player_state(victim.pid).map_name == save_map
     assert hp(victim) > 0
   end
 

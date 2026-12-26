@@ -8,11 +8,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   or pick the player before its invincibility runs. After a warp the client
   already holds that data, so the player only re-enters the destination map.
   The player enters the map before the acknowledgement returns, so a request
-  already queued behind it finds the player on the map. Both branches clear the warp cooldown, run the
-  on-spawn touch check (the warp underfoot, else the NPC trigger areas) and
-  publish the player's own vending state (its open shop, or none) with
-  request ID zero, its hat effects, and the looks a worn costume item changes. An ack from a player already on its map is ignored:
-  nothing restarts, nothing is sent and the player is not spawned again.
+  already queued behind it finds the player on the map. Both branches clear the
+  warp cooldown, run the on-spawn touch check (the warp underfoot, else the NPC
+  trigger areas) and publish the player's own vending state (its open shop, or none) with request
+  ID zero, its hat effects, and the looks a worn costume item changes. An ack
+  from a player already on its map is ignored: nothing restarts, nothing is sent
+  and the player is not spawned again.
   """
 
   require Logger
@@ -20,6 +21,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   alias Aesir.Commons.StatusParams
   alias Aesir.Net.Knockback
   alias Aesir.Net.SpriteChange
+  alias Aesir.Net.UnitDespawn
+  alias Aesir.ZoneServer.Constants.DespawnReason
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
   alias Aesir.ZoneServer.Mmo.StatPoint
@@ -28,6 +31,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   alias Aesir.ZoneServer.Mmo.Woe.CastleStore
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Npc.Warp
+  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler, as: HomunculusCommandHandler
   alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.LookType
@@ -163,13 +167,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   # The spawn-cell warp and the invincibility's deferred arrival (sent when the
   # map sets no time) are queued messages, so they run after it.
   defp enter_map(%{game_state: game_state} = state) do
-    state = index(state, game_state)
+    state = index(state, dead_without_hp(game_state))
     Basilica.sync_cell_status(game_state)
     QuestInfoView.request_refresh()
 
     case HomunculusCommandHandler.spawned(state) do
       {:noreply, state} ->
         visible = MovementHandler.handle_visibility_update(state.game_state)
+        show_corpse(visible)
         :ok = PlayerSession.start_upkeep_ticks()
 
         {:noreply,
@@ -181,6 +186,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
         stop
     end
   end
+
+  # A character saved at 0 HP, by a session cut off while its player died, is
+  # dead: it lies where it was and can ask to respawn.
+  defp dead_without_hp(%{stats: %{current_state: %{hp: 0}}} = game_state) do
+    {:ok, dead} = PlayerState.transition_to(game_state, :dead)
+    dead
+  end
+
+  defp dead_without_hp(game_state), do: game_state
+
+  defp show_corpse(%{action_state: :dead, character_id: id} = game_state) do
+    Broadcast.to_visible_players(game_state, %UnitDespawn{gid: id, reason: DespawnReason.died()})
+  end
+
+  defp show_corpse(_game_state), do: :ok
 
   # Re-entry on the destination map leaves the upkeep ticks alone: they run
   # since the initial entry and must not stack.

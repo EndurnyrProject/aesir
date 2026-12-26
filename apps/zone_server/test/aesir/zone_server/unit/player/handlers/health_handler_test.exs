@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Constants.DespawnReason
   alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.Option
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Berserk
@@ -28,8 +29,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
-  alias Aesir.ZoneServer.Mmo.Woe.CastleDb
-  alias Aesir.ZoneServer.Mmo.Woe.CastleDb.Castle
   alias Aesir.ZoneServer.Party.Manager
   alias Aesir.ZoneServer.Party.Member
   alias Aesir.ZoneServer.Unit.Broadcast
@@ -1857,8 +1856,24 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
     assert_receive {:DOWN, ^watch, :process, ^script, _reason}
   end
 
+  test "a corpse is saved with the HP and SP it respawns with" do
+    test_pid = self()
+
+    stub(CharacterPersistence, :update_stats, fn 1, fields, _opts ->
+      send(test_pid, {:saved, fields})
+      {:ok, %Character{}}
+    end)
+
+    {:noreply, dead} =
+      HealthHandler.apply_damage(150, nil, build_state(100, :idle, %{job_id: 1}))
+
+    assert dead.game_state.stats.current_state.hp == 0
+    assert_received {:saved, %{hp: 0}}
+    assert_received {:saved, %{hp: 1, sp: 10}}
+  end
+
   describe "handle_restart/2" do
-    test "publishes full restored HP/SP before the save-point warp" do
+    test "publishes the restored HP and SP before the save-point warp" do
       stub(WarpHandler, :warp, fn warp_state, _save_map, _save_x, _save_y ->
         {:ok, warp_state}
       end)
@@ -1868,9 +1883,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
 
       expect(Manager, :sync_member, fn 7, 1, member ->
         assert %Member{
-                 hp: 100,
+                 hp: 51,
                  max_hp: 100,
-                 sp: 50,
+                 sp: 10,
                  max_sp: 50,
                  ap: 0,
                  max_ap: 0
@@ -1879,11 +1894,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
         {:ok, %{}}
       end)
 
-      assert {:noreply, %{game_state: %{stats: %{current_state: %{hp: 100, sp: 50}}}}} =
+      assert {:noreply, %{game_state: %{stats: %{current_state: %{hp: 51, sp: 10}}}}} =
                HealthHandler.handle_restart(0, %{state | game_state: game_state})
     end
 
-    test "revives a dead player at full HP/SP and warps them to their save point" do
+    test "stands a dead player up with little HP and warps them to their save point" do
       stub(WarpHandler, :warp, fn warp_state, save_map, save_x, save_y ->
         send(self(), {:warp_called, save_map, save_x, save_y})
         {:ok, warp_state}
@@ -1893,48 +1908,38 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
         HealthHandler.handle_restart(0, build_state(0, :dead))
 
       assert game_state.action_state == :idle
-      assert game_state.stats.current_state.hp == 100
-      assert game_state.stats.current_state.sp == 50
-      assert_received {:send, _channel, {_tag, %ParamChange{var_id: @sp_hp, value: 100}}}
+      assert_received {:send, _channel, {_tag, %ParamChange{var_id: @sp_hp, value: 51}}}
       assert_received {:warp_called, "save_map", 60, 70}
       refute_received {:send, _res_channel, {_res_tag, %Resurrect{}}}
     end
 
-    test "warps a dead player on a gvg-active castle map to the castle respawn point on the same map" do
-      :ok = MapFlags.set_runtime("prontera", :gvg, true)
+    test "gives half the HP to the Novice line only, 2 HP to others, and keeps the SP" do
+      stub(WarpHandler, :warp, fn state, _map, _x, _y -> {:ok, state} end)
 
-      stub(CastleDb, :by_map, fn "prontera" ->
-        {:ok,
-         %Castle{
-           id: 0,
-           map: "prontera",
-           name: "Neuschwanstein",
-           client_id: 6,
-           emperium: {216, 23},
-           respawn: {32, 30},
-           treasure: %{box_id: 1324, cells: [{1, 1}]},
-           guardians: [%{type: :soldier, cell: {1, 1}}]
-         }}
-      end)
+      for {job, hp} <- [novice: 51, novice_high: 51, super_novice: 2, swordman: 2, knight: 2],
+          {sp, respawn_sp} <- [{10, 10}, {0, 1}] do
+        {:ok, job_id} = AvailableJobs.job_name_to_id(job)
+        state = build_state(0, :dead, %{job_id: job_id})
+        state = put_in(state.game_state.stats.current_state.sp, sp)
 
-      stub(WarpHandler, :warp, fn warp_state, dest_map, x, y ->
-        send(self(), {:warp_called, dest_map, x, y})
-        {:ok, warp_state}
-      end)
+        {:noreply, %{game_state: game_state}} = HealthHandler.handle_restart(0, state)
 
-      {:noreply, %{game_state: game_state}} =
-        HealthHandler.handle_restart(0, build_state(0, :dead))
-
-      assert game_state.action_state == :idle
-      assert game_state.stats.current_state.hp == 100
-      assert game_state.map_name == "prontera"
-      assert_received {:warp_called, "prontera", 32, 30}
-      refute_received {:warp_called, "save_map", 60, 70}
+        assert %{hp: ^hp, sp: ^respawn_sp} = game_state.stats.current_state
+      end
     end
 
-    test "falls back to the save point when a gvg-active map has no castle" do
+    test "full recovery equipment restores all HP and SP" do
+      stub(WarpHandler, :warp, fn state, _map, _x, _y -> {:ok, state} end)
+      state = build_state(0, :dead, %{job_id: 1})
+      state = put_in(state.game_state.stats.modifiers.equipment, %{restart_full_recover: 1})
+
+      {:noreply, %{game_state: game_state}} = HealthHandler.handle_restart(0, state)
+
+      assert %{hp: 100, sp: 50} = game_state.stats.current_state
+    end
+
+    test "warps a player who died in a castle under siege to the save point too" do
       :ok = MapFlags.set_runtime("prontera", :gvg, true)
-      stub(CastleDb, :by_map, fn "prontera" -> :error end)
 
       stub(WarpHandler, :warp, fn warp_state, dest_map, x, y ->
         send(self(), {:warp_called, dest_map, x, y})
@@ -1943,38 +1948,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
 
       {:noreply, _state} = HealthHandler.handle_restart(0, build_state(0, :dead))
 
-      assert_received {:warp_called, "save_map", 60, 70}
-      refute_received {:warp_called, "prontera", 32, 30}
-    end
-
-    test "falls back to the save point when the castle respawn warp fails" do
-      :ok = MapFlags.set_runtime("prontera", :gvg, true)
-
-      stub(CastleDb, :by_map, fn "prontera" ->
-        {:ok,
-         %Castle{
-           id: 0,
-           map: "prontera",
-           name: "Neuschwanstein",
-           client_id: 6,
-           emperium: {216, 23},
-           respawn: {32, 30},
-           treasure: %{box_id: 1324, cells: [{1, 1}]},
-           guardians: [%{type: :soldier, cell: {1, 1}}]
-         }}
-      end)
-
-      stub(WarpHandler, :warp, fn warp_state, dest_map, x, y ->
-        send(self(), {:warp_called, dest_map, x, y})
-        if dest_map == "prontera", do: {:error, :map_not_found}, else: {:ok, warp_state}
-      end)
-
-      {:noreply, %{game_state: game_state}} =
-        HealthHandler.handle_restart(0, build_state(0, :dead))
-
-      assert game_state.action_state == :idle
-      assert game_state.stats.current_state.hp == 100
-      assert_received {:warp_called, "prontera", 32, 30}
       assert_received {:warp_called, "save_map", 60, 70}
     end
 
@@ -1985,8 +1958,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
         HealthHandler.handle_restart(0, build_state(0, :dead))
 
       assert game_state.action_state == :idle
-      assert game_state.stats.current_state.hp == 100
-      assert_received {:send, _channel, {_tag, %ParamChange{var_id: @sp_hp, value: 100}}}
+      assert game_state.stats.current_state.hp == 51
+      assert_received {:send, _channel, {_tag, %ParamChange{var_id: @sp_hp, value: 51}}}
       assert_received {:send, _res_channel, {_res_tag, %Resurrect{gid: 1}}}
     end
 

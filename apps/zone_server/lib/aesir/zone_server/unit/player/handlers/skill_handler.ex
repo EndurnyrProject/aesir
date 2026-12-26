@@ -2235,11 +2235,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   defp persist_vitals(%{game_state: game_state} = state, opts \\ [async: true]) do
     CharacterPersistence.update_character(
       game_state.character_id,
-      %{
-        hp: game_state.stats.current_state.hp,
-        sp: game_state.stats.current_state.sp,
-        zeny: game_state.zeny
-      },
+      Map.put(HealthHandler.saved_vitals(game_state), :zeny, game_state.zeny),
       opts
     )
 

@@ -1,15 +1,20 @@
 defmodule Aesir.ZoneServer.Integration.LogoutIntegrationTest do
   use Aesir.ZoneServer.IntegrationCase
 
+  import Aesir.Factory, only: [insert: 2]
+
   @moduletag :capture_log
 
   alias Aesir.Commons.Cluster
+  alias Aesir.Commons.Models.Character
   alias Aesir.Commons.SessionManager
   alias Aesir.Net.ActionRequest
   alias Aesir.Net.Respawn
   alias Aesir.Net.RespawnResult
+  alias Aesir.Repo
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
+  alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup do
@@ -99,6 +104,43 @@ defmodule Aesir.ZoneServer.Integration.LogoutIntegrationTest do
     assert eventually(fn ->
              SessionManager.get_online_user(account_id) == {:error, :not_found}
            end)
+  end
+
+  test "a player who logs out dead comes back at the save point with the respawn's HP" do
+    character =
+      insert(:castle_owner_character,
+        name: "DeadLogout",
+        class: 7,
+        sp: 7,
+        save_map: "prontera",
+        save_x: 156,
+        save_y: 191
+      )
+
+    player = start_player_session(character: character, position: {150, 150})
+    :ok = PlayerSession.apply_damage(player.pid, 999_999, nil)
+    assert eventually(fn -> get_player_state(player.pid).action_state == :dead end)
+    end_player_session(player)
+
+    assert %Character{hp: 1, sp: 7, last_map: "prontera", last_x: 156, last_y: 191} =
+             saved = Repo.get!(Character, character.id)
+
+    back = start_player_session(character: saved, position: {156, 191})
+    on_exit(fn -> end_player_session(back) end)
+    assert %{action_state: :idle} = get_player_state(back.pid)
+    assert hp(back.pid) == 1
+  end
+
+  test "a character saved at 0 HP logs in dead and can ask to respawn" do
+    character = insert(:castle_owner_character, name: "CutOff", class: 7, hp: 0)
+    player = start_player_session(character: character, position: {150, 150})
+    on_exit(fn -> end_player_session(player) end)
+    assert get_player_state(player.pid).action_state == :dead
+
+    simulate_incoming_message(player.pid, %Respawn{type: 0})
+
+    assert eventually(fn -> hp(player.pid) == 2 end)
+    assert get_player_state(player.pid).action_state == :idle
   end
 
   # A stand-in for the zone QUIC connection: it holds the account's online

@@ -1177,6 +1177,32 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionTest do
       refute_receive {:unit_lifecycle, %Event{}}
     end
 
+    test "a player logging out dead is saved at the save point", %{character: character} do
+      test_pid = self()
+
+      stub(CharacterPersistence, :update_position, fn 1, x, y, map ->
+        send(test_pid, {:position, map, x, y})
+        {:ok, %Character{}}
+      end)
+
+      game_state = %{
+        PlayerState.new(character)
+        | action_state: :dead,
+          save_map: "geffen",
+          save_x: 120,
+          save_y: 100
+      }
+
+      state = %SessionState{
+        game_state: game_state,
+        connection_pid: self(),
+        connection_monitor_ref: make_ref()
+      }
+
+      assert :ok = PlayerSession.terminate(:normal, state)
+      assert_received {:position, "geffen", 120, 100}
+    end
+
     test "ends unsaved statuses before saving and the rest after, through their end logic", %{
       character: character
     } do

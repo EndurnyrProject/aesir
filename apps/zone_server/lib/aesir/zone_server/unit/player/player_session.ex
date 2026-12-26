@@ -2123,12 +2123,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     VendingHandler.close_shop(state, :disconnected)
 
     # Save final position to database (synchronous to ensure it's persisted)
-    CharacterPersistence.update_position(
-      game_state.character_id,
-      game_state.x,
-      game_state.y,
-      game_state.map_name
-    )
+    save_position(game_state)
 
     CharacterPersistence.update_looks(game_state.character_id, Costumes.worn_looks(game_state))
 
@@ -2164,6 +2159,25 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     UnitRegistry.unregister_player(game_state.character_id, self())
 
     :ok
+  end
+
+  # A player who logs out dead comes back at the save point.
+  defp save_position(%{action_state: :dead} = player) do
+    CharacterPersistence.update_position(
+      player.character_id,
+      player.save_x,
+      player.save_y,
+      player.save_map
+    )
+  end
+
+  defp save_position(player) do
+    CharacterPersistence.update_position(
+      player.character_id,
+      player.x,
+      player.y,
+      player.map_name
+    )
   end
 
   # In the reference, logout runs the attached timer's quit handler first,
