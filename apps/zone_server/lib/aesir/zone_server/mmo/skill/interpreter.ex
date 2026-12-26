@@ -187,6 +187,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Interpreter do
       {:ok, context} ->
         finish_attempt(context.caster, skill_id, level, target, context, early, opts)
 
+      {:error, {:sp_penalty, reason, amount}} ->
+        {:error, reason, adapter.deduct_sp(refreshed, amount)}
+
       {:error, reason} ->
         if early.reactions == [],
           do: {:error, reason},
@@ -244,6 +247,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Interpreter do
 
     case CastValidation.validate_cast(caster, skill_id, level, target, now) do
       {:ok, _context} -> :ok
+      {:error, {:sp_penalty, reason, _amount}} -> {:error, reason}
       {:error, _reason} = error -> error
     end
   end
