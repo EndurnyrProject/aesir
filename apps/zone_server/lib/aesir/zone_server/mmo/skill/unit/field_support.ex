@@ -63,6 +63,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Mmo.StatusTickManager
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -220,16 +221,23 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport do
   defp onleft(_kind, _group, spec, _mover, unit_type, unit_id),
     do: Interpreter.remove_status(unit_type, unit_id, spec.status_type)
 
-  # Restarts a held, not yet lingering entry at the linger; a lost replace
-  # reads again, so an entry ended meanwhile is left ended.
+  # Restarts a held, not yet lingering entry at the linger, which the client's
+  # icon does not show; a lost replace reads again, so an entry ended meanwhile
+  # is left ended.
   defp linger(unit_id, status_type, linger_ms) do
     case StatusStorage.get_status(:player, unit_id, status_type) do
       %StatusEntry{val4: val4} = held when val4 in [nil, 0] ->
         lingering = %{held | val4: 1, expires_at: System.monotonic_time(:millisecond) + linger_ms}
 
-        if Interpreter.restart_status_if_current(:player, unit_id, status_type, held, lingering),
-          do: :ok,
-          else: linger(unit_id, status_type, linger_ms)
+        if StatusStorage.replace_status_if_current(
+             :player,
+             unit_id,
+             status_type,
+             held,
+             lingering
+           ),
+           do: StatusTickManager.arm(:player, unit_id, lingering),
+           else: linger(unit_id, status_type, linger_ms)
 
       _lingering_or_absent ->
         :ok

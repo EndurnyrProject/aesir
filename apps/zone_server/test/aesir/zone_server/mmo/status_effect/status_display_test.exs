@@ -87,6 +87,20 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplayTest do
       assert_received {:broadcast, "prontera", 100, 100, %StatusChange{unit_id: 2_000, on: true}}
     end
 
+    test "shows no icon on a monster or Homunculus, on start, end or sight" do
+      stub_position()
+      instance = timed_instance(:sc_provoke)
+      stub(Registry, :get_definition, fn :sc_provoke -> definition(icon: :provoke) end)
+      stub(StatusStorage, :get_unit_statuses, fn _type, 50 -> [instance] end)
+      reject(&Broadcast.to_in_range/6)
+
+      for type <- [:mob, :homunculus] do
+        assert :ok = StatusDisplay.on_applied(type, 50, :sc_provoke, instance)
+        assert :ok = StatusDisplay.on_removed(type, 50, :sc_provoke, instance)
+        assert StatusDisplay.active_icons(type, 50) == []
+      end
+    end
+
     test "broadcasts StatusChange{on: true} with non-zero timers and vals for an icon status" do
       test_pid = self()
       stub_position()

@@ -9,8 +9,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay do
 
   Three independent rAthena display mechanisms are covered:
 
-    - **EFST icon bar** — `StatusChange` (apply/remove), driven by `Definition.icon`;
-      an entry started with `StatusEntry.no_icon_flag/0` shows none. Temporary
+    - **EFST icon bar** — `StatusChange` (apply/remove), driven by `Definition.icon`,
+      for players only: the few icons any unit may show belong to statuses only
+      players hold. An entry started with `StatusEntry.no_icon_flag/0` shows none. Temporary
       card scripts instead emit their own instance-selected icon with zero values.
     - **Sprite ailment state** — `UnitStateChange`, the unit's aggregate
       `opt1`/`opt2`/`option`/`opt3` over all active statuses.
@@ -213,12 +214,13 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay do
   defp status_icon(:player, _definition, %StatusEntry{type: :sc_itemscript, val2: icon}),
     do: icon
 
-  defp status_icon(_unit_type, _definition, %StatusEntry{type: :sc_itemscript}), do: nil
-  defp status_icon(_unit_type, nil, _instance), do: nil
+  defp status_icon(:player, nil, _instance), do: nil
 
-  defp status_icon(_unit_type, %{icon: icon}, instance) do
+  defp status_icon(:player, %{icon: icon}, instance) do
     if StatusEntry.no_icon?(instance), do: nil, else: icon
   end
+
+  defp status_icon(_unit_type, _definition, _instance), do: nil
 
   defp broadcast_icon(unit_type, unit_id, definition, instance, on) do
     case status_icon(unit_type, definition, instance) do

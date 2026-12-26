@@ -98,7 +98,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusAoiIntegrationTest do
         snapshot_mentions_hom?(packet, gid)
       end)
 
-    assert Enum.any?(delta_packets, &status_mentions_hom?(&1, gid))
+    refute Enum.any?(delta_packets, &status_mentions_hom?(&1, gid))
     assert snapshot_mentions_hom?(List.last(delta_packets), gid)
 
     moved = eventually_hom(owner.pid, &(&1.x == hom.x + 1))

@@ -266,6 +266,18 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Performance.LinkedPerformerTest do
       refute_received {:"$gen_cast", {:send_packet, _packet}}
     end
 
+    test "is shortened to the linger without showing the client anything" do
+      caster = performer(1, {10, 10})
+      performer(3, {11, 10})
+      perform(caster, :ba_whistle)
+      flush()
+
+      step(3, {11, 10}, {20, 10})
+
+      assert_lingering(3, :sc_whistle)
+      refute_received {:"$gen_cast", {:send_packet, %StatusChange{}}}
+    end
+
     test "leaves the 20 s linger to a listener stepping off during the renewal" do
       lingering_listener()
 
