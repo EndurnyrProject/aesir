@@ -122,7 +122,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   `deferred/2`, is the rest of the step the push belongs to: a monster's
   session runs `module.deferred(payload, unit_state)` on the state the push
   settled into, landed or resisted, in the same callback, so no other action
-  of the monster comes between them. A dropped request runs nothing.
+  of the monster comes between them. A stale request skips this step.
+
+  A monster push may also name an `:observer` in the same form. It runs last,
+  receiving the settled state or `:gone` if the stamp was stale. An unavailable
+  owner returns an error immediately instead of calling the observer.
 
   Any other unit type (a homunculus) is pushed with `knockback/6` from its
   indexed cell. `:stamp` applies to players and monsters, `:then` to monsters
@@ -150,16 +154,17 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
   Runs a `request_blow/5` push's `:then` step on `unit_state`, the state the
   monster's own session settled the push into.
   """
-  @spec after_blow(keyword(), struct()) :: :ok
+  @spec after_blow(keyword(), struct() | :gone) :: :ok
   def after_blow(opts, unit_state) do
-    case Keyword.get(opts, :then) do
-      {module, payload} ->
-        _ = module.deferred(payload, unit_state)
-        :ok
+    if unit_state != :gone, do: notify(opts[:then], unit_state)
+    notify(opts[:observer], unit_state)
+  end
 
-      nil ->
-        :ok
-    end
+  defp notify(nil, _state), do: :ok
+
+  defp notify({module, payload}, state) do
+    _ = module.deferred(payload, state)
+    :ok
   end
 
   @doc """

@@ -389,7 +389,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler do
     {:noreply, settled}
   end
 
-  def handle_blow(_stamp, _from, _distance, _opts, %MobState{} = state), do: {:noreply, state}
+  def handle_blow(_stamp, _from, _distance, opts, %MobState{} = state) do
+    CombatKnockback.after_blow(opts, :gone)
+    {:noreply, state}
+  end
 
   @doc """
   Turns the monster to `dir` where it stands. A turn requested on another map
