@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.SgMoonComfort do
     damage_kind: :magic,
     damage_type: :no_damage,
     status: :sc_moon_comfort,
-    effect_source: :none,
     sp_cost: [70, 60, 50, 40],
     duration: [80_000, 160_000, 240_000, 320_000],
     after_cast_delay: [renewal: [], pre_renewal: [1000, 1000, 1000, 1000]],

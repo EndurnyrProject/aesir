@@ -28,7 +28,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionKillGainTest do
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
     stub(Coordinator, :mob_died, fn _map, _id, _killer -> :ok end)
 
-    stub(Aesir.ZoneServer.Unit.Mob.KillExp, :distribute_typed, fn _log, _b, _j, _l, _m, _r, _s ->
+    stub(Aesir.ZoneServer.Unit.Mob.KillExp, :distribute_typed, fn _, _, _, _, _, _, _, _ ->
       :ok
     end)
 

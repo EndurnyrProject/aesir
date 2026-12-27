@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.UnionHpTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.UnitRegistry
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   test "Union does not break Sleep on its own caster" do

@@ -1,5 +1,5 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.MiracleTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
 

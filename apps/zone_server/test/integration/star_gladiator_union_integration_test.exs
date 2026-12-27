@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Integration.StarGladiatorUnionIntegrationTest do
   use Aesir.ZoneServer.IntegrationCase
   import Aesir.Factory, only: [insert: 2]
   alias Aesir.Net.SkillCast
+  alias Aesir.Net.SkillEffect
   alias Aesir.ZoneServer.Mmo.Combat.AutoAttack
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.SoulLink
@@ -45,6 +46,9 @@ defmodule Aesir.ZoneServer.Integration.StarGladiatorUnionIntegrationTest do
     id: id,
     cast: cast
   } do
+    assert_receive {:packet_sent,
+                    %SkillEffect{skill_id: 444, src_id: ^id, target_id: ^id, result: 1}, _}
+
     mob = start_mob_session(position: {150, 151}, max_hp: 100_000)
     ref = {:mob, get_mob_state(mob.pid).instance_id}
     p = get_player_state(pid)
@@ -72,6 +76,9 @@ defmodule Aesir.ZoneServer.Integration.StarGladiatorUnionIntegrationTest do
 
     simulate_incoming_message(pid, cast)
     assert_eventually(fn -> not Fusion.active?(id) end)
+
+    assert_receive {:packet_sent,
+                    %SkillEffect{skill_id: 444, src_id: ^id, target_id: ^id, result: 1}, _}
   end
 
   test "a lethal charge goes through death without clearing Union", %{pid: pid, id: id} do

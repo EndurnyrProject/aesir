@@ -8,7 +8,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.SgHate do
     target_type: :target_enemy,
     damage_kind: :magic,
     damage_type: :no_damage,
-    effect_source: :none,
     range: 9,
     sp_cost: [100, 100, 100],
     cast_time: [renewal: [], pre_renewal: [1000, 1000, 1000]],

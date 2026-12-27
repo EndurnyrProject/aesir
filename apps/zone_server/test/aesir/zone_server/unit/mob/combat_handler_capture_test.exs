@@ -36,12 +36,12 @@ defmodule Aesir.ZoneServer.Unit.Mob.CombatHandlerCaptureTest do
     test_pid = self()
 
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, packet ->
-      send(test_pid, {:broadcast, packet})
+      if self() == test_pid, do: send(test_pid, {:broadcast, packet})
       :ok
     end)
 
     stub(Coordinator, :mob_died, fn map, id, event_char_id ->
-      send(test_pid, {:mob_died, map, id, event_char_id})
+      if self() == test_pid, do: send(test_pid, {:mob_died, map, id, event_char_id})
       :ok
     end)
 
@@ -49,7 +49,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.CombatHandlerCaptureTest do
   end
 
   test "capturing a damaged mob rewards nothing, keeps its death event and respawn, and leaves sight" do
-    reject(&KillExp.distribute_typed/7)
+    reject(&KillExp.distribute_typed/8)
     register_player(42)
     :ok = PubSub.subscribe(Aesir.PubSub, "player:42")
 

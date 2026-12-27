@@ -1,0 +1,10 @@
+# id	name	renewal source	renewal level	pre-renewal source	pre-renewal level
+427	sg_feel	none	-	none	-
+428	sg_sun_warm	none	-	none	-
+429	sg_moon_warm	none	-	none	-
+430	sg_star_warm	none	-	none	-
+431	sg_sun_comfort	caster	level	caster	level
+432	sg_moon_comfort	caster	level	caster	level
+433	sg_star_comfort	caster	level	caster	level
+434	sg_hate	caster	level	caster	level
+444	sg_fusion	caster	level	caster	level

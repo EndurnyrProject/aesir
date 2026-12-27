@@ -16,6 +16,8 @@ defmodule Aesir.ZoneServer.Unit.Player.HatEffectsTest do
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
+
   setup do
     Aesir.TestEtsSetup.setup_ets_tables(%{})
     player = build(:player_state, pending_map_load: nil)

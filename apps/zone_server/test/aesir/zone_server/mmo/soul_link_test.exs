@@ -13,7 +13,8 @@ defmodule Aesir.ZoneServer.Mmo.SoulLinkTest do
     {:alchemist, 445, ~w(alchemist creator baby_alchemist genetic genetic_t baby_genetic biolo)a},
     {:monk, 447, ~w(monk champion baby_monk sura sura_t baby_sura inquisitor)a},
     {:star_gladiator, 448,
-     ~w(star_gladiator baby_star_gladiator star_emperor baby_star_emperor sky_emperor)a},
+     ~w(star_gladiator star_gladiator2 baby_star_gladiator baby_star_gladiator2
+        star_emperor baby_star_emperor sky_emperor)a},
     {:sage, 449,
      ~w(sage professor baby_sage sorcerer sorcerer_t baby_sorcerer elemental_master)a},
     {:crusader, 450,

@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.SgFusion do
 
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Cost
+  alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -35,13 +36,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.SgFusion do
 
   @impl Active
   def cast(player, :self, level, definition) do
-    Interpreter.toggle_status(:player, player.character_id, definition.status,
-      val1: level,
-      duration: 600_000,
-      caster_id: player.character_id,
-      source_type: :player
-    )
+    result =
+      Interpreter.toggle_status(:player, player.character_id, definition.status,
+        val1: level,
+        duration: 600_000,
+        caster_id: player.character_id,
+        source_type: :player
+      )
 
+    Effect.show(player, :self, level, definition, result)
     {:ok, player}
   end
 end

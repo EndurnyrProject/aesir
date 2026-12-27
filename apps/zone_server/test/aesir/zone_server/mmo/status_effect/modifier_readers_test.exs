@@ -67,6 +67,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierReadersTest do
                :mdef_override,
                :walk_speed_floor,
                :aspd_penalty_rate,
+               :comfort_rate,
                :max_hp,
                :max_hp_rate,
                :max_sp_rate,

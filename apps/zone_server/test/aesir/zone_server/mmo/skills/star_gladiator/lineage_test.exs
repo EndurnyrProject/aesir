@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.LineageTest do
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   @tag :capture_log
