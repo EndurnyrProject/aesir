@@ -46,6 +46,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
     :sc_defender,
     :sc_adjustment,
     :sc_fogwall,
+    :sc_armorchange,
     :sc_armor,
     :sc_energycoat,
     :sc_steelbody
@@ -733,9 +734,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
   hit of zero damage stays zero and touches no status.
 
   The stages are, in order: the common damage arithmetic (Kaite, Lex Aeterna,
-  Raid, Assumptio, Defending Aura, Adjustment, Blinding Mist, Armor, Energy Coat, Mental
-  Strength), each step running even when an earlier one left nothing; then, only
-  for damage left above zero, the attacker's Add ATK Damage (weapon hits) or Add
+  Raid, Assumptio, Defending Aura, Adjustment, Blinding Mist, Armor Change,
+  Armor, Energy Coat, Mental Strength), each step running even when an earlier
+  one left nothing. Only positive damage continues to the attacker's Add ATK
+  Damage (weapon hits) or Add
   MATK Damage (magic hits) and the blockers (Kyrie Eleison, Safety Wall, Pneuma,
   Basilica, Guard, Parrying, Tumbling, Kaupe), stopping at the first that leaves
   nothing; last, a hit still dealing damage may be evaded by Cicada Skin

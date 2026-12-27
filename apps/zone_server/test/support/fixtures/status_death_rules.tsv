@@ -27,6 +27,7 @@ sc_aspdpotion0	ends	ends
 sc_aspdpotion1	ends	ends
 sc_aspdpotion2	ends	ends
 sc_aspdpotion3	ends	ends
+sc_armorchange	ends	ends
 sc_aspersio	ends	ends
 sc_assncross	survives	survives
 sc_assumptio	ends	ends

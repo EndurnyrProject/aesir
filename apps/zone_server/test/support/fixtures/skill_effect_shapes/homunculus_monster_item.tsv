@@ -34,6 +34,8 @@
 665	NPC_WIDEBLEEDING	caster	level	caster	level
 667	NPC_WIDECONFUSE	caster	level	caster	level
 673	NPC_CRITICALWOUND	none	-	none	-
+675	NPC_STONESKIN	caster	level	caster	level
+676	NPC_ANTIMAGIC	caster	level	caster	level
 677	NPC_WIDECURSE	caster	level	caster	level
 687	NPC_ALLHEAL	none	-	none	-
 8001	HLIF_HEAL	caster	level	caster	level
