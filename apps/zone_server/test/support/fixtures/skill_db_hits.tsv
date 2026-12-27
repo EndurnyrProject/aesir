@@ -281,6 +281,7 @@
 333	NPC_REVENGE	Single	Single
 340	NPC_DARKSTRIKE	Multi_Hit	Multi_Hit
 347	NPC_UNDEADATTACK	Single	Single
+349	NPC_POWERUP	Single	Single
 350	NPC_AGIUP	Single	Single
 352	NPC_CALLSLAVE	Normal	Normal
 355	LK_AURABLADE	Single	Single

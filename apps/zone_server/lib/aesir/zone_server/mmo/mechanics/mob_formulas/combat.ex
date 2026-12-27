@@ -272,6 +272,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas.Combat do
         value(entries, :sc_humming, :val2) + value(entries, :sc_concentration, :val3)
 
     hit = hit + div(hit * value(entries, :sc_inchitrate, :val1), 100)
+    hit = hit + div(hit * value(entries, :sc_powerup, :val2), 100)
     hit = hit - div(hit * fixed(entries, :sc_blind, 25), 100)
     hit = if mode == :renewal, do: hit + renewal_hit_bonus(entries), else: hit
     min(max(hit, 1), 32_767)

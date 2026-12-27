@@ -566,6 +566,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Stats.Calculator do
 
     hit = equipment_hit + status_hit
     hit = hit + div(hit * Stats.get_status_modifier(stats, :hit_rate), 100)
+    hit = hit + div(hit * Stats.get_status_modifier(stats, :powerup_hit_rate), 100)
     hit = hit - div(hit * Stats.get_status_modifier(stats, :blind_accuracy_rate), 100)
     hit = hit |> max(1) |> min(32_767)
 

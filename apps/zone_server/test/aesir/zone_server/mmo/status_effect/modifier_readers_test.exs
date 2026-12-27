@@ -36,6 +36,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierReadersTest do
                # Stats.get_status_modifier/2 call sites + MobState.to_combatant
                :hit,
                :hit_rate,
+               :powerup_hit_rate,
                :blind_accuracy_rate,
                :flee,
                :flee_rate,

@@ -284,6 +284,7 @@
 333	NPC_REVENGE	Self	none	none	none	Self	none	none	none
 340	NPC_DARKSTRIKE	Attack	none	none	none	Attack	none	none	none
 347	NPC_UNDEADATTACK	Attack	none	none	none	Attack	none	none	none
+349	NPC_POWERUP	Self	none	none	none	Self	none	none	none
 350	NPC_AGIUP	Self	none	none	none	Self	none	none	none
 352	NPC_CALLSLAVE	Self	none	none	none	Self	none	none	none
 355	LK_AURABLADE	Self	none	none	none	Self	none	none	none

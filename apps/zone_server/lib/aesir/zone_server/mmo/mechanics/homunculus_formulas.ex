@@ -41,6 +41,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas do
             | :aspd_rate
             | :aspd_rate_max
             | :hom_attack_delay_cut
+            | :powerup_hit_rate
             | :blind_accuracy_rate
           ) => integer()
         }
@@ -123,12 +124,13 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.HomunculusFormulas do
   @doc false
   @spec finish(mode_combat_stats(), input(), integer()) :: result()
   def finish(combat, input, attack_delay) do
+    hit = combat.hit + div(combat.hit * Map.get(input.modifiers, :powerup_hit_rate, 0), 100)
     blind_rate = Map.get(input.modifiers, :blind_accuracy_rate, 0)
     matk = clamp_ushort(combat.matk + Map.get(input.modifiers, :matk, 0))
 
     combat =
       Map.merge(combat, %{
-        hit: max(combat.hit - div(combat.hit * blind_rate, 100), 1),
+        hit: (hit - div(hit * blind_rate, 100)) |> max(1) |> min(32_767),
         flee: max(combat.flee - div(combat.flee * blind_rate, 100), 1),
         matk: matk,
         matk_min: matk,

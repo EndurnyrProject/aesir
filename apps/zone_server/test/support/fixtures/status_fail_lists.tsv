@@ -233,6 +233,7 @@ sc_poembragi	-	-
 sc_poison	sc_dpoison,sc_inspiration,sc_poison,sc_protection,sc_refresh	sc_dpoison,sc_inspiration,sc_poison,sc_refresh
 sc_poisonreact	-	-
 sc_pork_rib_stew	-	absent
+sc_powerup	-	-
 sc_preserve	-	-
 sc_promote_health_reserch	-	-
 sc_providence	-	-

@@ -289,6 +289,7 @@
 333	NPC_REVENGE	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 340	NPC_DARKSTRIKE	Magic	false	Magic	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 347	NPC_UNDEADATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
+349	NPC_POWERUP	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 350	NPC_AGIUP	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 352	NPC_CALLSLAVE	None	true	None	true	none	none	none	0	none	0
 355	LK_AURABLADE	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
