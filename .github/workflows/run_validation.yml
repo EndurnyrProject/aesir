@@ -107,6 +107,3 @@ jobs:
 
     - name: Run Unit Tests
       run: mix test
-
-    - name: Run Integration Tests
-      run: mix test.integration

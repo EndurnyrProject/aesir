@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupportTest do
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
   alias Aesir.ZoneServer.Mmo.Skill.Performance.Field
+  alias Aesir.ZoneServer.Mmo.Skill.Unit
   alias Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager
@@ -426,6 +427,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupportTest do
     refute FieldSupport.target?(ensemble, hidden_partner)
     assert FieldSupport.ensemble_performer?(ensemble, hidden_partner)
     refute FieldSupport.ensemble_performer?(ensemble, {:player, 99})
+
+    # Ending one lock queues teardown of the whole ensemble, including the partner's lock.
+    stub(Unit, :destroy_async, fn _group_id -> :ok end)
     FieldSupport.leave(ensemble, hidden_partner, fn _ -> flunk("on_out ran for a non-target") end)
     refute StatusStorage.has_status?(:player, 13, :sc_dancing)
     assert StatusStorage.has_status?(:player, 12, :sc_dancing)
