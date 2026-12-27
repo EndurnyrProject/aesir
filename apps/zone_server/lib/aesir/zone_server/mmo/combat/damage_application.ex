@@ -1239,7 +1239,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   defp reroutable?(hit_info) do
     not Map.get(hit_info, :reflected, false) and
       not Map.get(hit_info, :redirected, false) and
-      Map.get(hit_info, :skill_id) not in devotion_bypass_skill_ids()
+      Map.get(hit_info, :skill_id) not in devotion_bypass_skill_ids() and
+      not Catalog.flag?(hit_info[:skill_id], :ignore_devotion)
   end
 
   defp devotion_bypass_skill_ids do

@@ -36,6 +36,8 @@
 331	NPC_RANDOMMOVE	none	-	none	-
 332	NPC_SPEEDUP	none	-	none	-
 333	NPC_REVENGE	none	-	none	-
+338	NPC_DARKCROSS	none	-	none	-
+339	NPC_GRANDDARKNESS	none	-	none	-
 340	NPC_DARKSTRIKE	none	-	none	-
 342	NPC_STOP	caster	level	caster	level
 347	NPC_UNDEADATTACK	none	-	none	-
@@ -47,12 +49,15 @@
 653	NPC_EARTHQUAKE	none	-	none	-
 657	NPC_ACIDBREATH	none	-	none	-
 660	NPC_BLEEDING	none	-	none	-
+661	NPC_PULSESTRIKE	none	-	none	-
+662	NPC_HELLJUDGEMENT	none	-	none	-
 663	NPC_WIDESILENCE	caster	level	caster	level
 664	NPC_WIDEFREEZE	caster	level	caster	level
 665	NPC_WIDEBLEEDING	caster	level	caster	level
 666	NPC_WIDESTONE	caster	level	caster	level
 667	NPC_WIDECONFUSE	caster	level	caster	level
 668	NPC_WIDESLEEP	caster	level	caster	level
+670	NPC_EVILLAND	none	-	none	-
 671	NPC_MAGICMIRROR	caster	level	caster	level
 673	NPC_CRITICALWOUND	none	-	none	-
 675	NPC_STONESKIN	caster	level	caster	level

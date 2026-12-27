@@ -297,6 +297,8 @@
 331	NPC_RANDOMMOVE	Self	none	none	none	Self	none	none	none
 332	NPC_SPEEDUP	Self	none	none	none	Self	none	none	none
 333	NPC_REVENGE	Self	none	none	none	Self	none	none	none
+338	NPC_DARKCROSS	Attack	none	none	none	Attack	none	none	none
+339	NPC_GRANDDARKNESS	Self	none	none	none	Self	none	none	none
 340	NPC_DARKSTRIKE	Attack	none	none	none	Attack	none	none	none
 342	NPC_STOP	Attack	none	none	none	Attack	none	none	none
 347	NPC_UNDEADATTACK	Attack	none	none	none	Attack	none	none	none
@@ -485,12 +487,15 @@
 653	NPC_EARTHQUAKE	Self	none	none	TargetTrap	Self	none	none	TargetTrap
 657	NPC_ACIDBREATH	Attack	none	none	none	Attack	none	none	none
 660	NPC_BLEEDING	Attack	none	none	none	Attack	none	none	none
+661	NPC_PULSESTRIKE	Self	none	none	TargetTrap	Self	none	none	TargetTrap
+662	NPC_HELLJUDGEMENT	Self	none	none	TargetTrap	Self	none	none	TargetTrap
 663	NPC_WIDESILENCE	Self	none	none	none	Self	none	none	none
 664	NPC_WIDEFREEZE	Self	none	none	none	Self	none	none	none
 665	NPC_WIDEBLEEDING	Self	none	none	none	Self	none	none	none
 666	NPC_WIDESTONE	Self	none	none	none	Self	none	none	none
 667	NPC_WIDECONFUSE	Self	none	none	none	Self	none	none	none
 668	NPC_WIDESLEEP	Self	none	none	none	Self	none	none	none
+670	NPC_EVILLAND	Ground	none	none	none	Ground	none	none	none
 671	NPC_MAGICMIRROR	Self	none	none	none	Self	none	none	none
 673	NPC_CRITICALWOUND	Attack	none	none	none	Attack	none	none	none
 675	NPC_STONESKIN	Self	none	none	none	Self	none	none	none

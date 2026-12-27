@@ -43,9 +43,32 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.StatusStrike do
   Inflicts the skill's status on a target a connected hit left alive, once its
   notice reaches the caster's session.
   """
-  @spec deferred({integer() | Ref.t(), pos_integer(), struct(), atom()}, struct()) :: :ok
+  @spec deferred(
+          {integer() | Ref.t(), pos_integer(), struct(), atom()}
+          | {:ailment, Ref.t(), struct(), pos_integer(), pos_integer()},
+          struct()
+        ) :: :ok
   def deferred({target_id, level, definition, status}, caster),
     do: apply_status(caster, target_id, level, definition, status)
+
+  def deferred({:ailment, target, definition, level, rate}, caster) do
+    {id, type} = caster_ref(caster)
+    inflict({type, id}, target, definition, level, rate)
+  end
+
+  @doc "Rolls a surviving target's ailment using the attacking skill's secondary duration."
+  @spec inflict(Ref.t(), Ref.t(), Definition.t(), pos_integer(), pos_integer()) :: :ok
+  def inflict({source_type, source_id}, {type, id}, definition, level, chance) do
+    StatusInterpreter.apply_status(type, id, definition.status,
+      val1: level,
+      caster_id: source_id,
+      source_type: source_type,
+      success_rate: chance,
+      duration: Definition.duration2_at_level(definition, level)
+    )
+
+    :ok
+  end
 
   @spec combat_caster(struct()) :: struct()
   defp combat_caster(%MobState{mob_data: mob_data} = caster) do

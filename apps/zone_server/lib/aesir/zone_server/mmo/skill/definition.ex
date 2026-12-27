@@ -325,6 +325,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     field :skill_unit_target, boolean(), default: false
     field :ignore_cicada, boolean(), default: false
     field :ignore_def_card, boolean(), default: false
+    field :ignore_devotion, boolean(), default: false
     field :ignore_element, boolean(), default: false
     field :ignore_flee, boolean(), default: false
     field :critical, boolean(), default: false
@@ -447,6 +448,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     skill_unit_target: :boolean,
     ignore_cicada: :boolean,
     ignore_def_card: :boolean,
+    ignore_devotion: :boolean,
     ignore_element: :boolean,
     ignore_flee: :boolean,
     critical: :boolean,
@@ -549,6 +551,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
     :target_trap,
     :ignore_cicada,
     :ignore_def_card,
+    :ignore_devotion,
+    :status,
     :ignore_element,
     :ignore_flee,
     :critical,

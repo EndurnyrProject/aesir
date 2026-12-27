@@ -6,7 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross.Damage do
   defense. Classic adds separately defended physical and magic contributions;
   a player's physical base takes the positive equipment non-critical rate
   before its DEF.
-  Enemy hits receive two holy attribute steps; player self-hits receive one holy
+  Enemy hits receive two skill-element steps; player self-hits receive one holy
   step and one half-rate. Inputs are already captured and rolled, and every
   attribute step runs through the coordinator's `element_step`, so an immune
   target takes 0.
@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross.Damage do
   read only by the classic player physical base (absent reads 0).
   """
   @type inputs :: %{
+          optional(:element) => atom(),
           optional(:non_crit_atk_rate) => integer(),
           caster_ref: {atom(), integer()},
           target_ref: {atom(), integer()},
@@ -63,7 +64,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross.Damage do
       div(combined * (100 + 40 * inputs.level), 100) - hard - soft - magic.hard_mdef -
         magic.soft_mdef
 
-    damage |> first_holy(inputs) |> finish(inputs)
+    damage |> first_element(inputs) |> finish(inputs)
   end
 
   def calculate(:pre_renewal, %{magic: magic} = inputs) do
@@ -79,7 +80,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross.Damage do
     damage = div(max(physical + magical, 1) * (100 + 40 * inputs.level), 100)
 
     damage
-    |> first_holy(inputs)
+    |> first_element(inputs)
     |> ClassicMagic.attacker_cardfix(magic.attack)
     |> MagicDamage.defender_cardfix(magic.taken)
     |> finish(inputs)
@@ -94,10 +95,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross.Damage do
     weapon =
       inputs.element_step.(
         div((parts.weapon_atk + parts.overrefine_atk) * inputs.size_rate, 100),
-        :holy
+        element(inputs)
       )
 
-    equipment = inputs.element_step.(parts.flat_atk, :holy)
+    equipment = inputs.element_step.(parts.flat_atk, element(inputs))
     status + weapon + equipment + div((weapon + equipment) * inputs.equipment_atk_rate, 100)
   end
 
@@ -135,14 +136,16 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross.Damage do
     ClassicDefense.apply_mdef(damage, %{hard_mdef: hard, soft_mdef: magic.soft_mdef})
   end
 
-  defp first_holy(damage, inputs), do: inputs.element_step.(max(damage, 1), :holy)
+  defp element(inputs), do: Map.get(inputs, :element, :holy)
+
+  defp first_element(damage, inputs), do: inputs.element_step.(max(damage, 1), element(inputs))
 
   defp finish(_damage, %{caster_ref: {type, id}, target_ref: {type, id}}) when type != :player,
     do: 0
 
-  defp finish(holy, inputs) do
+  defp finish(amount, inputs) do
     if inputs.caster_ref == inputs.target_ref,
-      do: div(holy, 2),
-      else: inputs.element_step.(holy, :holy)
+      do: div(amount, 2),
+      else: inputs.element_step.(amount, element(inputs))
   end
 end

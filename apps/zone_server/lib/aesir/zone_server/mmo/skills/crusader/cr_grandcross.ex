@@ -89,7 +89,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
   def cast_with_origin(caster, :self, level, _definition, origin) do
     CastendStrip.start(caster, origin, :sc_stripshield, @self_lock_ms, [:sc_ankle])
 
-    case Unit.place(caster, :cr_grandcross, level, {caster.x, caster.y}) do
+    place(caster, :cr_grandcross, level)
+  end
+
+  @doc "Places either cross on its caster, without charging player-only cast costs."
+  @spec place(Active.caster(), atom(), pos_integer()) :: {:ok, Active.caster()} | {:error, atom()}
+  def place(caster, skill, level) do
+    case Unit.place(caster, skill, level, {caster.x, caster.y}) do
       {:ok, _group} ->
         {:ok, caster}
 
@@ -99,7 +105,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
   end
 
   @impl Ground
-  def on_place(%Group{} = group), do: placement(group)
+  def on_place(%Group{} = group),
+    do: placement(group, definition(), hits_caster: GameMode.mode() == :pre_renewal)
 
   @impl Ground
   def on_interval(%Group{} = group, _now), do: {:ok, group}
@@ -121,13 +128,29 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
   # The charge is spent before the hit; a cell out of charges is removed after
   # its pass.
   @impl Ground
-  def on_unit_hit(%Group{state: %{cell_charges: charges} = state} = group, cell, target, _now) do
+  def on_unit_hit(group, cell, target, _now),
+    do: strike(group, cell, target, definition(), &maybe_blind/4)
+
+  @doc "Spends a cross charge and resolves the skill's hybrid hit and Blind rule."
+  @spec strike(
+          Group.t(),
+          {integer(), integer()},
+          Aesir.ZoneServer.Unit.Ref.t(),
+          Definition.t(),
+          (Combatant.t(), atom(), integer(), pos_integer() -> :ok)
+        ) :: {:ok, Group.t()} | {:ok, Group.t(), list()}
+  def strike(
+        %Group{state: %{cell_charges: charges} = state} = group,
+        cell,
+        target,
+        definition,
+        blind
+      ) do
     case Combat.resolve_combatant(group.caster_type, group.caster_id) do
       {:ok, caster} ->
         left = Map.fetch!(charges, cell) - 1
         group = %{group | state: %{state | cell_charges: Map.put(charges, cell, left)}}
-        {unit_type, target_id} = target
-        hit(caster, unit_type, target_id, group.level)
+        hit(caster, target, group.level, definition, blind)
 
         if left <= 0,
           do: {:ok, group, [{:after_cell, {:remove_cells, group.group_id, [cell]}}]},
@@ -138,16 +161,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
     end
   end
 
-  defp placement(%Group{origin: origin, level: level}) do
+  @doc "Builds the charged cells shared by Grand Cross and Grand Darkness."
+  @spec placement(Group.t(), Definition.t(), hits_caster: boolean()) :: {:ok, map()}
+  def placement(%Group{origin: origin, level: level}, definition, hits_caster: hits_caster) do
     cells = Layout.grand_cross(origin)
-    definition = definition()
     duration = Definition.table_at_level(definition.unit_duration, level)
 
     {:ok,
      %{
        cells: cells,
        state: %{
-         hits_caster: GameMode.mode() == :pre_renewal,
+         hits_caster: hits_caster,
          cell_charges: Map.new(cells, &{&1, div(duration, definition.hit_interval)})
        },
        interval: definition.hit_interval,
@@ -157,17 +181,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
      }}
   end
 
-  defp hit(caster, unit_type, target_id, level) do
+  defp hit(caster, {unit_type, target_id}, level, definition, blind) do
     with {:ok, prepared} <-
-           Combat.prepare_skill_unit_hit(caster, {unit_type, target_id}, definition().id),
-         {:ok, amount} <- amount(caster, prepared.target, level) do
+           Combat.prepare_skill_unit_hit(caster, {unit_type, target_id}, definition.id),
+         {:ok, amount} <- amount(caster, prepared.target, level, definition) do
       :ok =
         Combat.deliver_skill_unit_hit(prepared, amount,
           skill_level: level,
-          element: :holy,
+          element: definition.element,
           display_type: if(self_hit?(caster, unit_type, target_id), do: :endure),
           splash_recipient: true,
-          additional_effect: fn source, {type, id} -> maybe_blind(source, type, id, level) end
+          additional_effect: fn source, {type, id} -> blind.(source, type, id, level) end
         )
     end
 
@@ -179,17 +203,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
   defp self_hit?(_caster, _unit_type, _target_id), do: false
 
   # An infinite-defense target takes 1 before any attack, MATK or DEF roll.
-  defp amount(caster, target, level) do
+  defp amount(caster, target, level, definition) do
     attack_flag =
-      BattleFlags.build(:magic, SkillRange.classify(caster, target, definition().id, level), true)
+      BattleFlags.build(:magic, SkillRange.classify(caster, target, definition.id, level), true)
 
     if Combatant.infinite_defense?(target, attack_flag),
       do: {:ok, 1},
-      else: formula_amount(caster, target, level, attack_flag)
+      else: formula_amount(caster, target, level, attack_flag, definition)
   end
 
-  defp formula_amount(caster, target, level, attack_flag) do
-    with {:ok, physical} <- physical_input(caster) do
+  defp formula_amount(caster, target, level, attack_flag, definition) do
+    with {:ok, physical} <- physical_input(caster, definition.id) do
       modifiers = ModifierCalculator.get_battle_modifiers(caster.unit_type, caster.unit_id)
 
       defender_modifiers =
@@ -199,7 +223,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
         DamageInputs.magic_context(
           caster,
           target,
-          [skill_id: definition().id, element: :holy, attack_flag: attack_flag],
+          [skill_id: definition.id, element: definition.element, attack_flag: attack_flag],
           modifiers,
           defender_modifiers
         )
@@ -209,6 +233,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
         target_ref: {target.unit_type, target.unit_id},
         level: level,
         physical: physical,
+        element: definition.element,
         matk: DamageInputs.roll_matk(caster.combat_stats),
         magic: magic,
         physical_defense:
@@ -230,11 +255,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrGrandcross do
     end
   end
 
-  defp physical_input(%{unit_type: :player} = caster),
+  defp physical_input(%{unit_type: :player} = caster, _skill_id),
     do: {:ok, {:player, DamageInputs.player_attack_parts(caster, [], :primary, false)}}
 
-  defp physical_input(caster) do
-    with {:ok, amount} <- DamageInputs.non_player_base_attack(caster, skill_id: definition().id),
+  defp physical_input(caster, skill_id) do
+    with {:ok, amount} <- DamageInputs.non_player_base_attack(caster, skill_id: skill_id),
          do: {:ok, {:non_player, amount}}
   end
 
