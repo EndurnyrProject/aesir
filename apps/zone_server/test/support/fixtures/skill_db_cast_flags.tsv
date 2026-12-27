@@ -161,6 +161,15 @@
 155	MC_LOUD	Self	none	none	none	Self	none	none	none
 156	AL_HOLYLIGHT	Attack	none	none	none	Attack	none	none	none
 157	MG_ENERGYCOAT	Self	none	none	none	Self	none	none	none
+161	NPC_ATTRICHANGE	Self	none	none	none	Self	none	none	none
+162	NPC_CHANGEWATER	Self	none	none	none	Self	none	none	none
+163	NPC_CHANGEGROUND	Self	none	none	none	Self	none	none	none
+164	NPC_CHANGEFIRE	Self	none	none	none	Self	none	none	none
+165	NPC_CHANGEWIND	Self	none	none	none	Self	none	none	none
+166	NPC_CHANGEPOISON	Self	none	none	none	Self	none	none	none
+167	NPC_CHANGEHOLY	Self	none	none	none	Self	none	none	none
+168	NPC_CHANGEDARKNESS	Self	none	none	none	Self	none	none	none
+169	NPC_CHANGETELEKINESIS	Self	none	none	none	Self	none	none	none
 173	NPC_SELFDESTRUCTION	Self	none	none	TargetTrap	Self	none	none	TargetTrap
 176	NPC_POISON	Attack	none	none	none	Attack	none	none	none
 177	NPC_BLINDATTACK	Attack	none	none	none	Attack	none	none	none

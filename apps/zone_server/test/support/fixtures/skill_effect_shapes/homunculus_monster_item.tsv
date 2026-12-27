@@ -1,5 +1,14 @@
 # Homunculus, monster-only and item skills, written from each skill's reference cast end.
 # id	name	renewal source	renewal level	pre-renewal source	pre-renewal level
+161	NPC_ATTRICHANGE	caster	level	caster	level
+162	NPC_CHANGEWATER	caster	level	caster	level
+163	NPC_CHANGEGROUND	caster	level	caster	level
+164	NPC_CHANGEFIRE	caster	level	caster	level
+165	NPC_CHANGEWIND	caster	level	caster	level
+166	NPC_CHANGEPOISON	caster	level	caster	level
+167	NPC_CHANGEHOLY	caster	level	caster	level
+168	NPC_CHANGEDARKNESS	caster	level	caster	level
+169	NPC_CHANGETELEKINESIS	caster	level	caster	level
 173	NPC_SELFDESTRUCTION	caster	level	caster	level
 176	NPC_POISON	none	-	none	-
 177	NPC_BLINDATTACK	none	-	none	-
