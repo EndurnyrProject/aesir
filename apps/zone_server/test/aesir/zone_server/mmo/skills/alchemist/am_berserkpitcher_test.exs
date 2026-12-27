@@ -63,6 +63,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmBerserkpitcherTest do
   end
 
   describe "a completed cast" do
+    @tag :capture_log
     test "costs 10 SP plus 8% of current SP and 2 potions, and speeds the recipient up for half as long" do
       thrower = register(player(@thrower, party_id: 7, base_level: 40))
       register(player(@member, party_id: 7, base_level: 85))
@@ -80,6 +81,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmBerserkpitcherTest do
       assert effects() == [{446, 1, @thrower, @member}]
     end
 
+    @tag :capture_log
     test "fails on a player below the potion's level with the SP spent and the potions kept" do
       thrower = register(player(@thrower, party_id: 7, base_level: 99))
       register(player(@member, party_id: 7, base_level: 84))

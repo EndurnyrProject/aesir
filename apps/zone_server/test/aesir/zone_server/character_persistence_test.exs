@@ -95,6 +95,7 @@ defmodule Aesir.ZoneServer.CharacterPersistenceTest do
       end
     end
 
+    @tag :capture_log
     test "a write that fails does not hold the next one", %{character: %{id: id}} do
       :ok = CharacterPersistence.update_character(id, %{base_level: 1000}, async: true)
 

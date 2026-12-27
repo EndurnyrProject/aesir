@@ -61,6 +61,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandlerTest do
       character_id: 1000,
       account_id: 2000,
       character_name: "Gm",
+      sex: "M",
       map_name: "prontera",
       x: 150,
       y: 150,
@@ -130,7 +131,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandlerTest do
     assert Stats.get_effective_stat(worn, :int) == base_int + 2
 
     state = state()
-    player = %{state.game_state | stats: worn, sex: "M", inventory: %{0 => hat}}
+    player = %{state.game_state | stats: worn, inventory: %{0 => hat}}
     :ok = UnitRegistry.register_player(player, self())
 
     assert :ok =

@@ -45,11 +45,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcherTest do
     }
   end
 
-  defp target(opts) do
+  defp register_target(opts) do
     state = player(Keyword.fetch!(opts, :id), opts)
     hp = Keyword.get(opts, :hp, 100)
     state = put_in(state.stats.current_state.hp, hp)
-    %{state | action_state: Keyword.get(opts, :action_state, :idle)}
+    state = %{state | action_state: Keyword.get(opts, :action_state, :idle)}
+    UnitRegistry.register_player(state, self())
   end
 
   defp player(id, opts) do
@@ -168,8 +169,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcherTest do
   test "a party member's recovery skill counts, its Increase Heal Rate does not", %{
     definition: definition
   } do
-    member = target(id: 20, party_id: 7, vit: 1, learned: %{4 => 10})
-    stub(UnitRegistry, :get_unit, fn :player, 20 -> {:ok, {PlayerState, member, self()}} end)
+    :ok = register_target(id: 20, party_id: 7, vit: 1, learned: %{4 => 10})
     :ok = StatusStorage.apply_status(:player, 20, :sc_inchealrate, val1: 50)
     roll = seeded_roll({7, 8, 9}, 45, 65)
 
@@ -249,7 +249,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcherTest do
     mob = mob_caster()
     emperium = %{mob_caster() | instance_id: 9_002, mob_data: %{mob.mob_data | id: 1_288}}
 
-    stub(UnitRegistry, :get_unit, fn :mob, 9_002 -> {:ok, {MobState, emperium, self()}} end)
+    :ok = UnitRegistry.register_unit(:mob, emperium.instance_id, MobState, emperium, self())
     reject(&Combat.apply_heal/4)
 
     assert {:ok, ^mob} = AmPotionpitcher.cast(mob, {:unit, {:mob, 9_002}}, 2, definition)
@@ -261,15 +261,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcherTest do
   end
 
   test "validate accepts a live party member", %{definition: definition} do
-    member = target(id: 20, party_id: 7)
-    stub(UnitRegistry, :get_unit, fn :player, 20 -> {:ok, {PlayerState, member, self()}} end)
+    :ok = register_target(id: 20, party_id: 7)
 
     assert :ok = AmPotionpitcher.validate(caster(501, party_id: 7), {:unit, 20}, 1, definition)
   end
 
   test "validate accepts a live guild member", %{definition: definition} do
-    member = target(id: 20, guild_id: 7)
-    stub(UnitRegistry, :get_unit, fn :player, 20 -> {:ok, {PlayerState, member, self()}} end)
+    :ok = register_target(id: 20, guild_id: 7)
 
     assert :ok = AmPotionpitcher.validate(caster(501, guild_id: 7), {:unit, 20}, 1, definition)
   end
@@ -278,10 +276,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcherTest do
     owned = homunculus(10, 30)
     foreign = homunculus(11, 31)
 
-    stub(UnitRegistry, :get_unit, fn
-      :homunculus, 30 -> {:ok, {HomunculusState, owned, self()}}
-      :homunculus, 31 -> {:ok, {HomunculusState, foreign, self()}}
-    end)
+    :ok = UnitRegistry.register_unit(:homunculus, owned.world_gid, HomunculusState, owned, self())
+
+    :ok =
+      UnitRegistry.register_unit(:homunculus, foreign.world_gid, HomunculusState, foreign, self())
 
     assert :ok =
              AmPotionpitcher.validate(caster(501), {:unit, {:homunculus, 30}}, 1, definition)
@@ -296,8 +294,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcherTest do
   end
 
   test "stranger is rejected without consumption", %{definition: definition} do
-    stranger = target(id: 20)
-    stub(UnitRegistry, :get_unit, fn :player, 20 -> {:ok, {PlayerState, stranger, self()}} end)
+    :ok = register_target(id: 20)
     state = caster(501, party_id: 7)
 
     assert {:error, :invalid_target} = AmPotionpitcher.cast(state, {:unit, 20}, 1, definition)
@@ -307,8 +304,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Alchemist.AmPotionpitcherTest do
   test "a dead ally passes the cast end and the throw ends without effect", %{
     definition: definition
   } do
-    dead = target(id: 20, party_id: 7, action_state: :dead, hp: 0)
-    stub(UnitRegistry, :get_unit, fn :player, 20 -> {:ok, {PlayerState, dead, self()}} end)
+    :ok = register_target(id: 20, party_id: 7, action_state: :dead, hp: 0)
     state = caster(501, party_id: 7)
 
     assert :ok = AmPotionpitcher.validate(state, {:unit, 20}, 1, definition)
