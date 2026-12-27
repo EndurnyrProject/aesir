@@ -439,7 +439,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   `:additional_effect` and `:report_hit` behave as `apply_skill_unit_damage/8`
   documents. `:earthquake_flag` (default `false`) marks the first strike of an
   Earthquake field, the only one Tumbling or Kaupe may block, and `:reflectable`
-  (default `true`) is `false` for a hit the target's Kaite may not reflect.
+  (default `true`) is `false` for a hit no status may reflect.
   """
   @spec deliver_skill_unit_hit(prepared_ground_hit(), non_neg_integer(), keyword()) ::
           :ok | {:ok, hit_report()}
@@ -1634,7 +1634,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     prepared_hits =
       Enum.map(damages, fn damage ->
         {amount, hit_info} = reflected_hit(kind, damage, attacker, hit_info)
-        DamageApplication.prepare_reflected(caster_type, caster_id, amount, hit_info)
+
+        {damage, hit} =
+          DamageApplication.prepare_reflected(caster_type, caster_id, amount, hit_info)
+
+        {damage, return_hit_info(kind, GameMode.mode(), hit)}
       end)
 
     Enum.each(prepared_hits, fn {damage, prepared_hit_info} ->
@@ -1675,6 +1679,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     prepared_hits
   end
 
+  # Magic Rod still sees the spell before the return counts as a normal weapon hit.
+  defp return_hit_info(:magic_mirror, :renewal, hit),
+    do: %{hit | dmg_type: :physical, is_short: true}
+
+  defp return_hit_info(_kind, _mode, hit), do: hit
+
   # A Wizard-linked caster cancels each hit a Kaite sends back with a Crystal
   # Fragment: a miss for nothing, before any of the caster's own defenses.
   defp reflected_hit(kind, damage, caster, hit_info) do
@@ -1683,9 +1693,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
       else: {reflected_amount(kind, GameMode.mode(), damage, caster, hit_info), hit_info}
   end
 
-  # A classic Kaite hands the caster the whole amount. Any other reflection first
-  # meets the caster's own element, its Energy Coat and its return reduction.
-  defp reflected_amount(:kaite, :pre_renewal, damage, _caster, _hit_info), do: damage
+  # Classic status reflections return the whole amount, unlike equipment.
+  defp reflected_amount(kind, :pre_renewal, damage, _caster, _hit_info)
+       when kind in [:kaite, :magic_mirror], do: damage
 
   defp reflected_amount(_kind, _mode, damage, caster, hit_info) do
     {caster_type, caster_id} = unit_ref(caster)
@@ -2067,6 +2077,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     do: decide_coma(attacker, target, nil)
 
   # A magic hit's battle flag carries the range class its hit information took.
+  defp magic_attack_flag(%{dmg_type: :physical}), do: BattleFlags.build(:weapon, :short, false)
   defp magic_attack_flag(%{is_short: true}), do: BattleFlags.build(:magic, :short, true)
   defp magic_attack_flag(_hit_info), do: BattleFlags.build(:magic, :long, true)
 

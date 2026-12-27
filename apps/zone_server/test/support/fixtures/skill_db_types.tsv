@@ -478,6 +478,7 @@
 663	NPC_WIDESILENCE	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 665	NPC_WIDEBLEEDING	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 667	NPC_WIDECONFUSE	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
+671	NPC_MAGICMIRROR	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 673	NPC_CRITICALWOUND	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 675	NPC_STONESKIN	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 676	NPC_ANTIMAGIC	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0

@@ -35,6 +35,7 @@
 663	NPC_WIDESILENCE	caster	level	caster	level
 665	NPC_WIDEBLEEDING	caster	level	caster	level
 667	NPC_WIDECONFUSE	caster	level	caster	level
+671	NPC_MAGICMIRROR	caster	level	caster	level
 673	NPC_CRITICALWOUND	none	-	none	-
 675	NPC_STONESKIN	caster	level	caster	level
 676	NPC_ANTIMAGIC	caster	level	caster	level

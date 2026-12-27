@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
   alias Aesir.ZoneServer.Mmo.StatusEffect.Cicada
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Devotion
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.MagicMirror
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -117,8 +118,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
       with full magic immunity gets 0 damage and `immune?: true`: the spell shows
       as a miss and is never delivered.
     * `{:reflect, kind, damage, hit_info}` - what the target's defenses left
-      goes back to the caster, reflected by its `:equipment` or, failing that,
-      by its `:kaite`, which paid a charge. `hit_info` no longer names the
+      goes back to the caster. Equipment takes priority over Magic Mirror,
+      then Kaite can spend a charge. `hit_info` no longer names the
       original pair and comes from its new caster itself, a placed field's hit
       included; `prepare_reflected/4` finishes it.
 
@@ -135,7 +136,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
           on_settled :: (non_neg_integer() -> term())
         ) ::
           {:deliver, non_neg_integer(), map()}
-          | {:reflect, kind :: :equipment | :kaite, non_neg_integer(), map()}
+          | {:reflect, kind :: :equipment | :magic_mirror | :kaite, non_neg_integer(), map()}
   def prepare_reflectable(target_type, target_id, damage, hit_info, attacker, on_settled) do
     {settled, finish} = settle_spell(target_type, target_id, damage, hit_info, attacker)
     on_settled.(settled)
@@ -173,15 +174,31 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     end
   end
 
-  # The equipment roll comes first; only a spell it lets through asks the
-  # target's statuses, which pay for the reflection.
-  defp resolve_reflection(target_type, target_id, settled, hit_info) do
-    hit_info = Map.put(hit_info, :damage, settled)
+  defp resolve_reflection(type, id, settled, hit_info) do
+    hit = Map.put(hit_info, :damage, settled)
 
-    case resolve_equipment(target_type, target_id, hit_info) do
-      :reflect -> {:reflect, :equipment}
-      :hit -> resolve_status(target_type, target_id, hit_info)
-      :miss -> :miss
+    cond do
+      settled == 0 -> resolve_equipment(type, id, hit)
+      hit[:reflected] -> :hit
+      hit[:reflectable?] == false -> :hit
+      StatusStorage.has_status?(type, id, :sc_deadly_defeasance) -> :hit
+      StatusStorage.has_status?(type, id, :sc_kyomu) -> resolve_status(type, id, hit)
+      true -> resolve_mirrors(type, id, hit)
+    end
+  end
+
+  defp resolve_mirrors(type, id, hit) do
+    case resolve_equipment(type, id, hit) do
+      :reflect ->
+        {:reflect, :equipment}
+
+      :miss ->
+        :miss
+
+      :hit ->
+        if MagicMirror.reflect?(type, id),
+          do: {:reflect, :magic_mirror},
+          else: resolve_status(type, id, hit)
     end
   end
 
@@ -199,10 +216,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
   defp resolve_equipment(_target_type, _target_id, _hit_info), do: :hit
 
-  defp resolve_status(_target_type, _target_id, %{reflectable?: false}), do: :hit
-  defp resolve_status(_target_type, _target_id, %{damage: 0}), do: :hit
-
-  # Kaite is the only status that reflects a spell.
   defp resolve_status(target_type, target_id, %{proc: %{attacker: caster}} = hit_info) do
     case StatusInterpreter.reflect_magic(target_type, target_id, caster, hit_info) do
       :reflect -> {:reflect, :kaite}
