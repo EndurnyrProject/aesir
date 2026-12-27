@@ -56,6 +56,7 @@ sc_blessing	ends	ends
 sc_blind	ends	ends
 sc_bloodlust	ends	ends
 sc_boost500	ends	ends
+sc_brokenarmor	ends	ends
 sc_bunsinjyutsu	ends	ends
 sc_cartboost	survives	survives
 sc_chasewalk	ends	ends
@@ -335,6 +336,7 @@ sc_warm	ends	ends
 sc_waterweapon	ends	ends
 sc_watk_element	ends	ends
 sc_watkfood	ends	ends
+sc_weaponbreaker	ends	ends
 sc_weaponperfection	ends	ends
 sc_whistle	survives	survives
 sc_windwalk	ends	ends

@@ -301,6 +301,8 @@
 339	NPC_GRANDDARKNESS	Self	none	none	none	Self	none	none	none
 340	NPC_DARKSTRIKE	Attack	none	none	none	Attack	none	none	none
 342	NPC_STOP	Attack	none	none	none	Attack	none	none	none
+343	NPC_WEAPONBRAKER	Self	none	none	none	Self	none	none	none
+344	NPC_ARMORBRAKE	Attack	none	none	none	Attack	none	none	none
 347	NPC_UNDEADATTACK	Attack	none	none	none	Attack	none	none	none
 349	NPC_POWERUP	Self	none	none	none	Self	none	none	none
 350	NPC_AGIUP	Self	none	none	none	Self	none	none	none

@@ -47,7 +47,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
-  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -255,7 +254,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
   that left the target alive, never on a miss or a blocked hit, and only for a
   weapon hit. The original attacker supplies status rates; a player summon's
   master supplies equipment rates and self-break prevention. A monster without
-  a wearer still supplies Meltdown rates. Non-player decisions apply typed
+  a wearer still supplies status rates. Non-player decisions apply typed
   strips from the dispatched source; excluded skills retain self-breaks only.
   `target` is a `t:hit_target/0`; a skill unit holds no status container, so it takes no
   break roll at all.
@@ -272,7 +271,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
          wearer <- wearer(attacker),
          true <-
            not is_nil(wearer) or
-             StatusStorage.has_status?(attacker.unit_type, attacker.unit_id, :sc_meltdown) do
+             EquipBreak.has_break_status?(attacker.unit_type, attacker.unit_id) do
       source =
         if wearer,
           do: {wearer.unit_type, wearer.unit_id},
@@ -290,6 +289,18 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipProcDispatch do
           else: EquipBreak.resolve(context, break_target(target))
 
       Enum.each(decisions, &dispatch_break(&1, context, target))
+    end
+
+    :ok
+  end
+
+  @doc "Attempts an independent armor break on a surviving skill target."
+  @spec break_armor(Ref.t(), Ref.t(), non_neg_integer()) :: :ok
+  def break_armor(source, {type, id} = ref, rate) do
+    with {:ok, pid, state, ^type} <- TargetResolver.resolve(ref) do
+      target = %{type: type, id: id, pid: pid, state: state}
+      decisions = EquipBreak.resolve_rates(0, rate, break_target(target), source: source)
+      Enum.each(decisions, &dispatch_break(&1, %{source: source}, target))
     end
 
     :ok

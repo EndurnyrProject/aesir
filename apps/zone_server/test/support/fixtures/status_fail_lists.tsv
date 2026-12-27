@@ -56,6 +56,7 @@ sc_blessing	-	-
 sc_blind	sc_blind,sc_fear,sc_gvg_blind,sc_inspiration,sc_protection,sc_refresh	sc_blind,sc_fear,sc_gvg_blind,sc_inspiration,sc_refresh
 sc_bloodlust	-	-
 sc_boost500	-	-
+sc_brokenarmor	-	-
 sc_bunsinjyutsu	-	-
 sc_cartboost	sc_quagmire	sc_dontforgetme,sc_quagmire
 sc_change	sc_change	sc_change
@@ -334,6 +335,7 @@ sc_warm	-	-
 sc_waterweapon	-	-
 sc_watk_element	-	-
 sc_watkfood	-	-
+sc_weaponbreaker	-	-
 sc_weaponperfection	-	-
 sc_wedding	-	-
 sc_whistle	-	-

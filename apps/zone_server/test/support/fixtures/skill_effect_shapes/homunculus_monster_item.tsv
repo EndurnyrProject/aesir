@@ -40,6 +40,8 @@
 339	NPC_GRANDDARKNESS	none	-	none	-
 340	NPC_DARKSTRIKE	none	-	none	-
 342	NPC_STOP	caster	level	caster	level
+343	NPC_WEAPONBRAKER	caster	level	caster	level
+344	NPC_ARMORBRAKE	none	-	none	-
 347	NPC_UNDEADATTACK	none	-	none	-
 349	NPC_POWERUP	caster	level	caster	level
 350	NPC_AGIUP	caster	level	caster	level

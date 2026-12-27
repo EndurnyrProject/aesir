@@ -116,8 +116,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipBreak do
   @doc """
   Resolves a connected, surviving weapon hit's self and target break decisions.
 
-  The original attacker supplies held Meltdown rates and classic Over Thrust
-  additions. The optional wearer supplies equipment rates and self prevention.
+  The original attacker supplies Meltdown and Weapon Breaker rates and classic
+  Over Thrust additions. The optional wearer supplies equipment rates and self prevention.
   The dispatched source independently needs Meltdown to strip non-player targets.
   Skills flagged `no_target_break` exclude target attempts, never preceding self
   attempts.
@@ -131,7 +131,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipBreak do
     if Catalog.flag?(Keyword.get(opts, :skill_id), :no_target_break) do
       self_decisions
     else
-      {weapon_bonus, armor_bonus} = meltdown_rates(attacker)
+      {weapon_bonus, armor_bonus} = status_rates(attacker)
       weapon_rate = equipment_modifier(wearer, :break_weapon_rate) + weapon_bonus
       armor_rate = equipment_modifier(wearer, :break_armor_rate) + armor_bonus
       self_decisions ++ hit_target_decisions(weapon_rate, armor_rate, source, target, rng)
@@ -155,10 +155,20 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipBreak do
   defp hit_self_decisions(wearer, attacker, rng),
     do: List.wrap(self_weapon(wearer, self_break_bonus(attacker), rng))
 
-  defp meltdown_rates({type, id}) do
+  @doc "Whether an attacker without equipment can trigger a break on a weapon hit."
+  @spec has_break_status?(atom(), integer()) :: boolean()
+  def has_break_status?(type, id) do
+    StatusStorage.has_status?(type, id, :sc_meltdown) or
+      StatusStorage.has_status?(type, id, :sc_weaponbreaker)
+  end
+
+  defp status_rates({type, id}) do
+    breaker = StatusStorage.get_status(type, id, :sc_weaponbreaker)
+    weapon = if breaker, do: breaker.val2, else: 0
+
     case StatusStorage.get_status(type, id, :sc_meltdown) do
-      nil -> {0, 0}
-      entry -> {entry.val2, entry.val3}
+      nil -> {weapon, 0}
+      entry -> {weapon + entry.val2, entry.val3}
     end
   end
 
@@ -190,12 +200,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.EquipBreak do
 
   @doc """
   Resolves the target weapon and armor break rates alone, without the
-  self-break. The rates are 1/10000 chances, as `resolve/3` derives them.
+  self-break. The rates are 1/10000 chances. A typed `:source` with Meltdown
+  can also strip a non-player target.
   """
   @spec resolve_rates(integer(), integer(), target(), keyword()) :: [decision()]
   def resolve_rates(weapon_rate, armor_rate, target, opts \\ []) do
     rng = Keyword.get(opts, :rng, @default_rng)
-    target_decisions(weapon_rate, armor_rate, target, rng)
+    hit_target_decisions(weapon_rate, armor_rate, opts[:source], hit_target(target), rng)
   end
 
   @doc """

@@ -306,6 +306,8 @@
 339	NPC_GRANDDARKNESS	Magic	false	Magic	false	IgnoreAtkCard,IgnoreFlee	IgnoreAtkCard,IgnoreFlee	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 340	NPC_DARKSTRIKE	Magic	false	Magic	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 342	NPC_STOP	None	true	None	true	none	none	none	0	none	0
+343	NPC_WEAPONBRAKER	None	false	None	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
+344	NPC_ARMORBRAKE	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 347	NPC_UNDEADATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 349	NPC_POWERUP	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 350	NPC_AGIUP	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0

@@ -57,6 +57,7 @@ sc_blessing	-	-
 sc_blind	-	-
 sc_bloodlust	-	-
 sc_boost500	-	-
+sc_brokenarmor	-	-
 sc_bunsinjyutsu	-	-
 sc_cartboost	-	-
 sc_change	-	-
@@ -335,6 +336,7 @@ sc_warm	-	-
 sc_waterweapon	-	-
 sc_watk_element	-	-
 sc_watkfood	-	-
+sc_weaponbreaker	-	-
 sc_weaponperfection	-	-
 sc_wedding	NoAttack	NoAttack
 sc_whistle	-	-

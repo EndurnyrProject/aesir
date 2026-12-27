@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
+  alias Aesir.ZoneServer.Mmo.Combat.EquipBreak
   alias Aesir.ZoneServer.Mmo.Combat.EquipComa
   alias Aesir.ZoneServer.Mmo.Combat.EquipDrain
   alias Aesir.ZoneServer.Mmo.Combat.EquipmentBonuses
@@ -53,7 +54,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.EnchantPoison
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Fusion
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
-  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.WeaponTypes
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Unit.Mob.AttackedEvent
@@ -1672,17 +1672,14 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     )
   end
 
-  # Summons inherit equipment rates; an ordinary monster holding Meltdown has
-  # its own rates. Only these hits need the target's pre-delivery HP snapshot.
-  # A summoned monster's (or a Meltdown holder's) equipment breaks, decided
-  # on the target as the hit lands.
+  # Only summons and monsters with a break status need the target's pre-hit HP.
   defp summon_break_hit(
          %{unit_type: :mob, proc_owner_id: owner, unit_id: id} = attacker,
          target,
          damage,
          hit_info
        ) do
-    if is_integer(owner) or StatusStorage.has_status?(:mob, id, :sc_meltdown) do
+    if is_integer(owner) or EquipBreak.has_break_status?(:mob, id) do
       attack_flag = normal_attack_flag(attacker)
       survives? = Survival.outlives?(target.state, damage)
       event = EquipProcDispatch.event(attack_flag, damage, hit_info, target_survives?: survives?)
