@@ -18,6 +18,8 @@
 191	NPC_TELEKINESISATTACK	none	-	none	-
 196	NPC_SUMMONSLAVE	none	-	none	-
 199	NPC_BLOODDRAIN	none	-	none	-
+201	NPC_KEEPING	caster	level	caster	level
+204	NPC_BARRIER	caster	level	caster	level
 205	NPC_DEFENDER	caster	level	caster	level
 331	NPC_RANDOMMOVE	none	-	none	-
 332	NPC_SPEEDUP	none	-	none	-

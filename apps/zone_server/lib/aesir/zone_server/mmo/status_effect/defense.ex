@@ -6,7 +6,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Defense do
   alias Aesir.ZoneServer.Mmo.StatusEntry
 
   @hard ~w(
-    sc_berserk sc_eternalchaos sc_steelbody sc_defset sc_drumbattle sc_assumptio
+    sc_berserk sc_eternalchaos sc_keeping sc_steelbody sc_defset sc_drumbattle sc_assumptio
     sc_incdefrate sc_stone sc_freeze sc_poison sc_dpoison sc_signumcrucis
     sc_concentration sc_ske sc_provoke sc_stripshield sc_fling
   )a

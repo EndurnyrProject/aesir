@@ -731,7 +731,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
   @doc """
   Runs the target's damage statuses over one prepared logical hit, in the fixed
   reference order, before HP is reduced. Returns the final integer damage; a
-  hit of zero damage stays zero and touches no status.
+  hit of zero damage stays zero and touches no status. Barrier returns one
+  point per division of a positive attack without spending any other status.
 
   The stages are, in order: the common damage arithmetic (Kaite, Lex Aeterna,
   Raid, Assumptio, Defending Aura, Adjustment, Blinding Mist, Armor Change,
@@ -769,10 +770,14 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
 
   def absorb_hit(unit_type, unit_id, damage, hit_info) do
     held = Map.new(StatusStorage.get_unit_statuses(unit_type, unit_id), &{&1.type, &1})
-    run = &dispatch_absorb(unit_type, unit_id, Map.get(held, &1), &2, hit_info)
     status_tick? = Map.get(hit_info, :status_tick?, false)
 
-    attack_stages(damage, status_tick?, run, {unit_type, unit_id}, hit_info)
+    if damage > 0 and not status_tick? and Map.has_key?(held, :sc_barrier) do
+      {Map.get(hit_info, :div, 1), :hit}
+    else
+      run = &dispatch_absorb(unit_type, unit_id, Map.get(held, &1), &2, hit_info)
+      attack_stages(damage, status_tick?, run, {unit_type, unit_id}, hit_info)
+    end
   end
 
   @doc """

@@ -37,8 +37,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
 
   `owner_refresh: :notify` publishes the player's asynchronous refresh after a
   real removal. `owner_refresh: :defer` is for an owning session that will
-  synchronously recalculate and commit the state in the same handler. The
-  default `:auto` defers when the caller is the owning player process and
+  synchronously recalculate and commit the state in the same handler. For
+  ordinary monster status removals this also skips the queued owner update.
+  The default `:auto` defers when the caller is the owning player process and
   notifies otherwise. `touch_recheck: false` skips the queued touch recheck an
   OnTouch status end sends its player, for an owning session that re-runs the
   touch check itself right after.
@@ -115,7 +116,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Removal do
         StatusStorage.remove_status(unit_type, unit_id, status_id)
         chained = end_on_end_events(unit_type, unit_id, status_id, opts)
         StatusDisplay.on_removed(unit_type, unit_id, status_id, instance)
-        Notifications.notify_unit_status_removed(unit_type, unit_id, status_id)
+
+        unless unit_type == :mob and opts[:owner_refresh] == :defer do
+          Notifications.notify_unit_status_removed(unit_type, unit_id, status_id)
+        end
+
         maybe_recheck_touch(unit_type, unit_id, status_id, opts)
         [{status_id, :removed} | chained]
 

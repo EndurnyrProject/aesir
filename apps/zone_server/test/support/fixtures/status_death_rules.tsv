@@ -40,6 +40,7 @@ sc_autoguard	ends	ends
 sc_autospell	survives	survives
 sc_avoid	ends	ends
 sc_banana_bomb_sitdown	ends	ends
+sc_barrier	ends	ends
 sc_basilica	ends	ends
 sc_basilica_buff	ends	ends
 sc_basilica_caster	ends	ends
@@ -190,6 +191,7 @@ sc_intravision	ends	ends
 sc_itemboost	survives	survives
 sc_jexpboost	survives	survives
 sc_jointbeat	ends	ends
+sc_keeping	ends	ends
 sc_kyrie	ends	ends
 sc_aeterna	ends	ends
 sc_l_lifepotion	ends	survives

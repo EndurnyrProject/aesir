@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Unit.Mob.Calculated
   alias Aesir.ZoneServer.Unit.Mob.Handlers.CastingHandler
   alias Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler
+  alias Aesir.ZoneServer.Unit.Mob.Handlers.StatsHandler
   alias Aesir.ZoneServer.Unit.Mob.HitSkillEvents
   alias Aesir.ZoneServer.Unit.Mob.KillExp
   alias Aesir.ZoneServer.Unit.Mob.Looting
@@ -493,7 +494,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   `monster_class_change_full_recover`, every skill cooldown and the mob's targets
   are dropped, and the damage history is cleared only on the full-recovery
   branch. Held statuses, the runtime level, looted items, the AI skill state,
-  already-fired deferred work and an established attack deadline all survive.
+  already-fired deferred work and attack deadlines unrelated to the form locks survive.
   Exactly one commit publishes the result.
   """
   @spec handle_polymorph(integer(), MobState.t()) :: {:noreply, MobState.t()}
@@ -502,11 +503,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
          :ok <- form_change_allowed?(state, replacement) do
       hp_rate = hp_percentage(state)
 
-      state = MobState.change_form(state, replacement)
-      :ok = end_form_locks(state.instance_id)
-
       state =
         state
+        |> MobState.change_form(replacement)
+        |> StatsHandler.end_form_locks()
         |> MobState.stop_attack()
         |> stop_walk()
         |> CastingHandler.cancel_cast_for_form_change()
@@ -762,14 +762,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
 
   defp guardian?(%MobState{guild_id: guild_id, mob_id: mob_id}),
     do: guild_id > 0 or mob_id == @emperium_id
-
-  # A form change ends the new form's own locks before anything else: a form
-  # that cannot be held ends here, in the same order the change does, so a
-  # monster that acquires one is released before the first calculation.
-  defp end_form_locks(instance_id) do
-    :ok = StatusInterpreter.remove_status(:mob, instance_id, :sc_keeping)
-    :ok = StatusInterpreter.remove_status(:mob, instance_id, :sc_barrier)
-  end
 
   @spec hp_percentage(MobState.t()) :: non_neg_integer()
   defp hp_percentage(%MobState{hp: hp, calculated: %Calculated{max_hp: max_hp}}) when max_hp > 0,

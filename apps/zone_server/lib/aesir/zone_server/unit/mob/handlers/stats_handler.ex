@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.StatsHandler do
   alias Aesir.ZoneServer.Unit.Mob.Stats
   alias Aesir.ZoneServer.Unit.Movement
 
+  @form_locks [:sc_keeping, :sc_barrier]
   @slave_modes [:can_move, :no_random_walk, :can_attack]
   @dead_branch_modes [:aggressive, :can_attack, :can_move, :angry]
 
@@ -31,9 +32,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.StatsHandler do
   Reconciles the calculated snapshot after one committed status event.
 
   The event's canonical flags select the fields a normal calculation refreshes.
-  An empty selection on an apply, removal or armed transition leaves the state
-  untouched; a generic tick or expiry is not a calculated event at all. A dead
-  monster drops the event.
+  Keeping and Barrier also set or release the monster's action timers, even
+  when no stats need recalculating. A dead monster drops the event.
   """
   @spec handle_status_changed(atom(), atom(), MobState.t()) :: {:noreply, MobState.t()}
   def handle_status_changed(_status_id, event, %MobState{} = state)
@@ -59,18 +59,69 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.StatsHandler do
   defp stop_attacking(_status_id, _event, state), do: state
 
   defp reconcile(status_id, event, %MobState{} = state) do
+    timed = form_lock(state, status_id, event)
+
     case CalcFlags.for_event(status_id, event) do
+      [] when timed != state ->
+        {:noreply, StateCommit.commit(timed)}
+
       [] ->
         {:noreply, state}
 
       flags ->
-        committed = state |> recalculate(flags) |> StateCommit.commit()
+        committed = timed |> recalculate(flags) |> StateCommit.commit()
 
         if committed.calculated.max_hp != state.calculated.max_hp or committed.hp != state.hp,
           do: SpawnView.notify_hp_update(committed)
 
         {:noreply, committed}
     end
+  end
+
+  @doc "Ends the outgoing form's stances before the replacement's first calculation."
+  @spec end_form_locks(MobState.t()) :: MobState.t()
+  def end_form_locks(state) do
+    Enum.reduce(@form_locks, state, fn id, state ->
+      case Interpreter.remove_status_with_events(:mob, state.instance_id, id,
+             owner_refresh: :defer
+           ) do
+        {:ok, []} -> state
+        {:ok, _removed} -> release_delays(state)
+      end
+    end)
+  end
+
+  # Movement and hit-stop use monotonic milliseconds; attacks and actions use
+  # wall time. Use the committed deadline, not a fresh duration on notification.
+  defp form_lock(state, id, event) when id in @form_locks and event in [:apply, :removed] do
+    case StatusStorage.get_status(:mob, state.instance_id, id) do
+      %{expires_at: deadline} when is_integer(deadline) ->
+        set_delays(state, deadline)
+
+      nil when event == :removed ->
+        release_delays(state)
+
+      _ ->
+        state
+    end
+  end
+
+  defp form_lock(state, _id, _event), do: state
+
+  defp release_delays(state) do
+    set_delays(%{state | attack_timer_at: nil}, System.monotonic_time(:millisecond))
+  end
+
+  defp set_delays(state, deadline) do
+    wall_deadline = deadline + System.time_offset(:millisecond)
+    StatusStorage.put_endure_tick(:mob, state.instance_id, deadline)
+
+    %{
+      state
+      | walk_delay_until: deadline,
+        act_delay_until: wall_deadline,
+        attack_delay_until: wall_deadline
+    }
   end
 
   @doc """

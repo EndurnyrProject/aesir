@@ -42,6 +42,7 @@ sc_autoguard	-	-
 sc_autospell	-	-
 sc_avoid	-	-
 sc_banana_bomb_sitdown	-	-
+sc_barrier	-	-
 sc_basilica	-	-
 sc_batkfood	-	-
 sc_battleorder	-	-
@@ -182,6 +183,7 @@ sc_kaite	-	-
 sc_kaizel	-	-
 sc_kaupe	-	-
 sc_knowledge	-	-
+sc_keeping	-	-
 sc_kyrie	-	-
 sc_l_lifepotion	-	sc_l_lifepotion
 sc_life_force_f	-	-
