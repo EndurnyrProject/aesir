@@ -25,7 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcEvilland do
     no_heal_matk: true,
     hit_interval: 1_000,
     unit_layout: 1,
-    unit_range: [5, 5, 5, 5, 5, 5, 5, 5, 9, 13],
+    unit_range: [5, 5, 5, 5, 5, 5, 5, 5, 5, 13],
     unit_duration: [3900, 4900, 5900, 6900, 7900, 8900, 9900, 10_900, 11_900, 12_900],
     status: :sc_blind,
     duration2: [renewal: [18_000], pre_renewal: [30_000]]
@@ -57,6 +57,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.NpcEvilland do
     {:ok,
      %{
        cells: Layout.square(group.center, definition.unit_layout),
+       state: %{},
        interval: definition.hit_interval,
        duration: Definition.table_at_level(definition.unit_duration, group.level),
        unit_range: Definition.unit_range_at_level(definition, group.level),

@@ -128,7 +128,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.OffensiveSkillsTest do
              module.on_unit_hit(third, group.origin, {:player, 2001}, 600)
   end
 
-  for {level, range, base} <- [{1, 5, 100}, {7, 5, 666}, {9, 9, 666}, {10, 13, 666}] do
+  for {level, range, base} <- [{1, 5, 100}, {7, 5, 666}, {9, 5, 666}, {10, 13, 666}] do
     test "Evil Land level #{level} strikes for the full heal amount and rolls Blind", %{mob: mob} do
       {module, group} = field(670, unquote(level))
       assert {:ok, placement} = module.on_place(group)
