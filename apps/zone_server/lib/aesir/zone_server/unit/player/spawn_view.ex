@@ -34,7 +34,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SpawnView do
     appearance =
       Appearance.spawn_fields(
         Costumes.shown_equipment(game_state.stats.equipment, game_state),
-        bor(game_state.option || 0, effect_state)
+        bor(game_state.option, effect_state)
       )
 
     {guild_id, guild_name, emblem_id} = guild_identity(game_state)

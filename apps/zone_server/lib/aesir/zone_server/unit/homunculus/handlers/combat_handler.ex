@@ -164,7 +164,8 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
 
   def handle({:kaahi, gid, generation}, session) do
     with {:ok, homunculus} <- active_homunculus(session, gid),
-         {:paid, sp_left, heal} <- Kaahi.settle({:homunculus, gid}, generation, homunculus) do
+         vitals = %{hp: homunculus.hp, max_hp: homunculus.max_hp, sp: homunculus.sp},
+         {:paid, sp_left, heal} <- Kaahi.settle({:homunculus, gid}, generation, vitals) do
       updated = %{homunculus | hp: homunculus.hp + heal, sp: sp_left}
       commit_damage(session, homunculus, updated)
     else
