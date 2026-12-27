@@ -134,7 +134,11 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas do
 
     speed = if rate == 100, do: base_speed, else: div(base_speed * rate, 100)
     speed = if Map.has_key?(held, :sc_steelbody), do: 200, else: speed
-    speed = if Map.has_key?(held, :sc_defender), do: max(speed, 200), else: speed
+
+    speed =
+      if Map.has_key?(held, :sc_defender) or Map.has_key?(held, :sc_armor),
+        do: max(speed, 200),
+        else: speed
 
     speed |> min(@max_walk_speed) |> max(@min_walk_speed)
   end
