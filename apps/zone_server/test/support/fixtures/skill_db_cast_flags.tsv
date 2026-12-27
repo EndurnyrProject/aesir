@@ -480,13 +480,17 @@
 653	NPC_EARTHQUAKE	Self	none	none	TargetTrap	Self	none	none	TargetTrap
 660	NPC_BLEEDING	Attack	none	none	none	Attack	none	none	none
 663	NPC_WIDESILENCE	Self	none	none	none	Self	none	none	none
+664	NPC_WIDEFREEZE	Self	none	none	none	Self	none	none	none
 665	NPC_WIDEBLEEDING	Self	none	none	none	Self	none	none	none
+666	NPC_WIDESTONE	Self	none	none	none	Self	none	none	none
 667	NPC_WIDECONFUSE	Self	none	none	none	Self	none	none	none
+668	NPC_WIDESLEEP	Self	none	none	none	Self	none	none	none
 671	NPC_MAGICMIRROR	Self	none	none	none	Self	none	none	none
 673	NPC_CRITICALWOUND	Attack	none	none	none	Attack	none	none	none
 675	NPC_STONESKIN	Self	none	none	none	Self	none	none	none
 676	NPC_ANTIMAGIC	Self	none	none	none	Self	none	none	none
 677	NPC_WIDECURSE	Self	none	none	none	Self	none	none	none
+678	NPC_WIDESTUN	Self	none	none	none	Self	none	none	none
 687	NPC_ALLHEAL	Self	none	none	none	Self	none	none	none
 689	CASH_BLESSING	Self	none	none	none	Self	none	none	IgnoreHovering
 690	CASH_INCAGI	Self	none	none	none	Self	none	none	IgnoreHovering

@@ -42,13 +42,17 @@
 653	NPC_EARTHQUAKE	none	-	none	-
 660	NPC_BLEEDING	none	-	none	-
 663	NPC_WIDESILENCE	caster	level	caster	level
+664	NPC_WIDEFREEZE	caster	level	caster	level
 665	NPC_WIDEBLEEDING	caster	level	caster	level
+666	NPC_WIDESTONE	caster	level	caster	level
 667	NPC_WIDECONFUSE	caster	level	caster	level
+668	NPC_WIDESLEEP	caster	level	caster	level
 671	NPC_MAGICMIRROR	caster	level	caster	level
 673	NPC_CRITICALWOUND	none	-	none	-
 675	NPC_STONESKIN	caster	level	caster	level
 676	NPC_ANTIMAGIC	caster	level	caster	level
 677	NPC_WIDECURSE	caster	level	caster	level
+678	NPC_WIDESTUN	caster	level	caster	level
 687	NPC_ALLHEAL	none	-	none	-
 8001	HLIF_HEAL	caster	level	caster	level
 8002	HLIF_AVOID	caster	level	caster	level
