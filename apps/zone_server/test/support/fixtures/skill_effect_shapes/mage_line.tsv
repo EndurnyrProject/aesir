@@ -8,6 +8,7 @@
 81	WZ_SIGHTRASHER	caster	level	caster	level
 279	SA_AUTOSPELL	caster	level	caster	level
 1007	SA_CREATECON	caster	level	caster	level
+294	SA_REVERSEORCISH	caster	level	caster	level
 289	SA_DISPELL	caster	level	caster	level
 1018	SA_ELEMENTFIRE	caster	level	caster	level
 1017	SA_ELEMENTGROUND	caster	level	caster	level

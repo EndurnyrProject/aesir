@@ -45,6 +45,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Party.State, as: PartyState
@@ -95,9 +96,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrRedemptio do
   # Each revived corpse shows Resurrection's effect at its fixed level 3. A
   # corpse barred on a versus map was counted but stays dead.
   defp revive({target_pid, target_state}, caster_id) do
-    with false <- AllResurrection.versus_revive_barred?(target_state),
-         :ok <- PlayerSession.resurrect(target_pid, caster_id, 50),
-         do: Effect.show_as(caster_id, {:player, target_state.character_id}, @resurrection, 3)
+    target = {:player, target_state.character_id}
+
+    cond do
+      StatusStorage.has_status?(:player, target_state.character_id, :sc_hellpower) ->
+        Effect.show_as(caster_id, target, @resurrection, 3)
+
+      AllResurrection.versus_revive_barred?(target_state) ->
+        :ok
+
+      true ->
+        with :ok <- PlayerSession.resurrect(target_pid, caster_id, 50),
+             do: Effect.show_as(caster_id, target, @resurrection, 3)
+    end
   end
 
   defp eligible_corpses(party, caster, splash_radius) do

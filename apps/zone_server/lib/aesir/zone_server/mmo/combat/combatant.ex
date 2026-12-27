@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Combatant do
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
   alias Aesir.ZoneServer.Mmo.MobManagement.MobMode
   alias Aesir.ZoneServer.Mmo.Skill.StarGladiator
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.WeaponHand
   alias Aesir.ZoneServer.Unit.Ref
@@ -187,12 +188,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Combatant do
   infinite-defense skill units that also grant it are not implemented.
   """
   @spec infinite_defense?(t(), BattleFlags.flag()) :: boolean()
-  def infinite_defense?(%__MODULE__{ignore_modes: modes}, attack_flag)
+  def infinite_defense?(%__MODULE__{ignore_modes: modes} = target, attack_flag)
       when is_integer(attack_flag) do
     (:ignore_melee in modes and (attack_flag &&& @weapon_short) == @weapon_short) or
       (:ignore_magic in modes and (attack_flag &&& @magic) != 0) or
       (:ignore_ranged in modes and (attack_flag &&& @weapon_long) == @weapon_long) or
-      (:ignore_misc in modes and (attack_flag &&& @misc) != 0)
+      (:ignore_misc in modes and (attack_flag &&& @misc) != 0) or
+      StatusStorage.has_status?(target.unit_type, target.unit_id, :sc_invincible)
   end
 
   @doc """

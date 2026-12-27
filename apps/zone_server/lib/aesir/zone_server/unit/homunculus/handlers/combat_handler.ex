@@ -75,7 +75,12 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
       {:ok, homunculus} ->
         coma = Map.put(metadata, :coma?, true)
         notify_statuses(homunculus, homunculus.hp - 1, 1, coma, source)
-        updated = %{homunculus | hp: 1, sp: 1}
+
+        updated = %{
+          homunculus
+          | hp: 1,
+            sp: if(metadata[:preserve_sp], do: homunculus.sp, else: 1)
+        }
 
         {:noreply, session} =
           if updated == homunculus,

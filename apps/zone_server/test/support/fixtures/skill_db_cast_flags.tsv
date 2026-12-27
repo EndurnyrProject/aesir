@@ -191,10 +191,12 @@
 197	NPC_EMOTION	Self	none	none	none	Self	none	none	none
 199	NPC_BLOODDRAIN	Attack	none	none	none	Attack	none	none	none
 201	NPC_KEEPING	Self	none	none	none	Self	none	none	none
+203	NPC_DARKBLESSING	Attack	none	none	none	Attack	none	none	none
 204	NPC_BARRIER	Self	none	none	none	Self	none	none	none
 205	NPC_DEFENDER	Self	none	none	none	Self	none	none	none
 206	NPC_LICK	Attack	none	none	none	Attack	none	none	none
 207	NPC_HALLUCINATION	Attack	none	none	none	Attack	none	none	none
+208	NPC_REBIRTH	Self	none	none	none	Self	none	none	none
 210	RG_SNATCHER	Passive	none	none	none	Passive	none	none	none
 211	RG_STEALCOIN	Attack	none	none	none	Attack	none	none	none
 212	RG_BACKSTAP	Attack	none	none	none	Attack	none	none	AllowWhenHidden
@@ -269,6 +271,7 @@
 287	SA_VIOLENTGALE	Ground	none	none	IgnoreHovering	Ground	none	none	IgnoreHovering
 288	SA_LANDPROTECTOR	Ground	none	none	none	Ground	none	none	none
 289	SA_DISPELL	Attack	none	none	TargetHidden,NoTargetSelf	Attack	none	none	TargetHidden,NoTargetSelf
+294	SA_REVERSEORCISH	Self	none	none	none	Self	none	none	none
 304	BD_ADAPTATION	Self	none	none	none	Self	none	none	none
 305	BD_ENCORE	Self	none	none	none	Self	none	none	none
 306	BD_LULLABY	Self	none	none	none	Self	none	none	none
@@ -309,6 +312,7 @@
 349	NPC_POWERUP	Self	none	none	none	Self	none	none	none
 350	NPC_AGIUP	Self	none	none	none	Self	none	none	none
 352	NPC_CALLSLAVE	Self	none	none	none	Self	none	none	none
+353	NPC_INVISIBLE	Passive	none	none	none	Passive	none	none	none
 355	LK_AURABLADE	Self	none	none	none	Self	none	none	none
 356	LK_PARRYING	Self	none	none	none	Self	none	none	none
 357	LK_CONCENTRATION	Self	none	none	none	Self	none	none	none
@@ -507,6 +511,9 @@
 676	NPC_ANTIMAGIC	Self	none	none	none	Self	none	none	none
 677	NPC_WIDECURSE	Self	none	none	none	Self	none	none	none
 678	NPC_WIDESTUN	Self	none	none	none	Self	none	none	none
+683	NPC_HELLPOWER	Attack	none	none	none	Attack	none	none	none
+684	NPC_WIDEHELLDIGNITY	Self	none	none	none	Self	none	none	none
+685	NPC_INVINCIBLE	Self	none	none	none	Self	none	none	none
 687	NPC_ALLHEAL	Self	none	none	none	Self	none	none	none
 689	CASH_BLESSING	Self	none	none	none	Self	none	none	IgnoreHovering
 690	CASH_INCAGI	Self	none	none	none	Self	none	none	IgnoreHovering

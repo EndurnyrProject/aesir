@@ -535,6 +535,16 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler do
 
   defp keeps_walking?(%MobState{skill_state: skill_state}), do: skill_state == :walk
 
+  @doc "Runs the monster's death rows while the dying unit can still cast on itself."
+  @spec death_skill(MobState.t(), integer()) :: MobState.t()
+  def death_skill(%MobState{casting: nil, mob_id: id} = state, now) when is_integer(id) do
+    dying = MobState.set_state(%{state | hp: 1}, :dead)
+    {_result, updated} = use_skill(dying, :tick, now)
+    %{updated | hp: 0}
+  end
+
+  def death_skill(state, _now), do: state
+
   # A periodic skill check (not an event use) stamps `last_skillcheck`.
   defp use_skill(state, event, now) do
     state = if event == :tick, do: %{state | last_skillcheck: now}, else: state

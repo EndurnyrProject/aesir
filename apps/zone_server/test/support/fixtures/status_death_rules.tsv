@@ -140,6 +140,7 @@ sc_gospel_slow	ends	ends
 sc_gravitation	absent	ends
 sc_hallucination	ends	ends
 sc_hat_effect	survives	survives
+sc_hellpower	survives	survives
 sc_hermode	ends	ends
 sc_hiding	ends	ends
 sc_hitfood	ends	ends
@@ -190,6 +191,7 @@ sc_int_scroll	survives	absent
 sc_intoabyss	ends	ends
 sc_itemscript	ends	ends
 sc_intravision	ends	ends
+sc_invincible	ends	ends
 sc_itemboost	survives	survives
 sc_jexpboost	survives	survives
 sc_jointbeat	ends	ends
@@ -238,6 +240,7 @@ sc_nen	ends	ends
 sc_nibelungen	ends	ends
 sc_noaction	survives	survives
 sc_norecover_state	ends	ends
+sc_orcish	ends	ends
 sc_overthrust	ends	ends
 sc_parrying	ends	ends
 sc_partyflee	ends	ends
@@ -259,6 +262,7 @@ sc_readycounter	survives	survives
 sc_readydown	survives	survives
 sc_readystorm	survives	survives
 sc_readyturn	survives	survives
+sc_rebirth	ends	ends
 sc_reflectshield	ends	ends
 sc_regeneration	ends	ends
 sc_rejectsword	ends	ends

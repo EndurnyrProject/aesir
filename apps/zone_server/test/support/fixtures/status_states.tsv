@@ -144,6 +144,7 @@ sc_gravitation	absent	NoMoveCond,NoConsumeItemCond
 sc_hallucination	-	-
 sc_hanbok	NoAttack	NoAttack
 sc_hat_effect	-	-
+sc_hellpower	-	-
 sc_hermode	-	-
 sc_hiding	NoMoveCond,NoPickItem,NoConsumeItem	NoMoveCond,NoPickItem,NoConsumeItem
 sc_hitfood	-	-
@@ -177,6 +178,7 @@ sc_int_scroll	-	absent
 sc_intfood	-	-
 sc_intoabyss	-	-
 sc_intravision	-	-
+sc_invincible	-	-
 sc_itemboost	-	-
 sc_itemscript	-	-
 sc_jexpboost	-	-
@@ -234,6 +236,7 @@ sc_noaction	NoMove,NoPickItem,NoCast,NoAttack,NoInteract	NoMove,NoPickItem,NoCas
 sc_norecover_state	-	-
 sc_oktoberfest	NoAttack	NoAttack
 sc_onehand	-	-
+sc_orcish	-	-
 sc_overthrust	-	-
 sc_parrying	-	-
 sc_partyflee	-	-
@@ -255,6 +258,7 @@ sc_readycounter	-	-
 sc_readydown	-	-
 sc_readystorm	-	-
 sc_readyturn	-	-
+sc_rebirth	-	-
 sc_reflectshield	-	-
 sc_regeneration	-	-
 sc_rejectsword	-	-

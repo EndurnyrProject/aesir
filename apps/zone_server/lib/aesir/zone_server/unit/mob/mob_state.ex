@@ -195,6 +195,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
     field :hp, integer()
     field :sp, integer()
     field :is_dead, boolean(), default: false
+    field :reborn, boolean(), default: false
     field :tomb_killer, String.t() | nil, default: nil
 
     # Spatial awareness

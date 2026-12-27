@@ -30,10 +30,12 @@
 197	NPC_EMOTION	none	-	none	-
 199	NPC_BLOODDRAIN	none	-	none	-
 201	NPC_KEEPING	caster	level	caster	level
+203	NPC_DARKBLESSING	caster	level	caster	level
 204	NPC_BARRIER	caster	level	caster	level
 205	NPC_DEFENDER	caster	level	caster	level
 206	NPC_LICK	caster	level	caster	level
 207	NPC_HALLUCINATION	caster	level	caster	level
+208	NPC_REBIRTH	none	-	none	-
 331	NPC_RANDOMMOVE	none	-	none	-
 332	NPC_SPEEDUP	none	-	none	-
 333	NPC_REVENGE	none	-	none	-
@@ -48,6 +50,7 @@
 349	NPC_POWERUP	caster	level	caster	level
 350	NPC_AGIUP	caster	level	caster	level
 352	NPC_CALLSLAVE	none	-	none	-
+353	NPC_INVISIBLE	caster	level	caster	level
 474	NPC_EMOTION_ON	none	-	none	-
 492	ITEM_ENCHANTARMS	caster	level	caster	level
 653	NPC_EARTHQUAKE	none	-	none	-
@@ -69,6 +72,9 @@
 676	NPC_ANTIMAGIC	caster	level	caster	level
 677	NPC_WIDECURSE	caster	level	caster	level
 678	NPC_WIDESTUN	caster	level	caster	level
+683	NPC_HELLPOWER	caster	level	caster	level
+684	NPC_WIDEHELLDIGNITY	caster	level	caster	level
+685	NPC_INVINCIBLE	caster	level	caster	level
 687	NPC_ALLHEAL	none	-	none	-
 8001	HLIF_HEAL	caster	level	caster	level
 8002	HLIF_AVOID	caster	level	caster	level

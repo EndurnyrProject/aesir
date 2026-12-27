@@ -196,10 +196,12 @@
 197	NPC_EMOTION	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 199	NPC_BLOODDRAIN	Weapon	false	Weapon	false	IgnoreFlee	IgnoreFlee	none	0	none	0
 201	NPC_KEEPING	None	true	None	true	none	none	none	0	none	0
+203	NPC_DARKBLESSING	Magic	true	Magic	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 204	NPC_BARRIER	Magic	true	Magic	true	none	none	none	0	none	0
 205	NPC_DEFENDER	None	true	None	true	none	none	none	0	none	0
 206	NPC_LICK	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 207	NPC_HALLUCINATION	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
+208	NPC_REBIRTH	Magic	true	Magic	true	none	none	none	0	none	0
 210	RG_SNATCHER	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 211	RG_STEALCOIN	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 212	RG_BACKSTAP	Weapon	false	Weapon	false	none	IgnoreFlee	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
@@ -274,6 +276,7 @@
 287	SA_VIOLENTGALE	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 288	SA_LANDPROTECTOR	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 289	SA_DISPELL	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
+294	SA_REVERSEORCISH	Magic	true	Magic	true	none	none	none	0	none	0
 304	BD_ADAPTATION	None	true	None	true	none	none	none	0	none	0
 305	BD_ENCORE	None	true	None	true	none	none	none	0	none	0
 306	BD_LULLABY	Misc	true	Misc	true	none	none	none	0	none	0
@@ -314,6 +317,7 @@
 349	NPC_POWERUP	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 350	NPC_AGIUP	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 352	NPC_CALLSLAVE	None	true	None	true	none	none	none	0	none	0
+353	NPC_INVISIBLE	None	true	None	true	none	none	none	0	none	0
 355	LK_AURABLADE	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 356	LK_PARRYING	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 357	LK_CONCENTRATION	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
@@ -512,6 +516,9 @@
 676	NPC_ANTIMAGIC	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 677	NPC_WIDECURSE	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 678	NPC_WIDESTUN	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
+683	NPC_HELLPOWER	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
+684	NPC_WIDEHELLDIGNITY	None	true	None	true	none	none	none	0	none	0
+685	NPC_INVINCIBLE	None	true	None	true	none	none	none	0	none	0
 687	NPC_ALLHEAL	None	true	None	true	none	none	none	0	none	0
 689	CASH_BLESSING	Magic	true	Magic	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 690	CASH_INCAGI	Magic	true	Magic	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0

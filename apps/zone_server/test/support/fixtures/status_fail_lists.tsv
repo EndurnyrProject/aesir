@@ -143,6 +143,7 @@ sc_gravitation	absent	-
 sc_hallucination	sc_inspiration	sc_inspiration
 sc_hanbok	-	-
 sc_hat_effect	-	-
+sc_hellpower	-	-
 sc_hermode	-	-
 sc_hiding	-	-
 sc_hitfood	-	-
@@ -176,6 +177,7 @@ sc_int_scroll	-	absent
 sc_intfood	-	-
 sc_intoabyss	-	-
 sc_intravision	-	-
+sc_invincible	-	-
 sc_itemboost	-	-
 sc_itemscript	-	-
 sc_jexpboost	-	-
@@ -233,6 +235,7 @@ sc_noaction	-	-
 sc_norecover_state	-	-
 sc_oktoberfest	-	-
 sc_onehand	sc_decreaseagi	sc_decreaseagi
+sc_orcish	-	-
 sc_overthrust	sc_maxoverthrust	sc_maxoverthrust
 sc_parrying	-	-
 sc_partyflee	-	-
@@ -254,6 +257,7 @@ sc_readycounter	-	-
 sc_readydown	-	-
 sc_readystorm	-	-
 sc_readyturn	-	-
+sc_rebirth	-	-
 sc_reflectshield	-	-
 sc_regeneration	-	-
 sc_rejectsword	-	-

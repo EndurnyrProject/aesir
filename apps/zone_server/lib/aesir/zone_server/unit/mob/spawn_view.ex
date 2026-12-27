@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.SpawnView do
   Mirrors `Player.SpawnView` for the mob spawn domain.
   """
 
+  alias Aesir.Net.Resurrect
   alias Aesir.Net.SpriteChange
   alias Aesir.Net.UnitDespawn
   alias Aesir.Net.UnitHp
@@ -62,6 +63,13 @@ defmodule Aesir.ZoneServer.Unit.Mob.SpawnView do
     packet = build(mob_state)
     broadcast_to_nearby_players(mob_state, packet)
     {:ok, packet}
+  end
+
+  @doc "Shows a monster returning to life in place and updates its health bar."
+  @spec notify_rebirth(MobState.t()) :: {:ok, UnitHp.t()}
+  def notify_rebirth(%MobState{} = state) do
+    broadcast_to_nearby_players(state, %Resurrect{gid: state.instance_id, type: 0})
+    notify_hp_update(state)
   end
 
   @doc """

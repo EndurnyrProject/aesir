@@ -157,7 +157,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Crusader.CrDevotion do
     with :ok <- reject_crusader_class(devotee),
          :ok <- reject_foreign_devotion(crusader_id, devotee_id),
          :ok <- within_level_gap(caster, devotee) do
-      slot_available(crusader_id, devotee_id, level)
+      if StatusStorage.has_status?(:player, devotee_id, :sc_hellpower),
+        do: {:error, :invalid_target},
+        else: slot_available(crusader_id, devotee_id, level)
     end
   end
 

@@ -1,7 +1,7 @@
 defmodule Aesir.ZoneServer.Mmo.Combat.Coma do
   @moduledoc """
   The SC_COMA start: a flat per-10000 roll that zaps a living target to 1 HP
-  and 1 SP without a source and without a status entry.
+  and normally 1 SP without a source or a held status. Dark Blessing preserves SP.
 
   Mirrors the reference's status application checks, performed before the
   roll: a dead target, a target under Gravity Control, a status-immune
@@ -19,7 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Coma do
   Attempts a coma on a unit.
 
   Options: `:rate` (required, per 10000) and `:sampler`, a `1..10000` sampler
-  defaulting to `:rand.uniform/1`.
+  defaulting to `:rand.uniform/1`. `:preserve_sp` leaves SP unchanged.
   """
   @spec attempt(atom(), integer(), keyword()) :: :applied | :resisted
   def attempt(unit_type, unit_id, opts) do
@@ -31,7 +31,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Coma do
          false <- StatusStorage.has_status?(unit_type, unit_id, :sc_gravitycontrol),
          false <- resists?(unit),
          true <- sampler.(10_000) <= rate do
-      zap(unit_type, unit_id, pid)
+      metadata =
+        if opts[:preserve_sp], do: %{passive?: true, preserve_sp: true}, else: %{passive?: true}
+
+      zap(unit_type, unit_id, pid, metadata)
     else
       _ -> :resisted
     end
@@ -42,13 +45,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Coma do
 
   defp resists?(_unit), do: false
 
-  defp zap(:player, _id, pid), do: applied(PlayerSession.apply_coma(pid, nil, %{passive?: true}))
-  defp zap(:mob, _id, pid), do: applied(MobSession.apply_coma(pid, nil, %{passive?: true}))
+  defp zap(:player, _id, pid, metadata), do: applied(PlayerSession.apply_coma(pid, nil, metadata))
+  defp zap(:mob, _id, pid, metadata), do: applied(MobSession.apply_coma(pid, nil, metadata))
 
-  defp zap(:homunculus, id, pid),
-    do: applied(GenServer.cast(pid, {:homunculus, {:apply_coma, id, nil, %{passive?: true}}}))
+  defp zap(:homunculus, id, pid, metadata),
+    do: applied(GenServer.cast(pid, {:homunculus, {:apply_coma, id, nil, metadata}}))
 
-  defp zap(_type, _id, _pid), do: :resisted
+  defp zap(_type, _id, _pid, _metadata), do: :resisted
 
   defp applied(:ok), do: :applied
 end

@@ -427,7 +427,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
         do: stand_and_stamp(state),
         else: state
 
-    state = if current_sp(state) == 1, do: state, else: put_sp(state, 1)
+    state = if current_sp(state) == 1 or metadata[:preserve_sp], do: state, else: put_sp(state, 1)
     DamageApplication.notify_survival(metadata)
     dispatch_when_hit(state, source, metadata)
     {:noreply, state}

@@ -32,7 +32,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Cloaking do
   @impl true
   @spec on_apply(Definition.target(), StatusEntry.t(), Definition.context()) ::
           {:ok, StatusEntry.t()} | {:error, :impassable_neighbor_required}
-  def on_apply({:player, unit_id}, instance, %{loaded: true}) do
+  def on_apply({:player, unit_id}, %StatusEntry{val4: flags} = instance, context)
+      when context.loaded or Bitwise.band(flags, 6) == 6 do
     case UnitRegistry.get_unit(:player, unit_id) do
       {:ok, {_module, %PlayerState{} = player, _pid}} -> restore(player, instance)
       _ -> {:ok, instance}
@@ -101,6 +102,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Cloaking do
           Definition.committed_action(),
           Definition.context()
         ) :: {:ok, StatusEntry.t()} | :remove
+  def on_committed_action(_target, %StatusEntry{val4: flags} = instance, :normal_attack, _context)
+      when Bitwise.band(flags, 2) != 0, do: {:ok, instance}
+
+  def on_committed_action(_target, %StatusEntry{val4: flags} = instance, {:skill, _}, _context)
+      when Bitwise.band(flags, 4) != 0, do: {:ok, instance}
+
   def on_committed_action({:player, _unit_id}, instance, {:skill, @cloaking}, _context),
     do: {:ok, instance}
 

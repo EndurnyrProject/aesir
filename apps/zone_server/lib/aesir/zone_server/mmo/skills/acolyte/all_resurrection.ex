@@ -45,6 +45,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
   alias Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection.Damage
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
@@ -52,8 +53,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
 
   @behaviour Active
 
-  # NOTE: Normal-PvE only until Aesir has WoE, BG, Hell Power, and
-  # resurrection-config concepts; add their rAthena gates/options here then.
   @doc """
   Once the target is in range, a player's cast on a target that is neither
   undead nor dead is refused silently. A skill unit is neither.
@@ -144,12 +143,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
       Rules.ground?(map_name) ->
         {:failed, caster, :invalid_target}
 
+      StatusStorage.has_status?(:player, target_state.character_id, :sc_hellpower) ->
+        show_resurrection(caster, target_state, level, definition)
+
       versus_revive_barred?(target_state) ->
         {:ok, caster}
 
       true ->
         case PlayerSession.resurrect(target_pid, caster_id, hp_percent(level)) do
-          :ok -> revived(caster, target_state, level, definition)
+          :ok -> show_resurrection(caster, target_state, level, definition)
           {:error, :stale_target} -> {:ok, caster}
           {:error, _reason} = error -> error
         end
@@ -164,7 +166,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AllResurrection do
   def versus_revive_barred?(%PlayerState{map_name: map_name, pvp_point: points}),
     do: points < 0 and MapFlags.get(map_name, :pvp)
 
-  defp revived(caster, target_state, level, definition) do
+  defp show_resurrection(caster, target_state, level, definition) do
     Effect.show(caster, {:unit, {:player, target_state.character_id}}, level, definition)
     {:ok, caster}
   end

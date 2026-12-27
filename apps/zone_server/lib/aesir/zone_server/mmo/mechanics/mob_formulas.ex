@@ -164,6 +164,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas do
       fixed(held, :sc_increaseagi, 25),
       2 * value(held, :sc_windwalk, :val1),
       value(held, :sc_avoid, :val2),
+      value(held, :sc_invincible, :val3),
       value(held, :sc_emergency_move, :val2),
       cloaking_haste(held)
     ]
@@ -242,6 +243,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas do
       mode_restricted_quicken(held, mode),
       value(held, :sc_gatlingfever, :val2),
       value(held, :sc_fleet, :val2),
+      value(held, :sc_invincible, :val4),
       value(held, :sc_assncross, :val2)
     ]
     |> Enum.max()
