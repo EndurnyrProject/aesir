@@ -191,6 +191,8 @@
 201	NPC_KEEPING	Self	none	none	none	Self	none	none	none
 204	NPC_BARRIER	Self	none	none	none	Self	none	none	none
 205	NPC_DEFENDER	Self	none	none	none	Self	none	none	none
+206	NPC_LICK	Attack	none	none	none	Attack	none	none	none
+207	NPC_HALLUCINATION	Attack	none	none	none	Attack	none	none	none
 210	RG_SNATCHER	Passive	none	none	none	Passive	none	none	none
 211	RG_STEALCOIN	Attack	none	none	none	Attack	none	none	none
 212	RG_BACKSTAP	Attack	none	none	none	Attack	none	none	AllowWhenHidden
@@ -295,6 +297,7 @@
 332	NPC_SPEEDUP	Self	none	none	none	Self	none	none	none
 333	NPC_REVENGE	Self	none	none	none	Self	none	none	none
 340	NPC_DARKSTRIKE	Attack	none	none	none	Attack	none	none	none
+342	NPC_STOP	Attack	none	none	none	Attack	none	none	none
 347	NPC_UNDEADATTACK	Attack	none	none	none	Attack	none	none	none
 349	NPC_POWERUP	Self	none	none	none	Self	none	none	none
 350	NPC_AGIUP	Self	none	none	none	Self	none	none	none
@@ -478,6 +481,7 @@
 543	NJ_NEN	Self	none	none	none	Self	none	none	none
 544	NJ_ISSEN	Attack	none	none	none	Attack	none	none	none
 653	NPC_EARTHQUAKE	Self	none	none	TargetTrap	Self	none	none	TargetTrap
+657	NPC_ACIDBREATH	Attack	none	none	none	Attack	none	none	none
 660	NPC_BLEEDING	Attack	none	none	none	Attack	none	none	none
 663	NPC_WIDESILENCE	Self	none	none	none	Self	none	none	none
 664	NPC_WIDEFREEZE	Self	none	none	none	Self	none	none	none

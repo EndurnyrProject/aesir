@@ -196,6 +196,8 @@
 201	NPC_KEEPING	None	true	None	true	none	none	none	0	none	0
 204	NPC_BARRIER	Magic	true	Magic	true	none	none	none	0	none	0
 205	NPC_DEFENDER	None	true	None	true	none	none	none	0	none	0
+206	NPC_LICK	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
+207	NPC_HALLUCINATION	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 210	RG_SNATCHER	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 211	RG_STEALCOIN	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 212	RG_BACKSTAP	Weapon	false	Weapon	false	none	IgnoreFlee	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
@@ -300,6 +302,7 @@
 332	NPC_SPEEDUP	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 333	NPC_REVENGE	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 340	NPC_DARKSTRIKE	Magic	false	Magic	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
+342	NPC_STOP	None	true	None	true	none	none	none	0	none	0
 347	NPC_UNDEADATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 349	NPC_POWERUP	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 350	NPC_AGIUP	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
@@ -483,6 +486,7 @@
 543	NJ_NEN	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 544	NJ_ISSEN	Misc	false	Weapon	false	IgnoreFlee	IgnoreFlee	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 653	NPC_EARTHQUAKE	Magic	false	Magic	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
+657	NPC_ACIDBREATH	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 660	NPC_BLEEDING	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 663	NPC_WIDESILENCE	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 664	NPC_WIDEFREEZE	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
