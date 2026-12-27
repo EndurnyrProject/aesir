@@ -3,7 +3,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkTurnkickTest do
   use Mimic
 
   import Aesir.TestEtsSetup
-  import Aesir.TestWait
   import Aesir.ZoneServer.Factory
 
   alias Aesir.Net.Knockback, as: KnockbackPacket
@@ -214,8 +213,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkTurnkickTest do
 
     assert :ok = TkTurnkick.deferred(riders(caster, 1), mob(@east))
 
+    assert_receive {:to, {:mob, @east},
+                    {:"$gen_cast", {:casting, {:status_changed, :sc_hallucination, :apply}}}},
+                   1_000
+
     assert [{:roll, 2_500}, {:roll, 8_000} | _effect] = events()
-    assert eventually(fn -> StatusStorage.get_status(:mob, @east, :sc_hallucination) end)
+    assert StatusStorage.get_status(:mob, @east, :sc_hallucination)
   end
 
   test "the caster's equipment knockback never pushes the struck target", %{sessions: sessions} do

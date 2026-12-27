@@ -1,5 +1,5 @@
 defmodule Aesir.ZoneServer.Unit.Mob.MvpCreditTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import Aesir.TestEtsSetup
   import Aesir.ZoneServer.Factory
@@ -12,7 +12,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MvpCreditTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  setup :set_mimic_private
+  setup :set_mimic_from_context
   setup :setup_ets_tables
 
   setup do
