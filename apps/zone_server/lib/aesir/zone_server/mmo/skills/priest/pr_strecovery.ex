@@ -10,7 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
   use Aesir.ZoneServer.Mmo.Skill,
     id: 72,
     name: :pr_strecovery,
-    requires: [:player_state],
+    requires: [],
     status: :sc_blind,
     display_name: "Status Recovery",
     max_level: 1,
@@ -31,9 +31,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skill.TimedStatus
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
-  alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Npc.SkillCaster
+  alias Aesir.ZoneServer.Unit.Mob.MobSession
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @behaviour Active
 
@@ -58,7 +61,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
   """
   @impl Active
   @spec validate(Active.caster(), Active.target(), pos_integer(), Definition.t()) ::
-          :ok | {:error, :target_restricted}
+          :ok | {:error, :target_restricted | :missing_caster_facilities}
+  def validate(%SkillCaster{}, _target, _level, _definition),
+    do: {:error, :missing_caster_facilities}
+
   def validate(caster, target, _level, _definition), do: homunculus_support(caster, target)
 
   defp homunculus_support(%{character_id: caster_id}, {:unit, {:homunculus, gid}}) do
@@ -75,8 +81,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
   defp homunculus_support(_caster, _target), do: :ok
 
   @impl Active
-  @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, PlayerState.t()} | {:error, atom()}
   def cast(caster, target, level, definition) do
     if immune?(Active.target_unit_ref(caster, target)) do
       Effect.show(caster, target, level, definition, {:error, :immune})
@@ -95,45 +99,53 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
          MagicDefense.immune?(ref))
   end
 
-  defp recover(%{character_id: caster_id} = caster, :self, _level, definition) do
-    self_target = %{element: PlayerState.get_element(caster)}
-    cure_or_defer(caster, caster_id, :player, caster_id, self_target, definition)
+  defp recover(caster, :self, level, definition) do
+    target = %{element: caster.__struct__.get_element(caster)}
+    cure_or_defer(caster, Active.target_unit_ref(caster, :self), target, level, definition)
   end
 
-  defp recover(
-         %{character_id: caster_id} = caster,
-         {:unit, {unit_type, target_id} = target_ref},
-         _level,
-         definition
-       ) do
-    with {:ok, %{unit_type: ^unit_type} = target} <- Combat.resolve_combatant(target_ref) do
-      cure_or_defer(caster, caster_id, unit_type, target_id, target, definition)
+  defp recover(caster, {:unit, ref}, level, definition) do
+    with {:ok, %{unit_type: type} = target} <- Combat.resolve_combatant(ref) do
+      id =
+        case ref do
+          {^type, id} -> id
+          id when is_integer(id) -> id
+        end
+
+      cure_or_defer(caster, {type, id}, target, level, definition)
     end
   end
 
-  defp recover(%{character_id: caster_id} = caster, {:unit, target_id}, _level, definition) do
-    with {:ok, %{unit_type: unit_type} = target} <- Combat.resolve_combatant(target_id) do
-      cure_or_defer(caster, caster_id, unit_type, target_id, target, definition)
-    end
-  end
-
-  @doc "Applies the scheduled undead Blind. Ignores the caster state - it acts on the target."
+  @doc "Applies Blind only if the caster and the original undead target are still present."
   @impl Active
-  @spec deferred(map(), PlayerState.t()) :: :ok | {:error, atom()}
-  def deferred(
-        %{unit_type: unit_type, target_id: target_id, caster_id: caster_id, duration: duration},
-        _caster
-      ) do
-    apply_undead_effect(unit_type, target_id, caster_id, duration)
+  def deferred(%{unit_type: type, target_id: id} = impact, caster) do
+    if TimedStatus.current?(caster, impact) and TimedStatus.present?({type, id}, impact) do
+      apply_undead_effect(
+        type,
+        id,
+        impact.caster_id,
+        impact.duration,
+        impact.source_type,
+        impact.level
+      )
+    else
+      :ok
+    end
   end
 
-  defp cure_or_defer(caster, caster_id, unit_type, target_id, target, definition) do
+  defp cure_or_defer(caster, {unit_type, target_id}, target, level, definition) do
     if undead?(target) do
+      {source_type, caster_id} = Active.target_unit_ref(caster, :self)
+
       payload = %{
         unit_type: unit_type,
         target_id: target_id,
         caster_id: caster_id,
-        duration: hd(definition.duration)
+        source_type: source_type,
+        level: level,
+        map_name: caster.map_name,
+        deferred_epoch: caster.deferred_epoch,
+        duration: Definition.duration2_at_level(definition, level)
       }
 
       Skill.defer(__MODULE__, payload, @undead_delay_ms)
@@ -146,11 +158,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
   end
 
   @doc false
-  @spec apply_undead_effect(:player | :mob | :homunculus, integer(), integer(), pos_integer()) ::
+  @spec apply_undead_effect(
+          :player | :mob | :homunculus,
+          integer(),
+          integer(),
+          pos_integer(),
+          atom(),
+          pos_integer()
+        ) ::
           :ok | {:error, atom()}
-  def apply_undead_effect(unit_type, target_id, caster_id, duration) do
+  def apply_undead_effect(
+        unit_type,
+        target_id,
+        caster_id,
+        duration,
+        source_type \\ :player,
+        level \\ 1
+      ) do
     StatusInterpreter.apply_status(unit_type, target_id, :sc_blind,
       caster_id: caster_id,
+      source_type: source_type,
+      val1: level,
       duration: duration
     )
   end
@@ -159,6 +187,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrStrecovery do
     Enum.each(@supported_body_statuses, fn status_id ->
       StatusInterpreter.remove_status(unit_type, target_id, status_id)
     end)
+
+    if unit_type == :mob do
+      case UnitRegistry.get_unit(:mob, target_id) do
+        {:ok, {_, _, pid}} when is_pid(pid) -> MobSession.set_target(pid, nil)
+        _ -> :ok
+      end
+    end
   end
 
   defp undead?(target), do: RaceModifiers.undead_target?(target)

@@ -1,23 +1,22 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsHammerfall do
   @moduledoc """
   Hammer Fall (BS_HAMMERFALL). One second after the cast, tries to stun every enemy
-  in a 5x5 area around the targeted cell with a 20 plus 10 per level percent chance,
-  dealing no damage, for 10 SP with a bladed or blunt weapon.
+  around the targeted cell. The radius is 2 cells through level 5 and 12 above it.
+  Players pay 10 SP and need a bladed or blunt weapon.
 
   Renewal stuns for 4.5 s; pre-renewal for 5 s.
   """
 
-  # Requirement gap closed: this player-only cast crashes when invoked by a mob.
   use Aesir.ZoneServer.Mmo.Skill,
     id: 110,
     name: :bs_hammerfall,
-    requires: [:player_state],
+    requires: [],
     display_name: "Hammer Fall",
     max_level: 5,
     target_type: :ground,
     damage_type: :no_damage,
     range: 1,
-    splash_radius: 2,
+    splash_radius: [2, 2, 2, 2, 2, 12],
     sp_cost: List.duplicate(10, 5),
     duration: [renewal: List.duplicate(4_500, 5), pre_renewal: List.duplicate(5_000, 5)],
     duration2: [renewal: List.duplicate(4500, 5), pre_renewal: List.duplicate(5000, 5)],
@@ -29,11 +28,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsHammerfall do
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.CastEnd
   alias Aesir.ZoneServer.Mmo.Skill.Definition
+  alias Aesir.ZoneServer.Mmo.Skill.TimedStatus
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
-  alias Aesir.ZoneServer.Unit
+  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Ref
-  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @behaviour Active
 
@@ -45,6 +44,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsHammerfall do
   stun timer per target it found at cast end, keeping that target's id).
   """
   @type impact :: %{
+          optional(:deferred_epoch) => non_neg_integer(),
           caster_id: pos_integer(),
           map_name: String.t(),
           center: {integer(), integer()},
@@ -53,22 +53,21 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsHammerfall do
         }
 
   @impl Active
-  @spec cast(PlayerState.t(), Active.target(), pos_integer(), Definition.t()) ::
-          {:ok, PlayerState.t()}
-  def cast(
-        %{character_id: caster_id, map_name: map_name} = caster,
-        {:ground, x, y},
-        level,
-        _definition
-      ) do
+  def cast(caster, {:ground, x, y}, level, definition) do
+    caster_id = Active.caster_unit_id(caster)
+    map_name = caster.map_name
+    radius = Definition.splash_radius_at_level(definition, level)
+    source = if is_struct(caster, MobState), do: MobState.to_combatant(caster), else: caster_id
+
     # The reference's ground cast end re-enters its no-damage cast end for every
     # enemy in the area at once: each target's cast-end tail runs then, and its
     # own one-second stun timer is armed from there with that target's id.
-    targets = Combat.splash_targets(map_name, {x, y}, definition().splash_radius, caster_id)
+    targets = Combat.splash_targets(map_name, {x, y}, radius, source)
     Enum.each(targets, &perform_castend_tail(caster, &1))
 
     payload = %{
       caster_id: caster_id,
+      deferred_epoch: caster.deferred_epoch,
       map_name: map_name,
       center: {x, y},
       level: level,
@@ -87,31 +86,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsHammerfall do
   the area keeps its stun and one that entered after the cast never gets one.
   """
   @impl Active
-  @spec deferred(impact(), PlayerState.t() | nil) :: :ok
-  def deferred(%{caster_id: caster_id, level: level, targets: targets} = impact, caster) do
-    map_name = caster_map(caster, impact)
+  @spec deferred(impact(), PlayerState.t() | MobState.t()) :: :ok
+  def deferred(impact, caster) do
+    if TimedStatus.current?(caster, impact) do
+      source = Active.target_unit_ref(caster, :self)
 
-    Enum.each(targets, fn target_ref ->
-      if caster_alive?(caster) and present?(target_ref, map_name),
-        do: stun(target_ref, level, caster_id)
-    end)
-  end
-
-  defp caster_map(%PlayerState{map_name: map_name}, _impact), do: map_name
-  defp caster_map(_caster, %{map_name: map_name}), do: map_name
-
-  defp caster_alive?(%PlayerState{} = caster), do: Unit.living?(caster)
-  defp caster_alive?(_caster), do: true
-
-  # The recorded target, still registered and alive on the caster's map.
-  defp present?({unit_type, target_id}, map_name) do
-    case UnitRegistry.get_unit(unit_type, target_id) do
-      {:ok, {_module, state, _pid}} ->
-        Unit.living?(state) and Map.get(state, :map_name) == map_name
-
-      {:error, _reason} ->
-        false
+      impact.targets
+      |> Enum.filter(&TimedStatus.present?(&1, impact))
+      |> Enum.each(&stun(&1, impact.level, source))
     end
+
+    :ok
   end
 
   # The cast-end tail of one target, as the reference's per-target re-entry
@@ -126,12 +111,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Blacksmith.BsHammerfall do
   # re-entry checks players, monsters, homunculi, mercenaries and elementals.
   # Its timer applies the status to the recorded target, so an enemy player on
   # a PvP map is stunned too.
-  defp stun({unit_type, target_id}, level, caster_id) do
-    StatusInterpreter.apply_status(unit_type, target_id, :sc_stun,
+  defp stun({unit_type, target_id}, level, {source_type, caster_id}) do
+    opts = [
       caster_id: caster_id,
       val1: level,
-      duration: Enum.at(definition().duration, level - 1),
-      success_rate: 20 + level * 10
-    )
+      duration: Definition.duration2_at_level(definition(), level),
+      success_rate: min(20 + level * 10, 50 + level * 5)
+    ]
+
+    opts = if source_type == :mob, do: Keyword.put(opts, :source_type, :mob), else: opts
+    StatusInterpreter.apply_status(unit_type, target_id, :sc_stun, opts)
   end
 end
