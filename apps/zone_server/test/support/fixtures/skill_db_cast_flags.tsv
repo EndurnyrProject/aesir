@@ -187,6 +187,7 @@
 190	NPC_DARKNESSATTACK	Attack	none	none	none	Attack	none	none	none
 191	NPC_TELEKINESISATTACK	Attack	none	none	none	Attack	none	none	none
 196	NPC_SUMMONSLAVE	Self	none	none	none	Self	none	none	none
+197	NPC_EMOTION	Self	none	none	none	Self	none	none	none
 199	NPC_BLOODDRAIN	Attack	none	none	none	Attack	none	none	none
 201	NPC_KEEPING	Self	none	none	none	Self	none	none	none
 204	NPC_BARRIER	Self	none	none	none	Self	none	none	none
@@ -410,6 +411,7 @@
 471	SL_SKE	Attack	none	none	none	Attack	none	none	none
 472	SL_SKA	Attack	none	none	none	Attack	none	none	none
 473	SM_SELFPROVOKE	Self	none	none	none	Self	none	none	none
+474	NPC_EMOTION_ON	Self	none	none	none	Self	none	none	none
 475	ST_PRESERVE	Self	none	none	none	Self	none	none	none
 476	ST_FULLSTRIP	Attack	none	none	none	Attack	none	none	none
 477	WS_WEAPONREFINE	Self	none	none	none	Self	none	none	none

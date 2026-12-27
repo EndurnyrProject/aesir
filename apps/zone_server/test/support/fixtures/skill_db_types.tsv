@@ -192,6 +192,7 @@
 190	NPC_DARKNESSATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 191	NPC_TELEKINESISATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 196	NPC_SUMMONSLAVE	Magic	true	Magic	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
+197	NPC_EMOTION	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 199	NPC_BLOODDRAIN	Weapon	false	Weapon	false	IgnoreFlee	IgnoreFlee	none	0	none	0
 201	NPC_KEEPING	None	true	None	true	none	none	none	0	none	0
 204	NPC_BARRIER	Magic	true	Magic	true	none	none	none	0	none	0
@@ -415,6 +416,7 @@
 471	SL_SKE	Magic	true	Magic	true	none	none	none	0,0,0	none	0,0,0
 472	SL_SKA	Magic	true	Magic	true	none	none	none	0,0,0	none	0,0,0
 473	SM_SELFPROVOKE	None	true	None	true	none	none	none	0	none	0
+474	NPC_EMOTION_ON	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 475	ST_PRESERVE	None	true	None	true	none	none	none	0	none	0
 476	ST_FULLSTRIP	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 477	WS_WEAPONREFINE	Weapon	true	Weapon	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0

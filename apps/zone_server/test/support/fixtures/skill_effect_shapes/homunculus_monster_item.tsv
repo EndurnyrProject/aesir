@@ -26,6 +26,7 @@
 190	NPC_DARKNESSATTACK	none	-	none	-
 191	NPC_TELEKINESISATTACK	none	-	none	-
 196	NPC_SUMMONSLAVE	none	-	none	-
+197	NPC_EMOTION	none	-	none	-
 199	NPC_BLOODDRAIN	none	-	none	-
 201	NPC_KEEPING	caster	level	caster	level
 204	NPC_BARRIER	caster	level	caster	level
@@ -41,6 +42,7 @@
 349	NPC_POWERUP	caster	level	caster	level
 350	NPC_AGIUP	caster	level	caster	level
 352	NPC_CALLSLAVE	none	-	none	-
+474	NPC_EMOTION_ON	none	-	none	-
 492	ITEM_ENCHANTARMS	caster	level	caster	level
 653	NPC_EARTHQUAKE	none	-	none	-
 657	NPC_ACIDBREATH	none	-	none	-

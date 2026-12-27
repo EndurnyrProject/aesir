@@ -117,7 +117,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas do
     |> recalculate_aspd(base, held, flags, mode)
     |> recalculate_resources(base, held, flags, mode)
     |> recalculate_elements(base, held, flags)
-    |> recalculate_mode(held, flags)
+    |> recalculate_mode(base, held, flags)
   end
 
   # Movement: one strongest slow and one strongest haste, floored at 40 percent,
@@ -376,16 +376,16 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas do
 
   # Mode: an explicit set mask replaces the declared first-generation bits, then
   # the add and remove masks apply in that order, and the class follows the result.
-  defp recalculate_mode(calculated, held, flags) do
-    case {held[:sc_modechange], "Mode" in flags} do
-      {%StatusEntry{} = entry, true} ->
-        mode = mode_masks(calculated.mode, entry)
-        %{calculated | mode: mode, class: MobMode.class(MobMode.from_mask(mode))}
-
-      _absent_or_unselected ->
-        calculated
+  defp recalculate_mode(calculated, base, held, flags) do
+    if "Mode" in flags do
+      mode = mode_masks(base.mode, held[:sc_modechange])
+      %{calculated | mode: mode, class: MobMode.class(MobMode.from_mask(mode))}
+    else
+      calculated
     end
   end
+
+  defp mode_masks(mode, nil), do: mode
 
   defp mode_masks(mode, entry) do
     mode =
