@@ -191,6 +191,7 @@
 189	NPC_HOLYATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 190	NPC_DARKNESSATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 191	NPC_TELEKINESISATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
+192	NPC_MAGICALATTACK	Magic	false	Magic	false	none	none	none	0	none	0
 196	NPC_SUMMONSLAVE	Magic	true	Magic	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 197	NPC_EMOTION	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 199	NPC_BLOODDRAIN	Weapon	false	Weapon	false	IgnoreFlee	IgnoreFlee	none	0	none	0
@@ -309,6 +310,7 @@
 343	NPC_WEAPONBRAKER	None	false	None	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 344	NPC_ARMORBRAKE	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 347	NPC_UNDEADATTACK	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
+348	NPC_CHANGEUNDEAD	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 349	NPC_POWERUP	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 350	NPC_AGIUP	None	true	None	true	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 352	NPC_CALLSLAVE	None	true	None	true	none	none	none	0	none	0
@@ -504,6 +506,7 @@
 668	NPC_WIDESLEEP	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 670	NPC_EVILLAND	Magic	true	Magic	true	IgnoreDefCard,IgnoreElement,IgnoreFlee	IgnoreDefCard,IgnoreElement,IgnoreFlee	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 671	NPC_MAGICMIRROR	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
+672	NPC_SLOWCAST	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 673	NPC_CRITICALWOUND	Weapon	false	Weapon	false	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 675	NPC_STONESKIN	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 676	NPC_ANTIMAGIC	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0

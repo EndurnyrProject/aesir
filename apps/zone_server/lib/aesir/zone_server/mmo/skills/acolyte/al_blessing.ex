@@ -8,8 +8,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessing do
   one it cures the petrification. Demon race targets and targets whose defence
   element is undead (the default detection mode; race alone does not count)
   receive `val2 = 0`, which the status reads as the
-  hostile case and halves those stats instead of raising them. A player target is
-  always treated as friendly, never halved.
+  hostile case and halves those stats instead of raising them. Player stats are
+  never halved. A player transformed by Undead Attribute Change takes one
+  damage instead of the buff, unless already at one HP.
 
   Renewal: instant cast, no after-cast delay, range nine. The buff also grants
   HIT equal to twice the skill level, to a hostile recipient as much as a
@@ -43,6 +44,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessing do
     ]
 
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
+  alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
@@ -93,10 +95,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlBlessing do
     with {:ok, unit_type, unit_id, val2} <- target_status_params(target, target_id, level) do
       params = [val1: level, val2: val2, caster_id: caster_id, duration: duration]
 
-      # NOTE: Aesir has no SC_CHANGEUNDEAD player misc-attack path. When it exists, add
-      # Blessing's transformed-player removal/attack branch and remove this note.
       Effect.show(caster, target, level, definition)
-      StatusInterpreter.apply_status(unit_type, unit_id, :sc_blessing, params)
+
+      if SkillAttack.undead_support(caster, {unit_type, unit_id}, level, definition) == :normal do
+        StatusInterpreter.apply_status(unit_type, unit_id, :sc_blessing, params)
+      end
+
       {:ok, caster}
     end
   end

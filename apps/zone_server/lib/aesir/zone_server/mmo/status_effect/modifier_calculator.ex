@@ -7,7 +7,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator do
   more than one status. Movement slows and hastes and walk-speed floors keep
   the strongest value. Attack-speed group keys also keep their maximum.
   Overrides and non-numeric modifiers (e.g. the atom-valued `attack_element`)
-  take the newer value. Of the attack speed potions held, only the highest tier
+  take the newer value, except that defense elements have a fixed priority.
+  Of the attack speed potions held, only the highest tier
   contributes.
   """
 
@@ -15,6 +16,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator do
   alias Aesir.ZoneServer.Mmo.StatusEffect.ContextBuilder
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusStorage
+
+  @element_priority %{sc_changeundead: 1, sc_benedictio: 2, sc_stone: 3, sc_freeze: 4}
 
   @strongest_wins [
     :aspd_fixed_max,
@@ -121,7 +124,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator do
     modifiers =
       statuses
       |> drop_outranked_potions()
-      |> Enum.sort_by(&{&1.started_at, &1.type})
+      |> Enum.sort_by(&{Map.get(@element_priority, &1.type, 0), &1.started_at, &1.type})
       |> Enum.reduce(%{}, fn instance, acc ->
         case Registry.get_definition(instance.type) do
           nil ->

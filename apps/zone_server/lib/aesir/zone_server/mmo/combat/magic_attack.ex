@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
+  alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
   alias Aesir.ZoneServer.Mmo.Combat.DamageDisplay
   alias Aesir.ZoneServer.Mmo.Combat.DamageShared
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
@@ -40,6 +41,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Devotion
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Ref
@@ -784,13 +786,20 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
     magic_attack(caster_state, self_ref, Keyword.put(opts, :skip_range, true), :self)
   end
 
+  defp magic_element(:weapon, attacker) do
+    modifiers = ModifierCalculator.get_battle_modifiers(attacker.unit_type, attacker.unit_id)
+    DamageCalculator.attack_element(attacker, modifiers)
+  end
+
+  defp magic_element(element, _attacker), do: element
+
   defp magic_attack(caster_state, target_ref, opts, relation) do
     attacker = caster_state.__struct__.to_combatant(caster_state)
     skill_id = Keyword.fetch!(opts, :skill_id)
     skill_level = Keyword.fetch!(opts, :skill_level)
     skill_ratio = Keyword.get(opts, :skill_ratio, 100)
     bonus_matk = Keyword.get(opts, :bonus_matk, 0)
-    element = Keyword.get(opts, :element, :neutral)
+    element = magic_element(Keyword.get(opts, :element, :neutral), attacker)
     hit_divisions = Keyword.get(opts, :hit_divisions, 1)
 
     with {:ok, target_pid, target_state, target_type} <- TargetResolver.resolve(target_ref),

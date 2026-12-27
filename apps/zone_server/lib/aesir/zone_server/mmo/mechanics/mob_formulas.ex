@@ -363,6 +363,7 @@ defmodule Aesir.ZoneServer.Mmo.Mechanics.MobFormulas do
       Map.has_key?(held, :sc_freeze) -> %{calculated | def_ele: :water, ele_lv: 1}
       Map.has_key?(held, :sc_stone) -> %{calculated | def_ele: :earth, ele_lv: 1}
       Map.has_key?(held, :sc_benedictio) -> %{calculated | def_ele: :holy, ele_lv: 1}
+      Map.has_key?(held, :sc_changeundead) -> %{calculated | def_ele: :undead, ele_lv: 1}
       Map.has_key?(held, :sc_elementalchange) -> elemental_defense(calculated, held)
       true -> %{calculated | def_ele: base.def_ele, ele_lv: base.ele_lv}
     end

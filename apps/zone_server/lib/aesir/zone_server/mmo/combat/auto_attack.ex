@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
   alias Aesir.ZoneServer.Mmo.Combat.HandedAttack
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Mmo.Combat.Knockback
+  alias Aesir.ZoneServer.Mmo.Combat.MagicAttack
   alias Aesir.ZoneServer.Mmo.Combat.OnHitEffects
   alias Aesir.ZoneServer.Mmo.Combat.PacketFactory
   alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
@@ -275,8 +276,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
           {modifier, delivery}
         )
 
-      {:skill_attack, opts} ->
-        case replace_swing(player_state, attacker, {target_state, target}, target_id, opts) do
+      {kind, _opts} = replacement when kind in [:skill_attack, :magic_attack] ->
+        case replace_swing(player_state, attacker, {target_state, target}, target_id, replacement) do
           {:refused, _player_state} -> :ok
           {result, updated} -> {:replaced, updated, result}
         end
@@ -284,7 +285,13 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       {:skill_attack, opts, next_stage} ->
         delay = MoTripleattack.delay(player_state, Keyword.fetch!(opts, :skill_level))
 
-        case replace_swing(player_state, attacker, {target_state, target}, target_id, opts) do
+        case replace_swing(
+               player_state,
+               attacker,
+               {target_state, target},
+               target_id,
+               {:skill_attack, opts}
+             ) do
           {:ok, updated} -> {:replaced, updated, {:ok, {:combo, next_stage, delay}}}
           {:refused, _player_state} -> {:ok, {:act_delay, delay}}
           {error, _player_state} -> error
@@ -346,13 +353,23 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
     end
   end
 
-  # A replacement swing rolls its one hit/flee check here, so the skill attack
+  defp resolve_attack_replacement(state, _attacker, {_, target}, _id, {:magic_attack, opts}) do
+    magic_swing(state, {target.unit_type, target.unit_id}, opts)
+  end
+
+  # A replacement weapon swing rolls its one hit/flee check here, so the skill attack
   # is delivered without rolling it again. A fled one still lands what a fled
   # attack deals; one that deals nothing shows the zero-damage swing. A target
   # the skill cannot hit (skill-immune, or the Emperium for a skill that cannot
   # target it) refuses it before any roll: the swing ends as a miss that shows
   # nothing and starts no combo, and auto attack goes on.
-  defp resolve_attack_replacement(player_state, attacker, {target_state, target}, target_id, opts) do
+  defp resolve_attack_replacement(
+         player_state,
+         attacker,
+         {target_state, target},
+         target_id,
+         {:skill_attack, opts}
+       ) do
     skill_id = Keyword.fetch!(opts, :skill_id)
 
     with :ok <- Targeting.ensure_skill_vulnerable(target_state),
@@ -586,6 +603,9 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       {:intercept, _result} ->
         :intercepted
 
+      {:magic_attack, opts} ->
+        magic_swing(homunculus_state, target_ref, opts)
+
       {:skill_attack, opts} ->
         SkillAttack.execute_skill_attack(homunculus_state, target_ref, opts)
 
@@ -626,12 +646,19 @@ defmodule Aesir.ZoneServer.Mmo.Combat.AutoAttack do
       {:intercept, _result} ->
         :intercepted
 
+      {:magic_attack, opts} ->
+        magic_swing(state, {target_type, target_id}, opts)
+
       {:skill_attack, opts} ->
         SkillAttack.execute_skill_attack(state, {target_type, target_id}, opts)
 
       error ->
         error
     end
+  end
+
+  defp magic_swing(state, target, opts) do
+    with {:ok, _hit} <- MagicAttack.execute_magic_attack(state, target, opts), do: :ok
   end
 
   defp resolve_mob_attack(

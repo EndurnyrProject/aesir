@@ -440,7 +440,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
   @optional_callbacks before_normal_hit: 3
 
   @typedoc "Result of an attacker-side basic-attack replacement callback."
-  @type attack_replacement_result :: :normal | {:skill_attack, keyword()}
+  @type attack_replacement_result ::
+          :normal | {:skill_attack, keyword()} | {:magic_attack, keyword()}
 
   @doc """
   Replaces the holder's pending ordinary swing with a skill attack.
@@ -449,8 +450,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Definition do
   effects must be `StatusStorage` writes or fire-and-forget casts, never a
   synchronous call into that session. Returning `{:skill_attack, opts}` makes
   the swing run through `Combat.execute_skill_attack/3` with `opts` and settle
-  as a plain swing (no combo stage); `:normal` leaves the attack untouched. A
-  status replacement wins over a learned passive replacement. The registry
+  as a plain swing (no combo stage). `{:magic_attack, opts}` instead uses the
+  magic path without a weapon accuracy roll. `:normal` leaves the attack untouched.
+  Learned passive replacements are checked before status replacements. The registry
   indexes the implementers, so an attacker holding none costs one registry read.
   """
   @callback attack_replacement(target(), StatusEntry.t(), context()) ::

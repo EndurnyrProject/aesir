@@ -72,9 +72,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Fusion
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.Ref
+  alias Aesir.ZoneServer.Unit.Resource
   alias Aesir.ZoneServer.Unit.SpatialIndex
 
   # Siege refusals of a target that was never eligible at cast end, so no
@@ -1192,6 +1194,32 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
     execute_misc_attack_with(caster_state, target_id, opts, authorize_target)
   end
 
+  @doc """
+  Resolves Blessing and Increase AGI on a transformed player. The support cast
+  already selected its target, so the one-point hit does not require hostility.
+  At one HP the buff is still withheld, but the hit is skipped.
+  """
+  @spec undead_support(Skill.Active.caster(), Ref.t(), pos_integer(), Skill.Definition.t()) ::
+          :handled | :normal
+  def undead_support(caster, {:player, id} = ref, level, %{name: name} = definition)
+      when name in [:al_blessing, :al_incagi] do
+    if StatusStorage.has_status?(:player, id, :sc_changeundead) do
+      with {:ok, hp} when hp > 1 <- Resource.read(ref, :hp) do
+        opts = [skill_id: definition.id, skill_level: level, base_damage: :undead_support]
+        execute_misc_attack_with(caster, ref, opts, &validate_support_map/2)
+      end
+
+      :handled
+    else
+      :normal
+    end
+  end
+
+  def undead_support(_caster, _target, _level, _definition), do: :normal
+
+  defp validate_support_map(%{map_name: map}, %{map_name: map}), do: :ok
+  defp validate_support_map(_, _), do: {:error, :different_map}
+
   defp validate_enemy_on_map(%{map_name: map} = attacker, %{map_name: map} = target) do
     case TargetResolver.resolve_target_position({target.unit_type, target.unit_id}) do
       {:ok, _type, {_x, _y, ^map}} -> Targeting.validate_enemy(attacker, target)
@@ -1804,6 +1832,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.SkillAttack do
       do: :ok,
       else: {:error, :invalid_target}
   end
+
+  # The amount is fixed, but this is still a skill hit with ordinary delivery and reactions.
+  defp misc_damage_opts(:undead_support, _element, _skill_id, _attack_flag, _misc_opts),
+    do: [fixed_damage: 1]
 
   defp misc_damage_opts(base_damage, element, skill_id, attack_flag, misc_opts) do
     opts = [

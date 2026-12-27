@@ -61,6 +61,7 @@ sc_brokenarmor	-	-
 sc_bunsinjyutsu	-	-
 sc_cartboost	-	-
 sc_change	-	-
+sc_changeundead	-	-
 sc_chasewalk	NoPickItem	NoPickItem
 sc_chasewalk2	-	-
 sc_cloaking	NoPickItem	NoPickItem
@@ -195,6 +196,7 @@ sc_longing	absent	NoMoveCond,NoAttackCond
 sc_loud	-	-
 sc_lukfood	-	-
 sc_madnesscancel	NoMove	NoMove
+sc_magicalattack	-	-
 sc_magicalbullet	-	absent
 sc_magiccandy	-	absent
 sc_magicmirror	-	-
@@ -282,6 +284,7 @@ sc_skf_aspd	-	absent
 sc_skf_cast	-	absent
 sc_skillrate_up	-	-
 sc_sleep	NoMove,NoCast,NoAttack	NoMove,NoCast,NoAttack
+sc_slowcast	-	-
 sc_slowdown	-	-
 sc_slowpoison	-	-
 sc_sma	-	-

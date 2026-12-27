@@ -25,6 +25,7 @@
 189	NPC_HOLYATTACK	none	-	none	-
 190	NPC_DARKNESSATTACK	none	-	none	-
 191	NPC_TELEKINESISATTACK	none	-	none	-
+192	NPC_MAGICALATTACK	none	-	none	-
 196	NPC_SUMMONSLAVE	none	-	none	-
 197	NPC_EMOTION	none	-	none	-
 199	NPC_BLOODDRAIN	none	-	none	-
@@ -43,6 +44,7 @@
 343	NPC_WEAPONBRAKER	caster	level	caster	level
 344	NPC_ARMORBRAKE	none	-	none	-
 347	NPC_UNDEADATTACK	none	-	none	-
+348	NPC_CHANGEUNDEAD	none	-	none	-
 349	NPC_POWERUP	caster	level	caster	level
 350	NPC_AGIUP	caster	level	caster	level
 352	NPC_CALLSLAVE	none	-	none	-
@@ -61,6 +63,7 @@
 668	NPC_WIDESLEEP	caster	level	caster	level
 670	NPC_EVILLAND	none	-	none	-
 671	NPC_MAGICMIRROR	caster	level	caster	level
+672	NPC_SLOWCAST	caster	level	caster	level
 673	NPC_CRITICALWOUND	none	-	none	-
 675	NPC_STONESKIN	caster	level	caster	level
 676	NPC_ANTIMAGIC	caster	level	caster	level

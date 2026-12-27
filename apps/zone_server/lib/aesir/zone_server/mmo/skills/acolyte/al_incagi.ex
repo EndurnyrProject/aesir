@@ -3,6 +3,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlIncagi do
   Increase AGI (AL_INCAGI). Grants an ally the SC_INCREASEAGI buff: AGI up by
   `2 + level`, attack speed up by the skill level, and a flat movement haste.
   The buff lasts a minute at level 1 and grows by twenty seconds per level.
+  A player transformed by Undead Attribute Change takes one damage instead
+  of the buff, unless already at one HP.
 
   The skill costs the caster HP as well as SP: a flat fifteen HP at every level
   in both modes.
@@ -42,6 +44,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlIncagi do
       240_000
     ]
 
+  alias Aesir.ZoneServer.Mmo.Combat.SkillAttack
   alias Aesir.ZoneServer.Mmo.Combat.TargetResolver
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
@@ -88,10 +91,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlIncagi do
 
     params = [val1: level, val2: 2 + level, caster_id: caster_id, duration: duration]
 
-    # NOTE: Aesir has no SC_CHANGEUNDEAD player misc-attack path. When it exists, add
-    # Increase AGI's transformed-player removal/attack branch and remove this note.
     Effect.show(caster, target, level, definition)
-    StatusInterpreter.apply_status(unit_type, target_id, :sc_increaseagi, params)
+
+    if SkillAttack.undead_support(caster, {unit_type, target_id}, level, definition) == :normal do
+      StatusInterpreter.apply_status(unit_type, target_id, :sc_increaseagi, params)
+    end
+
     {:ok, caster}
   end
 

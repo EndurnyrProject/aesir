@@ -186,6 +186,7 @@
 189	NPC_HOLYATTACK	Attack	none	none	none	Attack	none	none	none
 190	NPC_DARKNESSATTACK	Attack	none	none	none	Attack	none	none	none
 191	NPC_TELEKINESISATTACK	Attack	none	none	none	Attack	none	none	none
+192	NPC_MAGICALATTACK	Attack	none	none	none	Attack	none	none	none
 196	NPC_SUMMONSLAVE	Self	none	none	none	Self	none	none	none
 197	NPC_EMOTION	Self	none	none	none	Self	none	none	none
 199	NPC_BLOODDRAIN	Attack	none	none	none	Attack	none	none	none
@@ -304,6 +305,7 @@
 343	NPC_WEAPONBRAKER	Self	none	none	none	Self	none	none	none
 344	NPC_ARMORBRAKE	Attack	none	none	none	Attack	none	none	none
 347	NPC_UNDEADATTACK	Attack	none	none	none	Attack	none	none	none
+348	NPC_CHANGEUNDEAD	Attack	none	none	none	Attack	none	none	none
 349	NPC_POWERUP	Self	none	none	none	Self	none	none	none
 350	NPC_AGIUP	Self	none	none	none	Self	none	none	none
 352	NPC_CALLSLAVE	Self	none	none	none	Self	none	none	none
@@ -499,6 +501,7 @@
 668	NPC_WIDESLEEP	Self	none	none	none	Self	none	none	none
 670	NPC_EVILLAND	Ground	none	none	none	Ground	none	none	none
 671	NPC_MAGICMIRROR	Self	none	none	none	Self	none	none	none
+672	NPC_SLOWCAST	Self	none	none	none	Self	none	none	none
 673	NPC_CRITICALWOUND	Attack	none	none	none	Attack	none	none	none
 675	NPC_STONESKIN	Self	none	none	none	Self	none	none	none
 676	NPC_ANTIMAGIC	Self	none	none	none	Self	none	none	none

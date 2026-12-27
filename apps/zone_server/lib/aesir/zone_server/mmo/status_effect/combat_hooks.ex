@@ -393,7 +393,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
   @doc """
   Asks the attacker's statuses to replace its pending ordinary swing.
 
-  Returns the first `{:skill_attack, opts}` produced by a status implementing
+  Returns the first weapon or magic replacement produced by a status implementing
   `c:Definition.attack_replacement/3`, or `:normal`. Only indexed implementers
   are dispatched, so an attacker holding none costs one registry read.
   """
@@ -419,7 +419,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CombatHooks do
         :normal ->
           nil
 
-        {:skill_attack, opts} = replacement when is_list(opts) ->
+        {kind, opts} = replacement
+        when kind in [:skill_attack, :magic_attack] and is_list(opts) ->
           replacement
 
         result ->

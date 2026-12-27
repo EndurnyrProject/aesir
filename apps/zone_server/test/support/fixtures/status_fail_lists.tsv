@@ -60,6 +60,7 @@ sc_brokenarmor	-	-
 sc_bunsinjyutsu	-	-
 sc_cartboost	sc_quagmire	sc_dontforgetme,sc_quagmire
 sc_change	sc_change	sc_change
+sc_changeundead	-	-
 sc_chasewalk	-	-
 sc_chasewalk2	-	-
 sc_cloaking	-	-
@@ -194,6 +195,7 @@ sc_longing	absent	-
 sc_loud	-	-
 sc_lukfood	-	-
 sc_madnesscancel	sc_heat_barrel,sc_p_alter	sc_heat_barrel,sc_p_alter
+sc_magicalattack	-	-
 sc_magicalbullet	-	absent
 sc_magiccandy	-	absent
 sc_magicmirror	-	-
@@ -281,6 +283,7 @@ sc_skf_aspd	-	absent
 sc_skf_cast	-	absent
 sc_skillrate_up	-	-
 sc_sleep	sc_gvg_sleep,sc_inspiration,sc_protection,sc_refresh,sc_sleep	sc_gvg_sleep,sc_inspiration,sc_refresh,sc_sleep
+sc_slowcast	-	-
 sc_slowdown	-	-
 sc_slowpoison	-	-
 sc_sma	-	-

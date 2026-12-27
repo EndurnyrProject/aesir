@@ -144,6 +144,7 @@ sc_hermode	ends	ends
 sc_hiding	ends	ends
 sc_hitfood	ends	ends
 sc_change	ends	ends
+sc_changeundead	ends	ends
 sc_defence	ends	ends
 sc_increasing	ends	ends
 sc_kaahi	ends	ends
@@ -202,6 +203,7 @@ sc_ljosalfar	survives	survives
 sc_longing	absent	ends
 sc_loud	ends	ends
 sc_lukfood	ends	ends
+sc_magicalattack	ends	ends
 sc_magicalbullet	ends	absent
 sc_magiccandy	survives	absent
 sc_magicmirror	ends	ends
@@ -284,6 +286,7 @@ sc_skf_aspd	survives	absent
 sc_skf_cast	survives	absent
 sc_sleep	ends	ends
 sc_slowpoison	ends	ends
+sc_slowcast	survives	survives
 sc_slowdown	ends	ends
 sc_sparkcandy	survives	absent
 sc_spcost_rate	ends	ends
