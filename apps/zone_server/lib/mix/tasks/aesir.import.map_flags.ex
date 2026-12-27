@@ -5,7 +5,7 @@ defmodule Mix.Tasks.Aesir.Import.MapFlags do
   (`npc/scripts_mapflags.conf`, then `npc/re/` or `npc/pre-re/scripts_mapflags.conf`)
   and writes the resulting `gvg`, `gvg_te`, `gvg_castle`, `gvg_te_castle`,
   `gvg_dungeon`, `gvg_noparty`, `battleground`, `noskill`, `noteleport`, `nowarp`,
-  `noicewall`, `novending`, `nopetcapture`, `noexppenalty`, `nozenypenalty`,
+  `noicewall`, `novending`, `notomb`, `nopetcapture`, `noexppenalty`, `nozenypenalty`,
   `nobranch`, `nocostume`, `nosave`, `nosunmoonstarmiracle` and `restricted` zone flags to
   `apps/zone_server/priv/db/<mode>/map_flags/scripts.yml`.
 
@@ -49,6 +49,7 @@ defmodule Mix.Tasks.Aesir.Import.MapFlags do
     :noexppenalty,
     :noicewall,
     :nopetcapture,
+    :notomb,
     :nosave,
     :noskill,
     :nosunmoonstarmiracle,

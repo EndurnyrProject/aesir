@@ -155,6 +155,18 @@ defmodule Aesir.ZoneServer.IntegrationCase do
 
     Process.put({Aesir.ZoneServer.Npc.SessionRegistry, :server}, npc_session_registry_name)
 
+    tomb_registry_name = :"tomb_registry_#{:erlang.unique_integer([:positive])}"
+
+    start_supervised!(
+      %{
+        id: {:integration_default, Aesir.ZoneServer.Npc.TombRegistry},
+        start: {Registry, :start_link, [[keys: :unique, name: tomb_registry_name]]}
+      },
+      []
+    )
+
+    Process.put({Aesir.ZoneServer.Npc.TombRegistry, :server}, tomb_registry_name)
+
     npc_session_dyn =
       start_supervised!(
         %{
@@ -189,6 +201,7 @@ defmodule Aesir.ZoneServer.IntegrationCase do
     Process.delete({Aesir.ZoneServer.Unit.Trade.Supervisor, :server})
     Process.delete({Aesir.ZoneServer.Npc.InteractionSupervisor, :server})
     Process.delete({Aesir.ZoneServer.Npc.SessionRegistry, :server})
+    Process.delete({Aesir.ZoneServer.Npc.TombRegistry, :server})
     Process.delete({Aesir.ZoneServer.Npc.SessionDynamicSupervisor, :server})
     :ok
   end

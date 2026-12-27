@@ -22,11 +22,14 @@ defmodule Aesir.ZoneServer.Map.BossReconciliationTest do
   import ExUnit.CaptureLog
 
   alias Aesir.Commons.Models.BossRespawn, as: Row
+  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.BossRespawn
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Map.MapData
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.MobManagement.Spawns
+  alias Aesir.ZoneServer.Npc.Tomb
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Mob.MobSupervisor
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -156,6 +159,50 @@ defmodule Aesir.ZoneServer.Map.BossReconciliationTest do
       assert [@osiris_id] == spawned_mob_ids()
     end
 
+    test "respawning one boss preserves the other death and its pending deadline" do
+      write_deadline(@two_bosses, @osiris_id, -60)
+      write_deadline(@two_bosses, @osiris_id, 60)
+      :ok = BossRespawn.reconcile()
+
+      first_visit(@two_bosses)
+
+      assert [@osiris_id] == spawned_mob_ids()
+      assert [%Row{respawn_at: remaining}] = Repo.all(Row)
+      assert DateTime.after?(remaining, DateTime.utc_now())
+    end
+
+    test "a tomb survives restart and only the unelapsed reveal delay is rearmed" do
+      death = ~U[2026-01-01 10:11:12.000000Z]
+      stub(DateTime, :utc_now, fn -> death end)
+      stub(Config, :mvp_tomb_delay, fn -> 9_000 end)
+      BossRespawn.record(fallen_boss(), 60_000)
+      :ok = BossRespawn.reconcile()
+      stub(DateTime, :utc_now, fn -> DateTime.add(death, 8_999, :millisecond) end)
+      {:noreply, state} = first_visit(@one_boss)
+
+      assert [{Tomb, %{x: 90, y: 95, dir: 3}}] = Tomb.for_map(@one_boss)
+      assert_receive {:show_tomb, key, gid} = reveal, 1_000
+      assert {:ok, %{text: text}} = Tomb.dialog(gid)
+      assert text =~ "Osiris"
+      assert text =~ "Champion"
+      assert [%Row{killed_at: ^death}] = Repo.all(Row)
+
+      {:noreply, state} = Coordinator.handle_info({:respawn_mob, key}, state)
+      assert [@osiris_id] == spawned_mob_ids()
+      assert [] == Repo.all(Row)
+      assert {:noreply, ^state} = Coordinator.handle_info(reveal, state)
+      assert :error = Tomb.dialog(gid)
+    end
+
+    test "notomb and the server switch suppress tombs without suppressing the respawn" do
+      :ok = MapFlags.set_runtime(@one_boss, :notomb, true)
+      assert %Row{killed_at: nil} = BossRespawn.record(fallen_boss(), 60_000)
+      :ok = MapFlags.set_runtime(@one_boss, :notomb, false)
+      stub(Config, :mvp_tomb_enabled?, fn -> false end)
+      assert %Row{killed_at: nil} = BossRespawn.record(fallen_boss(), 60_000)
+      assert length(Repo.all(Row)) == 2
+    end
+
     test "an orphan row is logged and deleted, and nothing extra is spawned" do
       write_deadline(@no_boss, @osiris_id, 3_600)
 
@@ -201,6 +248,11 @@ defmodule Aesir.ZoneServer.Map.BossReconciliationTest do
 
       assert [@osiris_id] == spawned_mob_ids()
     end
+  end
+
+  defp fallen_boss do
+    mob = build(:mob_state, map_name: @one_boss, mob_data: build(:mob_definition, name: "Osiris"))
+    %{mob | spawn_ref: boss_spawn(1), x: 90, y: 95, dir: 3, tomb_killer: "Champion"}
   end
 
   defp boss_spawn(amount) do

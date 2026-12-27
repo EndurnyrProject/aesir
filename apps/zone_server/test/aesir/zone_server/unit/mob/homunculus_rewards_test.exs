@@ -41,16 +41,20 @@ defmodule Aesir.ZoneServer.Unit.Mob.HomunculusRewardsTest do
       entry({:homunculus, 20}, 1, 25, 1)
     ]
 
+    hom_job = mode_value(15, 0)
+
     assert [
              %{contributor: {:player, 1}, base_share: 62, job_share: 31},
-             %{contributor: {:homunculus, 20}, base_share: 31, job_share: 15}
+             %{contributor: {:homunculus, 20}, base_share: 31, job_share: ^hom_job}
            ] = KillExp.split_typed(100, 50, eligible, 100, 25, 12)
   end
 
   test "typed split preserves the positive owner floor but companion ten-percent has no minimum" do
     eligible = [entry({:homunculus, 20}, 1, 1, 0)]
 
-    assert [%{base_share: 1, job_share: 1, homunculus_share: 0}] =
+    hom_job = mode_value(1, 0)
+
+    assert [%{base_share: 1, job_share: ^hom_job, homunculus_share: 0}] =
              KillExp.split_typed(1, 1, eligible, 1_000_000, 0, 12)
   end
 
@@ -74,7 +78,43 @@ defmodule Aesir.ZoneServer.Unit.Mob.HomunculusRewardsTest do
     )
 
     assert_receive {:"$gen_cast", {:homunculus, {:gain_exp, 20, 10, "prontera"}}}
-    assert_receive {:progression, {:mob_kill_exp, 50, 25, :brute, _mob_class}}
+    job = mode_value(25, 15)
+    assert_receive {:progression, {:mob_kill_exp, 50, ^job, :brute, _mob_class}}
+  end
+
+  test "a tank on an ordinary monster gets first-entry priority and counts without dealing damage" do
+    stub(Config, :exp_bonus_attacker, fn -> 25 end)
+    stub(Config, :first_attack_loot_bonus, fn -> 30 end)
+    stub(LevelPenalty, :exp, fn _, _ -> 100 end)
+
+    for id <- 1..3 do
+      hp = if id == 3, do: 0, else: 100
+
+      UnitRegistry.register_unit(
+        :player,
+        id,
+        PlayerState,
+        player_state(id, "prontera", hp),
+        self()
+      )
+
+      PubSub.subscribe(Aesir.PubSub, "player:#{id}")
+    end
+
+    {:noreply, mob} = CombatHandler.handle_damage_tanked({:player, 1}, 1, 1000, mob_state())
+    {:noreply, mob} = CombatHandler.handle_damage_tanked({:player, 3}, 3, 500, mob)
+    assert MobState.get_highest_typed_aggro_target(mob) == nil
+    mob = MobState.add_typed_aggro(mob, {:player, 2}, 2, 100)
+    assert %LootOwnership{first: 2, second: 1, third: nil} = LootOwnership.determine_typed(mob)
+
+    KillExp.distribute_typed(MobState.reward_log(mob), 100, 50, 50, "prontera", :brute)
+    assert_receive {:progression, {:mob_kill_exp, 1, 1, :brute, :normal}}
+    assert_receive {:progression, {:mob_kill_exp, 150, 75, :brute, :normal}}
+    refute_received {:progression, _}
+
+    # Tanking came first, so 70 dealt + 51 first-entry bonus beats 100.
+    mob = MobState.add_typed_aggro(mob, {:player, 1}, 1, 70)
+    assert %LootOwnership{first: 1, second: 2} = LootOwnership.determine_typed(mob)
   end
 
   test "typed grants carry the killed boss's class" do

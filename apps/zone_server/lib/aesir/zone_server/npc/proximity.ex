@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Npc.Proximity do
   alias Aesir.ZoneServer.Npc.Registry
   alias Aesir.ZoneServer.Npc.Session
   alias Aesir.ZoneServer.Npc.Shops
+  alias Aesir.ZoneServer.Npc.Tomb
   alias Aesir.ZoneServer.Npc.Warp
   alias Aesir.ZoneServer.Npc.Warps
 
@@ -17,8 +18,8 @@ defmodule Aesir.ZoneServer.Npc.Proximity do
 
   @doc """
   True when an NPC stands within 3 cells of `{x, y}` on `map`, counted as a
-  square: a script NPC that is not hidden, a warp portal or a shop. No vending
-  stall or chat room may be opened there.
+  square: a script NPC that is not hidden, a boss tomb, a warp portal or a shop.
+  No vending stall or chat room may be opened there.
 
   As in the reference, only `hidden` excludes a script NPC or a warp.
   `disablenpc` also sets this flag; a cloaked NPC still counts.
@@ -29,7 +30,7 @@ defmodule Aesir.ZoneServer.Npc.Proximity do
       abs(nx - x) <= @vend_chat_distance and abs(ny - y) <= @vend_chat_distance
     end
 
-    Enum.any?(Registry.entries(), fn {_module, placement} ->
+    Enum.any?(Tomb.for_map(map) ++ Registry.entries(), fn {_module, placement} ->
       placement.map == map and near?.(placement.x, placement.y) and
         not Session.hidden?(Registry.entity_id(placement))
     end) or

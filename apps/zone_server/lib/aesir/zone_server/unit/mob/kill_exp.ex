@@ -32,6 +32,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
   kill, so they cannot be folded into the shares computed here.
   """
 
+  alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.ItemDrop.LevelPenalty
   alias Aesir.ZoneServer.Mmo.MobManagement.MobMode
@@ -103,15 +104,21 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
         common_rate \\ 100
       ) do
     rate = attacker_bonus(length(eligible_entries), bonus_pct, max_attackers) * common_rate
+    typed_shares(eligible_entries, base_exp, job_exp, total_damage, rate)
+  end
 
-    Enum.map(eligible_entries, fn entry ->
+  defp typed_shares(entries, base_exp, job_exp, total_damage, rate) do
+    classic? = GameMode.mode() == :pre_renewal
+
+    Enum.map(entries, fn entry ->
+      job = if classic? and entry.source_type == :homunculus, do: 0, else: job_exp
       numerator = entry.damage * rate
       denominator = total_damage * 10_000
       base_share = typed_share(base_exp, numerator, denominator)
 
       entry
       |> Map.put(:base_share, base_share)
-      |> Map.put(:job_share, typed_share(job_exp, numerator, denominator))
+      |> Map.put(:job_share, typed_share(job, numerator, denominator))
       |> Map.put(:homunculus_share, div(base_share, 10))
     end)
   end
@@ -259,18 +266,20 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
       )
       when mob_class in [:normal, :boss, :guardian, :battlefield] do
     total_damage = Enum.sum_by(damage_log, & &1.damage)
-    eligible_entries = Enum.filter(damage_log, &eligible_typed?(&1, mob_map))
+    # Count same-map participants before rejecting dead owners or inactive companions.
+    participants = Enum.filter(damage_log, &on_map?(&1.reward_owner_id, mob_map))
+
+    rate =
+      attacker_bonus(
+        length(participants),
+        Config.exp_bonus_attacker(),
+        Config.exp_bonus_max_attacker()
+      ) * common_rate
 
     shares =
-      split_typed(
-        base_exp,
-        job_exp,
-        eligible_entries,
-        total_damage,
-        Config.exp_bonus_attacker(),
-        Config.exp_bonus_max_attacker(),
-        common_rate
-      )
+      participants
+      |> Enum.filter(&eligible_typed?(&1, mob_map))
+      |> typed_shares(base_exp, job_exp, total_damage, rate)
 
     grant_companion_shares(shares, mob_map)
 
@@ -288,8 +297,17 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
 
   defp attacker_bonus(_count, _bonus_pct, _max_attackers), do: 100
 
+  defp on_map?(nil, _map), do: false
+
+  defp on_map?(id, map) do
+    match?(
+      {:ok, {PlayerState, %PlayerState{map_name: ^map}, _pid}},
+      UnitRegistry.get_unit(:player, id)
+    )
+  end
+
   defp typed_share(0, _, _), do: 0
-  defp typed_share(_, 0, _), do: 0
+  defp typed_share(_, 0, _), do: 1
 
   defp typed_share(amount, numerator, denominator),
     do: max(1, div(amount * numerator, denominator))
@@ -301,7 +319,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
     end
   end
 
-  defp eligible?(char_id, mob_map) do
+  @doc "Checks whether a player is registered, alive, and on the monster's map."
+  @spec eligible?(non_neg_integer(), String.t()) :: boolean()
+  def eligible?(char_id, mob_map) do
     case UnitRegistry.get_unit(:player, char_id) do
       {:ok, {PlayerState, %PlayerState{} = player_state, _pid}} ->
         player_state.map_name == mob_map and PlayerState.living?(player_state)

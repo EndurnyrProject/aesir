@@ -21,6 +21,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
   `Config.view_range/0` + 1 cells of it on both axes. A floating NPC is on no
   map, so it always fails.
 
+  A click on a boss tomb (`Npc.Tomb`) passes the same gates, but a tomb runs no
+  script: its window is sent at once and the player is never held.
+
   A script attaching to the player over an open dialog (an attached `OnTimer`
   label) takes the lock and keeps the open dialog beneath it
   (`SessionState.take_over_npc_dialog/2`). The dialog beneath comes back when the
@@ -40,6 +43,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
   alias Aesir.ZoneServer.Npc.Session, as: NpcSession
   alias Aesir.ZoneServer.Npc.Shop.Registry, as: ShopRegistry
+  alias Aesir.ZoneServer.Npc.Tomb
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Interaction
   alias Aesir.ZoneServer.Unit.Broadcast
@@ -87,10 +91,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
 
   @doc """
   Resolves `gid` to its bespoke NPC module and starts a supervised, monitored
-  interaction process, storing the lock. A gid that resolves to no NPC
-  module, one the player is not near (another map, a floating NPC, or more
-  than `Config.view_range/0` + 1 cells away), one that is
-  currently hidden (which `disablenpc` also sets) or client-invisible, or a
+  interaction process, storing the lock; a boss tomb only sends its window. A
+  gid that resolves to no NPC module, one the player is not near (another map,
+  a floating NPC, or more than `Config.view_range/0` + 1 cells away), one that
+  is currently hidden (which `disablenpc` also sets) or client-invisible, or a
   player already held by a script is a no-op. Only the hide blocks a click
   on a visible NPC, so a cloaked NPC can still be talked to. A player whose
   NPC clicks are blocked gets the busy notice, in both modes, and no
@@ -109,20 +113,31 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
          false <- NpcSession.hidden?(gid),
          true <- NpcPackets.visible?({module, placement}),
          :ok <- click_allowed(game_state, state) do
-      base_ctx =
-        Ctx.from_session(
-          %{game_state: game_state, connection_pid: state.connection_pid},
-          {:npc, module.npc_id()}
-        )
-
-      base_ctx = %{base_ctx | npc_gid: gid}
-      {:ok, pid} = Interaction.start(self(), module, base_ctx)
-      ref = Process.monitor(pid)
-
-      {:noreply, SessionState.hold_npc_dialog(state, {pid, ref, gid})}
+      open(module, gid, game_state, state)
     else
       _not_visible_or_no_module -> {:noreply, state}
     end
+  end
+
+  defp open(Tomb, gid, _game_state, state) do
+    with {:ok, dialog} <- Tomb.dialog(gid),
+         do: MessageRouter.send_to(state.connection_pid, dialog)
+
+    {:noreply, state}
+  end
+
+  defp open(module, gid, game_state, state) do
+    base_ctx =
+      Ctx.from_session(
+        %{game_state: game_state, connection_pid: state.connection_pid},
+        {:npc, module.npc_id()}
+      )
+
+    base_ctx = %{base_ctx | npc_gid: gid}
+    {:ok, pid} = Interaction.start(self(), module, base_ctx)
+    ref = Process.monitor(pid)
+
+    {:noreply, SessionState.hold_npc_dialog(state, {pid, ref, gid})}
   end
 
   defp click_allowed(game_state, %{connection_pid: connection_pid}) do

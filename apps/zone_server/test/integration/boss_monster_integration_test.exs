@@ -37,7 +37,12 @@ defmodule Aesir.ZoneServer.Integration.BossMonsterIntegrationTest do
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.Announcement, as: AnnouncementMsg
   alias Aesir.Net.ItemAdded
+  alias Aesir.Net.NpcDialog
+  alias Aesir.Net.NpcTalk
+  alias Aesir.Net.UnitDespawn
+  alias Aesir.Net.UnitSpawn
   alias Aesir.Repo
+  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.BossRespawn
   alias Aesir.ZoneServer.Map.Coordinator
@@ -265,6 +270,48 @@ defmodule Aesir.ZoneServer.Integration.BossMonsterIntegrationTest do
   end
 
   describe "boss respawn across a restart" do
+    test "the MVP is named on the clickable tomb until the boss respawns" do
+      stub_mob_supervisor()
+      claim_coordinator_name(@respawn_map)
+      stub(Config, :mvp_tomb_delay, fn -> 250 end)
+      {:ok, state} = Coordinator.init(map_name: @respawn_map)
+
+      boss =
+        start_mob_session(
+          mob_id: @osiris_id,
+          map_name: @respawn_map,
+          position: {100, 100},
+          hp: 100,
+          max_hp: 100,
+          mvp_exp: @mvp_exp,
+          boss: true,
+          respawn_time: @respawn_ms
+        )
+
+      tank = start_attacker("Tank", map_name: @respawn_map, position: {100, 101})
+      hitter = start_attacker("Hitter", map_name: @respawn_map, position: {101, 100})
+      id = hitter.character.id
+      MobSession.record_tanked(boss.pid, {:player, tank.character.id}, tank.character.id, 120)
+      damage(boss, hitter, 100)
+      assert_receive {:"$gen_cast", {:mob_died, key, _killer} = death}, 1_000
+      {:noreply, state} = Coordinator.handle_cast(death, state)
+      assert_receive {:show_tomb, ^key, gid} = reveal, 1_000
+      {:noreply, state} = Coordinator.handle_info(reveal, state)
+      assert_receive {:packet_for, ^id, %UnitSpawn{gid: ^gid, job: 565, x: 100, y: 100}}, 1_000
+      simulate_incoming_message(hitter.pid, %NpcTalk{npc_id: gid})
+
+      assert_receive {:packet_for, ^id, %NpcDialog{npc_id: ^gid, text: text, expect: :CLOSE}},
+                     1_000
+
+      assert text =~ tank.character.name
+      refute text =~ hitter.character.name
+
+      {:noreply, state} = Coordinator.handle_info({:respawn_mob, key}, state)
+      assert_receive {:packet_for, ^id, %UnitDespawn{gid: ^gid}}, 1_000
+      assert [] == Repo.all(BossRespawnRow)
+      assert {:noreply, ^state} = Coordinator.handle_info(reveal, state)
+    end
+
     test "a reconciled boss returns at its original deadline and only once" do
       stub_mob_supervisor()
       claim_coordinator_name(@respawn_map)

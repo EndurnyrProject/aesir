@@ -114,6 +114,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
     attacker_ref = typed_attacker(attacker)
     reward_owner_id = reward_owner_id(attacker_ref)
 
+    if is_integer(state.owner_player_id) do
+      tank = {{:mob, state.instance_id}, state.owner_player_id}
+      DamageApplication.notify_tanked(metadata, attacker_ref, tank, damage)
+    end
+
     updated_mob = maybe_add_aggro(updated_mob, reward_owner_id, attacker_ref, damage)
 
     updated_mob =
@@ -158,6 +163,17 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   end
 
   defp now, do: System.system_time(:millisecond)
+
+  @doc """
+  Records participation before death settles the rewards.
+  """
+  @spec handle_damage_tanked(Ref.t(), integer(), non_neg_integer(), MobState.t()) ::
+          {:noreply, MobState.t()}
+  def handle_damage_tanked(_tank, _owner_id, _damage, %{is_dead: true} = state),
+    do: {:noreply, state}
+
+  def handle_damage_tanked(tank, owner_id, damage, state),
+    do: {:noreply, MobState.record_tanked(state, tank, owner_id, damage)}
 
   @doc "Records a landing of this monster's hit that another process scheduled."
   @spec handle_schedule_hit(DelayedHit.Landing.t(), MobState.t()) :: {:noreply, MobState.t()}
@@ -540,11 +556,13 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   defp handle_death(state, attacker_ref, reward_owner_id, kill_blow, kill_credit, opts \\ []) do
     exp_bonus = kill_exp_bonus(state.instance_id) + Blessing.rate(attacker_ref, state.mob_id)
     drops_suppressed? = drops_suppressed?(state)
+    ownership = LootOwnership.determine_typed(state)
+    {mvp, tomb_killer} = MvpReward.credit(state, ownership, attacker_ref)
 
     # Mark as dead and publish before announcing, so observers reacting to
     # the death already read a dead snapshot.
     updated_state =
-      state
+      %{state | tomb_killer: tomb_killer}
       |> MobState.advance_deferred_epoch()
       |> MobState.set_dead()
       |> StateCommit.commit()
@@ -562,10 +580,16 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
     if drops_suppressed? or not is_integer(reward_owner_id),
       do: Looting.drop_on_death(state)
 
-    announce_kill(state, attacker_ref, reward_owner_id, kill_blow, exp_bonus, drops_suppressed?)
+    announce_kill(state, attacker_ref, reward_owner_id, kill_blow, exp_bonus, {
+      ownership,
+      drops_suppressed?
+    })
 
-    if Keyword.get(opts, :mvp_effect_only, false),
-      do: MvpReward.play_effect(state.aggro_list, state.mob_data, state.map_name)
+    if Keyword.get(opts, :mvp_effect_only, false) do
+      MvpReward.play_effect(mvp, state.mob_data)
+    else
+      MvpReward.grant(mvp, state.mob_data, state.map_name, state.x, state.y, ownership)
+    end
 
     Slaves.master_died(updated_state)
 
@@ -574,7 +598,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
     if summoned?(state), do: DelayedHit.drop_all()
 
     # Notify coordinator of death for respawn scheduling and OnMyMobDead dispatch
-    Coordinator.mob_died(state.map_name, state.instance_id, event_char_id(state, attacker_ref))
+    Coordinator.mob_died(
+      state.map_name,
+      state.instance_id,
+      event_char_id(ownership, attacker_ref)
+    )
 
     # Schedule process termination after a brief delay to handle cleanup
     Process.send_after(self(), :terminate, @cleanup_window_ms)
@@ -587,14 +615,14 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
 
   # The actual player source (`sd`), else the loot-priority player (`first_sd`),
   # else nil, which runs the event detached.
-  defp event_char_id(state, {:player, attacker_id}) do
+  defp event_char_id(%LootOwnership{first: first}, {:player, attacker_id}) do
     case UnitRegistry.get_player_pid(attacker_id) do
       {:ok, _pid} -> attacker_id
-      {:error, :not_found} -> event_char_id(state, nil)
+      {:error, :not_found} -> first
     end
   end
 
-  defp event_char_id(state, _attacker), do: LootOwnership.determine_typed(state).first
+  defp event_char_id(%LootOwnership{first: first}, _attacker), do: first
 
   # Pre-renewal Mr. Kim a Rich Man rides on the killed mob, so its bonus is
   # read here, before the death broadcast lets field cleanup drop the status.
@@ -610,29 +638,27 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   end
 
   # Distributes typed EXP to every eligible contributor
-  # (`KillExp.distribute_typed/8`), grants the MVP reward for an MVP-tier boss,
-  # then sends the TaeKwon Mission credit, quest credit and drop rolling to the
+  # (`KillExp.distribute_typed/8`), then sends the TaeKwon Mission credit,
+  # quest credit and drop rolling to the
   # killing blow's reward-owner session when one exists. The Mission credit goes
   # to that owner alone, with or without drops. A rootless final source still
   # completes shared rewards but has no session to receive kill-local rewards.
   # `exp_bonus` is a percent applied to both rate-scaled amounts before they are
   # shared. No status revives a dying monster, so every death here is final.
-  defp announce_kill(_state, nil, _reward_owner_id, _kill_blow, _exp_bonus, _drops_suppressed?),
+  defp announce_kill(_state, nil, _reward_owner_id, _kill_blow, _exp_bonus, _loot),
     do: :ok
 
   defp announce_kill(
-         %MobState{mob_data: mob_data, aggro_list: aggro_list} = state,
+         %MobState{mob_data: mob_data} = state,
          attacker_ref,
          reward_owner_id,
          kill_blow,
          exp_bonus,
-         drops_suppressed?
+         {ownership, drops_suppressed?}
        ) do
-    ownership = LootOwnership.determine_typed(state)
-
     unless state.no_exp do
       KillExp.distribute_typed(
-        MobState.typed_damage_log(state),
+        MobState.reward_log(state),
         apply_rate(mob_data.base_exp, Config.base_exp_rate()),
         apply_rate(mob_data.job_exp, Config.job_exp_rate()),
         mob_data.level,
@@ -642,8 +668,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
         100 + exp_bonus
       )
     end
-
-    MvpReward.grant(aggro_list, mob_data, state.map_name, state.x, state.y, ownership)
 
     if is_integer(reward_owner_id) do
       PubSub.broadcast(

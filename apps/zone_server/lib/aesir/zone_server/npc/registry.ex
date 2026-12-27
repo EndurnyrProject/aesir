@@ -19,7 +19,9 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   Each placement also gets a stable synthetic unit id (`entity_id/1`) so it can
   render to clients as a static NPC unit; `module_for_unit/1` reverses that id
   back to the owning module for click routing. Both are pure functions of the
-  static placement set — there is no runtime, spawn-assigned id to track.
+  static placement set — there is no runtime, spawn-assigned id to track. The
+  one kind of NPC placed at runtime is a boss tomb (`Npc.Tomb`): the unit and
+  cell lookups answer for it too, the other indexes do not hold it.
 
   Three further indexes support event-driven scripting: `by_name/1` resolves a
   placement's `unique_name` to every placement sharing it (rAthena duplicates
@@ -41,6 +43,7 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   alias Aesir.ZoneServer.Npc
   alias Aesir.ZoneServer.Npc.ContentScope
   alias Aesir.ZoneServer.Npc.Placement
+  alias Aesir.ZoneServer.Npc.Tomb
 
   @pt_key __MODULE__
   @session_dynamic_supervisor Aesir.ZoneServer.Npc.SessionDynamicSupervisor
@@ -155,9 +158,15 @@ defmodule Aesir.ZoneServer.Npc.Registry do
     end
   end
 
-  @doc "Returns every NPC module and placement at `{map, x, y}`, NPCs sharing the cell included."
+  @doc """
+  Returns every NPC module and placement at `{map, x, y}`, NPCs sharing the cell
+  and tombs included.
+  """
   @spec entries_at(String.t(), integer(), integer()) :: [entry()]
-  def entries_at(map, x, y), do: Map.get(registry().cells, {map, x, y}, [])
+  def entries_at(map, x, y) do
+    tombs = Enum.filter(Tomb.for_map(map), &match?({_module, %{x: ^x, y: ^y}}, &1))
+    Map.get(registry().cells, {map, x, y}, []) ++ tombs
+  end
 
   @doc """
   Returns every registered `{module, placement}` pair, un-collapsed.
@@ -193,7 +202,9 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   NPC it clicked, and the session resolves it through here to the NPC module.
   """
   @spec module_for_unit(non_neg_integer()) :: {:ok, entry()} | :error
-  def module_for_unit(unit_id), do: Map.fetch(registry().by_unit, unit_id)
+  def module_for_unit(unit_id) do
+    with :error <- Map.fetch(registry().by_unit, unit_id), do: Tomb.fetch(unit_id)
+  end
 
   @doc """
   Returns every placement registered under `unique_name`, or `[]` if none.

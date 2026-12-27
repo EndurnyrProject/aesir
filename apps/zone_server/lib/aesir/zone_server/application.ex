@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Application do
         {Registry, keys: :unique, name: Aesir.ZoneServer.MapRegistry},
         {Registry, keys: :unique, name: Aesir.ZoneServer.ProcessRegistry},
         {Registry, keys: :unique, name: Aesir.ZoneServer.Npc.SessionRegistry},
+        {Registry, keys: :unique, name: Aesir.ZoneServer.Npc.TombRegistry},
         {Task.Supervisor, name: Aesir.ZoneServer.TaskSupervisor},
         {Task.Supervisor, name: Aesir.ZoneServer.Npc.InteractionSupervisor},
         Aesir.ZoneServer.Unit.Trade.Supervisor,

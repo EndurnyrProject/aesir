@@ -56,7 +56,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemDrop.LootOwnership do
   @spec determine_typed(MobState.t(), (MobState.typed_contribution(), String.t() -> boolean())) ::
           t()
   def determine_typed(mob_state, eligible? \\ &default_typed_eligible?/2) do
-    damage_log = MobState.typed_damage_log(mob_state)
+    damage_log = MobState.reward_log(mob_state)
     bonus = div(Enum.sum_by(damage_log, & &1.damage) * Config.first_attack_loot_bonus(), 100)
     eligible_entries = Enum.filter(damage_log, &eligible?.(&1, mob_state.map_name))
 

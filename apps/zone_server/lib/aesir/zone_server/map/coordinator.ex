@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
   require Logger
 
   alias Aesir.Commons.InterServer.PubSub, as: ServerPubSub
+  alias Aesir.Commons.Models.BossRespawn, as: BossRow
   alias Aesir.Commons.Utils.ServerTick
   alias Aesir.Net.ItemOnGround
   alias Aesir.Net.ItemVanished
@@ -29,6 +30,7 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
   alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
   alias Aesir.ZoneServer.Npc.Events, as: NpcEvents
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
+  alias Aesir.ZoneServer.Npc.Tomb
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.Calculated
@@ -87,7 +89,13 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
     field :map_name, String.t(), enforce: true
     field :map_data, MapData.t()
     field :spawn_data, [MobSpawn.t()], default: []
-    field :respawn_timers, %{integer() => {reference(), MobSpawn.t()}}, default: %{}
+
+    field :respawn_timers, %{(integer() | reference()) => {reference(), MobSpawn.t()}},
+      default: %{}
+
+    field :pending_bosses, %{(integer() | reference()) => {BossRow.t(), integer() | nil}},
+      default: %{}
+
     field :mob_supervisor_pid, pid()
     field :empty_since, integer()
     field :boss_deadlines, BossRespawn.deadlines(), default: %{}
@@ -358,17 +366,53 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
     spawn_config = mob.spawn_ref
     delay = respawn_delay(spawn_config, mob.mob_data)
 
-    if spawn_config.boss do
-      respawn_at = DateTime.add(DateTime.utc_now(), delay, :millisecond)
-      BossRespawn.write(state.map_name, spawn_config.mob, respawn_at)
+    state =
+      if spawn_config.boss do
+        track_boss(state, instance_id, BossRespawn.record(mob, delay))
+      else
+        state
+      end
+
+    arm_respawn(state, instance_id, spawn_config, delay)
+  end
+
+  defp arm_respawn(state, key, spawn_config, delay) do
+    timer = Process.send_after(self(), {:respawn_mob, key}, delay)
+    put_in(state.respawn_timers[key], {timer, spawn_config})
+  end
+
+  # A new observer can see the tomb immediately. Only the area broadcast waits.
+  defp track_boss(state, key, row) do
+    tomb =
+      if row.killed_at && BossRespawn.tomb_enabled?(row.map_name) do
+        elapsed = DateTime.diff(DateTime.utc_now(), row.killed_at, :millisecond)
+
+        case Config.mvp_tomb_delay() - elapsed do
+          remaining when remaining > 0 ->
+            gid = Tomb.place(row)
+            Process.send_after(self(), {:show_tomb, key, gid}, remaining)
+            gid
+
+          _due ->
+            Tomb.show(row)
+        end
+      end
+
+    put_in(state.pending_bosses[key], {row, tomb})
+  end
+
+  defp finish_respawn(state, nil), do: state
+
+  defp finish_respawn(state, key) do
+    {pending, bosses} = Map.pop(state.pending_bosses, key)
+
+    if pending do
+      {row, tomb} = pending
+      if tomb, do: Tomb.hide(tomb)
+      BossRespawn.finish(row)
     end
 
-    timer_ref = Process.send_after(self(), {:respawn_mob, spawn_config}, delay)
-    new_timers = Map.put(state.respawn_timers, instance_id, {timer_ref, spawn_config})
-
-    Logger.debug("Mob #{instance_id} died on #{state.map_name}, respawning in #{delay}ms")
-
-    %{state | respawn_timers: new_timers}
+    %{state | pending_bosses: bosses, respawn_timers: Map.delete(state.respawn_timers, key)}
   end
 
   defp with_extras({nameid, amount, x, y, identified}),
@@ -484,10 +528,28 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
   end
 
   @impl true
-  def handle_info({:respawn_mob, spawn_config}, state) do
-    Logger.debug("Respawning mob on #{state.map_name}")
-    state = spawn_single_mob(spawn_config, state)
+  def handle_info({:show_tomb, key, gid}, state) do
+    if match?({_row, ^gid}, state.pending_bosses[key]), do: Tomb.reveal(gid)
     {:noreply, state}
+  end
+
+  def handle_info({:respawn_mob, %MobSpawn{} = spawn_config}, state) do
+    key =
+      if spawn_config.boss do
+        Enum.find_value(state.respawn_timers, fn
+          {id, {_timer, ^spawn_config}} -> id
+          _other -> nil
+        end)
+      end
+
+    {:noreply, spawn_single_mob(spawn_config, state, key)}
+  end
+
+  def handle_info({:respawn_mob, key}, state) do
+    case state.respawn_timers[key] do
+      {_timer, spawn_config} -> {:noreply, spawn_single_mob(spawn_config, state, key)}
+      nil -> {:noreply, state}
+    end
   end
 
   @impl true
@@ -774,53 +836,28 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
   # the same mob id resolve to two skipped spawns rather than one.
   @spec spawn_initial_mob(MobSpawn.t(), t()) :: t()
   defp spawn_initial_mob(spawn_config, state) do
-    case pop_deadline(state.boss_deadlines, spawn_config.mob) do
-      :none ->
-        spawn_single_mob(spawn_config, state)
+    case state.boss_deadlines[spawn_config.mob] do
+      [row | rest] when spawn_config.boss ->
+        state = put_in(state.boss_deadlines[spawn_config.mob], rest)
+        remaining = DateTime.diff(row.respawn_at, DateTime.utc_now(), :millisecond)
+        key = make_ref()
 
-      {deadline, boss_deadlines} ->
-        state = %{state | boss_deadlines: boss_deadlines}
-        remaining_ms = DateTime.diff(deadline, DateTime.utc_now(), :millisecond)
-
-        if remaining_ms > 0 do
-          Logger.debug(
-            "Boss #{spawn_config.mob} on #{state.map_name} still pending, respawning in #{remaining_ms}ms"
-          )
-
-          Process.send_after(self(), {:respawn_mob, spawn_config}, remaining_ms)
-          state
+        if remaining > 0 do
+          state |> arm_respawn(key, spawn_config, remaining) |> track_boss(key, row)
         else
-          spawn_single_mob(spawn_config, state)
+          state = put_in(state.pending_bosses[key], {row, nil})
+          spawn_single_mob(spawn_config, state, key)
         end
+
+      _no_deadline ->
+        spawn_single_mob(spawn_config, state, nil)
     end
   end
 
-  @spec pop_deadline(BossRespawn.deadlines(), integer()) ::
-          :none | {DateTime.t(), BossRespawn.deadlines()}
-  defp pop_deadline(boss_deadlines, mob_id) do
-    case Map.get(boss_deadlines, mob_id) do
-      [deadline | rest] -> {deadline, Map.put(boss_deadlines, mob_id, rest)}
-      _empty_or_absent -> :none
-    end
-  end
-
-  # Clearing the durable deadline lives here rather than in the `:respawn_mob`
-  # handler because this is the one path every spawn funnels through, and
-  # `mob_data` is already loaded. The delete is gated on the `boss_monster` spawn
-  # line so ordinary mob respawns issue no query.
-  #
-  # CONTRACT for boot reconciliation: a boss whose deadline is still in the
-  # future must be skipped *before* reaching this function, so its row survives
-  # to be re-armed. Placing a boss here always means "it is spawning now", which
-  # is precisely when its pending deadline should be consumed.
-  defp spawn_single_mob(spawn_config, state) do
+  defp spawn_single_mob(spawn_config, state, key) do
     case MobManagement.get_mob_by_id(spawn_config.mob) do
       {:ok, mob_data} ->
-        if spawn_config.boss do
-          BossRespawn.delete(state.map_name, spawn_config.mob)
-        end
-
-        do_spawn_single_mob(spawn_config, mob_data, state)
+        do_spawn_single_mob(spawn_config, mob_data, state, key)
 
       {:error, :mob_not_found} ->
         Logger.warning(
@@ -831,11 +868,13 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
     end
   end
 
-  defp do_spawn_single_mob(spawn_config, mob_data, state) do
+  defp do_spawn_single_mob(spawn_config, mob_data, state, key) do
     case calculate_spawn_position(spawn_config.spawn_area, state.map_data) do
       {:ok, {x, y}} ->
-        {_result, new_state} = place_mob(mob_data, {x, y}, [spawn_ref: spawn_config], state)
-        new_state
+        case place_mob(mob_data, {x, y}, [spawn_ref: spawn_config], state) do
+          {{:ok, _id}, new_state} -> finish_respawn(new_state, key)
+          {{:error, _reason}, new_state} -> retry_spawn(new_state, spawn_config, key)
+        end
 
       {:error, :no_walkable_cell} ->
         Logger.debug(
@@ -843,10 +882,20 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
             "retrying in #{spawn_retry_delay()}ms"
         )
 
-        Process.send_after(self(), {:respawn_mob, spawn_config}, spawn_retry_delay())
-        state
+        retry_spawn(state, spawn_config, key)
     end
   end
+
+  defp retry_spawn(state, %MobSpawn{boss: true} = config, nil),
+    do: arm_respawn(state, make_ref(), config, spawn_retry_delay())
+
+  defp retry_spawn(state, spawn_config, nil) do
+    Process.send_after(self(), {:respawn_mob, spawn_config}, spawn_retry_delay())
+    state
+  end
+
+  defp retry_spawn(state, spawn_config, key),
+    do: arm_respawn(state, key, spawn_config, spawn_retry_delay())
 
   # After spawn, `:aggressive` (a random-group summon under `dead_branch_active`)
   # starts the held mode change after the slave mode, as in the reference.

@@ -386,6 +386,8 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
 
   defp take_damage(session, homunculus, damage, hit_info, attacker) do
     new_hp = max(homunculus.hp - damage, 0)
+    tank = {{:homunculus, homunculus.world_gid}, homunculus.owner_character_id}
+    DamageApplication.notify_tanked(hit_info, attacker, tank, damage)
     notify_statuses(homunculus, min(damage, homunculus.hp), new_hp, hit_info, attacker)
 
     if new_hp == 0 do

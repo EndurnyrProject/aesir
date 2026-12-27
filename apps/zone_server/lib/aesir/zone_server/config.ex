@@ -292,6 +292,18 @@ defmodule Aesir.ZoneServer.Config do
         @default_boss_respawn_delay_percentage
       )
 
+  @doc "Whether to award MVP to the loot-priority player instead of the highest combat score."
+  @spec mvp_to_loot_priority?() :: boolean()
+  def mvp_to_loot_priority?, do: Application.get_env(:zone_server, :mvp_to_loot_priority, false)
+
+  @doc "Whether boss spawns leave a tomb on death."
+  @spec mvp_tomb_enabled?() :: boolean()
+  def mvp_tomb_enabled?, do: Application.get_env(:zone_server, :mvp_tomb_enabled, true)
+
+  @doc "Delay in milliseconds from a boss's death to announcing its tomb to nearby players."
+  @spec mvp_tomb_delay() :: non_neg_integer()
+  def mvp_tomb_delay, do: Application.get_env(:zone_server, :mvp_tomb_delay, 9_000)
+
   @doc """
   Whether persisted boss respawn deadlines are reconciled during boot.
 

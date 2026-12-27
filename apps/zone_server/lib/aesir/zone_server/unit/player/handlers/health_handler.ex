@@ -155,6 +155,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     StatusSync.send_param(state.connection_pid, StatusParams.hp(), new_hp)
     CharacterPersistence.update_stats(char_id, %{hp: new_hp}, async: true)
     state = settle_sourced_damage(state, attacker_id, metadata)
+    DamageApplication.notify_tanked(metadata, attacker_id, {{:player, char_id}, char_id}, damage)
 
     damage_info =
       metadata
@@ -184,10 +185,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
   def apply_damage(0, attacker_id, metadata, state) do
     stats = state.game_state.stats
+    char_id = state.game_state.character_id
+    DamageApplication.notify_tanked(metadata, attacker_id, {{:player, char_id}, char_id}, 0)
 
     StatusInterpreter.on_damage(
       :player,
-      state.game_state.character_id,
+      char_id,
       metadata
       |> Map.put_new(:element, :neutral)
       |> Map.merge(%{

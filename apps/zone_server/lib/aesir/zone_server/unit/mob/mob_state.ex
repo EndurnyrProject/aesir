@@ -42,6 +42,16 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
           first_hit_order: non_neg_integer()
         }
 
+  @typedoc "Reward contribution for one character and contributor class, in first-entry order."
+  @type contribution() :: %{
+          contributor: Ref.t(),
+          source_type: atom(),
+          reward_owner_id: pos_integer(),
+          contributor_class: :normal | :homunculus | :pet,
+          damage: non_neg_integer(),
+          damage_tanked: non_neg_integer()
+        }
+
   @typedoc "The attack type and skill of an attacker's last damaging hit."
   @type hit_record() :: {:melee | :ranged | :magic, integer() | nil}
 
@@ -170,6 +180,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
     field :aggro_order, [integer()], default: []
     field :typed_aggro_list, %{optional(Ref.t()) => typed_contribution()}, default: %{}
     field :typed_aggro_order, [Ref.t()], default: []
+    field :contributions, [contribution()], default: []
     field :last_action_time, integer() | nil, default: nil
     field :act_delay_until, integer() | nil, default: nil
     field :last_attack_time, integer() | nil, default: nil
@@ -184,6 +195,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
     field :hp, integer()
     field :sp, integer()
     field :is_dead, boolean(), default: false
+    field :tomb_killer, String.t() | nil, default: nil
 
     # Spatial awareness
     field :view_range, integer(), default: 12
@@ -223,6 +235,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
 
   # rAthena copies a spawn name into a `char[NAME_LENGTH]` buffer (23 bytes + NUL).
   @name_max_bytes 23
+  @damage_log_limit 20
 
   @doc """
   Creates a new mob state instance.
@@ -927,6 +940,56 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
       end
 
     %{state | typed_aggro_list: updated, typed_aggro_order: updated_order}
+    |> record_contribution(contributor_ref, reward_owner_id, damage, 0)
+  end
+
+  @doc "Adds a landed hit to the reward log without giving the target aggro."
+  @spec record_tanked(t(), Ref.t(), pos_integer(), non_neg_integer()) :: t()
+  def record_tanked(mob, tank, owner_id, amount),
+    do: record_contribution(mob, tank, owner_id, 0, amount)
+
+  defp record_contribution(mob, _ref, nil, _damage, _tanked), do: mob
+
+  defp record_contribution(mob, {source_type, _id} = ref, owner_id, damage, tanked) do
+    contributor_class = if source_type in [:homunculus, :pet], do: source_type, else: :normal
+
+    {before, rest} =
+      Enum.split_while(mob.contributions, fn entry ->
+        entry.reward_owner_id != owner_id or entry.contributor_class != contributor_class
+      end)
+
+    log =
+      case rest do
+        [entry | later] ->
+          updated = %{
+            entry
+            | damage: entry.damage + damage,
+              damage_tanked: entry.damage_tanked + tanked
+          }
+
+          before ++ [updated | later]
+
+        [] ->
+          entry = %{
+            contributor: ref,
+            source_type: source_type,
+            reward_owner_id: owner_id,
+            contributor_class: contributor_class,
+            damage: damage,
+            damage_tanked: tanked
+          }
+
+          Enum.take(before ++ [entry], -@damage_log_limit)
+      end
+
+    %{mob | contributions: log}
+  end
+
+  @doc "Ordered reward entries. Ownerless hits dilute shares but cannot take a reward slot."
+  @spec reward_log(t()) :: [typed_contribution()]
+  def reward_log(%__MODULE__{} = state) do
+    ownerless = Enum.filter(typed_damage_log(state), &is_nil(&1.reward_owner_id))
+    Enum.with_index(state.contributions, &Map.put(&1, :first_hit_order, &2)) ++ ownerless
   end
 
   @doc "Returns typed cumulative contributors in stable first-hit order."
@@ -970,7 +1033,14 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
   """
   @spec clear_aggro(t()) :: t()
   def clear_aggro(%__MODULE__{} = state) do
-    %{state | aggro_list: %{}, aggro_order: [], typed_aggro_list: %{}, typed_aggro_order: []}
+    %{
+      state
+      | aggro_list: %{},
+        aggro_order: [],
+        typed_aggro_list: %{},
+        typed_aggro_order: [],
+        contributions: []
+    }
   end
 
   @doc """
@@ -990,6 +1060,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
         aggro_order: [],
         typed_aggro_list: %{},
         typed_aggro_order: [],
+        contributions: [],
         movement_state: :standing,
         walk_path: [],
         pending_step: nil,

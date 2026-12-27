@@ -112,6 +112,14 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
   end
 
   @doc """
+  Records the hit accepted by `tank` for its reward owner.
+  """
+  @spec record_tanked(pid(), Ref.t(), integer(), non_neg_integer()) :: :ok
+  def record_tanked(pid, tank, owner_id, damage) do
+    GenServer.cast(pid, {:combat, {:damage_tanked, tank, owner_id, damage}})
+  end
+
+  @doc """
   Heals the mob.
   """
   @spec heal(pid(), integer()) :: :ok
@@ -556,6 +564,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
 
   def handle_cast({:combat, {:note_hit_type, attacker, bf, skill_id}}, state) do
     {:noreply, MobState.note_hit_type(state, attacker, bf, skill_id)}
+  end
+
+  def handle_cast({:combat, {:damage_tanked, tank, owner_id, damage}}, state) do
+    CombatHandler.handle_damage_tanked(tank, owner_id, damage, state)
   end
 
   # Unit: heal (vitals handled in CombatHandler).

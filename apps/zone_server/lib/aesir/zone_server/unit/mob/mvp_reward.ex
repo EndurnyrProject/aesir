@@ -7,11 +7,11 @@ defmodule Aesir.ZoneServer.Unit.Mob.MvpReward do
   experience or at least one MVP drop entry. Most of the boss-classified mobs
   are mini-bosses, which fall out of `grant/6` on that single comparison.
 
-  The winner is the single highest damage dealer among the contributors
-  `Aesir.ZoneServer.Unit.Mob.KillExp.eligible_damage/2` considers eligible
-  (online, alive, still on the mob's map), so the two reward paths cannot
-  disagree about who counts as a contributor. A logged-out top contributor
-  therefore falls through to the next highest automatically.
+  The winner has the highest combined dealt and tanked damage in an eligible
+  contribution, or first loot priority when the server selects that rule.
+  Only registered, living players on the monster's map can win by damage.
+  Tombs use the same winner, falling back to the first loot owner or the
+  direct player source when no loot owner qualifies.
 
   The winner receives base-only MVP experience (the job component is always
   zero) and at most one MVP drop: the entries are rolled **in order and the
@@ -38,7 +38,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.MvpReward do
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDrop
   alias Aesir.ZoneServer.Mmo.MobManagement.MobMode
   alias Aesir.ZoneServer.Unit.Mob.KillExp
+  alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
+  alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.UnitRegistry
   alias Phoenix.PubSub
 
@@ -46,17 +48,63 @@ defmodule Aesir.ZoneServer.Unit.Mob.MvpReward do
   @no_penalty 100
   @task_supervisor Aesir.ZoneServer.TaskSupervisor
 
-  @typep winner ::
-           {char_id :: non_neg_integer(), name :: String.t(), base_level :: integer(), pid()}
+  @type winner ::
+          {char_id :: non_neg_integer(), name :: String.t(), base_level :: integer(), pid()}
+
+  @doc "Resolves the MVP and tomb inscription from the mob's live damage log before death cleanup."
+  @spec credit(MobState.t(), LootOwnership.t(), Ref.t() | nil) ::
+          {winner() | nil, String.t() | nil}
+  def credit(%MobState{} = mob, %LootOwnership{first: first}, source) do
+    first_id = first || direct_player(source)
+    winner = credited_mvp(mob, first_id)
+
+    inscription =
+      case mob.spawn_ref do
+        %{boss: true, summoned: false} -> winner_name(winner || resolve_winner(first_id))
+        _other -> nil
+      end
+
+    {winner, inscription}
+  end
+
+  defp direct_player({:player, char_id}), do: char_id
+  defp direct_player(_source), do: nil
+
+  defp winner_name({_char_id, name, _base_level, _pid}), do: name
+  defp winner_name(nil), do: nil
+
+  defp credited_mvp(%MobState{mob_data: %MobDefinition{mvp_exp: 0, mvp_drops: []}}, _first_id),
+    do: nil
+
+  defp credited_mvp(%MobState{} = mob, first_id) do
+    cond do
+      Config.mvp_to_loot_priority?() -> resolve_winner(first_id)
+      mob.contributions == [] -> pick_winner(mob.aggro_list, mob.map_name)
+      true -> highest_score(mob)
+    end
+  end
+
+  defp highest_score(mob) do
+    {_score, char_id} =
+      Enum.reduce(mob.contributions, {0, nil}, fn entry, {best_score, _best_id} = best ->
+        score = entry.damage + entry.damage_tanked
+
+        if score > best_score and KillExp.eligible?(entry.reward_owner_id, mob.map_name),
+          do: {score, entry.reward_owner_id},
+          else: best
+      end)
+
+    resolve_winner(char_id)
+  end
 
   @doc """
   Grants the MVP reward for the kill of `mob_data` at `{x, y}` on `map_name`.
 
-  `aggro_list` is the mob's full cumulative `char_id => damage` log. No-ops
-  entirely for non-MVP-tier mobs. Returns `:ok`.
+  A resolved MVP receives both rewards. An uncredited kill has no MVP reward.
+  The legacy damage-map form delivers using its highest eligible damage dealer.
   """
   @spec grant(
-          %{non_neg_integer() => pos_integer()},
+          winner() | nil | %{non_neg_integer() => pos_integer()},
           MobDefinition.t(),
           String.t(),
           integer(),
@@ -75,8 +123,16 @@ defmodule Aesir.ZoneServer.Unit.Mob.MvpReward do
 
   def grant(aggro_list, %MobDefinition{} = mob_data, map_name, x, y, ownership)
       when map_size(aggro_list) > 0 do
-    winner = pick_winner(aggro_list, map_name)
+    grant_reward(pick_winner(aggro_list, map_name), mob_data, map_name, x, y, ownership)
+  end
 
+  def grant({_, _, _, _} = winner, %MobDefinition{} = mob_data, map_name, x, y, ownership) do
+    grant_reward(winner, mob_data, map_name, x, y, ownership)
+  end
+
+  def grant(_no_winner, %MobDefinition{}, _map_name, _x, _y, _ownership), do: :ok
+
+  defp grant_reward(winner, mob_data, map_name, x, y, ownership) do
     grant_exp(winner, mob_data)
     grant_drop(winner, mob_data, map_name, x, y, ownership)
     announce(winner, mob_data)
@@ -84,23 +140,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.MvpReward do
     :ok
   end
 
-  def grant(_aggro_list, %MobDefinition{}, _map_name, _x, _y, _ownership), do: :ok
-
-  @doc """
-  Plays only the MVP effect for a reward-less death of `mob_data` on `map_name`
-  (a capture, which is death type 3 in the reference): the MVP is chosen exactly as in `grant/6`,
-  but no MVP experience or MVP drop follows. No-ops for non-MVP-tier mobs and
-  when no eligible MVP exists. Returns `:ok`.
-  """
-  @spec play_effect(%{non_neg_integer() => pos_integer()}, MobDefinition.t(), String.t()) :: :ok
-  def play_effect(_aggro_list, %MobDefinition{mvp_exp: 0, mvp_drops: []}, _map_name), do: :ok
-
-  def play_effect(aggro_list, %MobDefinition{} = mob_data, map_name)
-      when map_size(aggro_list) > 0 do
-    aggro_list |> pick_winner(map_name) |> announce(mob_data)
-  end
-
-  def play_effect(_aggro_list, %MobDefinition{}, _map_name), do: :ok
+  @doc "Plays the resolved MVP's effect for a capture without granting rewards."
+  @spec play_effect(winner() | nil, MobDefinition.t()) :: :ok
+  def play_effect(winner, mob_data), do: announce(winner, mob_data)
 
   @spec pick_winner(%{non_neg_integer() => pos_integer()}, String.t()) :: winner() | nil
   defp pick_winner(aggro_list, map_name) do
@@ -113,7 +155,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.MvpReward do
     end
   end
 
-  @spec resolve_winner(non_neg_integer()) :: winner() | nil
+  @spec resolve_winner(non_neg_integer() | nil) :: winner() | nil
+  defp resolve_winner(nil), do: nil
+
   defp resolve_winner(char_id) do
     case UnitRegistry.get_unit(:player, char_id) do
       {:ok, {_module, player_state, pid}} ->

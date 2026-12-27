@@ -26,7 +26,7 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
   `nosave`, `noteleport`, `nowarp`, `noreturn`) drives behavior this phase;
   `gvg_noparty`, `pvp`, `pvp_noparty`, and `pvp_noguild` are consumed by the targeting layer to
   resolve player-versus-player hostility; `pvp_nocalcrank` keeps no PvP score;
-  `nomobloot` and `nomvploot` suppress a
+  `notomb` prevents boss tombs; `nomobloot` and `nomvploot` suppress a
   dead monster's ordinary and MVP drop pools; `noskill`, `noteleport`, `nowarp`
   and `noicewall` refuse a player's skill request, `novending` refuses Vending; and any other atom is
   rejected so typos stay inert. `nopetcapture` is for pet capture restrictions;
@@ -74,6 +74,7 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
           | :gvg_te_castle
           | :nomobloot
           | :nomvploot
+          | :notomb
           | :gvg_dungeon
           | :battleground
           | :noskill
@@ -107,6 +108,7 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
     :gvg_te_castle,
     :nomobloot,
     :nomvploot,
+    :notomb,
     :gvg_dungeon,
     :battleground,
     :noskill,

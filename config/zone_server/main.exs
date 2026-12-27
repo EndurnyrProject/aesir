@@ -103,6 +103,12 @@ config :zone_server, natural_break_rate: 0
 # before the 1000 ms floor. 100 leaves the imported delay unchanged.
 config :zone_server, boss_respawn_delay_percentage: 100
 
+# Boss tombs appear after this many milliseconds and last until respawn.
+config :zone_server, mvp_tomb_enabled: true, mvp_tomb_delay: 9_000
+
+# Award MVP by damage dealt plus damage tanked, not by loot priority.
+config :zone_server, mvp_to_loot_priority: false
+
 # Whether a monster class change fully recovers its HP. Disabled, the new form
 # keeps the pre-change HP percentage, never below 1 HP.
 config :zone_server, monster_class_change_full_recover: true

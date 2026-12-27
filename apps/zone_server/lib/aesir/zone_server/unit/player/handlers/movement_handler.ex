@@ -46,6 +46,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   alias Aesir.ZoneServer.Npc.Session, as: NpcSession
   alias Aesir.ZoneServer.Npc.Shop
   alias Aesir.ZoneServer.Npc.Shops
+  alias Aesir.ZoneServer.Npc.Tomb
   alias Aesir.ZoneServer.Npc.Warp
   alias Aesir.ZoneServer.Npc.Warps
   alias Aesir.ZoneServer.Pathfinding
@@ -1694,8 +1695,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
     # `visible_npcs` (as a vanish, if the player already had it visible) the
     # moment it stops qualifying — the flag flip itself is broadcast
     # immediately by `Npc.Session`, so a player standing still doesn't have to
-    # wait for this diff to notice.
-    npcs_in_range = Enum.filter(NpcRegistry.entries(), &npc_visible_to?(&1, game_state))
+    # wait for this diff to notice. Boss tombs (`Npc.Tomb`) are diffed with them.
+    npcs_in_range =
+      Enum.filter(
+        Tomb.for_map(game_state.map_name) ++ NpcRegistry.entries(),
+        &npc_visible_to?(&1, game_state)
+      )
 
     npcs_by_id =
       Map.new(npcs_in_range, fn {_module, placement} = entry ->

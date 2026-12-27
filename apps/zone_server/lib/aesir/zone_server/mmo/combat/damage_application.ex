@@ -246,7 +246,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
     case reroute_to_crusader(target_type, target_id, damage, hit_info, attacker_id) do
       {:rerouted, _delivery} -> {0, forwarded(hit_info, damage)}
-      :not_rerouted -> {damage, Map.put(hit_info, :pre_delivery_prepared?, true)}
+      kept -> {damage, hit_info |> kept_hit(kept) |> Map.put(:pre_delivery_prepared?, true)}
     end
   end
 
@@ -272,7 +272,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
     case reroute_to_crusader(target_type, target_id, settled, hit_info, attacker_id) do
       {:rerouted, _delivery} -> {0, forwarded(hit_info, settled)}
-      :not_rerouted -> {settled, Map.put(hit_info, :pre_delivery_prepared?, true)}
+      kept -> {settled, hit_info |> kept_hit(kept) |> Map.put(:pre_delivery_prepared?, true)}
     end
   end
 
@@ -452,7 +452,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
     case reroute_to_crusader(target_type, target_id, settled, prepared_hit, attacker) do
       {:rerouted, _delivery} -> {0, forwarded(prepared_hit, settled)}
-      :not_rerouted -> {settled, prepared_hit}
+      kept -> {settled, kept_hit(prepared_hit, kept)}
     end
   end
 
@@ -709,7 +709,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
           attacker
         )
 
-      :not_rerouted ->
+      _kept ->
         release_swing(
           settled,
           target_type,
@@ -818,6 +818,42 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     do: Skill.notify(pid, module, payload)
 
   def notify_survival(_metadata), do: :ok
+
+  @doc """
+  Tells the monster behind a hit how much of it `tank` took: a player or an
+  owned unit with its owner's character id. The target's own damage handler
+  calls it once it accepted the hit and before any death it causes, with the
+  whole settled `damage`, overkill included. The monster records participation
+  in its own session (`MobSession.record_tanked/4`).
+
+  Only a hit dealt without a skill is tanked: a normal attack, except the one
+  Devotion forwards to the Crusader, and the two skill hits that lose their
+  skill, one Devotion forwards to the Crusader and an instant one that ended a
+  link out of range. These two count even when they dealt nothing.
+  """
+  @spec notify_tanked(
+          map(),
+          Ref.t() | integer() | nil,
+          tank :: {Ref.t(), owner_id :: integer()},
+          non_neg_integer()
+        ) :: :ok
+  def notify_tanked(hit_info, {:mob, mob_id}, {tank, owner_id}, damage) do
+    with true <- tanked?(hit_info, damage),
+         {:ok, {_module, _state, pid}} <- UnitRegistry.get_unit(:mob, mob_id) do
+      MobSession.record_tanked(pid, tank, owner_id, damage)
+    else
+      _untanked_or_gone -> :ok
+    end
+  end
+
+  def notify_tanked(_hit_info, _attacker, _tank, _damage), do: :ok
+
+  defp tanked?(%{redirected: true} = hit_info, _damage),
+    do: is_integer(Map.get(hit_info, :skill_id))
+
+  defp tanked?(%{link_ended?: true}, _damage), do: true
+  defp tanked?(%{basic_attack?: true}, damage), do: damage > 0
+  defp tanked?(_hit_info, _damage), do: false
 
   @doc """
   Applies damage to a living unit's session.
@@ -1119,9 +1155,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
     case reroute_to_crusader(target_type, target_id, damage, hit_info, attacker, cell) do
       {:rerouted, _delivery} -> {0, forwarded(hit_info, damage)}
-      :not_rerouted -> {damage, hit_info}
+      kept -> {damage, kept_hit(hit_info, kept)}
     end
   end
+
+  # An instant skill hit that ended its target's Devotion link is dealt as a hit
+  # of no skill (`notify_tanked/4`); one with attack motion keeps its skill.
+  defp kept_hit(%{proc: %{immediate?: true}} = hit_info, :link_ended),
+    do: Map.put(hit_info, :link_ended?, true)
+
+  defp kept_hit(hit_info, _kept), do: hit_info
 
   @doc """
   Records a Plagiarism copy of a skill hit on a player when it is dealt, if it
@@ -1160,7 +1203,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
       :stale ->
         Devotion.teardown(target_id)
-        :not_rerouted
+        :link_ended
 
       :none ->
         :not_rerouted

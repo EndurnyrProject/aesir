@@ -29,44 +29,92 @@ defmodule Aesir.ZoneServer.Map.BossRespawn do
 
   alias Aesir.Commons.Models.BossRespawn, as: Row
   alias Aesir.Repo
+  alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.MobManagement
+  alias Aesir.ZoneServer.Unit.Mob.MobState
 
   @pending_key __MODULE__
 
   @typedoc "Pending respawn deadlines for one map, keyed by mob id, earliest first."
-  @type deadlines :: %{integer() => [DateTime.t()]}
+  @type deadlines :: %{integer() => [Row.t()]}
 
   @doc """
   Writes the pending deadline row for a boss that just died.
   """
   @spec write(String.t(), integer(), DateTime.t()) :: :ok
   def write(map_name, mob_id, respawn_at) do
-    attrs = %{
+    persist(%Row{
       map_name: map_name,
       mob_id: mob_id,
       respawn_at: DateTime.truncate(respawn_at, :second)
+    })
+
+    :ok
+  end
+
+  @doc "Records one boss death, keeping the live tomb even if the database is unavailable."
+  @spec record(MobState.t(), non_neg_integer()) :: Row.t()
+  def record(mob, delay) do
+    now = DateTime.utc_now()
+
+    row = %Row{
+      map_name: mob.map_name,
+      mob_id: mob.spawn_ref.mob,
+      respawn_at: DateTime.add(now, delay, :millisecond) |> DateTime.truncate(:second)
     }
 
-    %Row{}
-    |> Row.changeset(attrs)
-    |> Repo.insert()
-    |> case do
-      {:ok, _row} ->
-        :ok
+    if tomb_enabled?(mob.map_name) do
+      persist(%{
+        row
+        | killed_at: now,
+          tomb_x: mob.x,
+          tomb_y: mob.y,
+          tomb_dir: mob.dir,
+          tomb_mob: mob.mob_data.name,
+          tomb_killer: mob.tomb_killer
+      })
+    else
+      persist(row)
+    end
+  end
+
+  @doc "Whether this map permits boss tombs."
+  @spec tomb_enabled?(String.t()) :: boolean()
+  def tomb_enabled?(map_name),
+    do: Config.mvp_tomb_enabled?() and not MapFlags.get(map_name, :notomb)
+
+  defp persist(row) do
+    case Repo.insert(Row.changeset(row, %{})) do
+      {:ok, saved} ->
+        saved
 
       {:error, changeset} ->
         Logger.error(
-          "Failed to persist boss respawn for #{map_name}/#{mob_id}: #{inspect(changeset.errors)}"
+          "Failed to persist boss respawn for #{row.map_name}/#{row.mob_id}: #{inspect(changeset.errors)}"
         )
 
-        :ok
+        row
     end
   rescue
     error ->
       Logger.error(
-        "Boss respawn persistence unavailable for #{map_name}/#{mob_id}: #{Exception.message(error)}"
+        "Boss respawn persistence unavailable for #{row.map_name}/#{row.mob_id}: #{Exception.message(error)}"
       )
 
+      row
+  end
+
+  @doc "Clears only the returning spawn's row, even when other bosses share its mob id."
+  @spec finish(Row.t()) :: :ok
+  def finish(%Row{id: nil}), do: :ok
+
+  def finish(%Row{id: id}) do
+    Repo.delete_all(from(r in Row, where: r.id == ^id))
+    :ok
+  rescue
+    error ->
+      Logger.error("Boss respawn delete unavailable for row #{id}: #{Exception.message(error)}")
       :ok
   end
 
@@ -172,13 +220,15 @@ defmodule Aesir.ZoneServer.Map.BossRespawn do
   defp put_deadlines(matched, _mob_id, []), do: matched
 
   defp put_deadlines(matched, mob_id, rows),
-    do: Map.put(matched, mob_id, Enum.map(rows, & &1.respawn_at))
+    do: Map.put(matched, mob_id, rows)
 
   @spec spawn_slots(String.t()) :: %{integer() => pos_integer()}
   defp spawn_slots(map_name) do
     case MobManagement.get_spawns_for_map(map_name) do
       {:ok, spawns} ->
-        Enum.reduce(spawns, %{}, fn spawn, acc ->
+        spawns
+        |> Enum.filter(& &1.boss)
+        |> Enum.reduce(%{}, fn spawn, acc ->
           Map.update(acc, spawn.mob, spawn.amount, &(&1 + spawn.amount))
         end)
 
