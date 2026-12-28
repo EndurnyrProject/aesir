@@ -183,7 +183,7 @@ defmodule Aesir.ZoneServer.Map.MapManagerTest do
   end
 
   test "a map with an owner elsewhere is not started" do
-    opts = [key: {:map, @a}, value: %{node: :other@host, zone: nil}, anchor: self()]
+    opts = [key: Owner.cluster_key(@a), value: %{node: :other@host, zone: nil}, anchor: self()]
     {:ok, _pid} = DynamicSupervisor.start_child(Cluster.owner_supervisor(), {Entry, opts})
     manager = start_manager([@a, @b])
 

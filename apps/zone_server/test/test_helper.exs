@@ -262,7 +262,9 @@ Aesir.TestWait.assert_eventually(
   60_000
 )
 
-GameModeTestSupport.start(assert_receive_timeout: 500)
+# The placement tests over real peer nodes run on request:
+#   ERL_FLAGS="-kernel prevent_overlapping_partitions false" mix test --only distributed
+GameModeTestSupport.start(assert_receive_timeout: 500, exclude: [:distributed])
 Mimic.copy(Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler)
 Mimic.copy(Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler)
 Mimic.copy(Aesir.ZoneServer.Unit.Facing)

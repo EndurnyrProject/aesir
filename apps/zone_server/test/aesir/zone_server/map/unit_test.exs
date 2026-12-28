@@ -105,8 +105,12 @@ defmodule Aesir.ZoneServer.Map.UnitTest do
     GroundItemStore.put(map, item)
 
     assert_eventually(fn -> MapSet.member?(Owner.registered(), map) end)
-    [{entry, _value}] = Horde.Registry.lookup(Cluster.registry(), {:map, map})
-    Process.exit(entry, {:name_conflict, {{:map, map}, %{}}, Cluster.registry(), self()})
+    [{entry, _value}] = Horde.Registry.lookup(Cluster.registry(), Owner.cluster_key(map))
+
+    Process.exit(
+      entry,
+      {:name_conflict, {Owner.cluster_key(map), %{}}, Cluster.registry(), self()}
+    )
 
     assert_receive {:DOWN, ^ref, :process, ^unit, _reason}
     assert_receive {:map_lifecycle, {:stopped, ^map}}
@@ -131,7 +135,7 @@ defmodule Aesir.ZoneServer.Map.UnitTest do
   end
 
   test "a unit ends when the name is already registered", %{map: map} do
-    opts = [key: {:map, map}, value: %{node: :other@host, zone: nil}, anchor: self()]
+    opts = [key: Owner.cluster_key(map), value: %{node: :other@host, zone: nil}, anchor: self()]
     {:ok, _pid} = DynamicSupervisor.start_child(Cluster.owner_supervisor(), {Entry, opts})
 
     unit = start_supervised!({Unit, map_name: map})

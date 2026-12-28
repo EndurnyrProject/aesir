@@ -4,9 +4,13 @@ defmodule Aesir.ZoneServer.Map.Owner do
 
   A map running here has the key `{:unit, map}` in the node-local
   `Aesir.ZoneServer.MapRegistry`; that lookup never leaves the node. Every
-  running map also has the cluster entry `{:map, map}` with the value
+  running map also has the cluster entry `cluster_key/1` with the value
   `%{node: node(), zone: zone}`, read from this node's replica of the cluster
   registry, which can lag a map that just started or stopped elsewhere.
+
+  Several game clusters (`cluster_id`) can share one registry, each with its
+  own world: the entry carries the cluster id, and a map of another game
+  cluster is not this cluster's map.
 
   The node's shared tables hold only the maps that run here, so reading them
   for another map answers as if the map were empty. `ensure_local!/1` is the
@@ -15,6 +19,7 @@ defmodule Aesir.ZoneServer.Map.Owner do
   """
 
   alias Aesir.Commons.Cluster
+  alias Aesir.ZoneServer.Config.ServerInfo
   alias Aesir.ZoneServer.Placement
 
   @registry Aesir.ZoneServer.MapRegistry
@@ -23,6 +28,17 @@ defmodule Aesir.ZoneServer.Map.Owner do
   @doc "Whether `map` runs on this node."
   @spec local?(String.t()) :: boolean()
   def local?(map), do: Registry.lookup(@registry, {:unit, canonical(map)}) != []
+
+  @doc """
+  Whether `map` of the game cluster `cluster_id` runs on this node: what a
+  node asks its peers before it starts a map.
+  """
+  @spec local?(String.t(), String.t()) :: boolean()
+  def local?(map, cluster_id), do: cluster_id == ServerInfo.cluster_id() and local?(map)
+
+  @doc "The key of the cluster entry of `map` in this node's game cluster."
+  @spec cluster_key(String.t()) :: {:map, String.t(), String.t()}
+  def cluster_key(map), do: {:map, ServerInfo.cluster_id(), canonical(map)}
 
   @doc """
   Whether this node acts for `map`: the map runs here, or the placement table
@@ -41,7 +57,7 @@ defmodule Aesir.ZoneServer.Map.Owner do
   @spec registered() :: MapSet.t(String.t())
   def registered do
     Cluster.registry()
-    |> Horde.Registry.select([{{{:map, :"$1"}, :_, :_}, [], [:"$1"]}])
+    |> Horde.Registry.select([{{{:map, ServerInfo.cluster_id(), :"$1"}, :_, :_}, [], [:"$1"]}])
     |> MapSet.new()
   end
 
@@ -54,7 +70,9 @@ defmodule Aesir.ZoneServer.Map.Owner do
       :local
     else
       # Not `Horde.Registry.lookup/2`: it calls the remote node to check the process.
-      case Horde.Registry.select(Cluster.registry(), [{{{:map, map}, :_, :"$1"}, [], [:"$1"]}]) do
+      case Horde.Registry.select(Cluster.registry(), [
+             {{cluster_key(map), :_, :"$1"}, [], [:"$1"]}
+           ]) do
         # An entry naming this node for a map that is not local is a unit
         # that just stopped here.
         [%{node: node}] when node != node() -> {:remote, node}

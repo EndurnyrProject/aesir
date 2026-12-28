@@ -6,7 +6,7 @@ defmodule Aesir.ZoneServer.Map.Unit.Keeper do
   runs there and refuses to start when one says yes. The cluster registry
   alone cannot be trusted for this: it lags, and it settles two registrations
   of one map by an arbitrary winner, so a newcomer could displace a map with
-  players on it. Once the unit runs it registers `{:map, map}` in the cluster
+  players on it. Once the unit runs it registers the map (`Map.Owner.cluster_key/1`) in the cluster
   registry through an `Aesir.Commons.Cluster.Entry` linked to it, which
   re-asserts the registration after a netsplit heals. The registration is
   not part of the unit's start, so a batch of units does not wait for each
@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Map.Unit.Keeper do
   use GenServer
 
   alias Aesir.Commons.Cluster.Entry
+  alias Aesir.ZoneServer.Config.ServerInfo
   alias Aesir.ZoneServer.Map.Lifecycle
   alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Map.Unit
@@ -79,11 +80,12 @@ defmodule Aesir.ZoneServer.Map.Unit.Keeper do
     :ok
   end
 
-  # A node that is not a zone node, or is still booting, answers with an error.
+  # A node that is not a zone node, or is still booting, answers with an
+  # error; a zone node of another game cluster answers no.
   @spec running_on_peer?(String.t()) :: boolean()
   defp running_on_peer?(map) do
     Node.list()
-    |> :erpc.multicall(Owner, :local?, [map], @peer_timeout)
+    |> :erpc.multicall(Owner, :local?, [map, ServerInfo.cluster_id()], @peer_timeout)
     |> Enum.any?(&match?({:ok, true}, &1))
   end
 
@@ -91,6 +93,9 @@ defmodule Aesir.ZoneServer.Map.Unit.Keeper do
   # and dies with this keeper and with nothing else.
   @spec register(String.t()) :: {:ok, pid()} | :ignore | {:error, term()}
   defp register(map) do
-    Entry.start_link(key: {:map, map}, value: %{node: node(), zone: Placement.zone_name()})
+    Entry.start_link(
+      key: Owner.cluster_key(map),
+      value: %{node: node(), zone: Placement.zone_name()}
+    )
   end
 end

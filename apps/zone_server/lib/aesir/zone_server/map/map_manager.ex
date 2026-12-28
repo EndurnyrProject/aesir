@@ -160,6 +160,27 @@ defmodule Aesir.ZoneServer.Map.MapManager do
   end
 
   @doc """
+  What this node's zone entry tells the other zone nodes: its cluster, its
+  zone name, the fingerprint of its placement table and when it started.
+  `cluster_verdict/2`, the wait of the boot batch and the share of the
+  automatic maps read these keys from the entries.
+  """
+  @spec entry_metadata() :: %{
+          cluster_id: String.t(),
+          zone: String.t() | nil,
+          placement_fingerprint: binary(),
+          started_at: integer()
+        }
+  def entry_metadata do
+    %{
+      cluster_id: ServerInfo.cluster_id(),
+      zone: Placement.zone_name(),
+      placement_fingerprint: Placement.fingerprint(),
+      started_at: System.system_time(:millisecond)
+    }
+  end
+
+  @doc """
   Whether the node of entry `me` may run among the zone entries `servers`.
 
   `{:halt, message}` when a zone node of the same cluster has another

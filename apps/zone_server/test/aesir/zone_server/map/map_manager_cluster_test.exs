@@ -332,7 +332,7 @@ defmodule Aesir.ZoneServer.Map.MapManagerClusterTest do
     assert :ok = MapManager.reconcile(manager)
     refute_receive {:player_event, _kick}
 
-    remote = [key: {:map, @a}, value: %{node: @peer, zone: nil}, anchor: self()]
+    remote = [key: Owner.cluster_key(@a), value: %{node: @peer, zone: nil}, anchor: self()]
 
     assert_eventually(fn ->
       match?(

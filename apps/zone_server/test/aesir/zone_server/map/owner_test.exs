@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Map.OwnerTest do
 
   alias Aesir.Commons.Cluster
   alias Aesir.Commons.Cluster.Entry
+  alias Aesir.ZoneServer.Config.ServerInfo
   alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Placement
 
@@ -15,7 +16,7 @@ defmodule Aesir.ZoneServer.Map.OwnerTest do
   end
 
   defp run_elsewhere(map, node) do
-    opts = [key: {:map, map}, value: %{node: node, zone: nil}, anchor: self()]
+    opts = [key: Owner.cluster_key(map), value: %{node: node, zone: nil}, anchor: self()]
     {:ok, _pid} = DynamicSupervisor.start_child(Cluster.owner_supervisor(), {Entry, opts})
     map
   end
@@ -51,6 +52,24 @@ defmodule Aesir.ZoneServer.Map.OwnerTest do
     refute Owner.serves?(placed <> ".gat")
     assert Owner.serves?(run_here(placed))
     assert Owner.serves?(unique_map())
+  end
+
+  test "a map of another game cluster is not this cluster's map" do
+    map = unique_map()
+
+    opts = [
+      key: {:map, "another_world", map},
+      value: %{node: :other@host, zone: nil},
+      anchor: self()
+    ]
+
+    {:ok, _pid} = DynamicSupervisor.start_child(Cluster.owner_supervisor(), {Entry, opts})
+    here = run_here(unique_map())
+
+    assert Owner.lookup(map) == :down
+    refute MapSet.member?(Owner.registered(), map)
+    assert Owner.local?(here, ServerInfo.cluster_id())
+    refute Owner.local?(here, "another_world")
   end
 
   test "registered/0 lists the maps with a cluster entry" do

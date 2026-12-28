@@ -10,7 +10,7 @@ defmodule Aesir.ZoneServer.Application do
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Config.Network, as: NetworkConfig
   alias Aesir.ZoneServer.Config.ServerInfo, as: ServerInfoConfig
-  alias Aesir.ZoneServer.Placement
+  alias Aesir.ZoneServer.Map.MapManager
 
   @impl true
   def start(_type, _args) do
@@ -61,18 +61,12 @@ defmodule Aesir.ZoneServer.Application do
   @spec register_booting() :: :ok
   defp register_booting do
     # The login server shows the rates on server select; percentages, 100 = 1x.
-    # Zone, fingerprint and start time let peers check and share map placement.
-    metadata = %{
-      cluster_id: ServerInfoConfig.cluster_id(),
-      rates: %{
+    metadata =
+      Map.put(MapManager.entry_metadata(), :rates, %{
         base_exp: Config.base_exp_rate(),
         job_exp: Config.job_exp_rate(),
         drop: Config.item_drop_rate(:common)
-      },
-      zone: Placement.zone_name(),
-      placement_fingerprint: Placement.fingerprint(),
-      started_at: System.system_time(:millisecond)
-    }
+      })
 
     result =
       SessionManager.register_server(
