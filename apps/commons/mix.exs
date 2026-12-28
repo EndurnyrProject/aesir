@@ -62,7 +62,6 @@ defmodule Commons.MixProject do
       {:process_tree, "~> 0.2"},
       {:protox, "~> 2.0"},
       {:quic, "~> 2.0"},
-      {:ranch, "~> 2.2"},
       {:recode, "~> 0.9", only: [:dev], runtime: false},
       {:sobelow, "~> 0.13", only: [:dev, :test], runtime: false},
       {:tidewave, "~> 0.4", only: :dev},

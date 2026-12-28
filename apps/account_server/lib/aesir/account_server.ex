@@ -5,8 +5,7 @@ defmodule Aesir.AccountServer do
   Implements the `Aesir.Commons.Network.QuicConnection` behaviour: handles the
   Control-channel handshake (`Hello`/`HelloAck`) and the protobuf login flow
   (`LoginRequest` -> `LoginResponse`/`LoginFailed`), reusing the existing auth
-  and distributed-session machinery. This replaces the legacy RO binary packet
-  path that ran over Ranch/TCP.
+  and distributed-session machinery.
   """
   @behaviour Aesir.Commons.Network.QuicConnection
 

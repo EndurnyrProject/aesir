@@ -16,12 +16,7 @@ defmodule Mix.Tasks.Aesir.Account do
   @impl Mix.Task
   def run(_args) do
     Mix.Task.run("app.config")
-
-    # Start only the account_server application
-    Application.ensure_all_started(:ranch)
     Application.ensure_all_started(:account_server)
-
-    # Keep the task running
     Process.sleep(:infinity)
   end
 end

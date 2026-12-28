@@ -5,8 +5,7 @@ defmodule Aesir.CharServer do
   Implements the `Aesir.Commons.Network.QuicConnection` behaviour: handles the
   Control-channel handshake (`Hello`/`HelloAck`) and the entry flow
   (`SessionAuth` -> `CharList`/`CharAuthFailed`), reusing the existing character
-  and distributed-session machinery. This replaces the legacy RO binary packet
-  path that ran over Ranch/TCP.
+  and distributed-session machinery.
   """
   @behaviour Aesir.Commons.Network.QuicConnection
 
