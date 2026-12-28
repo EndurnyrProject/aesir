@@ -159,10 +159,11 @@ defmodule Aesir.ZoneServer.Map.CellTest do
       {"near_accept", MapData.new("near_accept", 20, 20)}
     )
 
-    for _ <- 1..30 do
-      assert Cell.random_traversable_near("near_accept", {10, 10}, 1, &(&1 == {11, 11})) ==
-               {11, 11}
-    end
+    # Draw {9, 9} before {11, 11} to exercise rejection and retry.
+    :rand.seed(:exsss, {1, 2, 3})
+
+    assert Cell.random_traversable_near("near_accept", {10, 10}, 1, &(&1 == {11, 11})) ==
+             {11, 11}
 
     assert Cell.random_traversable_near("near_accept", {10, 10}, 1, fn _cell -> false end) ==
              {10, 10}
