@@ -25,13 +25,14 @@ defmodule Aesir.Commons.Network.QuicListener do
     * `:alpn` - list of accepted ALPN protocol ids, default `[]`. An empty list disables
       the ALPN check, which `quic` 2.6+ enforces strictly (RFC 9001); the Lifthrasir client
       (bevy_quinnet 0.22) offers no ALPN, so a non-empty list rejects it with TLS alert 120
-    * `:cert_dir` - directory holding `cert.der`/`key.der`, default the commons `priv/quic_cert`
+    * `:cert_dir` - development only: override the directory holding `cert.der`/`key.der`
     * `:max_datagram_frame_size` - default `65_535`
     * `:idle_timeout` - max idle timeout in ms before the connection is closed, default `30_000`
     * `:keep_alive_interval` - PING interval keeping quiet connections alive: `:auto` (half the
       idle timeout, min 5s), an explicit ms value (min `5_000`), or `:disabled`. Default `:auto`
   """
   alias Aesir.Commons.Network.QuicConnection
+  alias Aesir.Commons.Network.QuicCredentials
 
   @default_alpn []
   @default_max_datagram_frame_size 65_535
@@ -44,10 +45,11 @@ defmodule Aesir.Commons.Network.QuicListener do
     port = Keyword.fetch!(opts, :port)
     impl_module = Keyword.fetch!(opts, :impl_module)
     conn_sup = Keyword.fetch!(opts, :conn_sup)
-    {cert, key} = load_credentials(opts)
+    {cert, chain, key} = QuicCredentials.load!(opts)
 
     quic_opts = %{
       cert: cert,
+      cert_chain: chain,
       key: key,
       alpn: Keyword.get(opts, :alpn, @default_alpn),
       max_datagram_frame_size:
@@ -75,16 +77,4 @@ defmodule Aesir.Commons.Network.QuicListener do
       end
     end
   end
-
-  # sobelow_skip ["Traversal.FileModule"]
-  @spec load_credentials(keyword()) :: {binary(), :public_key.private_key()}
-  defp load_credentials(opts) do
-    cert_dir = Keyword.get(opts, :cert_dir, default_cert_dir())
-    cert = File.read!(Path.join(cert_dir, "cert.der"))
-    key = :public_key.der_decode(:ECPrivateKey, File.read!(Path.join(cert_dir, "key.der")))
-    {cert, key}
-  end
-
-  @spec default_cert_dir() :: String.t()
-  defp default_cert_dir, do: Path.join(:code.priv_dir(:commons), "quic_cert")
 end

@@ -3,8 +3,8 @@
 Self-signed localhost certificate for the QUIC transport in development.
 
 **Dev only. Never use these in production.** The private key is committed for
-zero-setup local runs; a real deployment must supply its own cert/key (or a
-pinned CA) out of band.
+zero-setup local runs. For production, configure a separate
+[PEM chain and private key](../../../../README.md#quic-server-certificates).
 
 Regenerate with:
 
@@ -15,6 +15,6 @@ openssl ec  -in key.pem  -outform DER -out key.der
 openssl x509 -in cert.pem -outform DER -out cert.der
 ```
 
-erlang_quic is fed the **DER** files (`cert.der`, `key.der`); the PEM copies are
+The development listener uses the **DER** files (`cert.der`, `key.der`); the PEM copies are
 kept for inspection/regeneration. The EC key DER decodes to an `'ECPrivateKey'`
 record, which is what `quic_tls:convert_private_key/2` expects.

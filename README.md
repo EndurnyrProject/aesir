@@ -61,6 +61,27 @@ RELEASE_COOKIE=imthecookie iex --name zone@127.0.0.1 -S mix aesir.zone
 
 or use the `start_servers.sh` script.
 
+### QUIC server certificates
+
+For local development and tests, leave both variables unset to use the bundled localhost
+certificate. Its private key is public. Never deploy it.
+
+In production, the account, character and zone servers read `/etc/aesir/fullchain.pem` and
+`/etc/aesir/privkey.pem` by default. Change these paths in `config/runtime.exs` or override
+individual paths at startup with `AESIR_QUIC_CERT_FILE` and `AESIR_QUIC_KEY_FILE`, respectively.
+
+- Supply the server certificate first, followed by any intermediate certificates in issuer
+  order. Omit the root. All three certificates must cover the same `server_name` configured
+  in Lifthrasir, even if the servers have different IP addresses.
+- Use a matching unencrypted PEM key (ECDSA P-256/P-384 or RSA of at least 2048 bits).
+  Restrict access to the server account. Never put private keys in the repository or client.
+- For a publicly trusted issuer, use `public_ca` in Lifthrasir. For a private issuer, use
+  `private_ca` and distribute only the public CA certificate to clients over a trusted channel.
+
+Production listeners refuse to start without both files. In all environments, configuring
+one path disables the development default. Aesir checks the supplied chain and key before
+listening; clients check the server name and trust anchor. Restart each server after renewal.
+
 ## Testing
 
 Run the test matrix serially from the umbrella root, without setting environment variables:
