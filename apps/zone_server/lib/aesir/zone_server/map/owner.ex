@@ -1,0 +1,70 @@
+defmodule Aesir.ZoneServer.Map.Owner do
+  @moduledoc """
+  Answers where a map runs: on this node, on another node, or nowhere.
+
+  A map running here has the key `{:unit, map}` in the node-local
+  `Aesir.ZoneServer.MapRegistry`; that lookup never leaves the node. Every
+  running map also has the cluster entry `{:map, map}` with the value
+  `%{node: node(), zone: zone}`, read from this node's replica of the cluster
+  registry, which can lag a map that just started or stopped elsewhere.
+
+  The node's shared tables hold only the maps that run here, so reading them
+  for another map answers as if the map were empty. `ensure_local!/1` is the
+  guard against that: the stores that own those tables call it, and with the
+  guard switched on it raises for a map that does not run here.
+  """
+
+  alias Aesir.Commons.Cluster
+
+  @registry Aesir.ZoneServer.MapRegistry
+  @guard_key {__MODULE__, :guard}
+
+  @doc "Whether `map` runs on this node."
+  @spec local?(String.t()) :: boolean()
+  def local?(map), do: Registry.lookup(@registry, {:unit, canonical(map)}) != []
+
+  @doc "Every map that runs somewhere in the cluster, as this node sees it."
+  @spec registered() :: MapSet.t(String.t())
+  def registered do
+    Cluster.registry()
+    |> Horde.Registry.select([{{{:map, :"$1"}, :_, :_}, [], [:"$1"]}])
+    |> MapSet.new()
+  end
+
+  @doc "Where `map` runs."
+  @spec lookup(String.t()) :: :local | {:remote, node()} | :down
+  def lookup(map) do
+    map = canonical(map)
+
+    if local?(map) do
+      :local
+    else
+      # Not `Horde.Registry.lookup/2`: it calls the remote node to check the process.
+      case Horde.Registry.select(Cluster.registry(), [{{{:map, map}, :_, :"$1"}, [], [:"$1"]}]) do
+        [%{node: node}] -> {:remote, node}
+        [] -> :down
+      end
+    end
+  end
+
+  @doc "Switches the locality guard of `ensure_local!/1` on or off for this node."
+  @spec set_guard(boolean()) :: :ok
+  def set_guard(on?) when is_boolean(on?), do: :persistent_term.put(@guard_key, on?)
+
+  @doc """
+  Raises when the guard is on and `map` does not run on this node. With the
+  guard off, which is the default, it returns `:ok` without looking.
+  """
+  @spec ensure_local!(String.t()) :: :ok
+  def ensure_local!(map) do
+    if :persistent_term.get(@guard_key, false) and not local?(map) do
+      raise ArgumentError,
+            "map #{inspect(map)} does not run on this node; " <>
+              "its state must be reached through its owner (#{inspect(lookup(map))})"
+    end
+
+    :ok
+  end
+
+  defp canonical(map), do: String.replace_suffix(map, ".gat", "")
+end
