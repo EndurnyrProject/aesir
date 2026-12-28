@@ -9,7 +9,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterDisplayTest do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
+  alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   defmodule TickExpiringStatus do
@@ -262,6 +265,98 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterDisplayTest do
       :ok = Interpreter.process_tick(:player, target_id, :sc_test_tick_expiring)
       assert_received {:broadcast, %Aesir.Net.StatusChange{on: false}}
     end
+  end
+
+  describe "Lex Aeterna mark (EFST 22)" do
+    setup do
+      setup_unit_mock(1)
+      broadcast_to(self())
+      :ok
+    end
+
+    for unit_type <- [:player, :mob] do
+      test "a #{unit_type}'s mark shows on start and restart and clears on every end" do
+        target = {unquote(unit_type), 1}
+        hit = %{dmg_type: :physical, is_short: true, element: :neutral, skill_id: 28}
+
+        mark!(target)
+        mark!(target)
+        assert 100 = absorb(target, 50, hit)
+        assert_mark_cleared()
+        assert 50 = absorb(target, 50, hit)
+
+        mark!(target)
+        remove(target, :sc_aeterna)
+        assert_mark_cleared()
+
+        mark!(target)
+        expire(target, :sc_aeterna)
+        assert_mark_cleared()
+
+        mark!(target)
+        assert :ok = apply_status(target, :sc_freeze, duration: 10_000)
+        assert_mark_cleared()
+        refute_received {:broadcast, %StatusChange{efst: 22}}
+      end
+
+      test "a #{unit_type}'s mark is resent on sight, and an icon-less one never shows" do
+        target = {unquote(unit_type), 1}
+
+        mark!(target)
+
+        assert [%StatusChange{unit_id: 1, efst: 22, on: true, total_ms: 600_000}] =
+                 active_icons(target)
+
+        remove(target, :sc_aeterna)
+        assert_mark_cleared()
+
+        assert :ok = apply_status(target, :sc_aeterna, flag: StatusEntry.no_icon_flag())
+        assert active_icons(target) == []
+        remove(target, :sc_aeterna)
+        refute_received {:broadcast, %StatusChange{}}
+      end
+    end
+
+    test "a marked monster shows no icon of its other statuses" do
+      target = {:mob, 1}
+
+      assert :ok = apply_status(target, :sc_provoke, val1: 1, duration: 30_000)
+      refute_received {:broadcast, %StatusChange{}}
+
+      mark!(target)
+      assert [%StatusChange{efst: 22}] = active_icons(target)
+    end
+  end
+
+  defp mark!(target) do
+    assert :ok = apply_status(target, :sc_aeterna, duration: 600_000)
+
+    assert_received {:broadcast, %StatusChange{unit_id: 1, efst: 22, on: true, total_ms: 600_000}}
+  end
+
+  defp assert_mark_cleared do
+    assert_received {:broadcast, %StatusChange{unit_id: 1, efst: 22, on: false}}
+  end
+
+  defp apply_status({type, id}, status_id, params),
+    do: Interpreter.apply_status(type, id, status_id, params)
+
+  defp remove({type, id}, status_id), do: Interpreter.remove_status(type, id, status_id)
+  defp absorb({type, id}, damage, hit), do: Interpreter.absorb_damage(type, id, damage, hit)
+  defp active_icons({type, id}), do: StatusDisplay.active_icons(type, id)
+
+  defp expire({type, id}, status_id) do
+    entry = StatusStorage.get_status(type, id, status_id)
+    assert Interpreter.expire_status_if_current(type, id, status_id, entry)
+  end
+
+  defp broadcast_to(test_pid) do
+    stub(SpatialIndex, :get_unit_position, fn _type, _id -> {:ok, {100, 100, "prontera"}} end)
+
+    stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, packet, _opts ->
+      send(test_pid, {:broadcast, packet})
+      :ok
+    end)
   end
 
   defp setup_unit_mock(unit_id) do

@@ -56,12 +56,18 @@ defmodule Aesir.ZoneServer.Unit.Mob.SpawnView do
   end
 
   @doc """
-  Broadcasts a mob spawn packet to nearby players and returns it.
+  Broadcasts a mob spawn packet to nearby players and returns it. The icons of
+  the statuses the mob still holds, after a warp, follow it.
   """
   @spec notify_spawn(MobState.t()) :: {:ok, UnitSpawn.t()}
   def notify_spawn(%MobState{} = mob_state) do
     packet = build(mob_state)
     broadcast_to_nearby_players(mob_state, packet)
+
+    :mob
+    |> StatusDisplay.active_icons(mob_state.instance_id)
+    |> Enum.each(&broadcast_to_nearby_players(mob_state, &1))
+
     {:ok, packet}
   end
 

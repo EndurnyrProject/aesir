@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionSpawnTest do
   use ExUnit.Case, async: true
   use Mimic
 
+  alias Aesir.Net.StatusChange
   alias Aesir.Net.UnitSpawn
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
@@ -99,6 +100,25 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionSpawnTest do
 
     refute SpawnView.build(passive).aggressive
     assert SpawnView.build(aggressive).aggressive
+  end
+
+  test "a monster put back on the map is followed by the icons it still holds" do
+    test_pid = self()
+    icon = %StatusChange{unit_id: 5, efst: 22, on: true}
+
+    stub(StatusDisplay, :spawn_state, fn :mob, 5 ->
+      %{body_state: 0, health_state: 0, effect_state: 0, virtue: 0}
+    end)
+
+    stub(StatusDisplay, :active_icons, fn :mob, 5 -> [icon] end)
+
+    stub(Broadcast, :to_in_range, fn "prontera", 51, 50, _range, packet ->
+      send(test_pid, {:sent, packet})
+      :ok
+    end)
+
+    assert {:ok, %UnitSpawn{gid: 5} = spawn} = SpawnView.notify_spawn(build_mob_state(5))
+    assert {:messages, [{:sent, ^spawn}, {:sent, ^icon}]} = Process.info(self(), :messages)
   end
 
   defp build_mob_state(instance_id, is_dead \\ false) do

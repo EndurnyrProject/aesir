@@ -11,8 +11,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay do
 
     - **EFST icon bar** — `StatusChange` (apply/remove), driven by `Definition.icon`,
       for players only: the few icons any unit may show belong to statuses only
-      players hold. An entry started with `StatusEntry.no_icon_flag/0` shows none. Temporary
-      card scripts instead emit their own instance-selected icon with zero values.
+      players hold. Lex Aeterna is the exception, sent for monsters too so the
+      client can draw its mark; the reference sends it for players only. An entry
+      started with `StatusEntry.no_icon_flag/0` shows none. Temporary card scripts
+      instead emit their own instance-selected icon with zero values.
     - **Sprite ailment state** — `UnitStateChange`, the unit's aggregate
       `opt1`/`opt2`/`option`/`opt3` over all active statuses.
     - **One-shot effect** — `Unit.SpecialEffect`, fired when a status declares
@@ -45,6 +47,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.SpecialEffect
   alias Aesir.ZoneServer.Unit.UnitRegistry
+
+  @mob_icon_statuses [:sc_aeterna]
 
   @typedoc "Aggregate sprite-state ids for a unit, as carried in `UnitSpawn`."
   @type spawn_state :: %{
@@ -230,9 +234,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay do
   defp status_icon(:player, _definition, %StatusEntry{type: :sc_itemscript, val2: icon}),
     do: icon
 
-  defp status_icon(:player, nil, _instance), do: nil
-
-  defp status_icon(:player, %{icon: icon}, instance) do
+  defp status_icon(unit_type, %{icon: icon}, %StatusEntry{type: type} = instance)
+       when unit_type == :player or (unit_type == :mob and type in @mob_icon_statuses) do
     if StatusEntry.no_icon?(instance), do: nil, else: icon
   end
 
