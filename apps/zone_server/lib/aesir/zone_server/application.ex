@@ -39,7 +39,8 @@ defmodule Aesir.ZoneServer.Application do
     opts = [strategy: :one_for_one, name: Aesir.ZoneServer.Supervisor]
 
     # Announced before the slow static loads, so zones started together see
-    # each other while they boot; the status keeps players away until ready.
+    # each other while they boot; the status keeps players away until
+    # `Map.MapManager` has started this node's maps and switches it to online.
     register_booting()
 
     children
@@ -50,7 +51,6 @@ defmodule Aesir.ZoneServer.Application do
         port = NetworkConfig.port()
 
         Logger.info("Aesir ZoneServer (QUIC) started at #{:inet.ntoa(ip)}:#{port}")
-        SessionManager.set_server_status(ServerInfoConfig.server_id(), :online)
 
       {:error, reason} ->
         SessionManager.unregister_server(ServerInfoConfig.server_id())

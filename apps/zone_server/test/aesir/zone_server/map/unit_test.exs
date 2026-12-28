@@ -42,8 +42,8 @@ defmodule Aesir.ZoneServer.Map.UnitTest do
     start_supervised!({Unit, map_name: map})
 
     assert Owner.lookup(map) == :local
-    assert MapSet.member?(Owner.registered(), map)
     assert is_pid(worker(map))
+    assert_eventually(fn -> MapSet.member?(Owner.registered(), map) end)
   end
 
   test "stopping a unit sweeps its map, stops its scripts and removes its entry", %{map: map} do
@@ -65,7 +65,8 @@ defmodule Aesir.ZoneServer.Map.UnitTest do
     assert {:error, :gone} = GroundItemStore.get(map, item.id)
     assert_receive {:DOWN, ^ref, :process, ^script, _reason}
     assert_receive {:map_lifecycle, {:stopped, ^map}}
-    assert Owner.lookup(map) == :down
+    # The registries drop a stopped unit's keys a moment after it is down.
+    assert_eventually(fn -> Owner.lookup(map) == :down end)
     assert_eventually(fn -> not MapSet.member?(Owner.registered(), map) end)
   end
 
@@ -103,6 +104,7 @@ defmodule Aesir.ZoneServer.Map.UnitTest do
     item = build(:ground_item)
     GroundItemStore.put(map, item)
 
+    assert_eventually(fn -> MapSet.member?(Owner.registered(), map) end)
     [{entry, _value}] = Horde.Registry.lookup(Cluster.registry(), {:map, map})
     Process.exit(entry, {:name_conflict, {{:map, map}, %{}}, Cluster.registry(), self()})
 
@@ -128,12 +130,14 @@ defmodule Aesir.ZoneServer.Map.UnitTest do
     assert [{_pid, _value}] = Registry.lookup(@registry, {:scripts, world})
   end
 
-  test "a unit does not start when the name is already registered", %{map: map} do
+  test "a unit ends when the name is already registered", %{map: map} do
     opts = [key: {:map, map}, value: %{node: :other@host, zone: nil}, anchor: self()]
     {:ok, _pid} = DynamicSupervisor.start_child(Cluster.owner_supervisor(), {Entry, opts})
 
-    assert {:error, _reason} = start_supervised({Unit, map_name: map})
-    refute Owner.local?(map)
-    assert Owner.lookup(map) == {:remote, :other@host}
+    unit = start_supervised!({Unit, map_name: map})
+    ref = Process.monitor(unit)
+
+    assert_receive {:DOWN, ^ref, :process, ^unit, _reason}
+    assert_eventually(fn -> Owner.lookup(map) == {:remote, :other@host} end)
   end
 end

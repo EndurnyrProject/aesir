@@ -201,6 +201,15 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Server do
     {:noreply, state}
   end
 
+  # A castle map that starts after boot: its unit died, or its node did.
+  def handle_info({:map_lifecycle, {:started, map}}, state) do
+    with false <- state.active?, {:ok, castle} <- CastleDb.by_map(map), do: receive_castle(castle)
+
+    {:noreply, state}
+  end
+
+  def handle_info({:map_lifecycle, _event}, state), do: {:noreply, state}
+
   # The released castles are received together after one delay, in castle
   # order: one timer per castle could fire in either order within a millisecond.
   def handle_info({:guild_lifecycle, {:disbanded, guild_id}}, state) do

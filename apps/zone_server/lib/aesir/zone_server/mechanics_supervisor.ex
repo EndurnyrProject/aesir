@@ -2,8 +2,6 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
   use Supervisor
 
   alias Aesir.Commons.Application, as: CommonsApplication
-  alias Aesir.ZoneServer.Config
-  alias Aesir.ZoneServer.Map.BossRespawn
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Homunculus.Catalogs, as: HomunculusCatalogs
@@ -18,11 +16,7 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
   alias Aesir.ZoneServer.Mmo.StatusEffect.DurationLookup
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb
-  alias Aesir.ZoneServer.Mmo.Woe.CastleStore
   alias Aesir.ZoneServer.Mmo.Woe.CastleVerifier
-  alias Aesir.ZoneServer.Mmo.Woe.Persistence
-  alias Aesir.ZoneServer.Mmo.Woe.Services
-  alias Aesir.ZoneServer.Npc.Events, as: NpcEvents
   alias Aesir.ZoneServer.Npc.QuestInfo, as: NpcQuestInfo
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
   alias Aesir.ZoneServer.Npc.Shops
@@ -42,10 +36,10 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
     :ok = ScriptCompiler.compile_all!()
     :ok = NpcVerifier.verify!(NpcRegistry.reload().entries)
     :ok = NpcQuestInfo.reload()
-    # Every NPC, warps included, is loaded before `OnInit` runs: its scripts
-    # look warps up, and an unwarmed cache makes each of them load the files.
+    # Every NPC, warps included, is loaded here, before `Map.MapManager` starts
+    # the map units and runs `OnInit`: its scripts look warps up, and an
+    # unwarmed cache makes each of them load the files.
     :ok = Warps.reload()
-    :ok = NpcEvents.run_on_init()
     :ok = Shops.reload()
     :ok = MobSkillDb.reload()
     :ok = LevelPenalty.reload()
@@ -54,36 +48,29 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
     :ok = PetCatalog.reload()
     :ok = ShopVerifier.verify!(Shops.all())
 
-    # WoE boot: reload the castle catalog and its static mapflags, seed the
-    # runtime castle store from the persisted owners, then fail loudly if any
-    # castle emperium/respawn cell is unwalkable (a bad coordinate would
-    # otherwise surface only as a failed Emperium summon at AgitStart).
+    # WoE boot: reload the castle catalog and its static mapflags, then fail
+    # loudly if any castle emperium/respawn cell is unwalkable (a bad coordinate
+    # would otherwise surface only as a failed Emperium summon at AgitStart).
+    # The runtime state of a castle, like the pending boss respawns of a map
+    # and its NPCs' `OnInit`, is built when the map's unit starts
+    # (`Map.Unit.Contents`).
     :ok = CastleDb.reload()
     :ok = Placement.reload()
     :ok = Placement.validate!()
     :ok = MapFlags.reload()
-    :ok = CastleStore.init()
-    :ok = CastleStore.hydrate(Persistence.load_all())
-    :ok = Services.sync_all()
     :ok = CastleVerifier.verify!()
 
-    # Runs before any coordinator starts, as a single grouped query. It records
-    # deadlines only: spawning or arming anything here would be duplicated by
-    # each map's lazy first spawn. Spawn data is read lazily by `Spawns`, so it
-    # needs no explicit load ahead of this call.
-    if Config.boss_respawn_reconcile_on_boot?(), do: :ok = BossRespawn.reconcile()
-
+    # `Map.MapManager` is last: it starts the map units at once, and they need
+    # every process above, the WoE server listening for them included.
     children =
-      [
-        Aesir.ZoneServer.Map.PartitionedSupervisor,
-        Aesir.ZoneServer.Map.MapManager
-      ] ++
+      [Aesir.ZoneServer.Map.PartitionedSupervisor] ++
         fame_board_children() ++
         [
           Aesir.ZoneServer.Unit.Player.PlayerSupervisor,
           Aesir.ZoneServer.Mmo.StatusTickManager,
           Aesir.ZoneServer.Mmo.Skill.Unit.Manager
-        ] ++ woe_server_child() ++ clock_scheduler_child() ++ woe_scheduler_child()
+        ] ++
+        woe_server_child() ++ clock_scheduler_child() ++ [Aesir.ZoneServer.Map.MapManager]
 
     Supervisor.init(children, strategy: :one_for_one)
   end
@@ -122,14 +109,5 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
     defp fame_board_children do
       [Aesir.ZoneServer.Mmo.Fame.TaekwonBoard, Aesir.ZoneServer.Mmo.Fame.AlchemistBoard]
     end
-  end
-
-  # Excluded in test: a real scheduler would fire `Woe.Server.start/0`/`stop/0`
-  # on real wall-clock edges during the suite; `Woe.Scheduler` is unit/integration
-  # tested via `start_supervised!/1` with an injected `now_fun` instead.
-  if Mix.env() == :test do
-    defp woe_scheduler_child, do: []
-  else
-    defp woe_scheduler_child, do: [Aesir.ZoneServer.Mmo.Woe.Scheduler]
   end
 end

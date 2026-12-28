@@ -255,6 +255,13 @@ Mimic.copy(Aesir.ZoneServer.Unit.Shop)
 #   AESIR_DB_MODE=pre_renewal mix test --only integration_pre_re:true
 # Bump the default `assert_receive`/`refute_receive` timeout (100ms) to absorb
 # timing jitter in the full-stack integration tests (e.g. npc_events warp flakes).
+# The map units start, and their NPCs' `OnInit` runs, right after the app
+# boots. Tests that touch the booted world must find it complete.
+Aesir.TestWait.assert_eventually(
+  fn -> Aesir.ZoneServer.Map.MapManager.coordinator_status().initialized end,
+  60_000
+)
+
 GameModeTestSupport.start(assert_receive_timeout: 500)
 Mimic.copy(Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler)
 Mimic.copy(Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler)

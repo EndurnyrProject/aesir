@@ -1,0 +1,200 @@
+defmodule Aesir.ZoneServer.Map.MapManagerTest do
+  # Replaces the node-wide NPC registry and adds maps to the shared map cache.
+  use ExUnit.Case, async: false
+
+  import Aesir.TestWait, only: [assert_eventually: 1]
+  import Aesir.ZoneServer.Factory
+
+  alias Aesir.Commons.Cluster
+  alias Aesir.Commons.Cluster.Entry
+  alias Aesir.ZoneServer.EtsTable
+  alias Aesir.ZoneServer.Map.Lifecycle
+  alias Aesir.ZoneServer.Map.MapData
+  alias Aesir.ZoneServer.Map.MapManager
+  alias Aesir.ZoneServer.Map.Owner
+  alias Aesir.ZoneServer.Map.Unit
+  alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore
+  alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
+  alias Aesir.ZoneServer.Placement
+  alias Aesir.ZoneServer.Unit.Mob.MobSupervisor
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.SpatialIndex
+  alias Aesir.ZoneServer.Unit.UnitRegistry
+
+  @registry Aesir.ZoneServer.MapRegistry
+  @a "map_manager_a"
+  @b "map_manager_b"
+
+  defmodule InitNpc do
+    use Aesir.ZoneServer.Npc,
+      spawn: [%{map: "map_manager_a", x: 1, y: 1, sprite: 58, name: "ManagerInit"}]
+
+    alias Aesir.ZoneServer.Map.Owner
+
+    @impl true
+    def on_talk(ctx), do: ctx
+
+    @impl true
+    def on_event("OnInit", ctx) do
+      maps_running? = Owner.local?("map_manager_a") and Owner.local?("map_manager_b")
+      send(:map_manager_probe, {:on_init, maps_running?})
+      summon_mob(ctx, mob_id: 1002, map: "map_manager_b", at: {3, 3})
+    end
+  end
+
+  setup do
+    for map <- [@a, @b] do
+      :ets.insert(EtsTable.table_for(:map_cache), {map, MapData.new(map, 8, 8)})
+    end
+
+    Aesir.TestProbe.register!(:map_manager_probe)
+    NpcRegistry.reload([InitNpc])
+    :ok = Lifecycle.subscribe()
+
+    on_exit(fn ->
+      for map <- [@a, @b] do
+        Unit.stop(map)
+        :ets.delete(EtsTable.table_for(:map_cache), map)
+      end
+
+      :persistent_term.erase(NpcRegistry)
+    end)
+
+    :ok
+  end
+
+  defp start_manager(wanted) do
+    start_supervised!({MapManager, name: nil, wanted: fn -> wanted end})
+  end
+
+  defp unit(map) do
+    case Registry.lookup(@registry, {:unit, map}) do
+      [{pid, _value}] -> pid
+      [] -> nil
+    end
+  end
+
+  defp kill_unit(map) do
+    pid = unit(map)
+    ref = Process.monitor(pid)
+    Process.exit(pid, :kill)
+    assert_receive {:DOWN, ^ref, :process, ^pid, _reason}
+    pid
+  end
+
+  test "starts the wanted maps that run nowhere, with every map running before OnInit" do
+    manager = start_manager([@a, @b])
+
+    assert :ok = MapManager.reconcile(manager)
+
+    assert Owner.local?(@a)
+    assert Owner.local?(@b)
+    assert_receive {:on_init, true}
+    assert_receive {:map_lifecycle, :initialized}
+    refute_receive {:on_init, _again}
+  end
+
+  test "an OnInit handler that summons a monster on another map gets the monster" do
+    manager = start_manager([@a, @b])
+
+    assert :ok = MapManager.reconcile(manager)
+
+    assert_receive {:on_init, true}
+    assert_eventually(fn -> length(MobSupervisor.get_mob_processes(@b)) == 1 end)
+  end
+
+  @tag :capture_log
+  test "a unit that dies is started and activated again" do
+    manager = start_manager([@a, @b])
+    :ok = MapManager.reconcile(manager)
+    assert_receive {:on_init, true}
+
+    dead = kill_unit(@a)
+
+    assert_receive {:map_lifecycle, {:started, @a}}, 2_000
+    assert_receive {:on_init, true}
+    assert unit(@a) not in [nil, dead]
+    assert unit(@b) != nil
+  end
+
+  @tag :capture_log
+  test "a unit whose worker fails to start leaves no row and is started by the next reconcile" do
+    manager = start_manager([@a])
+    {:ok, _owner} = Registry.register(@registry, @a, :name_taken)
+    item = build(:ground_item)
+    GroundItemStore.put(@a, item)
+
+    assert :ok = MapManager.reconcile(manager)
+
+    refute Owner.local?(@a)
+    assert {:error, :gone} = GroundItemStore.get(@a, item.id)
+    assert_eventually(fn -> not MapSet.member?(Owner.registered(), @a) end)
+
+    :ok = Registry.unregister(@registry, @a)
+
+    # A failed start is tried again by the timed reconcile only.
+    assert :ok = MapManager.reconcile(manager)
+    refute Owner.local?(@a)
+    send(manager, :reconcile)
+    assert :ok = MapManager.reconcile(manager)
+
+    assert Owner.local?(@a)
+  end
+
+  @tag :capture_log
+  test "players survive their map's unit being ended and started again" do
+    manager = start_manager([@a, @b])
+    :ok = MapManager.reconcile(manager)
+
+    char_id = System.unique_integer([:positive])
+    player = %PlayerState{character_id: char_id, map_name: @a}
+    :ok = SpatialIndex.add_player(char_id, 4, 4, @a)
+    :ok = UnitRegistry.register_unit(:player, char_id, PlayerState, player, self())
+
+    on_exit(fn ->
+      SpatialIndex.remove_player(char_id)
+      UnitRegistry.unregister_unit(:player, char_id)
+    end)
+
+    kill_unit(@a)
+
+    assert_receive {:map_lifecycle, {:started, @a}}, 2_000
+    assert SpatialIndex.get_players_on_map(@a) == [char_id]
+    assert {:ok, _player} = UnitRegistry.get_unit(:player, char_id)
+  end
+
+  test "a reconcile requested during a reconcile does not start a map twice" do
+    manager = start_manager([@a, @b])
+
+    tasks = for _n <- 1..3, do: Task.async(fn -> MapManager.reconcile(manager) end)
+    send(manager, :reconcile)
+
+    assert Enum.map(tasks, &Task.await/1) == [:ok, :ok, :ok]
+    assert_receive {:on_init, true}
+    assert_receive {:map_lifecycle, :initialized}
+    refute_receive {:on_init, _again}
+    refute_receive {:map_lifecycle, _again}
+  end
+
+  test "a map with an owner elsewhere is not started" do
+    opts = [key: {:map, @a}, value: %{node: :other@host, zone: nil}, anchor: self()]
+    {:ok, _pid} = DynamicSupervisor.start_child(Cluster.owner_supervisor(), {Entry, opts})
+    manager = start_manager([@a, @b])
+
+    assert :ok = MapManager.reconcile(manager)
+
+    refute Owner.local?(@a)
+    assert Owner.local?(@b)
+  end
+
+  test "every map is a local unit after boot" do
+    assert_eventually(fn -> MapManager.coordinator_status().initialized end)
+
+    status = MapManager.coordinator_status()
+    maps = Placement.automatic() -- [Placement.world()]
+
+    assert Enum.all?([Placement.world() | maps], &Owner.local?/1)
+    assert status.successful == length(maps)
+    assert status.failed == 0
+  end
+end

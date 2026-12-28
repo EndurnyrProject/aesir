@@ -448,6 +448,32 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ServerTest do
       refute_received {:seed, ^owned_id}
     end
 
+    test "receives one castle when its map starts after boot", %{server: server} do
+      test_pid = self()
+      [castle, other | _rest] = CastleDb.all()
+
+      stub(CastleMobs, :seed, fn seeded ->
+        send(test_pid, {:seed, seeded.id})
+        :ok
+      end)
+
+      stub(Coordinator, :summon_mob, fn map, @emperium_mob_id, _, _, _ ->
+        send(test_pid, {:emperium, map})
+        {:ok, System.unique_integer([:positive])}
+      end)
+
+      send(server, {:map_lifecycle, {:started, castle.map}})
+      send(server, {:map_lifecycle, {:started, "prontera"}})
+      send(server, {:map_lifecycle, {:stopped, other.map}})
+
+      castle_id = castle.id
+      map = castle.map
+      assert_receive {:seed, ^castle_id}, 200
+      assert_receive {:emperium, ^map}, 200
+      refute_receive {:seed, _other}, 100
+      assert Process.alive?(server)
+    end
+
     test "does nothing when the agit is active", %{server: server} do
       stub(Coordinator, :summon_mob, fn _, _, _, _, _opts -> {:ok, 1} end)
       stub(Announcement, :to_all, fn _opts -> :ok end)

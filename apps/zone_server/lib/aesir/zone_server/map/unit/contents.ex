@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Map.Unit.Contents do
 
   require Logger
 
+  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.EtsTable.Scopes
   alias Aesir.ZoneServer.Map.BossRespawn
   alias Aesir.ZoneServer.Map.Coordinator
@@ -58,8 +59,13 @@ defmodule Aesir.ZoneServer.Map.Unit.Contents do
       Enum.each(castles, &CastleStore.init/1)
       :ok = CastleStore.hydrate(rows)
       Enum.each(castles, &Services.sync/1)
-      BossRespawn.reconcile(maps -- [Placement.world()])
+      reconcile_bosses(maps -- [Placement.world()])
     end
+  end
+
+  # Off in the test environment, where a map can start outside a database sandbox.
+  defp reconcile_bosses(maps) do
+    if Config.boss_respawn_reconcile_on_boot?(), do: BossRespawn.reconcile(maps), else: :ok
   end
 
   # A castle started without its owner would be open to conquest, so a failed
