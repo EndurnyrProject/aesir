@@ -255,6 +255,33 @@ defmodule Aesir.ZoneServer.Map.BossReconciliationTest do
     %{mob | spawn_ref: boss_spawn(1), x: 90, y: 95, dir: 3, tomb_killer: "Champion"}
   end
 
+  describe "reconciling given maps" do
+    test "replaces only the given maps' deadlines" do
+      write_deadline(@one_boss, @osiris_id, -60)
+      write_deadline(@two_bosses, @osiris_id, -60)
+      :ok = BossRespawn.reconcile([@one_boss])
+
+      assert %{@osiris_id => [_row]} = BossRespawn.deadlines_for(@one_boss)
+      assert BossRespawn.deadlines_for(@two_bosses) == %{}
+
+      Repo.delete_all(Row)
+      :ok = BossRespawn.reconcile([@two_bosses])
+
+      assert %{@osiris_id => [_row]} = BossRespawn.deadlines_for(@one_boss)
+    end
+
+    test "forget/1 drops one map's deadlines" do
+      write_deadline(@one_boss, @osiris_id, -60)
+      write_deadline(@two_bosses, @osiris_id, -60)
+      :ok = BossRespawn.reconcile()
+
+      assert :ok = BossRespawn.forget(@one_boss)
+
+      assert BossRespawn.deadlines_for(@one_boss) == %{}
+      assert %{@osiris_id => [_row]} = BossRespawn.deadlines_for(@two_bosses)
+    end
+  end
+
   defp boss_spawn(amount) do
     build(:mob_spawn, mob: @osiris_id, amount: amount, respawn_time: 60_000, boss: true)
   end

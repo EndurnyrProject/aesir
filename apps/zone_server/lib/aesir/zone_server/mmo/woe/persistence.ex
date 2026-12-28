@@ -158,8 +158,16 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Persistence do
   guardian state.
   """
   @spec load_all() :: %{non_neg_integer() => row()}
-  def load_all do
-    from(g in GuildCastle,
+  def load_all, do: load_rows(GuildCastle)
+
+  @doc "Returns `%{castle_id => row}` for the given castles, as `load_all/0` does for all."
+  @spec load([non_neg_integer()]) :: %{non_neg_integer() => row()}
+  def load(castle_ids) when is_list(castle_ids),
+    do: load_rows(from(g in GuildCastle, where: g.castle_id in ^castle_ids))
+
+  @spec load_rows(Ecto.Queryable.t()) :: %{non_neg_integer() => row()}
+  defp load_rows(queryable) do
+    from(g in queryable,
       select:
         {g.castle_id,
          %{

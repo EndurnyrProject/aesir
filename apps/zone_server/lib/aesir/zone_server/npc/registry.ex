@@ -96,7 +96,9 @@ defmodule Aesir.ZoneServer.Npc.Registry do
           by_unit: by_unit(),
           by_name: by_name(),
           by_label: by_label(),
-          touch_rects: touch_rects()
+          touch_rects: touch_rects(),
+          by_map: %{optional(String.t() | nil) => [entry()]},
+          single_map_modules: %{optional(String.t() | nil) => [module()]}
         }
 
   @doc """
@@ -244,6 +246,21 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   @spec entries_for_label(String.t()) :: [{module(), non_neg_integer()}]
   def entries_for_label(label), do: Map.get(registry().by_label, label, [])
 
+  @doc "The ids of the NPCs placed on `map`; `nil` selects the floating ones."
+  @spec gids_on(String.t() | nil) :: [non_neg_integer()]
+  def gids_on(map) do
+    for {_module, placement} <- Map.get(registry().by_map, map, []),
+        uniq: true,
+        do: entity_id(placement)
+  end
+
+  @doc """
+  The modules whose every placement is on `map` (`nil`: floating), so their
+  module-wide state belongs to that map alone.
+  """
+  @spec modules_only_on(String.t() | nil) :: [module()]
+  def modules_only_on(map), do: Map.get(registry().single_map_modules, map, [])
+
   @doc """
   Returns every distinct event label declared by a registered module's
   `events/0`.
@@ -352,13 +369,28 @@ defmodule Aesir.ZoneServer.Npc.Registry do
         fn {_module, placement} -> touch_rect(placement) end
       )
 
+    by_map = Enum.group_by(entries, fn {_module, placement} -> placement.map end)
+
+    single_map_modules =
+      entries
+      |> Enum.group_by(&elem(&1, 0), fn {_module, placement} -> placement.map end)
+      |> Enum.flat_map(fn {module, maps} ->
+        case Enum.uniq(maps) do
+          [map] -> [{map, module}]
+          _several -> []
+        end
+      end)
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
     %{
       entries: entries,
       cells: cells,
       by_unit: by_unit,
       by_name: by_name,
       by_label: by_label,
-      touch_rects: touch_rects
+      touch_rects: touch_rects,
+      by_map: by_map,
+      single_map_modules: single_map_modules
     }
   end
 

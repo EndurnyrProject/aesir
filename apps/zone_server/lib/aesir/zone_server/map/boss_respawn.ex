@@ -38,6 +38,7 @@ defmodule Aesir.ZoneServer.Map.BossRespawn do
 
   @typedoc "Pending respawn deadlines for one map, keyed by mob id, earliest first."
   @type deadlines :: %{integer() => [Row.t()]}
+  @typep cache :: %{String.t() => deadlines()}
 
   @doc """
   Writes the pending deadline row for a boss that just died.
@@ -162,9 +163,31 @@ defmodule Aesir.ZoneServer.Map.BossRespawn do
   restart durability is acceptable, taking the zone server down with it is not.
   """
   @spec reconcile() :: :ok
-  def reconcile do
+  def reconcile, do: reconcile_rows(fn -> list_pending() end, fn _cached, by_map -> by_map end)
+
+  @doc """
+  Replaces the cached deadlines of `maps` from the database, as `reconcile/0`
+  does for every map, leaving the other maps' deadlines as they are. A map
+  that starts after boot reads rows written since, by whoever ran it before.
+  """
+  @spec reconcile([String.t()]) :: :ok
+  def reconcile(maps) when is_list(maps) do
+    reconcile_rows(
+      fn -> Repo.all(from(r in Row, where: r.map_name in ^maps)) end,
+      fn cached, by_map -> cached |> Map.drop(maps) |> Map.merge(by_map) end
+    )
+  end
+
+  @doc "Drops the cached deadlines of one map."
+  @spec forget(String.t()) :: :ok
+  def forget(map_name) do
+    :persistent_term.put(@pending_key, Map.delete(cached(), map_name))
+  end
+
+  @spec reconcile_rows((-> [Row.t()]), (cache(), cache() -> cache())) :: :ok
+  defp reconcile_rows(load, merge) do
     {by_map, orphans} =
-      list_pending()
+      load.()
       |> Enum.group_by(& &1.map_name)
       |> Enum.reduce({%{}, []}, fn {map_name, rows}, {by_map, orphans} ->
         {matched, unmatched} = match_map_rows(map_name, rows)
@@ -173,7 +196,7 @@ defmodule Aesir.ZoneServer.Map.BossRespawn do
       end)
 
     delete_orphans(orphans)
-    :persistent_term.put(@pending_key, by_map)
+    :persistent_term.put(@pending_key, merge.(cached(), by_map))
 
     :ok
   rescue
@@ -182,10 +205,13 @@ defmodule Aesir.ZoneServer.Map.BossRespawn do
         "Boss respawn reconciliation unavailable, deadlines not restored: #{inspect(error)}"
       )
 
-      :persistent_term.put(@pending_key, %{})
+      :persistent_term.put(@pending_key, merge.(cached(), %{}))
 
       :ok
   end
+
+  @spec cached() :: cache()
+  defp cached, do: :persistent_term.get(@pending_key, %{})
 
   @doc """
   Returns the reconciled deadlines for `map_name`, keyed by mob id.
@@ -194,11 +220,7 @@ defmodule Aesir.ZoneServer.Map.BossRespawn do
   pending boss.
   """
   @spec deadlines_for(String.t()) :: deadlines()
-  def deadlines_for(map_name) do
-    @pending_key
-    |> :persistent_term.get(%{})
-    |> Map.get(map_name, %{})
-  end
+  def deadlines_for(map_name), do: Map.get(cached(), map_name, %{})
 
   @spec match_map_rows(String.t(), [Row.t()]) :: {deadlines(), [Row.t()]}
   defp match_map_rows(map_name, rows) do

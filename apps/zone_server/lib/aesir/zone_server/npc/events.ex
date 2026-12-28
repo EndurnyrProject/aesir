@@ -158,16 +158,26 @@ defmodule Aesir.ZoneServer.Npc.Events do
   and killed. Always returns `:ok` so the boot sequence proceeds regardless of
   outcome.
   """
-  @spec run_on_init(timeout: non_neg_integer()) :: :ok
+  @spec run_on_init(timeout: non_neg_integer(), maps: [String.t() | nil]) :: :ok
   def run_on_init(opts \\ []) do
     timeout = Keyword.get(opts, :timeout, @on_init_timeout)
 
     "OnInit"
     |> Registry.entries_for_label()
+    |> on_maps(Keyword.get(opts, :maps))
     |> Enum.map(&start_on_init_task/1)
     |> await_on_init(timeout)
 
     :ok
+  end
+
+  @spec on_maps([{module(), non_neg_integer()}], [String.t() | nil] | nil) ::
+          [{module(), non_neg_integer()}]
+  defp on_maps(entries, nil), do: entries
+
+  defp on_maps(entries, maps) do
+    gids = maps |> Enum.flat_map(&Registry.gids_on/1) |> MapSet.new()
+    Enum.filter(entries, fn {_module, gid} -> MapSet.member?(gids, gid) end)
   end
 
   @doc """

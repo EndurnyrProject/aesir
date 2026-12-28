@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.CastleStore do
 
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb
+  alias Aesir.ZoneServer.Mmo.Woe.CastleDb.Castle
   alias Aesir.ZoneServer.Mmo.Woe.Persistence
 
   @typedoc "Runtime state of a castle, rebuilt from its ETS row."
@@ -46,13 +47,15 @@ defmodule Aesir.ZoneServer.Mmo.Woe.CastleStore do
   already-hydrated row.
   """
   @spec init() :: :ok
-  def init do
-    Enum.each(CastleDb.all(), fn castle ->
-      :ets.insert_new(
-        table_for(:castle_states),
-        {castle.id, nil, false, 0, nil, 0, 0, 0, 0, [], false}
-      )
-    end)
+  def init, do: Enum.each(CastleDb.all(), &init/1)
+
+  @doc "Seeds the neutral row of one castle, as `init/0` does for every castle."
+  @spec init(Castle.t()) :: :ok
+  def init(%Castle{id: castle_id}) do
+    :ets.insert_new(
+      table_for(:castle_states),
+      {castle_id, nil, false, 0, nil, 0, 0, 0, 0, [], false}
+    )
 
     :ok
   end

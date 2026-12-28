@@ -144,13 +144,12 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Services do
   rows.
   """
   @spec sync_all() :: :ok
-  def sync_all do
-    Enum.each(CastleDb.all(), fn castle ->
-      set_kafra_enabled(castle.id, CastleStore.kafra?(castle.id))
-    end)
+  def sync_all, do: Enum.each(CastleDb.all(), &sync/1)
 
-    :ok
-  end
+  @doc "Syncs one castle's Kafra placement visibility from its stored flag."
+  @spec sync(Castle.t()) :: :ok
+  def sync(%Castle{id: castle_id}),
+    do: set_kafra_enabled(castle_id, CastleStore.kafra?(castle_id))
 
   @doc """
   Rebroadcasts a spawn packet for every outside and inside flag belonging to
