@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore do
   import Aesir.ZoneServer.EtsTable, only: [table_for: 1]
 
   alias Aesir.ZoneServer.Geometry
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItem
 
   @doc """
@@ -21,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore do
   """
   @spec put(String.t(), GroundItem.t()) :: :ok
   def put(map_name, %GroundItem{id: id} = item) do
+    Owner.ensure_local!(map_name)
     :ets.insert(table_for(:ground_items), {{map_name, id}, item})
     :ok
   end
@@ -31,6 +33,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore do
   """
   @spec query_in_range(String.t(), integer(), integer(), non_neg_integer()) :: [GroundItem.t()]
   def query_in_range(map_name, x, y, range) do
+    Owner.ensure_local!(map_name)
+
     table_for(:ground_items)
     |> :ets.match_object({{map_name, :_}, :_})
     |> Enum.map(fn {_key, item} -> item end)
@@ -46,6 +50,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore do
   """
   @spec get(String.t(), pos_integer()) :: {:ok, GroundItem.t()} | {:error, :gone}
   def get(map_name, ground_id) do
+    Owner.ensure_local!(map_name)
+
     case :ets.lookup(table_for(:ground_items), {map_name, ground_id}) do
       [{_key, item}] -> {:ok, item}
       [] -> {:error, :gone}
@@ -60,6 +66,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore do
   """
   @spec claim(String.t(), pos_integer()) :: {:ok, GroundItem.t()} | {:error, :gone}
   def claim(map_name, ground_id) do
+    Owner.ensure_local!(map_name)
+
     case :ets.take(table_for(:ground_items), {map_name, ground_id}) do
       [{_key, item}] -> {:ok, item}
       [] -> {:error, :gone}
@@ -79,6 +87,7 @@ defmodule Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore do
   """
   @spec expire_due(String.t(), integer(), non_neg_integer()) :: [GroundItem.t()]
   def expire_due(map_name, now, ttl_ms) do
+    Owner.ensure_local!(map_name)
     cutoff = now - ttl_ms
     table = table_for(:ground_items)
 

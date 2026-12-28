@@ -14,6 +14,8 @@ defmodule Aesir.ZoneServer.Unit.SpatialIndex do
   """
   import Aesir.ZoneServer.EtsTable, only: [table_for: 1]
 
+  alias Aesir.ZoneServer.Map.Owner
+
   # 8x8 map cells per grid cell
   @cell_size 8
 
@@ -24,6 +26,7 @@ defmodule Aesir.ZoneServer.Unit.SpatialIndex do
   """
   @spec add_unit(atom(), integer(), integer(), integer(), String.t()) :: :ok
   def add_unit(unit_type, unit_id, x, y, map_name) do
+    Owner.ensure_local!(map_name)
     :ets.insert(unit_positions_table(), {{unit_type, unit_id}, {map_name, x, y}})
     :ets.insert(map_units_table(), {{map_name, unit_type, unit_id}})
     cell_add(cell_key(map_name, x, y), unit_type, unit_id)
@@ -34,6 +37,7 @@ defmodule Aesir.ZoneServer.Unit.SpatialIndex do
   """
   @spec update_unit_position(atom(), integer(), integer(), integer(), String.t()) :: :ok
   def update_unit_position(unit_type, unit_id, new_x, new_y, new_map) do
+    Owner.ensure_local!(new_map)
     key = {unit_type, unit_id}
 
     case :ets.lookup(unit_positions_table(), key) do
@@ -139,6 +143,7 @@ defmodule Aesir.ZoneServer.Unit.SpatialIndex do
   @spec get_units_in_area(atom(), String.t(), integer(), integer(), integer(), integer()) ::
           [integer()]
   def get_units_in_area(unit_type, map_name, x1, y1, x2, y2) do
+    Owner.ensure_local!(map_name)
     x_min = min(x1, x2)
     x_max = max(x1, x2)
     y_min = min(y1, y2)
@@ -173,6 +178,8 @@ defmodule Aesir.ZoneServer.Unit.SpatialIndex do
   """
   @spec units_in_cell(String.t(), integer(), integer()) :: [{atom(), integer()}]
   def units_in_cell(map_name, x, y) do
+    Owner.ensure_local!(map_name)
+
     {mobs, others} =
       block_entries(cell_key(map_name, x, y), map_name, &(&1 == x and &2 == y))
 
@@ -193,6 +200,7 @@ defmodule Aesir.ZoneServer.Unit.SpatialIndex do
   @spec units_in_area(String.t(), integer(), integer(), integer(), integer()) ::
           [{atom(), integer()}]
   def units_in_area(map_name, x1, y1, x2, y2) do
+    Owner.ensure_local!(map_name)
     {x_min, x_max} = Enum.min_max([x1, x2])
     {y_min, y_max} = Enum.min_max([y1, y2])
     inside? = fn ux, uy -> ux >= x_min and ux <= x_max and uy >= y_min and uy <= y_max end
@@ -290,6 +298,8 @@ defmodule Aesir.ZoneServer.Unit.SpatialIndex do
   `{map_name, unit_type, _}` prefix instead of scanning every unit position.
   """
   def get_units_on_map(unit_type, map_name) do
+    Owner.ensure_local!(map_name)
+
     :ets.select(map_units_table(), [
       {{{map_name, unit_type, :"$1"}}, [], [:"$1"]}
     ])
@@ -299,6 +309,8 @@ defmodule Aesir.ZoneServer.Unit.SpatialIndex do
   Gets count of units of a specific type on a map.
   """
   def count_units_on_map(unit_type, map_name) do
+    Owner.ensure_local!(map_name)
+
     :ets.select_count(map_units_table(), [
       {{{map_name, unit_type, :_}}, [], [true]}
     ])

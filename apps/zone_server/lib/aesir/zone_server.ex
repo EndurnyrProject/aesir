@@ -166,12 +166,10 @@ defmodule Aesir.ZoneServer do
   # The character enters on its saved map, and a login on a `nosave` map then
   # moves to the save point: this node must run both.
   defp ensure_maps_local(character) do
-    maps =
-      if return_to_save_point?(character.last_map),
-        do: [character.last_map, character.save_map],
-        else: [character.last_map]
-
-    if Enum.all?(maps, &Owner.serves?/1), do: :ok, else: {:error, :map_unavailable}
+    if Owner.serves?(character.last_map) and
+         (not return_to_save_point?(character.last_map) or Owner.serves?(character.save_map)),
+       do: :ok,
+       else: {:error, :map_unavailable}
   end
 
   # A jailed player stays in jail; any other `nosave` map sends a login to the

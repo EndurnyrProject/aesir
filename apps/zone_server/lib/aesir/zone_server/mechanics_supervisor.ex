@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
   alias Aesir.Commons.Application, as: CommonsApplication
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Mmo.Homunculus.Catalogs, as: HomunculusCatalogs
   alias Aesir.ZoneServer.Mmo.ItemDrop.LevelPenalty
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemGroups
@@ -59,6 +60,9 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
     :ok = Placement.validate!()
     :ok = MapFlags.reload()
     :ok = CastleVerifier.verify!()
+
+    # Switched on after the checks above, which read maps before any runs.
+    :ok = Owner.set_guard(Application.get_env(:zone_server, :locality_guard, false))
 
     # `Map.MapManager` is last: it starts the map units at once, and they need
     # every process above, the WoE server listening for them included.

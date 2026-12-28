@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Storage do
   """
   import Aesir.ZoneServer.EtsTable, only: [table_for: 1]
 
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
 
@@ -111,6 +112,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Storage do
           Group.t()
         ]
   def get_visible_groups_in_range(map_name, x, y, range) do
+    Owner.ensure_local!(map_name)
+
     indexed_group_ids_in_range(map_name, x, y, range)
     |> indexed_groups()
     |> Enum.sort_by(& &1.group_id)
@@ -212,6 +215,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Storage do
   """
   @spec get_groups_at_cell(String.t(), integer(), integer()) :: [Group.t()]
   def get_groups_at_cell(map_name, x, y) do
+    Owner.ensure_local!(map_name)
+
     :skill_unit_coordinate_index
     |> table_for()
     |> :ets.lookup({map_name, x, y})

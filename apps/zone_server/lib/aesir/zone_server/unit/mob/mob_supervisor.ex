@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSupervisor do
   use DynamicSupervisor
   require Logger
 
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -35,6 +36,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSupervisor do
   """
   @spec spawn_mob(String.t(), MobState.t(), keyword()) :: {:ok, pid()} | {:error, term()}
   def spawn_mob(map_name, mob_state, opts \\ []) do
+    Owner.ensure_local!(map_name)
+
     child_spec = %{
       id: MobSession,
       start:
@@ -68,6 +71,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSupervisor do
   """
   @spec terminate_mob(String.t(), pid()) :: :ok | {:error, :not_found}
   def terminate_mob(map_name, pid) when is_pid(pid) do
+    Owner.ensure_local!(map_name)
     DynamicSupervisor.terminate_child(server(map_name), pid)
   end
 
@@ -77,6 +81,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSupervisor do
   """
   @spec get_mob_processes(String.t()) :: [pid()]
   def get_mob_processes(map_name) do
+    Owner.ensure_local!(map_name)
+
     case GenServer.whereis(server(map_name)) do
       nil ->
         []
@@ -109,6 +115,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSupervisor do
   """
   @spec drive_hard_ai(String.t(), [integer()]) :: :ok
   def drive_hard_ai(map_name, player_ids) do
+    Owner.ensure_local!(map_name)
+
     Enum.each(player_ids, fn player_id ->
       case SpatialIndex.get_unit_position(:player, player_id) do
         {:ok, {x, y, ^map_name}} ->

@@ -40,6 +40,7 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
 
   alias Aesir.ZoneServer.Db.Source
   alias Aesir.ZoneServer.Map.MapFlags.StaticFlags
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Mmo.DataLoader
   alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb
@@ -193,6 +194,8 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
   """
   @spec get(map_name(), flag()) :: boolean()
   def get(map_name, flag) when flag in @flags do
+    Owner.ensure_local!(map_name)
+
     case :ets.lookup(overlay_table(), {map_name, flag}) do
       [{_, value}] -> value
       [] -> static(map_name, flag)
@@ -206,6 +209,7 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
   """
   @spec set_runtime(map_name(), flag(), boolean()) :: :ok
   def set_runtime(map_name, flag, value) when flag in @flags do
+    Owner.ensure_local!(map_name)
     previous = get(map_name, flag)
     :ets.insert(overlay_table(), {{map_name, flag}, value})
     notify_gvg_transition(map_name, flag, previous, get(map_name, flag))
@@ -219,6 +223,7 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
   """
   @spec clear_runtime(map_name(), flag()) :: :ok
   def clear_runtime(map_name, flag) when flag in @flags do
+    Owner.ensure_local!(map_name)
     previous = get(map_name, flag)
     :ets.delete(overlay_table(), {map_name, flag})
     notify_gvg_transition(map_name, flag, previous, get(map_name, flag))

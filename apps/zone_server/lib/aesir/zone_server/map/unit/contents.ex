@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Map.Unit.Contents do
   alias Aesir.ZoneServer.EtsTable.Scopes
   alias Aesir.ZoneServer.Map.BossRespawn
   alias Aesir.ZoneServer.Map.Coordinator
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb
   alias Aesir.ZoneServer.Mmo.Woe.CastleStore
@@ -55,12 +56,15 @@ defmodule Aesir.ZoneServer.Map.Unit.Contents do
   def prepare(maps) do
     castles = for map <- maps, {:ok, castle} <- [CastleDb.by_map(map)], do: castle
 
-    with {:ok, rows} <- load_castles(castles) do
-      Enum.each(castles, &CastleStore.init/1)
-      :ok = CastleStore.hydrate(rows)
-      Enum.each(castles, &Services.sync/1)
-      reconcile_bosses(maps -- [Placement.world()])
-    end
+    # The maps have no unit yet.
+    Owner.unguarded(maps, fn ->
+      with {:ok, rows} <- load_castles(castles) do
+        Enum.each(castles, &CastleStore.init/1)
+        :ok = CastleStore.hydrate(rows)
+        Enum.each(castles, &Services.sync/1)
+        reconcile_bosses(maps -- [Placement.world()])
+      end
+    end)
   end
 
   # Off in the test environment, where a map can start outside a database sandbox.
@@ -100,12 +104,15 @@ defmodule Aesir.ZoneServer.Map.Unit.Contents do
 
   @impl __MODULE__
   def sweep(map) do
-    sweep_npcs(npc_map(map))
-    sweep_units(map)
+    # A sweep runs with the map's unit gone, or not started yet.
+    Owner.unguarded([map], fn ->
+      sweep_npcs(npc_map(map))
+      sweep_units(map)
 
-    for {module, function} <- owned(:map_owned), do: apply(module, function, [map])
+      for {module, function} <- owned(:map_owned), do: apply(module, function, [map])
 
-    BossRespawn.forget(map)
+      BossRespawn.forget(map)
+    end)
   end
 
   defp sweep_npcs(npc_map) do

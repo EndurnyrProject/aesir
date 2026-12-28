@@ -73,13 +73,44 @@ defmodule Aesir.ZoneServer.Map.Owner do
   """
   @spec ensure_local!(String.t()) :: :ok
   def ensure_local!(map) do
-    if :persistent_term.get(@guard_key, false) and not local?(map) do
+    if :persistent_term.get(@guard_key, false) and not reachable?(canonical(map)) do
       raise ArgumentError,
             "map #{inspect(map)} does not run on this node; " <>
               "its state must be reached through its owner (#{inspect(lookup(map))})"
     end
 
     :ok
+  end
+
+  defp reachable?(map) do
+    Registry.lookup(@registry, {:unit, map}) != [] or
+      Registry.lookup(@registry, {:unguarded, map}) != []
+  end
+
+  @doc """
+  Runs `fun` with the guard lifted for `maps`, for every process of this node.
+
+  It is for the code that handles a map with no unit here on purpose: what
+  prepares a map before its unit starts, and what removes or reads the rows a
+  map left behind on this node.
+  """
+  @spec unguarded([String.t()], (-> result)) :: result when result: term()
+  def unguarded(maps, fun) do
+    if :persistent_term.get(@guard_key, false) do
+      held =
+        for map <- maps,
+            key = {:unguarded, canonical(map)},
+            match?({:ok, _owner}, Registry.register(@registry, key, nil)),
+            do: key
+
+      try do
+        fun.()
+      after
+        Enum.each(held, &Registry.unregister(@registry, &1))
+      end
+    else
+      fun.()
+    end
   end
 
   defp canonical(map), do: String.replace_suffix(map, ".gat", "")

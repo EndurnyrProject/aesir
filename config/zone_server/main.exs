@@ -16,6 +16,11 @@ config :zone_server, :placement,
   zone: {:hush, SystemEnvironment, "ZONE_NAME", optional: true},
   zones: %{}
 
+# Raise when a store of map state is read or written for a map that does not
+# run on this node, instead of answering as if the map were empty. A
+# development aid for finding code that must go through the map's owner.
+config :zone_server, locality_guard: config_env() == :dev
+
 # Player view range: the cell radius a client is told about.
 # Drives entity visibility, combat/skill/effect broadcasts, and the radius within
 # which a client may acquire an attack/skill target.

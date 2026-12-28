@@ -447,8 +447,11 @@ defmodule Aesir.ZoneServer.Map.MapManager do
   end
 
   defp kick_players(map, node) do
+    # The players a map left behind on this node.
+    players = Owner.unguarded([map], fn -> SpatialIndex.get_players_on_map(map) end)
+
     accounts =
-      for char_id <- SpatialIndex.get_players_on_map(map),
+      for char_id <- players,
           {:ok, {_module, %{account_id: account_id}, _pid}} <-
             [UnitRegistry.get_unit(:player, char_id)],
           do: account_id

@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Map.Cell do
 
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapData
+  alias Aesir.ZoneServer.Map.Owner
 
   @uint32_max 0xFFFF_FFFF
 
@@ -39,7 +40,7 @@ defmodule Aesir.ZoneServer.Map.Cell do
   def put(map_name, x, y, source_kind, source_id, traits)
       when is_binary(map_name) and is_integer(x) and x >= 0 and is_integer(y) and y >= 0 and
              is_atom(source_kind) and is_integer(source_id) and source_id >= 0 do
-    map_name = canonical_map_name(map_name)
+    map_name = owned_map_name(map_name)
     contribution = Map.new(traits)
     validate_contribution!(contribution)
     key = {map_name, x, y, source_kind, source_id}
@@ -55,7 +56,7 @@ defmodule Aesir.ZoneServer.Map.Cell do
   def put_traits(map_name, x, y, source_kind, source_id, traits)
       when is_binary(map_name) and is_integer(x) and x >= 0 and is_integer(y) and y >= 0 and
              is_atom(source_kind) and is_integer(source_id) and source_id >= 0 do
-    map_name = canonical_map_name(map_name)
+    map_name = owned_map_name(map_name)
     key = {map_name, x, y, source_kind, source_id}
 
     transaction(fn ->
@@ -72,7 +73,7 @@ defmodule Aesir.ZoneServer.Map.Cell do
   def remove_traits(map_name, x, y, source_kind, source_id, keys)
       when is_binary(map_name) and is_integer(x) and x >= 0 and is_integer(y) and y >= 0 and
              is_atom(source_kind) and is_integer(source_id) and source_id >= 0 do
-    map_name = canonical_map_name(map_name)
+    map_name = owned_map_name(map_name)
     key = {map_name, x, y, source_kind, source_id}
 
     transaction(fn ->
@@ -105,7 +106,7 @@ defmodule Aesir.ZoneServer.Map.Cell do
   @spec delete(String.t(), integer(), integer(), atom(), non_neg_integer()) :: :ok
   def delete(map_name, x, y, source_kind, source_id) do
     map_name
-    |> canonical_map_name()
+    |> owned_map_name()
     |> delete_at(x, y, source_kind, source_id)
   end
 
@@ -162,7 +163,7 @@ defmodule Aesir.ZoneServer.Map.Cell do
   @doc "Returns whether a cell permits traversal after all contributions are applied."
   @spec traversable?(String.t(), integer(), integer()) :: boolean()
   def traversable?(map_name, x, y) do
-    map_name = canonical_map_name(map_name)
+    map_name = owned_map_name(map_name)
 
     base?(map_name, x, y, &MapData.walkable?/3) and
       not Enum.any?(contributions(map_name, x, y), &Map.get(&1, :blocks_movement, false))
@@ -171,7 +172,7 @@ defmodule Aesir.ZoneServer.Map.Cell do
   @doc "Returns whether base terrain or any contribution blocks projectiles."
   @spec blocks_projectiles?(String.t(), integer(), integer()) :: boolean()
   def blocks_projectiles?(map_name, x, y) do
-    map_name = canonical_map_name(map_name)
+    map_name = owned_map_name(map_name)
 
     case MapCache.get(map_name) do
       {:ok, %MapData{xs: xs, ys: ys}} when x < 0 or y < 0 or x >= xs - 1 or y >= ys - 1 ->
@@ -209,7 +210,7 @@ defmodule Aesir.ZoneServer.Map.Cell do
   @spec placeable?(String.t(), integer(), integer()) :: boolean()
   def placeable?(map_name, x, y) do
     map_name
-    |> canonical_map_name()
+    |> owned_map_name()
     |> base?(x, y, &MapData.walkable?/3)
   end
 
@@ -223,7 +224,7 @@ defmodule Aesir.ZoneServer.Map.Cell do
       do: {:error, :no_walkable_cell}
 
   def random_traversable(map_name, max_attempts) do
-    map_name = canonical_map_name(map_name)
+    map_name = owned_map_name(map_name)
 
     with {:ok, %MapData{xs: xs, ys: ys}} <- MapCache.get(map_name) do
       random_traversable(map_name, xs, ys, max_attempts)
@@ -236,7 +237,7 @@ defmodule Aesir.ZoneServer.Map.Cell do
   """
   @spec random_traversable_inland(String.t()) :: {:ok, {integer(), integer()}} | :error
   def random_traversable_inland(map_name) do
-    map_name = canonical_map_name(map_name)
+    map_name = owned_map_name(map_name)
 
     case MapCache.get(map_name) do
       {:ok, %MapData{xs: xs, ys: ys}} ->
@@ -270,7 +271,7 @@ defmodule Aesir.ZoneServer.Map.Cell do
           ({integer(), integer()} -> boolean())
         ) :: {integer(), integer()}
   def random_traversable_near(map_name, center, range, accept? \\ fn _cell -> true end) do
-    map_name = canonical_map_name(map_name)
+    map_name = owned_map_name(map_name)
 
     case MapCache.get(map_name) do
       {:ok, %MapData{xs: xs, ys: ys}} ->
@@ -306,7 +307,7 @@ defmodule Aesir.ZoneServer.Map.Cell do
   @spec dynamically_blocked?(String.t(), integer(), integer()) :: boolean()
   def dynamically_blocked?(map_name, x, y) do
     map_name
-    |> canonical_map_name()
+    |> owned_map_name()
     |> contributions(x, y)
     |> Enum.any?(&Map.get(&1, :blocks_movement, false))
   end
@@ -315,7 +316,7 @@ defmodule Aesir.ZoneServer.Map.Cell do
   @spec icewall?(String.t(), integer(), integer()) :: boolean()
   def icewall?(map_name, x, y) do
     map_name
-    |> canonical_map_name()
+    |> owned_map_name()
     |> contributions(x, y)
     |> Enum.any?(&Map.get(&1, :icewall, false))
   end
@@ -323,7 +324,7 @@ defmodule Aesir.ZoneServer.Map.Cell do
   @doc "Returns a permanent, temporary, or Water Ball token source at the cell."
   @spec water_source(String.t(), integer(), integer()) :: WaterSource.t() | nil
   def water_source(map_name, x, y) do
-    map_name = canonical_map_name(map_name)
+    map_name = owned_map_name(map_name)
 
     case base_map(map_name, x, y) do
       nil ->
@@ -337,7 +338,7 @@ defmodule Aesir.ZoneServer.Map.Cell do
   @doc "Returns whether an exclusive terrain contribution owns the coordinate."
   @spec exclusive_contribution?(String.t(), integer(), integer()) :: boolean()
   def exclusive_contribution?(map_name, x, y) do
-    map_name = canonical_map_name(map_name)
+    map_name = owned_map_name(map_name)
 
     Enum.any?(contributions(map_name, x, y), &Map.get(&1, :exclusive, false))
   end
@@ -452,6 +453,12 @@ defmodule Aesir.ZoneServer.Map.Cell do
   end
 
   defp canonical_map_name(map_name), do: String.replace_suffix(map_name, ".gat", "")
+
+  # The name of a map whose cells are read or written: it must run on this node.
+  defp owned_map_name(map_name) do
+    :ok = Owner.ensure_local!(map_name)
+    canonical_map_name(map_name)
+  end
 
   defp transaction(fun) do
     :global.trans({__MODULE__, table_for(:dynamic_cell_contributions)}, fun, [node()])
