@@ -53,6 +53,13 @@ defmodule Aesir.ZoneServer.Npc.Touch do
     end
   end
 
+  @doc "Frees `gid` whoever holds it."
+  @spec clear_npc(non_neg_integer()) :: :ok
+  def clear_npc(gid) do
+    :ets.delete(@table, gid)
+    :ok
+  end
+
   @doc "The char_id attached to `gid`, or `nil` when the NPC is free."
   @spec toucher(non_neg_integer()) :: integer() | nil
   def toucher(gid) do

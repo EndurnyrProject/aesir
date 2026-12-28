@@ -2459,6 +2459,21 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
     end
   end
 
+  test "clear_map/1 destroys every group on the map and leaves other maps" do
+    manager = start_manager(10_000)
+
+    assert :ok = Manager.register(manager, trap_group(1, map_name: "prontera"))
+    assert :ok = Manager.register(manager, trap_group(2, map_name: "izlude"))
+
+    assert :ok = Manager.clear_map(manager, "prontera")
+
+    assert Storage.get(1) == nil
+    assert %Group{group_id: 2} = Storage.get(2)
+
+    assert Storage.get_groups_at_cell("prontera", 100, 100) == []
+    assert [%Group{group_id: 2}] = Storage.get_groups_at_cell("izlude", 100, 100)
+  end
+
   test "serializes a concurrent touch before a queued tick and keeps every index consistent" do
     now = 10_000
     manager = start_manager(now)

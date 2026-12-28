@@ -126,6 +126,22 @@ defmodule Aesir.ZoneServer.Map.Cell do
     end)
   end
 
+  @doc "Removes every contribution on one map."
+  @spec clear_map(String.t()) :: :ok
+  def clear_map(map_name) do
+    map_name = canonical_map_name(map_name)
+
+    transaction(fn ->
+      table_for(:dynamic_cell_contributions)
+      |> :ets.match_object({{map_name, :_, :_, :_, :_}, :_})
+      |> Enum.each(fn {{^map_name, x, y, source_kind, source_id} = key, _contribution} ->
+        delete_contribution(key, source_kind, source_id, map_name, x, y)
+      end)
+
+      :ok
+    end)
+  end
+
   @doc "Removes sources of a kind that are absent from the authoritative source IDs."
   @spec prune_source_kind(atom(), [non_neg_integer()]) :: :ok
   def prune_source_kind(source_kind, source_ids) do

@@ -607,9 +607,13 @@ defmodule Aesir.ZoneServer.Npc.Session do
   end
 
   @impl GenServer
-  def terminate(_reason, state) do
-    clear_flags(state.gid)
-    clear_display(state.gid)
+  def terminate(_reason, state), do: clear_npc(state.gid)
+
+  @doc "Removes the flag and display rows of `gid`, whether or not its session runs."
+  @spec clear_npc(non_neg_integer()) :: :ok
+  def clear_npc(gid) do
+    clear_flags(gid)
+    clear_display(gid)
     :ok
   end
 

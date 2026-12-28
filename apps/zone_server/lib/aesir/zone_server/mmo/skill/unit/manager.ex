@@ -160,6 +160,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
   def clear_area(server, map_name, cells),
     do: GenServer.call(server, {:clear_area, map_name, cells})
 
+  @doc "Destroys every group on `map_name`, with the cleanup a destroyed group runs."
+  @spec clear_map(String.t()) :: :ok
+  def clear_map(map_name), do: clear_map(default_server(), map_name)
+
+  @doc false
+  @spec clear_map(server(), String.t()) :: :ok
+  def clear_map(server, map_name), do: GenServer.call(server, {:clear_map, map_name})
+
   @doc "Moves a live group's expiry to `expires_at` (monotonic ms). A no-op for a gone group."
   @spec set_expires_at(non_neg_integer(), integer()) :: :ok
   def set_expires_at(group_id, expires_at),
@@ -424,6 +432,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
           GroupLifecycle.remove_cells(group, area)
       end
     end)
+
+    {:reply, :ok, state}
+  end
+
+  def handle_call({:clear_map, map_name}, _from, state) do
+    for %Group{map_name: ^map_name} = group <- Storage.all() do
+      GroupLifecycle.cleanup_with_reason(group, :SKILL_UNIT_DESPAWN_REASON_DESTROYED)
+    end
 
     {:reply, :ok, state}
   end

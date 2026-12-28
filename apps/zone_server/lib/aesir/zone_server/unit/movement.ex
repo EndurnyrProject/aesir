@@ -336,6 +336,19 @@ defmodule Aesir.ZoneServer.Unit.Movement do
     :ok
   end
 
+  @doc """
+  Drops the pending movement of the units a map owns (monsters, NPCs, skill
+  units), leaving the entries of players and their companions.
+  """
+  @spec clear_map(String.t()) :: :ok
+  def clear_map(map_name) do
+    for unit_type <- [:mob, :npc, :skill_unit] do
+      :ets.match_delete(dirty_table(), {{map_name, unit_type, :_}, :_})
+    end
+
+    :ok
+  end
+
   @doc "Removes a unit from its map's pending movement snapshot."
   @spec clear_dirty(String.t(), unit_type(), unit_id()) :: :ok
   def clear_dirty(map_name, unit_type, unit_id) do

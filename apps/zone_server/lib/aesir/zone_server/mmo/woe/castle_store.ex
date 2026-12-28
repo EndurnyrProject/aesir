@@ -57,6 +57,24 @@ defmodule Aesir.ZoneServer.Mmo.Woe.CastleStore do
     :ok
   end
 
+  @doc "Removes one castle's runtime rows: its state, treasure slots and guardian slots."
+  @spec drop(non_neg_integer()) :: :ok
+  def drop(castle_id) do
+    :ets.delete(table_for(:castle_states), castle_id)
+    :ets.match_delete(table_for(:castle_treasure), {{castle_id, :_}, :_})
+    :ets.match_delete(table_for(:castle_guardians), {{castle_id, :_}, :_})
+    :ok
+  end
+
+  @doc "Removes the runtime rows of the castle on `map_name`, if it is a castle map."
+  @spec clear_map(String.t()) :: :ok
+  def clear_map(map_name) do
+    case CastleDb.by_map(map_name) do
+      {:ok, castle} -> drop(castle.id)
+      :error -> :ok
+    end
+  end
+
   @doc """
   Sets castle owners, economy state, guardians, and Kafra from a full-row map
   (restored from the DB).

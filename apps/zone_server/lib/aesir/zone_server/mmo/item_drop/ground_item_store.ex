@@ -66,6 +66,13 @@ defmodule Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore do
     end
   end
 
+  @doc "Removes every ground item on `map_name`."
+  @spec clear_map(String.t()) :: :ok
+  def clear_map(map_name) do
+    :ets.match_delete(table_for(:ground_items), {{map_name, :_}, :_})
+    :ok
+  end
+
   @doc """
   Removes and returns the ground items on `map_name` whose `dropped_at` is older
   than `now - ttl_ms`. Writer (Coordinator) only.

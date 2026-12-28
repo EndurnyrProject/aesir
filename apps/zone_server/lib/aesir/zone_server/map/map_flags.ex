@@ -227,6 +227,16 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
 
   def clear_runtime(_map_name, _flag), do: :ok
 
+  @doc """
+  Drops every runtime overlay flag of one map, without the notifications of
+  `clear_runtime/2`: it is for a map that is no longer running here.
+  """
+  @spec clear_map(map_name()) :: :ok
+  def clear_map(map_name) do
+    :ets.match_delete(overlay_table(), {{map_name, :_}, :_})
+    :ok
+  end
+
   @doc "Records whether the agit (War of Emperium) window is running."
   @spec set_agit(boolean()) :: :ok
   def set_agit(active?) when is_boolean(active?) do

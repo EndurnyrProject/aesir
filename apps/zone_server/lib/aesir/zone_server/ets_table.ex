@@ -1,4 +1,9 @@
 defmodule Aesir.ZoneServer.EtsTable do
+  @moduledoc """
+  Creates and owns the zone's shared runtime tables. `Aesir.ZoneServer.EtsTable.Scopes`
+  declares who owns the rows of each; a new table must be listed there.
+  """
+
   use Agent
 
   def start_link(opts) do
@@ -10,7 +15,6 @@ defmodule Aesir.ZoneServer.EtsTable do
   defp init_tables(seed) do
     spatial_index_tables(seed)
     movement_tables(seed)
-    core_runtime_tables(seed)
     map_cache_tables(seed)
     status_tables(seed)
     status_effect_tables(seed)
@@ -60,10 +64,6 @@ defmodule Aesir.ZoneServer.EtsTable do
       table_for(:movement_dirty, seed),
       [:set, :public, :named_table, write_concurrency: true]
     )
-  end
-
-  defp core_runtime_tables(seed) do
-    :ets.new(table_for(:status_instances, seed), [:set, :public, :named_table])
   end
 
   defp map_cache_tables(seed) do
@@ -131,17 +131,6 @@ defmodule Aesir.ZoneServer.EtsTable do
   end
 
   defp skill_unit_tables(seed) do
-    :ets.new(
-      table_for(:field_supports, seed),
-      [
-        :set,
-        :public,
-        :named_table,
-        {:read_concurrency, true},
-        {:write_concurrency, true}
-      ]
-    )
-
     :ets.new(
       table_for(:skill_units, seed),
       [
