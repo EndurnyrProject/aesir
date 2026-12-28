@@ -13,7 +13,6 @@ defmodule Aesir.CharServer.Characters do
 
   alias Aesir.CharServer.Auth
   alias Aesir.CharServer.Config.NewCharacter
-  alias Aesir.Commons.InterServer.PubSub
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.SessionManager
   alias Aesir.Commons.Utils
@@ -155,8 +154,7 @@ defmodule Aesir.CharServer.Characters do
   def select_character(account_id, slot) do
     with {:ok, character} <- get_character_by_slot(account_id, slot),
          {:ok, character} <- touch_last_login(character),
-         :ok <- update_character_location(character),
-         :ok <- broadcast_character_selected(account_id, character) do
+         :ok <- update_character_location(character) do
       {:ok, character}
     end
   end
@@ -328,16 +326,9 @@ defmodule Aesir.CharServer.Characters do
     :ok
   end
 
-  defp broadcast_character_selected(account_id, character) do
-    PubSub.broadcast_character_selected(account_id, character.id, character.name)
-    :ok
-  end
-
   defp handle_creation_result(transaction_result, account_id) do
     case transaction_result do
       {:ok, %{character_creation: character}} ->
-        PubSub.broadcast_character_created(account_id, character.id, character.name)
-
         Logger.info(
           "Created character #{character.name} (ID: #{character.id}) for account #{account_id}"
         )

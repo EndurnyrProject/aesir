@@ -19,7 +19,6 @@ defmodule Aesir.AccountServer.DuplicateLoginTest do
 
   setup do
     ClusterTestHelper.clear_all()
-    PubSub.subscribe_to_player_events()
     stub(Auth, :list_character_summaries, fn _account_id -> [] end)
 
     :ok
@@ -28,6 +27,7 @@ defmodule Aesir.AccountServer.DuplicateLoginTest do
   describe "duplicate login prevention" do
     test "replaces a session that only authed at the login server, without a kick" do
       account_id = 200
+      PubSub.subscribe_to_kicks(account_id)
       username = "duplicate_user"
 
       account = %{
@@ -101,6 +101,7 @@ defmodule Aesir.AccountServer.DuplicateLoginTest do
       stub_char_servers()
 
       for {server_type, account_id} <- [char_server: 206, zone_server: 207] do
+        PubSub.subscribe_to_kicks(account_id)
         username = "online_#{account_id}"
         stub_authenticated(username, account_id)
 
@@ -128,6 +129,7 @@ defmodule Aesir.AccountServer.DuplicateLoginTest do
 
     test "reports no char server before an online account, without a kick" do
       account_id = 208
+      PubSub.subscribe_to_kicks(account_id)
       username = "online_208"
       stub_authenticated(username, account_id)
       stub(SessionManager, :get_servers, fn :char_server -> [] end)

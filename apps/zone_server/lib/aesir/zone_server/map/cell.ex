@@ -438,7 +438,7 @@ defmodule Aesir.ZoneServer.Map.Cell do
   defp canonical_map_name(map_name), do: String.replace_suffix(map_name, ".gat", "")
 
   defp transaction(fun) do
-    :global.trans({__MODULE__, table_for(:dynamic_cell_contributions)}, fun)
+    :global.trans({__MODULE__, table_for(:dynamic_cell_contributions)}, fun, [node()])
   end
 
   defp validate_contribution!(contribution) do

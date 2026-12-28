@@ -3,6 +3,9 @@ defmodule Aesir.Commons.InterServer.Schemas.ServerStatus do
   Service-discovery value for a running server. Stored as a Horde.Registry value
   keyed by `{:server, server_id}`; owned by a per-node registration process so it
   disappears automatically when the node goes down.
+
+  `player_count` is not stored: `SessionManager.get_servers/1` fills it from the
+  presence entries on every read.
   """
 
   use TypedStruct
@@ -18,7 +21,6 @@ defmodule Aesir.Commons.InterServer.Schemas.ServerStatus do
     field :max_players, non_neg_integer()
     field :ip, :inet.ip_address()
     field :port, non_neg_integer()
-    field :last_heartbeat, DateTime.t()
     field :metadata, map()
   end
 
@@ -34,12 +36,7 @@ defmodule Aesir.Commons.InterServer.Schemas.ServerStatus do
       max_players: max_players,
       ip: ip,
       port: port,
-      last_heartbeat: DateTime.utc_now(),
       metadata: metadata
     }
   end
-
-  @spec put_player_count(t(), non_neg_integer()) :: t()
-  def put_player_count(status, count),
-    do: %{status | player_count: count, last_heartbeat: DateTime.utc_now()}
 end

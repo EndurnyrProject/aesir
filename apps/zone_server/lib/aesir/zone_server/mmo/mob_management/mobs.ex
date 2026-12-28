@@ -91,15 +91,19 @@ defmodule Aesir.ZoneServer.Mmo.MobManagement.Mobs do
 
   @spec update_drops(integer(), ([MobDrop.t()] -> drop_update())) :: drop_update() | :aborted
   def update_drops(mob_id, update) do
-    :global.trans({__MODULE__, :edit}, fn ->
-      index = index()
-      mob = Map.fetch!(index.by_id, mob_id)
+    :global.trans(
+      {__MODULE__, :edit},
+      fn ->
+        index = index()
+        mob = Map.fetch!(index.by_id, mob_id)
 
-      with {:ok, drops} <- update.(mob.drops) do
-        put_mob(index, %{mob | drops: drops})
-        {:ok, drops}
-      end
-    end)
+        with {:ok, drops} <- update.(mob.drops) do
+          put_mob(index, %{mob | drops: drops})
+          {:ok, drops}
+        end
+      end,
+      [node()]
+    )
   end
 
   @doc "Replaces monster `mob_id`'s drop table (`update_drops/2` with a constant table)."

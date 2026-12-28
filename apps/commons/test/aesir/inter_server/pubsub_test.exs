@@ -3,49 +3,11 @@ defmodule Aesir.Commons.InterServer.PubSubTest do
 
   alias Aesir.Commons.InterServer.PubSub
 
-  setup do
-    PubSub.subscribe_to_player_events()
-    :ok
-  end
-
-  describe "broadcast_player_login/2" do
-    test "broadcasts player login event" do
-      account_id = 100
-      username = "test_user"
-
-      assert :ok = PubSub.broadcast_player_login(account_id, username)
-
-      assert_receive {:player_event, event}, 1000
-      assert event.event == "player_login"
-      assert event.account_id == account_id
-      assert event.username == username
-      assert event.from_server == :account_server
-      assert event.node == Node.self()
-      assert %DateTime{} = event.timestamp
-    end
-  end
-
-  describe "broadcast_player_logout/2" do
-    test "broadcasts player logout event" do
-      account_id = 101
-      username = "logout_user"
-
-      assert :ok = PubSub.broadcast_player_logout(account_id, username)
-
-      assert_receive {:player_event, event}, 1000
-      assert event.event == "player_logout"
-      assert event.account_id == account_id
-      assert event.username == username
-      assert event.from_server == :account_server
-      assert event.node == Node.self()
-      assert %DateTime{} = event.timestamp
-    end
-  end
-
   describe "broadcast_kick_connection/2" do
     test "broadcasts kick connection event" do
       account_id = 102
       reason = :duplicate_login
+      PubSub.subscribe_to_kicks(account_id)
 
       assert :ok = PubSub.broadcast_kick_connection(account_id, reason)
 
@@ -60,6 +22,7 @@ defmodule Aesir.Commons.InterServer.PubSubTest do
     test "broadcasts kick connection with different reason" do
       account_id = 103
       reason = :admin_kick
+      PubSub.subscribe_to_kicks(account_id)
 
       assert :ok = PubSub.broadcast_kick_connection(account_id, reason)
 
@@ -67,6 +30,14 @@ defmodule Aesir.Commons.InterServer.PubSubTest do
       assert event.event == "kick_connection"
       assert event.account_id == account_id
       assert event.reason == :admin_kick
+    end
+
+    test "reaches only the kicked account's subscribers" do
+      PubSub.subscribe_to_kicks(104)
+
+      assert :ok = PubSub.broadcast_kick_connection(105, :duplicate_login)
+
+      refute_receive {:player_event, _event}, 200
     end
   end
 
@@ -86,15 +57,6 @@ defmodule Aesir.Commons.InterServer.PubSubTest do
       assert event.message == message
       assert event.node == Node.self()
       assert %DateTime{} = event.timestamp
-    end
-
-    test "does not leak onto the player events topic" do
-      PubSub.subscribe_to_player_events()
-
-      assert :ok = PubSub.server_announce(%{nameid: 1201, refine: 10})
-
-      assert_receive {:server_announce, _event}, 1000
-      refute_receive {:player_event, _event}, 200
     end
   end
 

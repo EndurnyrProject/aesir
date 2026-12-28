@@ -221,22 +221,22 @@ defmodule Aesir.Commons.Network.QuicConnection do
   @spec post_handle(State.t(), map()) :: State.t()
   defp post_handle(%State{} = state, session_data) do
     %State{state | session_data: session_data}
-    |> maybe_subscribe_player_events()
+    |> maybe_subscribe_kicks()
     |> maybe_monitor_session()
   end
 
-  @spec maybe_subscribe_player_events(State.t()) :: State.t()
-  defp maybe_subscribe_player_events(%State{account_id: account_id} = state)
+  @spec maybe_subscribe_kicks(State.t()) :: State.t()
+  defp maybe_subscribe_kicks(%State{account_id: account_id} = state)
        when is_integer(account_id),
        do: state
 
-  defp maybe_subscribe_player_events(%State{session_data: %{account_id: account_id}} = state)
+  defp maybe_subscribe_kicks(%State{session_data: %{account_id: account_id}} = state)
        when is_integer(account_id) do
-    PubSub.subscribe_to_player_events()
+    PubSub.subscribe_to_kicks(account_id)
     %State{state | account_id: account_id}
   end
 
-  defp maybe_subscribe_player_events(%State{} = state), do: state
+  defp maybe_subscribe_kicks(%State{} = state), do: state
 
   # Once a server hands this connection a long-lived session process (the zone
   # server stores it as `:player_session_pid`), monitor it so the connection is

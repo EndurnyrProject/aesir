@@ -115,7 +115,6 @@ defmodule Aesir.AccountServer do
     case SessionManager.create_session(account.id, session_for_cluster) do
       :ok ->
         SessionManager.set_user_online(account.id, :account_server)
-        PubSub.broadcast_player_login(account.id, account.userid)
 
         response = %LoginResponse{
           account_id: account.id,

@@ -204,34 +204,32 @@ defmodule Aesir.Commons.SessionManager do
     end
   end
 
-  @spec update_server_heartbeat(String.t(), non_neg_integer()) ::
-          :ok | {:error, :server_not_found}
-  def update_server_heartbeat(server_id, player_count) do
-    case lookup_pid({:server, server_id}) do
-      {:ok, pid} ->
-        try do
-          Entry.update(pid, &ServerStatus.put_player_count(&1, player_count))
-          :ok
-        catch
-          :exit, _ -> :ok
-        end
-
-      :error ->
-        {:error, :server_not_found}
-    end
-  end
-
   @spec unregister_server(String.t()) :: :ok
   def unregister_server(server_id) do
     stop_entry({:server, server_id})
     :ok
   end
 
+  @doc """
+  Lists the registered servers, optionally of one type. Each carries the number
+  of accounts it is serving right now, counted from the presence entries.
+  """
   @spec get_servers(atom() | nil) :: [ServerStatus.t()]
   def get_servers(server_type \\ nil) do
+    counts = online_counts()
+
     {:server, :_}
     |> select_values()
     |> filter_by(:server_type, server_type)
+    |> Enum.map(&%{&1 | player_count: Map.get(counts, {&1.server_node, &1.server_type}, 0)})
+  end
+
+  defp online_counts do
+    Cluster.registry()
+    |> Horde.Registry.select([
+      {{{:online, :_}, :_, %{server_node: :"$1", server_type: :"$2"}}, [], [{{:"$1", :"$2"}}]}
+    ])
+    |> Enum.frequencies()
   end
 
   defp start_entry(opts, attempts \\ 5) do

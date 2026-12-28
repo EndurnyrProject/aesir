@@ -14,7 +14,8 @@ defmodule Aesir.Commons.Cluster do
   def owner_supervisor, do: @owner_supervisor
 
   @doc """
-  Returns the Horde supervisor for item-group pools.
+  Returns the Horde supervisor for item-group pools. Only zone nodes start it,
+  so its automatic membership places pools on zone nodes alone.
   """
   @spec item_group_pool_supervisor() :: module()
   def item_group_pool_supervisor, do: @item_group_pool_supervisor

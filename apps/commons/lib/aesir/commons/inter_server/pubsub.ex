@@ -1,53 +1,18 @@
 defmodule Aesir.Commons.InterServer.PubSub do
   @moduledoc """
-  Phoenix PubSub integration for inter-server communication between account and char servers.
+  Cluster-wide Phoenix PubSub messages between servers: account kicks and
+  server-wide announcements.
   """
 
   @pubsub_name Aesir.PubSub
 
-  # Topic definitions for account <-> char communication
-  @players_topic "players:auth"
-  @characters_topic "characters:events"
   @announce_topic "servers:announce"
 
-  # Player Authentication Events (Account -> Char)
-
   @doc """
-  Broadcast player login event from account server to char server.
-  """
-  def broadcast_player_login(account_id, username) do
-    event = %{
-      event: "player_login",
-      account_id: account_id,
-      username: username,
-      from_server: :account_server,
-      node: Node.self(),
-      timestamp: DateTime.utc_now()
-    }
-
-    Phoenix.PubSub.broadcast(@pubsub_name, @players_topic, {:player_event, event})
-  end
-
-  @doc """
-  Broadcast player logout event.
-  """
-  def broadcast_player_logout(account_id, username) do
-    event = %{
-      event: "player_logout",
-      account_id: account_id,
-      username: username,
-      from_server: :account_server,
-      node: Node.self(),
-      timestamp: DateTime.utc_now()
-    }
-
-    Phoenix.PubSub.broadcast(@pubsub_name, @players_topic, {:player_event, event})
-  end
-
-  @doc """
-  Broadcast kick connection event to force disconnect an existing connection.
-  Used to prevent duplicate logins by terminating the first connection when
-  a second login attempt is detected.
+  Sends a kick to the connections serving `account_id`, forcing them to
+  disconnect. Used to prevent duplicate logins by terminating the first
+  connection when a second login attempt is detected. Only that account's
+  connections receive it (`subscribe_to_kicks/1`).
   """
   @spec broadcast_kick_connection(account_id :: non_neg_integer(), reason :: atom()) :: :ok
   def broadcast_kick_connection(account_id, reason) do
@@ -59,44 +24,18 @@ defmodule Aesir.Commons.InterServer.PubSub do
       timestamp: DateTime.utc_now()
     }
 
-    Phoenix.PubSub.broadcast(@pubsub_name, @players_topic, {:player_event, event})
-  end
-
-  # Character Events (Char -> Account)
-
-  @doc """
-  Broadcast character selection event from char server.
-  """
-  def broadcast_character_selected(account_id, character_id, character_name) do
-    event = %{
-      event: "character_selected",
-      account_id: account_id,
-      character_id: character_id,
-      character_name: character_name,
-      from_server: :char_server,
-      node: Node.self(),
-      timestamp: DateTime.utc_now()
-    }
-
-    Phoenix.PubSub.broadcast(@pubsub_name, @characters_topic, {:character_event, event})
+    Phoenix.PubSub.broadcast(@pubsub_name, kick_topic(account_id), {:player_event, event})
   end
 
   @doc """
-  Broadcast character creation event from char server.
+  Subscribes the caller to the kicks addressed to `account_id`.
   """
-  def broadcast_character_created(account_id, character_id, character_name) do
-    event = %{
-      event: "character_created",
-      account_id: account_id,
-      character_id: character_id,
-      character_name: character_name,
-      from_server: :char_server,
-      node: Node.self(),
-      timestamp: DateTime.utc_now()
-    }
-
-    Phoenix.PubSub.broadcast(@pubsub_name, @characters_topic, {:character_event, event})
+  @spec subscribe_to_kicks(non_neg_integer()) :: :ok | {:error, term()}
+  def subscribe_to_kicks(account_id) do
+    Phoenix.PubSub.subscribe(@pubsub_name, kick_topic(account_id))
   end
+
+  defp kick_topic(account_id), do: "players:kick:#{account_id}"
 
   # Server-Wide Announcements
 
@@ -133,21 +72,5 @@ defmodule Aesir.Commons.InterServer.PubSub do
   """
   def subscribe_to_announcements do
     Phoenix.PubSub.subscribe(@pubsub_name, @announce_topic)
-  end
-
-  # Subscription Functions
-
-  @doc """
-  Subscribe to player authentication events.
-  """
-  def subscribe_to_player_events do
-    Phoenix.PubSub.subscribe(@pubsub_name, @players_topic)
-  end
-
-  @doc """
-  Unsubscribe from a topic.
-  """
-  def unsubscribe(topic) do
-    Phoenix.PubSub.unsubscribe(@pubsub_name, topic)
   end
 end

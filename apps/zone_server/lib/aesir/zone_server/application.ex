@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Application do
 
   require Logger
 
+  alias Aesir.Commons.Cluster
   alias Aesir.Commons.SessionManager
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Config.Network, as: NetworkConfig
@@ -19,6 +20,8 @@ defmodule Aesir.ZoneServer.Application do
         {Registry, keys: :unique, name: Aesir.ZoneServer.ProcessRegistry},
         {Registry, keys: :unique, name: Aesir.ZoneServer.Npc.SessionRegistry},
         {Registry, keys: :unique, name: Aesir.ZoneServer.Npc.TombRegistry},
+        {Horde.DynamicSupervisor,
+         name: Cluster.item_group_pool_supervisor(), strategy: :one_for_one, members: :auto},
         {Task.Supervisor, name: Aesir.ZoneServer.TaskSupervisor},
         {Task.Supervisor, name: Aesir.ZoneServer.Npc.InteractionSupervisor},
         Aesir.ZoneServer.Unit.Trade.Supervisor,

@@ -72,13 +72,28 @@ defmodule Aesir.Commons.SessionManagerTest do
     assert {:error, :not_found} = SessionManager.get_online_user(4)
   end
 
-  test "server registry register / list / heartbeat / unregister" do
+  test "server registry register / list / unregister" do
     :ok = SessionManager.register_server("char-1", :char_server, {127, 0, 0, 1}, 6121)
     assert [%{server_id: "char-1"}] = SessionManager.get_servers(:char_server)
-    assert :ok = SessionManager.update_server_heartbeat("char-1", 7)
-    assert [%{player_count: 7}] = SessionManager.get_servers(:char_server)
     assert :ok = SessionManager.unregister_server("char-1")
     assert [] = SessionManager.get_servers(:char_server)
+  end
+
+  test "a server's player count is the accounts online on it" do
+    :ok = SessionManager.register_server("char-1", :char_server, {127, 0, 0, 1}, 6121)
+    :ok = SessionManager.register_server("zone-1", :zone_server, {127, 0, 0, 1}, 5121)
+
+    for {account_id, server_type} <- [{30, :zone_server}, {31, :zone_server}, {32, :char_server}] do
+      :ok = SessionManager.create_session(account_id, session_data())
+      :ok = SessionManager.set_user_online(account_id, server_type)
+    end
+
+    assert [%{player_count: 2}] = SessionManager.get_servers(:zone_server)
+    assert [%{player_count: 1}] = SessionManager.get_servers(:char_server)
+
+    :ok = SessionManager.end_session(30)
+
+    assert [%{player_count: 1}] = SessionManager.get_servers(:zone_server)
   end
 
   test "update_character_location updates the online map field" do
