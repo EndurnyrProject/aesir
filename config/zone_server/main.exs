@@ -5,6 +5,14 @@ alias Hush.Provider.SystemEnvironment
 config :zone_server, :server_info,
   cluster_id: {:hush, SystemEnvironment, "CLUSTER_ID", default: "default"}
 
+# Map placement across zone nodes. `zones` must be the same on every zone node
+# and maps a zone name to the maps it hosts: exact names, patterns with `*`,
+# "@castles" or "@world". A node started with ZONE_NAME set to one of the keys
+# hosts exactly those maps; nodes without ZONE_NAME share every other map.
+config :zone_server, :placement,
+  zone: {:hush, SystemEnvironment, "ZONE_NAME", optional: true},
+  zones: %{}
+
 # Player view range: the cell radius a client is told about.
 # Drives entity visibility, combat/skill/effect broadcasts, and the radius within
 # which a client may acquire an attack/skill target.

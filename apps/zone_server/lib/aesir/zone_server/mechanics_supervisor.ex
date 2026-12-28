@@ -29,6 +29,7 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
   alias Aesir.ZoneServer.Npc.ShopVerifier
   alias Aesir.ZoneServer.Npc.Verifier, as: NpcVerifier
   alias Aesir.ZoneServer.Npc.Warps
+  alias Aesir.ZoneServer.Placement
 
   def init([]) do
     if CommonsApplication.env() != :test, do: :ok = Mechanics.resolve!()
@@ -58,6 +59,8 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
     # castle emperium/respawn cell is unwalkable (a bad coordinate would
     # otherwise surface only as a failed Emperium summon at AgitStart).
     :ok = CastleDb.reload()
+    :ok = Placement.reload()
+    :ok = Placement.validate!()
     :ok = MapFlags.reload()
     :ok = CastleStore.init()
     :ok = CastleStore.hydrate(Persistence.load_all())
