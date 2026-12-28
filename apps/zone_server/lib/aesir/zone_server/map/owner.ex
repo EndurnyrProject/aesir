@@ -41,8 +41,10 @@ defmodule Aesir.ZoneServer.Map.Owner do
     else
       # Not `Horde.Registry.lookup/2`: it calls the remote node to check the process.
       case Horde.Registry.select(Cluster.registry(), [{{{:map, map}, :_, :"$1"}, [], [:"$1"]}]) do
-        [%{node: node}] -> {:remote, node}
-        [] -> :down
+        # An entry naming this node for a map that is not local is a unit
+        # that just stopped here.
+        [%{node: node}] when node != node() -> {:remote, node}
+        _down -> :down
       end
     end
   end

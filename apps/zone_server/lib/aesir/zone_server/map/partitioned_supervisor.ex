@@ -45,6 +45,20 @@ defmodule Aesir.ZoneServer.Map.PartitionedSupervisor do
   end
 
   @doc """
+  Starts the unit of a map (`Aesir.ZoneServer.Map.Unit`) in the partition its
+  name hashes to. The unit is not restarted when it ends.
+  """
+  @spec start_unit(String.t()) :: DynamicSupervisor.on_start_child()
+  def start_unit(map_name) when is_binary(map_name) do
+    partition = :erlang.phash2(map_name, System.schedulers_online())
+
+    DynamicSupervisor.start_child(
+      {:via, PartitionSupervisor, {__MODULE__, partition}},
+      {Aesir.ZoneServer.Map.Unit, map_name: map_name}
+    )
+  end
+
+  @doc """
   Returns the number of coordinators in each partition.
   Useful for monitoring load distribution.
   """
