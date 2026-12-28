@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer do
   alias Aesir.Net.TimeSyncAck
   alias Aesir.ZoneServer.CharacterLoader
   alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerSupervisor
@@ -61,6 +62,7 @@ defmodule Aesir.ZoneServer do
          :ok <- verify_zone_token(account_id, char_id, auth.zone_auth_token),
          updated_session <- build_session_data(session_data, auth),
          {:ok, character} <- CharacterLoader.load_character(char_id, account_id),
+         :ok <- ensure_maps_local(character),
          :ok <-
            SessionManager.set_user_online(
              account_id,
@@ -102,6 +104,10 @@ defmodule Aesir.ZoneServer do
 
       {:error, :character_load_failed} = error ->
         Logger.error("Failed to load character #{char_id}")
+        error
+
+      {:error, :map_unavailable} = error ->
+        Logger.warning("Character #{char_id} refused: its map does not run on this node")
         error
 
       {:error, reason} = error ->
@@ -155,6 +161,17 @@ defmodule Aesir.ZoneServer do
 
         {:ok, session_data}
     end
+  end
+
+  # The character enters on its saved map, and a login on a `nosave` map then
+  # moves to the save point: this node must run both.
+  defp ensure_maps_local(character) do
+    maps =
+      if return_to_save_point?(character.last_map),
+        do: [character.last_map, character.save_map],
+        else: [character.last_map]
+
+    if Enum.all?(maps, &Owner.serves?/1), do: :ok, else: {:error, :map_unavailable}
   end
 
   # A jailed player stays in jail; any other `nosave` map sends a login to the

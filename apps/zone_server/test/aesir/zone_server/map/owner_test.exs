@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Map.OwnerTest do
   alias Aesir.Commons.Cluster
   alias Aesir.Commons.Cluster.Entry
   alias Aesir.ZoneServer.Map.Owner
+  alias Aesir.ZoneServer.Placement
 
   defp unique_map, do: "owner_test_#{System.unique_integer([:positive])}"
 
@@ -39,6 +40,17 @@ defmodule Aesir.ZoneServer.Map.OwnerTest do
     assert Owner.local?(here <> ".gat")
     assert Owner.lookup(here <> ".gat") == :local
     assert Owner.lookup(elsewhere <> ".gat") == {:remote, :other@host}
+  end
+
+  test "serves?/1 is true for a map that runs here and for a map the placement table does not know" do
+    on_exit(&Placement.reload/0)
+    placed = unique_map()
+    Placement.reload(config: [], maps: [placed, "prontera"], castle_maps: [])
+
+    refute Owner.serves?(placed)
+    refute Owner.serves?(placed <> ".gat")
+    assert Owner.serves?(run_here(placed))
+    assert Owner.serves?(unique_map())
   end
 
   test "registered/0 lists the maps with a cluster entry" do

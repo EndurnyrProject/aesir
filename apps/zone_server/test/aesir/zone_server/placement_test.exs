@@ -31,6 +31,15 @@ defmodule Aesir.ZoneServer.PlacementTest do
     refute Placement.automatic_node?()
   end
 
+  test "placed?/1 knows the maps the table was built from and the world unit" do
+    load(nil, %{"castles" => ["@castles"]})
+
+    assert Placement.placed?("prontera")
+    assert Placement.placed?("aldeg_cas01")
+    assert Placement.placed?("@world")
+    refute Placement.placed?("made_up_later")
+  end
+
   test "with no table every map is automatic and the node is unnamed" do
     load(nil, %{})
 

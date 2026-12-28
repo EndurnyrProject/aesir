@@ -31,6 +31,7 @@ defmodule Aesir.ZoneServer.Placement do
            config: keyword(),
            by_map: %{String.t() => String.t()},
            automatic: [String.t()],
+           placed: MapSet.t(String.t()),
            problems: [String.t()]
          }
 
@@ -83,6 +84,14 @@ defmodule Aesir.ZoneServer.Placement do
       _automatic -> :auto
     end
   end
+
+  @doc """
+  Whether the table places `map`: it was a map of the map cache when the table
+  was built, or it is the world unit. A map made up later is placed nowhere,
+  so no node ever runs it.
+  """
+  @spec placed?(String.t()) :: boolean()
+  def placed?(map), do: MapSet.member?(table().placed, map)
 
   @doc "The maps declared for this node's zone."
   @spec local_declared() :: [String.t()]
@@ -143,6 +152,7 @@ defmodule Aesir.ZoneServer.Placement do
       config: config,
       by_map: by_map,
       automatic: Enum.reject(known, &Map.has_key?(by_map, &1)),
+      placed: MapSet.new(known),
       problems: problems
     }
   end

@@ -84,11 +84,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
       {:ok, warped} ->
         {:noreply, warped}
 
-      {:error, :map_not_found} ->
-        Logger.error("Save map #{map} not found for #{state.game_state.character_id}")
-        {map, x, y} = @fallback_cell
-        {:ok, warped} = WarpHandler.warp(state, map, x, y)
-        {:noreply, warped}
+      {:error, reason} ->
+        Logger.error("Save map #{map} #{inspect(reason)} for #{state.game_state.character_id}")
+
+        warp_to_fallback(state)
     end
   end
 
@@ -295,6 +294,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   # triggered this load cycle cannot suppress the on-spawn fire. The player
   # enters the map before the acknowledgement returns, so a touched script's
   # first session call finds the player on the map.
+  # With nowhere to send the player, the session ends.
+  defp warp_to_fallback(state) do
+    {map, x, y} = @fallback_cell
+
+    case WarpHandler.warp(state, map, x, y) do
+      {:ok, warped} -> {:noreply, warped}
+      {:error, reason} -> {:stop, {:shutdown, reason}, state}
+    end
+  end
+
   @spec spawn_touch(map()) :: map()
   defp spawn_touch(%{game_state: game_state} = state) do
     case TouchHandler.warp_underfoot(game_state) do

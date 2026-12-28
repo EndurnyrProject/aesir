@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Map.Owner do
   """
 
   alias Aesir.Commons.Cluster
+  alias Aesir.ZoneServer.Placement
 
   @registry Aesir.ZoneServer.MapRegistry
   @guard_key {__MODULE__, :guard}
@@ -22,6 +23,19 @@ defmodule Aesir.ZoneServer.Map.Owner do
   @doc "Whether `map` runs on this node."
   @spec local?(String.t()) :: boolean()
   def local?(map), do: Registry.lookup(@registry, {:unit, canonical(map)}) != []
+
+  @doc """
+  Whether this node acts for `map`: the map runs here, or the placement table
+  does not know it, so no node ever runs it (a map made up after boot).
+
+  It is the check before a player is brought onto a map and before an NPC or
+  a castle of that map acts.
+  """
+  @spec serves?(String.t()) :: boolean()
+  def serves?(map) do
+    map = canonical(map)
+    local?(map) or not Placement.placed?(map)
+  end
 
   @doc "Every map that runs somewhere in the cluster, as this node sees it."
   @spec registered() :: MapSet.t(String.t())

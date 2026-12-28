@@ -47,6 +47,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Server do
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Map.Lifecycle, as: MapLifecycle
   alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb.Castle
   alias Aesir.ZoneServer.Mmo.Woe.CastleMobs
@@ -196,14 +197,18 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Server do
   def handle_info({:unit_lifecycle, %Event{}}, state), do: {:noreply, state}
 
   def handle_info({:map_lifecycle, :initialized}, state) do
-    unless state.active?, do: Enum.each(CastleDb.all(), &receive_castle/1)
+    unless state.active?, do: Enum.each(local_castles(), &receive_castle/1)
 
     {:noreply, state}
   end
 
   # A castle map that starts after boot: its unit died, or its node did.
+  # During the siege it comes up under siege, and nobody is sent away.
   def handle_info({:map_lifecycle, {:started, map}}, state) do
-    with false <- state.active?, {:ok, castle} <- CastleDb.by_map(map), do: receive_castle(castle)
+    with {:ok, castle} <- CastleDb.by_map(map) do
+      receive_castle(castle)
+      if state.active?, do: open_siege(castle)
+    end
 
     {:noreply, state}
   end
@@ -214,7 +219,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Server do
   # order: one timer per castle could fire in either order within a millisecond.
   def handle_info({:guild_lifecycle, {:disbanded, guild_id}}, state) do
     released =
-      CastleDb.all()
+      local_castles()
       |> Enum.filter(&release_castle(&1, guild_id))
       |> Enum.map(& &1.id)
 
@@ -255,20 +260,29 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Server do
     end
   end
 
+  # The state of a castle lives on the node that runs its map: this server
+  # acts on those castles only.
+  @spec local_castles() :: [Castle.t()]
+  defp local_castles, do: Enum.filter(CastleDb.all(), &Owner.serves?(&1.map))
+
   defp arm_all_castles do
-    Enum.each(CastleDb.all(), &arm_castle/1)
+    Enum.each(local_castles(), &arm_castle/1)
   end
 
-  defp arm_castle(%Castle{id: id, map: map} = castle) do
+  defp arm_castle(%Castle{id: id} = castle) do
     castle_state = CastleStore.get(id)
     respawn_guild(castle, castle_state.owner_guild_id, castle_state.epoch)
+    open_siege(castle)
+  end
+
+  defp open_siege(%Castle{id: id, map: map} = castle) do
     MapFlags.set_runtime(map, :gvg, true)
     CastleStore.set_siege(id, true)
     ensure_emperium(castle)
   end
 
   defp disarm_all_castles do
-    Enum.each(CastleDb.all(), &disarm_castle/1)
+    Enum.each(local_castles(), &disarm_castle/1)
   end
 
   # An unowned castle keeps its Emperium after the siege.
@@ -476,7 +490,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Server do
   end
 
   defp announce_owners do
-    Enum.each(CastleDb.all(), fn %Castle{id: id, name: name} ->
+    Enum.each(local_castles(), fn %Castle{id: id, name: name} ->
       owner_display =
         case CastleStore.owner(id) do
           nil -> "unoccupied"

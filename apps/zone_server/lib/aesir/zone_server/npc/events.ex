@@ -11,6 +11,11 @@ defmodule Aesir.ZoneServer.Npc.Events do
   under `Aesir.ZoneServer.Npc.InteractionSupervisor`, so one handler crashing
   never takes another down, nor the caller that fired the event.
 
+  Both reach only the NPCs of this node: an NPC acts on the node that runs
+  its map, and a floating NPC on the node that runs the world unit. A
+  broadcast skips the others silently; a targeted event that is skipped logs
+  an error.
+
   `run_on_init/1` is the boot-time (and `@reloadscript`-time) counterpart:
   synchronous, so callers can await every `OnInit` handler before proceeding,
   but still isolates each NPC's handler in its own detached task so one
@@ -21,6 +26,8 @@ defmodule Aesir.ZoneServer.Npc.Events do
 
   require Logger
 
+  alias Aesir.ZoneServer.Map.Owner
+  alias Aesir.ZoneServer.Npc.Placement, as: NpcPlacement
   alias Aesir.ZoneServer.Npc.Registry
   alias Aesir.ZoneServer.Npc.Session, as: NpcSession
   alias Aesir.ZoneServer.Placement
@@ -96,8 +103,26 @@ defmodule Aesir.ZoneServer.Npc.Events do
   def trigger_all(label) do
     label
     |> Registry.entries_for_label()
+    |> Enum.filter(fn {_module, gid} -> gid_runs_here?(gid) end)
     |> Enum.each(fn {module, gid} -> spawn_detached(module, gid, label) end)
   end
+
+  defp gid_runs_here?(gid) do
+    case Registry.module_for_unit(gid) do
+      {:ok, {_module, placement}} -> runs_here?(placement)
+      :error -> true
+    end
+  end
+
+  # While the world unit runs nowhere, an unnamed node, which is where it
+  # will start, still acts for the floating NPCs.
+  @spec runs_here?(NpcPlacement.t()) :: boolean()
+  defp runs_here?(%NpcPlacement{map: nil}) do
+    world = Placement.world()
+    Owner.local?(world) or (Placement.automatic_node?() and Owner.lookup(world) == :down)
+  end
+
+  defp runs_here?(%NpcPlacement{map: map}), do: Owner.serves?(map)
 
   @doc """
   Targeted, detached event dispatch for an already-known gid.
@@ -274,12 +299,21 @@ defmodule Aesir.ZoneServer.Npc.Events do
         Logger.warning("npc event trigger: #{inspect(name)} has no handler for #{inspect(label)}")
 
       _hit ->
-        Enum.each(targets, fn {module, placement} ->
-          spawn_detached(module, Registry.entity_id(placement), label)
-        end)
+        Enum.each(targets, &dispatch_target(&1, name, label))
     end
 
     :ok
+  end
+
+  defp dispatch_target({module, placement}, name, label) do
+    if runs_here?(placement) do
+      spawn_detached(module, Registry.entity_id(placement), label)
+    else
+      Logger.error(
+        "npc event trigger: #{inspect(name)} is on #{placement.map || "the world unit"}, " <>
+          "which does not run on this node; #{inspect(label)} not run"
+      )
+    end
   end
 
   @spec spawn_detached(

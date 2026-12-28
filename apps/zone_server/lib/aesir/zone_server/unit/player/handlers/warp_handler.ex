@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   alias Aesir.ZoneServer.Guild.Storage.Lock
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapCache
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Basilica
@@ -66,9 +67,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   traversable cell either, the warp still proceeds to the requested cell
   (as in rAthena, which always delivers the player in this case).
 
-  Returns `{:ok, new_state}` with the player relocated and a `MapMove` sent, or
-  `{:error, :map_not_found}` when the destination map itself does not exist,
-  leaving the session untouched. An open storage window is force-closed only
+  Returns `{:ok, new_state}` with the player relocated and a `MapMove` sent.
+  `{:error, :map_not_found}` when the destination map itself does not exist and
+  `{:error, :map_unavailable}` when it is another map and does not run on this
+  node both leave the session untouched: the player stays. An open storage window is force-closed only
   on a cross-map warp (design "Storage window lifecycle": it stays open
   across same-map movement); a same-map warp (e.g. `AL_TELEPORT` level 1)
   leaves it untouched.
@@ -85,12 +87,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   an otherwise stranded anchored claim is released when the session ends.
   """
   @spec warp(session_state(), String.t(), non_neg_integer(), non_neg_integer()) ::
-          {:ok, session_state()} | {:error, :map_not_found}
+          {:ok, session_state()} | {:error, :map_not_found | :map_unavailable}
   def warp(%{game_state: game_state} = state, dest_map, x, y) do
     dest_map = normalize_map(dest_map)
     same_map? = dest_map == game_state.map_name
 
     with :ok <- fetch_map(dest_map),
+         :ok <- ensure_local(dest_map, game_state.map_name),
          {:ok, {fx, fy}} <- ensure_walkable(dest_map, x, y) do
       state = TradeHandler.cancel_if_trading(state, :cancelled)
       state = state |> SkillTextInputHandler.clear() |> SkillHandler.cancel_deferred()
@@ -375,6 +378,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
       {:ok, _map_data} -> :ok
       {:error, :not_found} -> {:error, :map_not_found}
     end
+  end
+
+  # A player is not brought onto a map this node does not run.
+  defp ensure_local(current_map, current_map), do: :ok
+
+  defp ensure_local(dest_map, _current_map) do
+    if Owner.serves?(dest_map), do: :ok, else: {:error, :map_unavailable}
   end
 
   defp ensure_walkable(map_name, x, y) do

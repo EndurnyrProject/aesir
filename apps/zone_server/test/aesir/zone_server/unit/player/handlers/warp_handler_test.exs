@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandlerTest do
   alias Aesir.ZoneServer.Mmo.Woe.CastleStore
   alias Aesir.ZoneServer.Party.Manager
   alias Aesir.ZoneServer.Party.Member
+  alias Aesir.ZoneServer.Placement
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Dsl
   alias Aesir.ZoneServer.Unit.Broadcast
@@ -179,6 +180,31 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandlerTest do
 
       assert {:error, :map_not_found} = WarpHandler.warp(state(), "nowhere", 100, 120)
       refute_received {:send, :control, {:map_move, _}}
+    end
+
+    test "a warp to a map that runs on another node is refused and the player stays" do
+      elsewhere = "warp_elsewhere"
+      :ets.insert(EtsTable.table_for(:map_cache), {elsewhere, MapData.new(elsewhere, 300, 300)})
+      on_exit(&Placement.reload/0)
+      Placement.reload(config: [zones: %{"elsewhere" => [elsewhere]}])
+      reject(&SpatialIndex.remove_player/1)
+
+      assert {:error, :map_unavailable} = WarpHandler.warp(state(), elsewhere, 100, 120)
+      refute_received {:send, :control, {:map_move, _}}
+    end
+
+    test "a warp within the player's map does not ask where the map runs" do
+      stub_teardown()
+      stub(Broadcast, :to_players, fn _visible, _packet, _opts -> :ok end)
+      elsewhere = "warp_elsewhere"
+      :ets.insert(EtsTable.table_for(:map_cache), {elsewhere, MapData.new(elsewhere, 300, 300)})
+      on_exit(&Placement.reload/0)
+      Placement.reload(config: [zones: %{"elsewhere" => [elsewhere]}])
+      state = state()
+      state = %{state | game_state: %{state.game_state | map_name: elsewhere}}
+
+      assert {:ok, warped} = WarpHandler.warp(state, elsewhere, 100, 120)
+      assert {warped.game_state.x, warped.game_state.y} == {100, 120}
     end
   end
 
