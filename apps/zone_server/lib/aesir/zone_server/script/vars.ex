@@ -98,6 +98,13 @@ defmodule Aesir.ZoneServer.Script.Vars do
     :ok
   end
 
+  @doc "Removes every `.` variable of one NPC source."
+  @spec clear_npc(Ctx.source()) :: :ok
+  def clear_npc(source) do
+    :ets.match_delete(EtsTable.table_for(:npc_vars), {{source, :_}, :_})
+    :ok
+  end
+
   @typedoc "A scope recognized by `parse_name/1`."
   @type scope ::
           :server

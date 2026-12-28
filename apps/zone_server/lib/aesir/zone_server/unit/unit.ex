@@ -19,6 +19,13 @@ defmodule Aesir.ZoneServer.Unit do
   @type entity_size :: Size.t()
   @type unit_type :: :player | :mob | :npc | :pet | :homunculus | :mercenary | :skill_unit
 
+  @doc """
+  The unit types that belong to the map they stand on and end with it. Players
+  and their companions belong to a player session and outlive the map.
+  """
+  @spec map_owned_types() :: [unit_type()]
+  def map_owned_types, do: [:mob, :npc, :skill_unit]
+
   @typedoc "A unit's common identity, combat properties, and optional process information."
   @type entity_info :: %{
           required(:unit_id) => integer(),

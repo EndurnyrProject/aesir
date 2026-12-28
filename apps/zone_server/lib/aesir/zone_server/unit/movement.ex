@@ -342,7 +342,7 @@ defmodule Aesir.ZoneServer.Unit.Movement do
   """
   @spec clear_map(String.t()) :: :ok
   def clear_map(map_name) do
-    for unit_type <- [:mob, :npc, :skill_unit] do
+    for unit_type <- Unit.map_owned_types() do
       :ets.match_delete(dirty_table(), {{map_name, unit_type, :_}, :_})
     end
 

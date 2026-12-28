@@ -224,6 +224,17 @@ defmodule Aesir.ZoneServer.Npc.Session do
     end
   end
 
+  @doc "Stops the session of `gid` when one runs, which drops its timer and its flags."
+  @spec stop(non_neg_integer()) :: :ok
+  def stop(gid) do
+    case whereis(gid) do
+      nil -> :ok
+      pid -> DynamicSupervisor.terminate_child(session_dynamic_supervisor(), pid)
+    end
+
+    :ok
+  end
+
   @doc """
   Resets the NPC's timer to 0 and starts it (`initnpctimer`), starting the
   session if needed.
