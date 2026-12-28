@@ -57,6 +57,12 @@ defmodule Aesir.ZoneServer.Map.MapManagerTest do
         :ets.delete(EtsTable.table_for(:map_cache), map)
       end
 
+      # The cluster drops a stopped unit's name a moment later; the next test
+      # must not find these maps owned.
+      Aesir.TestWait.eventually(fn ->
+        MapSet.disjoint?(Owner.registered(), MapSet.new([@a, @b]))
+      end)
+
       :persistent_term.erase(NpcRegistry)
     end)
 
@@ -185,6 +191,20 @@ defmodule Aesir.ZoneServer.Map.MapManagerTest do
 
     refute Owner.local?(@a)
     assert Owner.local?(@b)
+  end
+
+  @tag :capture_log
+  test "a restarted manager keeps the running units and does not announce a boot again" do
+    assert_eventually(fn -> MapManager.coordinator_status().initialized end)
+    prontera = unit("prontera")
+    manager = Process.whereis(MapManager)
+
+    Process.exit(manager, :kill)
+    assert_eventually(fn -> Process.whereis(MapManager) not in [nil, manager] end)
+    assert :ok = MapManager.reconcile()
+
+    assert unit("prontera") == prontera
+    refute_receive {:map_lifecycle, :initialized}
   end
 
   test "every map is a local unit after boot" do

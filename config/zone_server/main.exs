@@ -9,6 +9,9 @@ config :zone_server, :server_info,
 # and maps a zone name to the maps it hosts: exact names, patterns with `*`,
 # "@castles" or "@world". A node started with ZONE_NAME set to one of the keys
 # hosts exactly those maps; nodes without ZONE_NAME share every other map.
+# Optional: `reconcile_interval_ms` (5000), how often a node looks for maps to
+# start, and `boot_wait_ms` (30000), how long a booting node waits for the
+# nodes that started before it.
 config :zone_server, :placement,
   zone: {:hush, SystemEnvironment, "ZONE_NAME", optional: true},
   zones: %{}
