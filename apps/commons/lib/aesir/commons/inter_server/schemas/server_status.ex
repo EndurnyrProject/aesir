@@ -12,11 +12,17 @@ defmodule Aesir.Commons.InterServer.Schemas.ServerStatus do
 
   @type server :: :account_server | :char_server | :zone_server
 
+  @typedoc """
+  `:booting` is a server that has announced itself and is not ready to serve:
+  it is visible to its peers and receives no players.
+  """
+  @type status :: :booting | :online | :offline | :maintenance
+
   typedstruct do
     field :server_id, String.t(), enforce: true
     field :server_type, server()
     field :server_node, node()
-    field :status, :online | :offline | :maintenance
+    field :status, status()
     field :player_count, non_neg_integer()
     field :max_players, non_neg_integer()
     field :ip, :inet.ip_address()
@@ -24,14 +30,29 @@ defmodule Aesir.Commons.InterServer.Schemas.ServerStatus do
     field :metadata, map()
   end
 
-  @spec new(String.t(), server(), :inet.ip_address(), non_neg_integer(), non_neg_integer(), map()) ::
-          t()
-  def new(server_id, server_type, ip, port, max_players \\ 1000, metadata \\ %{}) do
+  @spec new(
+          String.t(),
+          server(),
+          :inet.ip_address(),
+          non_neg_integer(),
+          non_neg_integer(),
+          map(),
+          status()
+        ) :: t()
+  def new(
+        server_id,
+        server_type,
+        ip,
+        port,
+        max_players \\ 1000,
+        metadata \\ %{},
+        status \\ :online
+      ) do
     %__MODULE__{
       server_id: server_id,
       server_type: server_type,
       server_node: Node.self(),
-      status: :online,
+      status: status,
       player_count: 0,
       max_players: max_players,
       ip: ip,

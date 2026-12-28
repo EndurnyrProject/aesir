@@ -185,11 +185,20 @@ defmodule Aesir.Commons.SessionManager do
           :inet.ip_address(),
           non_neg_integer(),
           non_neg_integer(),
-          map()
+          map(),
+          ServerStatus.status()
         ) ::
           :ok | {:error, term()}
-  def register_server(server_id, server_type, ip, port, max_players \\ 1000, metadata \\ %{}) do
-    value = ServerStatus.new(server_id, server_type, ip, port, max_players, metadata)
+  def register_server(
+        server_id,
+        server_type,
+        ip,
+        port,
+        max_players \\ 1000,
+        metadata \\ %{},
+        status \\ :online
+      ) do
+    value = ServerStatus.new(server_id, server_type, ip, port, max_players, metadata, status)
     key = {:server, server_id}
 
     stop_entry(key)
@@ -201,6 +210,20 @@ defmodule Aesir.Commons.SessionManager do
 
       other ->
         other
+    end
+  end
+
+  @doc "Sets the status of a registered server, as its peers and the login flow see it."
+  @spec set_server_status(String.t(), ServerStatus.status()) ::
+          :ok | {:error, :server_not_found}
+  def set_server_status(server_id, status) do
+    case lookup_pid({:server, server_id}) do
+      {:ok, pid} ->
+        Entry.update(pid, &%{&1 | status: status})
+        :ok
+
+      :error ->
+        {:error, :server_not_found}
     end
   end
 

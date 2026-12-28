@@ -196,6 +196,27 @@ defmodule Aesir.CharServerTest do
       assert updated_session[:last_map] == "prontera"
     end
 
+    test "does not send the player to a zone that is still booting" do
+      session_data = %{account_id: 1001, authenticated: true, username: "testuser"}
+      character = build(:character, id: 5, name: "TestChar", last_map: "prontera")
+
+      booting = %{
+        status: :booting,
+        player_count: 0,
+        ip: {127, 0, 0, 1},
+        port: 5121,
+        metadata: %{cluster_id: ServerInfo.cluster_id()}
+      }
+
+      stub(Characters, :select_character, fn 1001, 0 -> {:ok, character} end)
+      stub(SessionManager, :get_servers, fn :zone_server -> [booting] end)
+
+      capture_log(fn ->
+        assert {:ok, ^session_data} =
+                 CharServer.handle_message(%SelectChar{slot: 0}, :control, session_data)
+      end)
+    end
+
     test "logs error and returns session unchanged when no zone servers are available" do
       session_data = %{account_id: 1001, authenticated: true, username: "testuser"}
 

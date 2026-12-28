@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Application do
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Config.Network, as: NetworkConfig
   alias Aesir.ZoneServer.Config.ServerInfo, as: ServerInfoConfig
+  alias Aesir.ZoneServer.Placement
 
   @impl true
   def start(_type, _args) do
@@ -37,6 +38,10 @@ defmodule Aesir.ZoneServer.Application do
 
     opts = [strategy: :one_for_one, name: Aesir.ZoneServer.Supervisor]
 
+    # Announced before the slow static loads, so zones started together see
+    # each other while they boot; the status keeps players away until ready.
+    register_booting()
+
     children
     |> Supervisor.start_link(opts)
     |> tap(fn
@@ -45,32 +50,43 @@ defmodule Aesir.ZoneServer.Application do
         port = NetworkConfig.port()
 
         Logger.info("Aesir ZoneServer (QUIC) started at #{:inet.ntoa(ip)}:#{port}")
-
-        cluster_id = ServerInfoConfig.cluster_id()
-        server_id = "zone_server_#{cluster_id}_#{Node.self()}"
-
-        # The login server shows these on server select; percentages, 100 = 1x.
-        metadata = %{
-          cluster_id: cluster_id,
-          rates: %{
-            base_exp: Config.base_exp_rate(),
-            job_exp: Config.job_exp_rate(),
-            drop: Config.item_drop_rate(:common)
-          }
-        }
-
-        SessionManager.register_server(
-          server_id,
-          :zone_server,
-          ip,
-          port,
-          1000,
-          metadata
-        )
+        SessionManager.set_server_status(ServerInfoConfig.server_id(), :online)
 
       {:error, reason} ->
+        SessionManager.unregister_server(ServerInfoConfig.server_id())
         Logger.error("Failed to start Aesir ZoneServer: #{inspect(reason)}")
     end)
+  end
+
+  @spec register_booting() :: :ok
+  defp register_booting do
+    # The login server shows the rates on server select; percentages, 100 = 1x.
+    # Zone, fingerprint and start time let peers check and share map placement.
+    metadata = %{
+      cluster_id: ServerInfoConfig.cluster_id(),
+      rates: %{
+        base_exp: Config.base_exp_rate(),
+        job_exp: Config.job_exp_rate(),
+        drop: Config.item_drop_rate(:common)
+      },
+      zone: Placement.zone_name(),
+      placement_fingerprint: Placement.fingerprint(),
+      started_at: System.system_time(:millisecond)
+    }
+
+    result =
+      SessionManager.register_server(
+        ServerInfoConfig.server_id(),
+        :zone_server,
+        NetworkConfig.bind_ip(),
+        NetworkConfig.port(),
+        1000,
+        metadata,
+        :booting
+      )
+
+    if result != :ok, do: Logger.error("Failed to register the zone server: #{inspect(result)}")
+    :ok
   end
 
   if Mix.env() == :dev do

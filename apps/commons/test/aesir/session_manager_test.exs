@@ -79,6 +79,26 @@ defmodule Aesir.Commons.SessionManagerTest do
     assert [] = SessionManager.get_servers(:char_server)
   end
 
+  test "a server registers as booting and is switched online" do
+    :ok =
+      SessionManager.register_server(
+        "zone-1",
+        :zone_server,
+        {127, 0, 0, 1},
+        5121,
+        1000,
+        %{},
+        :booting
+      )
+
+    assert [%{status: :booting}] = SessionManager.get_servers(:zone_server)
+
+    assert :ok = SessionManager.set_server_status("zone-1", :online)
+    assert [%{status: :online}] = SessionManager.get_servers(:zone_server)
+
+    assert {:error, :server_not_found} = SessionManager.set_server_status("zone-2", :online)
+  end
+
   test "a server's player count is the accounts online on it" do
     :ok = SessionManager.register_server("char-1", :char_server, {127, 0, 0, 1}, 6121)
     :ok = SessionManager.register_server("zone-1", :zone_server, {127, 0, 0, 1}, 5121)
