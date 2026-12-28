@@ -23,14 +23,27 @@ defmodule Aesir.ZoneServer.Npc.Events do
 
   alias Aesir.ZoneServer.Npc.Registry
   alias Aesir.ZoneServer.Npc.Session, as: NpcSession
+  alias Aesir.ZoneServer.Placement
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Interaction
 
   @supervisor Aesir.ZoneServer.Npc.InteractionSupervisor
   @on_init_timeout 5_000
 
-  defp supervisor do
-    ProcessTree.get({Aesir.ZoneServer.Npc.InteractionSupervisor, :server}) || @supervisor
+  # A detached script runs under the script supervisor of its NPC's map when
+  # that map runs as a unit (`{:scripts, map}` in the map registry), so stopping
+  # the map stops the script. A floating NPC belongs to the world unit.
+  @spec supervisor(non_neg_integer()) :: Supervisor.supervisor()
+  defp supervisor(gid) do
+    with nil <- ProcessTree.get({Aesir.ZoneServer.Npc.InteractionSupervisor, :server}),
+         {:ok, {_module, placement}} <- Registry.module_for_unit(gid),
+         key = {:scripts, placement.map || Placement.world()},
+         [{pid, _value}] <- Elixir.Registry.lookup(Aesir.ZoneServer.MapRegistry, key) do
+      pid
+    else
+      override when is_pid(override) or (is_atom(override) and not is_nil(override)) -> override
+      _no_map_supervisor -> @supervisor
+    end
   end
 
   @doc """
@@ -280,7 +293,7 @@ defmodule Aesir.ZoneServer.Npc.Events do
     ctx = %{Ctx.detached(module, gid) | attached_unit: unit}
     run = fn -> in_label_run(gid, timer_run, ctx, &run_detached(module, label, &1)) end
 
-    case Task.Supervisor.start_child(supervisor(), run) do
+    case Task.Supervisor.start_child(supervisor(gid), run) do
       {:ok, _pid} ->
         :ok
 
@@ -299,7 +312,7 @@ defmodule Aesir.ZoneServer.Npc.Events do
     ctx = %{Ctx.detached(module, gid) | awaiter: self()}
 
     task =
-      Task.Supervisor.async_nolink(supervisor(), fn -> run_detached(module, "OnInit", ctx) end)
+      Task.Supervisor.async_nolink(supervisor(gid), fn -> run_detached(module, "OnInit", ctx) end)
 
     {gid, task}
   end
