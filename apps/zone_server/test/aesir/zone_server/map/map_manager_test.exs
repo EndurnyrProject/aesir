@@ -7,6 +7,8 @@ defmodule Aesir.ZoneServer.Map.MapManagerTest do
 
   alias Aesir.Commons.Cluster
   alias Aesir.Commons.Cluster.Entry
+  alias Aesir.Commons.InterServer.Schemas.ServerStatus
+  alias Aesir.ZoneServer.Config.ServerInfo
   alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.Lifecycle
   alias Aesir.ZoneServer.Map.MapData
@@ -69,8 +71,41 @@ defmodule Aesir.ZoneServer.Map.MapManagerTest do
     :ok
   end
 
+  # A manager places only once its node has a zone entry; the suites clear
+  # the real one, so each manager here is given its own.
   defp start_manager(wanted) do
-    start_supervised!({MapManager, name: nil, wanted: fn -> wanted end})
+    entry = %ServerStatus{
+      server_id: ServerInfo.server_id(),
+      server_type: :zone_server,
+      server_node: node(),
+      status: :booting,
+      metadata: %{cluster_id: "test", zone: nil, placement_fingerprint: "test", started_at: 0}
+    }
+
+    start_supervised!(
+      {MapManager, name: nil, wanted: fn -> wanted end, servers: fn -> [entry] end}
+    )
+  end
+
+  defmodule GatedContents do
+    @moduledoc "The real contents, whose `prepare/1` fails while the gate is closed."
+    @behaviour Aesir.ZoneServer.Map.Unit.Contents
+
+    alias Aesir.ZoneServer.Map.Unit.Contents
+
+    @impl true
+    def prepare(maps) do
+      if :persistent_term.get(__MODULE__, :closed) == :open,
+        do: Contents.prepare(maps),
+        else: {:error, :database_down}
+    end
+
+    @impl true
+    defdelegate worker(map), to: Contents
+    @impl true
+    defdelegate activate(maps), to: Contents
+    @impl true
+    defdelegate sweep(map), to: Contents
   end
 
   defp unit(map) do
@@ -167,6 +202,47 @@ defmodule Aesir.ZoneServer.Map.MapManagerTest do
     assert_receive {:map_lifecycle, {:started, @a}}, 2_000
     assert SpatialIndex.get_players_on_map(@a) == [char_id]
     assert {:ok, _player} = UnitRegistry.get_unit(:player, char_id)
+  end
+
+  @tag :capture_log
+  test "a boot batch whose maps cannot be prepared is not announced until they can" do
+    Application.put_env(:zone_server, :unit_contents, GatedContents)
+
+    on_exit(fn ->
+      Application.delete_env(:zone_server, :unit_contents)
+      :persistent_term.erase(GatedContents)
+    end)
+
+    manager = start_manager([@a])
+
+    assert :ok = MapManager.reconcile(manager)
+    refute Owner.local?(@a)
+    refute_receive {:map_lifecycle, :initialized}
+
+    :persistent_term.put(GatedContents, :open)
+    assert :ok = MapManager.reconcile(manager)
+
+    assert Owner.local?(@a)
+    assert_receive {:map_lifecycle, :initialized}
+  end
+
+  @tag :capture_log
+  test "a manager that takes over before the boot batch was finished starts the batch over" do
+    first = start_manager([@a, @b])
+    :ok = MapManager.reconcile(first)
+    assert_receive {:on_init, true}
+    assert_receive {:map_lifecycle, :initialized}
+    units = [unit(@a), unit(@b)]
+
+    # A manager with no record of a finished boot, as after a crash in the middle of one.
+    :ok = stop_supervised!(MapManager)
+    second = start_manager([@a, @b])
+    :ok = MapManager.reconcile(second)
+
+    assert_receive {:on_init, true}
+    assert_receive {:map_lifecycle, :initialized}
+    assert unit(@a) not in [nil | units]
+    assert unit(@b) not in [nil | units]
   end
 
   test "a reconcile requested during a reconcile does not start a map twice" do

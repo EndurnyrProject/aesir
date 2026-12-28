@@ -1,7 +1,8 @@
 defmodule Aesir.ZoneServer.Map.PartitionedSupervisor do
   @moduledoc """
-  Module to manage partitioned supervisors for Map.Coordinator processes.
-  Distributes map coordinators across CPU cores for optimal performance and fault isolation.
+  The partitioned supervisors of the map units (`Aesir.ZoneServer.Map.Unit`).
+  A unit goes to the partition its map name hashes to, which spreads the maps
+  across CPU cores and keeps a failing partition from taking the others down.
   """
 
   require Logger
@@ -28,20 +29,6 @@ defmodule Aesir.ZoneServer.Map.PartitionedSupervisor do
          ]},
       type: :supervisor
     }
-  end
-
-  @doc """
-  Starts a map coordinator for the given map name.
-  The coordinator will be assigned to a partition based on the map name hash.
-  """
-  @spec start_map_coordinator(String.t()) :: DynamicSupervisor.on_start_child()
-  def start_map_coordinator(map_name) when is_binary(map_name) do
-    partition = :erlang.phash2(map_name, System.schedulers_online())
-
-    DynamicSupervisor.start_child(
-      {:via, PartitionSupervisor, {__MODULE__, partition}},
-      {Aesir.ZoneServer.Map.Coordinator, map_name: map_name}
-    )
   end
 
   @doc """

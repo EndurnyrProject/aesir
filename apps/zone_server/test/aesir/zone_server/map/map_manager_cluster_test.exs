@@ -202,6 +202,19 @@ defmodule Aesir.ZoneServer.Map.MapManagerClusterTest do
       assert Owner.local?(@a)
     end
 
+    @tag :capture_log
+    test "of a node with no zone entry places nothing until the entry is there" do
+      {manager, servers} = start_manager([@a], [entry(@peer)])
+
+      assert :ok = MapManager.reconcile(manager)
+      refute Owner.local?(@a)
+
+      Agent.update(servers, fn entries -> [entry(node(), status: :booting) | entries] end)
+      assert :ok = MapManager.reconcile(manager)
+
+      assert Owner.local?(@a)
+    end
+
     test "of a lone node does not wait" do
       {manager, _servers} = start_manager([@a], [entry(node(), status: :booting)])
 
@@ -302,7 +315,13 @@ defmodule Aesir.ZoneServer.Map.MapManagerClusterTest do
     # Only the node event can run the reconcile this test waits for.
     set_placement(:reconcile_interval_ms, 60_000)
     {:ok, wanted} = Agent.start_link(fn -> [@a] end)
-    opts = [name: nil, wanted: fn -> Agent.get(wanted, & &1) end, servers: fn -> [] end]
+
+    opts = [
+      name: nil,
+      wanted: fn -> Agent.get(wanted, & &1) end,
+      servers: fn -> [entry(node())] end
+    ]
+
     manager = start_supervised!({MapManager, opts})
     :ok = MapManager.reconcile(manager)
 
@@ -316,7 +335,13 @@ defmodule Aesir.ZoneServer.Map.MapManagerClusterTest do
   @tag :capture_log
   test "players on a map that moved elsewhere are kicked" do
     {:ok, wanted} = Agent.start_link(fn -> [@a] end)
-    opts = [name: nil, wanted: fn -> Agent.get(wanted, & &1) end, servers: fn -> [] end]
+
+    opts = [
+      name: nil,
+      wanted: fn -> Agent.get(wanted, & &1) end,
+      servers: fn -> [entry(node())] end
+    ]
+
     manager = start_supervised!({MapManager, opts})
     :ok = MapManager.reconcile(manager)
 

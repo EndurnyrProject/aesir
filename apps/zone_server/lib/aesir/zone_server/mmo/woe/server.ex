@@ -231,8 +231,9 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Server do
   end
 
   def handle_info({:castles_released, castle_ids}, state) do
+    # The delay is long enough for a castle's map to have left this node.
     Enum.each(castle_ids, fn castle_id ->
-      with {:ok, castle} <- CastleDb.by_id(castle_id) do
+      with {:ok, castle} <- CastleDb.by_id(castle_id), true <- Owner.serves?(castle.map) do
         announce_woe("Guild Base [#{castle.name}] has been abandoned")
         receive_castle(castle)
       end

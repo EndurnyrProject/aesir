@@ -60,6 +60,7 @@ defmodule Aesir.ZoneServer.Map.MapManager do
   @registry Aesir.ZoneServer.MapRegistry
   @default_interval 5_000
   @default_boot_wait 30_000
+  @release_wait 2_000
   @boot_poll 100
   # Horde needs a moment to take a node in, or to drop what a dead one owned.
   @node_change_delay 1_000
@@ -235,20 +236,61 @@ defmodule Aesir.ZoneServer.Map.MapManager do
     send(self(), :reconcile)
     :net_kernel.monitor_nodes(true, node_type: :visible)
 
-    # A restarted manager finds the units the previous one started, and does
-    # not announce a boot that already happened.
-    units = if Keyword.has_key?(opts, :wanted), do: [], else: local_units()
-
     state = %__MODULE__{
       wanted: Keyword.get(opts, :wanted, &wanted/0),
       servers: Keyword.get(opts, :servers, fn -> SessionManager.get_servers(:zone_server) end),
       halt: Keyword.get(opts, :halt, fn _message -> System.stop(1) end),
       boot_deadline:
-        System.monotonic_time(:millisecond) + placement_env(:boot_wait_ms, @default_boot_wait),
-      booted: units != []
+        System.monotonic_time(:millisecond) + placement_env(:boot_wait_ms, @default_boot_wait)
     }
 
-    {:ok, Enum.reduce(units, state, fn {map, pid}, state -> watch(state, map, pid) end)}
+    {:ok, take_over(state, running(opts))}
+  end
+
+  # The units a manager finds when it starts: those of the maps it was given,
+  # or every unit of the node.
+  @spec running(Keyword.t()) :: [{String.t(), pid()}]
+  defp running(opts) do
+    case Keyword.fetch(opts, :wanted) do
+      {:ok, wanted} -> Enum.filter(local_units(), fn {map, _pid} -> map in wanted.() end)
+      :error -> local_units()
+    end
+  end
+
+  # A manager started again after the boot batch finished keeps the running
+  # units and announces nothing. One started again before that cannot tell
+  # which units had their `OnInit` run: it ends them and boots again.
+  @spec take_over(t(), [{String.t(), pid()}]) :: t()
+  defp take_over(state, []), do: state
+
+  defp take_over(state, units) do
+    if boot_finished?() do
+      Enum.reduce(units, %{state | booted: true}, fn {map, pid}, state ->
+        watch(state, map, pid)
+      end)
+    else
+      Logger.warning("#{length(units)} map units of an unfinished boot found, starting over")
+      maps = Enum.map(units, &elem(&1, 0))
+      Enum.each(maps, &Unit.stop/1)
+      await_released(MapSet.new(maps), System.monotonic_time(:millisecond) + @release_wait)
+      state
+    end
+  end
+
+  # The cluster drops a stopped unit's name a moment later, and a map with a
+  # name is not started.
+  defp await_released(maps, deadline) do
+    if MapSet.disjoint?(Owner.registered(), maps) or
+         System.monotonic_time(:millisecond) >= deadline do
+      :ok
+    else
+      Process.sleep(10)
+      await_released(maps, deadline)
+    end
+  end
+
+  defp boot_finished? do
+    Process.whereis(__MODULE__) == self() and :persistent_term.get(@booted_key, false)
   end
 
   @impl true
@@ -322,6 +364,13 @@ defmodule Aesir.ZoneServer.Map.MapManager do
     end
   end
 
+  # The other zones find this node, and this node checks itself against
+  # them, through its entry: without one it does not start its first maps.
+  defp wait_or_place(%__MODULE__{booted: false} = state, _servers, nil, _now) do
+    Logger.error("This zone has no entry in the cluster registry: no map is started")
+    state
+  end
+
   defp wait_or_place(state, servers, me, now) do
     if wait_for_peers?(state, servers, me) do
       wait(state)
@@ -390,12 +439,16 @@ defmodule Aesir.ZoneServer.Map.MapManager do
         MapSet.member?(owned, map) or MapSet.member?(waiting, map) or Owner.local?(map)
       end)
 
-    {state, started} = start(state, to_start)
-    finish_boot(state, started)
+    case start(state, to_start) do
+      {:ok, state, started} -> finish_boot(state, started)
+      # Nothing was started: the next reconcile tries again, and a boot batch
+      # stays unannounced until then.
+      {:error, state} -> state
+    end
   end
 
-  @spec start(t(), [String.t()]) :: {t(), [String.t()]}
-  defp start(state, []), do: {state, []}
+  @spec start(t(), [String.t()]) :: {:ok, t(), [String.t()]} | {:error, t()}
+  defp start(state, []), do: {:ok, state, []}
 
   defp start(state, maps) do
     contents = Unit.contents()
@@ -406,11 +459,11 @@ defmodule Aesir.ZoneServer.Map.MapManager do
         {state, started} = Enum.reduce(maps, {state, []}, &start_unit(&1, &2, contents))
         started = Enum.reverse(started)
         :ok = contents.activate(started)
-        {state, started}
+        {:ok, state, started}
 
       {:error, reason} ->
         Logger.error("Maps not started, their state could not be prepared: #{inspect(reason)}")
-        {state, []}
+        {:error, state}
     end
   end
 

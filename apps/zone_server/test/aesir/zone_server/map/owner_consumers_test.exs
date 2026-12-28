@@ -218,6 +218,27 @@ defmodule Aesir.ZoneServer.Map.OwnerConsumersTest do
     end
 
     @tag :capture_log
+    test "a released castle whose map no longer runs on this node is not repopulated",
+         %{here: here, elsewhere: elsewhere, server: server} do
+      test = self()
+
+      stub(CastleMobs, :seed, fn castle ->
+        send(test, {:seeded, castle.id})
+        :ok
+      end)
+
+      stub(CastleDb, :by_id, fn id ->
+        if id == elsewhere.id, do: {:ok, elsewhere}, else: {:ok, here}
+      end)
+
+      send(server, {:castles_released, [elsewhere.id, here.id]})
+
+      here_id = here.id
+      assert_receive {:seeded, ^here_id}
+      refute_receive {:seeded, _elsewhere}
+    end
+
+    @tag :capture_log
     test "is opened on a castle whose map starts while it runs",
          %{here: here, server: server} do
       assert :ok = WoeServer.start()

@@ -183,6 +183,21 @@ defmodule Aesir.ZoneServer.Map.Unit.ContentsTest do
       assert CastleStore.owner(other.id) == nil
     end
 
+    test "waits for the writes in flight before it reads the castle rows" do
+      [castle | _rest] = CastleDb.all()
+      test = self()
+
+      {:ok, _pid} =
+        Task.Supervisor.start_child(Aesir.ZoneServer.TaskSupervisor, fn ->
+          Process.sleep(150)
+          send(test, :written)
+        end)
+
+      assert :ok = Contents.prepare([castle.map])
+
+      assert_received :written
+    end
+
     test "on a castle that was never owned leaves its neutral row" do
       [castle | _rest] = CastleDb.all()
 

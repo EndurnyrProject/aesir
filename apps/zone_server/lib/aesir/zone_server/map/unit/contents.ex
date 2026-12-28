@@ -77,6 +77,7 @@ defmodule Aesir.ZoneServer.Map.Unit.Contents do
   defp load_castles([]), do: {:ok, %{}}
 
   defp load_castles(castles) do
+    :ok = Persistence.drain()
     {:ok, castles |> Enum.map(& &1.id) |> Persistence.load()}
   rescue
     error in [DBConnection.ConnectionError, Postgrex.Error] ->

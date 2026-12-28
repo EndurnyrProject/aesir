@@ -160,6 +160,30 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Persistence do
   @spec load_all() :: %{non_neg_integer() => row()}
   def load_all, do: load_rows(GuildCastle)
 
+  @doc """
+  Waits for the writes already started to finish, for at most `timeout` ms, so
+  that a read made after it sees them. A castle whose map is started again is
+  read back while the write of its last change may still be on its way.
+
+  The writes run under a task supervisor shared with other short tasks; it
+  waits for those too.
+  """
+  @spec drain(non_neg_integer()) :: :ok
+  def drain(timeout \\ 2_000) do
+    deadline = System.monotonic_time(:millisecond) + timeout
+
+    @task_supervisor
+    |> Task.Supervisor.children()
+    |> Enum.map(&Process.monitor/1)
+    |> Enum.each(fn ref ->
+      receive do
+        {:DOWN, ^ref, :process, _pid, _reason} -> :ok
+      after
+        max(deadline - System.monotonic_time(:millisecond), 0) -> Process.demonitor(ref, [:flush])
+      end
+    end)
+  end
+
   @doc "Returns `%{castle_id => row}` for the given castles, as `load_all/0` does for all."
   @spec load([non_neg_integer()]) :: %{non_neg_integer() => row()}
   def load(castle_ids) when is_list(castle_ids),
