@@ -5,6 +5,7 @@ defmodule Aesir.Commons.Application do
 
   alias Aesir.Commons.Banner
   alias Aesir.Commons.GameMode
+  alias Aesir.Commons.Metrics
 
   @impl true
   def start(_type, _args) do
@@ -15,6 +16,7 @@ defmodule Aesir.Commons.Application do
     Hush.resolve!()
     if env() != :test, do: GameMode.cache!()
 
+    Metrics.setup()
     topologies = Application.get_env(:libcluster, :topologies)
 
     children = [

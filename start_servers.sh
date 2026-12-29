@@ -9,9 +9,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SESSION="aesir"
 COOKIE="imthecookie"
 
-ACCOUNT_CMD="RELEASE_COOKIE=$COOKIE iex --name account@127.0.0.1 -S mix aesir.account"
-CHAR_CMD="RELEASE_COOKIE=$COOKIE iex --name char@127.0.0.1 -S mix aesir.char"
-ZONE_CMD="RELEASE_COOKIE=$COOKIE iex --name zone@127.0.0.1 -S mix aesir.zone"
+ACCOUNT_CMD="AESIR_SERVER_ROLE=account RELEASE_COOKIE=$COOKIE iex --name account@127.0.0.1 -S mix aesir.account"
+CHAR_CMD="AESIR_SERVER_ROLE=char RELEASE_COOKIE=$COOKIE iex --name char@127.0.0.1 -S mix aesir.char"
+ZONE_CMD="AESIR_SERVER_ROLE=zone RELEASE_COOKIE=$COOKIE iex --name zone@127.0.0.1 -S mix aesir.zone"
 
 # Char and zone wait briefly so the account server boots and clusters first.
 CHAR_CMD_STAGGERED="sleep 2; $CHAR_CMD"

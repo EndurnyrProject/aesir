@@ -56,6 +56,10 @@ defmodule Commons.MixProject do
       {:nimble_options, "~> 1.1"},
       {:nimble_parsec, "~> 1.4"},
       {:trogon_test, "~> 0.6.0", only: :test},
+      {:opentelemetry, "~> 1.7"},
+      {:opentelemetry_api_experimental, "~> 0.6.0"},
+      {:opentelemetry_experimental, "~> 0.6.0"},
+      {:opentelemetry_exporter, "~> 1.11"},
       {:phoenix_pubsub, "~> 2.1"},
       {:plug_crypto, "~> 2.1"},
       {:postgrex, ">= 0.0.0"},
@@ -64,6 +68,7 @@ defmodule Commons.MixProject do
       {:quic, "~> 2.0"},
       {:recode, "~> 0.9", only: [:dev], runtime: false},
       {:sobelow, "~> 0.13", only: [:dev, :test], runtime: false},
+      {:telemetry, "~> 1.0"},
       {:tidewave, "~> 0.4", only: :dev},
       {:typedstruct, "~> 0.6"}
     ]
