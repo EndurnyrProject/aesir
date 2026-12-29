@@ -90,6 +90,23 @@ Aesir uses the node name or hostname and PID, `CLUSTER_ID` and `AESIR_DB_MODE`.
 The script sets `AESIR_SERVER_ROLE` to `account`, `char` or `zone`; a shared VM
 defaults to `combined`.
 
+### Diagnosing zone lag
+
+Compare the same node and time range. Read p50, p95 and p99 with samples/s:
+missing samples do not mean zero latency. Durations use the server clock only.
+
+- **Input queue** ends when the session receives a packet. **Deferred input wait**
+  covers combat deferral until replay, not network lag. Dropped inputs have no
+  replay sample. **Packet handler** measures dispatch work by action family.
+- **Timer lateness** measures overdue movement steps and auto-attacks before
+  combat deferral. Scheduled attack and walk intervals are not lag.
+- **Character save** includes the wait for any previous writer. Compare that
+  wait with Ecto queue time, pending saves and oldest save age. A failed update
+  is distinct from an interrupted writer.
+- **Map recovery** runs from the first failure or lost unit to local activation.
+  Initial starts and remote takeovers are not local recoveries. Check retries
+  and running units when there are no recovery samples.
+
 ### QUIC server certificates
 
 For local development and tests, leave both variables unset to use the bundled localhost
