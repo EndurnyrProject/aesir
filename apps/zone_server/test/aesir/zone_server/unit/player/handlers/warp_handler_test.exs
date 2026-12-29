@@ -185,7 +185,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandlerTest do
     test "a warp to a map that runs on another node is refused and the player stays" do
       elsewhere = "warp_elsewhere"
       :ets.insert(EtsTable.table_for(:map_cache), {elsewhere, MapData.new(elsewhere, 300, 300)})
-      on_exit(&Placement.reload/0)
+      on_exit(fn -> Placement.reload(maps: []) end)
       Placement.reload(config: [zones: %{"elsewhere" => [elsewhere]}])
       reject(&SpatialIndex.remove_player/1)
 
@@ -198,7 +198,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandlerTest do
       stub(Broadcast, :to_players, fn _visible, _packet, _opts -> :ok end)
       elsewhere = "warp_elsewhere"
       :ets.insert(EtsTable.table_for(:map_cache), {elsewhere, MapData.new(elsewhere, 300, 300)})
-      on_exit(&Placement.reload/0)
+      on_exit(fn -> Placement.reload(maps: []) end)
       Placement.reload(config: [zones: %{"elsewhere" => [elsewhere]}])
       state = state()
       state = %{state | game_state: %{state.game_state | map_name: elsewhere}}

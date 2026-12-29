@@ -83,7 +83,7 @@ defmodule Aesir.ZoneServer.Map.OwnerConsumersTest do
 
     on_exit(fn ->
       :ets.delete(EtsTable.table_for(:map_cache), @elsewhere)
-      Placement.reload()
+      Placement.reload(maps: [])
     end)
 
     :ok
@@ -91,6 +91,7 @@ defmodule Aesir.ZoneServer.Map.OwnerConsumersTest do
 
   describe "NPC events" do
     setup do
+      {:ok, _} = Registry.register(Aesir.ZoneServer.MapRegistry, {:unit, "prontera"}, nil)
       Aesir.TestProbe.register!(:owner_consumers_probe)
 
       # A map made up after the placement table was built, as tests do.
@@ -180,6 +181,7 @@ defmodule Aesir.ZoneServer.Map.OwnerConsumersTest do
 
       # One castle of this node and one whose map runs elsewhere.
       [here, other | _rest] = CastleDb.all()
+      {:ok, _} = Registry.register(Aesir.ZoneServer.MapRegistry, {:unit, here.map}, nil)
       elsewhere = %{other | map: @elsewhere}
       stub(CastleDb, :all, fn -> [here, elsewhere] end)
       stub(CastleMobs, :seed, fn _castle -> :ok end)

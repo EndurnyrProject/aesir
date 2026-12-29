@@ -1,11 +1,5 @@
 alias Aesir.GameModeTestSupport
 
-# The election timer started at boot has no sandbox owner when it fires a minute later.
-for {Aesir.ZoneServer.Content.Npc.Kafras.DtsWarper.VoteTimer, gid} <-
-      Aesir.ZoneServer.Npc.Registry.entries_for_label("OnInit") do
-  :ok = Aesir.ZoneServer.Npc.Session.stop_timer(gid)
-end
-
 :code.unstick_mod(:rand)
 Mimic.copy(:rand)
 Mimic.copy(Application)
@@ -248,23 +242,6 @@ Mimic.copy(Aesir.ZoneServer.Unit.Player.StateCommit)
 Mimic.copy(Aesir.ZoneServer.Unit.Resource)
 Mimic.copy(Aesir.ZoneServer.Unit.Shop)
 
-# Integration tests are excluded from the default run. From the umbrella root:
-#   mix test.integration   # integrations for the booted game mode
-# Explicit selectors must use :true so opposite-mode tags overridden to false stay excluded:
-#   AESIR_DB_MODE=renewal mix test --only integration_re:true
-#   AESIR_DB_MODE=pre_renewal mix test --only integration_pre_re:true
-# Bump the default `assert_receive`/`refute_receive` timeout (100ms) to absorb
-# timing jitter in the full-stack integration tests (e.g. npc_events warp flakes).
-# The map units start, and their NPCs' `OnInit` runs, right after the app
-# boots. Tests that touch the booted world must find it complete.
-Aesir.TestWait.assert_eventually(
-  fn -> Aesir.ZoneServer.Map.MapManager.coordinator_status().initialized end,
-  60_000
-)
-
-# The placement tests over real peer nodes run on request:
-#   ERL_FLAGS="-kernel prevent_overlapping_partitions false" mix test --only distributed
-GameModeTestSupport.start(assert_receive_timeout: 500, exclude: [:distributed])
 Mimic.copy(Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler)
 Mimic.copy(Aesir.ZoneServer.Unit.Mob.Handlers.MovementHandler)
 Mimic.copy(Aesir.ZoneServer.Unit.Facing)
@@ -272,3 +249,7 @@ Mimic.copy(Aesir.ZoneServer.Mmo.Fame.AlchemistBoard)
 Mimic.copy(Aesir.ZoneServer.Mmo.Fame.Store)
 Mimic.copy(Aesir.ZoneServer.Mmo.Fame.TaekwonBoard)
 Mimic.copy(Aesir.ZoneServer.Mmo.MobManagement.SummonGroups)
+
+# The placement tests over real peer nodes run on request:
+#   ERL_FLAGS="-kernel prevent_overlapping_partitions false" mix test --only distributed
+GameModeTestSupport.start(exclude: [:distributed])

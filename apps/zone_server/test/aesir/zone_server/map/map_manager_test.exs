@@ -54,16 +54,16 @@ defmodule Aesir.ZoneServer.Map.MapManagerTest do
     :ok = Lifecycle.subscribe()
 
     on_exit(fn ->
+      maps = [@a, @b, Placement.world()]
+      Enum.each(maps, &Unit.stop/1)
+
       for map <- [@a, @b] do
-        Unit.stop(map)
         :ets.delete(EtsTable.table_for(:map_cache), map)
       end
 
       # The cluster drops a stopped unit's name a moment later; the next test
       # must not find these maps owned.
-      Aesir.TestWait.eventually(fn ->
-        MapSet.disjoint?(Owner.registered(), MapSet.new([@a, @b]))
-      end)
+      assert_eventually(fn -> MapSet.disjoint?(Owner.registered(), MapSet.new(maps)) end)
 
       :persistent_term.erase(NpcRegistry)
     end)
@@ -71,9 +71,8 @@ defmodule Aesir.ZoneServer.Map.MapManagerTest do
     :ok
   end
 
-  # A manager places only once its node has a zone entry; the suites clear
-  # the real one, so each manager here is given its own.
-  defp start_manager(wanted) do
+  # A manager places only once its node has a zone entry.
+  defp start_manager(wanted, name \\ nil) do
     entry = %ServerStatus{
       server_id: ServerInfo.server_id(),
       server_type: :zone_server,
@@ -83,7 +82,7 @@ defmodule Aesir.ZoneServer.Map.MapManagerTest do
     }
 
     start_supervised!(
-      {MapManager, name: nil, wanted: fn -> wanted end, servers: fn -> [entry] end}
+      {MapManager, name: name, wanted: fn -> wanted end, servers: fn -> [entry] end}
     )
   end
 
@@ -269,28 +268,40 @@ defmodule Aesir.ZoneServer.Map.MapManagerTest do
     assert Owner.local?(@b)
   end
 
-  @tag :capture_log
-  test "a restarted manager keeps the running units and does not announce a boot again" do
-    assert_eventually(fn -> MapManager.coordinator_status().initialized end)
-    prontera = unit("prontera")
-    manager = Process.whereis(MapManager)
+  describe "the node's manager" do
+    setup do
+      :ok = Placement.reload(maps: [@a, @b])
+      maps = Placement.automatic()
 
-    Process.exit(manager, :kill)
-    assert_eventually(fn -> Process.whereis(MapManager) not in [nil, manager] end)
-    assert :ok = MapManager.reconcile()
+      on_exit(fn ->
+        :persistent_term.erase({MapManager, :booted})
+        Placement.reload(maps: [])
+      end)
 
-    assert unit("prontera") == prontera
-    refute_receive {:map_lifecycle, :initialized}
-  end
+      manager = start_manager(maps, MapManager)
+      :ok = MapManager.reconcile(manager)
+      assert_receive {:map_lifecycle, :initialized}
+      {:ok, manager: manager}
+    end
 
-  test "every map is a local unit after boot" do
-    assert_eventually(fn -> MapManager.coordinator_status().initialized end)
+    @tag :capture_log
+    test "a restarted manager keeps the running units and does not announce a boot again", %{
+      manager: manager
+    } do
+      first = unit(@a)
+      assert is_pid(first)
 
-    status = MapManager.coordinator_status()
-    maps = Placement.automatic() -- [Placement.world()]
+      Process.exit(manager, :kill)
+      assert_eventually(fn -> Process.whereis(MapManager) not in [nil, manager] end)
+      assert :ok = MapManager.reconcile()
 
-    assert Enum.all?([Placement.world() | maps], &Owner.local?/1)
-    assert status.successful == length(maps)
-    assert status.failed == 0
+      assert unit(@a) == first
+      refute_receive {:map_lifecycle, :initialized}
+    end
+
+    test "every map is a local unit after boot" do
+      assert Enum.all?([Placement.world(), @a, @b], &Owner.local?/1)
+      assert %{initialized: true, successful: 2, failed: 0} = MapManager.coordinator_status()
+    end
   end
 end

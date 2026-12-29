@@ -121,12 +121,6 @@ defmodule Aesir.ZoneServer.Integration.MobCastIntegrationTest do
     row
   end
 
-  defp await_map_coordinator(map_name) do
-    if eventually(fn -> Registry.lookup(Aesir.ZoneServer.MapRegistry, map_name) != [] end, 1_000),
-      do: :ok,
-      else: {:error, :map_coordinator_not_ready}
-  end
-
   defp caster_targeting(char_id, mob_id \\ @mob_id) do
     mob = spawn_test_mob(@map, {150, 150}, mob_id: mob_id)
     %{get_mob_state(mob.pid) | target_ref: {:player, char_id}}
@@ -594,12 +588,6 @@ defmodule Aesir.ZoneServer.Integration.MobCastIntegrationTest do
 
   describe "NPC_SUMMONSLAVE" do
     test "a mob-cast summon row threads master_id to the spawned slave" do
-      # NPC_SUMMONSLAVE resolves through the real, permanently-running
-      # "prontera" Map.Coordinator (boot's MapManager starts it
-      # asynchronously), so a test running early relative to that boot must
-      # wait for its registration instead of racing it.
-      assert :ok = await_map_coordinator(@map)
-
       mob = spawn_test_mob(@map, {190, 190}, mob_id: @summon_mob_id)
       caster = get_mob_state(mob.pid)
 

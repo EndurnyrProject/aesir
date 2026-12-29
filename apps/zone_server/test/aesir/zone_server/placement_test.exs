@@ -8,7 +8,7 @@ defmodule Aesir.ZoneServer.PlacementTest do
   @castles ~w(aldeg_cas01 aldeg_cas02)
 
   setup do
-    on_exit(&Placement.reload/0)
+    on_exit(fn -> Placement.reload(maps: []) end)
   end
 
   defp load(zone, zones) do

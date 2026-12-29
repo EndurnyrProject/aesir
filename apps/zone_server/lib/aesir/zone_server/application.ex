@@ -12,6 +12,8 @@ defmodule Aesir.ZoneServer.Application do
   alias Aesir.ZoneServer.Config.ServerInfo, as: ServerInfoConfig
   alias Aesir.ZoneServer.Map.MapManager
 
+  @test Mix.env() == :test
+
   @impl true
   def start(_type, _args) do
     children =
@@ -41,7 +43,7 @@ defmodule Aesir.ZoneServer.Application do
     # Announced before the slow static loads, so zones started together see
     # each other while they boot; the status keeps players away until
     # `Map.MapManager` has started this node's maps and switches it to online.
-    register_booting()
+    unless @test, do: register_booting()
 
     children
     |> Supervisor.start_link(opts)
@@ -53,7 +55,7 @@ defmodule Aesir.ZoneServer.Application do
         Logger.info("Aesir ZoneServer (QUIC) started at #{:inet.ntoa(ip)}:#{port}")
 
       {:error, reason} ->
-        SessionManager.unregister_server(ServerInfoConfig.server_id())
+        unless @test, do: SessionManager.unregister_server(ServerInfoConfig.server_id())
         Logger.error("Failed to start Aesir ZoneServer: #{inspect(reason)}")
     end)
   end

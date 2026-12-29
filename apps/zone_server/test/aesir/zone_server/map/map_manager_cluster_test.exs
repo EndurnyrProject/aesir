@@ -32,7 +32,7 @@ defmodule Aesir.ZoneServer.Map.MapManagerClusterTest do
 
     # Registered first, so it runs last: a placement reloaded while the maps of
     # this test are in the map cache would make the node want them.
-    on_exit(&Placement.reload/0)
+    on_exit(fn -> Placement.reload(maps: []) end)
 
     on_exit(fn ->
       for map <- [@a, @b] do

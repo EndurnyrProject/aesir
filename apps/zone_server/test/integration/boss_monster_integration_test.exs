@@ -47,7 +47,6 @@ defmodule Aesir.ZoneServer.Integration.BossMonsterIntegrationTest do
   alias Aesir.ZoneServer.Map.BossRespawn
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Map.MapData
-  alias Aesir.ZoneServer.Map.MapManager
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDrop
@@ -83,12 +82,6 @@ defmodule Aesir.ZoneServer.Integration.BossMonsterIntegrationTest do
   setup :verify_on_exit!
 
   setup_all do
-    # `MapManager` starts a real coordinator for every map in the cache, once,
-    # shortly after boot. Waiting for it before publishing the respawn map
-    # keeps that map coordinator-free, so the respawn test owns its name and
-    # its timers.
-    assert_eventually(fn -> MapManager.coordinator_status().initialized end, 5_000)
-
     index_key = Spawns
     _ = Spawns.all()
     index = :persistent_term.get(index_key)

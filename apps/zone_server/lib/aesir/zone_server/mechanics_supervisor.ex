@@ -56,7 +56,7 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
     # and its NPCs' `OnInit`, is built when the map's unit starts
     # (`Map.Unit.Contents`).
     :ok = CastleDb.reload()
-    :ok = Placement.reload()
+    :ok = load_placement()
     :ok = Placement.validate!()
     :ok = MapFlags.reload()
     :ok = CastleVerifier.verify!()
@@ -74,7 +74,7 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
           Aesir.ZoneServer.Mmo.StatusTickManager,
           Aesir.ZoneServer.Mmo.Skill.Unit.Manager
         ] ++
-        woe_server_child() ++ clock_scheduler_child() ++ [Aesir.ZoneServer.Map.MapManager]
+        world_children()
 
     Supervisor.init(children, strategy: :one_for_one)
   end
@@ -83,26 +83,21 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
     Supervisor.start_link(__MODULE__, init_arg, name: __MODULE__)
   end
 
-  # Excluded in test: the zone app boots inside the test VM, so a supervised
-  # `Woe.Server` would hold the via-registered name the WoE unit/integration
-  # tests claim via `start_supervised!/1` (the module API targets exactly one
-  # named instance). The same reasoning excludes the schedulers below.
+  # Tests own their maps and schedulers. Leave cached maps unplaced so
+  # Owner.serves?/1 accepts fixtures without a node-wide map unit.
   if Mix.env() == :test do
-    defp woe_server_child, do: []
+    defp load_placement, do: Placement.reload(maps: [])
+    defp world_children, do: []
   else
-    defp woe_server_child, do: [Aesir.ZoneServer.Mmo.Woe.Server]
-  end
+    defp load_placement, do: Placement.reload()
 
-  # Excluded in test: dozens of tests swap the shared persistent_term NPC
-  # registry with fixture modules via `Npc.Registry.reload/1`; a real,
-  # permanently-running scheduler ticking against that shared state would be
-  # an untraceable once-a-minute flake risk the moment a fixture declares a
-  # clock-parseable label. `Npc.ClockScheduler` itself is still fully
-  # unit/integration tested via `start_supervised!/1`.
-  if Mix.env() == :test do
-    defp clock_scheduler_child, do: []
-  else
-    defp clock_scheduler_child, do: [Aesir.ZoneServer.Npc.ClockScheduler]
+    defp world_children do
+      [
+        Aesir.ZoneServer.Mmo.Woe.Server,
+        Aesir.ZoneServer.Npc.ClockScheduler,
+        Aesir.ZoneServer.Map.MapManager
+      ]
+    end
   end
 
   # Tests start boards under a shared sandbox and claim their named tables.

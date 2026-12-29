@@ -44,7 +44,7 @@ defmodule Aesir.ZoneServer.Map.OwnerTest do
   end
 
   test "serves?/1 is true for a map that runs here and for a map the placement table does not know" do
-    on_exit(&Placement.reload/0)
+    on_exit(fn -> Placement.reload(maps: []) end)
     placed = unique_map()
     Placement.reload(config: [], maps: [placed, "prontera"], castle_maps: [])
 
