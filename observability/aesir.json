@@ -1,0 +1,108 @@
+{
+  "uid": "aesir",
+  "title": "Aesir",
+  "schemaVersion": 41,
+  "refresh": "15s",
+  "time": {"from": "now-30m", "to": "now"},
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Heartbeat age",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "time() - aesir_node_heartbeat",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}}"
+      }]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Player sessions (including loading)",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "aesir_player_sessions",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}}"
+      }]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Entry outcomes since startup",
+      "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "aesir_entry_outcomes",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}} · {{stage}} / {{outcome}}"
+      }]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Entry outcomes per second",
+      "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "ops", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "rate(aesir_entry_outcomes[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}} · {{stage}} / {{outcome}}"
+      }]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Database query p95",
+      "gridPos": {"x": 0, "y": 16, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "histogram_quantile(0.95, sum by (le, aesir_cluster, aesir_game_mode, aesir_role, service_instance_id) (rate(aesir_db_query_duration_bucket[$__rate_interval])))",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}}"
+      }]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Database queue p95",
+      "gridPos": {"x": 12, "y": 16, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "histogram_quantile(0.95, sum by (le, aesir_cluster, aesir_game_mode, aesir_role, service_instance_id) (rate(aesir_db_queue_duration_bucket[$__rate_interval])))",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}}"
+      }]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "BEAM memory",
+      "gridPos": {"x": 0, "y": 24, "w": 8, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "bytes", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "aesir_beam_memory",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}}"
+      }]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "BEAM processes",
+      "gridPos": {"x": 8, "y": 24, "w": 8, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "aesir_beam_processes",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}}"
+      }]
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "BEAM run queue",
+      "gridPos": {"x": 16, "y": 24, "w": 8, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "aesir_beam_run_queue",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}}"
+      }]
+    }
+  ]
+}

@@ -61,6 +61,35 @@ RELEASE_COOKIE=imthecookie iex --name zone@127.0.0.1 -S mix aesir.zone
 
 or use the `start_servers.sh` script.
 
+### Optional metrics
+
+Aesir sends metrics over OTLP/HTTP Protobuf. No game node opens a metrics port.
+Leave `OTEL_EXPORTER_OTLP_ENDPOINT` unset to disable export.
+
+```sh
+docker compose --profile observability up -d collector prometheus grafana
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+./start_servers.sh
+```
+
+Start fresh server processes with those variables, not an existing terminal session.
+Open [Grafana](http://127.0.0.1:3000/d/aesir) (initial local login `admin` / `admin`).
+After two 15-second intervals, check the heartbeat for each node. Try one wrong
+password, then sign in and enter the world. Check **Entry outcomes since startup**
+for a rejected login, a successful login and one `world_entry` success. Rates need
+multiple samples. Sessions include players still loading. A stale or missing
+heartbeat can mean a node stopped reporting, even if sessions are zero.
+
+For managed collection, skip Compose and use your provider's HTTPS base URL
+without `/v1/metrics`. Supply `OTEL_EXPORTER_OTLP_HEADERS` through your secret
+manager in `key=value` format. Set `OTEL_METRIC_EXPORT_INTERVAL` in milliseconds
+(default `15000`). Use `OTEL_SERVICE_NAME` to override `aesir` and
+`OTEL_RESOURCE_ATTRIBUTES` for per-node overrides, for example
+`service.instance.id=zone-2,aesir.role=zone`. Keep instance IDs unique. By default
+Aesir uses the node name or hostname and PID, `CLUSTER_ID` and `AESIR_DB_MODE`.
+The script sets `AESIR_SERVER_ROLE` to `account`, `char` or `zone`; a shared VM
+defaults to `combined`.
+
 ### QUIC server certificates
 
 For local development and tests, leave both variables unset to use the bundled localhost

@@ -10,6 +10,30 @@ services:
     ports:
       - "5432:5432"
 
+  collector:
+    profiles: [observability]
+    image: otel/opentelemetry-collector-contrib:0.145.0
+    command: ["--config=/etc/otelcol/config.yml"]
+    volumes:
+      - ./observability/collector.yml:/etc/otelcol/config.yml:ro
+    ports:
+      - "127.0.0.1:4318:4318"
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.5.1
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:12.3.2
+    volumes:
+      - ./observability/grafana:/etc/grafana/provisioning:ro
+      - ./observability/aesir.json:/var/lib/grafana/dashboards/aesir.json:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+
 volumes:
   pgdata:
 
