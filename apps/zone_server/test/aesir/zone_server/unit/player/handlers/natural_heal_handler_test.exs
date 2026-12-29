@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandlerTest do
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Net.ParamChange
+  alias Aesir.Net.SpecialEffect
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Mmo.Skill.Passives
   alias Aesir.ZoneServer.Mmo.StatusEffect.ModifierCalculator
@@ -47,6 +48,30 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandlerTest do
   end
 
   describe "handle_tick/2" do
+    test "sends the recovering player one effect per resource actually restored" do
+      char_id = 88_004
+      test_pid = self()
+      stub(UnitRegistry, :get_player_pid, fn ^char_id -> {:ok, test_pid} end)
+
+      for {hp, sp, effect_ids} <- [
+            {100, 500, [331]},
+            {500, 50, [332]},
+            {100, 50, [331, 332]},
+            {500, 500, []}
+          ] do
+        state = build_state(hp: hp, sp: sp, id: char_id)
+        assert {:noreply, _updated} = NaturalHealHandler.handle_tick(state, 500)
+
+        for effect_id <- effect_ids do
+          assert_received {:"$gen_cast",
+                           {:send_packet,
+                            %SpecialEffect{source_id: ^char_id, effect_id: ^effect_id}}}
+        end
+
+        refute_received {:"$gen_cast", {:send_packet, %SpecialEffect{}}}
+      end
+    end
+
     test "publishes regenerated HP/SP as one complete resource snapshot" do
       state = build_state(hp: 100, sp: 50)
 

@@ -11,8 +11,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandler do
   `regen_timing`, and stores the new timing.
 
   A tick that restores HP or SP commits the game state, pushes the changed
-  `SP_HP`/`SP_SP` to the client and persists asynchronously. Angel persists its
-  reset separately even on a zero-point recovery.
+  `SP_HP`/`SP_SP` and their recovery effects to the player, and persists
+  asynchronously. Angel persists its reset separately even on a zero-point
+  recovery.
 
   The skill channels' full-HP/SP gate reads HP and SP from before the equipment
   tick; the heals land on the values after it.
@@ -54,6 +55,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandler do
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.Player.StatusSync
+  alias Aesir.ZoneServer.Unit.SpecialEffect
 
   @happy_break 423
   @resting_classes Enum.map([:taekwon, :star_gladiator, :soul_linker], &JobMapid.from_job/1)
@@ -193,8 +195,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NaturalHealHandler do
     stats = %{stats | current_state: %{stats.current_state | hp: new_hp, sp: new_sp}}
     state = StateCommit.commit(state, %{game_state | stats: stats})
 
-    if hp_delta > 0, do: StatusSync.send_param(state.connection_pid, StatusParams.hp(), new_hp)
-    if sp_delta > 0, do: StatusSync.send_param(state.connection_pid, StatusParams.sp(), new_sp)
+    source = {:player, game_state.character_id}
+
+    if hp_delta > 0 do
+      StatusSync.send_param(state.connection_pid, StatusParams.hp(), new_hp)
+      SpecialEffect.play(source, :hptime, :self)
+    end
+
+    if sp_delta > 0 do
+      StatusSync.send_param(state.connection_pid, StatusParams.sp(), new_sp)
+      SpecialEffect.play(source, :sptime, :self)
+    end
 
     changed =
       %{}
