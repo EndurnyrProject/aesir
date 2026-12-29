@@ -37,6 +37,15 @@ defmodule Aesir.Commons.Auth do
     Repo.get_by(Account, userid: userid)
   end
 
+  @doc "Changes only the account's membership to a group validated by the operator task."
+  @spec assign_group(Account.t(), non_neg_integer()) ::
+          {:ok, Account.t()} | {:error, Ecto.Changeset.t()}
+  def assign_group(%Account{} = account, id) when is_integer(id) and id >= 0 do
+    account
+    |> Ecto.Changeset.change(group_id: id)
+    |> Repo.update(stale_error_field: :group_id)
+  end
+
   @doc """
   Gets an account by id.
   """
