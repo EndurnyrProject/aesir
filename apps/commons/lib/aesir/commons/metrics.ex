@@ -16,7 +16,12 @@ defmodule Aesir.Commons.Metrics do
     :"aesir.player.levels",
     :"aesir.player.jobs",
     :"aesir.zeny.amount",
-    :"aesir.zeny.operations"
+    :"aesir.zeny.operations",
+    :"aesir.trade.outcomes",
+    :"aesir.trade.zeny",
+    :"aesir.vending.sales",
+    :"aesir.vending.units",
+    :"aesir.vending.zeny"
   ]
   @durations [
     :"aesir.input.queue",

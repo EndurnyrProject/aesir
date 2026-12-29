@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Unit.Trade.Session do
 
   @behaviour :gen_statem
 
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.ZoneServer.Unit.Trade.Exchange
   alias Aesir.ZoneServer.Unit.Trade.Offer
@@ -108,10 +109,13 @@ defmodule Aesir.ZoneServer.Unit.Trade.Session do
 
     case Exchange.run(side_a, side_b) do
       {:ok, %{a: delta_a, b: delta_b}} ->
+        Metrics.record(:"aesir.trade.outcomes", 1, %{outcome: "completed"})
+        Metrics.record(:"aesir.trade.zeny", side_a.offer.zeny + side_b.offer.zeny)
         notify(pid_a, {:completed, delta_a})
         notify(pid_b, {:completed, delta_b})
 
       {:error, reason} ->
+        Metrics.record(:"aesir.trade.outcomes", 1, %{outcome: "failed"})
         notify_both(data, {:cancelled, reason})
     end
 
@@ -232,6 +236,7 @@ defmodule Aesir.ZoneServer.Unit.Trade.Session do
   end
 
   defp stop_cancelled(data, reason) do
+    Metrics.record(:"aesir.trade.outcomes", 1, %{outcome: "cancelled"})
     notify_both(data, {:cancelled, reason})
     {:stop, :normal}
   end

@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler do
 
   require Logger
 
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Commons.StatusParams
   alias Aesir.Net.VendingBuy
@@ -382,6 +383,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler do
          credit = Vending.seller_credit(plan.total_cost, rules),
          {:ok, cart, inventory, changes} <- transact_purchase(seller_gs, buyer_gs, plan, credit) do
       Zeny.record(:vending_tax, credit - plan.total_cost)
+      Metrics.record(:"aesir.vending.sales", 1)
+      Metrics.record(:"aesir.vending.units", Enum.sum_by(plan.cart_removals, &elem(&1, 1)))
+      Metrics.record(:"aesir.vending.zeny", plan.total_cost)
 
       report = %VendingSaleReport{
         shop_id: shop.shop_id,
