@@ -1019,17 +1019,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobState do
   end
 
   @doc """
-  Gets the highest aggro target.
-  """
-  @spec get_highest_aggro_target(t()) :: integer() | nil
-  def get_highest_aggro_target(%__MODULE__{aggro_list: aggro_list}) do
-    case Enum.max_by(aggro_list, fn {_id, aggro} -> aggro end, fn -> nil end) do
-      {target_id, _aggro} -> target_id
-      nil -> nil
-    end
-  end
-
-  @doc """
   Clears all aggro.
   """
   @spec clear_aggro(t()) :: t()

@@ -409,29 +409,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   def run_ended(pid, generation), do: GenServer.cast(pid, {:movement, {:run_ended, generation}})
 
   @doc """
-  Sends a status update to this player.
-  Automatically chooses between ZC_PAR_CHANGE and ZC_LONGPAR_CHANGE based on value size.
-  """
-  def send_status_update(pid, param_id, value) do
-    GenServer.cast(pid, {:stats, {:send_status_update, param_id, value}})
-  end
-
-  @doc """
-  Sends multiple status updates to this player efficiently.
-  """
-  def send_status_updates(pid, status_map) when is_map(status_map) do
-    GenServer.cast(pid, {:stats, {:send_status_updates, status_map}})
-  end
-
-  @doc """
-  Updates a base stat and recalculates derived stats.
-  """
-  def update_base_stat(pid, stat_name, new_value)
-      when stat_name in [:str, :agi, :vit, :int, :dex, :luk] do
-    GenServer.call(pid, {:stats, {:update_base_stat, stat_name, new_value}})
-  end
-
-  @doc """
   Recalculates all stats and synchronizes with client.
 
   ## Parameters

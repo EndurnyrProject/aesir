@@ -518,12 +518,6 @@ defmodule Aesir.ZoneServer.Unit.Inventory do
     inventory |> equipped_items() |> Stats.equipment_from_inventory() |> Stats.weapon_type()
   end
 
-  @doc "Whether `item_def` may be equipped by the given character identity."
-  @spec validate_requirements(ItemDefinition.t(), equip_ctx()) ::
-          :ok | {:error, Eligibility.reason()}
-  def validate_requirements(%ItemDefinition{} = item_def, ctx),
-    do: Eligibility.check(item_def, ctx)
-
   @doc """
   Returns the sorted indices of equipped items that the identity may no longer wear.
 

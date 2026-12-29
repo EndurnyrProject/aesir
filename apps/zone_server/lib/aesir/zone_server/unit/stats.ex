@@ -202,18 +202,6 @@ defmodule Aesir.ZoneServer.Unit.Stats do
   end
 
   @doc """
-  Updates current HP/SP state.
-  """
-  @spec update_current_state(t(), CurrentState.t() | map()) :: t()
-  def update_current_state(%__MODULE__{} = stats, %CurrentState{} = new_state) do
-    %{stats | current_state: new_state}
-  end
-
-  def update_current_state(%__MODULE__{} = stats, updates) when is_map(updates) do
-    %{stats | current_state: struct(stats.current_state, updates)}
-  end
-
-  @doc """
   Checks if the unit is dead (HP is 0).
   """
   @spec dead?(t()) :: boolean()

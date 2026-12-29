@@ -82,20 +82,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManager do
   end
 
   @doc """
-  Handles getting all active status effects for the player.
-
-  ## Parameters
-    - state: The player session state
-    
-  ## Returns
-    - {:reply, statuses, state} - Returns list of active statuses
-  """
-  def handle_get_active_statuses(%{game_state: game_state} = state) do
-    statuses = StatusStorage.get_unit_statuses(:player, game_state.character_id)
-    {:reply, statuses, state}
-  end
-
-  @doc """
   Handles checking if a player has a specific status effect.
 
   ## Parameters

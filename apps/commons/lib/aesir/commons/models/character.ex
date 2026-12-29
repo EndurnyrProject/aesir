@@ -433,13 +433,4 @@ defmodule Aesir.Commons.Models.Character do
   """
   def marked_for_deletion?(%__MODULE__{delete_date: nil}), do: false
   def marked_for_deletion?(%__MODULE__{delete_date: _}), do: true
-
-  @doc """
-  Checks if character is banned.
-  """
-  def banned?(%__MODULE__{unban_time: nil}), do: false
-
-  def banned?(%__MODULE__{unban_time: unban_time}) do
-    NaiveDateTime.compare(unban_time, NaiveDateTime.utc_now()) == :gt
-  end
 end

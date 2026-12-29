@@ -191,21 +191,6 @@ defmodule Aesir.CharServer.Characters do
   end
 
   @doc """
-  Updates a character.
-  """
-  def update_character(char_id, updates) do
-    with {:ok, character} <- get_character(char_id),
-         {:ok, updated_character} <-
-           character
-           |> Character.changeset(updates)
-           |> Repo.update() do
-      {:ok, updated_character}
-    else
-      {:error, reason} -> {:error, reason}
-    end
-  end
-
-  @doc """
   Checks if a character name is available.
   """
   def name_available?(name) do

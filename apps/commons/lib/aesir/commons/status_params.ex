@@ -117,85 +117,9 @@ defmodule Aesir.Commons.StatusParams do
   end
 
   @doc """
-  Returns the numeric value for a status parameter by atom key.
-
-  ## Examples
-
-      iex> StatusParams.get(:weight)
-      24
-      
-      iex> StatusParams.get(:hp)
-      5
-  """
-  def get(param) when is_atom(param) do
-    Keyword.get(@status_params, param)
-  end
-
-  @doc """
-  Returns a map of all status parameters.
-  """
-  def all, do: Map.new(@status_params)
-
-  @doc """
-  Returns essential status parameters
-  """
-  def essential do
-    [
-      :weight,
-      :max_weight,
-      :hp,
-      :max_hp,
-      :sp,
-      :max_sp,
-      :base_exp,
-      :next_base_exp,
-      :job_exp,
-      :next_job_exp,
-      :skill_point,
-      :base_level,
-      :job_level
-    ]
-  end
-
-  @doc """
   Returns character attribute parameters.
   """
   def attributes do
     [:str, :agi, :vit, :int, :dex, :luk, :ustr, :uagi, :uvit, :uint, :udex, :uluk]
-  end
-
-  @doc """
-  Returns combat-related status parameters.
-  """
-  def combat do
-    [
-      :atk1,
-      :atk2,
-      :matk1,
-      :matk2,
-      :def1,
-      :def2,
-      :mdef1,
-      :mdef2,
-      :hit,
-      :flee1,
-      :flee2,
-      :critical,
-      :aspd
-    ]
-  end
-
-  @doc """
-  Returns weight-related parameters
-  """
-  def weight_params do
-    [:weight, :max_weight]
-  end
-
-  @doc """
-  Returns experience and level parameters
-  """
-  def experience_params do
-    [:base_exp, :next_base_exp, :job_exp, :next_job_exp, :skill_point]
   end
 end

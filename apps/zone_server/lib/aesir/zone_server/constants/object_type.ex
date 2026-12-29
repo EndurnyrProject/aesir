@@ -40,34 +40,4 @@ defmodule Aesir.ZoneServer.Constants.ObjectType do
   """
   @spec homunculus() :: 0x6
   def homunculus, do: 0x6
-
-  @doc """
-  Mercenary object type.
-  Used for hired mercenary units.
-  """
-  @spec mercenary() :: 0x7
-  def mercenary, do: 0x7
-
-  @doc """
-  Elemental object type.
-  Used for elemental spirits.
-  """
-  @spec elemental() :: 0x8
-  def elemental, do: 0x8
-
-  @doc """
-  Gets the object type for a given entity type atom.
-  """
-  @spec get_object_type(atom()) :: integer()
-  def get_object_type(:player), do: pc()
-  def get_object_type(:pc), do: pc()
-  def get_object_type(:npc), do: npc()
-  def get_object_type(:mob), do: mob()
-  def get_object_type(:monster), do: mob()
-  def get_object_type(:pet), do: pet()
-  def get_object_type(:homunculus), do: homunculus()
-  def get_object_type(:mercenary), do: mercenary()
-  def get_object_type(:elemental), do: elemental()
-  # Default to player for unknown types
-  def get_object_type(_), do: pc()
 end
