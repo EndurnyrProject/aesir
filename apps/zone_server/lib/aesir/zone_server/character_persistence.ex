@@ -29,8 +29,10 @@ defmodule Aesir.ZoneServer.CharacterPersistence do
 
   require Logger
 
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.Models.Character
   alias Aesir.Repo
+  alias Aesir.ZoneServer.SaveMetrics
 
   @task_supervisor Aesir.ZoneServer.TaskSupervisor
 
@@ -66,7 +68,12 @@ defmodule Aesir.ZoneServer.CharacterPersistence do
     async = Keyword.get(opts, :async, false)
 
     if async do
-      run_async(character_id, fn -> do_async_update(character_id, fields) end)
+      start = requested_at()
+
+      run_async(character_id, fn previous ->
+        do_async_update(character_id, fields, previous, start)
+      end)
+
       :ok
     else
       write_now(character_id, fields)
@@ -131,21 +138,38 @@ defmodule Aesir.ZoneServer.CharacterPersistence do
   end
 
   defp write_now(character_id, fields) do
-    await_write(Process.delete({__MODULE__, character_id}))
+    write(character_id, fields, Process.delete({__MODULE__, character_id}), requested_at())
+  end
+
+  defp requested_at do
+    if Metrics.enabled?(), do: System.monotonic_time()
+  end
+
+  defp write(character_id, fields, previous, nil) do
+    await_write(previous)
     do_update_character(character_id, fields)
+  end
+
+  defp write(character_id, fields, previous, start) do
+    SaveMetrics.track(start, fn ->
+      if previous do
+        waiting = System.monotonic_time()
+        await_write(previous)
+        Metrics.elapsed(:"aesir.save.wait", waiting)
+      end
+
+      do_update_character(character_id, fields)
+    end)
   end
 
   defp run_async(character_id, fun) do
     if Application.get_env(:zone_server, :inline_persistence, false) do
-      fun.()
+      fun.(nil)
     else
       previous = Process.get({__MODULE__, character_id})
 
       {:ok, writer} =
-        Task.Supervisor.start_child(@task_supervisor, fn ->
-          await_write(previous)
-          fun.()
-        end)
+        Task.Supervisor.start_child(@task_supervisor, fn -> fun.(previous) end)
 
       Process.put({__MODULE__, character_id}, writer)
     end
@@ -162,8 +186,8 @@ defmodule Aesir.ZoneServer.CharacterPersistence do
     end
   end
 
-  defp do_async_update(character_id, fields) do
-    case do_update_character(character_id, fields) do
+  defp do_async_update(character_id, fields, previous, start) do
+    case write(character_id, fields, previous, start) do
       {:ok, _character} ->
         :ok
 

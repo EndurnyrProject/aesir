@@ -11,6 +11,8 @@ defmodule Aesir.Commons.Metrics do
     :"aesir.input.queue",
     :"aesir.input.wait",
     :"aesir.input.handler",
+    :"aesir.save.duration",
+    :"aesir.save.wait",
     :"aesir.timer.lateness"
   ]
   @query [:aesir, :repo, :query]
@@ -121,7 +123,9 @@ defmodule Aesir.Commons.Metrics do
   @spec enabled?() :: boolean()
   def enabled?, do: Application.get_env(:opentelemetry_experimental, :readers, []) != []
 
-  defp gauge(name, measure, opts \\ %{}) do
+  @doc "Registers a local observation sampled by the reader, skipping missing values."
+  @spec gauge(atom(), (-> number() | nil), map()) :: term()
+  def gauge(name, measure, opts \\ %{}) do
     :otel_meter.create_observable_gauge(
       :opentelemetry_experimental.get_meter(),
       name,

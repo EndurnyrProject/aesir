@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Application do
         {Registry, keys: :unique, name: Aesir.ZoneServer.Npc.TombRegistry},
         {Horde.DynamicSupervisor,
          name: Cluster.item_group_pool_supervisor(), strategy: :one_for_one, members: :auto},
+        Aesir.ZoneServer.SaveMetrics,
         {Task.Supervisor, name: Aesir.ZoneServer.TaskSupervisor},
         {Task.Supervisor, name: Aesir.ZoneServer.Npc.InteractionSupervisor},
         Aesir.ZoneServer.Unit.Trade.Supervisor,
