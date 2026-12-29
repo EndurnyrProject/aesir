@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   require Logger
 
   alias Aesir.Commons.GameMode
+  alias Aesir.Commons.Metrics
   alias Aesir.Net.MoveStop
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Config
@@ -164,7 +165,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
           {:noreply, state}
       end
     else
-      timer_ref = Process.send_after(self(), {:combat, {:auto_attack, target_id}}, wait)
+      timer_ref = schedule_attack(target_id, wait)
 
       game_state =
         %{state.game_state | combat_target_id: target_id}
@@ -259,6 +260,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
     end
   end
 
+  defp schedule_attack(target_id, delay) do
+    message =
+      if Metrics.enabled?() do
+        {:auto_attack_due, target_id, System.monotonic_time(:millisecond) + delay}
+      else
+        {:combat, {:auto_attack, target_id}}
+      end
+
+    Process.send_after(self(), message, delay)
+  end
+
   # Honour the ASPD gate on the loop the same way `acquire_and_attack/3` does: a
   # duplicate or early auto-attack tick must not swing before the cooldown
   # elapses. When it is too soon, re-arm for the remaining delay instead. Waiting
@@ -271,7 +283,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
         execute_immediate_attack(state, target_id)
 
       remaining ->
-        timer_ref = Process.send_after(self(), {:combat, {:auto_attack, target_id}}, remaining)
+        timer_ref = schedule_attack(target_id, remaining)
 
         {:noreply,
          state
@@ -867,7 +879,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
         do: max(parked_at + attack_delay - AttackSpeed.current_timestamp(), 0),
         else: attack_delay
 
-    timer_ref = Process.send_after(self(), {:combat, {:auto_attack, target_id}}, remaining)
+    timer_ref = schedule_attack(target_id, remaining)
 
     %{game_state | combat_target_id: target_id, combat_action_type: 7}
     |> PlayerState.arm_attack_delay(attack_delay, current_timestamp)

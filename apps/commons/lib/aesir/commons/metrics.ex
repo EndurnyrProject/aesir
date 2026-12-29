@@ -7,7 +7,12 @@ defmodule Aesir.Commons.Metrics do
   @entry [:aesir, :entry]
   @zone [:aesir, :zone, :measurement]
   @counters [:"aesir.input.deferred"]
-  @durations [:"aesir.input.queue", :"aesir.input.wait", :"aesir.input.handler"]
+  @durations [
+    :"aesir.input.queue",
+    :"aesir.input.wait",
+    :"aesir.input.handler",
+    :"aesir.timer.lateness"
+  ]
   @query [:aesir, :repo, :query]
   @timings [queue_time: :"aesir.db.queue.duration", query_time: :"aesir.db.query.duration"]
   @seconds System.convert_time_unit(1, :second, :native)
@@ -103,6 +108,13 @@ defmodule Aesir.Commons.Metrics do
   @spec elapsed(atom(), integer(), map()) :: :ok
   def elapsed(name, start, attrs \\ %{}) do
     record(name, (System.monotonic_time() - start) / @seconds, attrs)
+  end
+
+  @doc "Measures only time past a monotonic millisecond deadline."
+  @spec timer(String.t(), integer()) :: :ok
+  def timer(kind, due) do
+    late = max(System.monotonic_time(:millisecond) - due, 0)
+    record(:"aesir.timer.lateness", late / 1000, %{kind: kind})
   end
 
   @doc "Whether this VM has an export reader."

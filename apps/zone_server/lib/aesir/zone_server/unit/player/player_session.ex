@@ -1071,6 +1071,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     end
   end
 
+  def handle_info({:auto_attack_due, target_id, due}, state) do
+    Metrics.timer("combat", due)
+    handle_info({:combat, {:auto_attack, target_id}}, state)
+  end
+
   def handle_info({:combat, {:land_hits, at}}, %{parked_swing: parked} = state)
       when not is_nil(parked),
       do: CombatActionHandler.defer_landing(state, at)
@@ -1174,6 +1179,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   # domains.
   @impl true
   def handle_info({:timeout, timer, {:movement, :movement_tick}}, state) do
+    with {due, _, ^timer} <- state.game_state.pending_step, true <- Metrics.enabled?() do
+      Metrics.timer("movement", due)
+    end
+
     MovementHandler.handle_step(timer, state)
   end
 
