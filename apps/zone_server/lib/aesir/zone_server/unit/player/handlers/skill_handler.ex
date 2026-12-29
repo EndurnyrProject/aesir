@@ -89,6 +89,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Unit.Player.StatusSync
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
+  alias Aesir.ZoneServer.Unit.Zeny
 
   # SA_CASTCANCEL cancels the caster's own in-flight cast, so it is the one skill
   # a request may use while casting. It is intercepted ahead of `drive_cast/4`
@@ -2194,7 +2195,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     {new_game_state, sphere_cost_plan} =
       SpiritSphereHandler.prepare_skill_cost(new_game_state, previous_spheres)
 
+    previous_zeny = state.game_state.zeny
     state = StateCommit.commit(state, new_game_state)
+
+    if is_integer(previous_zeny) and is_integer(new_game_state.zeny) do
+      Zeny.record(:skill, new_game_state.zeny - previous_zeny)
+    end
 
     state =
       update_in(state.game_state, fn game_state ->

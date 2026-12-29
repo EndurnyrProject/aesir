@@ -14,7 +14,9 @@ defmodule Aesir.Commons.Metrics do
     :"aesir.player.revivals",
     :"aesir.player.experience",
     :"aesir.player.levels",
-    :"aesir.player.jobs"
+    :"aesir.player.jobs",
+    :"aesir.zeny.amount",
+    :"aesir.zeny.operations"
   ]
   @durations [
     :"aesir.input.queue",

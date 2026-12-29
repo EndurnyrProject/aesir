@@ -311,6 +311,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandler do
           state()
   defp finalize_sell(%{game_state: gs} = state, inventory, removals, total_credit) do
     new_zeny = min(gs.zeny + total_credit, Zeny.max_zeny())
+    Zeny.record(:npc_shop, new_zeny - gs.zeny)
     new_gs = %{gs | inventory: inventory, zeny: new_zeny}
 
     notify_removed(state.connection_pid, removals)
@@ -329,6 +330,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandler do
   @spec finalize_buy(state(), Inventory.t(), [Inventory.change()], non_neg_integer()) :: state()
   defp finalize_buy(%{game_state: gs} = state, inventory, changes, total_cost) do
     new_zeny = gs.zeny - total_cost
+    Zeny.record(:npc_shop, -total_cost)
     new_gs = %{gs | inventory: inventory, zeny: new_zeny}
 
     notify_added(state.connection_pid, inventory, changes)

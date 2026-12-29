@@ -57,6 +57,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler do
   alias Aesir.ZoneServer.Unit.Vending.Permissions
   alias Aesir.ZoneServer.Unit.Vending.Registry
   alias Aesir.ZoneServer.Unit.Vending.ShopItem
+  alias Aesir.ZoneServer.Unit.Zeny
 
   @purchase_codes %{
     not_open: :VEND_PURCHASE_NOT_OPEN,
@@ -380,6 +381,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler do
          {:ok, plan} <- Vending.compute_purchase(seller_gs.cart, shop.items, lines, context),
          credit = Vending.seller_credit(plan.total_cost, rules),
          {:ok, cart, inventory, changes} <- transact_purchase(seller_gs, buyer_gs, plan, credit) do
+      Zeny.record(:vending_tax, credit - plan.total_cost)
+
       report = %VendingSaleReport{
         shop_id: shop.shop_id,
         sale_sequence: shop.sale_sequence + 1,

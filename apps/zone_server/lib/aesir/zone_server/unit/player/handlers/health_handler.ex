@@ -87,6 +87,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
+  alias Aesir.ZoneServer.Unit.Zeny
   alias Phoenix.PubSub
 
   @plagiarism_skill_id 225
@@ -1325,6 +1326,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     zeny = game_state.zeny - loss
     StatusSync.send_param(state.connection_pid, StatusParams.zeny(), zeny)
     CharacterPersistence.update_character(game_state.character_id, %{zeny: zeny}, async: true)
+    Zeny.record(:death, -loss)
     StateCommit.commit(state, %{game_state | zeny: zeny})
   end
 

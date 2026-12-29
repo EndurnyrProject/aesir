@@ -176,7 +176,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
   @doc "Credits GM-granted Zeny in the recipient's session using the script credit path."
   @spec handle_gm_credit_zeny(pos_integer(), state()) :: {:noreply, state()}
   def handle_gm_credit_zeny(amount, state) do
-    {{:ok, game_state}, new_state} = apply_op({:credit_zeny, amount}, state)
+    {{:ok, game_state}, new_state} = change_zeny(state, state.game_state.zeny + amount, :admin)
     {:noreply, StateCommit.commit(new_state, game_state)}
   end
 
@@ -235,39 +235,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
   equals the input `state`.
   """
   @spec apply_op(op(), state()) :: {reply(), state()}
-  def apply_op({:set_zeny, value}, %{game_state: gs} = state)
-      when is_integer(value) and value >= 0 do
-    new_zeny = min(value, Zeny.max_zeny())
-    new_gs = %{gs | zeny: new_zeny}
-
-    StatusSync.send_param(state.connection_pid, StatusParams.zeny(), new_zeny)
-    CharacterPersistence.update_character(gs.character_id, %{zeny: new_zeny}, async: true)
-
-    commit(state, new_gs)
+  def apply_op({:set_zeny, value}, state) when is_integer(value) and value >= 0 do
+    change_zeny(state, value, :script)
   end
 
   def apply_op({:pay_zeny, amount}, %{game_state: gs} = state) do
     if gs.zeny < amount do
       {{:error, :not_enough_zeny}, state}
     else
-      new_zeny = gs.zeny - amount
-      new_gs = %{gs | zeny: new_zeny}
-
-      StatusSync.send_param(state.connection_pid, StatusParams.zeny(), new_zeny)
-      CharacterPersistence.update_character(gs.character_id, %{zeny: new_zeny}, async: true)
-
-      commit(state, new_gs)
+      change_zeny(state, gs.zeny - amount, :script)
     end
   end
 
-  def apply_op({:credit_zeny, amount}, %{game_state: gs} = state) do
-    new_zeny = min(gs.zeny + amount, Zeny.max_zeny())
-    new_gs = %{gs | zeny: new_zeny}
-
-    StatusSync.send_param(state.connection_pid, StatusParams.zeny(), new_zeny)
-    CharacterPersistence.update_character(gs.character_id, %{zeny: new_zeny}, async: true)
-
-    commit(state, new_gs)
+  def apply_op({:credit_zeny, amount}, state) do
+    change_zeny(state, state.game_state.zeny + amount, :script)
   end
 
   def apply_op({:give_item, item_id, qty}, state) do
@@ -949,6 +930,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
   end
 
   @spec commit(state(), PlayerState.t()) :: {reply(), state()}
+  defp change_zeny(%{game_state: gs} = state, value, reason) do
+    balance = min(value, Zeny.max_zeny())
+    StatusSync.send_param(state.connection_pid, StatusParams.zeny(), balance)
+    CharacterPersistence.update_character(gs.character_id, %{zeny: balance}, async: true)
+    Zeny.record(reason, balance - gs.zeny)
+    commit(state, %{gs | zeny: balance})
+  end
+
   defp commit(state, new_gs), do: {{:ok, new_gs}, %{state | game_state: new_gs}}
 
   defp commit_refined(%{game_state: previous} = state, new_gs) do

@@ -54,6 +54,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Zeny
 
   @ore_amount 1
   @blessing_aegis "Blacksmith_Blessing"
@@ -450,6 +451,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOps do
 
     case result do
       {:ok, final_inventory} ->
+        Zeny.record(:refine, -chance.price)
         announce(level_info, item, outcome)
         {advance_state(state, final_inventory, new_zeny, index, outcome), tag(outcome)}
 
