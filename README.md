@@ -143,6 +143,38 @@ Production listeners refuse to start without both files. In all environments, co
 one path disables the development default. Aesir checks the supplied chain and key before
 listening; clients check the server name and trust anchor. Restart each server after renewal.
 
+### Browser clients (WebTransport)
+
+Browsers cannot open raw QUIC connections. Each server can also accept WebTransport over HTTP/3
+on a second UDP port, with the same protocol and handlers. It is off by default, and the native
+listeners do not change when it is on.
+
+```sh
+export AESIR_WEBTRANSPORT_PATH=/aesir
+export AESIR_WEBTRANSPORT_ORIGINS=https://play.example.com
+export ACCOUNT_WEBTRANSPORT_PORT=6901
+export CHAR_WEBTRANSPORT_PORT=6122
+export ZONE_WEBTRANSPORT_PORT=5122
+```
+
+- A server listens only if its own port variable is set. It then refuses to start without a path
+  and at least one origin.
+- `AESIR_WEBTRANSPORT_ORIGINS` is a comma-separated list. Write each origin exactly as the browser
+  sends it: lowercase `scheme://host[:port]`, no trailing slash, no default port. Wildcards are
+  refused. Requests from another origin, or without one, get 403. Other paths get 404.
+- It binds `127.0.0.1`. Set `AESIR_WEBTRANSPORT_BIND_IP` to a local address, or `0.0.0.0`, to
+  accept remote clients, and open the UDP ports in the firewall.
+- It uses the [certificates above](#quic-server-certificates). Browsers accept a publicly trusted
+  certificate for the host name. For local tests they also accept a pinned
+  `serverCertificateHashes` entry, but only for an ECDSA P-256 certificate valid for at most 14
+  days, so the bundled development certificate does not work.
+
+The origin check stops other websites from using a visitor's browser. It does not authenticate
+clients: a program can send any origin.
+
+The login and character servers still advertise only the native ports of the next server. A browser
+client must know the WebTransport ports of the character and zone servers itself.
+
 ## Testing
 
 Run the test matrix serially from the umbrella root, without setting environment variables:

@@ -7,6 +7,7 @@ defmodule Aesir.CharServer.Application do
 
   alias Aesir.CharServer.Config.Network, as: NetworkConfig
   alias Aesir.CharServer.Config.ServerInfo, as: ServerInfoConfig
+  alias Aesir.Commons.Network.WebTransportListener
   alias Aesir.Commons.SessionManager
 
   @impl true
@@ -18,6 +19,11 @@ defmodule Aesir.CharServer.Application do
        port: NetworkConfig.port(),
        impl_module: Aesir.CharServer,
        conn_sup: Aesir.CharServer.QuicConnSup}
+      | WebTransportListener.children(:char_server,
+          name: :char_server_web_transport,
+          impl_module: Aesir.CharServer,
+          conn_sup: Aesir.CharServer.QuicConnSup
+        )
     ]
 
     opts = [strategy: :one_for_one, name: Aesir.CharServer.Supervisor]

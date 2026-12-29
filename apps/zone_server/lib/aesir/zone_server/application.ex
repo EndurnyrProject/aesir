@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Application do
 
   alias Aesir.Commons.Cluster
   alias Aesir.Commons.Metrics
+  alias Aesir.Commons.Network.WebTransportListener
   alias Aesir.Commons.SessionManager
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Config.Network, as: NetworkConfig
@@ -38,7 +39,12 @@ defmodule Aesir.ZoneServer.Application do
          port: NetworkConfig.port(),
          impl_module: Aesir.ZoneServer,
          conn_sup: Aesir.ZoneServer.QuicConnSup}
-      ] ++ dev_children()
+      ] ++
+        WebTransportListener.children(:zone_server,
+          name: :zone_server_web_transport,
+          impl_module: Aesir.ZoneServer,
+          conn_sup: Aesir.ZoneServer.QuicConnSup
+        ) ++ dev_children()
 
     opts = [strategy: :one_for_one, name: Aesir.ZoneServer.Supervisor]
 

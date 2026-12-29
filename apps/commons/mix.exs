@@ -65,12 +65,13 @@ defmodule Commons.MixProject do
       {:postgrex, ">= 0.0.0"},
       {:process_tree, "~> 0.2"},
       {:protox, "~> 2.0"},
-      {:quic, "~> 2.0"},
+      {:quic, "~> 3.5"},
       {:recode, "~> 0.9", only: [:dev], runtime: false},
       {:sobelow, "~> 0.13", only: [:dev, :test], runtime: false},
       {:telemetry, "~> 1.0"},
       {:tidewave, "~> 0.4", only: :dev},
-      {:typedstruct, "~> 0.6"}
+      {:typedstruct, "~> 0.6"},
+      {:webtransport, "~> 0.5.17"}
     ]
   end
 

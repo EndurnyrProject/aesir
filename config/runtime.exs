@@ -12,6 +12,26 @@ else
   config :commons, :quic_credentials, {cert, key}
 end
 
+# A server listens for browsers only when its own port is set. Path and origins have no default.
+for {app, role} <- [account_server: "ACCOUNT", char_server: "CHAR", zone_server: "ZONE"],
+    port = System.get_env("#{role}_WEBTRANSPORT_PORT") do
+  {:ok, ip} =
+    "AESIR_WEBTRANSPORT_BIND_IP"
+    |> System.get_env("127.0.0.1")
+    |> String.to_charlist()
+    |> :inet.parse_strict_address()
+
+  config app, :webtransport,
+    port: String.to_integer(port),
+    ip: ip,
+    path: System.fetch_env!("AESIR_WEBTRANSPORT_PATH"),
+    origins:
+      "AESIR_WEBTRANSPORT_ORIGINS"
+      |> System.fetch_env!()
+      |> String.split(",", trim: true)
+      |> Enum.map(&String.trim/1)
+end
+
 case System.get_env("AESIR_DB_MODE") do
   nil ->
     :ok

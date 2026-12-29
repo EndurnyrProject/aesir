@@ -45,21 +45,32 @@ defmodule Aesir.Commons.Network.QuicListener do
     port = Keyword.fetch!(opts, :port)
     impl_module = Keyword.fetch!(opts, :impl_module)
     conn_sup = Keyword.fetch!(opts, :conn_sup)
+
+    quic_opts =
+      Map.merge(transport_opts(opts), %{
+        alpn: Keyword.get(opts, :alpn, @default_alpn),
+        connection_handler: connection_handler(conn_sup, impl_module)
+      })
+
+    :quic.server_spec(name, port, quic_opts)
+  end
+
+  @doc """
+  Builds the identity, datagram and liveness options every QUIC-based listener uses.
+  """
+  @spec transport_opts(keyword()) :: map()
+  def transport_opts(opts) do
     {cert, chain, key} = QuicCredentials.load!(opts)
 
-    quic_opts = %{
+    %{
       cert: cert,
       cert_chain: chain,
       key: key,
-      alpn: Keyword.get(opts, :alpn, @default_alpn),
       max_datagram_frame_size:
         Keyword.get(opts, :max_datagram_frame_size, @default_max_datagram_frame_size),
       idle_timeout: Keyword.get(opts, :idle_timeout, @default_idle_timeout),
-      keep_alive_interval: Keyword.get(opts, :keep_alive_interval, @default_keep_alive_interval),
-      connection_handler: connection_handler(conn_sup, impl_module)
+      keep_alive_interval: Keyword.get(opts, :keep_alive_interval, @default_keep_alive_interval)
     }
-
-    :quic.server_spec(name, port, quic_opts)
   end
 
   @spec connection_handler(Supervisor.supervisor(), module()) :: (pid() ->

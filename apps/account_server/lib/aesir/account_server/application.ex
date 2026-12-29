@@ -8,6 +8,7 @@ defmodule Aesir.AccountServer.Application do
   require Logger
 
   alias Aesir.AccountServer.Config.Network, as: NetworkConfig
+  alias Aesir.Commons.Network.WebTransportListener
   alias Aesir.Commons.SessionManager
 
   @impl true
@@ -19,6 +20,11 @@ defmodule Aesir.AccountServer.Application do
        port: NetworkConfig.port(),
        impl_module: Aesir.AccountServer,
        conn_sup: Aesir.AccountServer.QuicConnSup}
+      | WebTransportListener.children(:account_server,
+          name: :account_server_web_transport,
+          impl_module: Aesir.AccountServer,
+          conn_sup: Aesir.AccountServer.QuicConnSup
+        )
     ]
 
     opts = [strategy: :one_for_one, name: Aesir.AccountServer.Supervisor]
