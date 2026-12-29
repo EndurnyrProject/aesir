@@ -37,6 +37,14 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PortalAccess do
     end)
   end
 
+  @doc "Fetches the imported group without substituting a default membership."
+  @spec group(non_neg_integer()) :: {:ok, map()} | :error
+  def group(id) when is_integer(id) and id >= 0 do
+    Map.fetch(index()["groups"], Integer.to_string(id))
+  end
+
+  def group(_id), do: :error
+
   @doc "Returns the account group's effective warp permission and ranking level."
   @spec permissions(PlayerState.t()) :: %{any_warp: boolean(), level: non_neg_integer()}
   def permissions(%PlayerState{account_id: account_id}) do
