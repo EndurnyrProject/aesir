@@ -1,0 +1,7 @@
+# Defaults apply only to matching group IDs and names. Explicit source grants win.
+'0':
+  name: Player
+  commands: [showdelay, jailtime]
+'10':
+  name: Law Enforcement
+  commands: [unban, unblock, unjail, unmute]

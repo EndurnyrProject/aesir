@@ -1,67 +1,447 @@
 groups:
   '0':
+    all_commands: false
     any_warp: false
     can_trade: true
     can_trade_bounded: false
+    char_commands: []
+    commands:
+      - changedress
+      - jailtime
+      - resurrect
+      - showdelay
     disable_pvm: false
     disable_pvp: false
     level: 0
+    log_commands: false
+    name: Player
     trade_unconditional: false
   '1':
+    all_commands: false
     any_warp: false
     can_trade: true
     can_trade_bounded: false
+    char_commands: []
+    commands:
+      - alootid
+      - autoloot
+      - autoloottype
+      - autotrade
+      - breakguild
+      - changedress
+      - channel
+      - charcommands
+      - commands
+      - exp
+      - go
+      - help
+      - hominfo
+      - homstats
+      - iteminfo
+      - jailtime
+      - langtype
+      - mobinfo
+      - noask
+      - noks
+      - rates
+      - refresh
+      - request
+      - resurrect
+      - servertime
+      - showdelay
+      - showexp
+      - showzeny
+      - uptime
+      - whereis
+      - whodrops
     disable_pvm: false
     disable_pvp: false
     level: 0
+    log_commands: false
+    name: Super Player
     trade_unconditional: false
   '10':
+    all_commands: false
     any_warp: true
     can_trade: true
     can_trade_bounded: false
+    char_commands: []
+    commands:
+      - alootid
+      - autoloot
+      - autoloottype
+      - autotrade
+      - ban
+      - block
+      - breakguild
+      - broadcast
+      - cartlist
+      - changedress
+      - channel
+      - charcommands
+      - commands
+      - disguise
+      - exp
+      - fakename
+      - follow
+      - go
+      - help
+      - hide
+      - hominfo
+      - homstats
+      - iteminfo
+      - itemlist
+      - jail
+      - jailfor
+      - jailtime
+      - jumpto
+      - kick
+      - kill
+      - langtype
+      - localbroadcast
+      - mobinfo
+      - mute
+      - noask
+      - noks
+      - option
+      - rates
+      - recall
+      - refresh
+      - request
+      - resurrect
+      - servertime
+      - showdelay
+      - showexp
+      - showzeny
+      - speed
+      - stats
+      - storagelist
+      - unban
+      - unblock
+      - unjail
+      - unmute
+      - uptime
+      - users
+      - version
+      - warp
+      - where
+      - whereis
+      - who
+      - who2
+      - who3
+      - whodrops
+      - whomap
+      - whomap2
+      - whomap3
     disable_pvm: false
     disable_pvp: false
     level: 2
+    log_commands: true
+    name: Law Enforcement
     trade_unconditional: false
   '2':
+    all_commands: false
     any_warp: false
     can_trade: true
     can_trade_bounded: false
+    char_commands: []
+    commands:
+      - alootid
+      - autoloot
+      - autoloottype
+      - autotrade
+      - breakguild
+      - broadcast
+      - changedress
+      - channel
+      - charcommands
+      - commands
+      - exp
+      - go
+      - help
+      - hominfo
+      - homstats
+      - iteminfo
+      - jailtime
+      - jumpto
+      - langtype
+      - localbroadcast
+      - mobinfo
+      - noask
+      - noks
+      - rates
+      - refresh
+      - request
+      - resurrect
+      - servertime
+      - showdelay
+      - showexp
+      - showzeny
+      - uptime
+      - users
+      - version
+      - where
+      - whereis
+      - who
+      - who2
+      - who3
+      - whodrops
+      - whomap
+      - whomap2
+      - whomap3
     disable_pvm: false
     disable_pvp: false
     level: 1
+    log_commands: true
+    name: Support
     trade_unconditional: false
   '3':
+    all_commands: false
     any_warp: true
     can_trade: true
     can_trade_bounded: false
+    char_commands: []
+    commands:
+      - addwarp
+      - alootid
+      - autoloot
+      - autoloottype
+      - autotrade
+      - breakguild
+      - broadcast
+      - changedress
+      - channel
+      - charcommands
+      - commands
+      - exp
+      - go
+      - help
+      - hidenpc
+      - hominfo
+      - homstats
+      - iteminfo
+      - jailtime
+      - jumpto
+      - langtype
+      - loadnpc
+      - localbroadcast
+      - mobinfo
+      - noask
+      - noks
+      - npcmove
+      - rates
+      - refresh
+      - request
+      - resurrect
+      - servertime
+      - showdelay
+      - showexp
+      - shownpc
+      - showzeny
+      - tonpc
+      - unloadnpc
+      - uptime
+      - users
+      - version
+      - where
+      - whereis
+      - who
+      - who2
+      - who3
+      - whodrops
+      - whomap
+      - whomap2
+      - whomap3
     disable_pvm: false
     disable_pvp: false
     level: 1
+    log_commands: true
+    name: Script Manager
     trade_unconditional: false
   '4':
+    all_commands: false
     any_warp: true
     can_trade: true
     can_trade_bounded: false
+    char_commands:
+      - disguise
+      - item
+      - size
+      - undisguise
+      - zeny
+    commands:
+      - allowks
+      - alootid
+      - autoloot
+      - autoloottype
+      - autotrade
+      - breakguild
+      - broadcast
+      - changedress
+      - channel
+      - charcommands
+      - cleanarea
+      - cleanmap
+      - commands
+      - day
+      - disguise
+      - divorce
+      - exp
+      - go
+      - gvgoff
+      - gvgon
+      - help
+      - hominfo
+      - homstats
+      - item
+      - iteminfo
+      - jailtime
+      - jumpto
+      - killmonster2
+      - langtype
+      - localbroadcast
+      - marry
+      - me
+      - mobinfo
+      - monster
+      - monsterbig
+      - monstersmall
+      - night
+      - noask
+      - noks
+      - pvpoff
+      - pvpon
+      - raise
+      - raisemap
+      - rates
+      - refresh
+      - refreshall
+      - request
+      - resurrect
+      - servertime
+      - showdelay
+      - showexp
+      - showzeny
+      - size
+      - skilloff
+      - skillon
+      - undisguise
+      - uptime
+      - users
+      - version
+      - where
+      - whereis
+      - who
+      - who2
+      - who3
+      - whodrops
+      - whomap
+      - whomap2
+      - whomap3
+      - zeny
     disable_pvm: false
     disable_pvp: false
     level: 1
+    log_commands: true
+    name: Event Manager
     trade_unconditional: false
   '5':
+    all_commands: false
     any_warp: false
     can_trade: true
     can_trade_bounded: false
+    char_commands: []
+    commands:
+      - changedress
+      - jailtime
+      - rates
+      - resurrect
+      - showdelay
+      - who
     disable_pvm: false
     disable_pvp: false
     level: 0
+    log_commands: false
+    name: VIP
     trade_unconditional: false
   '99':
+    all_commands: true
     any_warp: true
     can_trade: true
     can_trade_bounded: true
+    char_commands: []
+    commands:
+      - alootid
+      - autoloot
+      - autoloottype
+      - autotrade
+      - ban
+      - block
+      - breakguild
+      - broadcast
+      - cartlist
+      - changedress
+      - channel
+      - charcommands
+      - commands
+      - disguise
+      - exp
+      - fakename
+      - follow
+      - go
+      - help
+      - hide
+      - hominfo
+      - homstats
+      - iteminfo
+      - itemlist
+      - jail
+      - jailfor
+      - jailtime
+      - jumpto
+      - kick
+      - kill
+      - langtype
+      - localbroadcast
+      - mobinfo
+      - mute
+      - noask
+      - noks
+      - option
+      - rates
+      - recall
+      - refresh
+      - request
+      - resurrect
+      - servertime
+      - showdelay
+      - showexp
+      - showzeny
+      - speed
+      - stats
+      - storagelist
+      - unban
+      - unblock
+      - unjail
+      - unmute
+      - uptime
+      - users
+      - version
+      - warp
+      - where
+      - whereis
+      - who
+      - who2
+      - who3
+      - whodrops
+      - whomap
+      - whomap2
+      - whomap3
     disable_pvm: false
     disable_pvp: false
     level: 99
+    log_commands: true
+    name: Admin
     trade_unconditional: true
 jobs:
   '4260':

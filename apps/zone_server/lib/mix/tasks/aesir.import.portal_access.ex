@@ -17,7 +17,7 @@ defmodule Mix.Tasks.Aesir.Import.PortalAccess do
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Mix.Tasks.Aesir.Import
 
-  @permission_flags ~w(any_warp can_trade can_trade_bounded trade_unconditional disable_pvm disable_pvp)
+  @permission_flags ~w(any_warp can_trade can_trade_bounded trade_unconditional disable_pvm disable_pvp all_commands)
 
   @impl Mix.Task
   def run(args) do
@@ -40,11 +40,7 @@ defmodule Mix.Tasks.Aesir.Import.PortalAccess do
     %{
       "maps" => maps,
       "jobs" => job_restrictions(Path.join([root, "db", dir, "job_noenter_map.txt"])),
-      "groups" =>
-        Map.new(groups, fn {id, group} ->
-          permissions = Map.new(@permission_flags, &{&1, permission?(id, groups, &1, [])})
-          {to_string(id), Map.put(permissions, "level", Map.get(group, "Level", 0))}
-        end)
+      "groups" => project_groups(groups)
     }
   end
 
@@ -159,14 +155,15 @@ defmodule Mix.Tasks.Aesir.Import.PortalAccess do
     attrs = Map.new(row)
     id = Map.fetch!(attrs, "Id")
     previous = Map.get(groups, id, %{})
-    inherited = Map.new(Map.get(attrs, "Inherit", []))
-    inheritance = Map.merge(Map.get(previous, "Inherit", %{}), inherited)
+    inheritance = merge_flags(previous, attrs, "Inherit", &Function.identity/1)
     permissions = apply_permissions(Map.get(attrs, "Permissions", []), previous)
 
     group =
       previous
       |> Map.merge(attrs)
       |> Map.put("Inherit", inheritance)
+      |> Map.put("Commands", merge_flags(previous, attrs, "Commands", &command_name/1))
+      |> Map.put("CharCommands", merge_flags(previous, attrs, "CharCommands", &command_name/1))
       |> Map.put("Permissions", permissions)
 
     Map.put(groups, id, group)
@@ -198,26 +195,78 @@ defmodule Mix.Tasks.Aesir.Import.PortalAccess do
     end
   end
 
-  defp permission?(id, groups, permission, seen) do
-    if id in seen, do: raise(ArgumentError, "group inheritance cycle")
-    group = Map.fetch!(groups, id)
-    permissions = Map.get(group, "Permissions", %{})
+  defp command_name("battleignore"), do: "monsterignore"
+  defp command_name("mapmove"), do: "warp"
+  defp command_name("char_block"), do: "block"
+  defp command_name("char_unblock"), do: "unblock"
+  defp command_name("mapannounce"), do: "localbroadcast"
+  defp command_name(name), do: name
 
-    Map.get(permissions, permission, false) or
-      inherited_permission?(group, groups, permission, [id | seen])
+  defp merge_flags(previous, attrs, key, normalize) do
+    attrs
+    |> Map.get(key, [])
+    |> Enum.reverse()
+    |> Enum.reduce(Map.get(previous, key, %{}), fn {name, enabled}, acc ->
+      unless is_boolean(enabled), do: raise(ArgumentError, "#{key}.#{name} must be boolean")
+      Map.put(acc, normalize.(String.downcase(name)), enabled)
+    end)
   end
 
-  defp inherited_permission?(group, groups, permission, seen) do
-    group
-    |> Map.get("Inherit", %{})
-    |> Enum.filter(fn {_name, enabled} -> enabled end)
-    |> Enum.any?(fn {name, _} ->
-      {parent_id, _} =
-        Enum.find(groups, fn {_id, parent} ->
-          String.downcase(parent["Name"]) == String.downcase(name)
+  defp project_groups(groups) do
+    defaults =
+      YamlElixir.read_from_file!(Application.app_dir(:zone_server, "priv/db/gm_defaults.yml"))
+
+    by_name = Map.new(groups, fn {id, group} -> {String.downcase(group["Name"]), id} end)
+
+    if map_size(groups) != map_size(by_name), do: raise(ArgumentError, "ambiguous group names")
+
+    Map.new(groups, fn {id, group} ->
+      unless is_boolean(Map.get(group, "LogCommands", false)),
+        do: raise(ArgumentError, "group #{id} LogCommands must be boolean")
+
+      lineage = ancestors(id, groups, by_name, [])
+
+      flags =
+        Map.new(@permission_flags, fn key ->
+          {key, Enum.any?(lineage, &(&1["Permissions"][key] == true))}
         end)
 
-      permission?(parent_id, groups, permission, seen)
+      {to_string(id),
+       Map.merge(flags, %{
+         "name" => group["Name"],
+         "level" => Map.get(group, "Level", 0),
+         "log_commands" => Map.get(group, "LogCommands", false),
+         "commands" => grants(lineage, "Commands", defaults),
+         "char_commands" => grants(lineage, "CharCommands", %{})
+       })}
     end)
+  end
+
+  defp ancestors(id, groups, names, seen) do
+    if id in seen, do: raise(ArgumentError, "group inheritance cycle at #{id}")
+    group = Map.fetch!(groups, id)
+
+    parents =
+      for {name, true} <- group["Inherit"] do
+        names[name] || raise(ArgumentError, "group #{id} inherits unknown group #{name}")
+      end
+
+    [group | Enum.flat_map(parents, &ancestors(&1, groups, names, [id | seen]))]
+  end
+
+  defp grants(lineage, key, defaults) do
+    for group <- lineage, reduce: MapSet.new() do
+      acc ->
+        name = group["Name"]
+
+        base =
+          case defaults[to_string(group["Id"])] do
+            %{"name" => ^name, "commands" => commands} -> Map.new(commands, &{&1, true})
+            _ -> %{}
+          end
+
+        for {command, true} <- Map.merge(base, group[key]), into: acc, do: command
+    end
+    |> Enum.sort()
   end
 end
