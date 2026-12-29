@@ -6,7 +6,7 @@ defmodule Aesir.ZoneServer.Integration.CombatPermissionsIntegrationTest do
     * an account whose group grants `disable_pvm` logs in, its normal attack on
       a monster is refused while an unrestricted player's lands, and its
       published combat flags are gone after it logs out;
-    * a level 99 GM toggles `@monsterignore` and `@battleignore` through the
+    * an Admin toggles `@monsterignore` and `@battleignore` through the
       session's `GmCommand` handling, and an aggressive monster beside them
       ignores them until the immunity ends.
 
@@ -91,7 +91,7 @@ defmodule Aesir.ZoneServer.Integration.CombatPermissionsIntegrationTest do
   end
 
   test "an aggressive monster ignores a GM under @monsterignore until @battleignore" do
-    gm = insert(:character, account: build(:account, gm_level: 99))
+    gm = insert(:character, account: build(:account, group_id: 99))
     player = start_player_session(character: gm, map_name: @map, position: {150, 150})
     player_ref = {:player, gm.id}
 

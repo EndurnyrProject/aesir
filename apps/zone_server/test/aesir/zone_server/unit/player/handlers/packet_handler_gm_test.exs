@@ -19,7 +19,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerGmTest do
   @char_id 1000
   @char_name "GmChar"
 
-  defp seed_account(gm_level) do
+  defp seed_account(group_id) do
     {:ok, account} =
       %Account{}
       |> Account.changeset(%{
@@ -27,7 +27,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerGmTest do
         userid: "gm#{System.unique_integer([:positive])}",
         user_pass: "password",
         email: "gm@test.com",
-        gm_level: gm_level
+        group_id: group_id
       })
       |> Repo.insert()
 
@@ -83,7 +83,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerGmTest do
 
   test "a GM giving an item to self gets an info notice and nothing is said aloud" do
     {:ok, item_def} = ItemManagement.get_item_by_id(501)
-    state = state_for(seed_account(60))
+    state = state_for(seed_account(4))
 
     {:noreply, ^state} = PacketHandler.handle_message(%GmCommand{command: "item 501 1"}, state)
 

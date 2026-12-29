@@ -14,9 +14,8 @@ defmodule Aesir.ZoneServer.Gm.Commands.RentitemTest do
 
   defp ctx, do: %{game_state: %PlayerState{character_name: "GmChar"}, connection_pid: self()}
 
-  test "name and required_level" do
+  test "name" do
     assert Rentitem.name() == "rentitem"
-    assert Rentitem.required_level() == 60
   end
 
   test "grants a rental item to self through the script seam" do

@@ -4,7 +4,7 @@ defmodule Aesir.ZoneServer.Gm.Commands.PvpOff do
 
   Lays an overlay-false for all three PvP flags (rather than `clear_runtime`) so
   the command also turns off a statically-PvP map. The overlay survives until
-  cleared, matching how WoE's `gvg` flag behaves. Level 99 GMs only.
+  cleared, matching how WoE's `gvg` flag behaves.
   """
 
   @behaviour Aesir.ZoneServer.Gm.Command
@@ -13,9 +13,6 @@ defmodule Aesir.ZoneServer.Gm.Commands.PvpOff do
 
   @impl true
   def name, do: "pvpoff"
-
-  @impl true
-  def required_level, do: 99
 
   @impl true
   def execute(_args, ctx) do

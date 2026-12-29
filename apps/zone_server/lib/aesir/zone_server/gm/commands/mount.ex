@@ -14,9 +14,6 @@ defmodule Aesir.ZoneServer.Gm.Commands.Mount do
   def name, do: "mount"
 
   @impl true
-  def required_level, do: 60
-
-  @impl true
   def execute(_args, ctx) do
     message = if MountHandler.riding?(ctx), do: "Dismounted", else: "Mounted"
 

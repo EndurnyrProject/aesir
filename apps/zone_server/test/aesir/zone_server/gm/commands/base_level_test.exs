@@ -6,9 +6,8 @@ defmodule Aesir.ZoneServer.Gm.Commands.BaseLevelTest do
 
   defp ctx, do: %{game_state: %PlayerState{character_name: "Gm"}, connection_pid: self()}
 
-  test "name and required_level" do
+  test "name" do
     assert BaseLevel.name() == "baselevelup"
-    assert BaseLevel.required_level() == 60
   end
 
   describe "arg validation" do

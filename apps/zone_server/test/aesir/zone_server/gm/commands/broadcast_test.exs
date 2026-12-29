@@ -17,9 +17,8 @@ defmodule Aesir.ZoneServer.Gm.Commands.BroadcastTest do
     }
   end
 
-  test "name and required_level" do
+  test "name" do
     assert Broadcast.name() == "broadcast"
-    assert Broadcast.required_level() == 60
   end
 
   test "no flags defaults to global scope with default color and TOP style" do

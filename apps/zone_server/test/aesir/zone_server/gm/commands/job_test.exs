@@ -29,9 +29,8 @@ defmodule Aesir.ZoneServer.Gm.Commands.JobTest do
     %{game_state: game_state, connection_pid: self()}
   end
 
-  test "name and required_level" do
+  test "name" do
     assert Job.name() == "job"
-    assert Job.required_level() == 60
   end
 
   describe "arg validation" do

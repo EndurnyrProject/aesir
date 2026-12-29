@@ -12,9 +12,8 @@ defmodule Aesir.ZoneServer.Gm.Commands.ResetSkillTest do
     %{game_state: game_state, connection_pid: self()}
   end
 
-  test "name and required_level" do
+  test "name" do
     assert ResetSkill.name() == "resetskill"
-    assert ResetSkill.required_level() == 60
   end
 
   test "broadcasts {:reset_skills} on the caller's own topic" do

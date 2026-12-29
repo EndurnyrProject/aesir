@@ -11,9 +11,6 @@ defmodule Aesir.ZoneServer.Gm.Commands.GiveAllSkills do
   def name, do: "giveallskills"
 
   @impl true
-  def required_level, do: 60
-
-  @impl true
   def execute(_args, ctx) do
     PubSub.broadcast(
       Aesir.PubSub,

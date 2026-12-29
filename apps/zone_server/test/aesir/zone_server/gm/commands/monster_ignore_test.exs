@@ -12,8 +12,8 @@ defmodule Aesir.ZoneServer.Gm.Commands.MonsterIgnoreTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  test "level 60 cannot toggle attack immunity with either command name" do
-    account = insert(:account, gm_level: 60)
+  test "Event Manager cannot toggle attack immunity with either command name" do
+    account = insert(:account, group_id: 4)
     ctx = %{game_state: build(:player_state, account_id: account.id), connection_pid: self()}
 
     for command <- ["@monsterignore", "@battleignore"] do
@@ -29,8 +29,8 @@ defmodule Aesir.ZoneServer.Gm.Commands.MonsterIgnoreTest do
   describe "queued immunity commands" do
     setup :setup_ets_tables
 
-    test "level 99 receives notices in toggle order and ends with immunity off" do
-      account = insert(:account, gm_level: 99)
+    test "Admin receives notices in toggle order and ends with immunity off" do
+      account = insert(:account, group_id: 99)
       character = insert(:character, account: account)
 
       {:ok, pid} =

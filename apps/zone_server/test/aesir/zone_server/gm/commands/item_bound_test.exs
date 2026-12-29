@@ -11,9 +11,8 @@ defmodule Aesir.ZoneServer.Gm.Commands.ItemBoundTest do
 
   defp ctx, do: %{game_state: %PlayerState{character_name: "GmChar"}, connection_pid: self()}
 
-  test "name and required_level" do
+  test "name" do
     assert ItemBound.name() == "itembound"
-    assert ItemBound.required_level() == 60
   end
 
   test "account grants an account-bound item" do

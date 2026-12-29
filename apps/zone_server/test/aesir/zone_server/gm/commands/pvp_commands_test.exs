@@ -13,15 +13,13 @@ defmodule Aesir.ZoneServer.Gm.Commands.PvpCommandsTest do
 
   defp ctx_for(map), do: %{game_state: %{map_name: map}}
 
-  describe "names and levels" do
-    test "PvpOn is pvpon at level 99" do
+  describe "names" do
+    test "PvpOn is pvpon" do
       assert PvpOn.name() == "pvpon"
-      assert PvpOn.required_level() == 99
     end
 
-    test "PvpOff is pvpoff at level 99" do
+    test "PvpOff is pvpoff" do
       assert PvpOff.name() == "pvpoff"
-      assert PvpOff.required_level() == 99
     end
   end
 

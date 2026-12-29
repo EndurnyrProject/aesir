@@ -8,11 +8,15 @@ defmodule Aesir.ZoneServer.Gm.Command do
   """
 
   @type ctx :: %{
+          optional(:report_target) => boolean(),
           game_state: Aesir.ZoneServer.Unit.Player.PlayerState.t(),
           connection_pid: pid()
         }
 
   @callback name() :: String.t()
-  @callback required_level() :: non_neg_integer()
-  @callback execute(args :: [String.t()], ctx()) :: :ok | {:ok, String.t()} | {:error, String.t()}
+  @callback scope([String.t()]) :: :command | :char_command
+  @optional_callbacks scope: 1
+  @type reply :: :ok | {:ok, String.t()} | {:error, String.t()}
+  @type result :: reply() | {:target, integer(), reply()}
+  @callback execute(args :: [String.t()], ctx()) :: result()
 end

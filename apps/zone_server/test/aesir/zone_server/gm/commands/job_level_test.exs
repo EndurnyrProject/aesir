@@ -6,9 +6,8 @@ defmodule Aesir.ZoneServer.Gm.Commands.JobLevelTest do
 
   defp ctx, do: %{game_state: %PlayerState{character_name: "Gm"}, connection_pid: self()}
 
-  test "name and required_level" do
+  test "name" do
     assert JobLevel.name() == "joblevelup"
-    assert JobLevel.required_level() == 60
   end
 
   describe "arg validation" do

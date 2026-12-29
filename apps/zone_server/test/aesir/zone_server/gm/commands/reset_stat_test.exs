@@ -12,9 +12,8 @@ defmodule Aesir.ZoneServer.Gm.Commands.ResetStatTest do
     %{game_state: game_state, connection_pid: self()}
   end
 
-  test "name and required_level" do
+  test "name" do
     assert ResetStat.name() == "resetstat"
-    assert ResetStat.required_level() == 60
   end
 
   test "broadcasts {:reset_stats} on the caller's own topic" do

@@ -26,10 +26,6 @@ defmodule Aesir.ZoneServer.Gm.Commands.Broadcast do
   def name, do: "broadcast"
 
   @impl true
-  @spec required_level() :: non_neg_integer()
-  def required_level, do: Application.get_env(:zone_server, :broadcast_gm_level, 60)
-
-  @impl true
   @spec execute([String.t()], Aesir.ZoneServer.Gm.Command.ctx()) ::
           {:ok, String.t()} | {:error, String.t()}
   def execute(args, ctx) do

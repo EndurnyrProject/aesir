@@ -20,9 +20,6 @@ defmodule Aesir.ZoneServer.Gm.Commands.Job do
   def name, do: "job"
 
   @impl true
-  def required_level, do: 60
-
-  @impl true
   def execute([arg], ctx) do
     with {:ok, requested_id} <- resolve(arg),
          job_id = ProgressionHandler.sex_adjusted_job(requested_id, ctx.game_state.sex),

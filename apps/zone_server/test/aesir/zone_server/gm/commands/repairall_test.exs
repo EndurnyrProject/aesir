@@ -22,9 +22,8 @@ defmodule Aesir.ZoneServer.Gm.Commands.RepairAllTest do
     pid
   end
 
-  test "name and required_level" do
+  test "name" do
     assert RepairAll.name() == "repairall"
-    assert RepairAll.required_level() == 60
   end
 
   test "no args casts to self and reports the self name" do

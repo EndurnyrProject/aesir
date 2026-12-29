@@ -14,9 +14,6 @@ defmodule Aesir.ZoneServer.Gm.Commands.BaseLevel do
   def name, do: "baselevelup"
 
   @impl true
-  def required_level, do: 60
-
-  @impl true
   def execute([amount_str], _ctx) do
     case Integer.parse(amount_str) do
       {amount, ""} when amount > 0 ->

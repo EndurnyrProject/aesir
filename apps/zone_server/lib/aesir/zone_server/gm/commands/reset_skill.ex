@@ -15,9 +15,6 @@ defmodule Aesir.ZoneServer.Gm.Commands.ResetSkill do
   def name, do: "resetskill"
 
   @impl true
-  def required_level, do: 60
-
-  @impl true
   def execute(_args, ctx) do
     PubSub.broadcast(
       Aesir.PubSub,

@@ -6,7 +6,7 @@ defmodule Aesir.ZoneServer.Gm.Commands.PvpOn do
   additionally sets the corresponding modifier. Omitted modifiers are not
   implicitly cleared - `@pvpoff` owns that. Switching PvP on starts the score of
   every player on the map over (`PvpScore`). All args are validated before any
-  flag is mutated. Level 99 GMs only.
+  flag is mutated.
   """
   @behaviour Aesir.ZoneServer.Gm.Command
 
@@ -17,9 +17,6 @@ defmodule Aesir.ZoneServer.Gm.Commands.PvpOn do
 
   @impl true
   def name, do: "pvpon"
-
-  @impl true
-  def required_level, do: 99
 
   @impl true
   def execute(args, ctx) do

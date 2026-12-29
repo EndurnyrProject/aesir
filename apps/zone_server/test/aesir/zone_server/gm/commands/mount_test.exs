@@ -10,9 +10,8 @@ defmodule Aesir.ZoneServer.Gm.Commands.MountTest do
   defp ctx(option),
     do: %{game_state: %PlayerState{character_name: "Gm", option: option}, connection_pid: self()}
 
-  test "name and required_level" do
+  test "name" do
     assert Mount.name() == "mount"
-    assert Mount.required_level() == 60
   end
 
   test "not mounted casts the gm toggle and reports Mounted" do

@@ -250,7 +250,7 @@ defmodule Aesir.ZoneServer.Integration.PvpDeathIntegrationTest do
 
   describe "GM pvp toggles" do
     test "@pvpon/@pvpoff toggle attackability and reply exactly" do
-      gm = insert_character("PvpLeader", %{}, gm_level: 99)
+      gm = insert_character("PvpLeader", %{}, group_id: 99)
       defender = insert_character("PvpDefender", %{hp: 100_000, max_hp: 100_000})
 
       gm_session =
@@ -360,7 +360,7 @@ defmodule Aesir.ZoneServer.Integration.PvpDeathIntegrationTest do
   end
 
   defp insert_character(name, attrs \\ %{}, opts \\ []) do
-    account = insert_account(Keyword.get(opts, :gm_level, 0))
+    account = insert_account(Keyword.get(opts, :group_id, 0))
     insert_character_for(account, name, attrs)
   end
 
@@ -377,7 +377,7 @@ defmodule Aesir.ZoneServer.Integration.PvpDeathIntegrationTest do
     character
   end
 
-  defp insert_account(gm_level) do
+  defp insert_account(group_id) do
     unique = unique()
 
     {:ok, account} =
@@ -387,7 +387,7 @@ defmodule Aesir.ZoneServer.Integration.PvpDeathIntegrationTest do
         user_pass: "password",
         sex: "M",
         email: "pvd_#{unique}@aesir.test",
-        gm_level: gm_level
+        group_id: group_id
       })
       |> Repo.insert()
 

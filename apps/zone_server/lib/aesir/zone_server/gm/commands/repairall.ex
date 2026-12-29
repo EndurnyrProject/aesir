@@ -13,9 +13,6 @@ defmodule Aesir.ZoneServer.Gm.Commands.RepairAll do
   def name, do: "repairall"
 
   @impl true
-  def required_level, do: 60
-
-  @impl true
   def execute(args, ctx) do
     with {:ok, pid, target_name} <- resolve_target(List.first(args), ctx) do
       PlayerSession.repair_all(pid)

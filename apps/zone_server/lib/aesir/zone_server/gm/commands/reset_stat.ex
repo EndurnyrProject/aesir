@@ -16,9 +16,6 @@ defmodule Aesir.ZoneServer.Gm.Commands.ResetStat do
   def name, do: "resetstat"
 
   @impl true
-  def required_level, do: 60
-
-  @impl true
   def execute(_args, ctx) do
     PubSub.broadcast(
       Aesir.PubSub,

@@ -14,9 +14,6 @@ defmodule Aesir.ZoneServer.Gm.Commands.Warp do
   def name, do: "warp"
 
   @impl true
-  def required_level, do: 60
-
-  @impl true
   def execute(args, _ctx) do
     with {:ok, map_name, x, y} <- parse(args) do
       PlayerSession.warp(self(), map_name, x, y)

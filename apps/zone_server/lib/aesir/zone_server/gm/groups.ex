@@ -3,18 +3,17 @@ defmodule Aesir.ZoneServer.Gm.Groups do
 
   alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
 
-  @enforce_keys [:id, :name, :level, :log_commands, :all_commands, :commands, :char_commands]
-  defstruct @enforce_keys
+  use TypedStruct
 
-  @type t :: %__MODULE__{
-          id: non_neg_integer(),
-          name: String.t(),
-          level: non_neg_integer(),
-          log_commands: boolean(),
-          all_commands: boolean(),
-          commands: [String.t()],
-          char_commands: [String.t()]
-        }
+  typedstruct enforce: true do
+    field :id, non_neg_integer()
+    field :name, String.t()
+    field :level, non_neg_integer()
+    field :log_commands, boolean()
+    field :all_commands, boolean()
+    field :commands, [String.t()]
+    field :char_commands, [String.t()]
+  end
 
   @doc "Rejects incomplete policies, even if they grant all commands."
   @spec fetch(non_neg_integer()) :: {:ok, t()} | :error

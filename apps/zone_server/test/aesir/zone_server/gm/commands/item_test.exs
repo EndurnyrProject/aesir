@@ -26,9 +26,8 @@ defmodule Aesir.ZoneServer.Gm.Commands.ItemTest do
     pid
   end
 
-  test "name and required_level" do
+  test "name" do
     assert Item.name() == "item"
-    assert Item.required_level() == 60
   end
 
   describe "arg validation" do

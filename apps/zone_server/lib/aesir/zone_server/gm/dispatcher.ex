@@ -3,14 +3,18 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
   Parses a GM command line (a leading `@` is optional) and checks the caller's
   command block before lookup or authorization. A blocked command restores the
   client prefix before echoing the first word of the wire payload. An allowed
-  command executes if the caller's account `gm_level` is high enough. Replies are
+  command requires a grant from the caller's current account group. Replies are
   private `ChatNotice` messages: `INFO` on success or `ERROR` on failure. When a
   command returns `:ok`, it owns the reply and the dispatcher sends nothing.
   """
 
+  require Logger
+
   alias Aesir.Commons.Auth
   alias Aesir.Net.ChatNotice
   alias Aesir.ZoneServer.Gm.Commands.MonsterIgnore
+  alias Aesir.ZoneServer.Gm.Commands.Warp
+  alias Aesir.ZoneServer.Gm.Groups
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Player.ActionBlocks
 
@@ -22,7 +26,8 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
     "zeny" => Aesir.ZoneServer.Gm.Commands.Zeny,
     "itembound" => Aesir.ZoneServer.Gm.Commands.ItemBound,
     "rentitem" => Aesir.ZoneServer.Gm.Commands.Rentitem,
-    "warp" => Aesir.ZoneServer.Gm.Commands.Warp,
+    "warp" => Warp,
+    "mapmove" => Warp,
     "job" => Aesir.ZoneServer.Gm.Commands.Job,
     "baselevelup" => Aesir.ZoneServer.Gm.Commands.BaseLevel,
     "joblevelup" => Aesir.ZoneServer.Gm.Commands.JobLevel,
@@ -52,12 +57,50 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
 
     with :ok <- allow_command(rest, ctx.game_state),
          {:ok, module} <- lookup(commands, token),
-         :ok <- authorize(module, ctx) do
-      reply(ctx, module.execute(args, ctx))
+         {:ok, group} <- membership(ctx.game_state.account_id) do
+      invoke(module, args, ctx, group)
     else
       {:error, _reason} = error -> reply(ctx, error)
     end
   end
+
+  defp invoke(module, args, ctx, group) do
+    name = module.name()
+    scope = if function_exported?(module, :scope, 1), do: module.scope(args), else: :command
+    allowed = Groups.allowed?(group, name, scope)
+
+    result =
+      cond do
+        not allowed -> {:error, "Insufficient permission"}
+        group.log_commands -> module.execute(args, Map.put(ctx, :report_target, true))
+        true -> module.execute(args, ctx)
+      end
+
+    {reply, target_id} =
+      case result do
+        {:target, id, response} -> {response, id}
+        response -> {response, nil}
+      end
+
+    if group.log_commands do
+      Logger.info(%{
+        event: :gm_command,
+        account_id: ctx.game_state.account_id,
+        character_id: ctx.game_state.character_id,
+        group_id: group.id,
+        command: name,
+        scope: scope,
+        target_id: target_id,
+        outcome: outcome(allowed, reply)
+      })
+    end
+
+    reply(ctx, reply)
+  end
+
+  defp outcome(false, _), do: :denied
+  defp outcome(true, {:error, _}), do: :error
+  defp outcome(true, _), do: :accepted
 
   defp allow_command(rest, player) do
     if ActionBlocks.blocked?(player, :commands) do
@@ -77,13 +120,13 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
     end
   end
 
-  defp authorize(module, ctx) do
-    account = Auth.get_account!(ctx.game_state.account_id)
-
-    if account.gm_level >= module.required_level() do
-      :ok
+  defp membership(id) do
+    with true <- is_integer(id),
+         %{group_id: group_id} <- Auth.get_account(id),
+         {:ok, group} <- Groups.fetch(group_id) do
+      {:ok, group}
     else
-      {:error, "Insufficient permission"}
+      _ -> {:error, "Insufficient permission"}
     end
   end
 

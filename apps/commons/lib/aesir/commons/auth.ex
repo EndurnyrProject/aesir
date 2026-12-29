@@ -51,6 +51,10 @@ defmodule Aesir.Commons.Auth do
   """
   def get_account!(id), do: Repo.get!(Account, id)
 
+  @doc "Looks up the current account, returning nil if it no longer exists."
+  @spec get_account(integer()) :: Account.t() | nil
+  def get_account(id), do: Repo.get(Account, id)
+
   @doc """
   Lists the name, class, base level and last login of an account's characters in
   slot order.

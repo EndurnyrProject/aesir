@@ -2,7 +2,7 @@ defmodule Aesir.ZoneServer.Gm.Commands.AgitEnd do
   @moduledoc """
   `@agitend` - ends the WoE agit window: every FE castle is disarmed
   (Emperium despawn, `gvg` cleared) and the WoE-ended broadcast plus owners
-  roll-call is sent. Level 99 GMs only.
+  roll-call is sent.
   """
   @behaviour Aesir.ZoneServer.Gm.Command
 
@@ -10,9 +10,6 @@ defmodule Aesir.ZoneServer.Gm.Commands.AgitEnd do
 
   @impl true
   def name, do: "agitend"
-
-  @impl true
-  def required_level, do: 99
 
   @impl true
   def execute(_args, _ctx) do

@@ -29,16 +29,20 @@ defmodule Mix.Tasks.Aesir.Account.Group do
   def run([userid, raw]) do
     with true <- Regex.match?(~r/\A[0-9]+\z/, raw),
          {:ok, group} <- Groups.fetch(String.to_integer(raw)) do
-      case Ecto.Migrator.with_repo(Repo, fn _repo -> assign(userid, group.id) end) do
-        {:ok, :ok, _apps} -> :ok
-        {:error, _reason} -> Mix.raise("Cannot start account repository")
-      end
+      with_repo(userid, group.id)
     else
       _ -> Mix.raise("Invalid or unknown group ID")
     end
   end
 
   def run(_args), do: Mix.raise("Usage: mix aesir.account.group <userid> <group_id>")
+
+  defp with_repo(userid, id) do
+    case Ecto.Migrator.with_repo(Repo, fn _repo -> assign(userid, id) end) do
+      {:ok, :ok, _apps} -> :ok
+      {:error, _reason} -> Mix.raise("Cannot start account repository")
+    end
+  end
 
   defp assign(userid, id) do
     account = Auth.get_account_by_userid(userid) || Mix.raise("Unknown account")

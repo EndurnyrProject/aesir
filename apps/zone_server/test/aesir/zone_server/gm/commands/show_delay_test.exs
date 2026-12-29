@@ -6,11 +6,9 @@ defmodule Aesir.ZoneServer.Gm.Commands.ShowDelayTest do
   import Aesir.Factory, only: [insert: 2]
   import Aesir.TestEtsSetup, only: [setup_ets_tables: 1]
 
-  alias Aesir.Commons.Auth
-  alias Aesir.Commons.Models.Account
   alias Aesir.Net.ChatNotice
   alias Aesir.Net.GmCommand
-  alias Aesir.ZoneServer.Gm.Commands.ShowDelay
+  alias Aesir.ZoneServer.Gm.Dispatcher
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
@@ -40,19 +38,30 @@ defmodule Aesir.ZoneServer.Gm.Commands.ShowDelayTest do
     end
   end
 
-  test "the Player and VIP groups may not use it" do
-    reject(&PlayerSession.toggle_show_delay/1)
-
+  test "Player and VIP can toggle through their group grants" do
     for group_id <- [0, 5] do
-      stub(Auth, :get_account!, fn 7 -> %Account{group_id: group_id} end)
-      assert ShowDelay.execute([], ctx(false)) == {:error, "Insufficient permission"}
+      account = insert(:account, group_id: group_id)
+
+      stub(PlayerSession, :toggle_show_delay, fn pid ->
+        send(pid, :toggled)
+        :ok
+      end)
+
+      Dispatcher.dispatch("showdelay", ctx(account))
+      assert_received :toggled
+      refute_received {:send, :world, {:chat_notice, _}}
     end
   end
 
-  defp ctx(show_delay?) do
-    %{
-      game_state: %PlayerState{character_id: 1, account_id: 7, show_delay: show_delay?},
-      connection_pid: self()
-    }
+  test "an account without a grant cannot toggle" do
+    reject(&PlayerSession.toggle_show_delay/1)
+    Dispatcher.dispatch("showdelay", ctx(insert(:account, group_id: 777)))
+
+    assert_receive {:send, :world,
+                    {:chat_notice, %ChatNotice{kind: :ERROR, text: "Insufficient permission"}}}
+  end
+
+  defp ctx(account) do
+    %{game_state: %PlayerState{character_id: 1, account_id: account.id}, connection_pid: self()}
   end
 end
