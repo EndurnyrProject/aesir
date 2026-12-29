@@ -31,6 +31,7 @@ services:
     volumes:
       - ./observability/grafana:/etc/grafana/provisioning:ro
       - ./observability/aesir.json:/var/lib/grafana/dashboards/aesir.json:ro
+      - ./observability/gameplay.json:/var/lib/grafana/dashboards/gameplay.json:ro
     ports:
       - "127.0.0.1:3000:3000"
 

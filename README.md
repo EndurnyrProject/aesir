@@ -107,6 +107,21 @@ missing samples do not mean zero latency. Durations use the server clock only.
   Initial starts and remote takeovers are not local recoveries. Check retries
   and running units when there are no recovery samples.
 
+### Gameplay and economy
+
+[Gameplay and economy](http://127.0.0.1:3000/d/aesir-gameplay) shows per-minute
+rates and totals since node startup. MVP defeats are a separate category, not
+an extra kill. Captures and immediate monster rebirths are excluded. EXP is
+what players actually gained after tax, bonuses and caps, or lost on death.
+
+Zeny amounts and operation counts use the change in balance. Compare sources
+and sinks for NPC shops, scripts (including service fees), skill casts,
+refinement, death penalties and vending tax. Keep `admin` adjustments separate.
+Direct trade volume counts both offers. Vending volume counts the buyer's
+gross payment once per settled basket. Only the tax leaves circulation.
+These counters describe observed activity, not a balance ledger or a measure
+of inflation. No player, account, item, monster or map IDs are exported.
+
 ### QUIC server certificates
 
 For local development and tests, leave both variables unset to use the bundled localhost

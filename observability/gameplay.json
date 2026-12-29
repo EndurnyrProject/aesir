@@ -1,0 +1,173 @@
+{
+  "uid": "aesir-gameplay",
+  "title": "Aesir: Gameplay and economy",
+  "schemaVersion": 41,
+  "refresh": "15s",
+  "time": {"from": "now-1h", "to": "now"},
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Mob defeats per minute",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_mob_defeats[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{kind}}"
+      }]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Player deaths per minute",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_player_deaths[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{cause}}"
+      }]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Revivals per minute",
+      "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_player_revivals[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{kind}}"
+      }]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "EXP credited and lost per minute",
+      "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_player_experience[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{track}} / {{direction}}"
+      }]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Level increments per minute",
+      "gridPos": {"x": 0, "y": 16, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_player_levels[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{track}}"
+      }]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Job changes per minute",
+      "gridPos": {"x": 12, "y": 16, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_player_jobs[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}}"
+      }]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Zeny sources and sinks per minute",
+      "gridPos": {"x": 0, "y": 24, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_zeny_amount[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{reason}} / {{direction}}"
+      }]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Zeny operations per minute",
+      "gridPos": {"x": 12, "y": 24, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_zeny_operations[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{reason}} / {{direction}}"
+      }]
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "Direct trades per minute",
+      "gridPos": {"x": 0, "y": 32, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_trade_outcomes[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{outcome}}"
+      }]
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "Direct trade Zeny transferred per minute",
+      "gridPos": {"x": 12, "y": 32, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_trade_zeny[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}}"
+      }]
+    },
+    {
+      "id": 11, "type": "timeseries", "title": "Vending transactions per minute",
+      "gridPos": {"x": 0, "y": 40, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_vending_sales[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}}"
+      }]
+    },
+    {
+      "id": 12, "type": "timeseries", "title": "Vending units sold per minute",
+      "gridPos": {"x": 12, "y": 40, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_vending_units[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}}"
+      }]
+    },
+    {
+      "id": 13, "type": "timeseries", "title": "Vending gross Zeny per minute",
+      "gridPos": {"x": 0, "y": 48, "w": 24, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_vending_zeny[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}}"
+      }]
+    },
+    {
+      "id": 14, "type": "stat", "title": "Totals since node startup",
+      "gridPos": {"x": 0, "y": 56, "w": 24, "h": 14},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "options": {"textMode": "value_and_name", "graphMode": "none"},
+      "targets": [
+        {"refId": "A", "expr": "aesir_mob_defeats", "instant": true, "range": false, "legendFormat": "Mob defeats · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{kind}}"},
+        {"refId": "B", "expr": "aesir_player_deaths", "instant": true, "range": false, "legendFormat": "Player deaths · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{cause}}"},
+        {"refId": "C", "expr": "aesir_player_revivals", "instant": true, "range": false, "legendFormat": "Revivals · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{kind}}"},
+        {"refId": "D", "expr": "aesir_player_experience", "instant": true, "range": false, "legendFormat": "EXP credited and lost · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{track}} / {{direction}}"},
+        {"refId": "E", "expr": "aesir_player_levels", "instant": true, "range": false, "legendFormat": "Level increments · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{track}}"},
+        {"refId": "F", "expr": "aesir_player_jobs", "instant": true, "range": false, "legendFormat": "Job changes · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}}"},
+        {"refId": "G", "expr": "aesir_zeny_amount", "instant": true, "range": false, "legendFormat": "Zeny sources and sinks · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{reason}} / {{direction}}"},
+        {"refId": "H", "expr": "aesir_zeny_operations", "instant": true, "range": false, "legendFormat": "Zeny operations · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{reason}} / {{direction}}"},
+        {"refId": "I", "expr": "aesir_trade_outcomes", "instant": true, "range": false, "legendFormat": "Direct trades · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{outcome}}"},
+        {"refId": "J", "expr": "aesir_trade_zeny", "instant": true, "range": false, "legendFormat": "Direct trade Zeny transferred · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}}"},
+        {"refId": "K", "expr": "aesir_vending_sales", "instant": true, "range": false, "legendFormat": "Vending transactions · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}}"},
+        {"refId": "L", "expr": "aesir_vending_units", "instant": true, "range": false, "legendFormat": "Vending units sold · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}}"},
+        {"refId": "M", "expr": "aesir_vending_zeny", "instant": true, "range": false, "legendFormat": "Vending gross Zeny · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}}"}
+      ]
+    }
+  ]
+}
