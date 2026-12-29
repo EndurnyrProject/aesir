@@ -16,6 +16,7 @@ defmodule Aesir.CharServer do
   alias Aesir.CharServer.CharacterSession
   alias Aesir.CharServer.Config.ServerInfo
   alias Aesir.Commons.GameMode, as: CommonsGameMode
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.SessionManager
   alias Aesir.Net.CharAuthFailed
   alias Aesir.Net.CharCreated
@@ -98,21 +99,27 @@ defmodule Aesir.CharServer do
         auth_token: zone_token
       }
 
+      Metrics.entry(:character_select, :success)
       {:ok, updated_session, [{:zone_server_info, response}]}
     else
       :error ->
+        Metrics.entry(:character_select, :rejected)
         Logger.warning("Rejected unauthenticated SelectChar")
         {:ok, session_data, [{:char_auth_failed, %CharAuthFailed{reason: 0}}]}
 
       {:error, :no_zone_servers} ->
+        Metrics.entry(:character_select, :error)
         Logger.error("Character selection failed: no zone servers available")
         {:ok, session_data}
 
       {:error, :no_compatible_servers} ->
+        Metrics.entry(:character_select, :error)
         Logger.error("Character selection failed: no compatible zone servers available")
         {:ok, session_data}
 
       {:error, reason} ->
+        outcome = if reason == :character_not_found, do: :rejected, else: :error
+        Metrics.entry(:character_select, outcome)
         Logger.error("Character selection failed: #{inspect(reason)}")
         {:ok, session_data}
     end

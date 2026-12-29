@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
 
   require Logger
 
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.StatusParams
   alias Aesir.Net.Knockback
   alias Aesir.Net.SpriteChange
@@ -194,6 +195,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
     |> Invincibility.start_on_map_load()
     |> PvpScore.start()
     |> enter_map()
+    |> tap(fn
+      {:noreply, %{game_state: %{pending_map_load: nil}}}
+      when game_state.pending_map_load == :login ->
+        Metrics.entry(:world_entry, :success)
+
+      _ ->
+        :ok
+    end)
   end
 
   # The player enters the map last, with the invincibility already published.

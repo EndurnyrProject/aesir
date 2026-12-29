@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer do
   require Logger
 
   alias Aesir.Commons.GameMode, as: CommonsGameMode
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.SessionManager
   alias Aesir.Commons.Utils.ServerTick
   alias Aesir.Net.EnterAck
@@ -88,29 +89,36 @@ defmodule Aesir.ZoneServer do
         font: 0
       }
 
+      Metrics.entry(:zone_auth, :success)
       {:ok, final_session, [{:enter_ack, enter_ack}]}
     else
       {:error, :session_not_found} = error ->
+        Metrics.entry(:zone_auth, :rejected)
         Logger.warning("Session not found for account #{account_id}")
         error
 
       {:error, :invalid_credentials} = error ->
+        Metrics.entry(:zone_auth, :rejected)
         Logger.warning("Session credentials mismatch for account #{account_id}")
         error
 
       {:error, :invalid_zone_token} = error ->
+        Metrics.entry(:zone_auth, :rejected)
         Logger.warning("Invalid zone auth token for account #{account_id} (char #{char_id})")
         error
 
       {:error, :character_load_failed} = error ->
+        Metrics.entry(:zone_auth, :error)
         Logger.error("Failed to load character #{char_id}")
         error
 
       {:error, :map_unavailable} = error ->
+        Metrics.entry(:zone_auth, :error)
         Logger.warning("Character #{char_id} refused: its map does not run on this node")
         error
 
       {:error, reason} = error ->
+        Metrics.entry(:zone_auth, :error)
         Logger.error("Failed to handle SessionAuth: #{inspect(reason)}")
         error
     end

@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Application do
   require Logger
 
   alias Aesir.Commons.Cluster
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.SessionManager
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Config.Network, as: NetworkConfig
@@ -49,6 +50,7 @@ defmodule Aesir.ZoneServer.Application do
     |> Supervisor.start_link(opts)
     |> tap(fn
       {:ok, _pid} ->
+        Metrics.observe_sessions(Aesir.ZoneServer.Unit.Player.PlayerSupervisor)
         ip = NetworkConfig.bind_ip()
         port = NetworkConfig.port()
 

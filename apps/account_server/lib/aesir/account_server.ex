@@ -14,6 +14,7 @@ defmodule Aesir.AccountServer do
   alias Aesir.Commons.Auth
   alias Aesir.Commons.GameMode, as: CommonsGameMode
   alias Aesir.Commons.InterServer.PubSub
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.SessionManager
   alias Aesir.Net.CharServerHero
   alias Aesir.Net.CharServerInfo
@@ -127,6 +128,7 @@ defmodule Aesir.AccountServer do
         }
 
         Logger.info("Login successful for account: #{account.userid} (ID: #{account.id})")
+        Metrics.entry(:login, :success)
         {:ok, updated_session, [{:login_response, response}]}
 
       {:error, reason} ->
@@ -139,12 +141,14 @@ defmodule Aesir.AccountServer do
   end
 
   defp handle_failed_login(reason, session_data) do
+    Metrics.entry(:login, if(reason == :already_online, do: :rejected, else: :error))
     Logger.info("Login failed: #{inspect(reason)}")
     response = %LoginFailed{reason_code: reason_code(reason), message: to_string(reason)}
     {:ok, session_data, [{:login_failed, response}]}
   end
 
   defp handle_auth_failure(reason, session_data) do
+    Metrics.entry(:login, :rejected)
     failures = Map.get(session_data, :login_failures, 0) + 1
 
     if failures >= @max_login_failures do
