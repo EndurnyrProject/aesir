@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   require Logger
 
   alias Aesir.Commons.Auth
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.SessionManager
   alias Aesir.Net.ItemVanished
   alias Aesir.Net.SkillUnitDespawn
@@ -930,8 +931,26 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @doc "Forwards a decoded client `message` to this player's session for routing."
   @spec deliver_message(pid(), struct()) :: :ok
   def deliver_message(pid, message) do
-    send(pid, {:message, message})
+    if Metrics.enabled?() and node(pid) == node() do
+      send(pid, {:message, message, System.monotonic_time()})
+    else
+      send(pid, {:message, message})
+    end
+
     :ok
+  end
+
+  defp input_family(%Aesir.Net.MoveRequest{}), do: "movement"
+  defp input_family(%Aesir.Net.ActionRequest{}), do: "action"
+  defp input_family(%Aesir.Net.SkillCast{}), do: "skill"
+  defp input_family(%Aesir.Net.GroundSkillCast{}), do: "skill"
+  defp input_family(_), do: "other"
+
+  defp dispatch_input(message, state, attrs) do
+    start = System.monotonic_time()
+    result = PacketHandler.handle_message(message, state)
+    Metrics.elapsed(:"aesir.input.handler", start, attrs)
+    result
   end
 
   @impl true
@@ -1030,6 +1049,28 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
+  def handle_info({:message, message, sent}, state) do
+    received = System.monotonic_time()
+    attrs = %{family: input_family(message)}
+
+    Metrics.record(
+      :"aesir.input.queue",
+      (received - sent) / System.convert_time_unit(1, :second, :native),
+      attrs
+    )
+
+    if state.parked_swing do
+      Metrics.record(:"aesir.input.deferred", 1, attrs)
+
+      CombatActionHandler.defer_input(state, fn resumed ->
+        Metrics.elapsed(:"aesir.input.wait", received, attrs)
+        dispatch_input(message, resumed, attrs)
+      end)
+    else
+      dispatch_input(message, state, attrs)
+    end
+  end
+
   def handle_info({:combat, {:land_hits, at}}, %{parked_swing: parked} = state)
       when not is_nil(parked),
       do: CombatActionHandler.defer_landing(state, at)

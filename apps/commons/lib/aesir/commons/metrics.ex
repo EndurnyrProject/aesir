@@ -5,6 +5,9 @@ defmodule Aesir.Commons.Metrics do
   """
 
   @entry [:aesir, :entry]
+  @zone [:aesir, :zone, :measurement]
+  @counters [:"aesir.input.deferred"]
+  @durations [:"aesir.input.queue", :"aesir.input.wait", :"aesir.input.handler"]
   @query [:aesir, :repo, :query]
   @timings [queue_time: :"aesir.db.queue.duration", query_time: :"aesir.db.query.duration"]
   @seconds System.convert_time_unit(1, :second, :native)
@@ -17,7 +20,9 @@ defmodule Aesir.Commons.Metrics do
 
       :otel_meter.create_counter(meter, :"aesir.entry.outcomes", %{})
 
-      for {_key, name} <- @timings do
+      for name <- @counters, do: :otel_meter.create_counter(meter, name, %{})
+
+      for name <- Keyword.values(@timings) ++ @durations do
         :otel_meter.create_histogram(meter, name, %{
           unit: :s,
           advisory_params: %{
@@ -31,7 +36,12 @@ defmodule Aesir.Commons.Metrics do
       gauge(:"aesir.beam.processes", fn -> :erlang.system_info(:process_count) end)
       gauge(:"aesir.beam.run_queue", fn -> :erlang.statistics(:run_queue) end)
 
-      :telemetry.attach_many(__MODULE__, [@entry, @query], &__MODULE__.handle_event/4, meter)
+      :telemetry.attach_many(
+        __MODULE__,
+        [@entry, @query, @zone],
+        &__MODULE__.handle_event/4,
+        meter
+      )
     end
 
     :ok
@@ -75,7 +85,29 @@ defmodule Aesir.Commons.Metrics do
     end
   end
 
-  defp enabled?, do: Application.get_env(:opentelemetry_experimental, :readers, []) != []
+  def handle_event(@zone, %{name: name, value: value}, attrs, meter) when name in @durations do
+    :otel_histogram.record(%{}, meter, name, value, attrs)
+  end
+
+  def handle_event(@zone, %{name: name, value: value}, attrs, meter) when name in @counters do
+    :otel_counter.add(%{}, meter, name, value, attrs)
+  end
+
+  @doc "Emits a bounded zone measurement. Durations are in seconds."
+  @spec record(atom(), number(), map()) :: :ok
+  def record(name, value, attrs \\ %{}) when name in @durations or name in @counters do
+    :telemetry.execute(@zone, %{name: name, value: value}, attrs)
+  end
+
+  @doc "Records elapsed time since a native monotonic timestamp."
+  @spec elapsed(atom(), integer(), map()) :: :ok
+  def elapsed(name, start, attrs \\ %{}) do
+    record(name, (System.monotonic_time() - start) / @seconds, attrs)
+  end
+
+  @doc "Whether this VM has an export reader."
+  @spec enabled?() :: boolean()
+  def enabled?, do: Application.get_env(:opentelemetry_experimental, :readers, []) != []
 
   defp gauge(name, measure, opts \\ %{}) do
     :otel_meter.create_observable_gauge(
