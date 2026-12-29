@@ -6,11 +6,12 @@ defmodule Aesir.Commons.Metrics do
 
   @entry [:aesir, :entry]
   @zone [:aesir, :zone, :measurement]
-  @counters [:"aesir.input.deferred"]
+  @counters [:"aesir.input.deferred", :"aesir.map.events"]
   @durations [
     :"aesir.input.queue",
     :"aesir.input.wait",
     :"aesir.input.handler",
+    :"aesir.map.recovery",
     :"aesir.save.duration",
     :"aesir.save.wait",
     :"aesir.timer.lateness"
@@ -33,7 +34,23 @@ defmodule Aesir.Commons.Metrics do
         :otel_meter.create_histogram(meter, name, %{
           unit: :s,
           advisory_params: %{
-            explicit_bucket_boundaries: [0.0001, 0.0005, 0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5]
+            explicit_bucket_boundaries: [
+              0.0001,
+              0.0005,
+              0.001,
+              0.005,
+              0.01,
+              0.05,
+              0.1,
+              0.5,
+              1,
+              5,
+              10,
+              30,
+              60,
+              120,
+              300
+            ]
           }
         })
       end

@@ -47,6 +47,7 @@ defmodule Aesir.ZoneServer.Map.MapManager do
 
   alias Aesir.Commons.InterServer.PubSub
   alias Aesir.Commons.InterServer.Schemas.ServerStatus
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.SessionManager
   alias Aesir.ZoneServer.Config.ServerInfo
   alias Aesir.ZoneServer.Map.Lifecycle
@@ -85,6 +86,7 @@ defmodule Aesir.ZoneServer.Map.MapManager do
     field :waiting, boolean(), default: false
     field :halted, boolean(), default: false
     field :units, %{reference() => String.t()}, default: %{}
+    field :recovering, %{String.t() => integer()}, default: %{}
     field :retrying, MapSet.t(String.t()), default: MapSet.new()
     field :orphaned, MapSet.t(String.t()), default: MapSet.new()
   end
@@ -233,6 +235,10 @@ defmodule Aesir.ZoneServer.Map.MapManager do
 
   @impl true
   def init(opts) do
+    if Metrics.enabled?() and Process.whereis(__MODULE__) == self() do
+      Metrics.gauge(:"aesir.map.running", &running_count/0)
+    end
+
     send(self(), :reconcile)
     :net_kernel.monitor_nodes(true, node_type: :visible)
 
@@ -318,6 +324,8 @@ defmodule Aesir.ZoneServer.Map.MapManager do
       {map, units} ->
         state = %{state | units: units, orphaned: MapSet.put(state.orphaned, map)}
 
+        state = unavailable(state, map, "down")
+
         if MapSet.member?(state.retrying, map) do
           {:noreply, state}
         else
@@ -342,6 +350,8 @@ defmodule Aesir.ZoneServer.Map.MapManager do
   def handle_info(_message, state), do: {:noreply, state}
 
   @impl true
+  def handle_call(:running_count, _from, state), do: {:reply, map_size(state.units), state}
+
   def handle_call(:reconcile, _from, state), do: {:reply, :ok, run(state)}
 
   # Private Functions
@@ -431,6 +441,15 @@ defmodule Aesir.ZoneServer.Map.MapManager do
   @spec place(t(), [String.t()]) :: t()
   defp place(state, now) do
     owned = Owner.registered()
+
+    state = %{
+      state
+      | recovering:
+          Map.reject(state.recovering, fn {map, _} ->
+            MapSet.member?(owned, map) and not MapSet.member?(state.orphaned, map)
+          end)
+    }
+
     waiting = MapSet.difference(state.retrying, MapSet.new(now))
 
     # A map that runs here is never touched, whatever the cluster registry says.
@@ -451,6 +470,8 @@ defmodule Aesir.ZoneServer.Map.MapManager do
   defp start(state, []), do: {:ok, state, []}
 
   defp start(state, maps) do
+    retries = Enum.count(maps, &Map.has_key?(state.recovering, &1))
+    if retries > 0, do: Metrics.record(:"aesir.map.events", retries, %{event: "retry"})
     contents = Unit.contents()
     Enum.each(maps, &contents.sweep/1)
 
@@ -459,11 +480,37 @@ defmodule Aesir.ZoneServer.Map.MapManager do
         {state, started} = Enum.reduce(maps, {state, []}, &start_unit(&1, &2, contents))
         started = Enum.reverse(started)
         :ok = contents.activate(started)
-        {:ok, state, started}
+        {:ok, Enum.reduce(started, state, &activated/2), started}
 
       {:error, reason} ->
         Logger.error("Maps not started, their state could not be prepared: #{inspect(reason)}")
-        {:error, state}
+        {:error, Enum.reduce(maps, state, &unavailable(&2, &1, "prepare_failed"))}
+    end
+  end
+
+  defp running_count do
+    GenServer.call(__MODULE__, :running_count, 100)
+  catch
+    :exit, _ -> nil
+  end
+
+  defp unavailable(state, map, event) do
+    if Metrics.enabled?() do
+      Metrics.record(:"aesir.map.events", 1, %{event: event})
+      %{state | recovering: Map.put_new(state.recovering, map, System.monotonic_time())}
+    else
+      state
+    end
+  end
+
+  defp activated(map, state) do
+    case Map.pop(state.recovering, map) do
+      {nil, _} ->
+        state
+
+      {since, recovering} ->
+        Metrics.elapsed(:"aesir.map.recovery", since)
+        %{state | recovering: recovering}
     end
   end
 
@@ -475,6 +522,7 @@ defmodule Aesir.ZoneServer.Map.MapManager do
       {:error, reason} ->
         Logger.error("Map unit #{map} did not start: #{inspect(reason)}")
         unless Owner.local?(map), do: contents.sweep(map)
+        state = unavailable(state, map, "start_failed")
         {retry_later(state, map), started}
     end
   end
@@ -503,7 +551,8 @@ defmodule Aesir.ZoneServer.Map.MapManager do
   # logging in. A map that runs nowhere yet is looked at again.
   @spec settle_orphans(t()) :: t()
   defp settle_orphans(state) do
-    %{state | orphaned: state.orphaned |> Enum.filter(&still_orphaned?/1) |> MapSet.new()}
+    {waiting, settled} = Enum.split_with(state.orphaned, &still_orphaned?/1)
+    %{state | orphaned: MapSet.new(waiting), recovering: Map.drop(state.recovering, settled)}
   end
 
   defp still_orphaned?(map) do
