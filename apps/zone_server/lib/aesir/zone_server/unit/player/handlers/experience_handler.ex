@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ExperienceHandler do
   is truncated exactly once instead of once per source.
   """
 
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.StatusParams
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Guild.Tax
@@ -121,6 +122,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ExperienceHandler do
     persist(char_id, stats)
     new_state = state |> StateCommit.commit(game_state) |> angel_blessing(base_gained)
 
+    if Metrics.enabled?() do
+      before = state.game_state.stats.progression
+
+      record_gain("base", before.base_exp, progression.base_exp, base_gained, fn offset ->
+        Leveling.next_base_exp(%{before | base_level: before.base_level + offset})
+      end)
+
+      record_gain("job", before.job_exp, progression.job_exp, job_gained, fn offset ->
+        Leveling.next_job_exp(%{before | job_level: before.job_level + offset})
+      end)
+    end
+
     # Announce a base/job level-up (skip the far more frequent no-level-change
     # EXP ticks) so reactors like quest-icon bubbles can respond.
     if progression.base_level != old_base_level or progression.job_level != old_job_level do
@@ -128,6 +141,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ExperienceHandler do
     end
 
     {:noreply, new_state}
+  end
+
+  # The bar wraps at each level and stops growing at the EXP cap.
+  defp record_gain(track, previous, current, levels, threshold) do
+    amount =
+      Enum.reduce(0..(levels - 1)//1, current - previous, fn offset, sum ->
+        sum + threshold.(offset)
+      end)
+
+    if amount > 0,
+      do: Metrics.record(:"aesir.player.experience", amount, %{track: track, direction: "gain"})
+
+    if levels > 0, do: Metrics.record(:"aesir.player.levels", levels, %{track: track})
   end
 
   defp boost_exp(amount, _pct) when amount <= 0, do: amount

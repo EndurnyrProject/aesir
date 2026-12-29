@@ -11,7 +11,10 @@ defmodule Aesir.Commons.Metrics do
     :"aesir.map.events",
     :"aesir.mob.defeats",
     :"aesir.player.deaths",
-    :"aesir.player.revivals"
+    :"aesir.player.revivals",
+    :"aesir.player.experience",
+    :"aesir.player.levels",
+    :"aesir.player.jobs"
   ]
   @durations [
     :"aesir.input.queue",

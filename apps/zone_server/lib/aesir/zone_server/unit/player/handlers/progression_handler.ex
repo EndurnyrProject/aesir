@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
 
   require Logger
 
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.StatusParams
   alias Aesir.Net.SpriteChange
   alias Aesir.ZoneServer.CharacterPersistence
@@ -196,7 +197,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler do
   def apply_job_change(job_id, %{game_state: game_state} = state) do
     case AvailableJobs.job_id_to_name(job_id) do
       {:ok, _job_name} ->
-        job_id |> sex_adjusted_job(game_state.sex) |> do_apply_job_change(state, game_state)
+        adjusted = sex_adjusted_job(job_id, game_state.sex)
+        result = do_apply_job_change(adjusted, state, game_state)
+
+        if match?({:ok, _}, result) and adjusted != game_state.stats.progression.job_id do
+          Metrics.record(:"aesir.player.jobs", 1)
+        end
+
+        result
 
       {:error, :unknown_job_id} ->
         {:error, :unknown_job}

@@ -1346,6 +1346,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
       game_state = %{game_state | stats: stats}
       state = StateCommit.commit(state, game_state)
 
+      for {track, loss} <- [{"base", base_loss}, {"job", job_loss}], loss > 0 do
+        Metrics.record(:"aesir.player.experience", loss, %{track: track, direction: "loss"})
+      end
+
       StatusSync.send_params(state.connection_pid, %{
         StatusParams.base_exp() => progression.base_exp,
         StatusParams.job_exp() => progression.job_exp
