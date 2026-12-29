@@ -6,7 +6,13 @@ defmodule Aesir.Commons.Metrics do
 
   @entry [:aesir, :entry]
   @zone [:aesir, :zone, :measurement]
-  @counters [:"aesir.input.deferred", :"aesir.map.events"]
+  @counters [
+    :"aesir.input.deferred",
+    :"aesir.map.events",
+    :"aesir.mob.defeats",
+    :"aesir.player.deaths",
+    :"aesir.player.revivals"
+  ]
   @durations [
     :"aesir.input.queue",
     :"aesir.input.wait",

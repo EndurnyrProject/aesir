@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   """
 
   alias Aesir.Commons.GameMode
+  alias Aesir.Commons.Metrics
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Constants.DespawnReason
   alias Aesir.ZoneServer.Map.Coordinator
@@ -468,6 +469,14 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
     end
   end
 
+  # Capture also despawns a mob, but has no kill credit.
+  defp record_defeat(nil, _mob), do: :ok
+
+  defp record_defeat(_credit, mob) do
+    kind = if mob.mvp_exp > 0 or mob.mvp_drops != [], do: "mvp", else: "regular"
+    Metrics.record(:"aesir.mob.defeats", 1, %{kind: kind})
+  end
+
   defp kill_credit(attacker_ref, reward_owner_id) do
     %{
       attacker: attacker_ref,
@@ -578,6 +587,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
       )
 
       Lifecycle.publish_death(:mob, state.instance_id, state.map_name, kill_credit)
+      record_defeat(kill_credit, state.mob_data)
     else
       SpawnView.notify_rebirth(updated_state)
     end

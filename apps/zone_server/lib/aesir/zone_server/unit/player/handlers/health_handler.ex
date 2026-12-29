@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
   require Logger
 
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.StatusParams
   alias Aesir.Net.RespawnResult
   alias Aesir.Net.Resurrect
@@ -830,6 +831,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     state = Invincibility.start(%{state | game_state: game_state})
     state = StateCommit.commit(state, state.game_state)
 
+    Metrics.record(:"aesir.player.revivals", 1, %{kind: "resurrection"})
     resurrection = %Resurrect{gid: game_state.character_id, type: 0}
     MessageRouter.send_to(state.connection_pid, resurrection)
     Broadcast.to_visible_players(game_state, resurrection)
@@ -1055,11 +1057,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     Logger.info("Player #{game_state.character_id} died (killed by #{inspect(attacker_id)})")
     state = pay_death(attacker_id, state)
 
+    Metrics.record(:"aesir.player.deaths", 1, %{
+      cause: death_cause(attacker_id, game_state.character_id)
+    })
+
     case RevivalHandler.held_kaizel(state.game_state) do
       nil -> {:noreply, leave_corpse(state)}
       kaizel -> {:noreply, RevivalHandler.kaizel(state, kaizel, dealt_at)}
     end
   end
+
+  defp death_cause({:player, id}, id), do: "self"
+  defp death_cause({:player, _}, _), do: "player"
+  defp death_cause({:mob, _}, _), do: "mob"
+  defp death_cause({:homunculus, _}, _), do: "homunculus"
+  defp death_cause(_, _), do: "other"
 
   # What a death costs, whether or not Kaizel answers it.
   defp pay_death(attacker_id, %{game_state: %{map_name: map_name}} = state) do
@@ -1392,6 +1404,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     ])
 
     CharacterPersistence.update_stats(game_state.character_id, vitals, async: true)
+    Metrics.record(:"aesir.player.revivals", 1, %{kind: "respawn"})
     warp_to_save_point(state, idle_state)
   end
 
