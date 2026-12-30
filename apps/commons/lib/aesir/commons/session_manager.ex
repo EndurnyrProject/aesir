@@ -25,7 +25,8 @@ defmodule Aesir.Commons.SessionManager do
     key = {:session, account_id}
 
     stop_entry(key)
-    result = start_entry(key: key, value: session, ttl: @session_ttl)
+    online? = fn -> lookup_pid({:online, account_id}) != :error end
+    result = start_entry(key: key, value: session, ttl: @session_ttl, renew_while: online?)
     Logger.info("Created session for account #{account_id}")
     result
   end
@@ -142,6 +143,17 @@ defmodule Aesir.Commons.SessionManager do
     key = {:online, account_id}
     stop_entry(key)
     start_entry(key: key, value: value, anchor: self())
+  end
+
+  @doc "Moves an existing presence to its new serving process without a visibility gap."
+  @spec rebind_online(non_neg_integer(), OnlineUser.t(), pid()) :: :ok | {:error, :not_found}
+  def rebind_online(account_id, %OnlineUser{account_id: account_id} = user, anchor) do
+    case lookup_pid({:online, account_id}) do
+      {:ok, pid} -> Entry.rebind(pid, user, anchor)
+      :error -> {:error, :not_found}
+    end
+  catch
+    :exit, _ -> {:error, :not_found}
   end
 
   @spec get_online_user(non_neg_integer()) :: {:ok, OnlineUser.t()} | {:error, :not_found}

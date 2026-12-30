@@ -21,6 +21,7 @@ defmodule Aesir.Commons.Cluster.Entry do
     * `:value`  - required initial value
     * `:anchor` - optional pid to monitor; entry stops when the anchor goes down
     * `:ttl`    - optional inactivity timeout (ms); reset on update/replace
+    * `:renew_while` - predicate checked at expiry to renew the TTL
   """
   use GenServer, restart: :temporary
   use TypedStruct
@@ -39,6 +40,7 @@ defmodule Aesir.Commons.Cluster.Entry do
     field :anchor_ref, reference()
     field :ttl, pos_integer()
     field :timer_ref, reference()
+    field :renew_while, (-> boolean())
   end
 
   @spec start_link(keyword()) :: GenServer.on_start()
@@ -60,6 +62,11 @@ defmodule Aesir.Commons.Cluster.Entry do
   @spec replace(pid(), term()) :: {:ok, term()}
   def replace(pid, value), do: GenServer.call(pid, {:replace, value})
 
+  @doc "Transfers the entry to a new anchor without unregistering its key."
+  @spec rebind(pid(), term(), pid()) :: :ok
+  def rebind(pid, value, anchor) when is_pid(anchor),
+    do: GenServer.call(pid, {:rebind, value, anchor})
+
   @impl true
   def init(opts) do
     key = Keyword.fetch!(opts, :key)
@@ -73,7 +80,14 @@ defmodule Aesir.Commons.Cluster.Entry do
         :net_kernel.monitor_nodes(true, node_type: :visible)
         anchor_ref = if is_pid(anchor), do: Process.monitor(anchor), else: nil
 
-        state = %__MODULE__{key: key, value: value, anchor_ref: anchor_ref, ttl: ttl}
+        state = %__MODULE__{
+          key: key,
+          value: value,
+          anchor_ref: anchor_ref,
+          ttl: ttl,
+          renew_while: opts[:renew_while]
+        }
+
         {:ok, schedule_ttl(state)}
 
       {:error, {:already_registered, _pid}} ->
@@ -109,6 +123,13 @@ defmodule Aesir.Commons.Cluster.Entry do
     {:reply, {:ok, new}, reset_ttl(%{state | value: new})}
   end
 
+  def handle_call({:rebind, value, anchor}, _from, state) do
+    if state.anchor_ref, do: Process.demonitor(state.anchor_ref, [:flush])
+    ref = Process.monitor(anchor)
+    put_value(state.key, value)
+    {:reply, :ok, reset_ttl(%{state | value: value, anchor_ref: ref})}
+  end
+
   def handle_call({:replace, value}, _from, %{key: key} = state) do
     put_value(key, value)
     {:reply, {:ok, value}, reset_ttl(%{state | value: value})}
@@ -142,7 +163,14 @@ defmodule Aesir.Commons.Cluster.Entry do
     {:noreply, state}
   end
 
-  def handle_info(:ttl_expired, state), do: {:stop, :normal, state}
+  def handle_info(:ttl_expired, state) do
+    if state.renew_while && state.renew_while.() do
+      {:noreply, schedule_ttl(state)}
+    else
+      {:stop, :normal, state}
+    end
+  end
+
   def handle_info(_msg, state), do: {:noreply, state}
 
   @impl true
