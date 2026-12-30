@@ -75,10 +75,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionLingerTest do
     assert Process.read_timer(token) in 9_000..10_000
     assert {:ok, _unit} = UnitRegistry.get_unit(:player, @char_id)
 
-    assert_eventually(fn ->
-      owner = presence_owner()
-      owner != nil and owner != connection_presence
-    end)
+    assert is_pid(connection_presence)
+    assert presence_owner() == connection_presence
 
     assert {:ok, %{server_type: :zone_server}} = SessionManager.get_online_user(@account_id)
 

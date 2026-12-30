@@ -64,15 +64,9 @@ defmodule Aesir.ZoneServer do
          updated_session <- build_session_data(session_data, auth),
          {:ok, character} <- CharacterLoader.load_character(char_id, account_id),
          :ok <- ensure_maps_local(character),
-         :ok <-
-           SessionManager.set_user_online(
-             account_id,
-             :zone_server,
-             char_id,
-             "#{character.last_map}"
-           ),
          {:ok, player_pid} <-
            PlayerSupervisor.start_player(%{
+             entry: :login,
              character: character,
              connection_pid: self(),
              return_to_save_point?: return_to_save_point?(character.last_map)
@@ -105,6 +99,11 @@ defmodule Aesir.ZoneServer do
       {:error, :invalid_zone_token} = error ->
         Metrics.entry(:zone_auth, :rejected)
         Logger.warning("Invalid zone auth token for account #{account_id} (char #{char_id})")
+        error
+
+      {:error, :already_online} = error ->
+        Metrics.entry(:zone_auth, :rejected)
+        Logger.warning("Character #{char_id} is already online")
         error
 
       {:error, :character_load_failed} = error ->

@@ -35,6 +35,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Unit.Pet.Handlers.CommandHandler, as: PetCommandHandler
   alias Aesir.ZoneServer.Unit.Pet.Handlers.LifecycleHandler, as: PetLifecycleHandler
   alias Aesir.ZoneServer.Unit.Player.Costumes
+  alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.GuildSync
   alias Aesir.ZoneServer.Unit.Player.Handlers.CartHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler
@@ -988,9 +989,20 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
       return_to_save_point?: args[:return_to_save_point?] || false
     }
 
-    {:ok, state} = HomunculusCommandHandler.restore(state, loaded_homunculus(character))
-
     register_player(final_game_state)
+
+    with {:ok, entry} <- Directory.register(final_game_state),
+         :ok <- bind_presence(args[:entry], final_game_state) do
+      restore_player(character, monitor_directory(state, entry))
+    else
+      {:error, reason} ->
+        UnitRegistry.unregister_player(final_game_state.character_id, self())
+        {:stop, reason}
+    end
+  end
+
+  defp restore_player(character, state) do
+    {:ok, state} = HomunculusCommandHandler.restore(state, loaded_homunculus(character))
 
     # Restore the pet that was out at logout, held off the map until the
     # first map load spawns it.
@@ -1482,6 +1494,13 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @impl true
   def handle_info({:npc_timer_fire, ref}, state), do: {:noreply, NpcTimerHandler.fire(state, ref)}
 
+  def handle_info(
+        {:DOWN, ref, :process, entry, reason},
+        %{directory_entry: entry, directory_monitor_ref: ref} = state
+      ) do
+    recover_directory(state, reason)
+  end
+
   # A connection dropped within 10 s of a combat action leaves the character in
   # the world for 10 s, owning its online presence, so the account cannot log in
   # again meanwhile. The decision is taken once, here.
@@ -1493,7 +1512,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     Logger.info("Player #{game_state.character_id} connection process died")
 
     if Logout.within_window?(Map.get(state, :canlog_at), System.monotonic_time(:millisecond)) and
-         hold_presence(game_state) == :ok do
+         bind_presence(:linger, game_state) == :ok do
       timer = :erlang.start_timer(@linger_ms, self(), {:logout, :linger_expired})
       {:noreply, Map.put(state, :lingering, timer)}
     else
@@ -1501,14 +1520,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     end
   end
 
-  # A dialog held beneath another ended on its own (idle timeout, crash), or
-  # the NPC session an armed timer slot belongs to stopped (a reload); any
-  # other monitor reaching here is the connection's.
-  def handle_info({:DOWN, ref, :process, _pid, _reason}, %{game_state: game_state} = state) do
+  # Unmatched monitors can belong to a previous directory entry or connection.
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, state) do
     with :error <- NpcInteractionHandler.backup_ended(ref, state),
          :error <- NpcTimerHandler.npc_down(state, ref) do
-      Logger.info("Player #{game_state.character_id} connection process died")
-      stop_after_swing(state)
+      {:noreply, state}
     else
       {:ok, state} -> {:noreply, state}
     end
@@ -2308,22 +2324,40 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   defp stop_after_swing(state), do: {:stop, :normal, state}
 
-  defp hold_presence(game_state) do
-    case SessionManager.set_user_online(
-           game_state.account_id,
-           :zone_server,
-           game_state.character_id,
-           game_state.map_name
-         ) do
-      :ok ->
+  defp monitor_directory(state, entry) do
+    %{state | directory_entry: entry, directory_monitor_ref: Process.monitor(entry)}
+  end
+
+  defp recover_directory(state, {:name_conflict, _, _, _}), do: {:stop, :normal, state}
+
+  defp recover_directory(state, _reason) do
+    case Directory.register(state.game_state) do
+      {:ok, entry} -> {:noreply, monitor_directory(state, entry)}
+      {:error, :already_online} -> {:stop, :normal, state}
+    end
+  end
+
+  # Hold presence before a disconnect: the connection's DOWN can reach its
+  # entry before it reaches the session.
+  defp bind_presence(:login, player) do
+    SessionManager.set_user_online(
+      player.account_id,
+      :zone_server,
+      player.character_id,
+      player.map_name
+    )
+  end
+
+  defp bind_presence(mode, %{character_id: id, account_id: account}) do
+    case SessionManager.get_online_user(account) do
+      {:ok, %{character_id: ^id, server_type: :zone_server} = user} ->
+        SessionManager.rebind_online(account, user, self())
+
+      _ when is_nil(mode) ->
         :ok
 
-      {:error, reason} = error ->
-        Logger.warning(
-          "Player #{game_state.character_id} could not hold its presence: #{inspect(reason)}"
-        )
-
-        error
+      _ ->
+        {:error, :not_found}
     end
   end
 

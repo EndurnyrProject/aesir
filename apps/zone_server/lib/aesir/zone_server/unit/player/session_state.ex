@@ -100,6 +100,8 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
     field :parked_swing, map()
     field :warmth, map()
     field :connection_monitor_ref, reference()
+    field :directory_entry, pid()
+    field :directory_monitor_ref, reference()
     # The worn rows whose put-on script ran, by row id, with the refine they
     # ran at, and the unequip scripts of the equipment last reconciled.
     field :put_on_items, %{pos_integer() => non_neg_integer()}, default: %{}

@@ -45,6 +45,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
       Aesir.ZoneServer.Unit.Player.PlayerSession,
       [
         character: character,
+        entry: args[:entry],
         connection_pid: connection_pid,
         return_to_save_point?: args[:return_to_save_point?] || false
       ]
