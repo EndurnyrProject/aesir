@@ -88,13 +88,20 @@ defmodule Aesir.ZoneServer.Map.PlacementDistributedTest do
     node
   end
 
-  test "nodes started together share the automatic maps and each map has one owner",
+  test "a second unnamed node halts and the first keeps every map no zone lists",
        %{n1: n1, n2: n2} = ctx do
-    boot_together([{n1, zone(ctx)}, {n2, zone(ctx)}], ctx)
+    boot(n1, zone(ctx))
+    assert_eventually(fn -> maps(n1) == all_maps(ctx) end, @cluster_wait)
 
-    assert_eventually(fn -> Enum.sort(maps(n1) ++ maps(n2)) == all_maps(ctx) end, @cluster_wait)
-    assert maps(n1) != []
-    assert maps(n2) != []
+    register(n2, zone(ctx))
+    await_entries([n1, n2], 2, ctx)
+    start(n2)
+
+    assert_eventually(fn -> is_binary(:rpc.call(n2, StandInZone, :halted, [])) end, @cluster_wait)
+    assert :rpc.call(n2, StandInZone, :halted, []) =~ "no zone name"
+    assert maps(n2) == []
+    assert :rpc.call(n1, StandInZone, :halted, []) == nil
+    assert maps(n1) == all_maps(ctx)
   end
 
   test "a declared map runs only on its zone", %{n1: n1, n2: n2} = ctx do
@@ -105,17 +112,6 @@ defmodule Aesir.ZoneServer.Map.PlacementDistributedTest do
 
     assert_eventually(fn -> maps(n2) == Enum.sort(declared) end, @cluster_wait)
     assert_eventually(fn -> maps(n1) == all_maps(ctx) -- declared end, @cluster_wait)
-  end
-
-  test "an unnamed node's maps restart on the survivor when it dies",
-       %{cluster: cluster, n1: n1, n2: n2} = ctx do
-    boot_together([{n1, zone(ctx)}, {n2, zone(ctx)}], ctx)
-    assert_eventually(fn -> Enum.sort(maps(n1) ++ maps(n2)) == all_maps(ctx) end, @cluster_wait)
-    assert maps(n2) != []
-
-    :ok = LocalCluster.stop(cluster, n2)
-
-    assert_eventually(fn -> maps(n1) == all_maps(ctx) end, @cluster_wait)
   end
 
   test "a named zone's maps stay down when it dies and come back when it returns",
@@ -142,31 +138,6 @@ defmodule Aesir.ZoneServer.Map.PlacementDistributedTest do
 
     assert_eventually(fn -> maps(n3) == Enum.sort(declared) end, @cluster_wait)
     assert maps(n1) == all_maps(ctx) -- declared
-  end
-
-  test "a newcomer does not take a map an established node runs", %{n1: n1, n2: n2} = ctx do
-    boot(n1, zone(ctx))
-    assert_eventually(fn -> maps(n1) == all_maps(ctx) end, @cluster_wait)
-
-    boot(n2, zone(ctx))
-
-    # Several reconciles of both nodes pass.
-    refute_eventually(fn -> maps(n2) != [] end, 2_500)
-    assert maps(n1) == all_maps(ctx)
-  end
-
-  test "a node that rejoins takes no map", %{cluster: cluster, n1: n1, n2: n2} = ctx do
-    boot_together([{n1, zone(ctx)}, {n2, zone(ctx)}], ctx)
-    assert_eventually(fn -> Enum.sort(maps(n1) ++ maps(n2)) == all_maps(ctx) end, @cluster_wait)
-
-    :ok = LocalCluster.stop(cluster, n2)
-    assert_eventually(fn -> maps(n1) == all_maps(ctx) end, @cluster_wait)
-
-    n3 = new_peer(cluster)
-    boot(n3, zone(ctx))
-
-    refute_eventually(fn -> maps(n3) != [] end, 2_500)
-    assert maps(n1) == all_maps(ctx)
   end
 
   test "a node with a different placement table halts", %{n1: n1, n2: n2} = ctx do

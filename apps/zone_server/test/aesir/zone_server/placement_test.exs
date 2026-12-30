@@ -76,28 +76,6 @@ defmodule Aesir.ZoneServer.PlacementTest do
     end
   end
 
-  describe "owner_among/2" do
-    @nodes [:a@host, :b@host, :c@host]
-
-    test "picks the same node whatever the order of nodes" do
-      for map <- @maps do
-        assert Placement.owner_among(map, @nodes) ==
-                 Placement.owner_among(map, Enum.reverse(@nodes))
-      end
-
-      assert Placement.owner_among("prontera", []) == nil
-    end
-
-    test "removing a node moves only that node's maps" do
-      maps = for n <- 1..200, do: "map#{n}"
-      survivors = @nodes -- [:b@host]
-
-      for map <- maps, (owner = Placement.owner_among(map, @nodes)) != :b@host do
-        assert Placement.owner_among(map, survivors) == owner
-      end
-    end
-  end
-
   test "the fingerprint changes with the table and not with the map cache" do
     table = %{"castles" => ["@castles"]}
     load(nil, table)

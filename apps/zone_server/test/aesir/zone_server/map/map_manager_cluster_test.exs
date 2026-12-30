@@ -140,10 +140,15 @@ defmodule Aesir.ZoneServer.Map.MapManagerClusterTest do
       assert MapManager.cluster_verdict([earlier, peer], earlier) == :ok
     end
 
-    test "two unnamed nodes pass" do
-      me = entry(node(), started_at: 2_000)
+    test "a second unnamed node halts when it started later, and not the earlier one" do
+      later = entry(node(), started_at: 2_000)
+      earlier = entry(node(), started_at: 500)
+      peer = entry(@peer, started_at: 1_000)
 
-      assert MapManager.cluster_verdict([me, entry(@peer)], me) == :ok
+      assert {:halt, message} = MapManager.cluster_verdict([later, peer], later)
+      assert message =~ "#{node()}"
+      assert message =~ "#{@peer}"
+      assert MapManager.cluster_verdict([earlier, peer], earlier) == :ok
     end
 
     test "a node of another cluster is ignored" do
@@ -167,44 +172,9 @@ defmodule Aesir.ZoneServer.Map.MapManagerClusterTest do
   end
 
   describe "the first reconcile" do
-    test "waits while an unnamed peer that started earlier is booting, and places once it is online" do
-      me = entry(node(), status: :booting, started_at: 2_000)
-      booting = entry(@peer, status: :booting, started_at: 1_000)
-      {manager, servers} = start_manager([@a], [me, booting])
-
-      assert :ok = MapManager.reconcile(manager)
-      refute Owner.local?(@a)
-
-      Agent.update(servers, fn _entries -> [me, %{booting | status: :online}] end)
-
-      assert_eventually(fn -> Owner.local?(@a) end)
-    end
-
-    test "stops waiting when the limit passes" do
-      set_placement(:boot_wait_ms, 150)
-      me = entry(node(), status: :booting, started_at: 2_000)
-      {manager, _servers} = start_manager([@a], [me, entry(@peer, status: :booting)])
-
-      assert :ok = MapManager.reconcile(manager)
-      refute Owner.local?(@a)
-
-      assert_eventually(fn -> Owner.local?(@a) end)
-    end
-
-    test "of the earliest of the nodes booting together does not wait" do
-      me = entry(node(), status: :booting, started_at: 1_000)
-
-      {manager, _servers} =
-        start_manager([@a], [me, entry(@peer, status: :booting, started_at: 2_000)])
-
-      assert :ok = MapManager.reconcile(manager)
-
-      assert Owner.local?(@a)
-    end
-
     @tag :capture_log
     test "of a node with no zone entry places nothing until the entry is there" do
-      {manager, servers} = start_manager([@a], [entry(@peer)])
+      {manager, servers} = start_manager([@a], [entry(@peer, zone: "fields")])
 
       assert :ok = MapManager.reconcile(manager)
       refute Owner.local?(@a)
@@ -215,15 +185,7 @@ defmodule Aesir.ZoneServer.Map.MapManagerClusterTest do
       assert Owner.local?(@a)
     end
 
-    test "of a lone node does not wait" do
-      {manager, _servers} = start_manager([@a], [entry(node(), status: :booting)])
-
-      assert :ok = MapManager.reconcile(manager)
-
-      assert Owner.local?(@a)
-    end
-
-    test "of a named zone does not wait, and the zone wants only its declared maps" do
+    test "of a named zone places beside a booting unnamed node, and the zone wants only its declared maps" do
       Placement.reload(
         config: [zone: "castles", zones: %{"castles" => ["@castles"]}],
         maps: ~w(prontera aldeg_cas01 aldeg_cas02),
@@ -237,6 +199,16 @@ defmodule Aesir.ZoneServer.Map.MapManagerClusterTest do
 
       assert Owner.local?(@a)
       assert Enum.sort(MapManager.wanted()) == ~w(aldeg_cas01 aldeg_cas02)
+    end
+
+    test "of the unnamed node wants every map no zone lists" do
+      Placement.reload(
+        config: [zones: %{"castles" => ["@castles"]}],
+        maps: ~w(prontera aldeg_cas01),
+        castle_maps: ~w(aldeg_cas01)
+      )
+
+      assert Enum.sort(MapManager.wanted()) == ~w(@world prontera)
     end
   end
 

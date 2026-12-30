@@ -6,12 +6,13 @@ defmodule Aesir.ZoneServer.Map.MapManager do
   node wants and that runs nowhere in the cluster. It runs as soon as the
   manager has started, then every `reconcile_interval_ms` (`config :zone_server, :placement`),
   a moment after a unit it started goes down, and about a second after a node
-  joins or leaves. One loop so covers boot, a unit that died, a unit that
-  failed to start and a map whose node is gone.
+  joins or leaves. One loop so covers boot, a unit that died and a unit that
+  failed to start.
 
-  What the node wants comes from `Aesir.ZoneServer.Placement`: the maps
-  declared for its zone, and on an unnamed node its share of the automatic
-  maps among the unnamed zone nodes.
+  What the node wants comes from `Aesir.ZoneServer.Placement` alone: the maps
+  declared for its zone, or on the unnamed node every map no zone lists. It
+  never depends on which other nodes are visible, so a network split cannot
+  make two nodes want the same map.
 
   A reconcile never stops a unit: a map that runs here keeps running here
   whatever the placement would now prefer.
@@ -30,12 +31,10 @@ defmodule Aesir.ZoneServer.Map.MapManager do
   Every reconcile first compares this node's entry with the other zone
   entries of its cluster (`cluster_verdict/2`). A node whose placement table
   differs from an earlier node's, or whose zone name an earlier node uses,
-  stops its units and halts.
+  stops its units and halts. Having no zone name counts as a name: only one
+  unnamed node runs in a cluster.
 
-  Unnamed nodes that boot together place one after the other: before its boot
-  batch, an unnamed node waits while an unnamed node that started earlier is
-  still booting, for at most `boot_wait_ms` (`config :zone_server, :placement`,
-  30 seconds by default). Each so finds the maps the earlier ones took.
+  A node that dies leaves its maps down until a node of the same zone starts.
 
   When a unit goes down here and its map then runs on another node, the
   players still on that map are disconnected.
@@ -60,9 +59,7 @@ defmodule Aesir.ZoneServer.Map.MapManager do
 
   @registry Aesir.ZoneServer.MapRegistry
   @default_interval 5_000
-  @default_boot_wait 30_000
   @release_wait 2_000
-  @boot_poll 100
   # Horde needs a moment to take a node in, or to drop what a dead one owned.
   @node_change_delay 1_000
   @booted_key {__MODULE__, :booted}
@@ -74,16 +71,13 @@ defmodule Aesir.ZoneServer.Map.MapManager do
   `retrying` holds the maps whose last start failed or whose unit died since
   the last timed reconcile: only the timer tries them again, which spaces out
   the restarts of a map that cannot stay up. `orphaned` holds the maps whose
-  unit went down here and that run nowhere yet. `boot_deadline` is the
-  monotonic time at which the boot batch stops waiting for other nodes.
+  unit went down here and that run nowhere yet.
   """
   typedstruct do
     field :wanted, (-> [String.t()]), enforce: true
     field :servers, (-> [ServerStatus.t()]), enforce: true
     field :halt, (String.t() -> term()), enforce: true
-    field :boot_deadline, integer(), enforce: true
     field :booted, boolean(), default: false
-    field :waiting, boolean(), default: false
     field :halted, boolean(), default: false
     field :units, %{reference() => String.t()}, default: %{}
     field :recovering, %{String.t() => integer()}, default: %{}
@@ -146,18 +140,12 @@ defmodule Aesir.ZoneServer.Map.MapManager do
   end
 
   @doc """
-  The maps this node wants: those declared for its zone and, on an unnamed
-  node, its share of the automatic maps among the unnamed zone nodes.
+  The maps this node wants: those declared for its zone, or on the unnamed
+  node every map no zone lists.
   """
   @spec wanted() :: [String.t()]
   def wanted do
-    automatic =
-      if Placement.automatic_node?() do
-        nodes = unnamed_zone_nodes()
-        Enum.filter(Placement.automatic(), &(Placement.owner_among(&1, nodes) == node()))
-      else
-        []
-      end
+    automatic = if Placement.automatic_node?(), do: Placement.automatic(), else: []
 
     Placement.local_declared() ++ automatic
   end
@@ -206,7 +194,13 @@ defmodule Aesir.ZoneServer.Map.MapManager do
            "#{peer.server_node}, which started first. Every zone node needs the same " <>
            "`zones` table. Halting #{me.server_node}."}
 
-      me.metadata[:zone] != nil and peer.metadata[:zone] == me.metadata[:zone] ->
+      me.metadata[:zone] == nil and peer.metadata[:zone] == nil ->
+        {:halt,
+         "Zone node #{me.server_node} has no zone name, like #{peer.server_node}, which " <>
+           "started first. One unnamed node hosts every map no zone lists: give this one " <>
+           "a ZONE_NAME of the `zones` table. Halting #{me.server_node}."}
+
+      peer.metadata[:zone] == me.metadata[:zone] ->
         {:halt,
          "Zone name #{inspect(me.metadata[:zone])} of node #{me.server_node} is already " <>
            "used by #{peer.server_node}, which started first. Halting #{me.server_node}."}
@@ -245,9 +239,7 @@ defmodule Aesir.ZoneServer.Map.MapManager do
     state = %__MODULE__{
       wanted: Keyword.get(opts, :wanted, &wanted/0),
       servers: Keyword.get(opts, :servers, fn -> SessionManager.get_servers(:zone_server) end),
-      halt: Keyword.get(opts, :halt, fn _message -> System.stop(1) end),
-      boot_deadline:
-        System.monotonic_time(:millisecond) + placement_env(:boot_wait_ms, @default_boot_wait)
+      halt: Keyword.get(opts, :halt, fn _message -> System.stop(1) end)
     }
 
     {:ok, take_over(state, running(opts))}
@@ -302,11 +294,7 @@ defmodule Aesir.ZoneServer.Map.MapManager do
   @impl true
   def handle_info(:reconcile, state) do
     state = run(%{state | retrying: MapSet.new()})
-
-    delay =
-      if state.waiting,
-        do: @boot_poll,
-        else: placement_env(:reconcile_interval_ms, @default_interval)
+    delay = placement_env(:reconcile_interval_ms, @default_interval)
 
     Process.send_after(self(), :reconcile, delay)
     {:noreply, state}
@@ -370,24 +358,20 @@ defmodule Aesir.ZoneServer.Map.MapManager do
          {:halt, message} <- cluster_verdict(servers, me) do
       halt(state, message)
     else
-      _no_conflict -> wait_or_place(state, servers, me, now)
+      _no_conflict -> place_with_entry(state, servers, me, now)
     end
   end
 
   # The other zones find this node, and this node checks itself against
   # them, through its entry: without one it does not start its first maps.
-  defp wait_or_place(%__MODULE__{booted: false} = state, _servers, nil, _now) do
+  defp place_with_entry(%__MODULE__{booted: false} = state, _servers, nil, _now) do
     Logger.error("This zone has no entry in the cluster registry: no map is started")
     state
   end
 
-  defp wait_or_place(state, servers, me, now) do
-    if wait_for_peers?(state, servers, me) do
-      wait(state)
-    else
-      if not state.booted, do: warn_unlisted(servers, me)
-      %{state | waiting: false} |> place(now) |> settle_orphans()
-    end
+  defp place_with_entry(state, servers, me, now) do
+    if not state.booted, do: warn_unlisted(servers, me)
+    state |> place(now) |> settle_orphans()
   end
 
   # A node that gives way releases its maps before it stops.
@@ -396,24 +380,10 @@ defmodule Aesir.ZoneServer.Map.MapManager do
     Logger.error(message)
     state.units |> Map.values() |> Enum.each(&Unit.stop/1)
     state.halt.(message)
-    %{state | halted: true, waiting: false}
+    %{state | halted: true}
   end
 
-  # The boot batch of an unnamed node waits for the unnamed nodes that started
-  # before it and are still booting, so each places after the earlier ones.
-  @spec wait_for_peers?(t(), [ServerStatus.t()], ServerStatus.t() | nil) :: boolean()
-  defp wait_for_peers?(%__MODULE__{booted: false} = state, servers, %ServerStatus{} = me) do
-    me.metadata[:zone] == nil and System.monotonic_time(:millisecond) < state.boot_deadline and
-      servers |> peers(me) |> Enum.any?(&booting_before?(&1, me))
-  end
-
-  defp wait_for_peers?(_state, _servers, _me), do: false
-
-  defp booting_before?(peer, me) do
-    peer.status == :booting and peer.metadata[:zone] == nil and started_before?(peer, me)
-  end
-
-  # Only unnamed nodes run the maps no zone lists.
+  # Only the unnamed node runs the maps no zone lists.
   @spec warn_unlisted([ServerStatus.t()], ServerStatus.t() | nil) :: :ok
   defp warn_unlisted(servers, %ServerStatus{metadata: %{zone: zone}} = me) when zone != nil do
     unlisted = Placement.automatic()
@@ -430,13 +400,6 @@ defmodule Aesir.ZoneServer.Map.MapManager do
   end
 
   defp warn_unlisted(_servers, _me), do: :ok
-
-  defp wait(%__MODULE__{waiting: true} = state), do: state
-
-  defp wait(state) do
-    Logger.info("Waiting for the zone nodes that started earlier to place their maps")
-    %{state | waiting: true}
-  end
 
   @spec place(t(), [String.t()]) :: t()
   defp place(state, now) do
@@ -586,21 +549,6 @@ defmodule Aesir.ZoneServer.Map.MapManager do
   @spec local_units() :: [{String.t(), pid()}]
   defp local_units do
     Registry.select(@registry, [{{{:unit, :"$1"}, :"$2", :_}, [], [{{:"$1", :"$2"}}]}])
-  end
-
-  # The unnamed zone nodes of this cluster that are booting or online. This
-  # node is always one of them, whether or not its own entry is visible yet.
-  @spec unnamed_zone_nodes() :: [node()]
-  defp unnamed_zone_nodes do
-    cluster_id = ServerInfo.cluster_id()
-
-    peers =
-      for %{status: status, server_node: node, metadata: %{zone: nil, cluster_id: ^cluster_id}} <-
-            SessionManager.get_servers(:zone_server),
-          status in [:booting, :online],
-          do: node
-
-    Enum.uniq([node() | peers])
   end
 
   defp placement_env(key, default) do

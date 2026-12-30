@@ -9,8 +9,9 @@ defmodule Aesir.ZoneServer.Placement do
         zones: %{"castles" => ["@castles", "gl_*"]}
 
   A named zone hosts exactly the maps it lists; a map listed for a zone is
-  **declared**. Nodes without a zone name share every other map, the
-  **automatic** maps. An entry is an exact map name, a pattern with `*`,
+  **declared**. The one node without a zone name hosts every other map, the
+  **automatic** maps: where a map runs follows from this configuration alone,
+  never from which nodes are up. An entry is an exact map name, a pattern with `*`,
   `@castles` (every castle map) or `@world` (the unit that owns what has no
   map). With no table and no zone name every map is automatic.
 
@@ -72,7 +73,7 @@ defmodule Aesir.ZoneServer.Placement do
     end
   end
 
-  @doc "Whether this node shares the automatic maps: its zone name is not in the table."
+  @doc "Whether this node hosts the automatic maps: its zone name is not in the table."
   @spec automatic_node?() :: boolean()
   def automatic_node?, do: not Map.has_key?(zones(config()), zone_name())
 
@@ -103,14 +104,6 @@ defmodule Aesir.ZoneServer.Placement do
   @doc "Every map no zone lists, plus the world unit unless a zone lists it."
   @spec automatic() :: [String.t()]
   def automatic, do: table().automatic
-
-  @doc """
-  Picks one of `nodes` for `map` by rendezvous hash: every node picks the same
-  one for the same set, and removing a node moves only that node's maps.
-  """
-  @spec owner_among(String.t(), [node()]) :: node() | nil
-  def owner_among(_map, []), do: nil
-  def owner_among(map, nodes), do: Enum.max_by(nodes, &{:erlang.phash2({map, &1}), &1})
 
   @doc "A hash of the table as configured, equal on nodes that share the table."
   @spec fingerprint() :: binary()

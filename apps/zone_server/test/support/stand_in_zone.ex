@@ -29,8 +29,7 @@ defmodule Aesir.ZoneServer.StandInZone do
     placement = [
       zone: opts[:zone],
       zones: Keyword.get(opts, :zones, %{}),
-      reconcile_interval_ms: 300,
-      boot_wait_ms: 10_000
+      reconcile_interval_ms: 300
     ]
 
     Application.put_env(:zone_server, :unit_contents, StandInUnitContents)
