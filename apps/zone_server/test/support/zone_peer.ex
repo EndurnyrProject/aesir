@@ -52,6 +52,16 @@ defmodule Aesir.ZoneServer.ZonePeer do
     :gen_server.enter_loop(PlayerSession, [], state)
   end
 
+  @doc "Sends `test` a `{tag, message}` for each message the process receives."
+  @spec report(pid(), atom()) :: no_return()
+  def report(test, tag) do
+    receive do
+      message -> send(test, {tag, message})
+    end
+
+    report(test, tag)
+  end
+
   @doc "Records the effect only after the caller has timed out."
   @spec late_effect(pid(), atom()) :: atom()
   def late_effect(caller, effect) do

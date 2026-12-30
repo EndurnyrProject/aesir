@@ -1,7 +1,7 @@
 defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
   @moduledoc """
-  Party presence/snapshot wiring in `PlayerSession`: topic subscription and the
-  initial `PartyInfo` snapshot on login, kicked-while-offline reconciliation,
+  Party presence/snapshot wiring in `PlayerSession`: the initial `PartyInfo`
+  snapshot on login, kicked-while-offline reconciliation,
   `{:social, {:party_updated, _}}`/`{:social, {:party_disbanded, _, _}}` relaying, presence pushes on
   disconnect, and the base-level push on level-up (Task 9).
 
@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
   alias Aesir.Net.PartyDisbanded
   alias Aesir.Net.PartyInfo
   alias Aesir.Net.PartyMemberUpdate
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Party.Member
   alias Aesir.ZoneServer.Unit.Player.Handlers.ExperienceHandler
@@ -28,7 +29,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   setup :setup_ets_tables
 
@@ -118,7 +118,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
       assert game_state.party_id == party.party_id
     end
 
-    test "subscribes to the party topic and sends the initial PartyInfo snapshot" do
+    test "receives party events and sends the initial PartyInfo snapshot" do
       {_leader, party} = start_party("Alice")
       member = insert(:starting_character, name: "Bobby")
       {:ok, _joined} = PartyManager.add_member(party.party_id, member)
@@ -155,7 +155,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
       assert_receive {:social, {:party_member_updated, ^party_id, updated_member}}
       assert updated_member.char_id == member.id
 
-      PubSub.broadcast(Aesir.PubSub, "party:#{party.party_id}", :probe)
+      PartyManager.deliver(party.party_id, :probe)
       assert_receive :probe
     end
   end
@@ -252,12 +252,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
       assert party_id == party.party_id
     end
 
-    test "unsubscribes and clears party_id when this member was removed" do
+    test "stops receiving party events and clears party_id when this member was removed" do
       {_leader, party} = start_party("Jack")
       member = insert(:starting_character, name: "Kimmy")
       {:ok, _joined} = PartyManager.add_member(party.party_id, member)
 
-      PubSub.subscribe(Aesir.PubSub, "party:#{party.party_id}")
+      DirectoryHelpers.receive_as(member.id)
 
       {:ok, after_kick} = PartyManager.kick(party.party_id, party.leader_char_id, member.id)
 
@@ -270,7 +270,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
 
       assert new_state.game_state.party_id == 0
 
-      PubSub.broadcast(Aesir.PubSub, "party:#{party.party_id}", :probe)
+      PartyManager.deliver(party.party_id, :probe)
       refute_receive :probe
 
       stale_member = Map.fetch!(party.members, party.leader_char_id)
@@ -348,10 +348,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
   end
 
   describe "handle_info({:social, {:party_disbanded, _, _}})" do
-    test "sends PartyDisbanded, unsubscribes, and clears party_id" do
+    test "sends PartyDisbanded, stops receiving party events, and clears party_id" do
       {leader, party} = start_party("Liam")
 
-      PubSub.subscribe(Aesir.PubSub, "party:#{party.party_id}")
+      DirectoryHelpers.receive_as(leader.id)
+      :ok = PartyManager.disband(party.party_id, "leader_left")
 
       game_state = PlayerState.new(%{Repo.get(Character, leader.id) | party_id: party.party_id})
       UnitRegistry.register_player(game_state, self())
@@ -371,7 +372,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
 
       assert party_id == party.party_id
 
-      PubSub.broadcast(Aesir.PubSub, "party:#{party.party_id}", :probe)
+      PartyManager.deliver(party.party_id, :probe)
       refute_receive :probe
     end
   end

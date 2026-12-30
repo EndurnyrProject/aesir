@@ -8,6 +8,9 @@ defmodule Aesir.ZoneServer.Party.Manager do
   `ensure_started/1`. Covers lifecycle (create/rebuild/lookup/disband),
   membership mutations (join/leave/kick/leader transfer/options), and
   presence/level-spread tracking (`push_map_change/3`, `set_online/3`).
+
+  Every change goes to the members as a `{:social, event}` message, sent once to
+  the session of each one that is online.
   """
 
   import Ecto.Query
@@ -20,6 +23,7 @@ defmodule Aesir.ZoneServer.Party.Manager do
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Party.Member
   alias Aesir.ZoneServer.Party.State
+  alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Ecto.Changeset
 
   @typep persist_error :: :not_found | Changeset.t()
@@ -124,10 +128,38 @@ defmodule Aesir.ZoneServer.Party.Manager do
   end
 
   @doc """
+  Sends `message` once to the session of every party member, on any node.
+  Offline members are skipped. An entry lost with its node is rebuilt first, so
+  the members still online keep hearing each other.
+
+  Asks the entry who the members are, because the copy published to other nodes
+  can still list one that was just removed. Must not be called from inside the
+  entry. A message is dropped when the entry does not answer.
+  """
+  @spec deliver(pos_integer(), term()) :: :ok
+  def deliver(party_id, message) do
+    case current(party_id) do
+      {:ok, state} -> send_each(state, message)
+      {:error, _reason} -> :ok
+    end
+  end
+
+  defp current(party_id) do
+    with {:ok, _published} <- ensure_started(party_id),
+         {:ok, pid} <- lookup_pid({:party, party_id}) do
+      {:ok, Entry.value(pid)}
+    else
+      _missing -> {:error, :not_found}
+    end
+  catch
+    :exit, _ -> {:error, :not_found}
+  end
+
+  @doc """
   Disbands a party: resets `party_id` to `0` for every member row and deletes
-  the `Party` row in one DB transaction, broadcasts
-  `{:social, {:party_disbanded, party_id, reason}}` on `"party:\#{party_id}"`,
-  and stops the entry.
+  the `Party` row in one DB transaction, sends
+  `{:social, {:party_disbanded, party_id, reason}}` to those members, and stops
+  the entry.
   """
   @spec disband(non_neg_integer(), String.t()) :: :ok | {:error, persist_error()}
   def disband(party_id, reason) do
@@ -135,8 +167,8 @@ defmodule Aesir.ZoneServer.Party.Manager do
       {:ok, pid} ->
         try do
           case Entry.get_and_update(pid, &disband_reply(party_id, &1)) do
-            {:ok, _state} ->
-              broadcast(party_id, {:party_disbanded, party_id, reason})
+            {:ok, state} ->
+              notify(state, {:party_disbanded, party_id, reason})
               stop_entry({:party, party_id})
               :ok
 
@@ -451,12 +483,12 @@ defmodule Aesir.ZoneServer.Party.Manager do
         try do
           case Entry.get_and_update(pid, &replace_member_reply(&1, char_id, member)) do
             {:ok, :updated, state} ->
-              broadcast(party_id, {:party_member_updated, party_id, member})
+              notify(state, {:party_member_updated, party_id, member})
               {:ok, state}
 
             {:ok, :updated_party, state} ->
-              broadcast(party_id, {:party_member_updated, party_id, member})
-              broadcast(party_id, {:party_updated, state})
+              notify(state, {:party_member_updated, party_id, member})
+              notify(state, {:party_updated, state})
               {:ok, state}
 
             {:ok, :unchanged, state} ->
@@ -563,19 +595,18 @@ defmodule Aesir.ZoneServer.Party.Manager do
     end
   end
 
+  # A change is announced to the members it found: the one it removes still hears
+  # it, and the one it adds gets the roster when its own session attaches.
   defp mutate(party_id, reply_fun) do
     case lookup_pid({:party, party_id}) do
       {:ok, pid} ->
         try do
-          case Entry.get_and_update(pid, reply_fun) do
-            {:ok, state} = ok ->
-              broadcast(party_id, {:party_updated, state})
+          case Entry.get_and_update(pid, &with_previous(&1, reply_fun)) do
+            {{:ok, state} = ok, previous} ->
+              notify(previous, {:party_updated, state})
               ok
 
-            {:error, _reason} = error ->
-              error
-
-            other ->
+            {other, _previous} ->
               other
           end
         catch
@@ -585,6 +616,11 @@ defmodule Aesir.ZoneServer.Party.Manager do
       :error ->
         {:error, :not_found}
     end
+  end
+
+  defp with_previous(state, reply_fun) do
+    {reply, new_state} = reply_fun.(state)
+    {{reply, state}, new_state}
   end
 
   @spec characters_query(non_neg_integer()) :: Ecto.Query.t()
@@ -658,8 +694,10 @@ defmodule Aesir.ZoneServer.Party.Manager do
     end
   end
 
-  @spec broadcast(non_neg_integer(), event()) :: :ok | {:error, term()}
-  defp broadcast(party_id, message) do
-    Phoenix.PubSub.broadcast(Aesir.PubSub, "party:#{party_id}", {:social, message})
+  @spec notify(State.t(), event()) :: :ok
+  defp notify(state, event), do: send_each(state, {:social, event})
+
+  defp send_each(%State{members: members}, message) do
+    Enum.each(members, fn {char_id, _member} -> PlayerEvents.notify(char_id, message) end)
   end
 end

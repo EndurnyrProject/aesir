@@ -16,9 +16,8 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
   mirroring `party_integration_test.exs`. Every flow is driven through the real
   `Guild*Request` protocol messages fed to the owning session with no relog:
   `GuildHandler` calls `SocialHandler.attach_to_guild/2` inline during dispatch,
-  which updates the requester's live `game_state.guild_id`, subscribes it to
-  `"guild:\#{guild_id}"`, and pushes the initial snapshot -- exactly as a login
-  would, but without needing one.
+  which updates the requester's live `game_state.guild_id` and pushes the initial
+  snapshot -- exactly as a login would, but without needing one.
   """
 
   use Aesir.ZoneServer.IntegrationCase
@@ -160,9 +159,8 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
 
       assert Repo.get(Character, member.id).guild_id == 0
 
-      # The expelled member is a subscribed bystander: the removal broadcast on
-      # "guild:{id}" drives its own PlayerSession to clear its live guild_id,
-      # not just the DB row.
+      # The expelled member is a bystander: the removal it is told of drives its
+      # own PlayerSession to clear its live guild_id, not just the DB row.
       assert get_player_state(member_session.pid).guild_id == 0
 
       expulsion = Repo.get_by(GuildExpulsion, guild_id: guild_id, char_id: member.id)
@@ -283,9 +281,9 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
 
       assert_position_edit_ok()
 
-      # The edit broadcasts {:social, {:guild_updated, _}} on "guild:{id}"; the
-      # officer, a subscribed bystander that did not initiate the edit, gets a
-      # fresh GuildInfo push -- exercising SocialHandler's guild pub/sub relay.
+      # The edit sends {:social, {:guild_updated, _}} to every member; the
+      # officer, a bystander that did not initiate the edit, gets a fresh
+      # GuildInfo push -- exercising SocialHandler's guild relay.
       assert_receive {:packet_sent, %GuildInfo{guild_id: ^guild_id}, _}, 1_000
 
       simulate_incoming_message(officer_session.pid, %GuildInviteRequest{
@@ -367,16 +365,16 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
       assert Repo.get(Character, master_char_id).guild_id == 0
       assert Repo.get(Character, member.id).guild_id == 0
 
-      # The still-subscribed member session receives the disband broadcast on
-      # "guild:{id}", pushes GuildDisbanded to its client, and clears its live
-      # guild_id -- proving the pub/sub -> PlayerSession relay, not just the DB.
+      # The member session receives the disband event, pushes GuildDisbanded to
+      # its client, and clears its live guild_id -- proving the relay through
+      # PlayerSession, not just the DB.
       assert_receive {:packet_sent, %GuildDisbanded{guild_id: ^guild_id}, _}, 1_000
       assert get_player_state(member_session.pid).guild_id == 0
     end
   end
 
-  describe "guild pub/sub reaches subscribed sessions" do
-    test "a member joining broadcasts a GuildInfo to a subscribed bystander session" do
+  describe "guild events reach member sessions" do
+    test "a member joining sends a GuildInfo to a bystander session" do
       {master_session, guild_id} = create_guild("Broadcasters", "Warden")
 
       member = insert(:prontera_character, name: "Joiner")
@@ -399,11 +397,11 @@ defmodule Aesir.ZoneServer.Integration.GuildIntegrationTest do
                       _},
                      1_000
 
-      # add_member broadcasts {:social, {:guild_updated, _}} on "guild:{id}";
-      # the master -- a bystander subscribed since creation -- relays a fresh
+      # add_member sends {:social, {:guild_updated, _}} to the members it found;
+      # the master -- a bystander, a member since creation -- relays a fresh
       # GuildInfo listing the joiner, alongside the invitee's own attach
       # snapshot, so two arrive. Only the master's requires a live guild
-      # pub/sub -> SocialHandler relay.
+      # event -> SocialHandler relay.
       infos =
         GuildInfo
         |> collect_packets_of_type(500)

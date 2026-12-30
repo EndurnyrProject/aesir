@@ -1012,16 +1012,15 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     # the durable source of truth and are write-through updated on mutation.
     state = QuestPersistence.load_on_spawn(state)
 
-    # Join the party's presence topic and send the initial snapshot when the
-    # character is party'd. A missing party row or a live party that no
+    # Push an online presence snapshot to the party and send the initial roster
+    # when the character is party'd. A missing party row or a live party that no
     # longer lists this character (kicked while offline) silently resets
-    # `party_id` back to 0 instead of subscribing (design "Login/logout").
-    state = SocialHandler.subscribe_party(state)
+    # `party_id` back to 0 (design "Login/logout").
+    state = SocialHandler.restore_party(state)
 
-    # Subscribe to the guild topic and push an online presence snapshot for a
-    # character already in a guild at login (mirrors `subscribe_party`); a no-op
-    # when the player has no guild.
-    state = SocialHandler.subscribe_guild(state)
+    # The same for a character already in a guild at login; a no-op when the
+    # player has no guild.
+    state = SocialHandler.restore_guild(state)
 
     # Subscribe to mob despawns on this map so we can drop a combat target
     # when the mob we were attacking dies.

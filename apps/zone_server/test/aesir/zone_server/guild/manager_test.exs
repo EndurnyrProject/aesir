@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
   alias Aesir.Commons.Models.GuildStorageLog
   alias Aesir.Net.StorageResult
   alias Aesir.Repo
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Guild.Activity
   alias Aesir.ZoneServer.Guild.Lifecycle
   alias Aesir.ZoneServer.Guild.Manager
@@ -192,7 +193,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
       {_master, created} = start_guild("Joiners")
       joiner = insert(:character, name: "Newcomer")
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{created.guild_id}")
+      DirectoryHelpers.receive_as(created.master_char_id)
 
       assert {:ok, state} = Manager.add_member(created.guild_id, joiner)
       member = Map.fetch!(state.members, joiner.id)
@@ -279,7 +280,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
       joiner = insert(:character, name: "Quitter")
       {:ok, joined} = Manager.add_member(created.guild_id, joiner)
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{joined.guild_id}")
+      DirectoryHelpers.receive_as(joiner.id)
 
       assert {:ok, state} = Manager.remove_member(joined.guild_id, joiner.id)
       refute Map.has_key?(state.members, joiner.id)
@@ -294,7 +295,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
       joiner = insert(:character, name: "Follower")
       {:ok, _joined} = Manager.add_member(created.guild_id, joiner)
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{created.guild_id}")
+      DirectoryHelpers.receive_as(joiner.id)
 
       assert :ok = Manager.remove_member(created.guild_id, master.id)
       assert {:error, :not_found} = Manager.get(created.guild_id)
@@ -318,7 +319,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
       {:ok, _} = Manager.add_member(created.guild_id, other)
       {:ok, _} = Manager.expel(created.guild_id, master.id, other.id, "spam")
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{created.guild_id}")
+      DirectoryHelpers.receive_as(joiner.id)
 
       assert :ok = Manager.disband(created.guild_id, "gm_action")
 
@@ -507,7 +508,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
     test "a failed claim stop cannot suppress a committed disband" do
       {master, created} = start_guild("StopFailure")
       guild_id = created.guild_id
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{guild_id}")
+      DirectoryHelpers.receive_as(master.id)
       assert :ok = Lock.claim(guild_id, master.id, self())
 
       expect(Lock, :stop, fn ^guild_id -> exit(:timeout) end)
@@ -534,7 +535,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
       target = insert(:character, name: "Troublemaker")
       {:ok, _joined} = Manager.add_member(created.guild_id, target)
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{created.guild_id}")
+      DirectoryHelpers.receive_as(target.id)
 
       assert {:ok, state} = Manager.expel(created.guild_id, master.id, target.id, "griefing")
       refute Map.has_key?(state.members, target.id)
@@ -602,7 +603,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
   describe "change_emblem/3" do
     test "master bumps emblem_id and stores the blob, broadcasting the change" do
       {master, created} = start_guild("Emblazoned")
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{created.guild_id}")
+      DirectoryHelpers.receive_as(master.id)
 
       blob = <<"BM", 0, 1, 2, 3>>
       assert {:ok, emblem_id} = Manager.change_emblem(created.guild_id, master.id, blob)
@@ -792,7 +793,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
       %Member{} = old = Map.fetch!(created.members, master.id)
       member = %Member{old | hp: 777, map_name: "morocc"}
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{created.guild_id}")
+      DirectoryHelpers.receive_as(master.id)
 
       assert {:ok, state} = Manager.sync_member(created.guild_id, master.id, member)
       assert Map.fetch!(state.members, master.id) == member
@@ -808,7 +809,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
       member = %Member{old | hp: 555, position_index: @newbie_position}
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{created.guild_id}")
+      DirectoryHelpers.receive_as(master.id)
 
       assert {:ok, state} = Manager.sync_member(created.guild_id, master.id, member)
       assert Map.fetch!(state.members, master.id).position_index == 0
@@ -823,7 +824,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
       {master, created} = start_guild("SyncNoop")
       member = Map.fetch!(created.members, master.id)
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{created.guild_id}")
+      DirectoryHelpers.receive_as(master.id)
 
       assert {:ok, ^created} = Manager.sync_member(created.guild_id, master.id, member)
       refute_receive {:social, {:guild_member_updated, _id, _member}}
@@ -1088,7 +1089,7 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
 
     test "record_activity/3 broadcasts the updated state of a live entry" do
       {_master, created} = start_guild("LogBroadcast")
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{created.guild_id}")
+      DirectoryHelpers.receive_as(created.master_char_id)
 
       assert :ok =
                Manager.record_activity(created.guild_id, :castle_lost, %{subject: "Kriemhild"})

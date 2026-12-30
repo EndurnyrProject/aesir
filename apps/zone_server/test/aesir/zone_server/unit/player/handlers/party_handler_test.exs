@@ -28,7 +28,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SessionTimers
-  alias Phoenix.PubSub
 
   setup :verify_on_exit!
   setup :set_mimic_from_context
@@ -150,7 +149,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
       assert {:ok, live} = PartyManager.get(party_id)
       assert Map.fetch!(live.members, leader.id).max_hp == 999
 
-      PubSub.broadcast(Aesir.PubSub, "party:#{party_id}", :probe)
+      DirectoryHelpers.receive_as(leader.id)
+      PartyManager.deliver(party_id, :probe)
       assert_receive :probe
     end
 
@@ -595,7 +595,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
       assert wire_member.online
       assert wire_member.map == new_state.game_state.map_name
 
-      PubSub.broadcast(Aesir.PubSub, "party:#{party.party_id}", :probe)
+      DirectoryHelpers.receive_as(invitee.id)
+      PartyManager.deliver(party.party_id, :probe)
       assert_receive :probe
     end
 

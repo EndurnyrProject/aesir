@@ -20,9 +20,8 @@ defmodule Aesir.ZoneServer.Integration.PartyIntegrationTest do
   `form_party/1` drives the real create/invite/accept protocol messages
   end to end, with no relog: `PartyHandler.handle_create_request/2` and the
   invite-accept path call `SocialHandler.attach_to_party/2` inline, which
-  updates the requester's own live `game_state.party_id`, subscribes it to
-  `"party:\#{party_id}"`, and sends the initial `PartyInfo` snapshot --
-  exactly as a login would, but without needing one.
+  updates the requester's own live `game_state.party_id` and sends the initial
+  `PartyInfo` snapshot -- exactly as a login would, but without needing one.
   """
 
   use Aesir.ZoneServer.IntegrationCase
@@ -275,7 +274,7 @@ defmodule Aesir.ZoneServer.Integration.PartyIntegrationTest do
 
   # Drives the real create/invite/accept protocol across one leader and each
   # `{name, base_level, map_name}` member spec; each session's live party
-  # wiring (game_state.party_id, subscription, snapshot) is attached inline
+  # wiring (game_state.party_id, snapshot) is attached inline
   # by `PartyHandler` as it happens -- no relog needed (see moduledoc).
   defp form_party([{leader_name, leader_level, leader_map} | member_specs], opts \\ []) do
     leader_char =

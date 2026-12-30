@@ -2,12 +2,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerGmTest do
   use Aesir.DataCase, async: true
 
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.Factory, only: [build: 2]
 
+  alias Aesir.Commons.Cluster.Entry
   alias Aesir.Commons.Models.Account
   alias Aesir.Net.ChatNotice
   alias Aesir.Net.ChatSend
   alias Aesir.Net.GmCommand
   alias Aesir.StatusActionFixture
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -64,7 +67,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerGmTest do
       StatusStorage.apply_status(:player, @char_id, StatusActionFixture.id(), duration: 30_000)
 
     party_id = System.unique_integer([:positive])
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{party_id}")
+    member_id = System.unique_integer([:positive])
+    DirectoryHelpers.receive_as(member_id)
+    party = build(:party_state, members: [build(:party_member, char_id: member_id)])
+    start_supervised!({Entry, key: {:party, party_id}, value: party})
     state = state_for(seed_account(0), party_id: party_id)
 
     for channel <- [:CHAT_LOCAL, :CHAT_PARTY, :CHAT_WHISPER] do

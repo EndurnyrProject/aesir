@@ -15,6 +15,9 @@ defmodule Aesir.ZoneServer.Guild.Manager do
   guild's activity log (`Aesir.ZoneServer.Guild.Activity`); the entry carries
   the newest entries so a snapshot never reads them from the database.
 
+  Every change goes to the members as a `{:social, event}` message, sent once to
+  the session of each one that is online.
+
   Permission gating replaces party's inline leader check: every gated action
   routes through `Aesir.ZoneServer.Guild.Permissions.can?/3`, and the master
   (position index 0) is always allowed. The emblem blob is written to Postgres
@@ -45,6 +48,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
   alias Aesir.ZoneServer.Guild.Relations
   alias Aesir.ZoneServer.Guild.State
   alias Aesir.ZoneServer.Guild.Storage.Lock
+  alias Aesir.ZoneServer.Unit.Player.PlayerEvents
 
   @master_index 0
   @newbie_position 19
@@ -192,14 +196,42 @@ defmodule Aesir.ZoneServer.Guild.Manager do
   end
 
   @doc """
+  Sends `message` once to the session of every guild member, on any node.
+  Offline members are skipped. An entry lost with its node is rebuilt first, so
+  the members still online keep hearing each other.
+
+  Asks the entry who the members are, because the copy published to other nodes
+  can still list one that was just removed. Must not be called from inside the
+  entry. A message is dropped when the entry does not answer.
+  """
+  @spec deliver(pos_integer(), term()) :: :ok
+  def deliver(guild_id, message) do
+    case current(guild_id) do
+      {:ok, state} -> send_each(state, message)
+      {:error, _reason} -> :ok
+    end
+  end
+
+  defp current(guild_id) do
+    with {:ok, _published} <- ensure_started(guild_id),
+         {:ok, pid} <- lookup_pid({:guild, guild_id}) do
+      {:ok, Entry.value(pid)}
+    else
+      _missing -> {:error, :not_found}
+    end
+  catch
+    :exit, _ -> {:error, :not_found}
+  end
+
+  @doc """
   Disbands a guild: resets `guild_id`/`guild_position` to `0` for every member
   row and deletes the guild's positions, expulsions and row in one DB
   transaction. The guild-row foreign key cascade deletes its storage, then the
   storage claim is stopped. A failed transaction leaves the claim untouched. A
   failed post-commit claim stop is logged but does not suppress the disband
-  broadcast or runtime-entry shutdown. It broadcasts
-  `{:social, {:guild_disbanded, guild_id, reason}}` on `"guild:\#{guild_id}"`,
-  then publishes `{:disbanded, guild_id}` on the global
+  events or runtime-entry shutdown. It sends
+  `{:social, {:guild_disbanded, guild_id, reason}}` to those members, then
+  publishes `{:disbanded, guild_id}` on the global
   `Aesir.ZoneServer.Guild.Lifecycle` topic. Every guild that held a relation
   toward it gets the loss written to its activity log.
   """
@@ -223,7 +255,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
         case result do
           {:ok, state} ->
             stop_storage_claim(guild_id)
-            broadcast(guild_id, {:guild_disbanded, guild_id, reason})
+            notify(state, {:guild_disbanded, guild_id, reason})
             Lifecycle.publish_disbanded(guild_id)
             stop_entry({:guild, guild_id})
             Enum.each(incoming, &log_lost_relation(&1, state.name))
@@ -493,9 +525,9 @@ defmodule Aesir.ZoneServer.Guild.Manager do
       {:ok, pid} ->
         try do
           case Entry.get_and_update(pid, &change_emblem_reply(char_id, data, &1)) do
-            {:ok, emblem_id} ->
-              broadcast(guild_id, {:guild_emblem_changed, guild_id, emblem_id})
-              {:ok, emblem_id}
+            {:ok, state} ->
+              notify(state, {:guild_emblem_changed, guild_id, state.emblem_id})
+              {:ok, state.emblem_id}
 
             {:error, _reason} = error ->
               error
@@ -516,7 +548,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
       case persist_guild(state.guild_id, %{emblem_data: data, emblem_id: emblem_id}) do
         :ok ->
           new_state = %State{state | emblem_id: emblem_id}
-          {{:ok, emblem_id}, new_state}
+          {{:ok, new_state}, new_state}
 
         {:error, reason} ->
           {{:error, reason}, state}
@@ -547,7 +579,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
         try do
           case Entry.get_and_update(pid, &contribute_exp_reply(char_id, amount, &1)) do
             {:leveled, state} ->
-              broadcast(guild_id, {:guild_level_up, state})
+              notify(state, {:guild_level_up, state})
               :ok
 
             _other ->
@@ -651,7 +683,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
   def allocate_skill_point(guild_id, char_id, skill_id) do
     case mutate(guild_id, &allocate_reply(char_id, skill_id, &1)) do
       {:ok, state} = ok ->
-        broadcast(guild_id, {:guild_skill_update, state})
+        notify(state, {:guild_skill_update, state})
         ok
 
       error ->
@@ -961,7 +993,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
         try do
           case Entry.get_and_update(pid, &replace_member_reply(&1, char_id, member)) do
             {:ok, :updated, merged, state} ->
-              broadcast(guild_id, {:guild_member_updated, guild_id, merged})
+              notify(state, {:guild_member_updated, guild_id, merged})
               {:ok, state}
 
             {:ok, :unchanged, state} ->
@@ -1017,8 +1049,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
   Replaces the live entry's relation map, e.g. after
   `Aesir.ZoneServer.Guild.Relations` commits a write touching `guild_id`, and
   re-reads its recent activity, since a relation change is logged by the
-  transaction that made it. Broadcasts `{:social, {:guild_updated, state}}` on
-  `"guild:\#{guild_id}"`.
+  transaction that made it. Broadcasts `{:social, {:guild_updated, state}}`.
   """
   @spec put_relations(non_neg_integer(), %{pos_integer() => Relation.t()}) ::
           :ok | {:error, :not_found}
@@ -1027,7 +1058,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
       {:ok, pid} ->
         try do
           {:ok, state} = Entry.update(pid, &replace_relations(&1, relations))
-          broadcast(guild_id, {:guild_updated, state})
+          notify(state, {:guild_updated, state})
           :ok
         catch
           :exit, _ -> {:error, :not_found}
@@ -1054,7 +1085,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
       {:ok, pid} ->
         try do
           {:ok, state} = Entry.update(pid, &record(&1, kind, attrs))
-          broadcast(guild_id, {:guild_updated, state})
+          notify(state, {:guild_updated, state})
           :ok
         catch
           :exit, _ -> :ok
@@ -1102,19 +1133,18 @@ defmodule Aesir.ZoneServer.Guild.Manager do
     end
   end
 
+  # A change is announced to the members it found: the one it removes still hears
+  # it, and the one it adds gets the roster when its own session attaches.
   defp mutate(guild_id, reply_fun) do
     case lookup_pid({:guild, guild_id}) do
       {:ok, pid} ->
         try do
-          case Entry.get_and_update(pid, reply_fun) do
-            {:ok, state} = ok ->
-              broadcast(guild_id, {:guild_updated, state})
+          case Entry.get_and_update(pid, &with_previous(&1, reply_fun)) do
+            {{:ok, state} = ok, previous} ->
+              notify(previous, {:guild_updated, state})
               ok
 
-            {:error, _reason} = error ->
-              error
-
-            other ->
+            {other, _previous} ->
               other
           end
         catch
@@ -1124,6 +1154,11 @@ defmodule Aesir.ZoneServer.Guild.Manager do
       :error ->
         {:error, :not_found}
     end
+  end
+
+  defp with_previous(state, reply_fun) do
+    {reply, new_state} = reply_fun.(state)
+    {{reply, state}, new_state}
   end
 
   defp characters_query(guild_id) do
@@ -1239,7 +1274,9 @@ defmodule Aesir.ZoneServer.Guild.Manager do
     end
   end
 
-  defp broadcast(guild_id, message) do
-    Phoenix.PubSub.broadcast(Aesir.PubSub, "guild:#{guild_id}", {:social, message})
+  defp notify(state, event), do: send_each(state, {:social, event})
+
+  defp send_each(%State{members: members}, message) do
+    Enum.each(members, fn {char_id, _member} -> PlayerEvents.notify(char_id, message) end)
   end
 end

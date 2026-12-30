@@ -34,6 +34,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
   alias Aesir.Net.GuildNoticeEditRequest
   alias Aesir.Net.GuildPositionEditRequest
   alias Aesir.Net.GuildSkillUpRequest
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Guild.Manager, as: GuildManager
   alias Aesir.ZoneServer.Guild.Relations
   alias Aesir.ZoneServer.Mmo.Woe.Server, as: WoeServer
@@ -285,8 +286,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       {master, guild} = start_guild("Relogger")
       member = add_member(guild.guild_id, "Follower")
 
-      assert blocked?(SocialHandler.subscribe_guild(state_for(master)).game_state, before)
-      assert SocialHandler.subscribe_guild(state_for(member)).game_state.skill_cooldowns == %{}
+      assert blocked?(SocialHandler.restore_guild(state_for(master)).game_state, before)
+      assert SocialHandler.restore_guild(state_for(member)).game_state.skill_cooldowns == %{}
     end
 
     @tag game_mode: :renewal
@@ -294,7 +295,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       assert create_guild(insert(:starting_character, name: "NoBlocker")).skill_cooldowns == %{}
 
       {master, _guild} = start_guild("NoRelogger")
-      assert SocialHandler.subscribe_guild(state_for(master)).game_state.skill_cooldowns == %{}
+      assert SocialHandler.restore_guild(state_for(master)).game_state.skill_cooldowns == %{}
     end
   end
 
@@ -1663,7 +1664,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
   describe "handle_emblem_upload_request/2" do
     test "the master uploads a valid emblem, bumping emblem_id and persisting the blob" do
       {master, guild} = start_guild("Emil")
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{guild.guild_id}")
+      DirectoryHelpers.receive_as(master.id)
       emblem = bmp(24, 24)
 
       assert {:noreply, _state} =

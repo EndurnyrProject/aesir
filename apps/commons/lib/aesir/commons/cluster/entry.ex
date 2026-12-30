@@ -46,6 +46,13 @@ defmodule Aesir.Commons.Cluster.Entry do
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts)
 
+  @doc """
+  Reads the value from the owner process. The registry copy on another node can
+  lag behind it, so use this when acting on an old value would be wrong.
+  """
+  @spec value(pid()) :: term()
+  def value(pid), do: GenServer.call(pid, :value)
+
   @spec update(pid(), (term() -> term())) :: {:ok, term()}
   def update(pid, fun), do: GenServer.call(pid, {:update, fun})
 
@@ -117,6 +124,8 @@ defmodule Aesir.Commons.Cluster.Entry do
   end
 
   @impl true
+  def handle_call(:value, _from, state), do: {:reply, state.value, state}
+
   def handle_call({:update, fun}, _from, %{key: key, value: value} = state) do
     new = fun.(value)
     put_value(key, new)

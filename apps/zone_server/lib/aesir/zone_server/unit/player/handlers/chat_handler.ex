@@ -8,8 +8,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ChatHandler do
   links. A line that passes is delivered by channel:
 
   - `CHAT_LOCAL`: the sender and every player that sees it.
-  - `CHAT_PARTY` / `CHAT_GUILD`: the party or guild PubSub topic every member
-    session, the sender included, is subscribed to.
+  - `CHAT_PARTY` / `CHAT_GUILD`: the session of every party or guild member, on
+    any node, the sender included.
   - `CHAT_TRADE`: the inter-server announcement topic, which every map
     coordinator fans out to its players, the sender included.
   - `CHAT_WHISPER`: the named player, on any node, and the sender. The name is
@@ -25,15 +25,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ChatHandler do
   alias Aesir.Net.ChatLine
   alias Aesir.Net.ChatNotice
   alias Aesir.Net.ChatSend
+  alias Aesir.ZoneServer.Guild.Manager, as: GuildManager
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Network.MessageRouter
+  alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.InventoryView
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
-  alias Phoenix.PubSub
 
   @chat_max_size 255
   @max_links 3
@@ -108,13 +109,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ChatHandler do
     do: refuse(state, "You are not in a party.")
 
   defp deliver(:CHAT_PARTY, packet, _msg, %{game_state: %{party_id: party_id}}),
-    do: PubSub.broadcast(Aesir.PubSub, "party:#{party_id}", {:social, {:chat_line, packet}})
+    do: PartyManager.deliver(party_id, {:social, {:chat_line, packet}})
 
   defp deliver(:CHAT_GUILD, _packet, _msg, %{game_state: %{guild_id: 0}} = state),
     do: refuse(state, "You are not in a guild.")
 
   defp deliver(:CHAT_GUILD, packet, _msg, %{game_state: %{guild_id: guild_id}}),
-    do: PubSub.broadcast(Aesir.PubSub, "guild:#{guild_id}", {:social, {:chat_line, packet}})
+    do: GuildManager.deliver(guild_id, {:social, {:chat_line, packet}})
 
   defp deliver(:CHAT_TRADE, packet, _msg, _state), do: ServerPubSub.broadcast_announcement(packet)
 

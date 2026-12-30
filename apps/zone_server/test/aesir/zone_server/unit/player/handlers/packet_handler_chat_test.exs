@@ -2,6 +2,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
   use ExUnit.Case, async: true
   import Mimic
 
+  import Aesir.ZoneServer.Factory, only: [build: 2]
+
+  alias Aesir.Commons.Cluster.Entry
   alias Aesir.Commons.InterServer.PubSub, as: ServerPubSub
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Net.ChatLine
@@ -83,6 +86,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
     name
   end
 
+  # A running party or guild that has the test as the session of its only member.
+  defp joined(kind) do
+    member_id = unique_id()
+    DirectoryHelpers.receive_as(member_id)
+
+    state =
+      case kind do
+        :party -> build(:party_state, members: [build(:party_member, char_id: member_id)])
+        :guild -> build(:guild_state, members: [build(:guild_member, char_id: member_id)])
+      end
+
+    id = unique_id()
+    start_supervised!({Entry, key: {kind, id}, value: state}, id: {kind, id})
+    id
+  end
+
   defp in_view(char_id), do: SpatialIndex.add_player(char_id, 151, 150, "prontera")
 
   defp unique_id, do: System.unique_integer([:positive])
@@ -138,11 +157,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
   end
 
   test "drops chat on every channel without replying while chat is blocked" do
-    party_id = unique_id()
-    guild_id = unique_id()
+    party_id = joined(:party)
+    guild_id = joined(:guild)
     text = "Blocked chat #{unique_id()}"
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{party_id}")
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{guild_id}")
     ServerPubSub.subscribe_to_announcements()
 
     friend = online_player()
@@ -192,9 +209,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
   end
 
   describe "CHAT_PARTY and CHAT_GUILD" do
-    test "a party line is published on the party topic" do
-      party_id = unique_id()
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{party_id}")
+    test "a party line reaches the session of a member once" do
+      party_id = joined(:party)
 
       say(state_for(party_id: party_id), channel: :CHAT_PARTY, text: "pull")
 
@@ -207,16 +223,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
                          text: "pull"
                        }}}
 
+      refute_received {:social, _event}
       refute_received {:send, _channel, _payload}
     end
 
-    test "a guild line is published on the guild topic" do
-      guild_id = unique_id()
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{guild_id}")
+    test "a guild line reaches the session of a member once" do
+      guild_id = joined(:guild)
 
       say(state_for(guild_id: guild_id), channel: :CHAT_GUILD, text: "woe at 8")
 
       assert_receive {:social, {:chat_line, %ChatLine{channel: :CHAT_GUILD, text: "woe at 8"}}}
+      refute_received {:social, _event}
       refute_received {:send, _channel, _payload}
     end
 

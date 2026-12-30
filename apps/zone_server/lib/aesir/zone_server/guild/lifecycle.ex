@@ -2,8 +2,8 @@ defmodule Aesir.ZoneServer.Guild.Lifecycle do
   @moduledoc """
   Typed Phoenix PubSub facade for guild lifecycle transitions.
 
-  Global topic: any process can learn a guild was disbanded without
-  subscribing to that guild's own `"guild:\#{guild_id}"` topic.
+  Global topic: any process can learn a guild was disbanded. The guild's own
+  members hear it from `Aesir.ZoneServer.Guild.Manager`.
   """
 
   @topic "guild:lifecycle"

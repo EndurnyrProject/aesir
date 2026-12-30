@@ -1,7 +1,7 @@
 defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
   @moduledoc """
-  Owns a player session's party and guild presence lifecycle: login/mid-session
-  topic subscription and the initial roster snapshot, relaying live
+  Owns a player session's party and guild presence lifecycle: the presence push
+  and initial roster snapshot at login and mid-session, relaying live
   membership/option/notice/emblem changes to the client, and reconciling a
   character kicked/expelled or a party/guild disbanded while offline.
 
@@ -9,7 +9,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
   through `info/2`, which discriminates the enveloped message and calls the
   matching entry point; those entry points return the GenServer-native
   `{:noreply, state}` tuple, while `attach_to_party/2`, `attach_to_guild/2`,
-  `subscribe_party/1`, and `subscribe_guild/1` return the bare session map since
+  `restore_party/1`, and `restore_guild/1` return the bare session map since
   they run mid-flow (from `PartyHandler`/`GuildHandler` dispatch or `init/1`),
   not as dispatch entry points.
 
@@ -44,7 +44,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.StateCommit
-  alias Phoenix.PubSub
 
   @request_timeout_ms 5_000
 
@@ -108,8 +107,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
   def info({:answered, ref, result}, state), do: settle_request(ref, result, state)
   def info({:unanswered, ref}, state), do: settle_request(ref, {:error, :target_offline}, state)
 
-  # A party or guild chat line, published by `ChatHandler` on the topic this
-  # session subscribed to when it joined.
+  # A party or guild chat line, sent by `ChatHandler` to every member.
   def info({:chat_line, packet}, state) do
     MessageRouter.send_to(state.connection_pid, packet)
     {:noreply, state}
@@ -146,18 +144,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
     do: GuildHandler.acknowledge("alliance_request", result, state)
 
   @doc """
-  Subscribes the calling session to a party it just created or joined
-  mid-session, updates `game_state.party_id`, and sends the initial
-  `PartyInfo` snapshot. Must run inside the owning `PlayerSession` process
-  (e.g. from `PartyHandler`, which executes inline during packet dispatch).
-  Mirrors login attachment by subscribing before publishing the player's
-  complete online snapshot, so the full roster reaches the client before the
-  queued self-update is handled.
+  Attaches the calling session to a party it just created or joined
+  mid-session: updates `game_state.party_id`, publishes the player's complete
+  online snapshot, and sends the initial `PartyInfo` snapshot. Must run inside
+  the owning `PlayerSession` process (e.g. from `PartyHandler`, which executes
+  inline during packet dispatch), so the full roster reaches the client before
+  the queued self-update is handled, as at login.
   """
   @spec attach_to_party(SessionState.t(), PartyState.t()) :: SessionState.t()
   def attach_to_party(%{game_state: game_state} = state, %PartyState{} = party_state) do
-    PubSub.subscribe(Aesir.PubSub, "party:#{party_state.party_id}")
-
     state = StateCommit.commit(state, %{game_state | party_id: party_state.party_id})
 
     case sync_and_send_party(state, party_state.party_id) do
@@ -165,22 +160,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
         state
 
       {:error, _reason} ->
-        PubSub.unsubscribe(Aesir.PubSub, "party:#{party_state.party_id}")
         reconcile_missing_party(state)
     end
   end
 
   @doc """
-  Subscribes the calling session to a guild it just created or joined
-  mid-session, updates `game_state.guild_id`, pushes the live presence snapshot
+  Attaches the calling session to a guild it just created or joined
+  mid-session: updates `game_state.guild_id`, pushes the live presence snapshot
   into the (already-started) guild entry, and sends the resulting `GuildInfo`.
   Must run inside the owning `PlayerSession` process (from `GuildHandler`, which
   executes inline during packet dispatch). Mirrors `attach_to_party/2`.
   """
   @spec attach_to_guild(SessionState.t(), GuildState.t()) :: SessionState.t()
   def attach_to_guild(%{game_state: game_state} = state, %GuildState{guild_id: guild_id}) do
-    PubSub.subscribe(Aesir.PubSub, "guild:#{guild_id}")
-
     state = StateCommit.commit(state, %{game_state | guild_id: guild_id})
 
     case sync_and_send_guild(state, guild_id) do
@@ -188,48 +180,43 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
         state
 
       {:error, _reason} ->
-        PubSub.unsubscribe(Aesir.PubSub, "guild:#{guild_id}")
         reconcile_missing_guild(state)
     end
   end
 
   @doc """
-  Joins the party's presence topic and sends the initial snapshot when the
+  Pushes an online presence snapshot and sends the initial roster when the
   character is party'd at login. A missing party row or a live party that no
   longer lists this character (kicked while offline) silently resets
-  `party_id` back to 0 instead of subscribing.
+  `party_id` back to 0.
   """
-  @spec subscribe_party(SessionState.t()) :: SessionState.t()
-  def subscribe_party(%{game_state: %{party_id: 0}} = state), do: state
+  @spec restore_party(SessionState.t()) :: SessionState.t()
+  def restore_party(%{game_state: %{party_id: 0}} = state), do: state
 
-  def subscribe_party(%{game_state: %{party_id: party_id}} = state) do
+  def restore_party(%{game_state: %{party_id: party_id}} = state) do
     with {:ok, _party_state} <- PartyManager.ensure_started(party_id),
-         :ok <- PubSub.subscribe(Aesir.PubSub, "party:#{party_id}"),
          {:ok, state} <- sync_and_send_party(state, party_id) do
       state
     else
       {:error, _reason} ->
-        PubSub.unsubscribe(Aesir.PubSub, "party:#{party_id}")
         reconcile_missing_party(state)
     end
   end
 
   @doc """
-  Subscribes to the guild topic and pushes an online presence snapshot for a
-  character already in a guild at login (mirrors `subscribe_party/1`); a no-op
+  Pushes an online presence snapshot and sends the initial `GuildInfo` for a
+  character already in a guild at login (mirrors `restore_party/1`); a no-op
   when the player has no guild.
   """
-  @spec subscribe_guild(SessionState.t()) :: SessionState.t()
-  def subscribe_guild(%{game_state: %{guild_id: 0}} = state), do: state
+  @spec restore_guild(SessionState.t()) :: SessionState.t()
+  def restore_guild(%{game_state: %{guild_id: 0}} = state), do: state
 
-  def subscribe_guild(%{game_state: %{guild_id: guild_id}} = state) do
+  def restore_guild(%{game_state: %{guild_id: guild_id}} = state) do
     with {:ok, _guild_state} <- GuildManager.ensure_started(guild_id),
-         :ok <- PubSub.subscribe(Aesir.PubSub, "guild:#{guild_id}"),
          {:ok, state} <- sync_and_send_guild(state, guild_id) do
       state
     else
       {:error, _reason} ->
-        PubSub.unsubscribe(Aesir.PubSub, "guild:#{guild_id}")
         reconcile_missing_guild(state)
     end
   end
@@ -237,9 +224,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
   @doc """
   A membership or option change on our own live party: relay the fresh
   `PartyInfo` snapshot. If we're no longer listed among the members (an ordinary
-  kick/leave while online), unsubscribe and clear `party_id` instead so the
-  topic subscription doesn't leak. A stale broadcast for a party we've already
-  left is a no-op.
+  kick/leave while online), clear `party_id` instead. A stale update for a
+  party we've already left is a no-op.
   """
   @spec party_updated(PartyState.t(), SessionState.t()) :: {:noreply, SessionState.t()}
   def party_updated(
@@ -250,7 +236,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
       MessageRouter.send_to(state.connection_pid, PartyView.party_info(party_state))
       {:noreply, state}
     else
-      PubSub.unsubscribe(Aesir.PubSub, "party:#{party_id}")
       {:noreply, StateCommit.commit(state, %{game_state | party_id: 0})}
     end
   end
@@ -275,8 +260,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
   def party_member_updated(_party_id, %PartyMember{}, state), do: {:noreply, state}
 
   @doc """
-  Notifies the client that our party disbanded, unsubscribes, and clears
-  `party_id`; a stale disband for a party we've left is ignored.
+  Notifies the client that our party disbanded and clears `party_id`; a stale
+  disband for a party we've left is ignored.
   """
   @spec party_disbanded(non_neg_integer(), String.t(), SessionState.t()) ::
           {:noreply, SessionState.t()}
@@ -286,7 +271,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
       reason: reason
     })
 
-    PubSub.unsubscribe(Aesir.PubSub, "party:#{party_id}")
     {:noreply, StateCommit.commit(state, %{game_state | party_id: 0})}
   end
 
@@ -295,9 +279,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
   @doc """
   A membership, position, or notice change on our own live guild: relay the
   fresh `GuildInfo` snapshot. If we're no longer listed among the members (an
-  expel/leave while online), force-close guild storage, unsubscribe, and clear
-  `guild_id` so neither the claim nor topic subscription leaks. A stale
-  broadcast is a no-op.
+  expel/leave while online), force-close guild storage so the claim doesn't
+  leak, and clear `guild_id`. A stale update is a no-op.
   """
   @spec guild_updated(GuildState.t(), SessionState.t()) :: {:noreply, SessionState.t()}
   def guild_updated(
@@ -309,7 +292,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
       {:noreply, refresh_guild_tax(state, guild_state)}
     else
       state = GuildStorageHandler.force_close(state)
-      PubSub.unsubscribe(Aesir.PubSub, "guild:#{guild_id}")
       {:noreply, StateCommit.commit(state, %{state.game_state | guild_id: 0})}
     end
   end
@@ -435,9 +417,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
   def guild_member_updated(_guild_id, %GuildMember{}, state), do: {:noreply, state}
 
   @doc """
-  Notifies the client that our guild disbanded, force-closes guild storage,
-  unsubscribes, and clears `guild_id`; a stale disband for a guild we've left
-  is ignored.
+  Notifies the client that our guild disbanded, force-closes guild storage, and
+  clears `guild_id`; a stale disband for a guild we've left is ignored.
   """
   @spec guild_disbanded(non_neg_integer(), String.t(), SessionState.t()) ::
           {:noreply, SessionState.t()}
@@ -448,7 +429,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
     })
 
     state = GuildStorageHandler.force_close(state)
-    PubSub.unsubscribe(Aesir.PubSub, "guild:#{guild_id}")
     {:noreply, StateCommit.commit(state, %{state.game_state | guild_id: 0})}
   end
 

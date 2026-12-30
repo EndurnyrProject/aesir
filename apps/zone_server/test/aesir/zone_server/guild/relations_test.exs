@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
   alias Aesir.Commons.Models.Guild, as: GuildModel
   alias Aesir.Commons.Models.GuildRelation
   alias Aesir.Repo
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Guild.Manager
   alias Aesir.ZoneServer.Guild.Relation
   alias Aesir.ZoneServer.Guild.Relations
@@ -175,8 +176,10 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
       a = start_guild("AllyHappyA")
       b = start_guild("AllyHappyB")
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{a}")
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{b}")
+      for guild_id <- [a, b] do
+        {:ok, %State{master_char_id: master_id}} = Manager.get(guild_id)
+        DirectoryHelpers.receive_as(master_id)
+      end
 
       assert :ok = Relations.ally(a, b)
 

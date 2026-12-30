@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Guild, as: GuildModel
   alias Aesir.Repo
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Guild.Activity
   alias Aesir.ZoneServer.Guild.Manager
   alias Aesir.ZoneServer.Guild.View
@@ -38,7 +39,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
 
     test "crossing a threshold levels up, grants a point, persists, and broadcasts" do
       {_master, state} = start_guild("ExpLevel")
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{state.guild_id}")
+      DirectoryHelpers.receive_as(state.master_char_id)
 
       assert :ok =
                Manager.contribute_exp(state.guild_id, state.master_char_id, first_threshold() + 5)
@@ -237,7 +238,7 @@ defmodule Aesir.ZoneServer.Guild.ProgressionTest do
     test "spends a point, learns the skill, persists, and broadcasts" do
       {master, state} = start_guild("AllocOk")
       :ok = grant_points(state.guild_id, 2)
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{state.guild_id}")
+      DirectoryHelpers.receive_as(master.id)
 
       assert {:ok, after_state} =
                Manager.allocate_skill_point(state.guild_id, master.id, 10_000)

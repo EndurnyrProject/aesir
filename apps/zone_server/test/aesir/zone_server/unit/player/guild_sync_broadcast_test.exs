@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Unit.Player.GuildSyncBroadcastTest do
 
   alias Aesir.Commons.ClusterTestHelper
   alias Aesir.Commons.Models.Character
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Guild.Manager
   alias Aesir.ZoneServer.Guild.Member
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -24,11 +25,11 @@ defmodule Aesir.ZoneServer.Unit.Player.GuildSyncBroadcastTest do
     :ok
   end
 
-  test "a committed state change for a guild member broadcasts GuildMemberUpdate on guild:{id}" do
+  test "a committed state change for a guild member is sent to the guild members" do
     master = insert(:starting_character, name: "Warlord")
     {:ok, guild} = Manager.create("Broadcasters", master)
 
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{guild.guild_id}")
+    DirectoryHelpers.receive_as(master.id)
 
     previous = player_state(master, guild.guild_id, 500)
     current = player_state(master, guild.guild_id, 420)

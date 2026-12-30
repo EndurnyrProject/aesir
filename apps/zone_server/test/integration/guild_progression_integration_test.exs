@@ -409,7 +409,7 @@ defmodule Aesir.ZoneServer.Integration.GuildProgressionIntegrationTest do
   end
 
   # Restart the Horde entry so it rehydrates the seeded columns; running
-  # sessions keep their topic subscriptions and reattach on the next call.
+  # sessions lose their directory entry too and register a new one at once.
   defp refresh_entry(guild_id) do
     ClusterTestHelper.clear_all()
     {:ok, _} = GuildManager.ensure_started(guild_id)

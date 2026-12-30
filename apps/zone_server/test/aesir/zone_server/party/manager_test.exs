@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
   alias Aesir.Commons.Models.Party
   alias Aesir.Repo
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Factory, as: ZoneFactory
   alias Aesir.ZoneServer.Party.Manager
   alias Aesir.ZoneServer.Party.Member
@@ -186,11 +187,11 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
       assert Repo.get(Character, leader.id).party_id == 0
     end
 
-    test "broadcasts {:party_disbanded, party_id, reason} on the party topic" do
+    test "sends {:party_disbanded, party_id, reason} to the members" do
       leader = insert(:character, name: "Grace")
       {:ok, created} = Manager.create("Broadcasting", leader)
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{created.party_id}")
+      DirectoryHelpers.receive_as(leader.id)
 
       assert :ok = Manager.disband(created.party_id, "leader_left")
 
@@ -200,6 +201,21 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
 
     test "returns {:error, :not_found} when no entry is running" do
       assert {:error, :not_found} = Manager.disband(0, "leader_left")
+    end
+  end
+
+  describe "deliver/2" do
+    test "rebuilds the entry when it was lost with its node" do
+      {leader, created} = start_party("LostEntry")
+      ClusterTestHelper.clear_all()
+      DirectoryHelpers.receive_as(leader.id)
+
+      assert :ok = Manager.deliver(created.party_id, :line)
+      assert_receive :line
+    end
+
+    test "ignores a party that does not exist" do
+      assert :ok = Manager.deliver(0, :line)
     end
   end
 
@@ -235,7 +251,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
       {_leader, created} = start_party("Ivan")
       joiner = insert(:character, name: "Judy")
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{created.party_id}")
+      DirectoryHelpers.receive_as(created.leader_char_id)
 
       assert {:ok, state} = Manager.add_member(created.party_id, joiner)
       member = Map.fetch!(state.members, joiner.id)
@@ -313,7 +329,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
       joiner = insert(:character, name: "Peggy")
       {:ok, joined} = Manager.add_member(created.party_id, joiner)
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{joined.party_id}")
+      DirectoryHelpers.receive_as(joiner.id)
 
       assert {:ok, state} = Manager.remove_member(joined.party_id, joiner.id)
       refute Map.has_key?(state.members, joiner.id)
@@ -356,7 +372,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
       {:ok, joined} = Manager.add_member(created.party_id, target)
       force_member(joined.party_id, target.id, online: false)
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{joined.party_id}")
+      DirectoryHelpers.receive_as(leader.id)
 
       assert {:ok, state} = Manager.kick(joined.party_id, leader.id, target.id)
       refute Map.has_key?(state.members, target.id)
@@ -406,7 +422,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
       target = insert(:character, name: "Yusuf")
       {:ok, joined} = Manager.add_member(created.party_id, target)
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{joined.party_id}")
+      DirectoryHelpers.receive_as(target.id)
 
       assert {:ok, state} = Manager.transfer_leader(joined.party_id, leader.id, target.id)
       assert state.leader_char_id == target.id
@@ -460,7 +476,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
       target = insert(:character, name: "Greta", base_level: 1 + Config.party_share_level())
       {:ok, joined} = Manager.add_member(created.party_id, target)
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{joined.party_id}")
+      DirectoryHelpers.receive_as(target.id)
 
       assert {:ok, state} = Manager.set_options(joined.party_id, leader.id, true, false)
       assert state.exp_share == true
@@ -549,7 +565,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
       target = insert(:character, name: "Ulric")
       {:ok, joined} = Manager.add_member(created.party_id, target)
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{joined.party_id}")
+      DirectoryHelpers.receive_as(target.id)
 
       assert {:ok, state} = Manager.push_map_change(joined.party_id, target.id, "geffen")
       assert Map.fetch!(state.members, target.id).map_name == "geffen"
@@ -589,7 +605,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
       target = insert(:character, name: "Zebulon")
       {:ok, joined} = Manager.add_member(created.party_id, target)
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{joined.party_id}")
+      DirectoryHelpers.receive_as(created.leader_char_id)
 
       assert {:ok, state} = Manager.set_online(joined.party_id, target.id, false)
       assert Map.fetch!(state.members, target.id).online == false
@@ -676,7 +692,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
       %Member{} = old_member = Map.fetch!(created.members, leader.id)
       member = %Member{old_member | char_id: leader.id + 1}
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{created.party_id}")
+      DirectoryHelpers.receive_as(leader.id)
 
       assert {:error, :not_member} = Manager.sync_member(created.party_id, leader.id, member)
       assert {:ok, ^created} = Manager.get(created.party_id)
@@ -700,7 +716,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
           map_name: "geffen"
       }
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{created.party_id}")
+      DirectoryHelpers.receive_as(leader.id)
 
       assert {:ok, state} = Manager.sync_member(created.party_id, leader.id, member)
       assert Map.fetch!(state.members, leader.id) == member
@@ -714,7 +730,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
       {leader, created} = start_party("SyncNoop")
       member = Map.fetch!(created.members, leader.id)
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{created.party_id}")
+      DirectoryHelpers.receive_as(leader.id)
 
       assert {:ok, ^created} = Manager.sync_member(created.party_id, leader.id, member)
       refute_receive {:social, {:party_member_updated, _party_id, _member}}
@@ -733,7 +749,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
         | base_level: leader.base_level + Config.party_share_level() + 1
       }
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{shared.party_id}")
+      DirectoryHelpers.receive_as(target.id)
 
       assert {:ok, state} = Manager.sync_member(shared.party_id, target.id, member)
       assert state.exp_share == false
@@ -762,7 +778,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
       |> then(&Repo.get!(Party, &1))
       |> Repo.delete!()
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{shared.party_id}")
+      DirectoryHelpers.receive_as(leader.id)
 
       assert {:ok, state} = Manager.sync_member(shared.party_id, target.id, member)
       assert state.exp_share == true
@@ -787,7 +803,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
       |> then(&Repo.get!(Party, &1))
       |> Repo.delete!()
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{shared.party_id}")
+      DirectoryHelpers.receive_as(leader.id)
 
       assert {:ok, state} = Manager.sync_member(shared.party_id, target.id, member)
       assert state.exp_share == true
@@ -812,7 +828,7 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
       |> then(&Repo.get!(Party, &1))
       |> Repo.delete!()
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "party:#{shared.party_id}")
+      DirectoryHelpers.receive_as(leader.id)
 
       assert {:error, :not_found} = Manager.sync_member(shared.party_id, target.id, member)
       assert {:ok, ^shared} = Manager.get(shared.party_id)
