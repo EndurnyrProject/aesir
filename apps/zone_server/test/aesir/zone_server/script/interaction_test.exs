@@ -134,13 +134,7 @@ defmodule Aesir.ZoneServer.Script.InteractionTest do
   end
 
   test "session death terminates the interaction (monitor, no link)" do
-    session =
-      spawn(fn ->
-        receive do
-          :stop -> :ok
-        end
-      end)
-
+    session = start_session_stub()
     {:ok, pid} = Interaction.start(session, HangNpc, base_ctx())
     ref = Process.monitor(pid)
 
@@ -194,7 +188,20 @@ defmodule Aesir.ZoneServer.Script.InteractionTest do
   end
 
   defp start_session_stub do
-    start_supervised!({Task, fn -> receive do: (:stop -> :ok) end}, restart: :temporary)
+    test_pid = self()
+    start_supervised!({Task, fn -> pass_frames(test_pid) end}, restart: :temporary)
+  end
+
+  # Passes the script's frames on to the test, which is the connection.
+  defp pass_frames(connection) do
+    receive do
+      :stop ->
+        :ok
+
+      {:send, _channel, _payload} = frame ->
+        send(connection, frame)
+        pass_frames(connection)
+    end
   end
 
   # A fire-and-finish interaction may exit before the monitor is installed, in

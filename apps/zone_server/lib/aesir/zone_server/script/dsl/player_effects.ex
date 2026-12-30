@@ -39,6 +39,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.ScriptVitals
+  alias Aesir.ZoneServer.Unit.Ref
 
   @scstart_noavoid 0x01
   @scstart_notickdef 0x02
@@ -183,7 +184,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
 
   defp vitals(%Ctx{source: {:item, _}} = ctx, op) do
     {game_state, damage} = ScriptVitals.apply(op.(), ctx.game_state)
-    ScriptVitals.sync(ctx.connection_pid, ctx.game_state, game_state)
+    ScriptVitals.sync(Ctx.client_pid(ctx), ctx.game_state, game_state)
     stage_script_damage(%{ctx | game_state: game_state}, damage)
   end
 
@@ -213,10 +214,12 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   (`potion_target`), for half the duration and with that unit as its source; a
   thrown potion's start cannot be avoided.
 
-  The status lives in external storage. An inline item context reconciles its
-  owning session immediately, so later reads and heals see the new maxima and
-  modifiers. A detached ctx has no unit to start it on, so the command does
-  nothing and the script goes on.
+  The status lives in the storage of the node where the player is now
+  (`Ctx.on_player_node/4`). A player gone offline, or a node that does not
+  answer, starts nothing more and the script goes on. An inline item context
+  reconciles its owning session immediately, so later reads and heals see the
+  new maxima and modifiers. A detached ctx has no unit to start it on, so the
+  command does nothing and the script goes on.
 
   A status Aesir splits into variants starts the one the values select, and
   `sc_end/2` ends whichever is held (`StatusEffect.SplitStatus`).
@@ -272,17 +275,29 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
       |> put_start_flag(:no_tick_def, flag, @scstart_notickdef)
       |> put_start_flag(:no_rate_def, flag, @scstart_noratedef)
 
-    events =
-      with {:ok, status, params} <- SplitStatus.script_start(status, unit_id, params),
-           {:ok, committed} <-
-             StatusInterpreter.apply_status_with_events(unit_type, unit_id, status, params) do
-        committed
-      else
-        {:error, _reason, committed} -> committed
-        :none -> []
-      end
+    case start_on_holder(ctx, [{unit_type, unit_id}, status, params]) do
+      {:ok, events} -> refresh_item_status(ctx, events)
+      {:error, _offline_or_unconfirmed} -> ctx
+    end
+  end
 
-    refresh_item_status(ctx, events)
+  # A thrown potion's target stands on this node, near its thrower.
+  defp start_on_holder(%Ctx{potion_target: nil} = ctx, args),
+    do: Ctx.on_player_node(ctx, __MODULE__, :start_here, args)
+
+  defp start_on_holder(_ctx, args), do: {:ok, apply(__MODULE__, :start_here, args)}
+
+  @doc false
+  @spec start_here(Ref.t(), atom(), keyword()) :: [StatusInterpreter.status_event()]
+  def start_here({unit_type, unit_id}, status, params) do
+    with {:ok, status, params} <- SplitStatus.script_start(status, unit_id, params),
+         {:ok, committed} <-
+           StatusInterpreter.apply_status_with_events(unit_type, unit_id, status, params) do
+      committed
+    else
+      {:error, _reason, committed} -> committed
+      :none -> []
+    end
   end
 
   defp refresh_item_status(%Ctx{source: {:item, _}, session_state: state} = ctx, events)
@@ -330,7 +345,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
         ctx
 
       :out_of_range ->
-        :ok = ClearBuffs.clear({:player, ctx.char_id}, [:buffs, :debuffs])
+        args = [{:player, ctx.char_id}, [:buffs, :debuffs]]
+        _ = Ctx.on_player_node(ctx, ClearBuffs, :clear, args)
         ctx
     end
   end
@@ -345,10 +361,12 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   defp end_members(ctx, members) do
     events =
       Enum.flat_map(members, fn member ->
-        {:ok, events} =
-          StatusInterpreter.remove_status_with_events(:player, ctx.char_id, member, [])
+        args = [:player, ctx.char_id, member, []]
 
-        events
+        case Ctx.on_player_node(ctx, StatusInterpreter, :remove_status_with_events, args) do
+          {:ok, {:ok, events}} -> events
+          {:error, _offline_or_unconfirmed} -> []
+        end
       end)
 
     refresh_item_status(ctx, events)
@@ -356,9 +374,10 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
 
   # The refusal is a command failure only when the player holds the status.
   defp refuse_end(ctx, status) do
-    if StatusStorage.has_status?(:player, ctx.char_id, status),
-      do: Ctx.fail(ctx, :sc_end, {:cannot_be_cleared, status}),
-      else: ctx
+    case Ctx.on_player_node(ctx, StatusStorage, :has_status?, [:player, ctx.char_id, status]) do
+      {:ok, true} -> Ctx.fail(ctx, :sc_end, {:cannot_be_cleared, status})
+      _not_held -> ctx
+    end
   end
 
   @doc """

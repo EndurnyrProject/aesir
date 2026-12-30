@@ -139,7 +139,7 @@ defmodule Aesir.ZoneServer.Script.DslEventsTest do
       ctx = attached_ctx(char_id: 42)
 
       assert Dsl.doevent(ctx, "DoeventTarget::OnHit") == ctx
-      assert_receive {:"$gen_cast", {:npc, {:queue_event, ^target_gid, "OnHit"}} = cast}
+      assert_receive {:"$gen_cast", {:npc, {:queue_event, ^target_gid, "OnHit", npc}} = cast}
       refute_received {:doevent_ran, _char_id, _gid}
 
       # The calling script holds the lock: the event waits in the queue until
@@ -154,12 +154,12 @@ defmodule Aesir.ZoneServer.Script.DslEventsTest do
       }
 
       {:noreply, state} = PlayerSession.handle_cast(cast, state)
-      assert state.npc_event_queue == [{target_gid, "OnHit"}]
+      assert state.npc_event_queue == [{target_gid, "OnHit", npc}]
 
       Process.exit(script, :kill)
       assert_receive {:DOWN, ^ref, :process, ^script, reason}
       {:noreply, state} = PlayerSession.handle_info({:DOWN, ref, :process, script, reason}, state)
-      assert_receive {:npc, {:run_queued_event, ^target_gid, "OnHit"}} = run, 500
+      assert_receive {:npc, {:run_queued_event, ^target_gid, "OnHit", ^npc}} = run, 500
       {:noreply, state} = PlayerSession.handle_info(run, state)
 
       assert_receive {:doevent_ran, 42, ^target_gid}

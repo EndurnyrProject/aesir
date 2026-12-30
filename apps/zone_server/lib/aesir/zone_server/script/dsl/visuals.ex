@@ -116,7 +116,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   def specialeffect2(%Ctx{game_state: nil} = ctx, _effect), do: ctx
 
   def specialeffect2(%Ctx{} = ctx, effect) do
-    SpecialEffect.play({:player, ctx.char_id}, effect, :area)
+    args = [{:player, ctx.char_id}, effect, :area]
+    _ = Ctx.on_player_node(ctx, SpecialEffect, :play, args)
     ctx
   end
 
@@ -331,9 +332,12 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   def soundeffectall(%Ctx{} = ctx, name, type) do
     packet = %SoundEffect{name: name, type: type}
 
-    case origin_unit(ctx) do
-      {:ok, unit_type, unit_id} -> broadcast_area(unit_type, unit_id, packet)
-      :error -> :ok
+    case origin_position(ctx) do
+      {:ok, {:ok, {x, y, map_name}}} ->
+        Broadcast.to_in_range(map_name, x, y, Config.view_range(), packet, [])
+
+      _nowhere ->
+        :ok
     end
 
     ctx
@@ -389,13 +393,16 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   defp origin_unit(%Ctx{npc_gid: gid}) when is_integer(gid), do: {:ok, :npc, gid}
   defp origin_unit(%Ctx{}), do: :error
 
-  defp broadcast_area(unit_type, unit_id, packet) do
-    case SpatialIndex.get_unit_position(unit_type, unit_id) do
-      {:ok, {x, y, map_name}} ->
-        Broadcast.to_in_range(map_name, x, y, Config.view_range(), packet, [])
+  defp origin_position(ctx) do
+    case origin_unit(ctx) do
+      {:ok, :player, char_id} ->
+        Ctx.on_player_node(ctx, SpatialIndex, :get_unit_position, [:player, char_id])
 
-      {:error, :not_found} ->
-        :ok
+      {:ok, :npc, gid} ->
+        {:ok, SpatialIndex.get_unit_position(:npc, gid)}
+
+      :error ->
+        :error
     end
   end
 
@@ -470,7 +477,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   <emote>, <target_id>`), which is how a script makes another NPC or a player
   emote — usually with a `getnpcid/2` id.
 
-  The id is resolved through `UnitRegistry`; an id that no registered unit owns
+  The attached player emotes on the node where they are now. Any other id is
+  resolved through this node's `UnitRegistry`; an id that no registered unit owns
   is treated as an NPC placement, since placed NPCs are not units. Like the
   self-anchored form this is cosmetic and best-effort: an unknown target sends
   nothing and never halts the script.
@@ -481,6 +489,11 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   def emotion(%Ctx{} = ctx, emote, _target_id)
       when is_integer(emote) and (emote < 0 or emote >= @et_max),
       do: Ctx.fail(ctx, :emotion, {:unknown_emotion, emote})
+
+  def emotion(%Ctx{char_id: target_id} = ctx, emote, target_id) when is_integer(target_id) do
+    _ = Ctx.on_player_node(ctx, Emote, :show, [{:player, target_id}, emote])
+    ctx
+  end
 
   def emotion(%Ctx{} = ctx, emote, target_id) when is_integer(target_id) do
     case UnitRegistry.unit_type_for(target_id) do

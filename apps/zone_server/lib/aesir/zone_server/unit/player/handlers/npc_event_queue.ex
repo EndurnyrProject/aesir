@@ -11,6 +11,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
   releases the next event instead of running. `OnTouch` and `OnTouch_` also
   release the next event if the player is outside the trigger bounds, NPC
   clicks are blocked or the NPC is cloaked. Hiding alone blocks neither.
+
+  An event keeps the NPC session it was raised for. The player can be on
+  another node by the time it starts: the NPC is then checked, and the event
+  run, on the node of that session, and an NPC whose session stopped or
+  restarted since runs nothing (`Npc.Session.call_home/5`).
   """
 
   require Logger
@@ -28,22 +33,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
   @dequeue_delay_ms 100
   @touch_labels ["OnTouch_", "OnTouch"]
 
-  @typedoc "A queued event: the target NPC gid and its label."
-  @type event :: {non_neg_integer(), String.t()}
+  @typedoc "A queued event: the target NPC gid, its label and the NPC session it is for."
+  @type event :: {non_neg_integer(), String.t(), pid()}
 
   @doc """
   Runs `label` on `gid` for this player now, or queues it while the player is
   busy. `module` is the NPC module when the caller already resolved it;
   otherwise it is looked up in the registry. A label the module does not
-  declare is logged and ignored.
+  declare is logged and ignored. `npc_pid` is the NPC session an event raised
+  outside this session is for; without it the NPC is one of this node.
   """
-  @spec dispatch(SessionState.t(), non_neg_integer(), String.t(), module() | nil) ::
+  @spec dispatch(SessionState.t(), non_neg_integer(), String.t(), module() | nil, pid() | nil) ::
           SessionState.t()
-  def dispatch(state, gid, label, module \\ nil) do
+  def dispatch(state, gid, label, module \\ nil, npc_pid \\ nil) do
     if SessionState.in_script?(state) do
-      enqueue(state, gid, label)
+      enqueue(state, gid, label, npc_pid)
     else
-      case start_attached(state, gid, label, module) do
+      case start_attached(state, gid, label, module, npc_pid) do
         {:ok, state} -> state
         {:error, reason} when reason in [:disabled, :touch_refused] -> release(state)
         {:error, _reason} -> state
@@ -52,12 +58,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
   end
 
   @doc "Appends the event, or logs and drops it when both slots are taken."
-  @spec enqueue(SessionState.t(), non_neg_integer(), String.t()) :: SessionState.t()
-  def enqueue(state, gid, label) do
+  @spec enqueue(SessionState.t(), non_neg_integer(), String.t(), pid() | nil) ::
+          SessionState.t()
+  def enqueue(state, gid, label, npc_pid \\ nil) do
     queue = queue(state)
 
     if length(queue) < @max_queued do
-      Map.put(state, :npc_event_queue, queue ++ [{gid, label}])
+      event = {gid, label, npc_pid || NpcSession.ensure_started(gid)}
+      Map.put(state, :npc_event_queue, queue ++ [event])
     else
       Logger.warning("npc event queue full, dropping #{inspect(label)} for gid #{gid}")
       state
@@ -74,8 +82,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
       [] ->
         state
 
-      [{gid, label} | rest] ->
-        SessionTimers.send_after({:npc, {:run_queued_event, gid, label}}, @dequeue_delay_ms)
+      [{gid, label, npc_pid} | rest] ->
+        event = {:run_queued_event, gid, label, npc_pid}
+        SessionTimers.send_after({:npc, event}, @dequeue_delay_ms)
         Map.put(state, :npc_event_queue, rest)
     end
   end
@@ -84,12 +93,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
   Runs a dequeued event: re-queued when the player is busy again, dropped
   (popping the next) when it can no longer run, started otherwise.
   """
-  @spec run_queued(SessionState.t(), non_neg_integer(), String.t()) :: SessionState.t()
-  def run_queued(state, gid, label) do
+  @spec run_queued(SessionState.t(), non_neg_integer(), String.t(), pid() | nil) ::
+          SessionState.t()
+  def run_queued(state, gid, label, npc_pid \\ nil) do
     if SessionState.in_script?(state) do
-      enqueue(state, gid, label)
+      enqueue(state, gid, label, npc_pid)
     else
-      case start_attached(state, gid, label) do
+      case start_attached(state, gid, label, nil, npc_pid) do
         {:ok, state} -> state
         {:error, _reason} -> release(state)
       end
@@ -101,26 +111,51 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
   interaction lock. The caller has already ruled out a busy player. A
   disabled NPC runs nothing.
   """
-  @spec start_attached(SessionState.t(), non_neg_integer(), String.t(), module() | nil) ::
-          {:ok, SessionState.t()} | {:error, term()}
-  def start_attached(state, gid, label, module \\ nil) do
+  @spec start_attached(
+          SessionState.t(),
+          non_neg_integer(),
+          String.t(),
+          module() | nil,
+          pid() | nil
+        ) :: {:ok, SessionState.t()} | {:error, term()}
+  def start_attached(state, gid, label, module \\ nil, npc_pid \\ nil) do
     with {:ok, module} <- resolve_module(gid, module),
-         true <- NpcSession.enabled?(gid) || {:error, :disabled},
-         true <- label not in @touch_labels or touch_allowed?(state.game_state, gid),
-         {:ok, pid} <-
-           NpcEvents.trigger_attached(gid, label, event_ctx(state, module, gid), self()) do
+         {:ok, pid} <- start_on_npc_node(gid, label, event_ctx(state, module, gid, npc_pid)) do
       ref = Process.monitor(pid)
       {:ok, SessionState.hold_npc_dialog(state, {pid, ref, gid})}
     else
-      false ->
-        {:error, :touch_refused}
-
-      {:error, :disabled} = refused ->
-        refused
+      {:error, reason} when reason in [:disabled, :touch_refused] ->
+        {:error, reason}
 
       {:error, reason} ->
         Logger.warning("npc event: #{inspect(reason)} for #{inspect(label)} (gid #{gid})")
         {:error, reason}
+    end
+  end
+
+  defp start_on_npc_node(gid, label, ctx) do
+    args = [gid, label, ctx, self()]
+
+    with {:ok, started} <- NpcSession.call_home(ctx.npc_pid, gid, __MODULE__, :start_here, args),
+         do: started
+  end
+
+  @doc """
+  Starts `label` on `gid`, an NPC of this node, for the player of `ctx`, whose
+  session `session_pid` may be on another one.
+  """
+  @spec start_here(non_neg_integer(), String.t(), Ctx.t(), pid()) ::
+          {:ok, pid()} | {:error, term()}
+  def start_here(gid, label, ctx, session_pid) do
+    cond do
+      not NpcSession.enabled?(gid) ->
+        {:error, :disabled}
+
+      label in @touch_labels and not touch_allowed?(ctx.game_state, gid) ->
+        {:error, :touch_refused}
+
+      true ->
+        NpcEvents.trigger_attached(gid, label, ctx, session_pid)
     end
   end
 
@@ -133,10 +168,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
     end
   end
 
-  defp event_ctx(state, module, gid) do
-    state
-    |> Ctx.from_session({:npc, module.npc_id()})
-    |> Map.put(:npc_gid, gid)
+  defp event_ctx(state, module, gid, npc_pid) do
+    ctx = Ctx.from_session(state, {:npc, module.npc_id()})
+    %{ctx | npc_gid: gid, npc_pid: npc_pid}
   end
 
   defp touch_allowed?(game_state, gid) do

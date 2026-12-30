@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Navigation.Target
   alias Aesir.ZoneServer.Network.MessageRouter
+  alias Aesir.ZoneServer.Npc.Session, as: NpcSession
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler, as: HomunculusCommandHandler
   alias Aesir.ZoneServer.Unit.Homunculus.Handlers.MovementHandler, as: HomunculusMovementHandler
@@ -263,15 +264,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   defp call_session(pid, message) do
-    if Process.alive?(pid) do
-      try do
-        GenServer.call(pid, message)
-      catch
-        :exit, _reason -> {:error, :target_unavailable}
-      end
-    else
-      {:error, :target_unavailable}
-    end
+    GenServer.call(pid, message)
+  catch
+    :exit, _reason -> {:error, :target_unavailable}
   end
 
   @doc """
@@ -357,11 +352,13 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @doc """
   Runs an attached NPC event for this player session on `module`'s `gid`
   (currently only `Map.Coordinator`'s OnMyMobDead owner-event dispatch, fired
-  when a mob tagged with `event:` dies to this player).
+  when a mob tagged with `event:` dies to this player). The event carries the
+  NPC session it is for, as this player can move to another node before it runs.
   """
   @spec run_attached_event(pid(), module(), non_neg_integer(), String.t()) :: :ok
   def run_attached_event(pid, module, gid, label) do
-    GenServer.cast(pid, {:npc, {:run_attached_event, module, gid, label}})
+    npc_pid = NpcSession.ensure_started(gid)
+    GenServer.cast(pid, {:npc, {:run_attached_event, module, gid, label, npc_pid}})
   end
 
   @doc """
@@ -390,6 +387,16 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   """
   def disconnect(pid) do
     GenServer.stop(pid, :normal)
+  end
+
+  @doc """
+  Ends this player's session as a closed connection does, without waiting. An
+  ordinary message, so a session the player left passes it on.
+  """
+  @spec end_session(pid()) :: :ok
+  def end_session(pid) do
+    send(pid, :connection_closed)
+    :ok
   end
 
   @doc """
@@ -763,11 +770,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   @doc """
   Runs `label` on `gid` as an attached NPC event for this player, or queues
-  it behind the script holding the player (`doevent`).
+  it behind the script holding the player (`doevent`). It carries the NPC
+  session it is for, as `run_attached_event/4` does.
   """
   @spec queue_npc_event(pid(), non_neg_integer(), String.t()) :: :ok
   def queue_npc_event(pid, gid, label),
-    do: GenServer.cast(pid, {:npc, {:queue_event, gid, label}})
+    do: GenServer.cast(pid, {:npc, {:queue_event, gid, label, NpcSession.ensure_started(gid)}})
 
   @doc """
   Offers this player the `OnTouch_` of `gid`, whose previous toucher left its
@@ -1451,10 +1459,17 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     {:noreply, NpcInteractionHandler.script_ended(state)}
   end
 
+  # A frame of a script running in its own process, already routed.
+  @impl true
+  def handle_info({:send, _channel, _payload} = frame, state) do
+    send(state.connection_pid, frame)
+    {:noreply, state}
+  end
+
   # A queued NPC event's dequeue delay elapsed.
   @impl true
-  def handle_info({:npc, {:run_queued_event, gid, label}}, state) do
-    {:noreply, NpcEventQueue.run_queued(state, gid, label)}
+  def handle_info({:npc, {:run_queued_event, gid, label, npc_pid}}, state) do
+    {:noreply, NpcEventQueue.run_queued(state, gid, label, npc_pid)}
   end
 
   @impl true
@@ -1653,8 +1668,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
-  def handle_cast({:npc, {:queue_event, gid, label}}, state) do
-    {:noreply, NpcEventQueue.dispatch(state, gid, label)}
+  def handle_cast({:npc, {:queue_event, gid, label, npc_pid}}, state) do
+    {:noreply, NpcEventQueue.dispatch(state, gid, label, nil, npc_pid)}
   end
 
   @impl true
@@ -1971,8 +1986,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
-  def handle_cast({:npc, {:run_attached_event, module, gid, label}}, state) do
-    {:noreply, NpcOwnerEventHandler.run(module, gid, label, state)}
+  def handle_cast({:npc, {:run_attached_event, module, gid, label, npc_pid}}, state) do
+    {:noreply, NpcOwnerEventHandler.run(module, gid, label, npc_pid, state)}
   end
 
   @impl true
@@ -2246,6 +2261,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
       {:"$gen_call", from, {:npc, {:detach_script, interaction_pid}}} ->
         GenServer.reply(from, :ok)
         serve_timer_quit(NpcInteractionHandler.detach_script(interaction_pid, state), pid, ref)
+
+      {:send, _channel, _payload} = frame ->
+        send(state.connection_pid, frame)
+        serve_timer_quit(state, pid, ref)
     after
       @timer_quit_timeout_ms ->
         Process.demonitor(ref, [:flush])

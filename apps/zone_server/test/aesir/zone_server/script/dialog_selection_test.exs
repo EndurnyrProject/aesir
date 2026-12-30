@@ -40,14 +40,17 @@ defmodule Aesir.ZoneServer.Script.DialogSelectionTest do
   end
 
   test "out-of-range and zero choices disconnect instead of reaching a helper branch" do
-    # The Agent standing in for the session takes no casts.
+    # The stand-in session takes no casts.
     stub(PlayerSession, :script_paused, fn _session, _interaction -> :ok end)
     test_pid = self()
 
     for choice <- [0, 3] do
       owner =
         start_supervised!(
-          Supervisor.child_spec({Agent, fn -> :alive end}, id: choice, restart: :temporary)
+          Supervisor.child_spec({Task, fn -> serve(test_pid) end},
+            id: choice,
+            restart: :temporary
+          )
         )
 
       owner_ref = Process.monitor(owner)
@@ -72,6 +75,18 @@ defmodule Aesir.ZoneServer.Script.DialogSelectionTest do
       send(pid, {:npc_interact, %NpcInteract{npc_id: @gid, response: {:choice, choice}}})
       assert_receive {:DOWN, ^owner_ref, :process, ^owner, :normal}
       assert_receive {:DOWN, ^ref, :process, ^pid, :normal}
+    end
+  end
+
+  # Passes frames on to the test, which is the connection, until it closes.
+  defp serve(connection) do
+    receive do
+      :connection_closed ->
+        :ok
+
+      {:send, _channel, _payload} = frame ->
+        send(connection, frame)
+        serve(connection)
     end
   end
 end

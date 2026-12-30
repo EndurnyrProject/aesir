@@ -203,7 +203,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcActionBlockTest do
 
       state =
         walking_state(63, 50, [])
-        |> Map.put(:npc_event_queue, [{mob_gid, "OnMyMobDead"}])
+        |> Map.put(:npc_event_queue, [{mob_gid, "OnMyMobDead", nil}])
 
       handed = TouchHandler.handle_handoff(state, gid, MapSet.new())
 
@@ -211,7 +211,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcActionBlockTest do
       assert MapSet.member?(handed.game_state.inside_npc_areas, gid)
       assert handed.interaction_lock == nil
       refute_receive :touched_once, 50
-      assert_receive {:npc, {:run_queued_event, ^mob_gid, "OnMyMobDead"}}, 500
+      assert_receive {:npc, {:run_queued_event, ^mob_gid, "OnMyMobDead", nil}}, 500
     end
 
     test "queued touches are dropped in turn and a non-touch event behind them starts" do
@@ -221,15 +221,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcActionBlockTest do
 
       state =
         walking_state(61, 50, [])
-        |> Map.put(:npc_event_queue, [{once_gid, "OnTouch_"}, {mob_gid, "OnMyMobDead"}])
+        |> Map.put(:npc_event_queue, [
+          {once_gid, "OnTouch_", nil},
+          {mob_gid, "OnMyMobDead", nil}
+        ])
 
       first = NpcEventQueue.run_queued(state, touch_gid, "OnTouch")
       assert first.interaction_lock == nil
-      assert_receive {:npc, {:run_queued_event, ^once_gid, "OnTouch_"}}, 500
+      assert_receive {:npc, {:run_queued_event, ^once_gid, "OnTouch_", nil}}, 500
 
       second = NpcEventQueue.run_queued(first, once_gid, "OnTouch_")
       assert second.interaction_lock == nil
-      assert_receive {:npc, {:run_queued_event, ^mob_gid, "OnMyMobDead"}}, 500
+      assert_receive {:npc, {:run_queued_event, ^mob_gid, "OnMyMobDead", nil}}, 500
 
       ran = NpcEventQueue.run_queued(second, mob_gid, "OnMyMobDead")
 

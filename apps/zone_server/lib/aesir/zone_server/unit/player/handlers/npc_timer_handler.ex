@@ -18,6 +18,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandler do
   the NPC. Labels are armed from the scheduled time of the one before, as the
   reference's timer loop passes the scheduled tick to the fire.
 
+  The player can be on another node than the NPC. The slot then stays with the
+  player's session, and each label runs on the NPC's node, only while the NPC
+  session the slot came from still runs there (`Npc.Session.call_home/5`).
+
   On logout `quit/1` drops the slot and runs the NPC's `OnTimerQuit` label,
   if it declares one, attached to this player.
   """
@@ -96,7 +100,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandler do
   """
   @spec fire(SessionState.t(), reference()) :: SessionState.t()
   def fire(%{npc_timer: %{ref: ref} = slot} = state, ref) do
-    %{gid: gid, npc_pid: npc_pid, deadline: deadline, pending: [{due_ms, label} | rest]} = slot
+    %{deadline: deadline, pending: [{due_ms, label} | rest]} = slot
     now = now_ms()
     tick = if (now - deadline) in 0..1000, do: deadline, else: now
 
@@ -110,7 +114,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandler do
           arm(state, slot, rest, tick + next_ms - due_ms)
       end
 
-    if NpcSession.whereis(gid) == npc_pid, do: run(state, gid, label, due_ms), else: state
+    # The label can wait behind a running script, and the player can change
+    # sessions meanwhile, so the start reads the state it is granted with.
+    npc = Map.take(slot, [:gid, :npc_pid])
+    start = &start_label(&1, npc, label, due_ms, :fire)
+    NpcInteractionHandler.attach(state, {:start, start, npc.gid})
   end
 
   def fire(state, _ref), do: state
@@ -121,10 +129,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandler do
   or `nil` when there was no slot or no such label.
   """
   @spec quit(SessionState.t()) :: {SessionState.t(), pid() | nil}
-  def quit(%{npc_timer: %{gid: gid, pending: [{due_ms, _label} | _rest]}} = state) do
+  def quit(%{npc_timer: %{pending: [{due_ms, _label} | _rest]} = slot} = state) do
     state = stop(state)
 
-    case start_label(state, gid, @quit_label, due_ms, :quit) do
+    case start_label(state, slot, @quit_label, due_ms, :quit) do
       {:ok, pid} -> {state, pid}
       {:error, _no_handler} -> {state, nil}
     end
@@ -146,19 +154,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandler do
 
   defp now_ms, do: System.monotonic_time(:millisecond)
 
-  defp run(state, gid, label, due_ms) do
-    start = fn -> start_label(state, gid, label, due_ms, :fire) end
-    NpcInteractionHandler.attach(state, {:start, start, gid})
-  end
-
-  defp start_label(state, gid, label, due_ms, kind) do
-    case NpcRegistry.module_for_unit(gid) do
-      {:ok, {module, _placement}} ->
-        ctx = state |> Ctx.from_session({:npc, module.npc_id()}) |> Map.put(:npc_gid, gid)
-        NpcEvents.trigger_timer_attached(gid, label, ctx, self(), due_ms, kind)
-
-      :error ->
-        {:error, :no_handler}
+  defp start_label(state, %{gid: gid, npc_pid: npc_pid}, label, due_ms, kind) do
+    with {:ok, {module, _placement}} <- NpcRegistry.module_for_unit(gid),
+         ctx = Ctx.from_session(state, {:npc, module.npc_id()}),
+         ctx = %{ctx | npc_gid: gid, npc_pid: npc_pid},
+         args = [gid, label, ctx, self(), due_ms, kind],
+         {:ok, started} <-
+           NpcSession.call_home(npc_pid, gid, NpcEvents, :trigger_timer_attached, args) do
+      started
+    else
+      :error -> {:error, :no_handler}
+      {:error, _npc_gone} = error -> error
     end
   end
 end

@@ -3,14 +3,20 @@ defmodule Aesir.ZoneServer.Npc.EventsTest do
 
   @moduletag :capture_log
 
+  import Aesir.TestWait
   import ExUnit.CaptureLog
 
   alias Aesir.Net.NpcDialog
   alias Aesir.Net.NpcInteract
   alias Aesir.ZoneServer.Npc.Events
+  alias Aesir.ZoneServer.Npc.InteractionSupervisor
   alias Aesir.ZoneServer.Npc.Registry
+  alias Aesir.ZoneServer.Npc.Session, as: NpcSession
   alias Aesir.ZoneServer.Script.Ctx
+  alias Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue
+  alias Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.SessionState
 
   defmodule NamedNpcA do
     use Aesir.ZoneServer.Npc,
@@ -91,6 +97,23 @@ defmodule Aesir.ZoneServer.Npc.EventsTest do
 
     @impl true
     def on_event("OnTouch", ctx), do: ctx |> mes("touched") |> close()
+  end
+
+  defmodule RaisedNpc do
+    use Aesir.ZoneServer.Npc,
+      spawn: [%{map: "prontera", x: 55, y: 55, sprite: 58, name: "Raised"}]
+
+    @impl true
+    def on_talk(ctx), do: ctx
+
+    @impl true
+    def on_event("OnTimer30", ctx), do: ran(ctx, "OnTimer30")
+    def on_event("OnHit", ctx), do: ran(ctx, "OnHit")
+
+    defp ran(ctx, label) do
+      send(:events_test_probe, {:ran, label})
+      ctx
+    end
   end
 
   setup do
@@ -204,6 +227,68 @@ defmodule Aesir.ZoneServer.Npc.EventsTest do
     end
   end
 
+  describe "a script raised for one NPC session" do
+    setup do
+      Registry.reload([RaisedNpc])
+      [{RaisedNpc, placement}] = Registry.entries()
+      gid = Registry.entity_id(placement)
+      npc_pid = NpcSession.ensure_started(gid)
+      on_exit(fn -> NpcSession.stop(gid) end)
+
+      scripts = start_supervised!(Task.Supervisor)
+      Process.put({InteractionSupervisor, :server}, scripts)
+      {:ok, gid: gid, npc_pid: npc_pid, scripts: scripts}
+    end
+
+    for label <- ["OnTimer30", "OnHit"] do
+      test "#{label} runs for the session holding the player", %{gid: gid, npc_pid: npc_pid} do
+        state = start_label(unquote(label), gid, npc_pid)
+
+        assert {_script, _ref, ^gid} = state.interaction_lock
+        assert_receive {:ran, unquote(label)}
+      end
+
+      test "#{label} never runs when the NPC restarts while the script starts",
+           %{gid: gid, npc_pid: npc_pid, scripts: scripts} do
+        :sys.suspend(scripts)
+
+        restart =
+          Task.async(fn ->
+            assert_eventually(fn ->
+              Process.info(scripts, :message_queue_len) == {:message_queue_len, 1}
+            end)
+
+            :ok = NpcSession.stop(gid)
+            restarted = NpcSession.ensure_started(gid)
+            :sys.resume(scripts)
+            restarted
+          end)
+
+        state = start_label(unquote(label), gid, npc_pid)
+        restarted = Task.await(restart)
+
+        assert {script, ref, ^gid} = state.interaction_lock
+        assert_receive {:DOWN, ^ref, :process, ^script, _reason}
+        refute_received {:ran, _label}
+        assert :sys.get_state(restarted).runs == %{}
+      end
+    end
+
+    test "never runs when it starts after the session gave up on it",
+         %{gid: gid, npc_pid: npc_pid, scripts: scripts} do
+      ctx = %{base_ctx(gid) | npc_pid: npc_pid}
+      start = [npc_pid, gid, Events, :trigger_attached, [gid, "OnHit", ctx, self()]]
+      :sys.suspend(scripts)
+
+      assert catch_error(:erpc.call(node(), NpcSession, :run_home, start, 50)) ==
+               {:erpc, :timeout}
+
+      :sys.resume(scripts)
+      assert [_late_script] = Task.Supervisor.children(scripts)
+      refute_receive {:ran, _label}, 100
+    end
+  end
+
   describe "crash isolation" do
     test "a raising detached handler crashes only its own task" do
       Registry.reload([CrashingNpc, NamedNpcA])
@@ -232,6 +317,20 @@ defmodule Aesir.ZoneServer.Npc.EventsTest do
 
       assert :ok = Events.trigger("Dup#pt::OnStart")
       assert_receive {:fired, NamedNpcA, _gid}
+    end
+  end
+
+  defp start_label(label, gid, npc_pid) do
+    game_state = %PlayerState{character_id: 1, account_id: 100}
+    state = %SessionState{game_state: game_state, connection_pid: self()}
+
+    case label do
+      "OnTimer30" ->
+        state = NpcTimerHandler.start(state, gid, 0, npc_pid)
+        NpcTimerHandler.fire(state, state.npc_timer.ref)
+
+      "OnHit" ->
+        NpcEventQueue.run_queued(state, gid, "OnHit", npc_pid)
     end
   end
 

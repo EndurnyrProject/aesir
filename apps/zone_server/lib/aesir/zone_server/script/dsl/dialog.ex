@@ -112,7 +112,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Dialog do
       ctx = Variables.set_temp_var(%{ctx | page: []}, :menu, logical)
       {ctx, logical}
     else
-      PlayerSession.disconnect(ctx.session_pid)
+      PlayerSession.end_session(ctx.session_pid)
       exit(:normal)
     end
   end
@@ -218,7 +218,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Dialog do
       options: options
     }
 
-    MessageRouter.send_to(ctx.connection_pid, dialog)
+    MessageRouter.send_to(Ctx.client_pid(ctx), dialog)
   end
 
   # The single shared blocking receive for every suspending dialog primitive.
@@ -268,8 +268,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.Dialog do
   end
 
   @spec abandon(Ctx.t()) :: no_return()
-  defp abandon(%Ctx{connection_pid: connection_pid}) do
-    MessageRouter.send_to(connection_pid, %Cutin{image: "", type: 255})
+  defp abandon(%Ctx{} = ctx) do
+    MessageRouter.send_to(Ctx.client_pid(ctx), %Cutin{image: "", type: 255})
     exit(:normal)
   end
 

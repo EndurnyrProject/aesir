@@ -529,7 +529,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       test_pid = self()
 
       held = SessionState.hold_npc_dialog(movepos_state(id), {script, make_ref(), 1})
-      held = %{held | dialog_attaches: [{:start, fn -> {:error, :no_handler} end, 2}]}
+      held = %{held | dialog_attaches: [{:start, fn _state -> {:error, :no_handler} end, 2}]}
 
       MovementHandler.retouch(held, fn {outcome, state} ->
         send(test_pid, {:continued, outcome})

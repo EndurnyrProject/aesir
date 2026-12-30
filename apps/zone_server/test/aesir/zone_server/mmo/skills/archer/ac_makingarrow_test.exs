@@ -41,6 +41,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcMakingarrowTest do
 
     @impl true
     def handle_cast(_message, state), do: {:noreply, state}
+
+    # Passes the script's frames on to the test, which is the connection.
+    @impl true
+    def handle_info(:connection_closed, state), do: {:stop, :normal, state}
+
+    def handle_info({:send, _channel, _payload} = frame, {_game_state, test_pid} = state) do
+      send(test_pid, frame)
+      {:noreply, state}
+    end
   end
 
   # Accepts the material's removal and refuses the arrows.
@@ -65,6 +74,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Archer.AcMakingarrowTest do
 
     @impl true
     def handle_cast(_message, state), do: {:noreply, state}
+
+    # Passes the script's frames on to the test, which is the connection.
+    @impl true
+    def handle_info({:send, _channel, _payload} = frame, {_game_state, test_pid} = state) do
+      send(test_pid, frame)
+      {:noreply, state}
+    end
   end
 
   setup do

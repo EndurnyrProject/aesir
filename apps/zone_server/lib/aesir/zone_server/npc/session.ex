@@ -138,6 +138,7 @@ defmodule Aesir.ZoneServer.Npc.Session do
   alias Aesir.ZoneServer.Npc.Shop
   alias Aesir.ZoneServer.Npc.Warp
   alias Aesir.ZoneServer.Npc.Warps
+  alias Aesir.ZoneServer.Script.Interaction
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
@@ -304,11 +305,20 @@ defmodule Aesir.ZoneServer.Npc.Session do
   end
 
   @doc """
-  Opens a label run for the calling process, starting the session if
-  needed: until `end_run/1`, its timer commands on this NPC see the run's
-  view (see "Label runs" in the moduledoc).
+  Opens a label run for the calling process: until `end_run/1`, its timer
+  commands on this NPC see the run's view (see "Label runs" in the moduledoc).
+
+  A gid starts the session if needed. A label raised for one session names its
+  pid instead, and answers `:stale_npc` once that session is gone, even when
+  the NPC has started another.
   """
-  @spec begin_run(non_neg_integer(), run_kind()) :: :ok
+  @spec begin_run(non_neg_integer() | pid(), run_kind()) :: :ok | {:error, :stale_npc}
+  def begin_run(npc_pid, kind) when is_pid(npc_pid) do
+    GenServer.call(npc_pid, {:begin_run, kind})
+  catch
+    :exit, {reason, {GenServer, :call, _args}} when reason != :timeout -> {:error, :stale_npc}
+  end
+
   def begin_run(gid, kind) do
     gid |> ensure_started() |> GenServer.call({:begin_run, kind})
   end
@@ -349,6 +359,57 @@ defmodule Aesir.ZoneServer.Npc.Session do
       [{pid, _value}] -> pid
       [] -> nil
     end
+  end
+
+  @doc """
+  Starts a script for `gid` on the node of `npc_pid`, the session a player's
+  attached timer or queued event came from, provided `gid` still has that
+  session there. The function starts it with `npc_pid` in its ctx and answers
+  as `Interaction.start/4` does. An NPC that stopped or restarted applies
+  nothing and answers `:stale_npc`.
+
+  Called by the player's session, which takes the script it is given. The script
+  waits to be told so (`Interaction.hold/1`). A node that is lost, stopping or
+  silent for a second answers `:unconfirmed`: what it may still start is never
+  told, so it never runs, and nothing is sent again.
+
+  Without `npc_pid` the NPC is one of this node and is not checked.
+  """
+  @spec call_home(pid() | nil, non_neg_integer(), module(), atom(), list()) ::
+          {:ok, term()} | {:error, :stale_npc | :unconfirmed}
+  def call_home(nil, _gid, module, function, args), do: {:ok, apply(module, function, args)}
+
+  def call_home(npc_pid, gid, module, function, args) do
+    answer = ask_home(npc_pid, gid, module, function, args)
+    with {:ok, {:ok, script}} <- answer, do: Interaction.hold(script)
+    answer
+  end
+
+  defp ask_home(npc_pid, gid, module, function, args) when node(npc_pid) == node(),
+    do: run_home(npc_pid, gid, module, function, args)
+
+  defp ask_home(npc_pid, gid, module, function, args) do
+    :erpc.call(
+      node(npc_pid),
+      __MODULE__,
+      :run_home,
+      [npc_pid, gid, module, function, args],
+      1_000
+    )
+  catch
+    # The caller is a player's session, which must outlive the NPC's node.
+    kind, reason ->
+      Logger.error("npc #{gid} on #{node(npc_pid)} did not answer: #{inspect({kind, reason})}")
+      {:error, :unconfirmed}
+  end
+
+  @doc false
+  @spec run_home(pid(), non_neg_integer(), module(), atom(), list()) ::
+          {:ok, term()} | {:error, :stale_npc}
+  def run_home(npc_pid, gid, module, function, args) do
+    if whereis(gid) == npc_pid,
+      do: {:ok, apply(module, function, args)},
+      else: {:error, :stale_npc}
   end
 
   @doc """

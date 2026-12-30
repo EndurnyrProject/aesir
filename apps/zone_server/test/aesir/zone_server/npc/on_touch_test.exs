@@ -457,8 +457,8 @@ defmodule Aesir.ZoneServer.Npc.OnTouchTest do
       dropped = NpcEventQueue.dispatch(state, gid, "OnTouch", TouchNpc)
 
       assert dropped.interaction_lock == nil
-      assert dropped.npc_event_queue == [{gid, "OnTouch"}]
-      assert_receive {:npc, {:run_queued_event, ^next, "OnTouch_"}}, 500
+      assert [{^gid, "OnTouch", _npc}] = dropped.npc_event_queue
+      assert_receive {:npc, {:run_queued_event, ^next, "OnTouch_", _npc}}, 500
     end
 
     test "a direct touch outside the trigger area releases the next event" do
@@ -469,7 +469,7 @@ defmodule Aesir.ZoneServer.Npc.OnTouchTest do
       dropped = NpcEventQueue.dispatch(state, gid, "OnTouch")
 
       assert dropped.interaction_lock == nil
-      assert_receive {:npc, {:run_queued_event, ^next, "OnTouch_"}}, 500
+      assert_receive {:npc, {:run_queued_event, ^next, "OnTouch_", _npc}}, 500
     end
 
     test "a cloaked handoff keeps the claim but does not start the script" do
@@ -624,7 +624,7 @@ defmodule Aesir.ZoneServer.Npc.OnTouchTest do
       {:noreply, state} = MovementHandler.handle_movement_tick(state)
 
       refute_receive {:touched, TouchNpc}, 50
-      assert state.npc_event_queue == [{gid, "OnTouch"}]
+      assert [{^gid, "OnTouch", _npc}] = state.npc_event_queue
       assert MapSet.member?(state.game_state.inside_npc_areas, gid)
 
       Process.exit(lock_pid, :kill)
@@ -637,7 +637,7 @@ defmodule Aesir.ZoneServer.Npc.OnTouchTest do
       assert state.npc_event_queue == []
       refute_receive {:touched, TouchNpc}, 50
 
-      assert_receive {:npc, {:run_queued_event, ^gid, "OnTouch"}} = message, 500
+      assert_receive {:npc, {:run_queued_event, ^gid, "OnTouch", _npc}} = message, 500
       {:noreply, state} = PlayerSession.handle_info(message, state)
 
       assert_receive {:touched, TouchNpc}
@@ -650,7 +650,7 @@ defmodule Aesir.ZoneServer.Npc.OnTouchTest do
 
       state = %{walking_state(58, 50, [{59, 50}]) | interaction_lock: {lock_pid, lock_ref, 999}}
       {:noreply, state} = MovementHandler.handle_movement_tick(state)
-      assert state.npc_event_queue == [{gid, "OnTouch"}]
+      assert [{^gid, "OnTouch", _npc}] = state.npc_event_queue
 
       moved = %{state | game_state: %{state.game_state | x: 70, y: 60}}
       Process.exit(lock_pid, :kill)
@@ -659,7 +659,7 @@ defmodule Aesir.ZoneServer.Npc.OnTouchTest do
       {:noreply, moved} =
         PlayerSession.handle_info({:DOWN, lock_ref, :process, lock_pid, reason}, moved)
 
-      assert_receive {:npc, {:run_queued_event, ^gid, "OnTouch"}} = message, 500
+      assert_receive {:npc, {:run_queued_event, ^gid, "OnTouch", _npc}} = message, 500
       {:noreply, moved} = PlayerSession.handle_info(message, moved)
 
       refute_receive {:touched, TouchNpc}, 50
@@ -692,12 +692,12 @@ defmodule Aesir.ZoneServer.Npc.OnTouchTest do
 
       state =
         walking_state(90, 50, [])
-        |> Map.put(:npc_event_queue, [{1, "OnA"}, {2, "OnB"}])
+        |> Map.put(:npc_event_queue, [{1, "OnA", self()}, {2, "OnB", self()}])
         |> Map.put(:interaction_lock, {lock_pid, lock_ref, 999})
 
       queued = TouchHandler.handle_handoff(state, gid, MapSet.new())
 
-      assert queued.npc_event_queue == [{1, "OnA"}, {2, "OnB"}]
+      assert queued.npc_event_queue == [{1, "OnA", self()}, {2, "OnB", self()}]
       assert Touch.toucher(gid) == @char_id
       assert MapSet.member?(queued.game_state.inside_npc_areas, gid)
       Process.exit(lock_pid, :kill)

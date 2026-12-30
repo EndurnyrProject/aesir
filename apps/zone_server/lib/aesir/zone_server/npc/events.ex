@@ -230,17 +230,23 @@ defmodule Aesir.ZoneServer.Npc.Events do
 
   `base_ctx` and `session_pid` are supplied by the caller exactly as they
   would be to `Interaction.start/3`; this function does not build player
-  contexts itself.
+  contexts itself. An event whose ctx names the NPC session it was raised for
+  (`npc_pid`) runs nothing once that session is gone.
   """
   @spec trigger_attached(non_neg_integer(), String.t(), Ctx.t(), pid()) ::
           {:ok, pid()} | {:error, term()}
   def trigger_attached(gid, label, %Ctx{} = base_ctx, session_pid) do
     with {:ok, {module, _placement}} <- Registry.module_for_unit(gid),
          true <- label in module.events() do
-      Interaction.start(session_pid, module, base_ctx, fn ctx -> module.on_event(label, ctx) end)
+      Interaction.start(session_pid, module, base_ctx, &run_raised(module, label, &1))
     else
       _not_handled -> {:error, :no_handler}
     end
+  end
+
+  @spec run_raised(module(), String.t(), Ctx.t()) :: term()
+  defp run_raised(module, label, %Ctx{npc_gid: gid, npc_pid: npc_pid} = ctx) do
+    if npc_pid == nil or npc_pid == NpcSession.whereis(gid), do: module.on_event(label, ctx)
   end
 
   @doc """
@@ -252,8 +258,9 @@ defmodule Aesir.ZoneServer.Npc.Events do
   are back. A quit run of the attached player itself detaches it.
 
   Unlike `trigger_attached/4` the NPC's enabled state is not checked: a timer
-  fires regardless. Returns `{:error, :no_handler}` when `gid` does not resolve
-  or does not declare `label`.
+  fires regardless. The run opens on the NPC session the ctx names (`npc_pid`),
+  so a label raised for one that is gone runs nothing. Returns
+  `{:error, :no_handler}` when `gid` does not resolve or does not declare `label`.
   """
   @spec trigger_timer_attached(
           non_neg_integer(),
@@ -274,19 +281,20 @@ defmodule Aesir.ZoneServer.Npc.Events do
     end
   end
 
-  # Runs `fun` inside a label run of `gid` (none for `nil`). The ctx carries
+  # Runs `fun` inside a label run of `gid` (none for `nil`), on the NPC session
+  # the ctx names if any: once that one is gone, `fun` does not run. The ctx carries
   # the run so the script's first wait closes it; the end closes it otherwise.
   @spec in_label_run(non_neg_integer(), NpcSession.run_kind() | nil, Ctx.t(), (Ctx.t() -> term())) ::
           term()
   defp in_label_run(_gid, nil, ctx, fun), do: fun.(ctx)
 
   defp in_label_run(gid, kind, ctx, fun) do
-    :ok = NpcSession.begin_run(gid, kind)
-
-    try do
-      fun.(%{ctx | timer_run: gid})
-    after
-      NpcSession.end_run(gid)
+    with :ok <- NpcSession.begin_run(ctx.npc_pid || gid, kind) do
+      try do
+        fun.(%{ctx | timer_run: gid})
+      after
+        NpcSession.end_run(gid)
+      end
     end
   end
 

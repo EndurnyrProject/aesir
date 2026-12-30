@@ -21,6 +21,15 @@ defmodule Aesir.ZoneServer.Script.Ctx do
   the interaction holds on its session so a blocking primitive can exit cleanly
   if the session dies.
 
+  `npc_pid` is the NPC session an attached timer label or queued event was raised
+  for. A script that carries it runs only once the player's session holds it
+  (`Interaction.hold/1`), and only while the NPC still has that session.
+
+  The player can move to a session on another node while such a script runs.
+  `session_pid` then still names the session they left, which passes messages
+  on: packets go through it (`client_pid/1`), and the player's node-local rows
+  are reached by character id (`on_player_node/4`), never by `node(session_pid)`.
+
   Ordinary item scripts run inside the owning session. Their `session_state`
   carries that session through inline operations without calling its own mailbox;
   `game_state` remains the current script snapshot, and the two meet only in
@@ -57,6 +66,7 @@ defmodule Aesir.ZoneServer.Script.Ctx do
 
   require Logger
 
+  alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.ScriptVitals
   alias Aesir.ZoneServer.Unit.Player.SessionState
@@ -118,6 +128,7 @@ defmodule Aesir.ZoneServer.Script.Ctx do
     field :session_pid, pid() | nil, default: nil
     field :session_state, inline_session() | nil, default: nil
     field :npc_gid, non_neg_integer() | nil, default: nil
+    field :npc_pid, pid() | nil, default: nil
     field :page, [String.t()], default: []
     field :mes_active, boolean(), default: false
     field :session_ref, reference() | nil, default: nil
@@ -172,6 +183,32 @@ defmodule Aesir.ZoneServer.Script.Ctx do
     {reply, state} = fun.(%{state | game_state: ctx.game_state})
     {reply, %{ctx | game_state: state.game_state, session_state: state}}
   end
+
+  @doc """
+  The process that delivers a packet to the script's player.
+
+  A script in a process of its own sends through the player's session, which
+  knows their connection even after they moved to another node. One running
+  inside the session sends to the connection itself, keeping the packet order.
+  """
+  @spec client_pid(t()) :: pid() | nil
+  def client_pid(%__MODULE__{session_pid: nil, connection_pid: pid}), do: pid
+  def client_pid(%__MODULE__{session_pid: pid}), do: pid
+
+  @doc """
+  Applies a function that reads or writes the attached player's node-local rows
+  (statuses, unit registry, position) on the node where the player is now.
+
+  A script running inside the session applies it in place. `:unconfirmed` means
+  the function may have run, so it must not be sent again.
+  """
+  @spec on_player_node(t(), module(), atom(), list()) ::
+          {:ok, term()} | {:error, :not_online | :unconfirmed}
+  def on_player_node(%__MODULE__{session_pid: nil}, module, function, args),
+    do: {:ok, apply(module, function, args)}
+
+  def on_player_node(%__MODULE__{char_id: char_id}, module, function, args),
+    do: Directory.on_node(char_id, module, function, args)
 
   @doc """
   Ends the script: the command did what a buildin that sets the script state

@@ -62,7 +62,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Skills do
              {ctx.game_state.x, ctx.game_state.y},
              ctx.game_state.map_name
            ),
-         {:ok, _} <- SkillInterpreter.npc_cast(caster, definition.id, level, {:unit, ctx.char_id}) do
+         {:ok, _} <- cast_on_player(ctx, caster, definition.id, level) do
       :ok
     else
       :error ->
@@ -75,6 +75,11 @@ defmodule Aesir.ZoneServer.Script.Dsl.Skills do
     end
 
     ctx
+  end
+
+  defp cast_on_player(ctx, caster, skill_id, level) do
+    args = [caster, skill_id, level, {:unit, ctx.char_id}]
+    with {:ok, cast} <- Ctx.on_player_node(ctx, SkillInterpreter, :npc_cast, args), do: cast
   end
 
   @doc """

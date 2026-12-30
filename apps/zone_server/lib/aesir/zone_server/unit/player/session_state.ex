@@ -56,6 +56,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
   alias Aesir.ZoneServer.Unit.Homunculus.Runtime
   alias Aesir.ZoneServer.Unit.Pet.PetState
   alias Aesir.ZoneServer.Unit.Pet.Runtime, as: PetRuntime
+  alias Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandler
   alias Aesir.ZoneServer.Unit.Player.NaturalHeal.Timing
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -75,12 +76,12 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
   @typedoc """
   A script waiting to attach to the player while the script holding them is
   between two waits (rAthena only ever attaches over a script that waits):
-  a timer label to start, or a running script asking through
-  `PlayerSession.attach_script/4`, answered once it attaches; or the rest of a
-  move to run once that script yields.
+  a timer label to start from the state the player has then, or a running
+  script asking through `PlayerSession.attach_script/4`, answered once it
+  attaches; or the rest of a move to run once that script yields.
   """
   @type dialog_attach ::
-          {:start, (-> {:ok, pid()} | {:error, term()}), non_neg_integer()}
+          {:start, (map() -> {:ok, pid()} | {:error, term()}), non_neg_integer()}
           | {:reply, GenServer.from(), pid(), non_neg_integer()}
           | {:continue, :cast | :touch, (map() -> map())}
 
@@ -177,7 +178,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
     field :canlog_at, integer()
     field :input_at, integer()
     field :lingering, reference()
-    field :npc_event_queue, [{non_neg_integer(), String.t()}], default: []
+    field :npc_event_queue, [NpcEventQueue.event()], default: []
     field :npc_timer, NpcTimerHandler.slot()
     field :regen_timing, Timing.t(), default: %Timing{}
     field :castle_regen_map, String.t()

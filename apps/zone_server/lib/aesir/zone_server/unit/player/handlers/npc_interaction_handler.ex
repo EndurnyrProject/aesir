@@ -398,14 +398,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
   defp grant(state, {:continue, _owner, continue}), do: continue.(state)
 
   defp grant(state, {:start, start, gid}) do
-    case start.() do
+    case start.(state) do
       {:ok, pid} -> SessionState.take_over_npc_dialog(state, {pid, Process.monitor(pid), gid})
       {:error, _no_handler} -> state
     end
   end
 
   defp grant(state, {:reply, from, pid, gid}) do
-    if Process.alive?(pid) do
+    # Only a script of this node can be checked. The monitor frees the player from
+    # one of another node that is gone.
+    if node(pid) != node() or Process.alive?(pid) do
       state = SessionState.take_over_npc_dialog(state, {pid, Process.monitor(pid), gid})
       GenServer.reply(from, {:ok, attach_info(state)})
       state

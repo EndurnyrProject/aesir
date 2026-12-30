@@ -25,7 +25,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcOwnerEventHandlerTest do
 
     assert {:noreply, started} =
              PlayerSession.handle_cast(
-               {:npc, {:run_attached_event, EventNpc, 77, "OnMyMobDead"}},
+               {:npc, {:run_attached_event, EventNpc, 77, "OnMyMobDead", nil}},
                state()
              )
 
@@ -41,11 +41,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcOwnerEventHandlerTest do
 
     assert {:noreply, queued} =
              PlayerSession.handle_cast(
-               {:npc, {:run_attached_event, EventNpc, 77, "OnMyMobDead"}},
+               {:npc, {:run_attached_event, EventNpc, 77, "OnMyMobDead", self()}},
                initial
              )
 
-    assert queued.npc_event_queue == [{77, "OnMyMobDead"}]
+    assert queued.npc_event_queue == [{77, "OnMyMobDead", self()}]
     assert %{queued | npc_event_queue: []} == initial
     Process.exit(script, :kill)
   end
@@ -71,7 +71,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcOwnerEventHandlerTest do
 
     assert {:noreply, started} =
              PlayerSession.handle_cast(
-               {:npc, {:run_attached_event, EventNpc, 77, "OnMyMobDead"}},
+               {:npc, {:run_attached_event, EventNpc, 77, "OnMyMobDead", nil}},
                initial
              )
 

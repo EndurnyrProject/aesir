@@ -29,6 +29,15 @@ defmodule Aesir.ZoneServer.Script.Interaction do
   `Process.link` between them: a link is bidirectional and would propagate an
   interaction crash to the session, defeating the crash isolation a monitor
   preserves.
+
+  A script started through `Npc.Session.call_home/5` (its ctx has an `npc_pid`)
+  first waits for the session to take it (`hold/1`). The session can be on another
+  node and give up on a slow start, and a script no session holds must not run:
+  it ends when the session does, or after five seconds.
+
+  The process runs on the node of its NPC. A player who moves to another node
+  keeps it: the session they left stays up while this process monitors it, and
+  passes the script's requests and packets on.
   """
 
   alias Aesir.ZoneServer.Script.Ctx
@@ -37,6 +46,7 @@ defmodule Aesir.ZoneServer.Script.Interaction do
   @typep entry_fn :: (Ctx.t() -> term())
 
   @supervisor Aesir.ZoneServer.Npc.InteractionSupervisor
+  @hold_timeout_ms 5_000
 
   @spec supervisor() :: Supervisor.supervisor()
   defp supervisor do
@@ -67,6 +77,16 @@ defmodule Aesir.ZoneServer.Script.Interaction do
   end
 
   @doc """
+  Lets a script that waits for its session run: the session that calls this holds
+  the player for it before it handles another message.
+  """
+  @spec hold(pid()) :: :ok
+  def hold(script) do
+    send(script, :script_held)
+    :ok
+  end
+
+  @doc """
   The interaction entry point: monitors the session, runs `on_talk`, then exits.
 
   Public so it can be the function handed to `Task.Supervisor.start_child/2`.
@@ -87,11 +107,21 @@ defmodule Aesir.ZoneServer.Script.Interaction do
         session_ref: session_ref
     }
 
-    ctx
-    |> run_entry(entry_fn)
-    |> auto_close()
+    if held?(ctx), do: ctx |> run_entry(entry_fn) |> auto_close()
 
     exit(:normal)
+  end
+
+  @spec held?(Ctx.t()) :: boolean()
+  defp held?(%Ctx{npc_pid: nil}), do: true
+
+  defp held?(%Ctx{session_ref: session_ref}) do
+    receive do
+      :script_held -> true
+      {:DOWN, ^session_ref, :process, _pid, _reason} -> false
+    after
+      @hold_timeout_ms -> false
+    end
   end
 
   # Transpiled scripts end `close`/`end` by throwing `{:script_end, ctx}`;
