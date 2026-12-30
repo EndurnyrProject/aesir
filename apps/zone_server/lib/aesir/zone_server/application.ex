@@ -13,8 +13,17 @@ defmodule Aesir.ZoneServer.Application do
   alias Aesir.ZoneServer.Config.Network, as: NetworkConfig
   alias Aesir.ZoneServer.Config.ServerInfo, as: ServerInfoConfig
   alias Aesir.ZoneServer.Map.MapManager
+  alias Aesir.ZoneServer.Unit.Player.PlayerSupervisor
 
   @test Mix.env() == :test
+
+  # A supervisor's shutdown signal ends a player session without its logout,
+  # so the players are logged out before the tree goes down.
+  @impl true
+  def prep_stop(state) do
+    PlayerSupervisor.stop_all()
+    state
+  end
 
   @impl true
   def start(_type, _args) do

@@ -2,12 +2,20 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
   @moduledoc """
   DynamicSupervisor for managing player session processes.
   Each player gets their own supervised process for fault isolation.
+
+  A session saves and leaves the world in its `terminate/2`, and it does not
+  trap exits, so a supervisor's shutdown signal ends it without that logout.
+  Whoever ends a live session on purpose goes through `stop_all/0` or a
+  re-entry in `start_player/1`, which ask the session to stop instead.
   """
   use DynamicSupervisor
 
   require Logger
 
   alias Aesir.ZoneServer.Unit.UnitRegistry
+
+  # A logout waits up to 5 s for an `OnTimerQuit` handler before it saves.
+  @stop_timeout 10_000
 
   def start_link(init_arg) do
     DynamicSupervisor.start_link(__MODULE__, init_arg, name: __MODULE__)
@@ -67,12 +75,39 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
     with {:error, {:already_started, pid}} <-
            DynamicSupervisor.start_child(__MODULE__, child_spec) do
       Logger.warning(
-        "Terminating existing player session #{inspect(pid)} for char_id #{char_id} before re-entry"
+        "Logging out existing player session #{inspect(pid)} for char_id #{char_id} before re-entry"
       )
 
-      DynamicSupervisor.terminate_child(__MODULE__, pid)
+      stop_session(pid)
       DynamicSupervisor.start_child(__MODULE__, child_spec)
     end
+  end
+
+  @doc """
+  Logs every player out, each through its session's own logout, so nothing a
+  session holds is lost. For the application's stop.
+  """
+  @spec stop_all() :: :ok
+  def stop_all do
+    if Process.whereis(__MODULE__) do
+      list_players()
+      |> Task.async_stream(&stop_session/1,
+        max_concurrency: 32,
+        timeout: :infinity,
+        ordered: false
+      )
+      |> Stream.run()
+    end
+
+    :ok
+  end
+
+  # A session that is already gone, or that does not finish its logout in
+  # time, is ended by the supervisor as a last resort.
+  defp stop_session(pid) do
+    GenServer.stop(pid, :shutdown, @stop_timeout)
+  catch
+    :exit, _reason -> DynamicSupervisor.terminate_child(__MODULE__, pid)
   end
 
   @doc """
