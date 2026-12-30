@@ -25,14 +25,12 @@ defmodule Aesir.ZoneServer do
   alias Aesir.Net.TimeSync
   alias Aesir.Net.TimeSyncAck
   alias Aesir.ZoneServer.CharacterLoader
-  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerSupervisor
 
   @protocol_version 1
-  @jail_map "sec_pri"
 
   @impl true
   def handle_message(%Hello{protocol_version: version}, :control, session_data) do
@@ -63,13 +61,12 @@ defmodule Aesir.ZoneServer do
          :ok <- verify_zone_token(account_id, char_id, auth.zone_auth_token),
          updated_session <- build_session_data(session_data, auth),
          {:ok, character} <- CharacterLoader.load_character(char_id, account_id),
-         :ok <- ensure_maps_local(character),
+         :ok <- ensure_map_local(character.last_map),
          {:ok, player_pid} <-
            PlayerSupervisor.start_player(%{
              entry: :login,
              character: character,
-             connection_pid: self(),
-             return_to_save_point?: return_to_save_point?(character.last_map)
+             connection_pid: self()
            }),
          final_session <- Map.put(updated_session, :player_session_pid, player_pid) do
       Logger.debug("Started PlayerSession #{inspect(player_pid)} for char #{char_id}")
@@ -170,19 +167,8 @@ defmodule Aesir.ZoneServer do
     end
   end
 
-  # The character enters on its saved map, and a login on a `nosave` map then
-  # moves to the save point: this node must run both.
-  defp ensure_maps_local(character) do
-    if Owner.serves?(character.last_map) and
-         (not return_to_save_point?(character.last_map) or Owner.serves?(character.save_map)),
-       do: :ok,
-       else: {:error, :map_unavailable}
-  end
-
-  # A jailed player stays in jail; any other `nosave` map sends a login to the
-  # save point, whatever position was saved.
-  defp return_to_save_point?(@jail_map), do: false
-  defp return_to_save_point?(map_name), do: MapFlags.get(map_name, :nosave)
+  defp ensure_map_local(map),
+    do: if(Owner.serves?(map), do: :ok, else: {:error, :map_unavailable})
 
   defp verify_zone_token(account_id, char_id, token) do
     case SessionManager.consume_zone_token(account_id, char_id, token) do

@@ -9,15 +9,12 @@ defmodule Aesir.ZoneServer.Integration.LogoutIntegrationTest do
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.SessionManager
   alias Aesir.Net.ActionRequest
-  alias Aesir.Net.MapLoaded
-  alias Aesir.Net.MapMove
   alias Aesir.Net.Respawn
   alias Aesir.Net.RespawnResult
   alias Aesir.Repo
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.HitCalculations
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
-  alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup do
@@ -143,29 +140,21 @@ defmodule Aesir.ZoneServer.Integration.LogoutIntegrationTest do
              Repo.get!(Character, character.id)
   end
 
-  test "a login on a nosave map enters the world only at the save point" do
-    character = nosave_character("NoSaveIn")
-
-    player =
-      start_player_session(
-        character: character,
-        map_name: "gld_dun01",
-        position: {60, 60},
-        return_to_save_point?: true
-      )
-
+  test "a walk that ends on a nosave map saves the save point while the player stays there" do
+    character = nosave_character("NoSaveWalk")
+    player = start_player_session(character: character, map_name: "gld_dun01", position: {60, 60})
     on_exit(fn -> end_player_session(player) end)
 
-    assert_received {:packet_sent, %MapMove{map_name: "prontera", x: 156, y: 191}, _channel}
-    assert %{map_name: "prontera", pending_map_load: :login} = get_player_state(player.pid)
-    assert {:error, :not_found} = SpatialIndex.get_unit_position(:player, character.id)
+    send(player.pid, {:movement, :movement_completed})
 
-    simulate_incoming_message(player.pid, %MapLoaded{})
+    assert %{map_name: "gld_dun01", x: 60, y: 60} = get_player_state(player.pid)
 
-    assert %{map_name: "prontera", pending_map_load: nil} = get_player_state(player.pid)
-
-    assert {:ok, {156, 191, "prontera"}} =
-             SpatialIndex.get_unit_position(:player, character.id)
+    assert eventually(fn ->
+             match?(
+               %Character{last_map: "prontera", last_x: 156, last_y: 191},
+               Repo.get!(Character, character.id)
+             )
+           end)
   end
 
   test "a character saved at 0 HP logs in dead and can ask to respawn" do

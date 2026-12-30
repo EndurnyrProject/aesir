@@ -33,7 +33,8 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
   `noexppenalty` and `nozenypenalty` are for death penalties; `nobranch` refuses
   Dead Branch items; `monster_noteleport` refuses a scripted warp (`unitwarp`)
   of a monster that is not a slave; `nocostume` hides hat effects; `nosave`
-  returns a player who logs out there, or logs in there, to the save point.
+  makes every save of a player standing there write its save point, and sends a
+  character selected with its last point there to it.
   """
 
   import Aesir.ZoneServer.EtsTable, only: [table_for: 1]

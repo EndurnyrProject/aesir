@@ -7,9 +7,11 @@ defmodule Aesir.ZoneServer.Map.UnitTest do
 
   alias Aesir.Commons.Cluster
   alias Aesir.Commons.Cluster.Entry
+  alias Aesir.ZoneServer.Config.ServerInfo
   alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.Lifecycle
   alias Aesir.ZoneServer.Map.MapData
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Map.Unit
   alias Aesir.ZoneServer.Map.Unit.Keeper
@@ -44,6 +46,19 @@ defmodule Aesir.ZoneServer.Map.UnitTest do
     assert Owner.lookup(map) == :local
     assert is_pid(worker(map))
     assert_eventually(fn -> MapSet.member?(Owner.registered(), map) end)
+  end
+
+  test "the cluster entry tells the login flow whether the map is nosave", %{map: map} do
+    nosave = map <> "_nosave"
+    :ets.insert(EtsTable.table_for(:map_cache), {nosave, MapData.new(nosave, 8, 8)})
+    :ok = MapFlags.set_runtime(nosave, :nosave, true)
+
+    for name <- [map, nosave], do: start_supervised!({Unit, map_name: name}, id: name)
+
+    cluster_id = ServerInfo.cluster_id()
+    assert_eventually(fn -> Cluster.nosave?(cluster_id, nosave) end)
+    assert_eventually(fn -> Cluster.map_node(cluster_id, map) == node() end)
+    refute Cluster.nosave?(cluster_id, map)
   end
 
   test "stopping a unit sweeps its map, stops its scripts and removes its entry", %{map: map} do

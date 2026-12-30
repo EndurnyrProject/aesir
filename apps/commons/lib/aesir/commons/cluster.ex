@@ -25,13 +25,26 @@ defmodule Aesir.Commons.Cluster do
   @doc "Returns the registered owner node of a map in the game cluster."
   @spec map_node(term(), String.t()) :: node() | nil
   def map_node(cluster_id, map) do
+    case map_entry(cluster_id, map) do
+      %{node: owner} -> owner
+      nil -> nil
+    end
+  end
+
+  @doc """
+  Whether the owner of a map flags it `nosave`: a character last seen there
+  comes back at its save point.
+  """
+  @spec nosave?(term(), String.t()) :: boolean()
+  def nosave?(cluster_id, map), do: match?(%{nosave: true}, map_entry(cluster_id, map))
+
+  defp map_entry(cluster_id, map) do
     map = String.replace_suffix(map, ".gat", "")
 
     case Horde.Registry.select(@registry, [
-           {{{:map, :"$1", map}, :_, %{node: :"$2"}}, [{:"=:=", :"$1", {:const, cluster_id}}],
-            [:"$2"]}
+           {{{:map, :"$1", map}, :_, :"$2"}, [{:"=:=", :"$1", {:const, cluster_id}}], [:"$2"]}
          ]) do
-      [owner] -> owner
+      [entry] -> entry
       [] -> nil
     end
   end

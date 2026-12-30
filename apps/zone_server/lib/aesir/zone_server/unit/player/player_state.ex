@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
   alias Aesir.ZoneServer.Mmo.Combat.Combatant
   alias Aesir.ZoneServer.Mmo.Combat.CombatPermissions
@@ -474,6 +475,17 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
   @spec update_position(t(), integer(), integer()) :: t()
   def update_position(%__MODULE__{move_count: moves} = state, x, y) do
     %{state | x: x, y: y, move_count: moves + 1}
+  end
+
+  @doc """
+  The `{map, x, y}` a save of the player's position writes: the save point for a
+  dead player or one on a `nosave` map, the cell it stands on otherwise.
+  """
+  @spec saved_point(t()) :: {String.t(), integer(), integer()}
+  def saved_point(%__MODULE__{} = state) do
+    if state.action_state == :dead or MapFlags.get(state.map_name, :nosave),
+      do: {state.save_map, state.save_x, state.save_y},
+      else: {state.map_name, state.x, state.y}
   end
 
   @doc """

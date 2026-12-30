@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Map.Unit.Keeper do
   alias Aesir.Commons.Cluster.Entry
   alias Aesir.ZoneServer.Config.ServerInfo
   alias Aesir.ZoneServer.Map.Lifecycle
+  alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Map.Unit
   alias Aesir.ZoneServer.Placement
@@ -91,11 +92,17 @@ defmodule Aesir.ZoneServer.Map.Unit.Keeper do
 
   # Linked, not started under the cluster's owner supervisor: the entry lives
   # and dies with this keeper and with nothing else.
+  # NOTE: `nosave` is read once, as nothing sets it on a running map; a command
+  # that does must also update the entry.
   @spec register(String.t()) :: {:ok, pid()} | :ignore | {:error, term()}
   defp register(map) do
     Entry.start_link(
       key: Owner.cluster_key(map),
-      value: %{node: node(), zone: Placement.zone_name()}
+      value: %{
+        node: node(),
+        zone: Placement.zone_name(),
+        nosave: MapFlags.get(map, :nosave)
+      }
     )
   end
 end

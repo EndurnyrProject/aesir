@@ -2,10 +2,8 @@ defmodule Aesir.ZoneServer.Unit.Player.DirectoryDistributedTest do
   use ExUnit.Case, async: false
 
   import Aesir.TestWait
-  alias Aesir.Commons.Cluster
   alias Aesir.Commons.Cluster.Entry
   alias Aesir.ZoneServer.Config.ServerInfo
-  alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -16,9 +14,6 @@ defmodule Aesir.ZoneServer.Unit.Player.DirectoryDistributedTest do
   test "peer sees the identity before and after rebind and follows a stale route" do
     id = System.unique_integer([:positive])
     peer = ZonePeer.start(cluster_id: ServerInfo.cluster_id(), maps: ["directory_#{id}"])
-
-    {:ok, _tables} =
-      :erpc.call(peer, DynamicSupervisor, :start_child, [Cluster.owner_supervisor(), EtsTable])
 
     player = %PlayerState{character_id: id, account_id: id, character_name: "Traveler#{id}"}
     {:ok, entry} = Directory.register(player)

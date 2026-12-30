@@ -5,8 +5,9 @@ defmodule Aesir.ZoneServer.Map.Owner do
   A map running here has the key `{:unit, map}` in the node-local
   `Aesir.ZoneServer.MapRegistry`; that lookup never leaves the node. Every
   running map also has the cluster entry `cluster_key/1` with the value
-  `%{node: node(), zone: zone}`, read from this node's replica of the cluster
-  registry, which can lag a map that just started or stopped elsewhere.
+  `%{node: node(), zone: zone, nosave: boolean}`, read from this node's replica
+  of the cluster registry, which can lag a map that just started or stopped
+  elsewhere. The char server routes a login by it, `nosave` included.
 
   Several game clusters (`cluster_id`) can share one registry, each with its
   own world: the entry carries the cluster id, and a map of another game

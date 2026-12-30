@@ -1,8 +1,8 @@
 defmodule Aesir.ZoneServer.StandInZone do
   @moduledoc """
   The map placement part of a zone node, for the peer nodes of the distributed
-  placement tests: the zone entry, the map registry, the unit supervisors and
-  the real `Aesir.ZoneServer.Map.MapManager`, over
+  placement tests: the zone entry, the shared tables, the map registry, the
+  unit supervisors and the real `Aesir.ZoneServer.Map.MapManager`, over
   `Aesir.ZoneServer.StandInUnitContents`.
 
   A peer announces itself with `register/1` and starts placing with `start/0`,
@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.StandInZone do
 
   alias Aesir.Commons.SessionManager
   alias Aesir.ZoneServer.Config.ServerInfo
+  alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.MapManager
   alias Aesir.ZoneServer.Map.PartitionedSupervisor
   alias Aesir.ZoneServer.Placement
@@ -50,15 +51,16 @@ defmodule Aesir.ZoneServer.StandInZone do
   end
 
   @doc """
-  Starts the map registry, the unit supervisors and the reconciler. A node
-  that must halt records the reason instead of stopping, so the test can ask
-  for it with `halted/0`.
+  Starts the shared tables, the map registry, the unit supervisors and the
+  reconciler. A node that must halt records the reason instead of stopping, so
+  the test can ask for it with `halted/0`.
   """
   @spec start() :: :ok
   def start do
     halt = fn message -> :persistent_term.put(@halted_key, message) end
 
     children = [
+      EtsTable,
       {Registry, keys: :unique, name: @registry},
       PartitionedSupervisor,
       {MapManager, halt: halt}

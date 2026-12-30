@@ -45,6 +45,8 @@ defmodule Aesir.CharServer do
   # connection can't be used to brute-force/guess session credentials.
   @max_auth_failures 5
 
+  @jail_map "sec_pri"
+
   @impl true
   def handle_message(%Hello{protocol_version: version}, :control, session_data) do
     if version != @protocol_version do
@@ -245,34 +247,44 @@ defmodule Aesir.CharServer do
   defp ip_to_string(ip) when is_binary(ip), do: ip
 
   defp login_destination(character, cluster_id) do
-    case map_zone(cluster_id, character.last_map) do
-      {:ok, zone} -> {:ok, character, zone}
-      {:error, :map_unavailable} -> fallback_destination(character, cluster_id)
-    end
-  end
+    points = [
+      login_point(character, cluster_id) | LoginCities.points(CommonsGameMode.mode())
+    ]
 
-  defp fallback_destination(character, cluster_id) do
     destination =
-      CommonsGameMode.mode()
-      |> LoginCities.points()
-      |> Enum.find_value({:error, :map_unavailable}, fn {map, _, _} = point ->
+      Enum.find_value(points, {:error, :map_unavailable}, fn {map, _, _} = point ->
         case map_zone(cluster_id, map) do
           {:ok, zone} -> {:ok, point, zone}
           {:error, :map_unavailable} -> nil
         end
       end)
 
-    with {:ok, {map, x, y}, zone} <- destination,
-         {:ok, character} <- persist_login_point(character, map, x, y) do
-      SessionManager.update_character_location(character.id, character.account_id, map, {x, y})
+    with {:ok, point, zone} <- destination,
+         {:ok, character} <- persist_login_point(character, point) do
       {:ok, character, zone}
     end
   end
 
-  defp persist_login_point(character, map, x, y) do
-    character
-    |> Ecto.Changeset.change(last_map: map, last_x: x, last_y: y)
-    |> Repo.update(stale_error_field: :last_map)
+  # The last point can be on a `nosave` map when the map gained the flag since
+  # the logout, or when the save is older than the rule. A jailed player stays.
+  defp login_point(%{last_map: map} = character, cluster_id) do
+    if map != @jail_map and Cluster.nosave?(cluster_id, map) and
+         match?({:ok, _}, map_zone(cluster_id, map)),
+       do: {character.save_map, character.save_x, character.save_y},
+       else: {map, character.last_x, character.last_y}
+  end
+
+  defp persist_login_point(%{last_map: map, last_x: x, last_y: y} = character, {map, x, y}),
+    do: {:ok, character}
+
+  defp persist_login_point(character, {map, x, y}) do
+    with {:ok, character} <-
+           character
+           |> Ecto.Changeset.change(last_map: map, last_x: x, last_y: y)
+           |> Repo.update(stale_error_field: :last_map) do
+      SessionManager.update_character_location(character.id, character.account_id, map, {x, y})
+      {:ok, character}
+    end
   end
 
   defp map_zone(cluster_id, map) do

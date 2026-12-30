@@ -3,7 +3,6 @@ defmodule Aesir.ZoneServer.Map.FlagOwnerDistributedTest do
 
   alias Aesir.Commons.Cluster
   alias Aesir.Commons.Cluster.Entry
-  alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Placement
@@ -16,9 +15,6 @@ defmodule Aesir.ZoneServer.Map.FlagOwnerDistributedTest do
     stopped = "aldeg_cas01"
     maps = [map, stopped]
     peer = ZonePeer.start(cluster_id: map, maps: maps, zones: %{"absent" => [stopped]})
-
-    {:ok, _tables} =
-      :erpc.call(peer, DynamicSupervisor, :start_child, [Cluster.owner_supervisor(), EtsTable])
 
     on_exit(fn ->
       Owner.set_guard(false)

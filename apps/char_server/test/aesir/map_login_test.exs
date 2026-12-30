@@ -117,8 +117,87 @@ defmodule Aesir.CharServer.MapLoginTest do
     assert {:ok, ^session} = CharServer.handle_message(%SelectChar{slot: 0}, :control, session)
   end
 
-  defp register_map(cluster_id, map, owner) do
-    start_supervised!({Entry, key: {:map, cluster_id, map}, value: %{node: owner, zone: "test"}},
+  test "a booting nosave map falls back to the first city, not the save point", context do
+    %{character: character, cluster_id: cluster_id, session: session} = context
+    character |> Ecto.Changeset.change(save_map: "geffen", save_x: 7, save_y: 8) |> Repo.update!()
+    register_map(cluster_id, character.last_map, :booting@host, nosave: true)
+    register_zone(cluster_id, :booting@host, 5123, :booting)
+    register_map(cluster_id, "geffen", :city@host)
+    register_map(cluster_id, "payon", :city@host)
+    register_zone(cluster_id, :city@host, 5122)
+    stub(SessionManager, :issue_zone_token, fn _, _ -> {:ok, "token"} end)
+
+    assert {:ok, %{last_position: {162, 58}},
+            [{:zone_server_info, %ZoneServerInfo{map_name: "payon"}}]} =
+             CharServer.handle_message(%SelectChar{slot: 0}, :control, session)
+  end
+
+  describe "a character whose last map is flagged nosave" do
+    setup %{character: character, cluster_id: cluster_id} do
+      character =
+        character
+        |> Ecto.Changeset.change(last_map: "gld_dun01", save_map: "geffen", save_x: 7, save_y: 8)
+        |> Repo.update!()
+
+      register_map(cluster_id, "gld_dun01", :dungeon@host, nosave: true)
+      register_zone(cluster_id, :dungeon@host, 5120)
+      %{character: character}
+    end
+
+    test "is routed to its save point, saved before the token is issued", context do
+      %{character: character, cluster_id: cluster_id, session: session} = context
+      char_id = character.id
+
+      register_map(cluster_id, "geffen", :city@host)
+      register_zone(cluster_id, :city@host, 5122)
+
+      stub(SessionManager, :issue_zone_token, fn _, ^char_id ->
+        assert {:ok, %{last_map: "geffen", last_x: 7, last_y: 8}} =
+                 Characters.get_character(char_id)
+
+        {:ok, "token"}
+      end)
+
+      assert {:ok, %{last_map: "geffen", last_position: {7, 8}},
+              [{:zone_server_info, %ZoneServerInfo{map_name: "geffen", port: 5122}}]} =
+               CharServer.handle_message(%SelectChar{slot: 0}, :control, session)
+    end
+
+    test "goes to the first available city when its save map is down", context do
+      %{cluster_id: cluster_id, session: session} = context
+
+      register_map(cluster_id, "payon", :city@host)
+      register_zone(cluster_id, :city@host, 5122)
+      stub(SessionManager, :issue_zone_token, fn _, _ -> {:ok, "token"} end)
+
+      assert {:ok, %{last_position: {162, 58}},
+              [{:zone_server_info, %ZoneServerInfo{map_name: "payon", port: 5122}}]} =
+               CharServer.handle_message(%SelectChar{slot: 0}, :control, session)
+    end
+
+    test "stays in jail", context do
+      %{character: character, cluster_id: cluster_id, session: session} = context
+      char_id = character.id
+
+      character |> Ecto.Changeset.change(last_map: "sec_pri") |> Repo.update!()
+      register_map(cluster_id, "sec_pri", :jail@host, nosave: true)
+      register_zone(cluster_id, :jail@host, 5123)
+      register_map(cluster_id, "geffen", :city@host)
+      register_zone(cluster_id, :city@host, 5122)
+      stub(SessionManager, :issue_zone_token, fn _, _ -> {:ok, "token"} end)
+
+      assert {:ok, %{last_position: {44, 55}},
+              [{:zone_server_info, %ZoneServerInfo{map_name: "sec_pri", port: 5123}}]} =
+               CharServer.handle_message(%SelectChar{slot: 0}, :control, session)
+
+      assert {:ok, %{last_map: "sec_pri"}} = Characters.get_character(char_id)
+    end
+  end
+
+  defp register_map(cluster_id, map, owner, opts \\ []) do
+    value = %{node: owner, zone: "test", nosave: Keyword.get(opts, :nosave, false)}
+
+    start_supervised!({Entry, key: {:map, cluster_id, map}, value: value},
       id: {:map, cluster_id, map}
     )
   end

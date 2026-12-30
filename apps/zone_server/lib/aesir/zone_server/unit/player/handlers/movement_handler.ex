@@ -1023,16 +1023,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   @doc """
   The owner's side of a walk a cast stopped (`stop_at_cast_end/2`,
   `stop_at_cast_begin/2`): its client is told the cell it stands on, unless a
-  walk it asked for since is under way, and the cell is saved.
+  walk it asked for since is under way, and its position is saved.
   """
   @spec handle_cast_walk_stopped(SessionState.t()) :: {:noreply, SessionState.t()}
   def handle_cast_walk_stopped(%{game_state: game_state} = state) do
-    %PlayerState{character_id: id, map_name: map_name, x: x, y: y} = game_state
+    %PlayerState{character_id: id, x: x, y: y} = game_state
 
     if game_state.movement_state == :standing,
       do: MessageRouter.send_to(state.connection_pid, %MoveStop{gid: id, x: x, y: y})
 
-    CharacterPersistence.update_position(id, x, y, map_name, async: true)
+    {map, saved_x, saved_y} = PlayerState.saved_point(game_state)
+    CharacterPersistence.update_position(id, saved_x, saved_y, map, async: true)
     {:noreply, state}
   end
 
