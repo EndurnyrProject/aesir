@@ -51,6 +51,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcShopHandler
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
 
   @close_retry_ms 500
 
@@ -201,7 +202,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler do
   def close_dialog(%{interaction_lock: nil} = state), do: Map.put(state, :npc_shop, nil)
 
   def close_dialog(%{dialog_running?: true} = state) do
-    Process.send_after(self(), {:npc, :close_dialog}, @close_retry_ms)
+    SessionTimers.send_after({:npc, :close_dialog}, @close_retry_ms)
     state
   end
 

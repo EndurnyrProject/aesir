@@ -238,6 +238,7 @@ specs_baseline = [
           {Aesir.Credo.Check.NoGameModeInOrchestration, []},
           {Aesir.Credo.Check.NoHardcodedPlayerRace, []},
           {Aesir.Credo.Check.NoMapPutOnSessionState, []},
+          {Aesir.Credo.Check.NoRawSessionTimers, []},
           {Aesir.Credo.Check.NoReferenceSourceCitations, []},
           {Aesir.Credo.Check.NoSelfGenServerCall, []},
           {Aesir.Credo.Check.NoSkillStateWrites, []},

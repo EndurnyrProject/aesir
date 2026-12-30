@@ -25,6 +25,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusAmistrSkillsTest do
   alias Aesir.ZoneServer.Unit.Homunculus.StateCommit
   alias Aesir.ZoneServer.Unit.Movement
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -163,7 +164,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusAmistrSkillsTest do
       assert restored.homunculus_runtime.cooldown_timer_ref != cooldown_ref
       assert is_reference(restored.homunculus_runtime.cooldown_timer_ref)
       assert Process.read_timer(cooldown_ref) == false
-      assert is_integer(Process.read_timer(restored.homunculus_runtime.cooldown_timer_ref))
+      assert is_integer(SessionTimers.read(restored.homunculus_runtime.cooldown_timer_ref))
       assert restored.homunculus_runtime.private_dirty == false
 
       assert {:ok, {_module, registered, _pid}} =

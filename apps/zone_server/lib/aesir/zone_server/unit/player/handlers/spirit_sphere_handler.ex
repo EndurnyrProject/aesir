@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SpiritSphereHandler do
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
   alias Aesir.ZoneServer.Unit.Player.StateCommit
 
@@ -174,13 +175,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SpiritSphereHandler do
   defp arm_timer(nil, _now), do: nil
 
   defp arm_timer(%TimerPlan{generation: generation, expires_at: expires_at}, now) do
-    Process.send_after(self(), {:spirit_sphere_expire, generation}, max(expires_at - now, 0))
+    SessionTimers.send_after({:spirit_sphere_expire, generation}, max(expires_at - now, 0))
   end
 
   defp cancel_timer(nil), do: :ok
 
   defp cancel_timer(timer_ref) when is_reference(timer_ref) do
-    Process.cancel_timer(timer_ref)
+    SessionTimers.cancel(timer_ref)
     :ok
   end
 

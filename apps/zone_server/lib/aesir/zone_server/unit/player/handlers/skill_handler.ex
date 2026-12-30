@@ -83,6 +83,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.SkillRequest
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -596,7 +597,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
         %{game_state: %{casting: %{timer_ref: _} = ctx} = game_state} = state,
         _reason
       ) do
-    Process.cancel_timer(ctx.timer_ref)
+    SessionTimers.cancel(ctx.timer_ref)
     broadcast_cast_cancel(game_state)
 
     StateCommit.commit(state, end_cast(game_state))
@@ -908,7 +909,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   @spec schedule_step_action(SessionState.t(), non_neg_integer()) :: SessionState.t()
   def schedule_step_action(%{step_action: %{} = step} = state, half_step) do
     timer = make_ref()
-    Process.send_after(self(), {:skill, {:step_action, timer}}, half_step)
+    SessionTimers.send_after({:skill, {:step_action, timer}}, half_step)
     %{state | step_action: %{step | timer: timer}}
   end
 
@@ -1381,7 +1382,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
          _expected_id
        ) do
     token = make_ref()
-    timer_ref = Process.send_after(self(), {:deferred_skill_timeout, token}, 1_000)
+    timer_ref = SessionTimers.send_after({:deferred_skill_timeout, token}, 1_000)
 
     state = %{
       state
@@ -1466,7 +1467,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
 
   defp cancel_staged_action_timer(%{game_state: %{continuous_attack_timer: timer_ref}})
        when is_reference(timer_ref) do
-    Process.cancel_timer(timer_ref)
+    SessionTimers.cancel(timer_ref)
     :ok
   end
 
@@ -1668,7 +1669,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
   end
 
   defp cancel_deferred_timer(%{timer_ref: timer_ref}) when is_reference(timer_ref) do
-    Process.cancel_timer(timer_ref)
+    SessionTimers.cancel(timer_ref)
     :ok
   end
 
@@ -2032,7 +2033,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
     now = System.monotonic_time(:millisecond)
     state = lock_equip_change(state, info, now)
     token = make_ref()
-    timer_ref = Process.send_after(self(), {:skill, {:cast_complete, token}}, info.total)
+    timer_ref = SessionTimers.send_after({:skill, {:cast_complete, token}}, info.total)
 
     context = %{
       skill_id: info.skill_id,
@@ -2058,7 +2059,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
         {:noreply, StateCommit.commit(state, casting_state)}
 
       {:error, reason} ->
-        Process.cancel_timer(timer_ref)
+        SessionTimers.cancel(timer_ref)
         report_cast_failure(info.skill_id, game_state.character_id, reason)
         {:noreply, StateCommit.commit(state, game_state)}
     end

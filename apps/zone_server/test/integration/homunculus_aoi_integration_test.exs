@@ -234,7 +234,7 @@ defmodule Aesir.ZoneServer.Integration.HomunculusAoiIntegrationTest do
 
     ref = state.homunculus_runtime.hunger_timer_ref
     assert is_reference(ref)
-    Process.cancel_timer(ref)
+    cancel_session_timer(owner.pid, ref)
     send(owner.pid, {:timeout, ref, {:homunculus, :hunger_tick}})
 
     assert_receive {:packet_sent,

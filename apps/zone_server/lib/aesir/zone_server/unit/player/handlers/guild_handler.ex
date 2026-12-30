@@ -76,6 +76,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   alias Aesir.ZoneServer.Unit.Player.InventoryView
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @invite_ttl_ms 30_000
@@ -307,7 +308,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
     if pending_invite_active?(state) do
       {:reply, {:error, :invite_pending}, state}
     else
-      Process.send_after(self(), {:social, :guild_invite_expired}, @invite_ttl_ms)
+      SessionTimers.send_after({:social, :guild_invite_expired}, @invite_ttl_ms)
 
       MessageRouter.send_to(state.connection_pid, %GuildInviteNotify{
         guild_id: invite.guild_id,
@@ -381,7 +382,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
     if pending_alliance_active?(state) do
       {:reply, {:error, :request_pending}, state}
     else
-      Process.send_after(self(), {:social, :alliance_request_expired}, @invite_ttl_ms)
+      SessionTimers.send_after({:social, :alliance_request_expired}, @invite_ttl_ms)
 
       MessageRouter.send_to(state.connection_pid, %GuildAllianceRequestNotify{
         guild_id: request.from_guild_id,

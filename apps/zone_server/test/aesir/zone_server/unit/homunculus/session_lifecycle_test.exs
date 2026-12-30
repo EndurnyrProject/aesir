@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.SessionLifecycleTest do
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Homunculus.Persistence, as: HomunculusPersistence
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
 
   setup :verify_on_exit!
   setup :set_mimic_from_context
@@ -271,7 +272,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.SessionLifecycleTest do
     end)
 
     failed = PlayerSession.get_state(session.pid)
-    assert live_timer?(failed.homunculus_runtime.active_expiry_timer_ref)
+    assert live_timer?(session.pid, failed.homunculus_runtime.active_expiry_timer_ref)
 
     assert failed.homunculus_runtime.cooldown_timer_ref ==
              before.homunculus_runtime.cooldown_timer_ref
@@ -311,7 +312,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.SessionLifecycleTest do
 
     failed = PlayerSession.get_state(session.pid)
     retry_ref = failed.homunculus_runtime.active_expiry_timer_ref
-    assert live_timer?(retry_ref)
+    assert live_timer?(session.pid, retry_ref)
 
     assert failed.homunculus_runtime.cooldown_timer_ref ==
              before.homunculus_runtime.cooldown_timer_ref
@@ -349,7 +350,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.SessionLifecycleTest do
 
     failed = PlayerSession.get_state(session.pid)
     assert failed.homunculus == before.homunculus
-    assert live_timer?(failed.homunculus_runtime.active_expiry_timer_ref)
+    assert live_timer?(session.pid, failed.homunculus_runtime.active_expiry_timer_ref)
 
     assert failed.homunculus_runtime.cooldown_timer_ref ==
              before.homunculus_runtime.cooldown_timer_ref
@@ -374,7 +375,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.SessionLifecycleTest do
 
     failed = PlayerSession.get_state(session.pid)
     assert failed.homunculus == before.homunculus
-    assert live_timer?(failed.homunculus_runtime.cooldown_timer_ref)
+    assert live_timer?(session.pid, failed.homunculus_runtime.cooldown_timer_ref)
 
     assert failed.homunculus_runtime.active_expiry_timer_ref ==
              before.homunculus_runtime.active_expiry_timer_ref
@@ -408,7 +409,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.SessionLifecycleTest do
 
     failed = PlayerSession.get_state(session.pid)
     retry_ref = failed.homunculus_runtime.cooldown_timer_ref
-    assert live_timer?(retry_ref)
+    assert live_timer?(session.pid, retry_ref)
 
     assert failed.homunculus_runtime.active_expiry_timer_ref ==
              before.homunculus_runtime.active_expiry_timer_ref
@@ -542,18 +543,19 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.SessionLifecycleTest do
     ])
   end
 
-  defp live_timer?(ref), do: is_reference(ref) and is_integer(Process.read_timer(ref))
+  defp live_timer?(pid, ref),
+    do: is_reference(ref) and is_integer(read_session_timer(pid, ref))
 
   defp cancel_stored_timer(pid, field) do
     :sys.replace_state(pid, fn state ->
-      Process.cancel_timer(Map.fetch!(state.homunculus_runtime, field))
+      SessionTimers.cancel(Map.fetch!(state.homunculus_runtime, field))
       state
     end)
   end
 
   defp make_active_due(pid) do
     :sys.replace_state(pid, fn state ->
-      Process.cancel_timer(state.homunculus_runtime.active_expiry_timer_ref)
+      SessionTimers.cancel(state.homunculus_runtime.active_expiry_timer_ref)
       runtime = %{state.homunculus_runtime | active_deadline_ms: Clock.now_ms() - 1}
       %{state | homunculus_runtime: runtime}
     end)
@@ -561,7 +563,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.SessionLifecycleTest do
 
   defp make_cooldown_due(pid) do
     :sys.replace_state(pid, fn state ->
-      Process.cancel_timer(state.homunculus_runtime.cooldown_timer_ref)
+      SessionTimers.cancel(state.homunculus_runtime.cooldown_timer_ref)
       now = Clock.now_ms()
       future_deadline = now + 30_000
       cooldowns = %{8_001 => now - 1, 8_002 => future_deadline}

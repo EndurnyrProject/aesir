@@ -39,7 +39,7 @@ defmodule Commons.MixProject do
       {:benchee, "~> 1.4", only: [:dev, :test]},
       {:bunt, "~> 1.0"},
       {:ex_crap, "~> 0.1", only: [:dev, :test], runtime: false},
-      {:credo, "~> 1.7", only: [:dev], runtime: false},
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:ex_check, "~> 0.16", only: [:dev, :test], runtime: false},
       {:ex_machina, "~> 2.8", only: :test},

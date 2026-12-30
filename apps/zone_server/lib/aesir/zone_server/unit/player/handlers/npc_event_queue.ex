@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Unit.Player.ActionBlocks
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
 
   @max_queued 2
   @dequeue_delay_ms 100
@@ -74,7 +75,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
         state
 
       [{gid, label} | rest] ->
-        Process.send_after(self(), {:npc, {:run_queued_event, gid, label}}, @dequeue_delay_ms)
+        SessionTimers.send_after({:npc, {:run_queued_event, gid, label}}, @dequeue_delay_ms)
         Map.put(state, :npc_event_queue, rest)
     end
   end

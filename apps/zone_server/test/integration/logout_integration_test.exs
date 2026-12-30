@@ -98,7 +98,7 @@ defmodule Aesir.ZoneServer.Integration.LogoutIntegrationTest do
     assert eventually(fn -> hp(player.pid) < hp_at_disconnect end)
 
     token = :sys.get_state(player.pid).lingering
-    assert Process.read_timer(token) in 1..10_000
+    assert read_session_timer(player.pid, token) in 1..10_000
     send(player.pid, {:timeout, token, {:logout, :linger_expired}})
 
     assert_receive {:DOWN, ^ref, :process, _pid, :normal}, 1_000

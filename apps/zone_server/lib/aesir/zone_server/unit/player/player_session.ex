@@ -86,6 +86,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Unit.Player.QuestInfoView
   alias Aesir.ZoneServer.Unit.Player.QuestPersistence
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.SkillCooldownPersistence
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -120,8 +121,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   """
   @spec start_upkeep_ticks() :: :ok
   def start_upkeep_ticks do
-    Process.send_after(self(), :natural_heal_tick, @natural_heal_interval)
-    Process.send_after(self(), :rental_expiry_tick, @rental_expiry_interval)
+    SessionTimers.send_after(:natural_heal_tick, @natural_heal_interval)
+    SessionTimers.send_after(:rental_expiry_tick, @rental_expiry_interval)
     :ok
   end
 
@@ -956,6 +957,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   @impl true
   def init(args) do
+    :ok = SessionTimers.init()
     character = args[:character]
     game_state = PlayerState.new(character)
 
@@ -1060,7 +1062,15 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     {:ok, state}
   end
 
+  # First: a timer's message reaches the clauses below only in its own shape.
   @impl true
+  def handle_info({SessionTimers, _handle} = timer, state) do
+    case SessionTimers.dispatch(timer) do
+      {:deliver, message} -> handle_info(message, state)
+      :stale -> {:noreply, state}
+    end
+  end
+
   def handle_info({:message, message, sent}, state) do
     received = System.monotonic_time()
     attrs = %{family: input_family(message)}
@@ -1081,11 +1091,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     else
       dispatch_input(message, state, attrs)
     end
-  end
-
-  def handle_info({:auto_attack_due, target_id, due}, state) do
-    Metrics.timer("combat", due)
-    handle_info({:combat, {:auto_attack, target_id}}, state)
   end
 
   def handle_info({:combat, {:land_hits, at}}, %{parked_swing: parked} = state)
@@ -1174,13 +1179,13 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   @impl true
   def handle_info(:natural_heal_tick, state) do
-    Process.send_after(self(), :natural_heal_tick, @natural_heal_interval)
+    SessionTimers.send_after(:natural_heal_tick, @natural_heal_interval)
     NaturalHealHandler.handle_tick(state, @natural_heal_interval)
   end
 
   @impl true
   def handle_info(:rental_expiry_tick, state) do
-    Process.send_after(self(), :rental_expiry_tick, @rental_expiry_interval)
+    SessionTimers.send_after(:rental_expiry_tick, @rental_expiry_interval)
     {:noreply, RentalExpiry.sweep(state, NaiveDateTime.utc_now())}
   end
 
@@ -1441,8 +1446,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
-  def handle_info({:trade_invite_expired, requester_char_id, expires_at}, state) do
-    TradeHandler.handle_invite_expiry(requester_char_id, expires_at, state)
+  def handle_info({:trade_invite_expired, requester_char_id, token}, state) do
+    TradeHandler.handle_invite_expiry(requester_char_id, token, state)
   end
 
   @impl true
@@ -1513,7 +1518,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
     if Logout.within_window?(Map.get(state, :canlog_at), System.monotonic_time(:millisecond)) and
          bind_presence(:linger, game_state) == :ok do
-      timer = :erlang.start_timer(@linger_ms, self(), {:logout, :linger_expired})
+      timer = SessionTimers.start_timer(@linger_ms, {:logout, :linger_expired})
       {:noreply, Map.put(state, :lingering, timer)}
     else
       stop_after_swing(state)
@@ -2318,7 +2323,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   defp stop_after_swing(%{parked_swing: parked} = state) when not is_nil(parked) do
     # Logout is irrevocable. Give the holder one linger interval, even if the next hand parks too.
-    Process.send_after(self(), {:logout, :parked_expired}, @linger_ms)
+    SessionTimers.send_after({:logout, :parked_expired}, @linger_ms)
     CombatActionHandler.defer_input(state, &stop_after_swing/1)
   end
 

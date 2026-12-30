@@ -66,6 +66,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill do
   alias Aesir.ZoneServer.Mmo.Skill.Passive
   alias Aesir.ZoneServer.Mmo.Skill.Performance
   alias Aesir.ZoneServer.Mmo.Skill.Unit
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
 
   @typedoc "A capability a skill module provides, derived from its declared behaviours."
   @type capability :: :active | :passive | :ground | :menu | :performance | :ensemble
@@ -82,7 +83,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill do
   """
   @spec defer(module(), term(), non_neg_integer()) :: reference()
   def defer(module, payload, delay_ms) do
-    Process.send_after(self(), {:skill, {:deferred, module, payload}}, delay_ms)
+    SessionTimers.send_after({:skill, {:deferred, module, payload}}, delay_ms)
   end
 
   @doc """

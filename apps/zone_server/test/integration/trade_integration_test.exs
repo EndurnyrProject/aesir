@@ -485,7 +485,7 @@ defmodule Aesir.ZoneServer.Integration.TradeIntegrationTest do
     assert_receive {:packet_sent, %TradeRequestReceived{}, _}, 1_000
 
     pending = PlayerSession.get_state(target.pid).pending_trade_invite
-    send(target.pid, {:trade_invite_expired, requester.character.id, pending.expires_at})
+    send(target.pid, {:trade_invite_expired, requester.character.id, pending.token})
 
     assert_receive {:packet_sent, %TradeCancelled{reason: :TRADE_CANCEL_REASON_TIMEOUT}, _},
                    1_000

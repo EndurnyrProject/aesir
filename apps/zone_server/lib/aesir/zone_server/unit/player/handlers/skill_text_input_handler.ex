@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillTextInputHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SessionState.PendingSkillTextInput
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
 
   @max_utf8_bytes 79
   @timeout 60_000
@@ -61,7 +62,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillTextInputHandler do
 
   defp stage_request(state, skill_id, level, target) do
     request_id = next_request_id()
-    timer_ref = Process.send_after(self(), {:skill_text_input_timeout, request_id}, @timeout)
+    timer_ref = SessionTimers.send_after({:skill_text_input_timeout, request_id}, @timeout)
 
     pending = %PendingSkillTextInput{
       request_id: request_id,
@@ -147,7 +148,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillTextInputHandler do
         state
 
       pending ->
-        Process.cancel_timer(pending.timer_ref)
+        SessionTimers.cancel(pending.timer_ref)
 
         Map.put(state, :pending_skill_text_input, nil)
     end

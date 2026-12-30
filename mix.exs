@@ -82,7 +82,7 @@ defmodule Aesir.MixProject do
   defp deps do
     [
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
-      {:credo, "~> 1.7", only: [:dev], runtime: false},
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:hush, "~> 1.2"},
       {:laser_beam_tia, "~> 0.3.11", only: [:dev, :test], runtime: false},
       {:oeditus_credo, "~> 0.8", only: [:dev], runtime: false}

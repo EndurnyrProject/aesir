@@ -34,6 +34,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Ref
 
@@ -108,7 +109,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
     dex = Stats.get_effective_stat(stats, :dex)
     duration = 2_300 - 4 * agi - 2 * dex
     generation = make_ref()
-    Process.send_after(self(), {:taekwon_combo_timeout, generation}, max(duration, 0))
+    SessionTimers.send_after({:taekwon_combo_timeout, generation}, max(duration, 0))
 
     window = %__MODULE__{
       skill_id: skill_id,
@@ -132,7 +133,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
       deadline = now + @tumble_duration
       generation = make_ref()
       remaining = max(deadline - System.monotonic_time(:millisecond), 0)
-      Process.send_after(self(), {:taekwon_combo_timeout, generation}, remaining)
+      SessionTimers.send_after({:taekwon_combo_timeout, generation}, remaining)
 
       window = %__MODULE__{
         skill_id: @jump_kick,
@@ -305,7 +306,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
 
   defp chain(%PlayerState{taekwon_combo: window} = player, skill_id, now) do
     generation = make_ref()
-    Process.send_after(self(), {:taekwon_combo_timeout, generation}, max(window.duration, 0))
+    SessionTimers.send_after({:taekwon_combo_timeout, generation}, max(window.duration, 0))
 
     chained = %{
       window
@@ -331,7 +332,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.TaekwonCombo do
     case player do
       %PlayerState{continuous_attack_timer: timer, combat_target_id: target}
       when is_reference(timer) and not is_nil(target) ->
-        ref = Process.send_after(self(), {:combat, {:auto_attack, target}}, motion)
+        ref = SessionTimers.send_after({:combat, {:auto_attack, target}}, motion)
         PlayerState.set_continuous_timer(updated, ref)
 
       _other ->

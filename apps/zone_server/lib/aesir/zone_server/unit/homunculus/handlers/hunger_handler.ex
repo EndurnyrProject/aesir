@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.HungerHandler do
   alias Aesir.ZoneServer.Unit.Homunculus.Persistence
   alias Aesir.ZoneServer.Unit.Homunculus.Runtime
   alias Aesir.ZoneServer.Unit.Inventory
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
 
   @type intimacy_grade ::
           :hate_with_passion | :hate | :awkward | :shy | :neutral | :cordial | :loyal
@@ -297,13 +298,13 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.HungerHandler do
   defp cancel_timer(nil, _opts), do: :ok
 
   defp cancel_timer(ref, opts) do
-    timer_cancel = Keyword.get(opts, :timer_cancel, &Process.cancel_timer/1)
+    timer_cancel = Keyword.get(opts, :timer_cancel, &SessionTimers.cancel/1)
     timer_cancel.(ref)
     :ok
   end
 
   defp read_timer(ref, opts) do
-    timer_read = Keyword.get(opts, :timer_read, &Process.read_timer/1)
+    timer_read = Keyword.get(opts, :timer_read, &SessionTimers.read/1)
     timer_read.(ref)
   end
 end

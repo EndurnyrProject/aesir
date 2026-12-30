@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   require Logger
 
   alias Aesir.Commons.GameMode
-  alias Aesir.Commons.Metrics
   alias Aesir.Net.MoveStop
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Config
@@ -42,6 +41,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   alias Aesir.ZoneServer.Unit.Player.Logout
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats
 
@@ -260,16 +260,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
     end
   end
 
-  defp schedule_attack(target_id, delay) do
-    message =
-      if Metrics.enabled?() do
-        {:auto_attack_due, target_id, System.monotonic_time(:millisecond) + delay}
-      else
-        {:combat, {:auto_attack, target_id}}
-      end
-
-    Process.send_after(self(), message, delay)
-  end
+  defp schedule_attack(target_id, delay),
+    do: SessionTimers.send_after({:combat, {:auto_attack, target_id}}, delay)
 
   # Honour the ASPD gate on the loop the same way `acquire_and_attack/3` does: a
   # duplicate or early auto-attack tick must not swing before the cooldown

@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Clock do
   """
 
   alias Aesir.ZoneServer.Unit.Homunculus.Runtime
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
 
   @active_duration_ms 1_800_000
 
@@ -132,13 +133,13 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Clock do
     Enum.reduce(Runtime.timer_fields(), runtime, &cancel_field(&2, &1, opts))
   end
 
-  @doc "Cancels a stored OTP timer reference."
+  @doc "Cancels a stored timer."
   @spec cancel(reference() | nil, timer_opts()) :: :ok
   def cancel(timer_ref, opts \\ [])
   def cancel(nil, _opts), do: :ok
 
   def cancel(timer_ref, opts) when is_reference(timer_ref) do
-    cancel_timer = Keyword.get(opts, :timer_cancel, &Process.cancel_timer/1)
+    cancel_timer = Keyword.get(opts, :timer_cancel, &SessionTimers.cancel/1)
     cancel_timer.(timer_ref)
     :ok
   end
@@ -163,6 +164,6 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Clock do
   end
 
   defp default_start_timer(delay_ms, event) do
-    :erlang.start_timer(delay_ms, self(), {:homunculus, event})
+    SessionTimers.start_timer(delay_ms, {:homunculus, event})
   end
 end

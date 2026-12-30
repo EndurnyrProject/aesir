@@ -72,6 +72,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.StaticEntity
@@ -661,7 +662,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
 
   defp retry_walk(%{game_state: game_state}, event) do
     retry_in = game_state.walk_delay_until + 1 - System.monotonic_time(:millisecond)
-    Process.send_after(self(), {:movement, event}, max(retry_in, 0))
+    SessionTimers.send_after({:movement, event}, max(retry_in, 0))
   end
 
   # What a walking action heads for; any newer action changes it.
@@ -1214,7 +1215,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
         {:noreply, StateCommit.commit(stopped, stopped.game_state)}
 
       game_state.running != nil and game_state.movement_state == :moving ->
-        Process.send_after(self(), {:movement, :resume_run}, duration)
+        SessionTimers.send_after({:movement, :resume_run}, duration)
         delayed = PlayerState.apply_walk_delay(game_state, duration, now)
         {:noreply, StateCommit.commit(state, delayed)}
 
@@ -1224,7 +1225,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
         {:noreply, stopped} = handle_hit_stop(%{state | game_state: delayed})
 
         if chase,
-          do: Process.send_after(self(), {:combat, {:auto_attack, chase}}, duration + 1)
+          do: SessionTimers.send_after({:combat, {:auto_attack, chase}}, duration + 1)
 
         {:noreply, StateCommit.commit(stopped, stopped.game_state)}
     end

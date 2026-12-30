@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.SessionHelpers do
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -100,12 +101,35 @@ defmodule Aesir.ZoneServer.SessionHelpers do
     %{game_state: game_state} = PlayerSession.get_state(pid)
 
     unless invincible? or game_state.invincible_timer == nil do
-      Process.cancel_timer(game_state.invincible_timer)
+      cancel_session_timer(pid, game_state.invincible_timer)
       send(pid, {:invincibility, {:expire, game_state.invincible_generation}})
       _ended = PlayerSession.get_state(pid)
     end
 
     :ok
+  end
+
+  @doc "The milliseconds a live player session's timer has left, or `false`."
+  @spec read_session_timer(pid(), reference()) :: non_neg_integer() | false
+  def read_session_timer(pid, timer), do: in_session(pid, fn -> SessionTimers.read(timer) end)
+
+  @doc "Cancels a live player session's timer."
+  @spec cancel_session_timer(pid(), reference()) :: non_neg_integer() | false
+  def cancel_session_timer(pid, timer), do: in_session(pid, fn -> SessionTimers.cancel(timer) end)
+
+  # Only the session itself knows its timers.
+  defp in_session(pid, fun) do
+    test = self()
+    ref = make_ref()
+
+    :sys.replace_state(pid, fn state ->
+      send(test, {ref, fun.()})
+      state
+    end)
+
+    receive do
+      {^ref, result} -> result
+    end
   end
 
   @doc """

@@ -23,7 +23,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
   mutates its `:pending_party_invite`). Storing
   `%{party_id, inviter_char_id, expires_at}`, sending the `PartyInviteNotify`,
   and arming the 30s expiry timer
-  (`Process.send_after(self(), {:social, :party_invite_expired}, 30_000)`) all
+  (`SessionTimers.send_after({:social, :party_invite_expired}, 30_000)`) all
   happen inside `handle_invite_delivery/2`, which runs on the invitee's session
   (`self()` there is the invitee's own pid) -- the enveloped timer routes
   through `PlayerSession`'s single `:social` clause into
@@ -52,6 +52,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -191,7 +192,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
     if pending_invite_active?(state) do
       {:reply, {:error, :invite_pending}, state}
     else
-      Process.send_after(self(), {:social, :party_invite_expired}, @invite_ttl_ms)
+      SessionTimers.send_after({:social, :party_invite_expired}, @invite_ttl_ms)
 
       MessageRouter.send_to(state.connection_pid, %PartyInviteNotify{
         party_id: invite.party_id,

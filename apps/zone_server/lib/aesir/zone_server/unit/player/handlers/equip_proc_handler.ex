@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.HatEffects
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.SkillListView
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.EquipmentFold
@@ -46,8 +47,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipProcHandler do
         state = recalculate_and_sync_skills(state, granted_skills)
 
         timer =
-          Process.send_after(
-            self(),
+          SessionTimers.send_after(
             {:equip_autobonus_expire, key, generation},
             registration.duration_ms
           )

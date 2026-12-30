@@ -36,6 +36,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -223,8 +224,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   def track(%Landing{at: at} = landing) do
     ledger = Process.get(@ledger, %{})
 
-    unless Map.has_key?(ledger, at),
-      do: Process.send_after(self(), {:combat, {:land_hits, at}}, at, abs: true)
+    unless Map.has_key?(ledger, at) do
+      wait = max(at - System.monotonic_time(:millisecond), 0)
+      SessionTimers.send_after({:combat, {:land_hits, at}}, wait)
+    end
 
     Process.put(@ledger, Map.update(ledger, at, [landing], &(&1 ++ [landing])))
     :ok

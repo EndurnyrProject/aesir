@@ -80,6 +80,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Unit.Player.PvpScore
   alias Aesir.ZoneServer.Unit.Player.ScriptVitals
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.SkillListView
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
@@ -1151,7 +1152,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   # Nothing cancels it: a player who left the corpse before it runs only loses
   # the points, and one who died again meanwhile is respawned by it.
   defp schedule_respawn(state) do
-    Process.send_after(self(), {:combat, :forced_respawn}, @forced_respawn_ms)
+    SessionTimers.send_after({:combat, :forced_respawn}, @forced_respawn_ms)
     state
   end
 
@@ -1212,7 +1213,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
   defp cancel_cast_timer(%PlayerState{casting: %{timer_ref: timer_ref}} = game_state)
        when is_reference(timer_ref) do
-    Process.cancel_timer(timer_ref)
+    SessionTimers.cancel(timer_ref)
     game_state
   end
 

@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionLingerTest do
 
   import Aesir.TestWait
   import Aesir.TestEtsSetup
+  import Aesir.ZoneServer.SessionHelpers, only: [read_session_timer: 2]
 
   @moduletag :capture_log
 
@@ -72,7 +73,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionLingerTest do
     Process.exit(ctx.connection, :kill)
 
     token = await_linger(ctx.session)
-    assert Process.read_timer(token) in 9_000..10_000
+    assert read_session_timer(ctx.session, token) in 9_000..10_000
     assert {:ok, _unit} = UnitRegistry.get_unit(:player, @char_id)
 
     assert is_pid(connection_presence)

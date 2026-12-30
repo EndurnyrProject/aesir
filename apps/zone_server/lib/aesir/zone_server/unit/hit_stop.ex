@@ -16,6 +16,8 @@ defmodule Aesir.ZoneServer.Unit.HitStop do
   timer never drives the unit's next walk.
   """
 
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
+
   @typedoc """
   A scheduled step: when it lands and how long it takes (monotonic
   milliseconds), and the timer that will take it; nil when none is known.
@@ -43,7 +45,7 @@ defmodule Aesir.ZoneServer.Unit.HitStop do
   @spec schedule(term(), non_neg_integer()) :: step()
   def schedule(message, duration) do
     now = now()
-    {now + duration, duration, :erlang.start_timer(duration, self(), message)}
+    {now + duration, duration, SessionTimers.start_timer(duration, message)}
   end
 
   @doc "Whether `timer` belongs to the recorded pending `step`."
@@ -54,7 +56,7 @@ defmodule Aesir.ZoneServer.Unit.HitStop do
   @doc "Cancels a pending step's timer."
   @spec cancel(step()) :: :ok
   def cancel({_due_at, _duration, timer}) do
-    Process.cancel_timer(timer)
+    SessionTimers.cancel(timer)
     :ok
   end
 

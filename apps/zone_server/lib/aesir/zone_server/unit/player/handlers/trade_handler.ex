@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TradeHandler do
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
   alias Aesir.ZoneServer.Unit.Player.StatusSync
@@ -56,11 +57,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TradeHandler do
     case eligible?(state) do
       :ok ->
         expires_at = System.monotonic_time(:millisecond) + @invite_ttl_ms
-        pending = Map.put(invite, :expires_at, expires_at)
+        token = make_ref()
+        pending = Map.merge(invite, %{token: token, expires_at: expires_at})
 
-        Process.send_after(
-          self(),
-          {:trade_invite_expired, invite.requester_char_id, expires_at},
+        SessionTimers.send_after(
+          {:trade_invite_expired, invite.requester_char_id, token},
           @invite_ttl_ms
         )
 
@@ -87,20 +88,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.TradeHandler do
     end
   end
 
-  @spec handle_invite_expiry(integer(), integer(), SessionState.t()) ::
+  @doc "Expires the pending request `token` names; another or an answered one is left alone."
+  @spec handle_invite_expiry(integer(), reference(), SessionState.t()) ::
           {:noreply, SessionState.t()}
   def handle_invite_expiry(
         requester_char_id,
-        expires_at,
+        token,
         %{
-          pending_trade_invite:
-            %{requester_char_id: requester_char_id, expires_at: expires_at} = invite
+          pending_trade_invite: %{requester_char_id: requester_char_id, token: token} = invite
         } = state
       ) do
     expire_invite(invite, %{state | pending_trade_invite: nil})
   end
 
-  def handle_invite_expiry(_requester_char_id, _expires_at, state), do: {:noreply, state}
+  def handle_invite_expiry(_requester_char_id, _token, state), do: {:noreply, state}
 
   @spec handle_invite_cancelled(atom(), SessionState.t()) :: {:noreply, SessionState.t()}
   def handle_invite_cancelled(reason, %{trade: nil} = state) do

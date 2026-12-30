@@ -54,6 +54,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.Combo do
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Root
   alias Aesir.ZoneServer.Mmo.SoulLink
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
 
@@ -288,7 +289,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Monk.Combo do
 
   defp schedule_window(caster, stage, now, window) do
     combo = open(caster.combo, stage, now + window)
-    Process.send_after(self(), {:combo_timeout, combo.generation}, window)
+    SessionTimers.send_after({:combo_timeout, combo.generation}, window)
     %{caster | combo: combo}
   end
 

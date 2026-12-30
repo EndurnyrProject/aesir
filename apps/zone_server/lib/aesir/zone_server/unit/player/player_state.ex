@@ -40,6 +40,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
   alias Aesir.ZoneServer.Unit.ItemContainer
   alias Aesir.ZoneServer.Unit.LookType
   alias Aesir.ZoneServer.Unit.Player.QuestLog
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.SpiritSpheres
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
 
@@ -850,7 +851,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
   defp cancel_continuous_timer(nil), do: :ok
 
   defp cancel_continuous_timer(ref) when is_reference(ref) do
-    Process.cancel_timer(ref)
+    SessionTimers.cancel(ref)
     :ok
   end
 

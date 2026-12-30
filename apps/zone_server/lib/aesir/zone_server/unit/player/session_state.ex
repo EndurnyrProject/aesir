@@ -146,6 +146,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
       requester_char_id: integer(),
       requester_pid: pid(),
       requester_name: String.t(),
+      token: reference(),
       expires_at: integer()
     }
 

@@ -21,6 +21,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Invincibility do
   alias Aesir.ZoneServer.Mmo.StatusEffect.StatusDisplay
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.SkillRequest
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -86,7 +87,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Invincibility do
   def stop(%{game_state: %PlayerState{invincible_timer: nil}} = state), do: state
 
   def stop(%{game_state: %PlayerState{invincible_timer: timer} = game_state} = state) do
-    Process.cancel_timer(timer)
+    SessionTimers.cancel(timer)
     state |> clear(game_state) |> appear()
   end
 
@@ -136,9 +137,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Invincibility do
   end
 
   defp arm(%{game_state: game_state} = state, time) do
-    if game_state.invincible_timer, do: Process.cancel_timer(game_state.invincible_timer)
+    if game_state.invincible_timer, do: SessionTimers.cancel(game_state.invincible_timer)
     generation = game_state.invincible_generation + 1
-    timer = Process.send_after(self(), {:invincibility, {:expire, generation}}, time)
+    timer = SessionTimers.send_after({:invincibility, {:expire, generation}}, time)
 
     StateCommit.commit(state, %{
       game_state

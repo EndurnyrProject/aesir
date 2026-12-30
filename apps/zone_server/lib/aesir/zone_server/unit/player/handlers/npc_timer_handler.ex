@@ -28,11 +28,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandler do
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
 
   @quit_label "OnTimerQuit"
 
   @typedoc """
-  An armed slot: the fire `ref`, its `Process.send_after/3` `timer` and the
+  An armed slot: the fire `ref`, its `SessionTimers` `timer` and the
   monotonic `deadline` it is scheduled for, the NPC `gid`, the session pid it
   was started from and the `monitor` on it, and the labels still to fire,
   the armed one first.
@@ -69,7 +70,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandler do
   @doc "Cancels the armed slot, whichever NPC it belongs to."
   @spec stop(SessionState.t()) :: SessionState.t()
   def stop(%{npc_timer: %{timer: timer} = slot} = state) do
-    Process.cancel_timer(timer)
+    SessionTimers.cancel(timer)
     if slot.monitor, do: Process.demonitor(slot.monitor, [:flush])
     %{state | npc_timer: nil}
   end
@@ -83,7 +84,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandler do
   @spec npc_down(SessionState.t(), reference()) :: {:ok, SessionState.t()} | :error
   def npc_down(%{npc_timer: %{monitor: monitor, timer: timer}} = state, monitor)
       when is_reference(monitor) do
-    Process.cancel_timer(timer)
+    SessionTimers.cancel(timer)
     {:ok, %{state | npc_timer: nil}}
   end
 
@@ -133,7 +134,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandler do
 
   defp arm(state, slot, [{_due_ms, _label} | _rest] = pending, deadline) do
     ref = make_ref()
-    timer = Process.send_after(self(), {:npc_timer_fire, ref}, max(deadline - now_ms(), 0))
+    timer = SessionTimers.send_after({:npc_timer_fire, ref}, max(deadline - now_ms(), 0))
 
     slot =
       slot
