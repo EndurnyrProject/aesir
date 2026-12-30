@@ -12,7 +12,7 @@
     {"field": 22, "tag": "char_list", "message": "CharList", "direction": "s2c", "servers": ["char"], "channel": "control"},
     {"field": 23, "tag": "char_auth_failed", "message": "CharAuthFailed", "direction": "s2c", "servers": ["char"], "channel": "control"},
     {"field": 24, "tag": "select_char", "message": "SelectChar", "direction": "c2s", "servers": ["char"]},
-    {"field": 25, "tag": "zone_server_info", "message": "ZoneServerInfo", "direction": "s2c", "servers": ["char"], "channel": "control"},
+    {"field": 25, "tag": "zone_server_info", "message": "ZoneServerInfo", "direction": "s2c", "servers": ["zone", "char"], "channel": "control"},
     {"field": 26, "tag": "create_char", "message": "CreateChar", "direction": "c2s", "servers": ["char"]},
     {"field": 27, "tag": "char_created", "message": "CharCreated", "direction": "s2c", "servers": ["char"], "channel": "control"},
     {"field": 28, "tag": "char_create_failed", "message": "CharCreateFailed", "direction": "s2c", "servers": ["char"], "channel": "control"},
