@@ -102,10 +102,15 @@ defmodule Aesir.ZoneServer.Mmo.Skill.PortalAccess do
 
     case Jobs.by_id(job_id) do
       {:ok, _job} ->
-        restriction = Map.get(index()["jobs"], to_string(job_id), %{})
-        level = if restriction == %{}, do: 0, else: permissions(player).level
-        static_zone = get_in(index(), ["maps", map_name, "zone"]) || 0
-        job_allowed?(restriction, level, MapFlags.flags(map_name), static_zone ||| map.zone)
+        case Map.fetch(index()["jobs"], to_string(job_id)) do
+          {:ok, restriction} ->
+            level = permissions(player).level
+            static_zone = get_in(index(), ["maps", map_name, "zone"]) || 0
+            job_allowed?(restriction, level, MapFlags.flags(map_name), static_zone ||| map.zone)
+
+          :error ->
+            true
+        end
 
       _ ->
         false

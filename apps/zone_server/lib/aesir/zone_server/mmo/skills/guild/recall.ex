@@ -15,8 +15,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.Recall do
   were warped. A member's destination is the ring cell of its slot (slot
   modulo 9, so skipped and empty slots still advance the ring), or the
   caster's own cell when that ring cell is not walkable. Every warp is an async
-  cast to the member's own session.
+  cast to the member's own session, and each one sent counts toward
+  `max_calls`, whatever becomes of it.
+
+  A member's session can live on another zone node. Those members are judged
+  there before the walk (`summonable_here/2`), one call per node the directory
+  names, and a member that had already moved on is followed to where it went.
+  A member that leaves this node before its turn is followed the same way. All
+  of it shares one second: the members of a node that fails, or does not answer
+  in time, are skipped, and the others are still called.
   """
+
+  require Logger
 
   alias Aesir.ZoneServer.Guild.Manager, as: GuildManager
   alias Aesir.ZoneServer.Guild.State, as: GuildState
@@ -26,12 +36,17 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.Recall do
   alias Aesir.ZoneServer.Mmo.Skill.Effect
   alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
   alias Aesir.ZoneServer.Mmo.Skills.Guild.GuildCooldown
+  alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @ring [{-1, 0}, {1, 0}, {0, 1}, {0, -1}, {-1, 1}, {1, -1}, {-1, -1}, {1, 1}, {0, 0}]
+  @remote_timeout 1_000
+
+  @typedoc "Whether a member may be called: its session, a refusal, or no player here."
+  @type verdict :: {:ok, pid()} | :ineligible | :not_here
 
   @doc """
   Drops the cast silently (`:guild_skill_unavailable`) when the caster is not
@@ -64,19 +79,127 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.Recall do
     :ok
   end
 
-  defp summon_guild(guild, caster, max_calls) do
-    with {:ok, {x, y, map_name}} <- SpatialIndex.get_unit_position(:player, caster.character_id) do
-      guild
-      |> GuildState.members_by_slot()
-      |> Enum.reduce_while(0, &summon_next(&1, &2, caster, max_calls, {map_name, x, y}))
+  defp summon_guild(guild, %PlayerState{character_id: caster_id}, max_calls) do
+    with {:ok, {x, y, map_name}} <- SpatialIndex.get_unit_position(:player, caster_id) do
+      members = guild |> GuildState.members_by_slot() |> Enum.reject(&(&1.char_id == caster_id))
+      deadline = {:abs, System.monotonic_time(:millisecond) + @remote_timeout}
+      remote = members |> Enum.map(& &1.char_id) |> judge_remote(map_name, deadline)
+      verdict = &verdict(&1, remote, map_name, deadline)
+
+      Enum.reduce_while(members, 0, &summon_next(&1, &2, verdict, max_calls, {map_name, x, y}))
     end
   end
 
-  defp summon_next(member, called, caster, max_calls, {map_name, x, y}) do
+  defp summon_next(member, called, verdict, max_calls, {map_name, x, y}) do
     cond do
       capped?(called, max_calls) -> {:halt, called}
-      summon(caster, member, map_name, x, y) -> {:cont, called + 1}
+      summon(member, verdict, map_name, x, y) -> {:cont, called + 1}
       true -> {:cont, called}
+    end
+  end
+
+  @doc """
+  Judges the members whose session lives on this node for a call to `map_name`,
+  from their shared views; no session is called.
+  """
+  @spec summonable_here([pos_integer()], String.t()) :: %{optional(pos_integer()) => verdict()}
+  def summonable_here(char_ids, map_name), do: Map.new(char_ids, &{&1, judge(&1, map_name)})
+
+  defp judge(char_id, map_name) do
+    case UnitRegistry.get_unit(:player, char_id) do
+      {:ok, {_module, %PlayerState{} = member, pid}} ->
+        if summonable?(member, map_name), do: {:ok, pid}, else: :ineligible
+
+      {:error, :not_found} ->
+        :not_here
+    end
+  end
+
+  # The verdicts of the members listed on another node, `:not_here` for the ones
+  # nobody answered for.
+  defp judge_remote(char_ids, map_name, deadline) do
+    batches = by_candidate_node(char_ids)
+    unanswered = for {_peer, ids} <- batches, id <- ids, into: %{}, do: {id, :not_here}
+
+    batches
+    |> Enum.reduce(:erpc.reqids_new(), fn {peer, ids}, requests ->
+      args = [ids, map_name]
+      :erpc.send_request(peer, __MODULE__, :summonable_here, args, {:batch, ids}, requests)
+    end)
+    |> collect(unanswered, map_name, deadline)
+  end
+
+  defp by_candidate_node(char_ids) do
+    located =
+      for id <- char_ids,
+          not UnitRegistry.unit_exists?(:player, id),
+          {:ok, %{pid: pid}} <- [Directory.whereis(id)],
+          do: {node(pid), id}
+
+    Enum.group_by(located, &elem(&1, 0), &elem(&1, 1))
+  end
+
+  defp collect(requests, verdicts, map_name, deadline) do
+    case next_answer(requests, deadline) do
+      {{_kind, ids}, {:error, reason}, requests} ->
+        log_failure(ids, reason)
+        collect(requests, verdicts, map_name, deadline)
+
+      {{:moved, _ids}, {:ok, judged}, requests} ->
+        collect(requests, Map.merge(verdicts, judged), map_name, deadline)
+
+      {{:batch, _ids}, judged, requests} ->
+        judged
+        |> Enum.reduce(requests, &follow_moved(&1, &2, map_name))
+        |> collect(Map.merge(verdicts, judged), map_name, deadline)
+
+      :done ->
+        verdicts
+    end
+  end
+
+  defp follow_moved({char_id, :not_here}, requests, map_name) do
+    args = [char_id, __MODULE__, :summonable_here, [[char_id], map_name]]
+    :erpc.send_request(node(), Directory, :on_node, args, {:moved, [char_id]}, requests)
+  end
+
+  defp follow_moved(_judged, requests, _map_name), do: requests
+
+  # Answers come in any order, and a failed one costs only its own members. The
+  # deadline abandons what is still out, so a late answer never reaches the
+  # caster's session.
+  defp next_answer(requests, deadline) do
+    case :erpc.receive_response(requests, deadline, true) do
+      {answer, label, requests} -> {label, answer, requests}
+      :no_request -> :done
+    end
+  catch
+    :error, {:erpc, :timeout} -> :done
+    _class, {reason, label, requests} -> {label, {:error, reason}, requests}
+  end
+
+  defp log_failure(_char_ids, :not_online), do: :ok
+
+  defp log_failure(char_ids, reason) do
+    Logger.warning("Guild recall skips members #{Enum.join(char_ids, ", ")}: #{inspect(reason)}")
+  end
+
+  # A member on this node is judged only now, at its turn, and followed if it
+  # left since the batches were sent.
+  defp verdict(char_id, remote, map_name, deadline) do
+    case remote do
+      %{^char_id => :not_here} -> judge(char_id, map_name)
+      %{^char_id => verdict} -> verdict
+      _listed_here_or_offline -> judge_or_follow(char_id, map_name, deadline)
+    end
+  end
+
+  defp judge_or_follow(char_id, map_name, deadline) do
+    with :not_here <- judge(char_id, map_name) do
+      {char_id, :not_here}
+      |> follow_moved(:erpc.reqids_new(), map_name)
+      |> collect(%{}, map_name, deadline)
+      |> Map.get(char_id, :not_here)
     end
   end
 
@@ -105,21 +228,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.Recall do
   defp capped?(_called, :all), do: false
   defp capped?(called, max_calls), do: called >= max_calls
 
-  defp summon(%PlayerState{character_id: caster_id}, %{char_id: caster_id}, _map, _x, _y),
-    do: false
+  defp summon(%{char_id: char_id, slot: slot}, verdict, map_name, x, y) do
+    case verdict.(char_id) do
+      {:ok, pid} ->
+        {dx, dy} = ring_cell(map_name, x, y, slot)
+        PlayerSession.warp(pid, map_name, x + dx, y + dy)
+        true
 
-  defp summon(_caster, %{char_id: char_id, slot: slot}, map_name, x, y) do
-    case UnitRegistry.get_unit(:player, char_id) do
-      {:ok, {_module, %PlayerState{} = member, pid}} ->
-        if summonable?(member, map_name) do
-          {dx, dy} = ring_cell(map_name, x, y, slot)
-          PlayerSession.warp(pid, map_name, x + dx, y + dy)
-          true
-        else
-          false
-        end
-
-      {:error, :not_found} ->
+      _ineligible_or_offline ->
         false
     end
   end

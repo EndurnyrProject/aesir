@@ -196,17 +196,17 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
   @spec get(map_name(), flag()) :: boolean()
   def get(map_name, flag) when flag in @flags do
     case Owner.lookup(map_name) do
-      {:remote, _peer} -> from_owner(map_name, flag)
+      {:remote, _peer} -> from_owner(map_name, :get, [map_name, flag], static(map_name, flag))
       _local_or_down -> local(map_name, flag)
     end
   end
 
   def get(_map_name, _flag), do: false
 
-  defp from_owner(map_name, flag) do
-    case Owner.call(map_name, __MODULE__, :get, [map_name, flag], kind: :read, timeout: 1_000) do
+  defp from_owner(map_name, reader, args, static) do
+    case Owner.call(map_name, __MODULE__, reader, args, kind: :read, timeout: 1_000) do
       {:ok, value} -> value
-      {:error, :map_unavailable} -> static(map_name, flag)
+      {:error, :map_unavailable} -> static
     end
   end
 
@@ -316,9 +316,18 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
 
   @doc """
   Merged view of a map's known flags: static flags overlaid by runtime values.
+
+  Like `get/2`, it reads a map another node runs from that node.
   """
   @spec flags(map_name()) :: %{flag() => boolean()}
   def flags(map_name) do
+    case Owner.lookup(map_name) do
+      {:remote, _peer} -> from_owner(map_name, :flags, [map_name], static(map_name))
+      _local_or_down -> local_flags(map_name)
+    end
+  end
+
+  defp local_flags(map_name) do
     overlay =
       :ets.match_object(overlay_table(), {{map_name, :_}, :_})
       |> Map.new(fn {{_map, flag}, value} -> {flag, value} end)

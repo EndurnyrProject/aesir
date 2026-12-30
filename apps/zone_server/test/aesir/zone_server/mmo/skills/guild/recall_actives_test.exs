@@ -4,7 +4,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.RecallActivesTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.Commons.Cluster
+  alias Aesir.Commons.Cluster.Entry
   alias Aesir.Commons.Models.Character
+  alias Aesir.ZoneServer.Config.ServerInfo
   alias Aesir.ZoneServer.Guild.Manager, as: GuildManager
   alias Aesir.ZoneServer.Guild.Member
   alias Aesir.ZoneServer.Guild.State, as: GuildState
@@ -83,6 +86,18 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.RecallActivesTest do
     stub(MapData, :walkable?, fn _map, _x, _y -> walkable? end)
   end
 
+  # A directory entry can outlive its node for a moment. The session is a pid of
+  # a node nobody can reach, built from its external format.
+  defp list_on_gone_node do
+    char_id = System.unique_integer([:positive])
+    peer = "gone@127.0.0.1"
+    pid = :erlang.binary_to_term(<<131, 88, 119, byte_size(peer), peer::binary, 9::96>>)
+    entry = %{char_id: char_id, account_id: 1, name: "Gone", folded: "gone", pid: pid}
+    opts = [key: {:player, ServerInfo.cluster_id(), char_id}, value: entry, anchor: self()]
+    {:ok, _entry} = DynamicSupervisor.start_child(Cluster.owner_supervisor(), {Entry, opts})
+    char_id
+  end
+
   defp warps do
     receive do
       {:warped, "prontera", x, y} -> [{x, y} | warps()]
@@ -104,6 +119,19 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.RecallActivesTest do
 
     # Slot 1 is ring {1, 0}, slot 5 is ring {1, -1}, slot 10 wraps to ring {1, 0}.
     assert warps() == [{11, 10}, {11, 9}, {11, 10}]
+  end
+
+  @tag :capture_log
+  test "a member listed on a node that is gone is skipped, and the others are still called" do
+    master = register_player(@master_id, {10, 10})
+    register_player(2, {40, 40})
+    gone = list_on_gone_node()
+    stub_guild(%{@master_id => 0, gone => 1, 2 => 2})
+    capture_warps()
+
+    assert {:ok, _} = GdEmergencycall.cast(master, :self, 1, GdEmergencycall.definition())
+
+    assert warps() == [{10, 11}]
   end
 
   test "a member on nowarp ground is called out only when it is GvG ground, TE included" do
