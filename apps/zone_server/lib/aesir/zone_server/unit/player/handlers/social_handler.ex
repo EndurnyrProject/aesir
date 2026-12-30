@@ -16,7 +16,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
 
   require Logger
 
-  alias Aesir.Net.GuildActionResult
   alias Aesir.Net.GuildDisbanded
   alias Aesir.Net.GuildEmblemChanged
   alias Aesir.Net.GuildLevelUp
@@ -34,10 +33,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
   alias Aesir.ZoneServer.Party.Member, as: PartyMember
   alias Aesir.ZoneServer.Party.State, as: PartyState
   alias Aesir.ZoneServer.Party.View, as: PartyView
-  alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.GuildSync
   alias Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.GuildStorageHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler
   alias Aesir.ZoneServer.Unit.Player.PartySync
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.StateCommit
@@ -58,8 +57,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
   def info({:party_disbanded, party_id, reason}, state),
     do: party_disbanded(party_id, reason, state)
 
-  def info(:party_invite_expired, state), do: party_invite_expired(state)
-
   def info({:guild_updated, guild_state}, state), do: guild_updated(guild_state, state)
 
   def info({:guild_member_updated, guild_id, member}, state),
@@ -70,10 +67,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
 
   def info({:guild_emblem_changed, guild_id, emblem_id}, state),
     do: guild_emblem_changed(guild_id, emblem_id, state)
-
-  def info(:guild_invite_expired, state), do: guild_invite_expired(state)
-
-  def info(:alliance_request_expired, state), do: alliance_request_expired(state)
 
   def info({:guild_level_up, guild_state}, state), do: guild_leveled_up(guild_state, state)
 
@@ -233,12 +226,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
   end
 
   def party_disbanded(_party_id, _reason, state), do: {:noreply, state}
-
-  @doc "Clears the pending party invite when its expiry timer fires."
-  @spec party_invite_expired(SessionState.t()) :: {:noreply, SessionState.t()}
-  def party_invite_expired(state) do
-    {:noreply, %{state | pending_party_invite: nil}}
-  end
 
   @doc """
   A membership, position, or notice change on our own live guild: relay the
@@ -419,34 +406,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
 
   def guild_emblem_changed(_guild_id, _emblem_id, state), do: {:noreply, state}
 
-  @doc "Clears the pending guild invite when its expiry timer fires."
-  @spec guild_invite_expired(SessionState.t()) :: {:noreply, SessionState.t()}
-  def guild_invite_expired(state) do
-    {:noreply, %{state | pending_guild_invite: nil}}
-  end
-
   @doc """
-  Clears the pending alliance request when its expiry timer fires and
-  notifies the requester of a decline; a no-op when nothing is pending or
-  the pending request is not yet expired (a stale timer from a request
-  already resolved and replaced by a newer one).
+  Turns down the party invite, guild invite and alliance request still waiting
+  for the player's answer as it leaves its map, by a warp (within the map too)
+  or a logout, and tells who sent them.
+
+  A player still loading a map left the last one before, so what it received
+  since keeps waiting.
   """
-  @spec alliance_request_expired(SessionState.t()) :: {:noreply, SessionState.t()}
-  def alliance_request_expired(%{pending_alliance_request: nil} = state), do: {:noreply, state}
+  @spec refuse_pending(SessionState.t()) :: SessionState.t()
+  def refuse_pending(%{game_state: %{pending_map_load: nil}} = state),
+    do: state |> PartyHandler.refuse_invite() |> GuildHandler.refuse_pending()
 
-  def alliance_request_expired(%{pending_alliance_request: request} = state) do
-    if GuildHandler.alliance_request_expired?(request) do
-      Broadcast.to_player(request.requester_char_id, %GuildActionResult{
-        action: "alliance_request",
-        success: false,
-        error: :GUILD_ERR_ALLIANCE_DECLINED
-      })
-
-      {:noreply, %{state | pending_alliance_request: nil}}
-    else
-      {:noreply, state}
-    end
-  end
+  def refuse_pending(state), do: state
 
   defp sync_and_send_party(%{game_state: game_state} = state, party_id) do
     case PartySync.sync(game_state, online: true) do

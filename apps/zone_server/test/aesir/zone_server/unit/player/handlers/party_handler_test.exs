@@ -56,6 +56,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     }
   end
 
+  defp invited_to(state, party_id, inviter_char_id) do
+    %{state | pending_party_invite: %{party_id: party_id, inviter_char_id: inviter_char_id}}
+  end
+
   defp register_online(%Character{} = character, pid \\ self()) do
     UnitRegistry.register_player(PlayerState.new(character), pid)
   end
@@ -372,6 +376,54 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
   end
 
+  describe "an invite the target cannot take" do
+    setup do
+      {leader, _party} = start_party("Ulric")
+      target = insert_party_character("Vesna")
+      register_online(target)
+      %{leader: leader, target: target}
+    end
+
+    defp invite(leader, target, target_state) do
+      expect(PlayerSession, :deliver_party_invite, fn _pid, invite ->
+        {:reply, reply, ^target_state} = PartyHandler.handle_invite_delivery(invite, target_state)
+        reply
+      end)
+
+      {:noreply, _state} =
+        PartyHandler.handle_invite_request(
+          %PartyInviteRequest{target_char_id: target.id, target_name: ""},
+          state_for(leader)
+        )
+    end
+
+    test "is refused while an earlier one waits for an answer", context do
+      invite(context.leader, context.target, invited_to(state_for(context.target), 42, 1))
+
+      assert_received {:send, :gameplay,
+                       {:party_action_result,
+                        %PartyActionResult{
+                          action: "invite",
+                          success: false,
+                          error: :ALREADY_IN_PARTY,
+                          target_name: "Vesna"
+                        }}}
+    end
+
+    test "is declined for a player whose client is gone", context do
+      invite(context.leader, context.target, %{state_for(context.target) | lingering: make_ref()})
+
+      assert_received {:send, :gameplay,
+                       {:party_action_result,
+                        %PartyActionResult{
+                          action: "invite",
+                          success: false,
+                          error: :INVITE_DECLINED,
+                          target_name: "Vesna"
+                        }}}
+    end
+  end
+
   describe "handle_invite_response/2" do
     test "accept with a live pending invite calls add_member and acks success" do
       {_leader, party} = start_party("Randy")
@@ -380,8 +432,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
       pending = %{
         pending_party_invite: %{
           party_id: party.party_id,
-          inviter_char_id: 1,
-          expires_at: System.monotonic_time(:millisecond) + 30_000
+          inviter_char_id: 1
         }
       }
 
@@ -413,8 +464,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
       pending = %{
         pending_party_invite: %{
           party_id: party.party_id,
-          inviter_char_id: 1,
-          expires_at: System.monotonic_time(:millisecond) + 30_000
+          inviter_char_id: 1
         }
       }
 
@@ -449,28 +499,80 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
       assert_receive :probe
     end
 
-    test "accept with an expired pending invite acks a failure without crashing" do
-      invitee = insert_party_character("Trent")
+    test "accepting tells the inviter who joined" do
+      {inviter, party} = start_party("Sigrid")
+      register_online(inviter)
+      invitee = insert_party_character("Stellan")
 
-      pending = %{
-        pending_party_invite: %{
-          party_id: 42,
-          inviter_char_id: 1,
-          expires_at: System.monotonic_time(:millisecond) - 1
-        }
-      }
-
-      state = Map.merge(state_for(invitee), pending)
-
-      assert {:noreply, _new_state} =
+      assert {:noreply, _state} =
                PartyHandler.handle_invite_response(
-                 %PartyInviteResponse{party_id: 42, accept: true},
+                 %PartyInviteResponse{party_id: party.party_id, accept: true},
+                 invited_to(state_for(invitee), party.party_id, inviter.id)
+               )
+
+      assert_received {:"$gen_cast",
+                       {:send_packet,
+                        %PartyActionResult{
+                          action: "invite_result",
+                          success: true,
+                          error: :NONE,
+                          target_name: "Stellan"
+                        }}}
+    end
+
+    test "an answer for another party drops the pending invite" do
+      invitee = insert_party_character("Trent")
+      state = invited_to(state_for(invitee), 42, 1)
+
+      assert {:noreply, new_state} =
+               PartyHandler.handle_invite_response(
+                 %PartyInviteResponse{party_id: 43, accept: true},
                  state
                )
+
+      assert new_state.pending_party_invite == nil
 
       assert_received {:send, :gameplay,
                        {:party_action_result,
                         %PartyActionResult{action: "invite_response", success: false}}}
+    end
+
+    test "accepting after creating a party drops the invite and tells the inviter nothing" do
+      {inviter, party} = start_party("Tilda")
+      {invitee, own_party} = start_party("Tobias")
+      register_online(inviter)
+      invitee = Repo.get(Character, invitee.id)
+
+      assert {:noreply, new_state} =
+               PartyHandler.handle_invite_response(
+                 %PartyInviteResponse{party_id: party.party_id, accept: true},
+                 invited_to(state_for(invitee), party.party_id, inviter.id)
+               )
+
+      assert new_state.pending_party_invite == nil
+      assert Repo.get(Character, invitee.id).party_id == own_party.party_id
+      refute_received {:"$gen_cast", {:send_packet, _}}
+    end
+
+    test "accepting an invite to a party that filled up tells the inviter" do
+      {inviter, party} = start_party("Tamsin")
+      register_online(inviter)
+      stub(PartyManager, :add_member, fn _party_id, _character -> {:error, :party_full} end)
+
+      assert {:noreply, %{pending_party_invite: nil}} =
+               PartyHandler.handle_invite_response(
+                 %PartyInviteResponse{party_id: party.party_id, accept: true},
+                 invited_to(state_for(insert_party_character("Teo")), party.party_id, inviter.id)
+               )
+
+      assert_received {:"$gen_cast",
+                       {:send_packet,
+                        %PartyActionResult{
+                          action: "invite_result",
+                          success: false,
+                          error: :PARTY_FULL,
+                          target_name: "Teo"
+                        }}}
     end
 
     test "accept with no pending invite acks a failure without crashing" do
@@ -494,8 +596,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
       pending = %{
         pending_party_invite: %{
           party_id: party.party_id,
-          inviter_char_id: 1,
-          expires_at: System.monotonic_time(:millisecond) + 30_000
+          inviter_char_id: 1
         }
       }
 

@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   alias Aesir.ZoneServer.Constants.DespawnReason
   alias Aesir.ZoneServer.Guild.Storage.Lock
   alias Aesir.ZoneServer.Map.Cell
+  alias Aesir.ZoneServer.Map.Destination
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
@@ -26,7 +27,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Knowledge
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.Woe.CastleStore
-  alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler, as: HomunculusCommandHandler
@@ -39,6 +39,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillTextInputHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.TradeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler
@@ -55,30 +56,30 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
           optional(atom()) => any()
         }
 
-  @fallback_radius 5
-
   @doc """
   Warps the player to `(dest_map, dest_x, dest_y)`.
 
-  If the destination cell is blocked, a spiral search for the nearest walkable
-  cell within `#{@fallback_radius}` (Chebyshev distance) is attempted; the
-  warp rewrites to that cell on hit. Real warp data and save-point respawn
-  occasionally target a slightly-off cell. When the spiral search finds no
-  traversable cell either, the warp still proceeds to the requested cell
-  (as in rAthena, which always delivers the player in this case).
+  The node running the destination map answers where the player lands, a
+  blocked cell giving way to a walkable one near it, and which of the rules a
+  departure applies hold there (`Destination.describe/4`). The departure reads
+  nothing else of the destination; `finish_arrival/1` then runs the steps that
+  do.
 
   Returns `{:ok, new_state}` with the player relocated and a `MapMove` sent.
   `{:error, :map_not_found}` when the destination map itself does not exist and
   `{:error, :map_unavailable}` when it is another map and does not run on this
-  node both leave the session untouched: the player stays. An open storage window is force-closed only
-  on a cross-map warp (design "Storage window lifecycle": it stays open
-  across same-map movement); a same-map warp (e.g. `AL_TELEPORT` level 1)
-  leaves it untouched.
+  node both leave the session untouched: the player stays. An open storage
+  window is force-closed only on a cross-map warp (design "Storage window
+  lifecycle": it stays open across same-map movement); a same-map warp (e.g.
+  `AL_TELEPORT` level 1) leaves it untouched.
+
+  Party and guild invites and an alliance request still waiting for an answer
+  are refused by either kind of warp (`SocialHandler.refuse_pending/1`).
 
   A corpse remains dead when relocated; warp itself never performs resurrection
   or death-penalty work. An open vending shop moves with the player, unless the
   destination is another `novending` map or a `novending` cell, which closes it
-  (`VendingHandler.reconcile_relocation/4`).
+  (`VendingHandler.reconcile_relocation/3`).
 
   Item scripts supply only partial session state, so that path releases a guild
   claim using the current `guild_id` and `self()`. If a guild change overtakes
@@ -93,8 +94,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
     same_map? = dest_map == game_state.map_name
 
     with :ok <- fetch_map(dest_map),
-         :ok <- ensure_local(dest_map, game_state.map_name),
-         {:ok, {fx, fy}} <- ensure_walkable(dest_map, x, y) do
+         {:ok, destination} <- fetch_destination(dest_map, x, y, game_state) do
+      %Destination{x: fx, y: fy} = destination
       state = TradeHandler.cancel_if_trading(state, :cancelled)
       state = state |> SkillTextInputHandler.clear() |> SkillHandler.cancel_deferred()
       game_state = WaitingRoomHandler.leave_if_in_room(state.game_state)
@@ -102,7 +103,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
       state = HomunculusCommandHandler.detach_for_warp(state, same_map?)
       state = PetLifecycleHandler.detach_for_warp(state, {dest_map, fx, fy})
       state = close_storage_on_cross_map(state, same_map?)
-      state = reconcile_vending(state, dest_map, fx, fy)
+      state = reconcile_vending(state, destination)
+      state = SocialHandler.refuse_pending(state)
       state = SitHandler.stand_for_removal(state)
       state = if same_map?, do: state, else: prepare_map_departure(state)
       game_state = state.game_state
@@ -124,7 +126,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
         |> Map.merge(%{
           work_in_progress: false,
           npc_shop: nil,
-          castle_regen_map: castle_regen_map(state, dest_map, same_map?)
+          castle_regen_map: castle_regen_map(state, destination, same_map?)
         })
 
       if same_map?, do: StatusInterpreter.remove_on_map_change(:player, game_state.character_id)
@@ -138,14 +140,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
         )
       end
 
-      unless Rules.status_allowed?(:sc_endure, dest_map) do
+      unless destination.endure_allowed? do
         StatusInterpreter.remove_status(:player, game_state.character_id, :sc_endure)
       end
 
-      Basilica.sync_cell_status(state.game_state)
-      :ok = PlayerSession.recalculate_stats(self(), false)
-
-      state = send_map_move(state, dest_map, fx, fy)
+      state = state |> finish_arrival() |> send_map_move(dest_map, fx, fy)
 
       Logger.debug(
         "Player #{game_state.character_id} warping #{game_state.map_name} -> #{dest_map} (#{fx}, #{fy})"
@@ -153,6 +152,26 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
 
       {:ok, state}
     end
+  end
+
+  @doc """
+  Runs the steps of a warp that belong to the map the player now stands on: the
+  castle regeneration bonus, the sanctuary cell check and the stat
+  recalculation. The map must run on this node; its state is read live.
+
+  The departure is already done and is not repeated. The bonus it settled stays
+  when the castle is not the player's guild's here.
+  """
+  @spec finish_arrival(SessionState.t()) :: SessionState.t()
+  def finish_arrival(%{game_state: %{map_name: map, guild_id: guild_id} = game_state} = state) do
+    state =
+      if CastleStore.owned_by_guild?(map, guild_id),
+        do: Map.put(state, :castle_regen_map, map),
+        else: state
+
+    Basilica.sync_cell_status(game_state)
+    :ok = PlayerSession.recalculate_stats(self(), false)
+    state
   end
 
   defp prepare_map_departure(%{game_state: game_state} = state) do
@@ -219,18 +238,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
 
   # The guild castle regeneration bonus: granted on landing in a castle the
   # player's guild owns, kept on a same-map warp, lost on any other map.
-  defp castle_regen_map(state, dest_map, same_map?) do
-    cond do
-      CastleStore.owned_by_guild?(dest_map, state.game_state.guild_id) -> dest_map
-      same_map? -> Map.get(state, :castle_regen_map)
-      true -> nil
-    end
-  end
+  defp castle_regen_map(_state, %Destination{castle_regen?: true, map: map}, _same_map?), do: map
+  defp castle_regen_map(state, _destination, true), do: Map.get(state, :castle_regen_map)
+  defp castle_regen_map(_state, _destination, false), do: nil
 
   # An open shop follows its vendor unless the destination forbids vending.
-  defp reconcile_vending(%{game_state: game_state} = state, dest_map, x, y) do
+  defp reconcile_vending(%{game_state: game_state} = state, %Destination{} = destination) do
     if PlayerState.vending?(game_state),
-      do: VendingHandler.reconcile_relocation(state, dest_map, x, y),
+      do: VendingHandler.reconcile_relocation(state, destination.map, destination.vending),
       else: state
   end
 
@@ -380,40 +395,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
     end
   end
 
-  # A player is not brought onto a map this node does not run.
-  defp ensure_local(current_map, current_map), do: :ok
+  # The player's own map is read here without asking the cluster where it runs.
+  # A player is not brought onto a map another node runs.
+  defp fetch_destination(map, x, y, %{map_name: map, guild_id: guild_id}),
+    do: Destination.describe(map, x, y, guild_id)
 
-  defp ensure_local(dest_map, _current_map) do
-    if Owner.serves?(dest_map), do: :ok, else: {:error, :map_unavailable}
-  end
+  defp fetch_destination(map, x, y, %{guild_id: guild_id}) do
+    args = [map, x, y, guild_id]
 
-  defp ensure_walkable(map_name, x, y) do
-    if Cell.traversable?(map_name, x, y) do
-      {:ok, {x, y}}
-    else
-      case nearest_walkable(map_name, x, y) do
-        {nx, ny} -> {:ok, {nx, ny}}
-        nil -> {:ok, {x, y}}
-      end
-    end
-  end
-
-  @spec nearest_walkable(String.t(), integer(), integer()) ::
-          {integer(), integer()} | nil
-  defp nearest_walkable(map_name, x, y) do
-    Enum.find_value(1..@fallback_radius, fn radius ->
-      Enum.find(ring_cells(x, y, radius), fn {cx, cy} ->
-        Cell.traversable?(map_name, cx, cy)
-      end)
-    end)
-  end
-
-  @spec ring_cells(integer(), integer(), pos_integer()) :: [{integer(), integer()}]
-  defp ring_cells(x, y, radius) do
-    for dy <- -radius..radius,
-        dx <- -radius..radius,
-        max(abs(dx), abs(dy)) == radius do
-      {x + dx, y + dy}
+    case Owner.call(map, Destination, :describe, args, kind: :read, timeout: 1_000) do
+      {:ok, {:ok, %Destination{node: node}} = described} when node == node() -> described
+      {:ok, {:ok, %Destination{}}} -> {:error, :map_unavailable}
+      {:ok, {:error, :map_not_found} = error} -> error
+      {:error, :map_unavailable} = error -> error
     end
   end
 

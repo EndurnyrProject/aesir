@@ -2210,15 +2210,21 @@ enum PartyError {
   NOT_MEMBER = 8;
   NOT_SAME_MAP = 9;
   BASIC_SKILL_REQUIRED = 10;
+  // The invitee turned the invite down, or its client is gone.
+  INVITE_DECLINED = 11;
 }
 
 // Server -> client, acknowledgement of a party request. `action` names the
 // request being acked (e.g. "create", "invite", "kick"); `error` is
-// PartyError.NONE on success.
+// PartyError.NONE on success. "invite" only acks the request; "invite_result"
+// tells the inviter later whether the invitee joined.
 message PartyActionResult {
   string action = 1;
   bool success = 2;
   PartyError error = 3;
+  // The invited character, on "invite" and "invite_result" results about a
+  // character that is online; empty on every other result.
+  string target_name = 4;
 }
 
 // One member entry within a PartyInfo snapshot.
@@ -2358,11 +2364,15 @@ enum GuildError {
   GUILD_ERR_SIEGE_ACTIVE = 20;
   GUILD_ERR_REQUEST_PENDING = 21;
   GUILD_ERR_ALLIANCE_DECLINED = 22;
+  // The invitee turned the invite down, or its client is gone.
+  GUILD_ERR_INVITE_DECLINED = 23;
 }
 
 // Server -> client, acknowledgement of a guild request. `action` names the
 // request being acked (e.g. "create", "invite", "expel"); `error` is
-// GuildError.GUILD_ERR_NONE on success.
+// GuildError.GUILD_ERR_NONE on success. "invite" and "alliance_request" only ack
+// the request; "invite_result" and "alliance_result" tell its sender later
+// whether it was accepted.
 message GuildActionResult {
   string action = 1;
   bool success = 2;

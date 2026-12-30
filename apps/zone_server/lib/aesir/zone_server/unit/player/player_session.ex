@@ -515,11 +515,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @doc """
-  Delivers a pending party invite to this player's session: stores it, sends
-  the `PartyInviteNotify`, and arms its 30s expiry timer. Rejects a second
-  invite while one is already pending and unexpired.
+  Delivers a pending party invite to this player's session: stores it and sends
+  the `PartyInviteNotify`. Rejects a second invite while one is already pending.
   """
-  @spec deliver_party_invite(pid(), map()) :: :ok | {:error, :invite_pending}
+  @spec deliver_party_invite(pid(), map()) ::
+          :ok | {:error, :invite_pending | :invite_declined}
   def deliver_party_invite(pid, invite) do
     GenServer.call(pid, {:social, {:deliver_party_invite, invite}})
   end
@@ -537,19 +537,20 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @doc """
-  Delivers a pending guild invite to this player's session: stores it, sends the
-  `GuildInviteNotify`, and arms its 30s expiry timer. Rejects a second invite
-  while one is already pending and unexpired. Mirrors `deliver_party_invite/2`.
+  Delivers a pending guild invite to this player's session: stores it and sends
+  the `GuildInviteNotify`. Rejects a second invite while one is already pending.
+  Mirrors `deliver_party_invite/2`.
   """
-  @spec deliver_guild_invite(pid(), map()) :: :ok | {:error, :invite_pending}
+  @spec deliver_guild_invite(pid(), map()) ::
+          :ok | {:error, :invite_pending | :invite_declined}
   def deliver_guild_invite(pid, invite) do
     GenServer.call(pid, {:social, {:deliver_guild_invite, invite}})
   end
 
   @doc """
-  Delivers a pending alliance request to this player's session: stores it,
-  sends the `GuildAllianceRequestNotify`, and arms its 30s expiry timer.
-  Rejects a second request while one is already pending and unexpired.
+  Delivers a pending alliance request to this player's session: stores it and
+  sends the `GuildAllianceRequestNotify`. Rejects a second request while one is
+  already pending.
   Mirrors `deliver_guild_invite/2`.
   """
   @spec deliver_alliance_request(pid(), map()) :: :ok | {:error, :request_pending}
@@ -2218,6 +2219,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     state = HomunculusCommandHandler.terminate(state)
     :ok = PetLifecycleHandler.terminate(state)
     state = TradeHandler.cancel_if_trading(state, :disconnected)
+    state = SocialHandler.refuse_pending(state)
     state = SitHandler.stand_for_removal(state)
     game_state = state.game_state
 

@@ -407,20 +407,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingShopHandler do
     do: setup != nil or PlayerState.vending?(game_state)
 
   @doc """
-  Applies a relocation to `(map_name, x, y)` to the open shop before the player
-  leaves its current cell. A shop moving to another map with the `novending`
-  flag, or onto a `novending` cell, closes with a notice to its owner; any
-  other relocation keeps it open, and the board follows the vendor.
+  Applies a relocation to `map_name` to the open shop before the player leaves
+  its current cell, given the `verdict` on the destination cell. A shop moving
+  to another map with the `novending` flag, or onto a `novending` cell, closes
+  with a notice to its owner; any other relocation keeps it open, and the board
+  follows the vendor.
   """
-  @spec reconcile_relocation(SessionState.t(), String.t(), non_neg_integer(), non_neg_integer()) ::
+  @spec reconcile_relocation(SessionState.t(), String.t(), UseRestrictions.vending_verdict()) ::
           SessionState.t()
-  def reconcile_relocation(%SessionState{game_state: %{vending_shop: nil}} = state, _map, _x, _y),
-    do: state
+  def reconcile_relocation(
+        %SessionState{game_state: %{vending_shop: nil}} = state,
+        _map,
+        _verdict
+      ),
+      do: state
 
-  def reconcile_relocation(%SessionState{game_state: game_state} = state, map_name, x, y) do
-    destination = %{game_state | map_name: map_name, x: x, y: y}
-
-    case UseRestrictions.vending_location(destination) do
+  def reconcile_relocation(%SessionState{game_state: game_state} = state, map_name, verdict) do
+    case verdict do
       {:error, :map_restricted} when map_name != game_state.map_name ->
         close_relocated(state, "You can't open a shop on this map")
 

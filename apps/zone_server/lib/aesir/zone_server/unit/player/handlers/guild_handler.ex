@@ -28,13 +28,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   already guilded, target online), then handed to the *invitee's* session via
   `PlayerSession.deliver_guild_invite/2` -- a synchronous call, so the
   requester's ack reflects whether the invite was accepted for delivery. Storing
-  `%{guild_id, inviter_char_id, expires_at}`, sending the `GuildInviteNotify`
-  (with a snapshot of the inviting guild, so the invitee sees what they would
-  join), and arming the 30s expiry timer all happen inside `handle_invite_delivery/2`,
-  which runs on the invitee's session; the enveloped
-  `{:social, :guild_invite_expired}` timer routes through `PlayerSession`'s
-  single `:social` clause into `SocialHandler.guild_invite_expired/1`, which
-  clears it.
+  `%{guild_id, inviter_char_id}` and sending the `GuildInviteNotify` (with a
+  snapshot of the inviting guild, so the invitee sees what they would join)
+  happen inside `handle_invite_delivery/2`, which runs on the invitee's session.
+
+  Neither an invite nor an alliance request expires: each waits, and holds off
+  any other of its kind, until its receiver answers or leaves the map
+  (`refuse_pending/1`). Either way who sent it is told the outcome.
   """
 
   require Logger
@@ -76,10 +76,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   alias Aesir.ZoneServer.Unit.Player.InventoryView
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.SessionState
-  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
-  @invite_ttl_ms 30_000
   @emperium_id 714
 
   @doc """
@@ -138,18 +136,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   end
 
   @doc """
-  The invitee's accept/decline. Accept re-validates nothing beyond consuming the
-  pending invite -- `Guild.Manager.add_member/2` re-validates capacity
-  atomically and joins the target at the Newbie position (design
-  "Invite/Accept"). Decline (and a missing/expired invite) just clears the
-  pending invite, if any.
+  The invitee's accept/decline of the pending invite; an answer naming another
+  guild leaves it waiting. Accepting while already in a guild counts as a
+  decline. `Guild.Manager.add_member/3` re-validates capacity atomically and
+  joins the target at the Newbie position (design "Invite/Accept").
   """
   @spec handle_invite_response(GuildInviteResponse.t(), SessionState.t()) ::
           {:noreply, SessionState.t()}
   def handle_invite_response(%GuildInviteResponse{guild_id: guild_id, accept: accept}, state) do
-    case take_pending_invite(state, guild_id) do
-      {:ok, invite, cleared_state} -> resolve_invite(accept, invite, cleared_state)
-      :error -> ack_result(state, "invite_response", {:error, :not_member})
+    case state.pending_guild_invite do
+      %{guild_id: ^guild_id} = invite ->
+        resolve_invite(accept, invite, %{state | pending_guild_invite: nil})
+
+      _none ->
+        ack_result(state, "invite_response", {:error, :not_member})
     end
   end
 
@@ -298,18 +298,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   @doc """
   Runs on the invitee's session, invoked from `PlayerSession`'s
   `handle_call({:social, {:deliver_guild_invite, invite}}, _from, state)`: stores the
-  pending invite, sends the `GuildInviteNotify` with the inviting guild's
-  current snapshot, and arms the expiry timer. Rejects a second invite while
-  one is already pending and unexpired.
+  pending invite and sends the `GuildInviteNotify` with the inviting guild's
+  current snapshot. Rejects a second invite while one is already pending, and
+  any for a player whose client is gone.
   """
   @spec handle_invite_delivery(map(), SessionState.t()) ::
-          {:reply, :ok | {:error, :invite_pending}, SessionState.t()}
+          {:reply, :ok | {:error, :invite_pending | :invite_declined}, SessionState.t()}
+  def handle_invite_delivery(_invite, %{lingering: timer} = state) when is_reference(timer),
+    do: {:reply, {:error, :invite_declined}, state}
+
   def handle_invite_delivery(invite, state) do
-    if pending_invite_active?(state) do
+    if state.pending_guild_invite do
       {:reply, {:error, :invite_pending}, state}
     else
-      SessionTimers.send_after({:social, :guild_invite_expired}, @invite_ttl_ms)
-
       MessageRouter.send_to(state.connection_pid, %GuildInviteNotify{
         guild_id: invite.guild_id,
         guild_name: invite.guild_name,
@@ -320,8 +321,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
 
       pending = %{
         guild_id: invite.guild_id,
-        inviter_char_id: invite.inviter_char_id,
-        expires_at: System.monotonic_time(:millisecond) + @invite_ttl_ms
+        inviter_char_id: invite.inviter_char_id
       }
 
       {:reply, :ok, %{state | pending_guild_invite: pending}}
@@ -372,18 +372,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   @doc """
   Runs on the target master's session, invoked from `PlayerSession`'s
   `handle_call({:social, {:deliver_alliance_request, request}}, _from, state)`:
-  stores the pending request, sends the `GuildAllianceRequestNotify`, and arms
-  the expiry timer. Rejects a second request while one is already pending and
-  unexpired. Mirrors `handle_invite_delivery/2`.
+  stores the pending request and sends the `GuildAllianceRequestNotify`. Rejects
+  a second request while one is already pending. Mirrors
+  `handle_invite_delivery/2`.
   """
   @spec handle_alliance_delivery(map(), SessionState.t()) ::
           {:reply, :ok | {:error, :request_pending}, SessionState.t()}
   def handle_alliance_delivery(request, state) do
-    if pending_alliance_active?(state) do
+    if state.pending_alliance_request do
       {:reply, {:error, :request_pending}, state}
     else
-      SessionTimers.send_after({:social, :alliance_request_expired}, @invite_ttl_ms)
-
       MessageRouter.send_to(state.connection_pid, %GuildAllianceRequestNotify{
         guild_id: request.from_guild_id,
         guild_name: request.from_guild_name,
@@ -393,8 +391,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
       pending = %{
         from_guild_id: request.from_guild_id,
         from_guild_name: request.from_guild_name,
-        requester_char_id: request.requester_char_id,
-        expires_at: System.monotonic_time(:millisecond) + @invite_ttl_ms
+        requester_char_id: request.requester_char_id
       }
 
       {:reply, :ok, %{state | pending_alliance_request: pending}}
@@ -404,25 +401,53 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   @doc """
   The target master's accept/decline of a pending alliance request. Accept
   re-validates the responder's own master gating, then forms the alliance
-  through `Guild.Relations.ally/2`; decline notifies the requester with a
-  failed `GuildActionResult`. The pending request is cleared in either
-  branch, and a missing or expired one acks `:not_member` without touching
-  `Relations`.
+  through `Guild.Relations.ally/2`. The requester is told either answer.
+
+  Only a decline and a formed (or already existing) alliance spend the request.
+  It keeps waiting when the requester is offline or no longer in the guild it
+  asked for, and when the accept fails, which tells the requester too if the
+  responder has no guild or either guild has no ally slot left.
   """
   @spec handle_alliance_response(GuildAllianceResponse.t(), SessionState.t()) ::
           {:noreply, SessionState.t()}
   def handle_alliance_response(%GuildAllianceResponse{guild_id: guild_id, accept: accept}, state) do
-    case take_pending_alliance_request(state, guild_id) do
-      {:ok, request, cleared_state} ->
-        resolve_alliance_response(accept, request, cleared_state)
+    case state.pending_alliance_request do
+      %{from_guild_id: ^guild_id} = request ->
+        result = answer_alliance(accept, request, state)
 
-      {:expired, cleared_state} ->
-        ack_result(cleared_state, "alliance_response", {:error, :not_member})
+        state |> settle_alliance(result) |> ack_result("alliance_response", result)
 
-      :error ->
+      _none ->
         ack_result(state, "alliance_response", {:error, :not_member})
     end
   end
+
+  @doc """
+  Turns down the pending guild invite and alliance request, if any, for a
+  player leaving its map. The request declines as in
+  `handle_alliance_response/2`: one whose requester is offline or changed guild
+  outlives the departure, and the player is told of the former.
+  """
+  @spec refuse_pending(SessionState.t()) :: SessionState.t()
+  def refuse_pending(state), do: state |> refuse_invite() |> refuse_alliance_request()
+
+  defp refuse_invite(%{pending_guild_invite: %{} = invite} = state) do
+    notify_asker(invite.inviter_char_id, "invite_result", {:error, :invite_declined})
+    %{state | pending_guild_invite: nil}
+  end
+
+  defp refuse_invite(state), do: state
+
+  defp refuse_alliance_request(%{pending_alliance_request: %{} = request} = state) do
+    result = decline_alliance(request)
+
+    if result == {:error, :target_offline},
+      do: ack_result(state, "alliance_response", result)
+
+    settle_alliance(state, result)
+  end
+
+  defp refuse_alliance_request(state), do: state
 
   @doc "`:relations`-gated break of an existing alliance with `guild_id`."
   @spec handle_alliance_break_request(GuildAllianceBreakRequest.t(), SessionState.t()) ::
@@ -606,36 +631,44 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
     PlayerSession.deliver_guild_invite(target_pid, invite)
   end
 
-  defp take_pending_invite(
-         %{pending_guild_invite: %{guild_id: guild_id} = invite} = state,
-         guild_id
-       ) do
-    if invite_expired?(invite) do
-      :error
-    else
-      {:ok, invite, %{state | pending_guild_invite: nil}}
-    end
+  # Tells who sent an invite or an alliance request how it was answered.
+  defp notify_asker(char_id, action, result) do
+    {success, error} = outcome(result)
+
+    Broadcast.to_player(char_id, %GuildActionResult{
+      action: action,
+      success: success,
+      error: error
+    })
   end
 
-  defp take_pending_invite(_state, _guild_id), do: :error
-
-  defp invite_expired?(%{expires_at: expires_at}) do
-    System.monotonic_time(:millisecond) >= expires_at
-  end
-
-  defp pending_invite_active?(%{pending_guild_invite: nil}), do: false
-  defp pending_invite_active?(%{pending_guild_invite: invite}), do: not invite_expired?(invite)
-  defp pending_invite_active?(_state), do: false
-
-  defp resolve_invite(false, _invite, state) do
+  defp resolve_invite(false, invite, state) do
+    notify_asker(invite.inviter_char_id, "invite_result", {:error, :invite_declined})
     ack_result(state, "invite_response", :ok)
   end
 
   defp resolve_invite(true, invite, state) do
     result =
-      with {:ok, character} <- fetch_character(requester_char_id(state)) do
+      with {:ok, character} <- fetch_character(requester_char_id(state)),
+           :ok <- require_no_guild(character) do
         GuildManager.add_member(invite.guild_id, character, invite.inviter_char_id)
       end
+
+    inviter = invite.inviter_char_id
+
+    case result do
+      {:ok, _guild} ->
+        notify_asker(inviter, "invite_result", :ok)
+
+      {:error, :guild_full} ->
+        notify_asker(inviter, "invite_result", result)
+
+      {:error, :already_in_guild} ->
+        notify_asker(inviter, "invite_result", {:error, :invite_declined})
+
+      {:error, _reason} ->
+        :ok
+    end
 
     ack_and_attach(state, "invite_response", result)
   end
@@ -651,56 +684,52 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
     PlayerSession.deliver_alliance_request(target_pid, request)
   end
 
-  defp take_pending_alliance_request(
-         %{pending_alliance_request: %{from_guild_id: guild_id} = request} = state,
-         guild_id
-       ) do
-    cleared_state = %{state | pending_alliance_request: nil}
-
-    if alliance_request_expired?(request) do
-      {:expired, cleared_state}
-    else
-      {:ok, request, cleared_state}
+  defp decline_alliance(request) do
+    with :ok <- require_still_asking(request) do
+      requester = request.requester_char_id
+      notify_asker(requester, "alliance_result", {:error, :alliance_declined})
     end
   end
 
-  defp take_pending_alliance_request(_state, _guild_id), do: :error
-
-  @doc """
-  Whether a pending alliance request's expiry timestamp has passed. Shared
-  with `SocialHandler.alliance_request_expired/1`, which clears the same
-  pending request when its timer fires.
-  """
-  @spec alliance_request_expired?(%{required(:expires_at) => integer(), optional(any()) => any()}) ::
-          boolean()
-  def alliance_request_expired?(%{expires_at: expires_at}) do
-    System.monotonic_time(:millisecond) >= expires_at
+  defp answer_alliance(false, request, state) do
+    with {:ok, _master, _guild} <- require_master(requester_char_id(state)),
+         do: decline_alliance(request)
   end
 
-  defp pending_alliance_active?(%{pending_alliance_request: nil}), do: false
+  defp answer_alliance(true, request, state) do
+    with :ok <- require_still_asking(request) do
+      requester = request.requester_char_id
 
-  defp pending_alliance_active?(%{pending_alliance_request: request}),
-    do: not alliance_request_expired?(request)
+      result =
+        with {:ok, _master, guild} <- require_master(requester_char_id(state)),
+             do: Relations.ally(guild.guild_id, request.from_guild_id)
 
-  defp resolve_alliance_response(false, request, state) do
-    Broadcast.to_player(request.requester_char_id, %GuildActionResult{
-      action: "alliance_request",
-      success: false,
-      error: :GUILD_ERR_ALLIANCE_DECLINED
-    })
+      case result do
+        {:error, reason} when reason in [:not_member, :ally_limit] ->
+          notify_asker(requester, "alliance_result", {:error, :ally_limit})
 
-    ack_result(state, "alliance_response", :ok)
-  end
+        formed when formed in [:ok, {:error, :already_allied}] ->
+          notify_asker(requester, "alliance_result", :ok)
 
-  defp resolve_alliance_response(true, request, state) do
-    char_id = requester_char_id(state)
-
-    result =
-      with {:ok, _requester, guild_state} <- require_master(char_id) do
-        Relations.ally(guild_state.guild_id, request.from_guild_id)
+        {:error, _reason} ->
+          :ok
       end
 
-    ack_result(state, "alliance_response", result)
+      result
+    end
+  end
+
+  defp settle_alliance(state, result)
+       when result in [:ok, {:error, :already_allied}, {:error, :same_guild}],
+       do: %{state | pending_alliance_request: nil}
+
+  defp settle_alliance(state, _unanswered), do: state
+
+  defp require_still_asking(%{requester_char_id: char_id, from_guild_id: guild_id}) do
+    with {:ok, _pid} <- fetch_target_pid(char_id),
+         {:ok, requester} <- fetch_character(char_id) do
+      if requester.guild_id == guild_id, do: :ok, else: {:error, :not_member}
+    end
   end
 
   defp ack_and_attach(state, action, {:ok, %GuildState{} = guild_state} = result) do
@@ -731,14 +760,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
     ack_result(state, "skill_up", result)
   end
 
-  defp ack_result(state, action, :ok), do: ack(state, action, true, :GUILD_ERR_NONE)
-  defp ack_result(state, action, {:ok, _}), do: ack(state, action, true, :GUILD_ERR_NONE)
+  defp ack_result(%{connection_pid: connection_pid} = state, action, result) do
+    {success, error} = outcome(result)
 
-  defp ack_result(state, action, {:error, reason}) do
-    ack(state, action, false, map_error(reason))
-  end
-
-  defp ack(%{connection_pid: connection_pid} = state, action, success, error) do
     MessageRouter.send_to(connection_pid, %GuildActionResult{
       action: action,
       success: success,
@@ -747,6 +771,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
 
     {:noreply, state}
   end
+
+  defp outcome({:error, reason}), do: {false, map_error(reason)}
+  defp outcome(_ok), do: {true, :GUILD_ERR_NONE}
 
   defp map_error(:name_taken), do: :GUILD_ERR_NAME_TAKEN
   defp map_error(:invalid_name), do: :GUILD_ERR_NAME_TAKEN
@@ -758,7 +785,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   defp map_error(:cannot_target_master), do: :GUILD_ERR_CANNOT_TARGET_MASTER
   defp map_error(:invalid_position), do: :GUILD_ERR_INVALID_POSITION
   defp map_error(:target_offline), do: :GUILD_ERR_TARGET_OFFLINE
-  defp map_error(:invite_pending), do: :GUILD_ERR_TARGET_OFFLINE
+  defp map_error(:invite_pending), do: :GUILD_ERR_ALREADY_IN_GUILD
+  defp map_error(:invite_declined), do: :GUILD_ERR_INVITE_DECLINED
   defp map_error(:not_member), do: :GUILD_ERR_NOT_MEMBER
   defp map_error(:not_master), do: :GUILD_ERR_NO_PERMISSION
   defp map_error(:no_skill_points), do: :GUILD_ERR_NO_SKILL_POINTS

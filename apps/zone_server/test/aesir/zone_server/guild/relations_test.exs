@@ -215,14 +215,14 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
       assert total_relation_count() == before
     end
 
-    test "refuses :siege_active and writes nothing" do
+    test "a request sent before a siege may be accepted during it" do
       a = start_guild("AllySiegeA")
       b = start_guild("AllySiegeB")
-      before = total_relation_count()
       stub(WoeServer, :active?, fn -> true end)
 
-      assert {:error, :siege_active} = Relations.ally(a, b)
-      assert total_relation_count() == before
+      assert :ok = Relations.ally(a, b)
+      assert relation_row(a, b).kind == "ally"
+      assert relation_row(b, a).kind == "ally"
     end
 
     test "refuses :already_allied and writes nothing further" do
@@ -358,13 +358,14 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     test "a Woe.Server call timeout blocks the write instead of being read as no siege" do
       a = start_guild("SiegeTimeoutA")
       b = start_guild("SiegeTimeoutB")
+      assert :ok = Relations.ally(a, b)
       before = total_relation_count()
 
       stub(WoeServer, :active?, fn ->
         exit({:timeout, {GenServer, :call, [WoeServer, :active?, 5_000]}})
       end)
 
-      catch_exit(Relations.ally(a, b))
+      catch_exit(Relations.break(a, b))
 
       assert total_relation_count() == before
     end
@@ -372,12 +373,13 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
     test "an absent Woe.Server still counts as no siege" do
       a = start_guild("SiegeAbsentA")
       b = start_guild("SiegeAbsentB")
+      assert :ok = Relations.ally(a, b)
 
       stub(WoeServer, :active?, fn ->
         exit({:noproc, {GenServer, :call, [WoeServer, :active?, 5_000]}})
       end)
 
-      assert :ok = Relations.ally(a, b)
+      assert :ok = Relations.break(a, b)
     end
   end
 

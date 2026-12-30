@@ -54,16 +54,16 @@ defmodule Aesir.ZoneServer.Guild.Relations do
   @doc """
   Forms a symmetric alliance between `a` and `b`.
 
-  Re-runs the `request_check/2` refusals inside the row-locked transaction,
-  then deletes any antagonist rows between the two guilds in both directions
+  Re-runs the `request_check/2` refusals inside the row-locked transaction, but
+  for the siege: a request sent before one may be accepted during it. Then
+  deletes any antagonist rows between the two guilds in both directions
   and inserts the ally pair. Refreshes both guilds' live entries on success.
   """
   @spec ally(pos_integer(), pos_integer()) ::
-          :ok | {:error, :same_guild | :siege_active | :already_allied | :ally_limit | :not_found}
+          :ok | {:error, :same_guild | :already_allied | :ally_limit | :not_found}
   def ally(a, b) do
     write([a, b], fn guilds ->
       with :ok <- refuse(a == b, :same_guild),
-           :ok <- refuse(siege_active?(), :siege_active),
            :ok <- refuse(already_allied?(a, b), :already_allied),
            :ok <- refuse(ally_limit_reached?(a, b), :ally_limit) do
         remove_antagonist_row(guilds, a, b)

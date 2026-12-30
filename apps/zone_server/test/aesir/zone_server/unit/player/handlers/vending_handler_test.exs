@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingHandlerTest do
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemCraft
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.Skill.UseRestrictions
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Npc.Placement
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
@@ -390,7 +391,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingHandlerTest do
     end
   end
 
-  describe "reconcile_relocation/4" do
+  describe "reconcile_relocation/3" do
     setup do
       mount_cart()
       base = state(learned_skills: learned(@vending_level))
@@ -399,10 +400,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingHandlerTest do
       %{opened: opened}
     end
 
+    defp relocate(state, map, x, y) do
+      VendingHandler.reconcile_relocation(state, map, UseRestrictions.vending_location(map, x, y))
+    end
+
     test "a shop follows its vendor to a map and cell that allow vending", %{opened: opened} do
       stub(MapFlags, :get, fn _map, _flag -> false end)
 
-      assert ^opened = VendingHandler.reconcile_relocation(opened, "geffen", 120, 60)
+      assert ^opened = relocate(opened, "geffen", 120, 60)
       assert {:ok, _shop} = Registry.get(@char_id)
       refute_received {:board, _}
     end
@@ -410,7 +415,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingHandlerTest do
     test "another novending map closes the shop with the map notice", %{opened: opened} do
       stub(MapFlags, :get, fn map, flag -> map == "prt_in" and flag == :novending end)
 
-      closed = VendingHandler.reconcile_relocation(opened, "prt_in", 10, 10)
+      closed = relocate(opened, "prt_in", 10, 10)
 
       assert closed.game_state.vending_shop == nil
       assert :error = Registry.get(@char_id)
@@ -424,7 +429,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingHandlerTest do
     test "the vendor's own map flag does not close a same-map relocation", %{opened: opened} do
       stub(MapFlags, :get, fn map, flag -> map == "prontera" and flag == :novending end)
 
-      assert ^opened = VendingHandler.reconcile_relocation(opened, "prontera", 152, 152)
+      assert ^opened = relocate(opened, "prontera", 152, 152)
     end
 
     test "a novending cell closes the shop with the cell notice", %{opened: opened} do
@@ -434,7 +439,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingHandlerTest do
         {x, y, flag} == {152, 152, :chk_novending}
       end)
 
-      closed = VendingHandler.reconcile_relocation(opened, "prontera", 152, 152)
+      closed = relocate(opened, "prontera", 152, 152)
 
       assert closed.game_state.vending_shop == nil
 

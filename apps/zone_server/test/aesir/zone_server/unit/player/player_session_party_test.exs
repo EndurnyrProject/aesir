@@ -376,17 +376,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionPartyTest do
     end
   end
 
-  describe "handle_info({:social, :party_invite_expired})" do
-    test "clears the pending invite" do
-      state = %{pending_party_invite: %{party_id: 1, inviter_char_id: 2, expires_at: 0}}
-
-      assert {:noreply, new_state} =
-               PlayerSession.handle_info({:social, :party_invite_expired}, state)
-
-      assert new_state.pending_party_invite == nil
-    end
-  end
-
   describe "level-up pushes base_level to the party entry" do
     test "ExperienceHandler.handle_gain_exp/3 pushes the new base_level" do
       {leader, party} = start_party("Mona")

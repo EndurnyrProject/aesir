@@ -97,6 +97,43 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     }
   end
 
+  defp invited_to(state, guild_id, inviter_char_id) do
+    %{state | pending_guild_invite: %{guild_id: guild_id, inviter_char_id: inviter_char_id}}
+  end
+
+  defp asked_by(state, requester, guild) do
+    request = %{
+      from_guild_id: guild.guild_id,
+      from_guild_name: guild.name,
+      requester_char_id: requester.id
+    }
+
+    %{state | pending_alliance_request: request}
+  end
+
+  defp assert_answered(error) do
+    assert_received {:send, :gameplay,
+                     {:guild_action_result,
+                      %GuildActionResult{
+                        action: "alliance_response",
+                        success: false,
+                        error: ^error
+                      }}}
+  end
+
+  # What a player registered on the test process was told by another session.
+  defp assert_told(action, error) do
+    assert_received {:"$gen_cast",
+                     {:send_packet,
+                      %GuildActionResult{action: ^action, success: false, error: ^error}}}
+  end
+
+  defp assert_told_accepted(action) do
+    assert_received {:"$gen_cast",
+                     {:send_packet,
+                      %GuildActionResult{action: ^action, success: true, error: :GUILD_ERR_NONE}}}
+  end
+
   defp with_emperium(state) do
     inventory = %{
       0 => %InventoryItem{id: :rand.uniform(1_000_000), nameid: @emperium_id, amount: 1}
@@ -393,6 +430,52 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
   end
 
+  describe "an invite the target cannot take" do
+    setup do
+      {master, _guild} = start_guild("Odile")
+      target = insert(:starting_character, name: "Osric")
+      register_online(target)
+      %{master: master, target: target}
+    end
+
+    defp invite(master, target, target_state) do
+      expect(PlayerSession, :deliver_guild_invite, fn _pid, invite ->
+        {:reply, reply, ^target_state} = GuildHandler.handle_invite_delivery(invite, target_state)
+        reply
+      end)
+
+      {:noreply, _state} =
+        GuildHandler.handle_invite_request(
+          %GuildInviteRequest{target_char_id: target.id, target_name: ""},
+          state_for(master)
+        )
+    end
+
+    test "is refused while an earlier one waits for an answer", context do
+      invite(context.master, context.target, invited_to(state_for(context.target), 42, 1))
+
+      assert_received {:send, :gameplay,
+                       {:guild_action_result,
+                        %GuildActionResult{
+                          action: "invite",
+                          success: false,
+                          error: :GUILD_ERR_ALREADY_IN_GUILD
+                        }}}
+    end
+
+    test "is declined for a player whose client is gone", context do
+      invite(context.master, context.target, %{state_for(context.target) | lingering: make_ref()})
+
+      assert_received {:send, :gameplay,
+                       {:guild_action_result,
+                        %GuildActionResult{
+                          action: "invite",
+                          success: false,
+                          error: :GUILD_ERR_INVITE_DECLINED
+                        }}}
+    end
+  end
+
   describe "handle_invite_response/2" do
     test "accept joins the target at the Newbie position and sends GuildInfo" do
       {_master, guild} = start_guild("Petra")
@@ -401,8 +484,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       pending = %{
         pending_guild_invite: %{
           guild_id: guild.guild_id,
-          inviter_char_id: 1,
-          expires_at: System.monotonic_time(:millisecond) + 30_000
+          inviter_char_id: 1
         }
       }
 
@@ -441,8 +523,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       pending = %{
         pending_guild_invite: %{
           guild_id: guild.guild_id,
-          inviter_char_id: master.id,
-          expires_at: System.monotonic_time(:millisecond) + 30_000
+          inviter_char_id: master.id
         }
       }
 
@@ -464,8 +545,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       pending = %{
         pending_guild_invite: %{
           guild_id: guild.guild_id,
-          inviter_char_id: 1,
-          expires_at: System.monotonic_time(:millisecond) + 30_000
+          inviter_char_id: 1
         }
       }
 
@@ -485,28 +565,63 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
                         %GuildActionResult{action: "invite_response", success: true}}}
     end
 
-    test "an expired pending invite acks a failure without crashing" do
-      invitee = insert(:starting_character, name: "Tara")
+    test "accepting tells the inviter" do
+      {inviter, guild} = start_guild("Torsten")
+      register_online(inviter)
+      invitee = insert(:starting_character, name: "Tuva")
 
-      pending = %{
-        pending_guild_invite: %{
-          guild_id: 42,
-          inviter_char_id: 1,
-          expires_at: System.monotonic_time(:millisecond) - 1
-        }
-      }
-
-      state = Map.merge(state_for(invitee), pending)
-
-      assert {:noreply, _new_state} =
+      assert {:noreply, _state} =
                GuildHandler.handle_invite_response(
-                 %GuildInviteResponse{guild_id: 42, accept: true},
+                 %GuildInviteResponse{guild_id: guild.guild_id, accept: true},
+                 invited_to(state_for(invitee), guild.guild_id, inviter.id)
+               )
+
+      assert_told_accepted("invite_result")
+    end
+
+    test "an answer for another guild leaves the invite waiting" do
+      invitee = insert(:starting_character, name: "Tara")
+      state = invited_to(state_for(invitee), 42, 1)
+
+      assert {:noreply, ^state} =
+               GuildHandler.handle_invite_response(
+                 %GuildInviteResponse{guild_id: 43, accept: true},
                  state
                )
 
       assert_received {:send, :gameplay,
                        {:guild_action_result,
                         %GuildActionResult{action: "invite_response", success: false}}}
+    end
+
+    test "accepting after creating a guild counts as declining" do
+      {inviter, guild} = start_guild("Tove")
+      {invitee, own_guild} = start_guild("Tycho")
+      register_online(inviter)
+
+      assert {:noreply, %{pending_guild_invite: nil}} =
+               GuildHandler.handle_invite_response(
+                 %GuildInviteResponse{guild_id: guild.guild_id, accept: true},
+                 invited_to(state_for(invitee), guild.guild_id, inviter.id)
+               )
+
+      assert Repo.get(Character, invitee.id).guild_id == own_guild.guild_id
+      assert_told("invite_result", :GUILD_ERR_INVITE_DECLINED)
+    end
+
+    test "accepting an invite to a guild that filled up tells the inviter" do
+      {inviter, guild} = start_guild("Tilde")
+      invitee = insert(:starting_character, name: "Teun")
+      register_online(inviter)
+      stub(GuildManager, :add_member, fn _id, _character, _inviter -> {:error, :guild_full} end)
+
+      assert {:noreply, %{pending_guild_invite: nil}} =
+               GuildHandler.handle_invite_response(
+                 %GuildInviteResponse{guild_id: guild.guild_id, accept: true},
+                 invited_to(state_for(invitee), guild.guild_id, inviter.id)
+               )
+
+      assert_told("invite_result", :GUILD_ERR_GUILD_FULL)
     end
   end
 
@@ -697,27 +812,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
     test "accept calls Relations.ally/2 with (responder_guild_id, from_guild_id) and clears the pending request" do
       {responder, responder_guild} = start_guild("Otis")
-
-      pending = %{
-        pending_alliance_request: %{
-          from_guild_id: 77,
-          from_guild_name: "Requesters",
-          requester_char_id: 5,
-          expires_at: System.monotonic_time(:millisecond) + 30_000
-        }
-      }
-
-      state = Map.merge(state_for(responder), pending)
+      {requester, %{guild_id: requester_guild_id} = requester_guild} = start_guild("Orla")
+      register_online(requester)
+      state = asked_by(state_for(responder), requester, requester_guild)
 
       expect(Relations, :ally, fn responder_guild_id, from_guild_id ->
         assert responder_guild_id == responder_guild.guild_id
-        assert from_guild_id == 77
+        assert from_guild_id == requester_guild_id
         :ok
       end)
 
       assert {:noreply, new_state} =
                GuildHandler.handle_alliance_response(
-                 %GuildAllianceResponse{guild_id: 77, accept: true},
+                 %GuildAllianceResponse{guild_id: requester_guild_id, accept: true},
                  state
                )
 
@@ -734,24 +841,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
     test "decline notifies the requester with ALLIANCE_DECLINED and clears the pending request" do
       {responder, _guild} = start_guild("Petra")
-      requester = insert(:starting_character, name: "Quill")
-
-      pending = %{
-        pending_alliance_request: %{
-          from_guild_id: 88,
-          from_guild_name: "Requesters",
-          requester_char_id: requester.id,
-          expires_at: System.monotonic_time(:millisecond) + 30_000
-        }
-      }
-
-      state = Map.merge(state_for(responder), pending)
+      {requester, requester_guild} = start_guild("Quill")
+      register_online(requester)
+      state = asked_by(state_for(responder), requester, requester_guild)
 
       expect(Broadcast, :to_player, fn char_id, packet ->
         assert char_id == requester.id
 
         assert %GuildActionResult{
-                 action: "alliance_request",
+                 action: "alliance_result",
                  success: false,
                  error: :GUILD_ERR_ALLIANCE_DECLINED
                } = packet
@@ -761,7 +859,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
       assert {:noreply, new_state} =
                GuildHandler.handle_alliance_response(
-                 %GuildAllianceResponse{guild_id: 88, accept: false},
+                 %GuildAllianceResponse{guild_id: requester_guild.guild_id, accept: false},
                  state
                )
 
@@ -776,35 +874,134 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
                         }}}
     end
 
-    test "an already-expired pending request acks NOT_MEMBER and clears the pending request" do
-      {responder, _guild} = start_guild("Renata")
+    test "accepting forms the alliance and tells the requester" do
+      {responder, guild} = start_guild("Ragna")
+      {requester, requester_guild} = start_guild("Roald")
+      register_online(requester)
 
-      pending = %{
-        pending_alliance_request: %{
-          from_guild_id: 99,
-          from_guild_name: "Requesters",
-          requester_char_id: 5,
-          expires_at: System.monotonic_time(:millisecond) - 1
-        }
-      }
-
-      state = Map.merge(state_for(responder), pending)
-
-      assert {:noreply, new_state} =
+      assert {:noreply, %{pending_alliance_request: nil}} =
                GuildHandler.handle_alliance_response(
-                 %GuildAllianceResponse{guild_id: 99, accept: true},
+                 %GuildAllianceResponse{guild_id: requester_guild.guild_id, accept: true},
+                 asked_by(state_for(responder), requester, requester_guild)
+               )
+
+      assert Relations.allied?(guild.guild_id, requester_guild.guild_id)
+      assert_told_accepted("alliance_result")
+    end
+
+    for accept <- [true, false] do
+      test "answering #{accept} to a requester who went offline keeps the request" do
+        {responder, _guild} = start_guild("Renata")
+        {requester, requester_guild} = start_guild("Rolf")
+        state = asked_by(state_for(responder), requester, requester_guild)
+        reject(&Relations.ally/2)
+
+        assert {:noreply, ^state} =
+                 GuildHandler.handle_alliance_response(
+                   %GuildAllianceResponse{
+                     guild_id: requester_guild.guild_id,
+                     accept: unquote(accept)
+                   },
+                   state
+                 )
+
+        assert_answered(:GUILD_ERR_TARGET_OFFLINE)
+      end
+
+      test "answering #{accept} to a requester who changed guild keeps the request" do
+        {responder, _guild} = start_guild("Runa")
+        {_former_master, former_guild} = start_guild("Rasmus")
+        {requester, _new_guild} = start_guild("Rikke")
+        register_online(requester)
+        state = asked_by(state_for(responder), requester, former_guild)
+        reject(&Relations.ally/2)
+
+        assert {:noreply, ^state} =
+                 GuildHandler.handle_alliance_response(
+                   %GuildAllianceResponse{
+                     guild_id: former_guild.guild_id,
+                     accept: unquote(accept)
+                   },
+                   state
+                 )
+
+        assert_answered(:GUILD_ERR_NOT_MEMBER)
+        refute_received {:"$gen_cast", {:send_packet, _}}
+      end
+    end
+
+    test "accepting after leaving the guild tells both sides and keeps the request" do
+      responder = insert(:starting_character, name: "Sanna")
+      {requester, requester_guild} = start_guild("Selma")
+      register_online(requester)
+      state = asked_by(state_for(responder), requester, requester_guild)
+
+      assert {:noreply, ^state} =
+               GuildHandler.handle_alliance_response(
+                 %GuildAllianceResponse{guild_id: requester_guild.guild_id, accept: true},
                  state
                )
 
-      assert new_state.pending_alliance_request == nil
+      assert_answered(:GUILD_ERR_NOT_MEMBER)
+      assert_told("alliance_result", :GUILD_ERR_ALLY_LIMIT)
+    end
 
-      assert_received {:send, :gameplay,
-                       {:guild_action_result,
-                        %GuildActionResult{
-                          action: "alliance_response",
-                          success: false,
-                          error: :GUILD_ERR_NOT_MEMBER
-                        }}}
+    test "accepting with either side at the ally limit tells both and keeps the request" do
+      {responder, _guild} = start_guild("Signe")
+      {requester, requester_guild} = start_guild("Sture")
+      register_online(requester)
+      state = asked_by(state_for(responder), requester, requester_guild)
+      stub(Relations, :ally, fn _responder_guild, _asking_guild -> {:error, :ally_limit} end)
+
+      assert {:noreply, ^state} =
+               GuildHandler.handle_alliance_response(
+                 %GuildAllianceResponse{guild_id: requester_guild.guild_id, accept: true},
+                 state
+               )
+
+      assert_answered(:GUILD_ERR_ALLY_LIMIT)
+      assert_told("alliance_result", :GUILD_ERR_ALLY_LIMIT)
+    end
+
+    test "a request between guilds allied since is spent by accepting it" do
+      {responder, guild} = start_guild("Solveig")
+      {requester, requester_guild} = start_guild("Sune")
+      register_online(requester)
+      assert :ok = Relations.ally(guild.guild_id, requester_guild.guild_id)
+
+      assert {:noreply, %{pending_alliance_request: nil}} =
+               GuildHandler.handle_alliance_response(
+                 %GuildAllianceResponse{guild_id: requester_guild.guild_id, accept: true},
+                 asked_by(state_for(responder), requester, requester_guild)
+               )
+
+      assert_answered(:GUILD_ERR_ALREADY_ALLIED)
+      assert_told_accepted("alliance_result")
+    end
+  end
+
+  describe "refuse_pending/1 with an alliance request" do
+    setup do
+      {leaver, _guild} = start_guild("Torvald")
+      {requester, requester_guild} = start_guild("Thyra")
+      %{leaver: leaver, requester: requester, requester_guild: requester_guild}
+    end
+
+    test "keeps the request of an offline requester and tells the leaver", context do
+      state = asked_by(state_for(context.leaver), context.requester, context.requester_guild)
+
+      assert GuildHandler.refuse_pending(state) == state
+      assert_answered(:GUILD_ERR_TARGET_OFFLINE)
+    end
+
+    test "keeps the request of a requester who changed guild and tells nobody", context do
+      register_online(context.requester)
+      {_master, former_guild} = start_guild("Tyra")
+      state = asked_by(state_for(context.leaver), context.requester, former_guild)
+
+      assert GuildHandler.refuse_pending(state) == state
+      refute_received {:send, :gameplay, {:guild_action_result, _}}
+      refute_received {:"$gen_cast", {:send_packet, _}}
     end
   end
 
@@ -1005,24 +1202,34 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       assert relations == %{}
     end
 
+    test "a diplomat cannot decline on behalf of the master" do
+      {diplomat, _guild} = grant_diplomat_position("Ivar", "Idunn")
+      {requester, guild} = start_guild("Ilse")
+      register_online(requester)
+      state = asked_by(state_for(diplomat), requester, guild)
+
+      assert {:noreply, ^state} =
+               GuildHandler.handle_alliance_response(
+                 %GuildAllianceResponse{guild_id: guild.guild_id, accept: false},
+                 state
+               )
+
+      assert_received {:send, :gameplay,
+                       {:guild_action_result,
+                        %GuildActionResult{success: false, error: :GUILD_ERR_NO_PERMISSION}}}
+    end
+
     test "still cannot answer an alliance request, which only the master does" do
       {diplomat, _guild} = grant_diplomat_position("Ivar", "Idunn")
-
-      pending = %{
-        pending_alliance_request: %{
-          from_guild_id: 77,
-          from_guild_name: "Requesters",
-          requester_char_id: 5,
-          expires_at: System.monotonic_time(:millisecond) + 30_000
-        }
-      }
+      {requester, requester_guild} = start_guild("Ilse")
+      register_online(requester)
 
       reject(&Relations.ally/2)
 
       assert {:noreply, _state} =
                GuildHandler.handle_alliance_response(
-                 %GuildAllianceResponse{guild_id: 77, accept: true},
-                 Map.merge(state_for(diplomat), pending)
+                 %GuildAllianceResponse{guild_id: requester_guild.guild_id, accept: true},
+                 asked_by(state_for(diplomat), requester, requester_guild)
                )
 
       assert_received {:send, :gameplay,
@@ -1032,64 +1239,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
                           success: false,
                           error: :GUILD_ERR_NO_PERMISSION
                         }}}
-    end
-  end
-
-  describe "alliance_request_expired/1" do
-    test "an expired pending request notifies the requester and clears itself" do
-      requester = insert(:starting_character, name: "Finn")
-
-      pending = %{
-        pending_alliance_request: %{
-          from_guild_id: 5,
-          from_guild_name: "Vanguard",
-          requester_char_id: requester.id,
-          expires_at: System.monotonic_time(:millisecond) - 1
-        }
-      }
-
-      responder = insert(:starting_character, name: "Greer")
-      state = Map.merge(state_for(responder), pending)
-
-      expect(Broadcast, :to_player, fn char_id, packet ->
-        assert char_id == requester.id
-
-        assert %GuildActionResult{
-                 action: "alliance_request",
-                 success: false,
-                 error: :GUILD_ERR_ALLIANCE_DECLINED
-               } = packet
-
-        :ok
-      end)
-
-      assert {:noreply, new_state} = SocialHandler.alliance_request_expired(state)
-
-      assert new_state.pending_alliance_request == nil
-    end
-
-    test "a not-yet-expired pending request is left untouched" do
-      pending = %{
-        pending_alliance_request: %{
-          from_guild_id: 5,
-          from_guild_name: "Vanguard",
-          requester_char_id: 1,
-          expires_at: System.monotonic_time(:millisecond) + 30_000
-        }
-      }
-
-      responder = insert(:starting_character, name: "Halden")
-      state = Map.merge(state_for(responder), pending)
-
-      assert {:noreply, ^state} = SocialHandler.alliance_request_expired(state)
-      refute_received {:send, :gameplay, {:guild_action_result, _}}
-    end
-
-    test "no pending request is a no-op" do
-      responder = insert(:starting_character, name: "Ilsa")
-      state = state_for(responder)
-
-      assert {:noreply, ^state} = SocialHandler.alliance_request_expired(state)
     end
   end
 

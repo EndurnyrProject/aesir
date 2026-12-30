@@ -40,6 +40,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler do
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
+  alias Aesir.ZoneServer.Mmo.Skill.UseRestrictions
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Cart
   alias Aesir.ZoneServer.Unit.Inventory
@@ -161,10 +162,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler do
   @spec cart_locked?(state()) :: boolean()
   defdelegate cart_locked?(state), to: VendingShopHandler, as: :locked?
 
-  @doc "Closes or keeps the open shop for a relocation, before the player leaves."
-  @spec reconcile_relocation(state(), String.t(), non_neg_integer(), non_neg_integer()) ::
-          state()
-  defdelegate reconcile_relocation(state, map_name, x, y), to: VendingShopHandler
+  @doc "Closes or keeps the open shop given the destination's vending verdict, before the player leaves."
+  @spec reconcile_relocation(state(), String.t(), UseRestrictions.vending_verdict()) :: state()
+  defdelegate reconcile_relocation(state, map_name, verdict), to: VendingShopHandler
 
   @doc "Reads a live vending snapshot without calling its owning session."
   @spec build_list(integer()) :: {:ok, VendingList.t()} | :error

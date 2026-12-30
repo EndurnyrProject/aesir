@@ -46,6 +46,9 @@ defmodule Aesir.ZoneServer.Mmo.Skill.UseRestrictions do
           optional(atom()) => term()
         }
 
+  @typedoc "Whether a shop may open at a cell: which ban refuses it, if any."
+  @type vending_verdict :: :ok | {:error, :map_restricted | :cell_restricted}
+
   @doc """
   Checks `skill_id` for `game_state` at `now`, given the player's pending item
   skill (`nil` when none).
@@ -83,8 +86,13 @@ defmodule Aesir.ZoneServer.Mmo.Skill.UseRestrictions do
   def delay_reply(_game_state), do: :silent
 
   @doc "Checks only Vending's map and cell bans, including at listing submission."
-  @spec vending_location(PlayerState.t()) :: :ok | {:error, :map_restricted | :cell_restricted}
-  def vending_location(%PlayerState{map_name: map_name, x: x, y: y}) do
+  @spec vending_location(PlayerState.t()) :: vending_verdict()
+  def vending_location(%PlayerState{map_name: map_name, x: x, y: y}),
+    do: vending_location(map_name, x, y)
+
+  @doc "Checks Vending's map ban, then its cell ban, at a cell no player stands on yet."
+  @spec vending_location(String.t(), integer(), integer()) :: vending_verdict()
+  def vending_location(map_name, x, y) do
     cond do
       MapFlags.get(map_name, :novending) -> {:error, :map_restricted}
       novending_cell?(map_name, x, y) -> {:error, :cell_restricted}
