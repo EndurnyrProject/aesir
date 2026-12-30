@@ -53,6 +53,56 @@ defmodule Aesir.ZoneServer.Map.Owner do
     local?(map) or not Placement.placed?(map)
   end
 
+  @doc """
+  Runs an operation on the map's owner, or locally for unplaced maps.
+  A changed owner or a lost read gets one fresh lookup. A lost write
+  returns `:unconfirmed` because its effect may still happen.
+  Options: `:kind` (`:write` by default, or `:read`) and `:timeout` (5_000 ms).
+  """
+  @spec call(String.t(), module(), atom(), list(), keyword()) ::
+          {:ok, term()} | {:error, :map_unavailable | :unconfirmed}
+  def call(map, module, function, args, opts \\ []) do
+    if serves?(map) do
+      {:ok, apply(module, function, args)}
+    else
+      route(map, {module, function, args}, opts, 1)
+    end
+  end
+
+  defp route(map, {module, function, args} = mfa, opts, retries) do
+    result =
+      case lookup(map) do
+        :local -> run_local(map, module, function, args)
+        :down -> {:error, :map_unavailable}
+        {:remote, peer} -> remote(peer, [map, module, function, args], opts)
+      end
+
+    case result do
+      {:error, :not_owner} when retries > 0 -> route(map, mfa, opts, retries - 1)
+      {:error, :not_owner} -> {:error, :map_unavailable}
+      other -> other
+    end
+  end
+
+  defp remote(peer, args, opts) do
+    :erpc.call(peer, __MODULE__, :run_local, args, Keyword.get(opts, :timeout, 5_000))
+  catch
+    :error, {:exception, reason, stack} ->
+      :erlang.raise(:error, reason, stack)
+
+    :exit, {:exception, reason} ->
+      exit(reason)
+
+    :error, {:erpc, reason} when reason in [:timeout, :noconnection] ->
+      if opts[:kind] == :read, do: {:error, :not_owner}, else: {:error, :unconfirmed}
+  end
+
+  @doc "Checks ownership on the executing node before applying the operation."
+  @spec run_local(String.t(), module(), atom(), list()) :: {:ok, term()} | {:error, :not_owner}
+  def run_local(map, module, function, args) do
+    if serves?(map), do: {:ok, apply(module, function, args)}, else: {:error, :not_owner}
+  end
+
   @doc "Every map that runs somewhere in the cluster, as this node sees it."
   @spec registered() :: MapSet.t(String.t())
   def registered do
