@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionKillGainTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
@@ -18,7 +19,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionKillGainTest do
   alias Aesir.ZoneServer.Unit.Lifecycle
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
-  alias Phoenix.PubSub
 
   setup :verify_on_exit!
   setup :set_mimic_from_context
@@ -37,7 +37,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionKillGainTest do
   end
 
   test "a recorded melee killing blow announces a melee kill_gain to the killer" do
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:42")
+    DirectoryHelpers.receive_as(42)
     state = build_mob_state(hp: 1, max_hp: 1000, drops: [])
 
     {:noreply, noted} =
@@ -51,7 +51,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionKillGainTest do
   end
 
   test "a magic killing blow announces a magic kill_gain" do
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:42")
+    DirectoryHelpers.receive_as(42)
     state = build_mob_state(hp: 1, max_hp: 1000, drops: [])
 
     {:noreply, noted} =
@@ -63,7 +63,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionKillGainTest do
   end
 
   test "the kill_gain payload carries the killing skill and the mob level" do
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:42")
+    DirectoryHelpers.receive_as(42)
     state = build_mob_state(hp: 1, max_hp: 1000, drops: [])
 
     {:noreply, noted} =
@@ -75,7 +75,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionKillGainTest do
   end
 
   test "the kill_gain announcement fires even for a no-drop mob" do
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:42")
+    DirectoryHelpers.receive_as(42)
 
     state =
       build_mob_state(hp: 1, max_hp: 1000, drops: [])
@@ -91,7 +91,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionKillGainTest do
   end
 
   test "an unrecorded killing blow announces no kill_gain" do
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:42")
+    DirectoryHelpers.receive_as(42)
     state = build_mob_state(hp: 1, max_hp: 1000, drops: [])
 
     {:noreply, _dead} = MobSession.handle_cast({:combat, {:apply_damage, 100, 42}}, state)
@@ -100,8 +100,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionKillGainTest do
   end
 
   test "each attacker reads its own recorded classification" do
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:42")
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:99")
+    DirectoryHelpers.receive_as(42)
+    DirectoryHelpers.receive_as(99)
     state = build_mob_state(hp: 1, max_hp: 1000, drops: [])
 
     {:noreply, s1} = MobSession.handle_cast({:combat, {:note_hit_type, 99, :magic, nil}}, state)

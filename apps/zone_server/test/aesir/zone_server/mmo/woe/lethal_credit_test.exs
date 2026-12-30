@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.LethalCreditTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
@@ -34,7 +35,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.LethalCreditTest do
     register_player(shared_id, 999)
     register_player(owner_id, 77)
     register_owned_mob(shared_id, owner_id)
-    :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{owner_id}")
+    DirectoryHelpers.receive_as(owner_id)
     victim = start_victim(501, 10)
 
     assert :ok =

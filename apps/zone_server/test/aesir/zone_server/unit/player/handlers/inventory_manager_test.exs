@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManagerTest do
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Net.ItemAddFailed
   alias Aesir.Net.UnequipResult
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Inventory.Persistence
@@ -237,7 +238,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManagerTest do
     session = %{session | game_state: %{session.game_state | inventory: %{0 => equipped}}}
 
     :ok = Aesir.ZoneServer.Unit.UnitRegistry.register_player(session.game_state, self())
-    :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{char.id}")
+    DirectoryHelpers.receive_as(char.id)
 
     assert {:noreply, broken} = InventoryManager.handle_break_equip(:right_hand, session)
     assert broken.game_state.inventory[0].attribute == 1

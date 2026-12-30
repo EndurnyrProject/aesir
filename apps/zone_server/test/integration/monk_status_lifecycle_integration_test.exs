@@ -12,7 +12,6 @@ defmodule Aesir.ZoneServer.Integration.MonkStatusLifecycleIntegrationTest do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.StatusTickManager
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
-  alias Phoenix.PubSub
 
   test "Fury and Mental Strength expiry restores cached state and removes their displays" do
     player = start_player_session(id: 9_711, name: "Expiring Monk", agi: 40, luk: 30)
@@ -48,7 +47,6 @@ defmodule Aesir.ZoneServer.Integration.MonkStatusLifecycleIntegrationTest do
   test "death removes Fury and Mental Strength canonically before a baseline respawn" do
     player = start_player_session(id: 9_713, name: "Fallen Monk", agi: 40, luk: 30)
     baseline = get_player_state(player.pid)
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:#{player.character.id}")
 
     apply_monk_statuses(player)
     assert_status_effects_applied(player, baseline)
@@ -62,7 +60,7 @@ defmodule Aesir.ZoneServer.Integration.MonkStatusLifecycleIntegrationTest do
            end)
 
     assert_status_displays_removed(player.character.id)
-    refute_receive {:stats, :status_changed}, 100
+    refute_further_removal(player, baseline)
 
     simulate_incoming_message(player.pid, %Respawn{type: 0})
 
@@ -71,7 +69,7 @@ defmodule Aesir.ZoneServer.Integration.MonkStatusLifecycleIntegrationTest do
              state.action_state == :idle and status_effects_reverted?(player, baseline)
            end)
 
-    refute_receive {:stats, :status_changed}, 100
+    refute_further_removal(player, baseline)
   end
 
   defp apply_monk_statuses(player) do
@@ -120,6 +118,13 @@ defmodule Aesir.ZoneServer.Integration.MonkStatusLifecycleIntegrationTest do
       StatusInterpreter.can_use_skill?(:player, char_id) and
       not StatusStorage.has_status?(:player, char_id, :sc_explosionspirits) and
       not StatusStorage.has_status?(:player, char_id, :sc_steelbody)
+  end
+
+  # Each status ended once: no second removal follows and the state stays put.
+  defp refute_further_removal(player, baseline) do
+    char_id = player.character.id
+    refute_receive {:packet_sent, %StatusChange{unit_id: ^char_id, on: false}, _}, 100
+    assert status_effects_reverted?(player, baseline)
   end
 
   defp assert_status_displays_removed(char_id) do

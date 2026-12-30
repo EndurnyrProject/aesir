@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterNpcCastTest do
   use ExUnit.Case, async: false
 
   alias Aesir.Commons.Models.Character
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.Skill.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Npc.SkillCaster
@@ -15,7 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterNpcCastTest do
   @tag game_mode: :renewal
   test "casts Heal on a registered player" do
     register_player()
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{@target_id}")
+    DirectoryHelpers.receive_as(@target_id)
 
     caster = caster()
 
@@ -26,7 +27,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.InterpreterNpcCastTest do
   @tag game_mode: :pre_renewal
   test "casts Heal on a registered player with the classic amount" do
     register_player()
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{@target_id}")
+    DirectoryHelpers.receive_as(@target_id)
 
     caster = caster()
 

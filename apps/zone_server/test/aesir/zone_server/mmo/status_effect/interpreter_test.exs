@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
   import Aesir.TestEtsSetup
   import ExUnit.CaptureLog
 
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Factory
   alias Aesir.ZoneServer.Mmo.Combat.DamageInputs
   alias Aesir.ZoneServer.Mmo.Skill.Origin
@@ -19,7 +20,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   defmodule PermanentStatus do
     use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
@@ -1422,7 +1422,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
     test "an application from another process notifies the player owner by default" do
       target_id = 9_400_021
       setup_player_mock(target_id)
-      PubSub.subscribe(Aesir.PubSub, "player:#{target_id}")
+      DirectoryHelpers.receive_as(target_id)
 
       assert :ok = Interpreter.apply_status(:player, target_id, :sc_provoke, val1: 10)
 
@@ -1440,7 +1440,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
         {:ok, {PlayerState, living, owner_pid}}
       end)
 
-      PubSub.subscribe(Aesir.PubSub, "player:#{target_id}")
+      DirectoryHelpers.receive_as(target_id)
 
       assert :ok = Interpreter.apply_status(:player, target_id, :sc_provoke, val1: 10)
 
@@ -1451,7 +1451,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
       target_id = 9_400_023
       setup_player_mock(target_id)
       Registry.register_module(RejectedStatus)
-      PubSub.subscribe(Aesir.PubSub, "player:#{target_id}")
+      DirectoryHelpers.receive_as(target_id)
 
       assert {:error, :rejected} =
                Interpreter.apply_status(:player, target_id, :sc_test_rejected,
@@ -1474,7 +1474,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
       target_id = 9_400_024
       setup_player_mock(target_id)
       Registry.register_module(RejectedReplacementStatus)
-      PubSub.subscribe(Aesir.PubSub, "player:#{target_id}")
+      DirectoryHelpers.receive_as(target_id)
 
       :ok =
         Interpreter.apply_status(:player, target_id, :sc_provoke,
@@ -1496,7 +1496,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
       target_id = 9_400_025
       setup_player_mock(target_id)
       Registry.register_module(ReplacementStatus)
-      PubSub.subscribe(Aesir.PubSub, "player:#{target_id}")
+      DirectoryHelpers.receive_as(target_id)
 
       :ok =
         Interpreter.apply_status(:player, target_id, :sc_provoke,
@@ -1522,7 +1522,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
       setup_player_mock(target_id)
       Registry.register_module(GenerationStatus)
       observe_status_display(test_pid)
-      PubSub.subscribe(Aesir.PubSub, "player:#{target_id}")
+      DirectoryHelpers.receive_as(target_id)
 
       living = %PlayerState{action_state: :idle, stats: %{current_state: %{hp: 1}}}
       dead = %PlayerState{action_state: :dead, stats: %{current_state: %{hp: 0}}}
@@ -1596,7 +1596,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
       setup_player_mock(target_id)
       Registry.register_module(GenerationStatus)
       observe_status_display(test_pid)
-      PubSub.subscribe(Aesir.PubSub, "player:#{target_id}")
+      DirectoryHelpers.receive_as(target_id)
 
       living = %PlayerState{action_state: :idle, stats: %{current_state: %{hp: 1}}}
       block_liveness_check(target_id, test_pid)
@@ -1740,7 +1740,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
       setup_player_mock(target_id)
       Registry.register_module(SelfReplacingStatus)
       observe_status_display(test_pid)
-      PubSub.subscribe(Aesir.PubSub, "player:#{target_id}")
+      DirectoryHelpers.receive_as(target_id)
 
       assert :ok =
                Interpreter.apply_status(:player, target_id, :sc_test_self_replacing,
@@ -1775,7 +1775,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
       setup_player_mock(target_id)
       Registry.register_module(SelfReplacingStatus)
       observe_status_display(test_pid)
-      PubSub.subscribe(Aesir.PubSub, "player:#{target_id}")
+      DirectoryHelpers.receive_as(target_id)
 
       assert :ok =
                Interpreter.apply_status(:player, target_id, :sc_test_self_replacing,
@@ -1925,8 +1925,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.InterpreterTest do
     end
 
     test "drains follow-up applications requested by an on_damage callback" do
-      # Its own status publishes notifications on the player's PubSub topic, so a
-      # shared id would leak them into any concurrent module subscribed to it.
+      # Its own status publishes notifications to the player's session, so a
+      # shared id would leak them into any concurrent module receiving as it.
       target_id = 91_001
 
       setup_player_mock(target_id)

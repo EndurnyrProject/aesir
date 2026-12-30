@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
   alias Aesir.Net.StorageResult
   alias Aesir.ZoneServer.Announcement
   alias Aesir.ZoneServer.CharacterPersistence
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
@@ -373,7 +374,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerTest do
         end
       end)
 
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "player:1000")
+      DirectoryHelpers.receive_as(1000)
 
       {reply, new_state} =
         ScriptEffectHandler.apply_op({:give_item, @sphmask_id, 4}, base_state())

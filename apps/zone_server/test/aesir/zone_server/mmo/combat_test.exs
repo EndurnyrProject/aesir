@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
   alias Aesir.Net.DamageDealt
   alias Aesir.Net.SkillDamage
   alias Aesir.ZoneServer.CombatTestHelper
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat
@@ -1640,18 +1641,20 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
   end
 
   describe "apply_heal/4" do
-    test "broadcasts {:apply_heal, amount, source_id} on the player topic" do
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "player:42000")
+    test "sends {:apply_heal, amount, source_id} to the player's session" do
+      id = System.unique_integer([:positive])
+      DirectoryHelpers.receive_as(id)
 
-      Combat.apply_heal(:player, 42_000, 500, 1001)
+      Combat.apply_heal(:player, id, 500, 1001)
 
       assert_receive {:combat, {:apply_heal, 500, 1001}}
     end
 
-    test "player heal with a nil source_id still broadcasts" do
-      Phoenix.PubSub.subscribe(Aesir.PubSub, "player:42001")
+    test "player heal with a nil source_id is still sent" do
+      id = System.unique_integer([:positive])
+      DirectoryHelpers.receive_as(id)
 
-      Combat.apply_heal(:player, 42_001, 300, nil)
+      Combat.apply_heal(:player, id, 300, nil)
 
       assert_receive {:combat, {:apply_heal, 300, nil}}
     end

@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandlerTest do
   alias Aesir.Net.SkillEffect
   alias Aesir.Net.UnitDespawn
   alias Aesir.ZoneServer.CharacterPersistence
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.JobManagement
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
@@ -359,7 +360,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandlerTest do
       map = "kaizel_pvp"
       :ok = MapFlags.set_runtime(map, :pvp, true)
       killer = System.unique_integer([:positive])
-      :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{killer}")
+      DirectoryHelpers.receive_as(killer)
 
       stub(HungerHandler, :owner_died, fn state ->
         send(test_pid, :pet_told)

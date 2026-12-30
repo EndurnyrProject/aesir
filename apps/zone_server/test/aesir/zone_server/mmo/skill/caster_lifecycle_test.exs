@@ -441,6 +441,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CasterLifecycleTest do
 
     state = %PlayerState{
       character_id: 101,
+      map_name: "prontera",
       action_state: :idle,
       movement_state: :standing,
       act_delay_until: 0,

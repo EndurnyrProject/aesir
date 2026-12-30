@@ -6,9 +6,9 @@ defmodule Aesir.ZoneServer.Integration.ItemDropTest do
   manual `PickupItemRequest` gives the item and clears the ground.
 
   Every step drives the real session/handler/coordinator/store subsystems. Mob
-  death is delivered through the exact PubSub seam the live `MobSession` uses
-  (`announce_kill/2` broadcasts `{:mob_killed, payload}` to the killer's player
-  topic; EXP itself flows separately through `Unit.Mob.KillExp` and is not
+  death is delivered through the exact seam the live `MobSession` uses
+  (`PlayerEvents.notify/2` sends `{:mob_killed, payload}` to the killer's
+  session; EXP itself flows separately through `Unit.Mob.KillExp` and is not
   exercised here), with a real `MobDrop` table containing a rate-10000 entry
   so the roll is deterministic (a guaranteed drop, no `:rand` seeding needed).
   """
@@ -33,7 +33,7 @@ defmodule Aesir.ZoneServer.Integration.ItemDropTest do
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDrop
   alias Aesir.ZoneServer.Pathfinding
   alias Aesir.ZoneServer.Unit.Inventory.Persistence
-  alias Phoenix.PubSub
+  alias Aesir.ZoneServer.Unit.Player.PlayerEvents
 
   @map "prontera"
   # Red Potion (item db id 501, weight 70) — a plain stackable to drop.
@@ -141,8 +141,8 @@ defmodule Aesir.ZoneServer.Integration.ItemDropTest do
     end
   end
 
-  # Drives the real mob-death reward seam: the live MobSession broadcasts this
-  # exact payload to "player:#{attacker_id}"; the killer session rolls and places.
+  # Drives the real mob-death reward seam: the live MobSession sends this
+  # exact payload to the killer; the killer session rolls and places.
   defp kill_mob_near(player, opts) do
     base_level = player.character.base_level
 
@@ -155,11 +155,7 @@ defmodule Aesir.ZoneServer.Integration.ItemDropTest do
       y: Keyword.fetch!(opts, :y)
     }
 
-    PubSub.broadcast(
-      Aesir.PubSub,
-      "player:#{player.character.id}",
-      {:loot, {:mob_killed, payload}}
-    )
+    PlayerEvents.notify(player.character.id, {:loot, {:mob_killed, payload}})
   end
 
   defp assert_item_on_ground(opts) do

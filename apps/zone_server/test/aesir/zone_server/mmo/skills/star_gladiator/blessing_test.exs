@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.BlessingTest do
   import Aesir.ZoneServer.Factory
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Mmo.Skill.StarGladiator
   alias Aesir.ZoneServer.Mmo.Skills.StarGladiator.Blessing
@@ -15,7 +16,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.BlessingTest do
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   setup :setup_ets_tables
   setup :set_mimic_from_context
@@ -28,8 +28,10 @@ defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.BlessingTest do
     mob = build(:mob_state, instance_id: 7001, mob_id: 1002, map_name: "prontera", hp: 100)
     mob = %{mob | mob_data: %{mob.mob_data | base_exp: 7, job_exp: 0, level: 50, hp: 100}}
 
+    [leader, member] = for _ <- 1..2, do: System.unique_integer([:positive])
+
     members =
-      for id <- [71, 72], into: %{} do
+      for id <- [leader, member], into: %{} do
         player =
           build(:player_state,
             character_id: id,
@@ -42,14 +44,14 @@ defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.BlessingTest do
           )
 
         UnitRegistry.register_player(player, self())
-        PubSub.subscribe(Aesir.PubSub, "player:#{id}")
+        DirectoryHelpers.receive_as(id)
         {id, Member.new(id, "Char#{id}", 50, true, "prontera")}
       end
 
     party = %PartyState{
       party_id: 10,
       name: "Party",
-      leader_char_id: 71,
+      leader_char_id: leader,
       exp_share: true,
       item_pickup_share: false,
       members: members
@@ -57,9 +59,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.StarGladiator.BlessingTest do
 
     stub(PartyManager, :get, fn 10 -> {:ok, party} end)
     StatusStorage.apply_status(:mob, 7001, :sc_richmankim, val1: 1)
-    StatusStorage.apply_status(:player, 72, :sc_miracle, duration: 60_000)
-    {:noreply, hit} = CombatHandler.handle_apply_damage(51, {:player, 71}, mob)
-    {:noreply, dead} = CombatHandler.handle_apply_damage(49, {:player, 72}, hit)
+    StatusStorage.apply_status(:player, member, :sc_miracle, duration: 60_000)
+    {:noreply, hit} = CombatHandler.handle_apply_damage(51, {:player, leader}, mob)
+    {:noreply, dead} = CombatHandler.handle_apply_damage(49, {:player, member}, hit)
     assert dead.is_dead
     # 7 at 120% gives 4 + 4. At 156% it gives 5 + 5. Rounding the pool first loses one.
     amount = if GameMode.mode() == :renewal, do: 4, else: 5

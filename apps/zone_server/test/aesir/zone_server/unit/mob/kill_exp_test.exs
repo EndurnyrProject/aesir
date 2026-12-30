@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExpTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.ItemDrop.LevelPenalty
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Party.Member
@@ -21,7 +22,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExpTest do
   alias Aesir.ZoneServer.Unit.Mob.KillExp
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   setup :verify_on_exit!
   setup :set_mimic_from_context
@@ -131,7 +131,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExpTest do
       register_member(1, base_level: 100)
       expect(LevelPenalty, :exp, fn 100, 100 -> 100 end)
 
-      PubSub.subscribe(Aesir.PubSub, "player:1")
+      DirectoryHelpers.receive_as(1)
 
       KillExp.distribute(%{1 => 100}, 100, 50, 100, "prontera", :brute)
 
@@ -144,8 +144,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExpTest do
       expect(LevelPenalty, :exp, fn 100, 100 -> 100 end)
       expect(LevelPenalty, :exp, fn 100, 80 -> 50 end)
 
-      PubSub.subscribe(Aesir.PubSub, "player:1")
-      PubSub.subscribe(Aesir.PubSub, "player:2")
+      DirectoryHelpers.receive_as(1)
+      DirectoryHelpers.receive_as(2)
 
       KillExp.distribute(%{1 => 75, 2 => 25}, 100, 0, 100, "prontera", :brute)
 
@@ -157,8 +157,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExpTest do
       register_member(1, base_level: 100)
       expect(LevelPenalty, :exp, fn 100, 100 -> 100 end)
 
-      PubSub.subscribe(Aesir.PubSub, "player:1")
-      PubSub.subscribe(Aesir.PubSub, "player:2")
+      DirectoryHelpers.receive_as(1)
+      DirectoryHelpers.receive_as(2)
 
       KillExp.distribute(%{1 => 50, 2 => 50}, 100, 0, 100, "prontera", :brute)
 
@@ -187,9 +187,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExpTest do
       stub(PartyManager, :get, fn 10 -> {:ok, party_state} end)
       stub(LevelPenalty, :exp, fn 100, 100 -> 100 end)
 
-      PubSub.subscribe(Aesir.PubSub, "player:1")
-      PubSub.subscribe(Aesir.PubSub, "player:2")
-      PubSub.subscribe(Aesir.PubSub, "player:3")
+      DirectoryHelpers.receive_as(1)
+      DirectoryHelpers.receive_as(2)
+      DirectoryHelpers.receive_as(3)
 
       # Only 1 and 2 attacked; 3 never dealt damage.
       KillExp.distribute(%{1 => 60, 2 => 40}, 100, 50, 100, "prontera", :brute)
@@ -214,7 +214,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExpTest do
       expect(PartyManager, :get, fn 10 -> {:ok, party_state} end)
       expect(LevelPenalty, :exp, fn 100, 100 -> 100 end)
 
-      PubSub.subscribe(Aesir.PubSub, "player:1")
+      DirectoryHelpers.receive_as(1)
 
       KillExp.distribute(%{1 => 100}, 100, 50, 100, "prontera", :brute)
 
@@ -237,7 +237,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExpTest do
       expect(PartyManager, :get, fn 10 -> {:error, :not_found} end)
       expect(LevelPenalty, :exp, fn 100, 100 -> 100 end)
 
-      PubSub.subscribe(Aesir.PubSub, "player:1")
+      DirectoryHelpers.receive_as(1)
 
       KillExp.distribute(%{1 => 100}, 100, 50, 100, "prontera", :brute)
 

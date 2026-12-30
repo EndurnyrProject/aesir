@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Gm.DispatcherTest do
   alias Aesir.ZoneServer.Db.Layout
   alias Aesir.ZoneServer.DbTestSetup
   alias Aesir.ZoneServer.DirectoryHelpers
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Gm.Dispatcher
   alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
   alias Aesir.ZoneServer.Mmo.Woe.Server
@@ -264,7 +265,7 @@ defmodule Aesir.ZoneServer.Gm.DispatcherTest do
 
   test "routes @giveallskills to the calling GM's session" do
     ctx = ctx_for(seed_account(99))
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "player:1000")
+    DirectoryHelpers.receive_as(1000)
 
     Dispatcher.dispatch("giveallskills", ctx)
 
@@ -274,7 +275,7 @@ defmodule Aesir.ZoneServer.Gm.DispatcherTest do
 
   test "denies @giveallskills for Law Enforcement" do
     ctx = ctx_for(seed_account(10))
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "player:1000")
+    DirectoryHelpers.receive_as(1000)
 
     Dispatcher.dispatch("giveallskills", ctx)
 

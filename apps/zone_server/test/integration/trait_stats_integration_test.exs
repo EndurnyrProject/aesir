@@ -31,7 +31,7 @@ defmodule Aesir.ZoneServer.Integration.TraitStatsIntegrationTest do
   alias Aesir.ZoneServer.Mmo.JobManagement.JobChange
   alias Aesir.ZoneServer.Mmo.StatPoint
   alias Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler
-  alias Phoenix.PubSub
+  alias Aesir.ZoneServer.Unit.Player.PlayerEvents
 
   # rAthena class ids: 4054 rune_knight (3rd), 4252 dragon_knight (4th/trait).
   @rune_knight 4054
@@ -82,7 +82,7 @@ defmodule Aesir.ZoneServer.Integration.TraitStatsIntegrationTest do
       assert persisted.trait_point == 20
 
       # 5. @resetstat restores the pool and zeroes the trait stats.
-      PubSub.broadcast(Aesir.PubSub, "player:#{char_id}", {:progression, {:reset_stats}})
+      PlayerEvents.notify(char_id, {:progression, {:reset_stats}})
       reset = get_player_state(pid)
 
       assert reset.stats.base_stats.pow == 0

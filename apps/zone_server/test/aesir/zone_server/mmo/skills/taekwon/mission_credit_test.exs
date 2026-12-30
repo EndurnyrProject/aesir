@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.MissionCreditTest do
 
   alias Aesir.Net.FameUpdate
   alias Aesir.Net.TaekwonMissionInfo
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Mmo.Fame.Store
   alias Aesir.ZoneServer.Mmo.Fame.TaekwonBoard
@@ -27,7 +28,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.MissionCreditTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.LootHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
@@ -276,12 +276,12 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.MissionCreditTest do
     }
   end
 
-  # Forwards what a player's topic receives, tagged with the player.
+  # Forwards what a player's session would receive, tagged with the player.
   defp listen(character_id) do
     test = self()
 
     spawn_link(fn ->
-      :ok = PubSub.subscribe(Aesir.PubSub, "player:#{character_id}")
+      DirectoryHelpers.receive_as(character_id)
       send(test, {:listening, character_id})
       forward(test, character_id)
     end)

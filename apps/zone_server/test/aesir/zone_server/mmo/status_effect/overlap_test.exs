@@ -18,7 +18,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.OverlapTest do
     for id <- [@holder, @other] do
       :ok =
         UnitRegistry.register_player(
-          PlayerStateFixture.build(%{character_id: id, stats: %{combat_stats: %CombatStats{}}}),
+          PlayerStateFixture.build(%{
+            character_id: id,
+            map_name: "prontera",
+            stats: %{combat_stats: %CombatStats{}}
+          }),
           self()
         )
     end

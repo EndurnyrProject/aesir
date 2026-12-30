@@ -11,9 +11,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Notifications do
   alias Aesir.ZoneServer.Mmo.StatusEffect.PropertyChecker
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Unit
+  alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   @typedoc "An actual status mutation committed for the application or removal's holder."
   @type status_event() :: {atom(), :apply | :removed}
@@ -51,9 +51,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Notifications do
 
   defp notify_player_events(unit_id, events) do
     Enum.each(events, fn {status_id, event} ->
-      PubSub.broadcast(
-        Aesir.PubSub,
-        "player:#{unit_id}",
+      PlayerEvents.notify(
+        unit_id,
         {:stats, {:status_changed, status_id, event}}
       )
     end)

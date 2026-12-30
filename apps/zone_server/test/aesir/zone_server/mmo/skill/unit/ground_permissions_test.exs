@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.GroundPermissionsTest do
   import Aesir.ZoneServer.Factory
   import Mimic
 
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.Knockback
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
@@ -84,8 +85,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.GroundPermissionsTest do
     end
 
     test "an immune player's own Sanctuary still heals them", %{manager: manager} do
-      {:player, id} = immune = player(attack_immune: true, hp: 40)
-      :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{id}")
+      {:player, id} =
+        immune =
+        player(attack_immune: true, hp: 40, character_id: System.unique_integer([:positive]))
+
+      DirectoryHelpers.receive_as(id)
       sanctuary = group(1, :pr_sanctuary, 70, immune)
 
       :ok =

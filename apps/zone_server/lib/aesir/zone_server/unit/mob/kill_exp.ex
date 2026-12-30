@@ -26,7 +26,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
   granted their own damage-based share directly, after the renewal
   level-gap penalty (`LevelPenalty.exp/2`). Every final grant is delivered as
   `{:progression, {:mob_kill_exp, base, job, mob_race, mob_class}}` to the
-  recipient's own `player:<char_id>` topic. The dead mob's race and class ride
+  recipient's own session. The dead mob's race and class ride
   along so each recipient's own session can apply its equipment EXP bonuses —
   the bonuses are properties of the receiving player's gear, not of the shared
   kill, so they cannot be folded into the shares computed here.
@@ -41,10 +41,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
   alias Aesir.ZoneServer.Party.State, as: PartyState
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   @doc """
   Splits `base_exp`/`job_exp` across `eligible_damage` (a `char_id => damage`
@@ -139,7 +139,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
 
   @doc """
   Computes every contributing attacker's final EXP grant for a mob kill and
-  broadcasts it. `aggro_list` is the mob's full cumulative per-attacker
+  sends it. `aggro_list` is the mob's full cumulative per-attacker
   damage log; `base_exp`/`job_exp` are the mob's undivided reward; `mob_level`
   feeds the renewal level-gap penalty for non-pooled attackers; `mob_map` is
   the mob's map, used to find each attacker's live party co-members; `mob_race`
@@ -450,7 +450,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
           &ExpShare.split(pooled_base, pooled_job, &1, Config.party_even_share_bonus(), mob_level)
         )
         |> Enum.each(fn {char_id, {base_slice, job_slice}} ->
-          broadcast_grant(char_id, base_slice, job_slice, mob_race, mob_class)
+          notify_grant(char_id, base_slice, job_slice, mob_race, mob_class)
         end)
 
       {:error, _reason} ->
@@ -471,7 +471,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
       {:ok, {_module, player_state, _pid}} ->
         rate = LevelPenalty.exp(mob_level, player_state.stats.progression.base_level)
 
-        broadcast_grant(
+        notify_grant(
           char_id,
           apply_level_penalty(base_share, rate),
           apply_level_penalty(job_share, rate),
@@ -491,10 +491,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.KillExp do
     end
   end
 
-  defp broadcast_grant(char_id, base, job, mob_race, mob_class) do
-    PubSub.broadcast(
-      Aesir.PubSub,
-      "player:#{char_id}",
+  defp notify_grant(char_id, base, job, mob_race, mob_class) do
+    PlayerEvents.notify(
+      char_id,
       {:progression, {:mob_kill_exp, base, job, mob_race, mob_class}}
     )
   end

@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DispelTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.StatusEffect.Dispel
   alias Aesir.ZoneServer.Mmo.StatusEffect.Helpers
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
@@ -14,7 +15,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DispelTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   defmodule ExpireReportingStatus do
     use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
@@ -61,7 +61,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DispelTest do
 
     Interpreter.init()
 
-    unit_id = :rand.uniform(100_000)
+    unit_id = System.unique_integer([:positive])
     register_player(unit_id, %{})
 
     {:ok, unit_id: unit_id}
@@ -89,7 +89,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.DispelTest do
     # entries - there is no buff/debuff distinction. Do not "fix" this test to
     # spare debuffs. See src/map/skills/mage/dispell.cpp:46-71.
     test "removes debuffs too", %{unit_id: unit_id} do
-      :ok = PubSub.subscribe(Aesir.PubSub, "player:#{unit_id}")
+      DirectoryHelpers.receive_as(unit_id)
       StatusStorage.apply_status(:player, unit_id, :sc_poison, val1: 1, duration: 60_000)
       StatusStorage.apply_status(:player, unit_id, :sc_blind, val1: 1, duration: 60_000)
 

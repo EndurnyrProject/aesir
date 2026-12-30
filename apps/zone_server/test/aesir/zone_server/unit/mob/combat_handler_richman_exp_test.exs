@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.CombatHandlerRichmanExpTest do
   alias Aesir.Commons.GameMode
   alias Aesir.Commons.Models.Character
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
@@ -29,7 +30,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.CombatHandlerRichmanExpTest do
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
     stub(Coordinator, :mob_died, fn _map, _instance_id, _attacker_id -> :ok end)
     register_player(@player_id)
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{@player_id}")
+    DirectoryHelpers.receive_as(@player_id)
     :ok
   end
 

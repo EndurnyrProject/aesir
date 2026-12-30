@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.CombatHandlerCaptureTest do
   alias Aesir.Net.UnitDespawn
   alias Aesir.ZoneServer.Announcement
   alias Aesir.ZoneServer.Constants.DespawnReason
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDrop
@@ -26,7 +27,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.CombatHandlerCaptureTest do
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   setup :verify_on_exit!
   setup :set_mimic_from_context
@@ -51,7 +51,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.CombatHandlerCaptureTest do
   test "capturing a damaged mob rewards nothing, keeps its death event and respawn, and leaves sight" do
     reject(&KillExp.distribute_typed/8)
     register_player(42)
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:42")
+    DirectoryHelpers.receive_as(42)
 
     state =
       build_mob_state()
@@ -75,7 +75,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.CombatHandlerCaptureTest do
     stub(Announcement, :to_all, fn opts -> send(test_pid, {:announced, opts}) end)
     register_player(42, "Tapper")
     register_player(43, "Bruiser")
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:43")
+    DirectoryHelpers.receive_as(43)
 
     base = build_mob_state()
 

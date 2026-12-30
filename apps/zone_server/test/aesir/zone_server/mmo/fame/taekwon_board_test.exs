@@ -8,10 +8,10 @@ defmodule Aesir.ZoneServer.Mmo.Fame.TaekwonBoardTest do
   import Aesir.TestWait
   import ExUnit.CaptureLog
 
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.Fame.Store
   alias Aesir.ZoneServer.Mmo.Fame.TaekwonBoard
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
-  alias Phoenix.PubSub
 
   setup :set_mimic_from_context
 
@@ -32,7 +32,7 @@ defmodule Aesir.ZoneServer.Mmo.Fame.TaekwonBoardTest do
     leaver = character(:taekwon, 3)
     start_supervised!(TaekwonBoard)
     refute TaekwonBoard.member?(entrant.id)
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:#{leaver.id}")
+    DirectoryHelpers.receive_as(leaver.id)
 
     :ok = Store.persist(entrant.id, 2)
     Repo.update!(Ecto.Changeset.change(leaver, class: job_id(:star_gladiator)))

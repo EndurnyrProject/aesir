@@ -39,10 +39,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.MvpReward do
   alias Aesir.ZoneServer.Mmo.MobManagement.MobMode
   alias Aesir.ZoneServer.Unit.Mob.KillExp
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   @max_rate 10_000
   @no_penalty 100
@@ -182,9 +182,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.MvpReward do
     mvp_exp = apply_rate(mvp_exp, Config.mvp_exp_rate())
     mob_class = MobMode.class(modes)
 
-    PubSub.broadcast(
-      Aesir.PubSub,
-      "player:#{char_id}",
+    PlayerEvents.notify(
+      char_id,
       {:progression, {:mob_kill_exp, scale(mvp_exp, rate), 0, race, mob_class}}
     )
 

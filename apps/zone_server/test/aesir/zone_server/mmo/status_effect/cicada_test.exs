@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
   alias Aesir.TestMob
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.CombatTestHelper
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Mmo.Combat.AttackSpeed
@@ -43,13 +44,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.SpecialEffect
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   setup :set_mimic_from_context
   setup :setup_ets_tables
 
   @map "prontera"
-  @holder 5_310
+  @holder 9_410_310
   @cell {150, 150}
 
   setup do
@@ -574,7 +574,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
           hp_drain_percent: 100
         })
 
-      :ok = PubSub.subscribe(Aesir.PubSub, "player:#{@holder + 1}")
+      DirectoryHelpers.receive_as(@holder + 1)
       {:noreply, parked} = CombatActionHandler.handle_attack_request(state, @holder, 0)
       holder = land_player_block(holder)
       dead = put_in(holder.game_state.stats.current_state.hp, 0)

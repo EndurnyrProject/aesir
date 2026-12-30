@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionDropTest do
   use ExUnit.Case, async: false
   use Mimic
 
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItem
@@ -28,7 +29,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionDropTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   setup :verify_on_exit!
   setup :set_mimic_from_context
@@ -38,7 +38,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionDropTest do
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
     stub(Coordinator, :mob_died, fn _map, _id, _killer -> :ok end)
 
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:42")
+    DirectoryHelpers.receive_as(42)
     :ok = Lifecycle.subscribe()
 
     drops = [%MobDrop{item: "Red_Potion", rate: 10_000}]
@@ -75,7 +75,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionDropTest do
   test "a dead mob drops from its kind's table as a script edited it after it spawned" do
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
     stub(Coordinator, :mob_died, fn _map, _id, _killer -> :ok end)
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:42")
+    DirectoryHelpers.receive_as(42)
     on_exit(&Mobs.reload/0)
 
     spawned_with = [%MobDrop{item: "Red_Potion", rate: 10_000}]
@@ -112,7 +112,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionDropTest do
       )
     end
 
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:42")
+    DirectoryHelpers.receive_as(42)
 
     state =
       build_mob_state(hp: 1, max_hp: 1, drops: [])
@@ -139,7 +139,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionDropTest do
     stub(Coordinator, :mob_died, fn _map, _id, _killer -> :ok end)
     reject(&Aesir.ZoneServer.Unit.Mob.KillExp.distribute_typed/8)
 
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:42")
+    DirectoryHelpers.receive_as(42)
 
     state =
       build_mob_state(hp: 1, max_hp: 1000, drops: [%MobDrop{item: "Red_Potion", rate: 10_000}])
@@ -155,7 +155,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionDropTest do
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
     stub(Coordinator, :mob_died, fn _map, _id, _killer -> :ok end)
 
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:42")
+    DirectoryHelpers.receive_as(42)
 
     state =
       build_mob_state(hp: 1, max_hp: 1000, drops: [], modes: [:fixed_item_drop])
@@ -178,7 +178,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionDropTest do
 
     :ok = MapFlags.set_runtime("prontera", :nomobloot, true)
     on_exit(fn -> MapFlags.clear_runtime("prontera", :nomobloot) end)
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:42")
+    DirectoryHelpers.receive_as(42)
 
     state =
       build_mob_state(hp: 1, max_hp: 1000, drops: [%MobDrop{item: "Red_Potion", rate: 10_000}])
@@ -197,7 +197,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSessionDropTest do
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
     stub(Coordinator, :mob_died, fn _map, _id, _killer -> :ok end)
 
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:0")
+    DirectoryHelpers.receive_as(0)
 
     state =
       build_mob_state(hp: 1, max_hp: 1000, drops: [%MobDrop{item: "Red_Potion", rate: 10_000}])

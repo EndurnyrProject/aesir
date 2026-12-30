@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CashPartyBuffTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Option
   alias Aesir.ZoneServer.Mmo.Skill.Origin
@@ -19,8 +20,6 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CashPartyBuffTest do
   alias Aesir.ZoneServer.PlayerStateFixture
   alias Aesir.ZoneServer.Unit.Stats.CombatStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
-
-  alias Phoenix.PubSub
 
   setup :set_mimic_from_context
   setup :setup_ets_tables
@@ -118,36 +117,38 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CashPartyBuffTest do
   end
 
   test "cash fanout returns caster cure events and notifies only other owners" do
-    caster = player(1)
-    player(2)
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:1")
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:2")
-    :ok = StatusStorage.apply_status(:player, 1, :sc_curse)
-    stub(PartyManager, :get, fn 10 -> {:ok, party([member(1), member(2)])} end)
+    [caster_id, ally_id] = for _ <- 1..2, do: System.unique_integer([:positive])
+    params = Keyword.put(params(), :caster_id, caster_id)
+    caster = player(caster_id)
+    player(ally_id)
+    DirectoryHelpers.receive_as(caster_id)
+    DirectoryHelpers.receive_as(ally_id)
+    :ok = StatusStorage.apply_status(:player, caster_id, :sc_curse)
+    stub(PartyManager, :get, fn 10 -> {:ok, party([member(caster_id), member(ally_id)])} end)
 
     assert [{:sc_curse, :removed}] =
-             PartyBuff.apply_cash(caster, CashBlessing.definition(), params())
+             PartyBuff.apply_cash(caster, CashBlessing.definition(), params)
 
-    refute StatusStorage.has_status?(:player, 1, :sc_blessing)
-    refute StatusStorage.has_status?(:player, 1, :sc_curse)
-    assert StatusStorage.has_status?(:player, 2, :sc_blessing)
+    refute StatusStorage.has_status?(:player, caster_id, :sc_blessing)
+    refute StatusStorage.has_status?(:player, caster_id, :sc_curse)
+    assert StatusStorage.has_status?(:player, ally_id, :sc_blessing)
     assert_receive {:stats, {:status_changed, :sc_blessing, :apply}}
     refute_receive {:stats, {:status_changed, :sc_curse, :removed}}, 0
 
-    # Another module publishing on these players' topics must not read as this
-    # call's traffic, so the no-op assertion is scoped to the buff it sends.
+    # The status started next must not read as this call's traffic, so the
+    # no-op assertion is scoped to the buff it sends.
     flush_stats()
-    held = StatusStorage.get_status(:player, 2, :sc_blessing)
-    :ok = StatusStorage.apply_status(:player, 1, :sc_blessing, val1: 10)
+    held = StatusStorage.get_status(:player, ally_id, :sc_blessing)
+    :ok = StatusStorage.apply_status(:player, caster_id, :sc_blessing, val1: 10)
 
     assert [] =
              PartyBuff.apply_cash(
                caster,
                CashBlessing.definition(),
-               Keyword.put(params(), :val1, 1)
+               Keyword.put(params, :val1, 1)
              )
 
-    assert StatusStorage.get_status(:player, 2, :sc_blessing) == held
+    assert StatusStorage.get_status(:player, ally_id, :sc_blessing) == held
     refute_receive {:stats, {:status_changed, :sc_blessing, _}}, 0
   end
 

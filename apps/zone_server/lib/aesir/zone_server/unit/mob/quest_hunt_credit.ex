@@ -11,16 +11,16 @@ defmodule Aesir.ZoneServer.Unit.Mob.QuestHuntCredit do
   naturally included exactly once via the same range scan, never double-counted.
 
   This module never touches quest state itself: each recipient gets a
-  `{:loot, {:quest_kill, kill}}` message on its own `player:<char_id>` topic
-  and its `PlayerSession` decides whether any of its quests care.
+  `{:loot, {:quest_kill, kill}}` message and its `PlayerSession` decides whether
+  any of its quests care.
   """
 
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Party.State, as: PartyState
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   @area_size 14
 
@@ -54,7 +54,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.QuestHuntCredit do
   end
 
   @doc """
-  Broadcasts `{:loot, {:quest_kill, kill}}` to every session eligible to
+  Sends `{:loot, {:quest_kill, kill}}` to every session eligible to
   credit `kill` at `{mob_x, mob_y}` on `mob_map`.
 
   With no party (or a reward owner no longer in the registry) only that owner
@@ -67,7 +67,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.QuestHuntCredit do
     attacker_id
     |> recipients(mob_map, {mob_x, mob_y})
     |> Enum.each(fn char_id ->
-      PubSub.broadcast(Aesir.PubSub, "player:#{char_id}", {:loot, {:quest_kill, kill}})
+      PlayerEvents.notify(char_id, {:loot, {:quest_kill, kill}})
     end)
   end
 

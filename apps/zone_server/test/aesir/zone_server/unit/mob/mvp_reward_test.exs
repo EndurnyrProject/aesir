@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MvpRewardTest do
   import Aesir.TestEtsSetup
 
   alias Aesir.ZoneServer.Announcement
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.ItemDrop.LevelPenalty
@@ -24,7 +25,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.MvpRewardTest do
   alias Aesir.ZoneServer.Unit.Mob.MvpReward
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   setup :verify_on_exit!
   setup :set_mimic_from_context
@@ -81,7 +81,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.MvpRewardTest do
 
     UnitRegistry.register_unit(:player, char_id, PlayerState, state, pid)
 
-    PubSub.subscribe(Aesir.PubSub, "player:#{char_id}")
+    DirectoryHelpers.receive_as(char_id)
     pid
   end
 

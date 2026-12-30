@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
   import Aesir.ZoneServer.Factory
 
   alias Aesir.Net.DamageDealt
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
   alias Aesir.ZoneServer.Mmo.Combat.Endure
   alias Aesir.ZoneServer.Mmo.Combat.EquipComa
@@ -934,10 +935,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplicationTest do
     assert_received {:absorbed, %{components: [{:primary, 100, :neutral}]}}
   end
 
-  test "broadcasts SP restoration to the player's topic" do
-    :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:42")
+  test "sends SP restoration to the player's session" do
+    id = System.unique_integer([:positive])
+    DirectoryHelpers.receive_as(id)
 
-    assert :ok = DamageApplication.apply_sp_heal(:player, 42, 7)
+    assert :ok = DamageApplication.apply_sp_heal(:player, id, 7)
     assert_receive {:combat, {:restore_sp, 7}}
   end
 

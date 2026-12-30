@@ -2,9 +2,9 @@ defmodule Aesir.ZoneServer.Integration.ExperienceIntegrationTest do
   @moduledoc """
   Integration test for the kill -> experience loop.
 
-  Drives the real path: a mob dies crediting a player, broadcasts the kill on
-  the player's event topic, and the player's session awards experience. This
-  locks the PubSub topic contract between `MobSession` and `PlayerSession`.
+  Drives the real path: a mob dies crediting a player, sends the kill to the
+  player's session, and that session awards experience. This locks the message
+  contract between `MobSession` and `PlayerSession`.
   """
 
   use Aesir.ZoneServer.IntegrationCase

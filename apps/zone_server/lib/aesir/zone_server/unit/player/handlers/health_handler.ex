@@ -89,7 +89,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
   alias Aesir.ZoneServer.Unit.Zeny
-  alias Phoenix.PubSub
 
   @plagiarism_skill_id 225
   @mapid_second_mask 0xFFF
@@ -1202,9 +1201,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   end
 
   defp credit_player_killer({:player, killer_id}) do
-    PubSub.broadcast(
-      Aesir.PubSub,
-      "player:#{killer_id}",
+    PlayerEvents.notify(
+      killer_id,
       {:combat, {:pvp_kill_credit, killer_id}}
     )
   end

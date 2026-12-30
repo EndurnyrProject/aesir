@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjIssenTest do
   import Aesir.ZoneServer.Factory
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.Combat
@@ -75,7 +76,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Ninja.NjIssenTest do
     caster = put_in(caster.stats.derived_stats.max_sp, 100)
     caster = put_in(caster.stats.current_state.sp, 10)
     caster = put_in(caster.stats.modifiers.equipment, %{hp_drain_value: 20, sp_drain_value: 7})
-    :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{caster.character_id}")
+    DirectoryHelpers.receive_as(caster.character_id)
     UnitRegistry.update_unit_state(:player, caster.character_id, caster)
     StatusStorage.apply_status(:player, caster.character_id, :sc_nen)
 

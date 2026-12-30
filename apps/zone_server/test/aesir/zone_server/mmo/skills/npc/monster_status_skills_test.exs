@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.MonsterStatusSkillsTest do
 
   alias Aesir.Commons.Models.Character
   alias Aesir.TestMob
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Mmo.Combat.AtkPercent
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
@@ -149,8 +150,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.MonsterStatusSkillsTest do
     stub(Coordinator, :mob_died, fn _, _, _ -> send(self(), :final_death) end)
     row = build(:mob_skill_row, skill_id: 208, level: 3, state: :dead, target: :self)
     stub(Db, :rows_for, fn _ -> [row] end)
-    :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:2001")
-    assert {:noreply, reborn} = CombatHandler.handle_apply_damage(1000, {:player, 2001}, mob)
+    killer = System.unique_integer([:positive])
+    DirectoryHelpers.receive_as(killer)
+    assert {:noreply, reborn} = CombatHandler.handle_apply_damage(1000, {:player, killer}, mob)
     refute reborn.is_dead
     assert reborn.hp == 600
     assert reborn.skill_state == :idle
@@ -161,7 +163,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Npc.MonsterStatusSkillsTest do
     refute_received :final_death
     cast(reborn, 208, 3, :self)
     refute StatusStorage.has_status?(:mob, 1001, :sc_rebirth)
-    assert {:noreply, dead} = CombatHandler.handle_apply_damage(600, {:player, 2001}, reborn)
+    assert {:noreply, dead} = CombatHandler.handle_apply_damage(600, {:player, killer}, reborn)
     assert dead.is_dead
     assert_received {:loot, {:mission_kill, _}}
     refute_received {:loot, {:mob_killed, _}}

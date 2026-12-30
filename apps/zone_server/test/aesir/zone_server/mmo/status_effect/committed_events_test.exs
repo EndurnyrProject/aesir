@@ -82,6 +82,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CommittedEventsTest do
     player =
       PlayerStateFixture.build(%{
         character_id: 7_701,
+        map_name: "prontera",
         account_id: 7_701,
         stats: %{combat_stats: %CombatStats{}}
       })

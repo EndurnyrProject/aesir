@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.QuestHuntCreditTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.MobManagement.Mobs
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
@@ -21,7 +22,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.QuestHuntCreditTest do
   alias Aesir.ZoneServer.Unit.Mob.QuestHuntCredit
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   setup :verify_on_exit!
   setup :set_mimic_from_context
@@ -90,7 +90,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.QuestHuntCreditTest do
   describe "credit/4" do
     test "credits a solo killer with no party" do
       register_player(1, party_id: 0)
-      PubSub.subscribe(Aesir.PubSub, "player:1")
+      DirectoryHelpers.receive_as(1)
 
       QuestHuntCredit.credit(1, @mob_id, @mob_map, @mob_cell)
 
@@ -100,7 +100,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.QuestHuntCreditTest do
     test "takes the fast path without consulting the party for a party_id 0 killer" do
       register_player(1, party_id: 0)
       reject(&PartyManager.get/1)
-      PubSub.subscribe(Aesir.PubSub, "player:1")
+      DirectoryHelpers.receive_as(1)
 
       QuestHuntCredit.credit(1, @mob_id, @mob_map, @mob_cell)
 
@@ -109,7 +109,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.QuestHuntCreditTest do
 
     test "credits the killer alone when it is no longer in the registry" do
       reject(&PartyManager.get/1)
-      PubSub.subscribe(Aesir.PubSub, "player:1")
+      DirectoryHelpers.receive_as(1)
 
       QuestHuntCredit.credit(1, @mob_id, @mob_map, @mob_cell)
 
@@ -121,8 +121,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.QuestHuntCreditTest do
       register_player(2, party_id: 10, x: 160, y: 155)
       stub(PartyManager, :get, fn 10 -> {:ok, party(10, [1, 2])} end)
 
-      PubSub.subscribe(Aesir.PubSub, "player:1")
-      PubSub.subscribe(Aesir.PubSub, "player:2")
+      DirectoryHelpers.receive_as(1)
+      DirectoryHelpers.receive_as(2)
 
       QuestHuntCredit.credit(1, @mob_id, @mob_map, @mob_cell)
 
@@ -136,8 +136,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.QuestHuntCreditTest do
       register_player(2, party_id: 10, x: 200, y: 200)
       stub(PartyManager, :get, fn 10 -> {:ok, party(10, [1, 2])} end)
 
-      PubSub.subscribe(Aesir.PubSub, "player:1")
-      PubSub.subscribe(Aesir.PubSub, "player:2")
+      DirectoryHelpers.receive_as(1)
+      DirectoryHelpers.receive_as(2)
 
       QuestHuntCredit.credit(1, @mob_id, @mob_map, @mob_cell)
 
@@ -150,8 +150,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.QuestHuntCreditTest do
       register_player(2, party_id: 10, map: "geffen", x: 150, y: 150)
       stub(PartyManager, :get, fn 10 -> {:ok, party(10, [1, 2])} end)
 
-      PubSub.subscribe(Aesir.PubSub, "player:1")
-      PubSub.subscribe(Aesir.PubSub, "player:2")
+      DirectoryHelpers.receive_as(1)
+      DirectoryHelpers.receive_as(2)
 
       QuestHuntCredit.credit(1, @mob_id, @mob_map, @mob_cell)
 
@@ -164,8 +164,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.QuestHuntCreditTest do
       register_player(2, party_id: 10, x: 150, y: 150, hp: 0)
       stub(PartyManager, :get, fn 10 -> {:ok, party(10, [1, 2])} end)
 
-      PubSub.subscribe(Aesir.PubSub, "player:1")
-      PubSub.subscribe(Aesir.PubSub, "player:2")
+      DirectoryHelpers.receive_as(1)
+      DirectoryHelpers.receive_as(2)
 
       QuestHuntCredit.credit(1, @mob_id, @mob_map, @mob_cell)
 

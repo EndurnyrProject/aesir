@@ -23,7 +23,6 @@ defmodule Aesir.ZoneServer.Integration.StarGladiatorJourneyIntegrationTest do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.Stats
-  alias Phoenix.PubSub
 
   setup :set_mimic_from_context
 
@@ -51,10 +50,9 @@ defmodule Aesir.ZoneServer.Integration.StarGladiatorJourneyIntegrationTest do
     assert StatusStorage.has_status?(:player, id, :sc_knowledge)
     simulate_incoming_message(next.pid, %SkillCast{skill_id: 432, level: 1, target_id: id})
     assert_eventually(fn -> StatusStorage.has_status?(:player, id, :sc_moon_comfort) end)
-    PubSub.subscribe(Aesir.PubSub, "player:#{id}")
     attacker = get_player_state(next.pid)
     AutoAttack.execute_attack(attacker.stats, attacker, {:mob, mob.unit_id})
-    assert_receive {:progression, {:mob_kill_exp, 15, 7, :formless, :normal}}, 1000
+    assert_experience_gained(next.pid, attacker, {15, 7})
     reset_and_retry(next, neighbor, character)
     refute_received :leaked_designation
   end
@@ -115,7 +113,14 @@ defmodule Aesir.ZoneServer.Integration.StarGladiatorJourneyIntegrationTest do
     target = start_mob_session(level: 90, position: {151, 150}, max_hp: 6000, hp: 1)
     p = get_player_state(fresh.pid)
     AutoAttack.execute_attack(p.stats, p, {:mob, target.unit_id})
-    assert_receive {:progression, {:mob_kill_exp, 10, 5, :formless, :normal}}, 1000
+    assert_experience_gained(fresh.pid, p, {10, 5})
+  end
+
+  defp assert_experience_gained(pid, %{stats: %{progression: before}}, gained) do
+    assert_eventually(fn ->
+      now = get_player_state(pid).stats.progression
+      {now.base_exp - before.base_exp, now.job_exp - before.job_exp} == gained
+    end)
   end
 
   defp gladiator(job) do

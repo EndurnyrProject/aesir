@@ -39,12 +39,12 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Mob.MobSession
+  alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.Resource
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   # Counter Instinct, the skill a final weapon stage counter is dealt as.
   @counter_skill_id 390
@@ -1001,7 +1001,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   """
   @spec apply_sp_heal(:player, integer(), integer()) :: :ok
   def apply_sp_heal(:player, unit_id, amount) do
-    PubSub.broadcast(Aesir.PubSub, "player:#{unit_id}", {:combat, {:restore_sp, amount}})
+    PlayerEvents.notify(unit_id, {:combat, {:restore_sp, amount}})
   end
 
   @doc "Applies nonlethal percentage HP/SP vanish through the target's owning session."
@@ -1046,8 +1046,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   Heals a living unit with an amount that is already final; the recipient adds
   no rate of its own (see `heal_amount/0`).
 
-  For `:player` this broadcasts to the player's PubSub topic; an offline
-  player (no subscriber) is a silent no-op. For `:mob` this resolves the
+  For `:player` this notifies the player's session; an offline player is a
+  silent no-op. For `:mob` this resolves the
   target's session pid via `UnitRegistry` and calls `MobSession.heal/2`; a
   target that no longer exists is a silent no-op.
   """
@@ -1059,9 +1059,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
           integer() | Ref.t() | nil
         ) :: :ok
   def apply_heal(:player, unit_id, amount, source_id) do
-    PubSub.broadcast(
-      Aesir.PubSub,
-      "player:#{unit_id}",
+    PlayerEvents.notify(
+      unit_id,
       {:combat, {:apply_heal, amount, source_id}}
     )
   end

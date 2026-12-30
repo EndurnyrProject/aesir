@@ -90,7 +90,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Unit.Player.StatusPersistence
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   # The reference's natural regeneration tick interval (ms).
   @natural_heal_interval 500
@@ -1013,11 +1012,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     # the durable source of truth and are write-through updated on mutation.
     state = QuestPersistence.load_on_spawn(state)
 
-    # Subscribe to this player's event topic. Kill rewards and other
-    # player-directed domain events arrive here, keeping emitters
-    # (mobs, etc.) decoupled from the player session.
-    PubSub.subscribe(Aesir.PubSub, "player:#{character.id}")
-
     # Join the party's presence topic and send the initial snapshot when the
     # character is party'd. A missing party row or a live party that no
     # longer lists this character (kicked while offline) silently resets
@@ -1255,7 +1249,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     PetCommandHandler.info(event, ref, state)
   end
 
-  # Combat: cross-unit heal broadcast on this player's topic, and the
+  # Combat: cross-unit heal sent to this player, and the
   # self-armed auto-attack loop tick.
   @impl true
   def handle_info({:combat, {:apply_heal, amount, source_id}}, state) do

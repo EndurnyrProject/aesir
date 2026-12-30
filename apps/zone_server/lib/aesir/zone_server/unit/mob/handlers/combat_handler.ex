@@ -46,10 +46,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Unit.Mob.SpawnView
   alias Aesir.ZoneServer.Unit.Mob.StateCommit
   alias Aesir.ZoneServer.Unit.Mob.Stats
+  alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Ref
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   @emperium_id 1288
 
@@ -653,9 +653,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   defp credit_final_kill(state, reward_owner_id) do
     mob_data = state.mob_data
 
-    PubSub.broadcast(
-      Aesir.PubSub,
-      "player:#{reward_owner_id}",
+    PlayerEvents.notify(
+      reward_owner_id,
       {:loot, {:mission_kill, mob_data.id}}
     )
 
@@ -746,9 +745,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
       announce_kill_gain(reward_owner_id, attacker_ref, mob_data, kill_blow)
 
       unless drops_suppressed? do
-        PubSub.broadcast(
-          Aesir.PubSub,
-          "player:#{reward_owner_id}",
+        PlayerEvents.notify(
+          reward_owner_id,
           {:loot,
            {:mob_killed,
             %{
@@ -785,9 +783,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   # killing blow (a homunculus/slave kill credits rewards but not on-kill gain).
   defp announce_kill_gain(reward_owner_id, attacker_ref, mob_data, {kill_bf, skill_id})
        when kill_bf in [:melee, :ranged, :magic] do
-    PubSub.broadcast(
-      Aesir.PubSub,
-      "player:#{reward_owner_id}",
+    PlayerEvents.notify(
+      reward_owner_id,
       {:loot,
        {:kill_gain,
         %{

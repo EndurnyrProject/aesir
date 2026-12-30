@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Script.DslNpcskillTest do
 
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.SkillEffect
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Dsl
@@ -33,7 +34,7 @@ defmodule Aesir.ZoneServer.Script.DslNpcskillTest do
   @tag game_mode: :renewal
   test "casts Heal and broadcasts the NPC-sourced skill effect" do
     ctx = register_player()
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{@char_id}")
+    DirectoryHelpers.receive_as(@char_id)
 
     assert Dsl.npcskill(ctx, :al_heal, 10, 99, 60) == ctx
     assert_receive {:combat, {:apply_heal, 1_145, @npc_gid}}
@@ -51,7 +52,7 @@ defmodule Aesir.ZoneServer.Script.DslNpcskillTest do
   @tag game_mode: :pre_renewal
   test "casts Heal with the classic amount and broadcasts the same effect" do
     ctx = register_player()
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{@char_id}")
+    DirectoryHelpers.receive_as(@char_id)
 
     # (60 base level + 99 INT) / 8 * (4 + 10 * 8) = 19 * 84 = 1596, no MATK band.
     assert Dsl.npcskill(ctx, :al_heal, 10, 99, 60) == ctx
@@ -88,7 +89,7 @@ defmodule Aesir.ZoneServer.Script.DslNpcskillTest do
   @tag game_mode: :renewal
   test "accepts string names and numeric ids" do
     ctx = register_player()
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{@char_id}")
+    DirectoryHelpers.receive_as(@char_id)
 
     for skill <- ["AL_HEAL", 28] do
       assert Dsl.npcskill(ctx, skill, 10, 99, 60) == ctx
@@ -99,7 +100,7 @@ defmodule Aesir.ZoneServer.Script.DslNpcskillTest do
   @tag game_mode: :pre_renewal
   test "accepts string names and numeric ids in pre-renewal" do
     ctx = register_player()
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{@char_id}")
+    DirectoryHelpers.receive_as(@char_id)
 
     for skill <- ["AL_HEAL", 28] do
       assert Dsl.npcskill(ctx, skill, 10, 99, 60) == ctx
@@ -110,7 +111,7 @@ defmodule Aesir.ZoneServer.Script.DslNpcskillTest do
   @tag game_mode: :renewal
   test "clamps stat point and NPC level" do
     ctx = register_player()
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{@char_id}")
+    DirectoryHelpers.receive_as(@char_id)
 
     assert Dsl.npcskill(ctx, :al_heal, 10, 0, 0) == ctx
     assert_receive {:combat, {:apply_heal, 1, @npc_gid}}
@@ -122,7 +123,7 @@ defmodule Aesir.ZoneServer.Script.DslNpcskillTest do
   @tag game_mode: :pre_renewal
   test "clamps stat point and NPC level in pre-renewal" do
     ctx = register_player()
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{@char_id}")
+    DirectoryHelpers.receive_as(@char_id)
 
     # Both stats clamp to 1: (1 + 1) / 8 = 0, and the classic formula has no floor.
     assert Dsl.npcskill(ctx, :al_heal, 10, 0, 0) == ctx

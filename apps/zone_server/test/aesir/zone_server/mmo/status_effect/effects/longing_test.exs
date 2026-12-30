@@ -47,6 +47,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.LongingTest do
     player =
       PlayerStateFixture.build(%{
         character_id: 17,
+        map_name: "prontera",
         stats: %{
           progression: %{learned_skills: %{28 => 1}, base_level: 1, job_level: 1},
           combat_stats: %CombatStats{}

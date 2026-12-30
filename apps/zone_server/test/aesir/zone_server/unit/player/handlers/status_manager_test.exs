@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManagerTest do
 
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.ParamChange
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Resistance
   alias Aesir.ZoneServer.Party.Manager
@@ -14,7 +15,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManagerTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   setup :verify_on_exit!
   setup :set_mimic_from_context
@@ -24,7 +24,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManagerTest do
     stub(Resistance, :roll_success, fn _success_rate -> true end)
     stub(Resistance, :roll_rate, fn _success_rate -> true end)
 
-    player_id = :rand.uniform(100_000)
+    player_id = System.unique_integer([:positive])
 
     stub(UnitRegistry, :get_unit_info, fn _unit_type, unit_id ->
       {:ok,
@@ -81,7 +81,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusManagerTest do
         StatusManager.handle_apply_status(:sc_decreaseagi, [val1: 1], state)
 
       assert_receive {:send, :gameplay, {:param_change, %ParamChange{var_id: 0, value: 187}}}
-      :ok = PubSub.subscribe(Aesir.PubSub, "player:#{state.game_state.character_id}")
+      DirectoryHelpers.receive_as(state.game_state.character_id)
 
       expect(UnitRegistry, :update_unit_state, fn :player, id, _game_state
                                                   when id == state.game_state.character_id ->

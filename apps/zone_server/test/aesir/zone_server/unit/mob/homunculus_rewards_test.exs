@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.HomunculusRewardsTest do
   alias Aesir.Commons.GameMode
   alias Aesir.Commons.Models.Character
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Mmo.ItemDrop.LevelPenalty
   alias Aesir.ZoneServer.Mmo.ItemDrop.LootOwnership
@@ -29,7 +30,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.HomunculusRewardsTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   setup :verify_on_exit!
   setup :set_mimic_from_context
@@ -65,7 +65,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.HomunculusRewardsTest do
     homunculus = homunculus_state(20, 1, "prontera", 100)
     UnitRegistry.register_unit(:player, 1, PlayerState, player, self())
     UnitRegistry.register_unit(:homunculus, 20, HomunculusState, homunculus, self())
-    PubSub.subscribe(Aesir.PubSub, "player:1")
+    DirectoryHelpers.receive_as(1)
     expect(LevelPenalty, :exp, fn 100, 50 -> 50 end)
 
     KillExp.distribute_typed(
@@ -98,7 +98,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.HomunculusRewardsTest do
         self()
       )
 
-      PubSub.subscribe(Aesir.PubSub, "player:#{id}")
+      DirectoryHelpers.receive_as(id)
     end
 
     {:noreply, mob} = CombatHandler.handle_damage_tanked({:player, 1}, 1, 1000, mob_state())
@@ -122,7 +122,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.HomunculusRewardsTest do
 
     player = player_state(1, "prontera", 100)
     UnitRegistry.register_unit(:player, 1, PlayerState, player, self())
-    PubSub.subscribe(Aesir.PubSub, "player:1")
+    DirectoryHelpers.receive_as(1)
     expect(LevelPenalty, :exp, fn 25, 50 -> 100 end)
 
     state = reward_mob_state()
@@ -176,8 +176,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.HomunculusRewardsTest do
 
     stub(PartyManager, :get, fn 10 -> {:ok, party} end)
     expect(LevelPenalty, :exp, 2, fn 100, 50 -> mode_value(40, 100) end)
-    PubSub.subscribe(Aesir.PubSub, "player:1")
-    PubSub.subscribe(Aesir.PubSub, "player:2")
+    DirectoryHelpers.receive_as(1)
+    DirectoryHelpers.receive_as(2)
 
     KillExp.distribute_typed(
       [entry({:player, 1}, 1, 100, 0)],
@@ -242,7 +242,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.HomunculusRewardsTest do
 
     assert %LootOwnership{first: 1} = LootOwnership.determine_typed(victim)
 
-    PubSub.subscribe(Aesir.PubSub, "player:1")
+    DirectoryHelpers.receive_as(1)
     expect(LevelPenalty, :exp, fn 100, 50 -> 50 end)
 
     KillExp.distribute_typed(
@@ -262,7 +262,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.HomunculusRewardsTest do
     homunculus = homunculus_state(20, 1, "prontera", 100)
     UnitRegistry.register_unit(:player, 1, PlayerState, player, self())
     UnitRegistry.register_unit(:homunculus, 20, HomunculusState, homunculus, self())
-    PubSub.subscribe(Aesir.PubSub, "player:1")
+    DirectoryHelpers.receive_as(1)
     stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
     stub(Coordinator, :mob_died, fn _map, _gid, _owner_id -> :ok end)
 
@@ -298,7 +298,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.HomunculusRewardsTest do
     homunculus = %{homunculus_state(20, 1, "prontera", 100) | lifecycle: :rested}
     UnitRegistry.register_unit(:player, 1, PlayerState, player, self())
     UnitRegistry.register_unit(:homunculus, 20, HomunculusState, homunculus, self())
-    PubSub.subscribe(Aesir.PubSub, "player:1")
+    DirectoryHelpers.receive_as(1)
 
     KillExp.distribute_typed(
       [entry({:homunculus, 20}, 1, 100, 0)],

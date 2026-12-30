@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
 
   alias Aesir.Net.SkillDamage
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Combat.BattleFlags
   alias Aesir.ZoneServer.Mmo.Combat.DamageCalculator
@@ -70,7 +71,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
     caster = caster()
     mob = mob(9351)
     id = caster.character_id
-    :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{id}")
+    DirectoryHelpers.receive_as(id)
 
     bonuses = %{hp_drain_rate: 1_000, hp_drain_percent: 25, sp_drain_value: 3}
     caster = put_in(caster.stats.modifiers.equipment, bonuses)
@@ -91,7 +92,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
     caster = put_in(caster().stats.modifiers.equipment, bonuses)
     mob = mob(9352)
     id = caster.character_id
-    :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{id}")
+    DirectoryHelpers.receive_as(id)
 
     assert {:ok, %{hit?: true}} = bash(caster, mob, hit_divisions: 2)
     assert_received {:combat, {:apply_heal, {:passive, 4}, ^id}}
@@ -426,7 +427,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
         put_in(caster().stats.modifiers.equipment, %{hp_drain_rate: 1_000, hp_drain_percent: 25})
 
       id = caster.character_id
-      :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{id}")
+      DirectoryHelpers.receive_as(id)
 
       assert {:ok, _report} = bash(caster, devotee, [delivery: :unit], {:player, 9_401})
 
@@ -739,6 +740,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedSkillHitTest do
   defp caster do
     caster =
       build(:player_state,
+        character_id: System.unique_integer([:positive]),
         x: 100,
         y: 100,
         stats: %{

@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.CombatHandlerMasterCreditTest do
   import Aesir.TestEtsSetup
 
   alias Aesir.Commons.Models.Character
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Mmo.ItemDrop.LootOwnership
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
@@ -42,7 +43,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.CombatHandlerMasterCreditTest do
     register_player(owner_id)
     register_mob(summon_id, owner_id)
     stub(Coordinator, :mob_died, fn _map, _instance_id, _attacker_id -> :ok end)
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{owner_id}")
+    DirectoryHelpers.receive_as(owner_id)
 
     victim = %{mob_state(1) | no_exp: true}
     {:noreply, damaged} = CombatHandler.handle_apply_damage(100, summon_id, victim)
@@ -67,7 +68,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.CombatHandlerMasterCreditTest do
     register_player(player_id)
     register_mob(rootless_mob_id, nil)
     stub(Coordinator, :mob_died, fn _map, _instance_id, _attacker_id -> :ok end)
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{player_id}")
+    DirectoryHelpers.receive_as(player_id)
 
     victim = mob_state(1)
     mob_data = %{victim.mob_data | base_exp: 1_000, job_exp: 500, level: 1}

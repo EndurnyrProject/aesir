@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusEventRoutingTest do
 
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.ParamChange
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusStorage
@@ -15,7 +16,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusEventRoutingTest do
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   defmodule TransientFlee do
     use Aesir.ZoneServer.Mmo.StatusEffect.Definition,
@@ -42,9 +42,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusEventRoutingTest do
   setup :setup_ets_tables
 
   setup do
+    id = System.unique_integer([:positive])
+
     character = %Character{
-      id: 7_703,
-      account_id: 7_703,
+      id: id,
+      account_id: id,
       name: "Status events",
       class: 0,
       base_level: 1,
@@ -103,7 +105,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.StatusEventRoutingTest do
 
   test "external notifications and expiry retain the committed status identity", %{state: state} do
     id = state.game_state.character_id
-    :ok = PubSub.subscribe(Aesir.PubSub, "player:#{id}")
+    DirectoryHelpers.receive_as(id)
 
     assert {:ok, [{:sc_test_routing_flee, :apply}]} =
              Interpreter.apply_status_with_events(:player, id, :sc_test_routing_flee,

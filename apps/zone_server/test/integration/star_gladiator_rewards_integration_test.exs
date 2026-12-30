@@ -3,7 +3,6 @@ defmodule Aesir.ZoneServer.Integration.StarGladiatorRewardsIntegrationTest do
   import Aesir.Factory, only: [insert: 2]
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Unit.Mob.MobSession
-  alias Phoenix.PubSub
 
   setup :set_mimic_from_context
 
@@ -22,16 +21,29 @@ defmodule Aesir.ZoneServer.Integration.StarGladiatorRewardsIntegrationTest do
         learned_skills: %{"438" => 5, "439" => 5}
       )
 
-    for character <- [leader, killer] do
-      start_player_session(character: character, map_name: "prontera", position: {150, 150})
-      PubSub.subscribe(Aesir.PubSub, "player:#{character.id}")
-    end
+    players =
+      for character <- [leader, killer] do
+        start_player_session(character: character, map_name: "prontera", position: {150, 150})
+      end
+
+    before = Enum.map(players, &experience/1)
 
     mob = start_mob_session(level: 60, max_hp: 100, position: {150, 151})
     :ok = MobSession.apply_damage(mob.pid, 80, leader.id)
     :ok = MobSession.apply_damage(mob.pid, 20, killer.id)
     assert get_mob_state(mob.pid).is_dead
-    assert_receive {:progression, {:mob_kill_exp, 12, 6, :formless, :normal}}
-    assert_receive {:progression, {:mob_kill_exp, 3, 1, :formless, :normal}}
+
+    gained =
+      for {player, {base, job}} <- Enum.zip(players, before) do
+        {now_base, now_job} = experience(player)
+        {now_base - base, now_job - job}
+      end
+
+    assert gained == [{12, 6}, {3, 1}]
+  end
+
+  defp experience(player) do
+    %{base_exp: base, job_exp: job} = get_player_state(player.pid).stats.progression
+    {base, job}
   end
 end

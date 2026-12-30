@@ -49,6 +49,7 @@ defmodule Aesir.ZoneServer.Integration.BossMonsterIntegrationTest do
   alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items
+  alias Aesir.ZoneServer.Mmo.Leveling
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDrop
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.MobManagement.Spawns
@@ -58,7 +59,6 @@ defmodule Aesir.ZoneServer.Integration.BossMonsterIntegrationTest do
   alias Aesir.ZoneServer.Unit.Mob.AIStateMachine
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Mob.MobSupervisor
-  alias Phoenix.PubSub
 
   @map "prontera"
 
@@ -124,9 +124,9 @@ defmodule Aesir.ZoneServer.Integration.BossMonsterIntegrationTest do
     test "the top damage dealer, not the killer, receives the MVP exp, drop and announcement" do
       {:ok, %ItemDefinition{id: mvp_nameid}} = Items.by_aegis(@mvp_item)
 
-      [low, mvp, killer] = Enum.map(["BossLow", "BossMvp", "BossKiller"], &start_attacker/1)
-
-      Enum.each([low, mvp, killer], &PubSub.subscribe(Aesir.PubSub, "player:#{&1.character.id}"))
+      attackers = Enum.map(["BossLow", "BossMvp", "BossKiller"], &start_attacker/1)
+      [low, mvp, killer] = attackers
+      before = Enum.map(attackers, &progression/1)
       :ok = ServerPubSub.subscribe_to_announcements()
 
       boss =
@@ -158,8 +158,8 @@ defmodule Aesir.ZoneServer.Integration.BossMonsterIntegrationTest do
       assert_receive {:announcement, %AnnouncementMsg{text: text}}, 500
       assert text == "#{mvp.character.name} has defeated TestMob_#{@boss_id}!"
 
-      # Delivery is a supervised task, hence the wider window than the local
-      # PubSub assertions above.
+      # Delivery is a supervised task, hence the wider window than the
+      # announcement above.
       assert_receive {:packet_for, mvp_char_id, %ItemAdded{nameid: ^mvp_nameid}}, 2_000
       assert mvp_char_id == mvp.character.id
 
@@ -170,9 +170,12 @@ defmodule Aesir.ZoneServer.Integration.BossMonsterIntegrationTest do
       assert low.pid |> get_player_state() |> held_amount(mvp_nameid) == 0
 
       # MVP experience is base-only and unscaled at an equal level gap, so it
-      # is distinguishable from the ordinary damage-share broadcasts every
-      # contributor also receives.
-      assert collect_mvp_exp_broadcasts() == [{@mvp_exp, 0}]
+      # is distinguishable from the ordinary damage share, at most a few points,
+      # every contributor also receives.
+      gained = Enum.zip_with(before, Enum.map(attackers, &progression/1), &experience_gained/2)
+
+      assert Enum.map(gained, fn {base, _job} -> div(base, @mvp_exp) end) == [0, 1, 0]
+      assert Enum.all?(gained, fn {base, job} -> rem(base, @mvp_exp) < 100 and job < 100 end)
     end
   end
 
@@ -460,16 +463,15 @@ defmodule Aesir.ZoneServer.Integration.BossMonsterIntegrationTest do
     |> Enum.sum()
   end
 
-  defp collect_mvp_exp_broadcasts(acc \\ []) do
-    receive do
-      {:progression, {:mob_kill_exp, @mvp_exp, 0, _race, _mob_class}} ->
-        collect_mvp_exp_broadcasts([{@mvp_exp, 0} | acc])
+  defp progression(player), do: get_player_state(player.pid).stats.progression
 
-      {:progression, {:mob_kill_exp, _base, _job, _race, _mob_class}} ->
-        collect_mvp_exp_broadcasts(acc)
-    after
-      200 -> acc
-    end
+  # Total base and job experience between two states, the levels gained included.
+  defp experience_gained(before, now) do
+    levels =
+      for level <- before.base_level..(now.base_level - 1)//1,
+          do: Leveling.next_base_exp(%{before | base_level: level})
+
+    {Enum.sum(levels) + now.base_exp - before.base_exp, now.job_exp - before.job_exp}
   end
 
   # An external application: an explicit player caster can never resolve to the

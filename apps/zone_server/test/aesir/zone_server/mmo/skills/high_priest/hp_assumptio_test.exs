@@ -5,6 +5,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpAssumptioTest do
   import Aesir.ZoneServer.Factory
 
   alias Aesir.Commons.Models.Character
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDefinition
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn
   alias Aesir.ZoneServer.Mmo.MobManagement.MobSpawn.SpawnArea
@@ -67,7 +68,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.HighPriest.HpAssumptioTest do
 
   test "blessing another player asks that player's session to refresh its stats",
        %{caster: caster} do
-    :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{@ally_id}")
+    DirectoryHelpers.receive_as(@ally_id)
 
     assert {:ok, ^caster} = HpAssumptio.cast(caster, {:unit, @ally_id}, 1, definition())
 

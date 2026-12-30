@@ -73,7 +73,8 @@ defmodule Aesir.ZoneServer.Integration.ItemEligibilityRevalidationTest do
     {:ok, novice_id} = AvailableJobs.job_name_to_id(:novice)
     test_pid = self()
 
-    :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{character.id}")
+    # The session refills this when it reacts to the inventory change.
+    :sys.replace_state(session.pid, &%{&1 | quest_info_display: %{map: nil, shown: %{}}})
     :ok = StatusStorage.apply_status(:player, character.id, :sc_aspersio, duration: 30_000)
     :ok = StatusStorage.apply_status(:player, character.id, :sc_autoguard)
 
@@ -90,7 +91,7 @@ defmodule Aesir.ZoneServer.Integration.ItemEligibilityRevalidationTest do
 
     assert_receive :transaction_started
     refute_receive :transaction_started
-    assert_receive :inventory_changed
+    settled_state(session)
 
     assert rechecked.game_state.inventory
            |> Enum.map(fn {index, item} -> {index, item.nameid, item.amount, item.equip} end)

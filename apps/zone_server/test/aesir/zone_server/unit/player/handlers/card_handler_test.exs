@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CardHandlerTest do
   alias Aesir.Net.CardTargetList
   alias Aesir.Net.ItemRemoved
   alias Aesir.Net.ParamChange
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items
   alias Aesir.ZoneServer.Unit.Player.Handlers.CardHandler
@@ -96,7 +97,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CardHandlerTest do
 
   test "successful compose commits persisted inventory and publishes ordered authoritative updates" do
     character_id = System.unique_integer([:positive])
-    :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{character_id}")
+    DirectoryHelpers.receive_as(character_id)
     stub(Items, :by_id, &item_lookup/1)
     reject(&Calculator.calculate_stats/3)
 
@@ -174,7 +175,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CardHandlerTest do
 
   test "persistence failure emits only the persistence result and preserves session state" do
     character_id = System.unique_integer([:positive])
-    :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{character_id}")
+    DirectoryHelpers.receive_as(character_id)
     stub(Items, :by_id, &item_lookup/1)
     reject(&Calculator.calculate_stats/3)
     reject(&UnitRegistry.update_unit_state/3)

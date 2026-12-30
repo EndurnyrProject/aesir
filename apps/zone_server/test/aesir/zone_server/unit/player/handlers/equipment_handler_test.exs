@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
   alias Aesir.Net.UnitDespawn
   alias Aesir.StatusActionFixture
   alias Aesir.ZoneServer.Constants.DespawnReason
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
@@ -226,9 +227,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
   end
 
   test "publishes inventory changes after equip, replacement, and unequip commits" do
-    :ok = Phoenix.PubSub.subscribe(Aesir.PubSub, "player:1000")
+    id = System.unique_integer([:positive])
+    DirectoryHelpers.receive_as(id)
 
-    game_state = PlayerState.new(%{character() | class: 1, base_level: 99})
+    game_state = PlayerState.new(%{character() | id: id, class: 1, base_level: 99})
 
     inventory = %{
       0 => %InventoryItem{nameid: 1101, amount: 1, identify: 1},
@@ -242,10 +244,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
 
     test_pid = self()
 
-    stub(InventoryOps, :apply_change, fn 1000, _old, new, _change -> {:ok, new} end)
-    stub(Calculator, :calculate_stats, fn stats, 1000, _equipped -> stats end)
+    stub(InventoryOps, :apply_change, fn ^id, _old, new, _change -> {:ok, new} end)
+    stub(Calculator, :calculate_stats, fn stats, ^id, _equipped -> stats end)
 
-    stub(UnitRegistry, :update_unit_state, fn :player, 1000, _game_state ->
+    stub(UnitRegistry, :update_unit_state, fn :player, ^id, _game_state ->
       send(test_pid, :equipment_committed)
       :ok
     end)
@@ -268,7 +270,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandlerTest do
     assert {:noreply, _state} = EquipmentHandler.handle_equip(99, 2, state)
     assert {:noreply, _state} = EquipmentHandler.handle_unequip(99, state)
 
-    stub(InventoryOps, :apply_change, fn 1000, _old, _new, _change ->
+    stub(InventoryOps, :apply_change, fn ^id, _old, _new, _change ->
       {:error, :write_failed}
     end)
 

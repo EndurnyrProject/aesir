@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Constants.DespawnReason
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.JobManagement.AvailableJobs
   alias Aesir.ZoneServer.Mmo.Leveling
@@ -55,7 +56,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
   alias Aesir.ZoneServer.Unit.Stats.CurrentState
   alias Aesir.ZoneServer.Unit.Stats.DerivedStats
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   # SP_HP param id / SP_BASE_EXP / SP_JOB_EXP
   @sp_hp 5
@@ -304,7 +304,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
 
     test "death filters statuses and recalculates once after the batch" do
       test_pid = self()
-      :ok = PubSub.subscribe(Aesir.PubSub, "player:1")
+      DirectoryHelpers.receive_as(1)
       Registry.register_module(FiniteDeathSurvivor)
       :ok = StatusStorage.apply_status(:player, 1, :sc_steelbody)
 
@@ -1720,7 +1720,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
 
     test "pvp lethal death by a player applies the penalty, records the loss, and credits the killer" do
       :ok = MapFlags.set_runtime("prontera", :pvp, true)
-      :ok = PubSub.subscribe(Aesir.PubSub, "player:2001")
+      DirectoryHelpers.receive_as(2001)
       test_pid = self()
 
       stub(Leveling, :death_penalty, fn _prog, _b, _j -> {10, 5} end)
@@ -1750,7 +1750,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
 
     test "self-kill persists the loss before queuing own credit" do
       :ok = MapFlags.set_runtime("prontera", :pvp, true)
-      :ok = PubSub.subscribe(Aesir.PubSub, "player:1")
+      DirectoryHelpers.receive_as(1)
       stub(Leveling, :death_penalty, fn _prog, _b, _j -> {0, 0} end)
 
       expect(CharacterPersistence, :update_character, fn 1,
@@ -1767,7 +1767,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
 
     test "failed self-loss persistence logs and suppresses credit" do
       :ok = MapFlags.set_runtime("prontera", :pvp, true)
-      :ok = PubSub.subscribe(Aesir.PubSub, "player:1")
+      DirectoryHelpers.receive_as(1)
       stub(Leveling, :death_penalty, fn _prog, _b, _j -> {0, 0} end)
 
       expect(CharacterPersistence, :update_character, fn 1,
@@ -1789,7 +1789,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
 
     test "pvp lethal death by a mob records the loss but credits nobody" do
       :ok = MapFlags.set_runtime("prontera", :pvp, true)
-      :ok = PubSub.subscribe(Aesir.PubSub, "player:99")
+      DirectoryHelpers.receive_as(99)
       stub(Leveling, :death_penalty, fn _prog, _b, _j -> {0, 0} end)
 
       expect(CharacterPersistence, :update_character, fn 1,
@@ -1933,7 +1933,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
           {{:homunculus, homunculus.world_gid}, 2_002},
           {{:mob, summon.instance_id}, 2_003}
         ] do
-      :ok = PubSub.subscribe(Aesir.PubSub, "player:#{owner}")
+      DirectoryHelpers.receive_as(owner)
       {:noreply, _state} = HealthHandler.apply_damage(150, killer, build_state(100, :idle))
       assert_received {:combat, {:pvp_kill_credit, ^owner}}
     end

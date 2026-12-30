@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Integration.LootOwnershipIntegrationTest do
   @moduletag :capture_log
 
   alias Aesir.Commons.ClusterTestHelper
+  alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   import Aesir.Factory, only: [insert: 2]
 
   alias Aesir.Commons.Models.Character
@@ -22,7 +23,6 @@ defmodule Aesir.ZoneServer.Integration.LootOwnershipIntegrationTest do
   alias Aesir.ZoneServer.Mmo.MobManagement.MobDrop
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Unit.Mob.MobState
-  alias Phoenix.PubSub
 
   @map "prontera"
   # A field map outside every skill-restricted zone: renewal refuses Greed in towns.
@@ -214,11 +214,7 @@ defmodule Aesir.ZoneServer.Integration.LootOwnershipIntegrationTest do
       boss?: Keyword.get(opts, :boss?, false)
     }
 
-    PubSub.broadcast(
-      Aesir.PubSub,
-      "player:#{player.character.id}",
-      {:loot, {:mob_killed, payload}}
-    )
+    PlayerEvents.notify(player.character.id, {:loot, {:mob_killed, payload}})
 
     assert_receive {:packet_sent, %ItemOnGround{nameid: @potion, ground_id: ground_id}, _}, 1_000
     ground_id

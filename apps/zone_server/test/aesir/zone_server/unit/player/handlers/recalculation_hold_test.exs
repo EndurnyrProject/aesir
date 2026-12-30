@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RecalculationHoldTest do
 
   alias Aesir.Commons.StatusParams
   alias Aesir.ZoneServer.CharacterPersistence
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit.Landing
   alias Aesir.ZoneServer.Mmo.ItemManagement
@@ -58,7 +59,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RecalculationHoldTest do
     assert worn.stats.combat_stats == player.stats.combat_stats
     assert worn.stats.recalc_held
 
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{player.character_id}")
+    DirectoryHelpers.receive_as(player.character_id)
 
     stub(Calculator, :calculate_stats, fn stats, id ->
       send(self(), :full_fold)
@@ -88,7 +89,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RecalculationHoldTest do
     held = StatusManager.hold(player)
     broken = put_in(held.stats.recalc_held, false)
     stub(RefineOps, :apply, fn ^held, 0, 1201, :zeny, false -> {broken, {:ok, :broke}} end)
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{player.character_id}")
+    DirectoryHelpers.receive_as(player.character_id)
 
     assert {:reply, {:ok, :broke}, _state} =
              ScriptEffectHandler.handle_script_apply(
@@ -353,7 +354,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RecalculationHoldTest do
   defp calculated_player(progression) do
     defaults = %{base_level: 20, job_level: 20, status_point: 0, trait_point: 0}
     progression = Map.merge(defaults, Map.new(progression))
-    player = build(:player_state, stats: %{progression: progression})
+
+    player =
+      build(:player_state,
+        character_id: System.unique_integer([:positive]),
+        stats: %{progression: progression}
+      )
+
     player = %{player | stats: Calculator.calculate_stats(player.stats, player.character_id)}
     :ok = UnitRegistry.register_unit(:player, player.character_id, PlayerState, player, self())
     player

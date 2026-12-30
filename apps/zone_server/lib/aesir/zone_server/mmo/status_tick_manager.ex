@@ -26,8 +26,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManager do
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit
+  alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   @late_deadline_ms 1_000
 
@@ -281,18 +281,15 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManager do
   # Expiration can change both stats and status-driven state such as walk speed.
   defp notify_player_status_expiration(player_id, events) do
     Enum.each(events, fn {status_id, event} ->
-      PubSub.broadcast(
-        Aesir.PubSub,
-        "player:#{player_id}",
+      PlayerEvents.notify(
+        player_id,
         {:stats, {:status_changed, status_id, event}}
       )
     end)
   end
 
-  # Broadcast on the player's topic so this manager stays decoupled from
-  # player session pids; an offline player simply has no subscriber.
   defp notify_player_session(player_id) do
-    PubSub.broadcast(Aesir.PubSub, "player:#{player_id}", {:stats, :recalculate})
+    PlayerEvents.notify(player_id, {:stats, :recalculate})
   end
 
   defp notify_unit_session(:homunculus, world_gid, status_id, event) do

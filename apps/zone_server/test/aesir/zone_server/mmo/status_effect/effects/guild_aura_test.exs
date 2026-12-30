@@ -4,6 +4,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.GuildAuraTest do
   import Aesir.TestEtsSetup
 
   alias Aesir.Commons.Models.Character
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.GuildAuraSource
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEntry
@@ -126,7 +127,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.GuildAuraTest do
   test "buffing another player publishes that player's async stat refresh" do
     register_player(@master_id, @guild_id, {10, 10})
     register_player(@member_id, @guild_id, {11, 10})
-    Phoenix.PubSub.subscribe(Aesir.PubSub, "player:#{@member_id}")
+    DirectoryHelpers.receive_as(@member_id)
 
     {:ok, _} = tick(aura_instance())
 

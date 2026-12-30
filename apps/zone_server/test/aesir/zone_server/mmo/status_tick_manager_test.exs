@@ -11,12 +11,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManagerTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.StatusTickManager
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
@@ -25,7 +25,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManagerTest do
   @moduletag :capture_log
 
   @mob_id 7001
-  @player_id 8_417
+  @player_id System.unique_integer([:positive])
   @status :sc_increase_agi
 
   setup do
@@ -167,8 +167,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManagerTest do
     end
 
     test "a tick due at the expiry runs before the expiry" do
-      player_id = 8_023
-      PubSub.subscribe(Aesir.PubSub, "player:#{player_id}")
+      player_id = System.unique_integer([:positive])
+      DirectoryHelpers.receive_as(player_id)
       test_pid = self()
       now = System.monotonic_time(:millisecond)
       %{generation: generation} = stored(:player, player_id, tick: 1_000, duration: 5_000)
@@ -397,7 +397,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManagerTest do
 
   describe "player path is unchanged" do
     test "a positive finite status remains active until its expiry" do
-      PubSub.subscribe(Aesir.PubSub, "player:#{@player_id}")
+      DirectoryHelpers.receive_as(@player_id)
 
       :ok = StatusStorage.apply_status(:player, @player_id, @status, duration: 60_000)
       assert is_integer(StatusStorage.get_status(:player, @player_id, @status).expires_at)
@@ -415,7 +415,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManagerTest do
     end
 
     test "an expired player status still broadcasts one lifecycle refresh and no cast" do
-      PubSub.subscribe(Aesir.PubSub, "player:#{@player_id}")
+      DirectoryHelpers.receive_as(@player_id)
 
       :ok = StatusStorage.apply_status(:player, @player_id, @status)
       :ok = StatusStorage.update_status(:player, @player_id, @status, &%{&1 | expires_at: past()})
@@ -455,7 +455,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManagerTest do
     end
 
     test "a due player status still broadcasts {:stats, :status_changed}" do
-      PubSub.subscribe(Aesir.PubSub, "player:#{@player_id}")
+      DirectoryHelpers.receive_as(@player_id)
 
       :ok = StatusStorage.apply_status(:player, @player_id, @status)
       :ok = StatusStorage.update_next_tick(:player, @player_id, @status, past())

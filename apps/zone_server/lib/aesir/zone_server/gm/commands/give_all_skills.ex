@@ -5,16 +5,15 @@ defmodule Aesir.ZoneServer.Gm.Commands.GiveAllSkills do
   """
   @behaviour Aesir.ZoneServer.Gm.Command
 
-  alias Phoenix.PubSub
+  alias Aesir.ZoneServer.Unit.Player.PlayerEvents
 
   @impl true
   def name, do: "giveallskills"
 
   @impl true
   def execute(_args, ctx) do
-    PubSub.broadcast(
-      Aesir.PubSub,
-      "player:#{ctx.game_state.character_id}",
+    PlayerEvents.notify(
+      ctx.game_state.character_id,
       {:progression, {:give_all_skills}}
     )
 

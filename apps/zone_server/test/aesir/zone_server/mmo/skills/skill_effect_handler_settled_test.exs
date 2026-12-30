@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.SkillEffectHandlerSettledTest do
   alias Aesir.Net.SkillCastFailed
   alias Aesir.Net.SkillEffect
   alias Aesir.ZoneServer.CharacterPersistence
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.ItemManagement.ScriptCompiler
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Cost
@@ -34,7 +35,6 @@ defmodule Aesir.ZoneServer.Mmo.Skills.SkillEffectHandlerSettledTest do
   alias Aesir.ZoneServer.Unit.Player.StatusSync
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
-  alias Phoenix.PubSub
 
   @id 1000
 
@@ -94,7 +94,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.SkillEffectHandlerSettledTest do
     @tag game_mode: :renewal
     test "renewal: the SP number is shown before Asura recovery cancels it" do
       :ok = StatusStorage.apply_status(:player, @id, :sc_extremityfist)
-      :ok = PubSub.subscribe(Aesir.PubSub, "player:#{@id}")
+      DirectoryHelpers.receive_as(@id)
       roll = seeded_roll({1, 2, 3}, 40, 60)
       sp = roll |> Kernel.*(150) |> div(100) |> Kernel.*(104) |> div(100)
 
