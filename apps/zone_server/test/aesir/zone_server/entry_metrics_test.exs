@@ -17,6 +17,8 @@ defmodule Aesir.ZoneServer.EntryMetricsTest do
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup :set_mimic_from_context
+
   setup do
     ref = :telemetry_test.attach_event_handlers(self(), [[:aesir, :entry]])
     on_exit(fn -> :telemetry.detach(ref) end)

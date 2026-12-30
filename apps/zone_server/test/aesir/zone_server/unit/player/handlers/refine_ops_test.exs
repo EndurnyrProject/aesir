@@ -665,6 +665,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RefineOpsTest do
     %PlayerState{
       character_id: character.id,
       account_id: character.account_id,
+      map_name: "prontera",
       zeny: Keyword.get(opts, :zeny, character.zeny),
       inventory: inventory,
       stats: stats

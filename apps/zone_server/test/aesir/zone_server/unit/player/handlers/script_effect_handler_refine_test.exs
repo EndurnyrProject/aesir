@@ -257,6 +257,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandlerRefineTest do
       game_state: %PlayerState{
         character_id: character.id,
         account_id: character.account_id,
+        map_name: "prontera",
         zeny: character.zeny,
         inventory: inventory,
         stats: stats

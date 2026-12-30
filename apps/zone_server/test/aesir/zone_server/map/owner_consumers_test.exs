@@ -77,6 +77,8 @@ defmodule Aesir.ZoneServer.Map.OwnerConsumersTest do
     def on_event("OnGo", ctx), do: Fixtures.handle("OwnerUnplaced", "OnGo", ctx)
   end
 
+  setup :set_mimic_from_context
+
   setup do
     :ets.insert(EtsTable.table_for(:map_cache), {@elsewhere, MapData.new(@elsewhere, 20, 20)})
     Placement.reload(config: [zones: %{"elsewhere" => [@elsewhere]}])
@@ -194,10 +196,6 @@ defmodule Aesir.ZoneServer.Map.OwnerConsumersTest do
       end)
 
       server = start_supervised!(WoeServer)
-      Mimic.allow(CastleDb, self(), server)
-      Mimic.allow(CastleMobs, self(), server)
-      Mimic.allow(Announcement, self(), server)
-      Mimic.allow(Coordinator, self(), server)
 
       {:ok, here: here, elsewhere: elsewhere, server: server}
     end

@@ -497,7 +497,7 @@ defmodule Aesir.ZoneServer.Integration.TradeIntegrationTest do
     simulate_incoming_message(target.pid, %TradeResponse{accept: true})
 
     assert_eventually(fn -> PlayerSession.get_state(target.pid).trade != nil end)
-    send(target.pid, {:trade_invite_expired, requester.character.id, 0})
+    send(target.pid, {:trade_invite_expired, requester.character.id, pending.token})
 
     assert_eventually(fn ->
       PlayerSession.get_state(target.pid).game_state.action_state == :trading

@@ -55,7 +55,7 @@ defmodule Aesir.ZoneServer.Map.UnitTest do
 
     {:ok, script} =
       Task.Supervisor.start_child({:via, Registry, {@registry, {:scripts, map}}}, fn ->
-        Process.sleep(:infinity)
+        receive do: (:stop -> :ok)
       end)
 
     ref = Process.monitor(script)

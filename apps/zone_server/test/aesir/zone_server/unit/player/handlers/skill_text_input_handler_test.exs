@@ -331,7 +331,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillTextInputHandlerTest do
 
   defp state do
     %SessionState{
-      game_state: %PlayerState{character_id: 1000, action_state: :idle},
+      game_state: %PlayerState{character_id: 1000, map_name: "prontera", action_state: :idle},
       connection_pid: self()
     }
   end

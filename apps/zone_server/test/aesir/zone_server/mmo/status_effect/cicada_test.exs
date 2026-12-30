@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
   import Aesir.ZoneServer.Factory
   import Mimic
 
+  alias Aesir.Commons.InterServer.Schemas.OnlineUser
   alias Aesir.Commons.SessionManager
   alias Aesir.Net.ActionRequest
   alias Aesir.Net.Respawn
@@ -717,7 +718,10 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.CicadaTest do
       state = register_dual_wielder(@holder + 1, 150, self())
       ref = make_ref()
       state = %{state | connection_monitor_ref: ref, canlog_at: nil}
-      stub(SessionManager, :set_user_online, fn _, :zone_server, _, _ -> :ok end)
+      %{account_id: account, character_id: id} = state.game_state
+      user = OnlineUser.new(account, "Wielder", :zone_server, id, @map)
+      stub(SessionManager, :get_online_user, fn ^account -> {:ok, user} end)
+      stub(SessionManager, :rebind_online, fn ^account, ^user, _session -> :ok end)
       {:noreply, parked} = CombatActionHandler.handle_attack_request(state, @holder, 0)
       launched = System.monotonic_time(:millisecond)
 

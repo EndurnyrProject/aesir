@@ -302,7 +302,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryManagerTest do
   defp state(character_id, stats) do
     %SessionState{
       connection_pid: self(),
-      game_state: %PlayerState{character_id: character_id, inventory: %{}, stats: stats}
+      game_state: %PlayerState{
+        character_id: character_id,
+        map_name: "prontera",
+        inventory: %{},
+        stats: stats
+      }
     }
   end
 end

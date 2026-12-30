@@ -18,7 +18,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PortalMenuActionsTest do
   test "client skill requests still see the menu id, including item-granted target selection" do
     state = %SessionState{
       connection_pid: self(),
-      game_state: %PlayerState{character_id: 1, action_state: :idle},
+      game_state: %PlayerState{character_id: 1, map_name: "prontera", action_state: :idle},
       pending_skill_menu: %{skill_id: 27, kind: :OPTIONS, work_in_progress?: false}
     }
 

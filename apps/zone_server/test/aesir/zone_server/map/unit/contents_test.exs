@@ -187,11 +187,12 @@ defmodule Aesir.ZoneServer.Map.Unit.ContentsTest do
       [castle | _rest] = CastleDb.all()
       test = self()
 
-      {:ok, _pid} =
+      {:ok, writer} =
         Task.Supervisor.start_child(Aesir.ZoneServer.TaskSupervisor, fn ->
-          Process.sleep(150)
-          send(test, :written)
+          receive do: (:finish -> send(test, :written))
         end)
+
+      Process.send_after(writer, :finish, 150)
 
       assert :ok = Contents.prepare([castle.map])
 
