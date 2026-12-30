@@ -228,6 +228,28 @@ defmodule Aesir.ZoneServer.Unit.Player.HandoffExportTest do
     assert UnitRegistry.get_unit(:player, id) == {:error, :not_found}
   end
 
+  test "a failed arrival saves the time left on the source's clock", ctx do
+    %{source: source, id: id} = ctx
+    redirect(source)
+    StatusStorage.apply_status(:player, id, :sc_blessing, val1: 5, duration: 60_000)
+    monitor = Process.monitor(source)
+
+    arrival =
+      Task.async(fn ->
+        {:ok, export} = Handoff.request(ctx.meta, self())
+        Handoff.Time.rebase(export, 3_600_000)
+      end)
+
+    assert %{statuses: [%{statuses: [%{expires_at: moved}]} | _]} = Task.await(arrival)
+    assert moved > System.monotonic_time(:millisecond) + 3_600_000
+    assert_receive {:DOWN, ^monitor, :process, ^source, :normal}, 2000
+
+    assert %CharacterStatus{remaining_ms: left} =
+             Repo.get_by!(CharacterStatus, char_id: id, status_type: "sc_blessing")
+
+    assert left in 50_000..60_000
+  end
+
   @tag :capture_log
   test "a failed position drain still saves the original status at logout", ctx do
     %{source: source, id: id} = ctx

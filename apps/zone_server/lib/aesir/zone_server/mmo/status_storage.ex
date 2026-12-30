@@ -105,6 +105,37 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
     %{export | unit_id: Map.get(ids, export.unit_id, export.unit_id), statuses: statuses}
   end
 
+  @doc """
+  Moves an export's start, expiry and tick times, its last-effect record and its
+  endure time to a clock `delta` milliseconds ahead of the one they were read on.
+  No status keeps a time of its own anywhere else: values and custom state hold
+  durations, counts and links only.
+  """
+  @spec rebase_unit(unit_export(), integer()) :: unit_export()
+  def rebase_unit(export, delta) do
+    statuses =
+      Enum.map(export.statuses, fn entry ->
+        %{
+          entry
+          | started_at: shift(entry.started_at, delta),
+            expires_at: shift(entry.expires_at, delta),
+            next_tick_at: shift(entry.next_tick_at, delta)
+        }
+      end)
+
+    counters =
+      Map.new(export.counters, fn
+        {:last_effect, {status, until}} -> {:last_effect, {status, until + delta}}
+        {:endure_tick, until} -> {:endure_tick, until + delta}
+        counter -> counter
+      end)
+
+    %{export | statuses: statuses, counters: counters}
+  end
+
+  defp shift(nil, _delta), do: nil
+  defp shift(at, delta), do: at + delta
+
   @empty_charge_ledger %{tickets: %{}, stage: nil}
 
   # Statuses one `with_claim/4` claim spends several of for one event (the

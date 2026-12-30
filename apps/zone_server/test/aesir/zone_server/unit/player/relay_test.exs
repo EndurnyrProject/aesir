@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Unit.Player.RelayTest do
   alias Aesir.ZoneServer.Unit.Lifecycle
   alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.Handoff
+  alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerSupervisor
   alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -38,6 +39,14 @@ defmodule Aesir.ZoneServer.Unit.Player.RelayTest do
     refute_received ^answered
     refute_received {:"$gen_cast", _}
     refute_received {:"$gen_call", _, _}
+  end
+
+  test "a Tumbling block is passed on with the node its time was read on" do
+    first = relay_to(self())
+    second = relay_to(first)
+    PlayerSession.tumble_block(second, {:mob, 9}, 1_000)
+    here = node()
+    assert_receive {:"$gen_cast", {:combat, {:tumble_block, {:mob, 9}, {1_000, ^here}}}}
   end
 
   @tag :capture_log

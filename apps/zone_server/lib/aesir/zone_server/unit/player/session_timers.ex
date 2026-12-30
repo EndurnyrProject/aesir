@@ -102,6 +102,20 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionTimers do
   @spec export() :: [pending()]
   def export, do: @table |> Process.put(%{}) |> Map.values() |> Enum.map(&stop/1)
 
+  @doc """
+  Moves exported timers to a clock `delta` milliseconds ahead of the one they
+  were armed on, with the landing time a delayed hit's timer names.
+  """
+  @spec rebase([pending()], integer()) :: [pending()]
+  def rebase(pending, delta) do
+    Enum.map(pending, fn entry ->
+      %{entry | due_at: entry.due_at + delta, msg: rebase_message(entry.msg, delta)}
+    end)
+  end
+
+  defp rebase_message({:combat, {:land_hits, at}}, delta), do: {:combat, {:land_hits, at + delta}}
+  defp rebase_message(msg, _delta), do: msg
+
   @doc "Takes over another session's timers, arming those that had not fired for their due time."
   @spec import([pending()]) :: :ok
   def import(pending) do

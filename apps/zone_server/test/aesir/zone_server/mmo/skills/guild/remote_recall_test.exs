@@ -53,6 +53,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.RemoteRecallTest do
     %{a: a, b: b}
   end
 
+  setup :set_mimic_from_context
+
   setup do
     stub(MapData, :walkable?, fn _map, _x, _y -> true end)
 
@@ -90,7 +92,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.RemoteRecallTest do
     ]
 
     paused = suspend(a)
-    late = Task.async(fn -> Process.sleep(300) && resume(paused) end)
+    late = later(fn -> resume(paused) end)
 
     assert summon(ctx.caster, slots, :all) == [{1, 0}, {0, 1}, {0, -1}, {1, 1}, {0, 0}]
     Task.await(late)
@@ -109,8 +111,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.RemoteRecallTest do
     session = self()
 
     late =
-      Task.async(fn ->
-        Process.sleep(300)
+      later(fn ->
         view_at(leaver, b, session: session)
         :ok = UnitRegistry.mark_moved(id, successor)
         :ok = UnitRegistry.unregister_player(id)
@@ -261,6 +262,15 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Guild.RemoteRecallTest do
     on_exit(fn -> resume(os_pid) end)
     {_, 0} = System.cmd("kill", ["-STOP", os_pid])
     os_pid
+  end
+
+  # Runs `fun` once the nodes that answer at once have done so.
+  defp later(fun) do
+    Task.async(fn ->
+      Process.send_after(self(), :due, 300)
+      assert_receive :due, 1_000
+      fun.()
+    end)
   end
 
   defp resume(os_pid), do: System.cmd("kill", ["-CONT", os_pid])

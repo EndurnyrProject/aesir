@@ -35,6 +35,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnumTest do
 
     caster = %PlayerState{
       character_id: 42,
+      map_name: "magnum",
       x: 10,
       y: 20,
       stats: %Stats{
@@ -138,7 +139,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnumTest do
   end
 
   test "charges the inner ring more than the outer ring, in both modes" do
-    caster = %PlayerState{character_id: 42, x: 10, y: 20}
+    caster = %PlayerState{character_id: 42, map_name: "magnum", x: 10, y: 20}
 
     for level <- [1, 5, 10] do
       expect(Combat, :execute_splash_attack, fn ^caster, {10, 20}, 2, opts ->
@@ -178,7 +179,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnumTest do
 
   @tag game_mode: :renewal
   test "renewal raises the aura in its own slot, so an endow survives the cast" do
-    caster = %PlayerState{character_id: 42, x: 10, y: 20}
+    caster = %PlayerState{character_id: 42, map_name: "magnum", x: 10, y: 20}
     stub(Combat, :execute_splash_attack, fn _c, _center, _radius, _opts -> [] end)
 
     expect(StatusInterpreter, :apply_status, fn :player, 42, :sc_sub_weaponproperty, params ->
@@ -200,7 +201,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Swordsman.SmMagnumTest do
 
   @tag game_mode: :pre_renewal
   test "classic raises its own aura, which leaves an endow alone" do
-    caster = %PlayerState{character_id: 42, x: 10, y: 20}
+    caster = %PlayerState{character_id: 42, map_name: "magnum", x: 10, y: 20}
     stub(Combat, :execute_splash_attack, fn _c, _center, _radius, _opts -> [] end)
 
     expect(StatusInterpreter, :apply_status, fn :player, 42, :sc_watk_element, params ->

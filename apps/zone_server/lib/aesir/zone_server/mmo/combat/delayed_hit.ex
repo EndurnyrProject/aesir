@@ -179,8 +179,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
 
   @doc """
   Schedules a landing in its caster's session: recorded at once when this
-  process is that session, else sent to it. A caster that is gone drops it, or
-  hands it to `orphan/1`.
+  process is that session, else sent to it, on whichever node it is now. A
+  caster that is gone drops it, or hands it to `orphan/1`.
   """
   @spec schedule(Landing.t()) :: :ok
   def schedule(%Landing{caster: {type, id}} = landing) do
@@ -192,25 +192,33 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
         send(pid, {:combat, {:schedule_hit, landing}})
         :ok
 
-      _gone ->
-        orphan(landing)
+      _not_here ->
+        case type == :player && UnitRegistry.moved_to(id) do
+          pid when is_pid(pid) ->
+            send(pid, {:combat, {:schedule_hit, landing}})
+            :ok
+
+          _gone ->
+            orphan(landing)
+        end
     end
   end
 
   @doc """
   Lands a landing whose caster is gone at its due time, through its `orphan`
-  function, outside any session. A landing without one is dropped.
+  function, outside any session and on the node its target is on. A landing
+  without one is dropped.
   """
   @spec orphan(Landing.t()) :: :ok
   def orphan(%Landing{orphan: nil}), do: :ok
 
-  def orphan(%Landing{at: at, orphan: orphan}) do
+  def orphan(%Landing{at: at, orphan: orphan, impact: %Impact{target_pid: pid}}) do
     wait = max(at - System.monotonic_time(:millisecond), 0)
 
     {:ok, _pid} =
       Task.start(fn ->
         Process.sleep(wait)
-        orphan.()
+        :erpc.call(node(pid), orphan)
       end)
 
     :ok

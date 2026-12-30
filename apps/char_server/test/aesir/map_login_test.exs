@@ -12,6 +12,8 @@ defmodule Aesir.CharServer.MapLoginTest do
   alias Aesir.Net.SelectChar
   alias Aesir.Net.ZoneServerInfo
 
+  setup :set_mimic_from_context
+
   setup do
     cluster_id = "map-login-#{System.unique_integer([:positive])}"
 

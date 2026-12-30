@@ -39,7 +39,7 @@ defmodule Aesir.ZoneServer.Script.RemoteLookupDistributedTest do
   @item 501
   @hand_r 9
 
-  setup :set_mimic_global
+  setup :set_mimic_from_context
 
   setup_all do
     far = "far_#{System.unique_integer([:positive])}"
@@ -105,7 +105,7 @@ defmodule Aesir.ZoneServer.Script.RemoteLookupDistributedTest do
     )
   end
 
-  defp spawn_link_idle, do: spawn_link(fn -> Process.sleep(:infinity) end)
+  defp spawn_link_idle, do: spawn_link(fn -> receive(do: (:stop -> :ok)) end)
 
   # The identity a lagging replica still holds after its session ended.
   defp ended(peer) do

@@ -82,6 +82,14 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.StateCommit do
 
   def detach(%SessionState{} = session), do: session
 
+  @doc """
+  Replaces the Homunculus of a session that is moving to another node, whose
+  presence `detach/1` already removed. Nothing is published.
+  """
+  @spec replace_detached(SessionState.t(), HomunculusState.t() | nil) :: SessionState.t()
+  def replace_detached(%SessionState{} = session, homunculus),
+    do: %{session | homunculus: homunculus}
+
   @doc "Removes all world presence and stores the supplied lifecycle state offline."
   @spec clear_presence(SessionState.t(), HomunculusState.t() | nil) :: SessionState.t()
   def clear_presence(%SessionState{} = session, nil) do

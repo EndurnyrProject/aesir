@@ -323,13 +323,7 @@ defmodule Aesir.ZoneServer.Unit.Player.HandoffLimboTest do
       stub(NpcRegistry, :module_for_unit, fn _gid -> {:ok, {QuitNpc, nil}} end)
 
       stub(NpcSession, :call_home, fn _npc, _gid, _module, _function, _args ->
-        script =
-          spawn(fn ->
-            send(test, frame)
-            Process.sleep(50)
-          end)
-
-        {:ok, {:ok, script}}
+        {:ok, {:ok, spawn(fn -> send(test, frame) end)}}
       end)
 
       slot = %{timer: make_ref(), monitor: nil, gid: 1, npc_pid: self(), pending: [{100, "l"}]}

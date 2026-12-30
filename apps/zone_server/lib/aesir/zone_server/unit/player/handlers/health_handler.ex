@@ -71,6 +71,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.TradeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler
+  alias Aesir.ZoneServer.Unit.Player.Handoff
   alias Aesir.ZoneServer.Unit.Player.InventoryView
   alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.Player.Logout
@@ -240,9 +241,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   Settles a Tumbling block in the holder's own session: a seated holder stands
   up through its sit owner first, then Flying Kick is armed against `attacker`
   for 2000 ms from `at`, the block's time (`TaekwonCombo.open_from_tumble/3`).
+
+  A block passed on from the node the holder left names that node with its time.
+  When its clock cannot be read the window may be over already, so none opens.
   """
-  @spec handle_tumble_block(Ref.t() | nil, integer(), SessionState.t()) ::
-          {:noreply, SessionState.t()}
+  @spec handle_tumble_block(
+          Ref.t() | nil,
+          integer() | Handoff.Time.foreign(),
+          SessionState.t()
+        ) :: {:noreply, SessionState.t()}
+  def handle_tumble_block(attacker, {_at, _node} = passed_on, state) do
+    case Handoff.Time.local(passed_on) do
+      {:ok, at} -> handle_tumble_block(attacker, at, state)
+      {:error, :handoff_failed} -> SitHandler.handle_force_stand(state)
+    end
+  end
+
   def handle_tumble_block(attacker, at, state) do
     {:noreply, %SessionState{game_state: game_state} = state} =
       SitHandler.handle_force_stand(state)

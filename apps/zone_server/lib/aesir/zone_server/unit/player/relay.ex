@@ -49,6 +49,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Relay do
   @spec forward_cast(term(), t()) :: {:noreply, t()}
   def forward_cast(:handoff_confirmed, relay), do: {:noreply, %{relay | pending: nil}}
 
+  # A block's time means something only with the node it was read on. The sender
+  # was on this node: a block an older relay passed on names its node already.
+  def forward_cast({:combat, {:tumble_block, attacker, at}}, relay) when is_integer(at) do
+    block = {:combat, {:tumble_block, attacker, {at, node()}}}
+    forward_info({:"$gen_cast", block}, relay)
+  end
+
   def forward_cast(request, relay), do: forward_info({:"$gen_cast", request}, relay)
 
   @spec forward_info(term(), t()) :: {:noreply, t()} | {:stop, term(), t() | SessionState.t()}

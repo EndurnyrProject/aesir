@@ -37,6 +37,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
+  alias Aesir.ZoneServer.Unit.Player.Handoff
   alias Aesir.ZoneServer.Unit.Player.InventoryView
   alias Aesir.ZoneServer.Unit.Player.Logout
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -543,6 +544,25 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler do
       {{:error, reason}, updated} ->
         handle_attack_failure(current, updated, reason)
     end
+  end
+
+  @doc """
+  Records a landing of the player's or its Homunculus's hit that another process
+  scheduled. One passed on from the node the player left is due at the same
+  moment in time here; when that node's clock cannot be read, it waits its whole
+  delay again. Its target is on no map of this node, so it lands nothing, but it
+  holds the player's recalculation until it is due, as any other.
+  """
+  @spec handle_schedule_hit(Landing.t(), SessionState.t()) :: {:noreply, SessionState.t()}
+  def handle_schedule_hit(%Landing{at: at, impact: impact} = landing, state) do
+    due =
+      case Handoff.Time.local({at, node(impact.target_pid)}) do
+        {:ok, due} -> due
+        {:error, _reason} -> System.monotonic_time(:millisecond) + at - impact.started_at
+      end
+
+    :ok = DelayedHit.track(%{landing | at: due})
+    {:noreply, state}
   end
 
   @doc """

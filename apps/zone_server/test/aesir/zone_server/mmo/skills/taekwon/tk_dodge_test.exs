@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkDodgeTest do
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler
+  alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
@@ -174,6 +175,22 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Taekwon.TkDodgeTest do
 
       assert expired.game_state.taekwon_combo == nil
       assert_received {:send, _channel, {_tag, %SkillList{}}}
+    end
+
+    test "a block passed on after a move arms what is left of its window, or nothing" do
+      now = System.monotonic_time(:millisecond)
+
+      block = fn time ->
+        cast = {:combat, {:tumble_block, @attacker, time}}
+        state = session(%{holder() | action_state: :sitting})
+        {:noreply, blocked} = PlayerSession.handle_cast(cast, state)
+        assert blocked.game_state.action_state == :idle
+        blocked.game_state.taekwon_combo
+      end
+
+      assert block.({now - 300, node()}).deadline == now + 1_700
+      # Nobody answers for that node's clock, so the window may be long over.
+      assert block.({now, :"gone@127.0.0.1"}) == nil
     end
 
     test "a dead holder arms nothing" do

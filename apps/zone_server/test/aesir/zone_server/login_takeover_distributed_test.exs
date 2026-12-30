@@ -26,6 +26,8 @@ defmodule Aesir.ZoneServer.LoginTakeoverDistributedTest do
   @moduletag :distributed
   @moduletag :capture_log
 
+  setup :set_mimic_from_context
+
   setup_all do
     peer = start_peer(ServerInfo.cluster_id())
     # What a logout on the peer needs and the lightweight zone does not start.

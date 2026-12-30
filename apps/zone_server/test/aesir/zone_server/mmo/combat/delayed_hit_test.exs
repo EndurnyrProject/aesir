@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHitTest do
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Unit.Mob.MobState
   alias Aesir.ZoneServer.Unit.Player.Handlers.CombatActionHandler
+  alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
@@ -647,6 +648,58 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHitTest do
     assert DelayedHit.pending?({:player, source.character_id})
   end
 
+  test "a hit scheduled just after its caster moved to another node follows it" do
+    source = build(:player_state)
+    :ok = UnitRegistry.mark_moved(source.character_id, self())
+    impact = foreign_impact(9_111)
+    hit = %{landing(source, impact, 500, fn player, _ -> player end) | orphan: &flunk/0}
+
+    :ok = DelayedHit.schedule(hit)
+
+    assert_received {:combat, {:schedule_hit, ^hit}}
+  end
+
+  test "a hit passed on to its caster's new node is pending until it is due, then dropped" do
+    source = build(:player_state, x: 100, y: 100, map_name: "prontera")
+    # The unit with the target's id on this node is another one.
+    other = build(:mob_state, instance_id: 9_112, x: 101, y: 100, map_name: "prontera")
+    {:ok, _} = register_impact(source, other, self())
+
+    hit =
+      landing(source, foreign_impact(9_112), 0, fn player, _ ->
+        send(self(), :landed)
+        player
+      end)
+
+    # The other node's clock is a day ahead and cannot be read any more: the hit
+    # then waits its own 500 ms again.
+    hit = %{hit | at: 86_400_500, impact: %{hit.impact | started_at: 86_400_000}}
+    before = System.monotonic_time(:millisecond)
+    state = build(:session_state, game_state: source)
+
+    {:noreply, state} = PlayerSession.handle_info({:combat, {:schedule_hit, hit}}, state)
+
+    assert DelayedHit.pending?({:player, source.character_id})
+    due = DelayedHit.last_due()
+    assert due in (before + 500)..(System.monotonic_time(:millisecond) + 500)
+
+    {:noreply, _state} = CombatActionHandler.land_hits(state, due)
+    refute_received :landed
+    refute DelayedHit.pending?()
+  end
+
+  @tag :capture_log
+  test "a hit that outlives its caster lands nothing on another node than its target's" do
+    test = self()
+    source = build(:player_state)
+    orphan = fn -> send(test, :landed) end
+    hit = landing(source, foreign_impact(9_113), 0, fn player, _ -> player end)
+
+    :ok = DelayedHit.orphan(%{hit | orphan: orphan})
+
+    refute_receive :landed
+  end
+
   test "lands a swing at once when the setting is off" do
     disable_delay(%{})
 
@@ -687,6 +740,20 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHitTest do
     :ok = SpatialIndex.add_unit(:mob, target.instance_id, target.x, target.y, target.map_name)
     target = MobState.to_combatant(target)
     {:ok, DelayedHit.capture(PlayerState.to_combatant(source), target.position, target, pid)}
+  end
+
+  # A hit's target on a node that no longer answers.
+  defp foreign_impact(mob_id) do
+    peer = "gone@127.0.0.1"
+    pid = :erlang.binary_to_term(<<131, 88, 119, byte_size(peer), peer::binary, 9::96>>)
+
+    %DelayedHit.Impact{
+      token: make_ref(),
+      target: {:mob, mob_id},
+      target_pid: pid,
+      started_at: 0,
+      max_distance: 15
+    }
   end
 
   defp landing(source, impact, offset, land) do

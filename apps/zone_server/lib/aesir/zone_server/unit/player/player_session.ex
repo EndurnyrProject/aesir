@@ -1099,10 +1099,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   def handle_info({:combat, {:land_hits, at}}, state),
     do: state |> CombatActionHandler.land_hits(at) |> Handoff.after_combat()
 
-  def handle_info({:combat, {:schedule_hit, landing}}, state) do
-    :ok = DelayedHit.track(landing)
-    {:noreply, state}
-  end
+  def handle_info({:combat, {:schedule_hit, landing}}, state),
+    do: CombatActionHandler.handle_schedule_hit(landing, state)
 
   def handle_info({:fusion_loss, target_type}, state),
     do: HealthHandler.fusion_loss(target_type, state)

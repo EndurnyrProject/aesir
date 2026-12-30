@@ -22,6 +22,8 @@ defmodule Aesir.ZoneServer.LoginTakeoverTest do
 
   @moduletag :capture_log
 
+  setup :set_mimic_from_context
+
   setup do
     %{account_id: account} = character = insert(:prontera_character)
 

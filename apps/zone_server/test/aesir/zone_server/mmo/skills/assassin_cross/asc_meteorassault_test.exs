@@ -23,7 +23,8 @@ defmodule Aesir.ZoneServer.Mmo.Skills.AssassinCross.AscMeteorassaultTest do
     end)
 
     {:ok, definition} = Catalog.by_id(406)
-    %{definition: definition, caster: %PlayerState{character_id: 42, x: 10, y: 20}}
+    caster = %PlayerState{character_id: 42, map_name: "meteor", x: 10, y: 20}
+    %{definition: definition, caster: caster}
   end
 
   describe "skill_ratio/2" do
