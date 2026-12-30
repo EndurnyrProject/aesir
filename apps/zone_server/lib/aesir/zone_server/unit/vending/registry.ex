@@ -27,6 +27,15 @@ defmodule Aesir.ZoneServer.Unit.Vending.Registry do
     :ok
   end
 
+  @doc "Takes the open shop for transfer to its seller's next session."
+  @spec take(unit_id()) :: shop() | nil
+  def take(unit_id) do
+    case :ets.take(table_for(:vending_registry), unit_id) do
+      [{^unit_id, {_owner_pid, shop}}] -> shop
+      [] -> nil
+    end
+  end
+
   @doc """
   Removes the shop for `unit_id`.
   """

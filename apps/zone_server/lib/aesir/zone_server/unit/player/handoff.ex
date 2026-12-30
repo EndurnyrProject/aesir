@@ -32,13 +32,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handoff do
   alias Aesir.Commons.Network.QuinnetCodec
   alias Aesir.Commons.SessionManager
   alias Aesir.Net.ZoneServerInfo
+  alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Config.ServerInfo
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Map.Owner
+  alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Network.MessageRouter
+  alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Player.Directory
+  alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryStaging
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.Relay
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SessionTimers
+
+  alias Aesir.ZoneServer.Unit.UnitRegistry
+  alias Aesir.ZoneServer.Unit.Vending.Registry, as: Shops
 
   @arrival_ms 30_000
 
@@ -62,8 +72,200 @@ defmodule Aesir.ZoneServer.Unit.Player.Handoff do
     # Monotonic ms of this node, for how long the move took.
     field :began_at, integer()
     field :deadline, reference()
+    field :waiting, GenServer.from()
     field :outbox, [frame()], default: []
     field :deferred, [term()], default: []
+  end
+
+  defmodule Export do
+    @moduledoc "The move as handed over, still in the source node's time."
+    use TypedStruct
+
+    alias Aesir.ZoneServer.Unit.Player.Handoff
+
+    typedstruct enforce: true do
+      field :session, SessionState.t()
+      field :statuses, [StatusStorage.unit_export()]
+      field :timers, [SessionTimers.pending()]
+      field :outbox, [Handoff.frame()]
+      field :deferred, [term()]
+      field :shop, Shops.shop() | nil
+      field :source, pid()
+    end
+  end
+
+  @doc "Pulls once from the session named by the consumed zone token."
+  @spec request(SessionManager.handoff(), pid()) :: {:ok, Export.t()} | {:error, :handoff_failed}
+  def request(%{from: source, map: map}, target) when target == self() do
+    case GenServer.call(source, {:handoff_export, self()}, @arrival_ms) do
+      {:ok, %Export{source: ^source, session: %{game_state: %{map_name: ^map}}}} = reply -> reply
+      _ -> {:error, :handoff_failed}
+    end
+  catch
+    :exit, _reason -> {:error, :handoff_failed}
+  end
+
+  def request(_meta, _target), do: {:error, :handoff_failed}
+
+  @typep waiting ::
+           {:noreply, SessionState.t()}
+           | {:noreply, SessionState.t(), {:continue, :handoff_export}}
+
+  @doc "Only the arriving session may pull a redirected, still live move."
+  @spec pull(pid(), GenServer.from(), SessionState.t()) ::
+          waiting() | {:reply, {:error, :handoff_failed}, SessionState.t()}
+  def pull(
+        target,
+        {target, _} = from,
+        %{
+          handoff: %{waiting: nil, began_at: began, ticket: %{map: map, node: dest}},
+          game_state: %{map_name: map}
+        } = state
+      )
+      when not is_nil(began) and dest == node(target) and target != self() do
+    after_combat({:noreply, put_in(state.handoff.waiting, from)})
+  end
+
+  def pull(_target, _from, state), do: {:reply, {:error, :handoff_failed}, state}
+
+  @doc "Finish replay before the drain so even a failed write logs out the settled state."
+  @spec after_combat({:noreply, SessionState.t()} | {:stop, term(), SessionState.t()}) ::
+          waiting() | {:stop, term(), SessionState.t()}
+  def after_combat(
+        {:noreply, %{parked_swing: nil, handoff: %{waiting: from, ticket: ticket}} = state}
+      )
+      when not is_nil(from) and not is_nil(ticket) do
+    if DelayedHit.pending?(),
+      do: {:noreply, state},
+      else: {:noreply, state, {:continue, :handoff_export}}
+  end
+
+  def after_combat(result), do: result
+
+  @doc """
+  Answers the single waiting caller and retires the writer in the same callback.
+  A session that could not write everything stays the writer and logs out: its
+  end answers the caller, once what was left is saved.
+  """
+  @spec complete(SessionState.t()) ::
+          {:noreply, Relay.t()} | {:stop, :normal, SessionState.t()}
+  def complete(%{handoff: %{waiting: {target, _} = from}} = state) do
+    case export(put_in(state.handoff.waiting, nil), target) do
+      {:error, state} ->
+        {:stop, :normal, state}
+
+      {export, relay} ->
+        GenServer.reply(from, {:ok, export})
+        {:noreply, relay}
+    end
+  end
+
+  @doc """
+  Drains the writer before giving up its rows and becoming a relay. When a staged
+  inventory write fails, nothing is given up and the state keeps the writes still
+  owed.
+  """
+  @spec export(SessionState.t(), pid()) :: {Export.t(), Relay.t()} | {:error, SessionState.t()}
+  def export(state, target) do
+    player = state.game_state
+    id = player.character_id
+    {map, x, y} = PlayerState.saved_point(player, flag_reader(state))
+    {:ok, _} = CharacterPersistence.update_position(id, x, y, map)
+
+    case InventoryStaging.drain_all(state.connection_pid, player) do
+      {:ok, player} -> give_up(state, player, target)
+      {:error, player} -> {:error, %{state | game_state: player}}
+    end
+  end
+
+  @doc """
+  Writes what a failed export left owed. A logout does it before it runs a script,
+  which can write the same rows.
+  """
+  @spec write_owed(SessionState.t()) :: SessionState.t()
+  def write_owed(state) do
+    case InventoryStaging.drain_all(state.connection_pid, state.game_state) do
+      {:ok, player} ->
+        %{state | game_state: player}
+
+      {:error, %{character_id: id, pending_inventory_persist: lost} = player} ->
+        Logger.error("Player #{id} logs out without #{length(lost)} staged inventory writes")
+        %{state | game_state: player}
+    end
+  end
+
+  defp give_up(state, %{character_id: id} = player, target) do
+    rebind(state.directory_entry, player, target)
+
+    companions =
+      for {type, %{world_gid: gid}} <- [homunculus: state.homunculus, pet: state.pet],
+          is_integer(gid),
+          do: {type, gid}
+
+    statuses =
+      for {type, gid} <- [{:player, id} | companions], do: StatusStorage.export_unit(type, gid)
+
+    SessionTimers.cancel(state.handoff.deadline)
+    timers = SessionTimers.export()
+    shop = Shops.take(id)
+    release_local(player, companions, target)
+
+    export = %Export{
+      session: portable(state, player),
+      source: self(),
+      statuses: statuses,
+      timers: timers,
+      shop: shop,
+      outbox: state.handoff.outbox,
+      deferred: state.handoff.deferred
+    }
+
+    {export, Relay.new(target, export)}
+  end
+
+  defp rebind(entry, player, target) do
+    Directory.rebind(entry, player, target)
+  catch
+    # The arriving session monitors the entry and replaces a lost one.
+    :exit, _ -> :ok
+  end
+
+  defp release_local(%{character_id: id} = player, companions, target) do
+    PubSub.unsubscribe_from_kicks(player.account_id)
+    Broadcast.unsubscribe_mob_despawns(player.map_name)
+    for {type, gid} <- companions, do: UnitRegistry.release_unit_id(gid, type)
+    UnitRegistry.mark_moved(id, target)
+    UnitRegistry.unregister_player(id, self())
+    Registry.unregister(Aesir.ZoneServer.ProcessRegistry, {:player_session, id})
+  end
+
+  defp portable(state, player) do
+    %{
+      state
+      | game_state: %{player | process_pid: nil},
+        connection_pid: nil,
+        connection_monitor_ref: drop_monitor(state.connection_monitor_ref),
+        directory_monitor_ref: drop_monitor(state.directory_monitor_ref),
+        interaction_lock: unwatch(state.interaction_lock),
+        dialog_backups:
+          Enum.map(state.dialog_backups, fn {lock, flag} -> {unwatch(lock), flag} end),
+        warmth: unwatch(state.warmth),
+        vending_purchase: unwatch(state.vending_purchase),
+        trade: unwatch(state.trade),
+        npc_timer: unwatch(state.npc_timer),
+        handoff: %__MODULE__{flags: state.handoff.flags, began_at: state.handoff.began_at}
+    }
+  end
+
+  defp unwatch({pid, ref, gid}), do: {pid, drop_monitor(ref), gid}
+  defp unwatch(%{monitor: ref} = work), do: %{work | monitor: drop_monitor(ref)}
+  defp unwatch(other), do: other
+
+  defp drop_monitor(nil), do: nil
+
+  defp drop_monitor(ref) do
+    Process.demonitor(ref, [:flush])
+    nil
   end
 
   @doc "Whether the client of a session was sent to another node, so the session has none."

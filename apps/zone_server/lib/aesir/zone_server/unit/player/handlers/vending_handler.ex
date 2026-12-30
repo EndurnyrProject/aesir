@@ -221,7 +221,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler do
       else
         monitor = Process.monitor(seller_pid)
         :ok = PlayerSession.vending_purchase_invite(seller_pid, self(), request_id)
-        %{state | vending_purchase: %{pending | monitor: monitor}}
+
+        %{
+          state
+          | vending_purchase: Map.merge(pending, %{monitor: monitor, seller_pid: seller_pid})
+        }
       end
     else
       {:error, reason} -> finish_purchase(state, {:error, reason})
@@ -268,7 +272,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler do
       end
 
     MessageRouter.send_to(state.connection_pid, packet)
-    %{state | vending_purchase: %{pending | result: packet, monitor: nil}}
+
+    %{
+      state
+      | vending_purchase: Map.delete(%{pending | result: packet, monitor: nil}, :seller_pid)
+    }
   end
 
   defp result(request_id, {vendor_id, shop_id, _rows}, reason) do

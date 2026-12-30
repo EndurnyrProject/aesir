@@ -18,7 +18,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryStaging do
   `drain/2` settles all three and clears the fields. It runs on every path that
   commits a skill's work: `SkillHandler.commit_cast/5` for a cast, and
   `SkillMenuHandler` for a menu reply, which produces items without a cast to
-  ride on.
+  ride on. `drain_all/2` is the drain of a session that gives the player up: it
+  keeps the writes that fail.
 
   `drain/2` is an exception to the GenServer-native dispatch contract: it takes
   and returns bare `PlayerState`, not session state, as a helper called from
@@ -49,6 +50,36 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.InventoryStaging do
     |> persist()
     |> notify(connection_pid)
     |> notify_failures(connection_pid)
+  end
+
+  @doc """
+  Like `drain/2`, for a session about to give the player up. The first write that
+  fails, or raises, stops the drain. It stays staged with the ones after it, in
+  order, since a later one can hold a newer amount of the same row; the writes
+  already made do not. Nothing is notified then.
+  """
+  @spec drain_all(pid(), PlayerState.t()) :: {:ok, PlayerState.t()} | {:error, PlayerState.t()}
+  def drain_all(connection_pid, game_state) do
+    staged = game_state.pending_inventory_persist
+
+    case Enum.drop_while(staged, &written?(game_state.character_id, &1)) do
+      [] -> {:ok, drain(connection_pid, %{game_state | pending_inventory_persist: []})}
+      unwritten -> {:error, %{game_state | pending_inventory_persist: unwritten}}
+    end
+  end
+
+  defp written?(char_id, {old_inv, new_inv, change}) do
+    case InventoryOps.apply_change(char_id, old_inv, new_inv, change) do
+      {:ok, _persisted} -> true
+      {:error, reason} -> unwritten(char_id, change, inspect(reason))
+    end
+  rescue
+    error -> unwritten(char_id, change, Exception.format(:error, error, __STACKTRACE__))
+  end
+
+  defp unwritten(char_id, change, reason) do
+    Logger.error("Inventory write #{inspect(change)} of #{char_id} failed: #{reason}")
+    false
   end
 
   # Each delta is persisted against the snapshot it was computed from, and the

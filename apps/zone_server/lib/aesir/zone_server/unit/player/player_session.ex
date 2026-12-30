@@ -86,6 +86,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Unit.Player.PvpScore
   alias Aesir.ZoneServer.Unit.Player.QuestInfoView
   alias Aesir.ZoneServer.Unit.Player.QuestPersistence
+  alias Aesir.ZoneServer.Unit.Player.Relay
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.SkillCooldownPersistence
@@ -1043,8 +1044,13 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     {:ok, state}
   end
 
-  # First: a timer's message reaches the clauses below only in its own shape.
   @impl true
+  def handle_continue(:handoff_export, state), do: Handoff.complete(state)
+
+  @impl true
+  def handle_info(message, %Relay{} = relay), do: Relay.forward_info(message, relay)
+
+  # Only the writer dispatches timer handles, including those still in flight.
   def handle_info({SessionTimers, _handle} = timer, state) do
     case SessionTimers.dispatch(timer) do
       {:deliver, message} -> handle_info(message, state)
@@ -1091,7 +1097,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   def handle_info({:combat, {:land_hits, at}}, state),
-    do: CombatActionHandler.land_hits(state, at)
+    do: state |> CombatActionHandler.land_hits(at) |> Handoff.after_combat()
 
   def handle_info({:combat, {:schedule_hit, landing}}, state) do
     :ok = DelayedHit.track(landing)
@@ -1114,13 +1120,13 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     do: {:noreply, WarmthHandler.settled(state, token, :gone)}
 
   def handle_info({:combat, {:swing_resume, token}}, state),
-    do: CombatActionHandler.resume_swing(state, token)
+    do: state |> CombatActionHandler.resume_swing(token) |> Handoff.after_combat()
 
   def handle_info(
         {:DOWN, ref, :process, _pid, _reason},
         %{parked_swing: %{monitor: ref, token: token}} = state
       ),
-      do: CombatActionHandler.resume_swing(state, token)
+      do: state |> CombatActionHandler.resume_swing(token) |> Handoff.after_combat()
 
   # Player-state facts (PlayerEvents) that can flip a questinfo condition. The
   # emitters (inventory/shop/experience/progression/script handlers) announce
@@ -1559,6 +1565,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
+  def handle_cast(message, %Relay{} = relay), do: Relay.forward_cast(message, relay)
+
   def handle_cast({:skill, request} = input, %{parked_swing: parked} = state)
       when not is_nil(parked) and elem(request, 0) in [:auto_cast, :proc_cast, :equip_proc] do
     CombatActionHandler.defer_input(state, &handle_cast(input, &1))
@@ -2089,6 +2097,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   defp loaded_homunculus(%{homunculus: homunculus}), do: homunculus
 
   @impl true
+  def handle_call(request, from, %Relay{} = relay), do: Relay.forward_call(request, from, relay)
+
+  def handle_call({:handoff_export, target}, from, state), do: Handoff.pull(target, from, state)
+
   def handle_call(:get_state, _from, state) do
     {:reply, state, state}
   end
@@ -2202,11 +2214,14 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
+  def terminate(_reason, %Relay{} = relay), do: Relay.terminate(relay)
+
   def terminate(
         reason,
         %{game_state: _game_state, connection_monitor_ref: connection_monitor_ref} = state
       ) do
     state = Handoff.abandon(state)
+    state = Handoff.write_owed(state)
     state = run_timer_quit(state)
     state = SkillTextInputHandler.clear(state)
     state = SkillHandler.cancel_deferred(state)

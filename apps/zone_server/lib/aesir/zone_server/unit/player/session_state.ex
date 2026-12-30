@@ -68,8 +68,8 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
 
   alias __MODULE__.PendingSkillTextInput
 
-  @typedoc "The pending NPC-dialog interaction lock: `{interaction_pid, monitor_ref, npc_gid}`."
-  @type interaction_lock :: {pid(), reference(), non_neg_integer()}
+  @typedoc "The interaction pid, its monitor (absent in transit) and the NPC gid."
+  @type interaction_lock :: {pid(), reference() | nil, non_neg_integer()}
 
   @typedoc """
   A dialog held beneath the running one (rAthena's `st->bk_st`): its lock and
@@ -98,7 +98,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
   @typedoc "The `PlayerSession` GenServer state."
   typedstruct do
     field :game_state, PlayerState.t(), enforce: true
-    field :connection_pid, pid(), enforce: true
+    field :connection_pid, pid() | nil, enforce: true
     field :parked_swing, map()
     field :warmth, map()
     field :connection_monitor_ref, reference()
@@ -152,7 +152,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
       expires_at: integer()
     }
 
-    field :trade, %{pid: pid(), monitor: reference(), partner_char_id: integer()}
+    field :trade, %{pid: pid(), monitor: reference() | nil, partner_char_id: integer()}
     field :pending_guild_invite, map()
     field :pending_alliance_request, map()
     field :social_requests, %{reference() => social_request()}, default: %{}
@@ -214,6 +214,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
   flight), and the monitor on an invited seller session while it settles.
   """
   @type vending_purchase :: %{
+          optional(:seller_pid) => pid(),
           request_id: pos_integer(),
           payload: {non_neg_integer(), String.t(), [VendingBuy.t()]},
           result: VendingPurchaseResult.t() | nil,

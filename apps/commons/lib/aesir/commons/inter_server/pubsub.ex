@@ -35,6 +35,11 @@ defmodule Aesir.Commons.InterServer.PubSub do
     Phoenix.PubSub.subscribe(@pubsub_name, kick_topic(account_id))
   end
 
+  @doc "Stops delivery to the former session once the account has moved."
+  @spec unsubscribe_from_kicks(non_neg_integer()) :: :ok
+  def unsubscribe_from_kicks(account_id),
+    do: Phoenix.PubSub.unsubscribe(@pubsub_name, kick_topic(account_id))
+
   defp kick_topic(account_id), do: "players:kick:#{account_id}"
 
   # Server-Wide Announcements

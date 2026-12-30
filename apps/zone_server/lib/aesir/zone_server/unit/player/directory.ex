@@ -25,6 +25,39 @@ defmodule Aesir.ZoneServer.Unit.Player.Directory do
     start_entry(opts, 5)
   end
 
+  @doc "Transfers the player identity and its lifetime together to the new session."
+  @spec rebind(pid(), PlayerState.t(), pid()) :: :ok
+  def rebind(entry, player, target), do: Entry.rebind(entry, identity(player, target), target)
+
+  @doc """
+  Gives the calling session back the identity it had handed to `dead`, whose entry
+  may not have ended with it yet. Another session that came online since keeps it.
+  """
+  @spec take_back(PlayerState.t(), pid()) :: {:ok, pid()} | {:error, :already_online}
+  def take_back(player, dead) do
+    case Horde.Registry.lookup(Cluster.registry(), key(player.character_id)) do
+      [{entry, _lagging}] -> take_back(entry, player, dead)
+      [] -> register(player)
+    end
+  end
+
+  defp take_back(entry, player, dead) do
+    # The entry still names the caller when the transfer to `dead` was lost.
+    case Entry.value(entry) do
+      %{pid: pid} when pid in [dead, self()] ->
+        :ok = rebind(entry, player, self())
+        {:ok, entry}
+
+      _another ->
+        {:error, :already_online}
+    end
+  catch
+    # Alive but stuck, it still keeps every other session out.
+    :exit, {:timeout, _call} -> {:ok, entry}
+    # It ended with the session it named.
+    :exit, _reason -> register(player)
+  end
+
   defp start_entry(opts, retries) do
     case DynamicSupervisor.start_child(Cluster.owner_supervisor(), {Entry, opts}) do
       {:ok, pid} ->
