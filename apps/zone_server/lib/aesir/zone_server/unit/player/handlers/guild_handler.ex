@@ -25,9 +25,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
 
   A `GuildInviteRequest` is validated and resolved entirely in the *requester's*
   session (INVITE permission, guild-not-full, target resolution, target not
-  already guilded, target online), then handed to the *invitee's* session via
-  `PlayerSession.deliver_guild_invite/2` -- a synchronous call, so the
-  requester's ack reflects whether the invite was accepted for delivery. Storing
+  already guilded, target online), then handed to the *invitee's* session, on
+  whatever node it runs, via `SocialHandler.request/5`. The requester is acked
+  when that session answers, so the ack reflects whether the invite was accepted
+  for delivery. Alliance requests go the same way. Storing
   `%{guild_id, inviter_char_id}` and sending the `GuildInviteNotify` (with a
   snapshot of the inviting guild, so the invitee sees what they would join)
   happen inside `handle_invite_delivery/2`, which runs on the invitee's session.
@@ -71,12 +72,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Inventory
+  alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler
   alias Aesir.ZoneServer.Unit.Player.InventoryView
-  alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.SessionState
-  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @emperium_id 714
 
@@ -121,19 +121,30 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
       ) do
     char_id = requester_char_id(state)
 
-    result =
-      with {:ok, requester} <- fetch_character(char_id),
-           {:ok, guild_state} <- require_permission(requester.guild_id, char_id, :invite),
-           :ok <- require_not_full(guild_state),
-           {:ok, resolved_target_id} <- resolve_target(target_char_id, target_name),
-           {:ok, target} <- fetch_character(resolved_target_id),
-           :ok <- require_no_guild(target),
-           {:ok, target_pid} <- fetch_target_pid(resolved_target_id) do
-        deliver_invite(target_pid, guild_state, requester)
-      end
+    with {:ok, requester} <- fetch_character(char_id),
+         {:ok, guild_state} <- require_permission(requester.guild_id, char_id, :invite),
+         :ok <- require_not_full(guild_state),
+         {:ok, resolved_target_id} <- resolve_target(target_char_id, target_name),
+         {:ok, target} <- fetch_character(resolved_target_id),
+         :ok <- require_no_guild(target),
+         {:ok, target_pid} <- fetch_target_pid(resolved_target_id) do
+      invite = %{
+        guild_id: guild_state.guild_id,
+        guild_name: guild_state.name,
+        inviter_char_id: requester.id,
+        inviter_name: requester.name
+      }
 
-    ack_result(state, "invite", result)
+      {:noreply, SocialHandler.request(state, :guild_invite, target_pid, invite)}
+    else
+      {:error, _reason} = error -> ack_result(state, "invite", error)
+    end
   end
+
+  @doc "Acks an invite or alliance request once the target's session took or refused it."
+  @spec acknowledge(String.t(), :ok | {:error, atom()}, SessionState.t()) ::
+          {:noreply, SessionState.t()}
+  def acknowledge(action, result, state), do: ack_result(state, action, result)
 
   @doc """
   The invitee's accept/decline of the pending invite; an answer naming another
@@ -296,16 +307,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   end
 
   @doc """
-  Runs on the invitee's session, invoked from `PlayerSession`'s
-  `handle_call({:social, {:deliver_guild_invite, invite}}, _from, state)`: stores the
+  Runs on the invitee's session, invoked from `SocialHandler.info/2`: stores the
   pending invite and sends the `GuildInviteNotify` with the inviting guild's
-  current snapshot. Rejects a second invite while one is already pending, and
-  any for a player whose client is gone.
+  current snapshot. Rejects a second invite while one is already pending, one
+  for a player who joined a guild since the inviter looked, and any for a player
+  whose client is gone.
   """
   @spec handle_invite_delivery(map(), SessionState.t()) ::
-          {:reply, :ok | {:error, :invite_pending | :invite_declined}, SessionState.t()}
+          {:reply, :ok | {:error, :already_in_guild | :invite_pending | :invite_declined},
+           SessionState.t()}
   def handle_invite_delivery(_invite, %{lingering: timer} = state) when is_reference(timer),
     do: {:reply, {:error, :invite_declined}, state}
+
+  def handle_invite_delivery(_invite, %{game_state: %{guild_id: guild_id}} = state)
+      when guild_id != 0,
+      do: {:reply, {:error, :already_in_guild}, state}
 
   def handle_invite_delivery(invite, state) do
     if state.pending_guild_invite do
@@ -342,8 +358,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   `:relations`-gated alliance request against another guild, identified by the
   target character (or name when the id is 0), who must be that other
   guild's own master. Delivery and pending-request bookkeeping happen in
-  the target's session via `deliver_alliance_request/2`, mirroring the
-  guild invite flow (design "Alliance Request").
+  the target's session (`handle_alliance_delivery/2`), mirroring the guild
+  invite flow (design "Alliance Request").
   """
   @spec handle_alliance_request(GuildAllianceRequest.t(), SessionState.t()) ::
           {:noreply, SessionState.t()}
@@ -353,35 +369,40 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
       ) do
     char_id = requester_char_id(state)
 
-    result =
-      with {:ok, requester, guild_state} <- require_relations(char_id),
-           {:ok, resolved_target_id} <- resolve_target(target_char_id, target_name),
-           {:ok, target} <- fetch_character(resolved_target_id),
-           :ok <- require_in_guild(target),
-           :ok <- require_different_guild(requester.guild_id, target.guild_id),
-           {:ok, target_guild_state} <- GuildManager.ensure_started(target.guild_id),
-           :ok <- require_is_master(target_guild_state, target.id),
-           :ok <- Relations.request_check(requester.guild_id, target.guild_id),
-           {:ok, target_pid} <- fetch_target_pid(target.id) do
-        deliver_alliance_request(target_pid, guild_state, requester)
-      end
+    with {:ok, requester, guild_state} <- require_relations(char_id),
+         {:ok, resolved_target_id} <- resolve_target(target_char_id, target_name),
+         {:ok, target} <- fetch_character(resolved_target_id),
+         :ok <- require_in_guild(target),
+         :ok <- require_different_guild(requester.guild_id, target.guild_id),
+         {:ok, target_guild_state} <- GuildManager.ensure_started(target.guild_id),
+         :ok <- require_is_master(target_guild_state, target.id),
+         :ok <- Relations.request_check(requester.guild_id, target.guild_id),
+         {:ok, target_pid} <- fetch_target_pid(target.id) do
+      request = %{
+        from_guild_id: guild_state.guild_id,
+        from_guild_name: guild_state.name,
+        requester_char_id: requester.id,
+        requester_name: requester.name
+      }
 
-    ack_result(state, "alliance_request", result)
+      {:noreply, SocialHandler.request(state, :alliance_request, target_pid, request)}
+    else
+      {:error, _reason} = error -> ack_result(state, "alliance_request", error)
+    end
   end
 
   @doc """
-  Runs on the target master's session, invoked from `PlayerSession`'s
-  `handle_call({:social, {:deliver_alliance_request, request}}, _from, state)`:
+  Runs on the target master's session, invoked from `SocialHandler.info/2`:
   stores the pending request and sends the `GuildAllianceRequestNotify`. Rejects
-  a second request while one is already pending. Mirrors
+  a target who stopped being a guild's master since the requester looked, and a
+  second request while one is already pending. Mirrors
   `handle_invite_delivery/2`.
   """
   @spec handle_alliance_delivery(map(), SessionState.t()) ::
-          {:reply, :ok | {:error, :request_pending}, SessionState.t()}
+          {:reply, :ok | {:error, atom()}, SessionState.t()}
   def handle_alliance_delivery(request, state) do
-    if state.pending_alliance_request do
-      {:reply, {:error, :request_pending}, state}
-    else
+    with {:ok, _master, _guild} <- require_master(requester_char_id(state)),
+         :ok <- require_no_alliance_request(state) do
       MessageRouter.send_to(state.connection_pid, %GuildAllianceRequestNotify{
         guild_id: request.from_guild_id,
         guild_name: request.from_guild_name,
@@ -395,8 +416,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
       }
 
       {:reply, :ok, %{state | pending_alliance_request: pending}}
+    else
+      {:error, _reason} = error -> {:reply, error, state}
     end
   end
+
+  defp require_no_alliance_request(%{pending_alliance_request: nil}), do: :ok
+  defp require_no_alliance_request(_state), do: {:error, :request_pending}
 
   @doc """
   The target master's accept/decline of a pending alliance request. Accept
@@ -426,7 +452,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   Turns down the pending guild invite and alliance request, if any, for a
   player leaving its map. The request declines as in
   `handle_alliance_response/2`: one whose requester is offline or changed guild
-  outlives the departure, and the player is told of the former.
+  outlives the departure. The player is told that the requester is unavailable
+  either way, which is how the client keeps the request it can still answer.
   """
   @spec refuse_pending(SessionState.t()) :: SessionState.t()
   def refuse_pending(state), do: state |> refuse_invite() |> refuse_alliance_request()
@@ -441,8 +468,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   defp refuse_alliance_request(%{pending_alliance_request: %{} = request} = state) do
     result = decline_alliance(request)
 
-    if result == {:error, :target_offline},
-      do: ack_result(state, "alliance_response", result)
+    if match?({:error, _reason}, result),
+      do: ack_result(state, "alliance_response", {:error, :target_offline})
 
     settle_alliance(state, result)
   end
@@ -570,7 +597,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
     end
   end
 
-  # Gating of the alliance answer: only the guild's own master responds.
+  # Gating of an alliance request and its answer: only the guild's own master
+  # receives and responds.
   defp require_master(char_id) do
     with {:ok, requester, guild_state} <- own_guild(char_id),
          :ok <- require_is_master(guild_state, char_id) do
@@ -607,28 +635,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   end
 
   defp resolve_target(0, target_name) do
-    case UnitRegistry.find_char_id_by_name(target_name) do
-      {:ok, char_id} -> {:ok, char_id}
-      {:error, :not_found} -> {:error, :target_offline}
+    case Directory.by_name(target_name) do
+      {:ok, target} -> {:ok, target.char_id}
+      {:error, :not_online} -> {:error, :target_offline}
     end
   end
 
   defp fetch_target_pid(char_id) do
-    case UnitRegistry.get_player_pid(char_id) do
-      {:ok, pid} -> {:ok, pid}
-      {:error, :not_found} -> {:error, :target_offline}
+    case Directory.whereis(char_id) do
+      {:ok, target} -> {:ok, target.pid}
+      {:error, :not_online} -> {:error, :target_offline}
     end
-  end
-
-  defp deliver_invite(target_pid, %GuildState{} = guild_state, %Character{} = requester) do
-    invite = %{
-      guild_id: guild_state.guild_id,
-      guild_name: guild_state.name,
-      inviter_char_id: requester.id,
-      inviter_name: requester.name
-    }
-
-    PlayerSession.deliver_guild_invite(target_pid, invite)
   end
 
   # Tells who sent an invite or an alliance request how it was answered.
@@ -671,17 +688,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
     end
 
     ack_and_attach(state, "invite_response", result)
-  end
-
-  defp deliver_alliance_request(target_pid, %GuildState{} = guild_state, %Character{} = requester) do
-    request = %{
-      from_guild_id: guild_state.guild_id,
-      from_guild_name: guild_state.name,
-      requester_char_id: requester.id,
-      requester_name: requester.name
-    }
-
-    PlayerSession.deliver_alliance_request(target_pid, request)
   end
 
   defp decline_alliance(request) do

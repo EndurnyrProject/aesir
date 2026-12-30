@@ -150,6 +150,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
     field :trade, %{pid: pid(), monitor: reference(), partner_char_id: integer()}
     field :pending_guild_invite, map()
     field :pending_alliance_request, map()
+    field :social_requests, %{reference() => social_request()}, default: %{}
 
     field :guild_storage_ctx, %{
       guild_id: non_neg_integer(),
@@ -189,6 +190,17 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
       correction: {String.t(), integer(), integer()} | nil
     }
   end
+
+  @typedoc """
+  An invite or alliance request this player sent that the target's session has
+  not answered yet: what it was, the name its acknowledgement carries and the
+  timer that gives up on it. Keyed by the reference the answer names.
+  """
+  @type social_request :: %{
+          kind: :party_invite | :guild_invite | :alliance_request,
+          target_name: String.t(),
+          timer: reference()
+        }
 
   @typedoc """
   The buyer's latest vending checkout: its request ID and canonical payload

@@ -2,8 +2,8 @@ defmodule Aesir.ZoneServer.StandInZone do
   @moduledoc """
   The map placement part of a zone node, for the peer nodes of the distributed
   placement tests: the zone entry, the shared tables, the map registry, the
-  unit supervisors and the real `Aesir.ZoneServer.Map.MapManager`, over
-  `Aesir.ZoneServer.StandInUnitContents`.
+  task supervisor of the background saves, the unit supervisors and the real
+  `Aesir.ZoneServer.Map.MapManager`, over `Aesir.ZoneServer.StandInUnitContents`.
 
   A peer announces itself with `register/1` and starts placing with `start/0`,
   as the zone application does at the two ends of its boot. Every function
@@ -51,9 +51,9 @@ defmodule Aesir.ZoneServer.StandInZone do
   end
 
   @doc """
-  Starts the shared tables, the map registry, the unit supervisors and the
-  reconciler. A node that must halt records the reason instead of stopping, so
-  the test can ask for it with `halted/0`.
+  Starts the shared tables, the map registry, the task supervisor, the unit
+  supervisors and the reconciler. A node that must halt records the reason
+  instead of stopping, so the test can ask for it with `halted/0`.
   """
   @spec start() :: :ok
   def start do
@@ -62,6 +62,7 @@ defmodule Aesir.ZoneServer.StandInZone do
     children = [
       EtsTable,
       {Registry, keys: :unique, name: @registry},
+      {Task.Supervisor, name: Aesir.ZoneServer.TaskSupervisor},
       PartitionedSupervisor,
       {MapManager, halt: halt}
     ]

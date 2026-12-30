@@ -19,14 +19,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
   alias Aesir.Net.PartyLeaveRequest
   alias Aesir.Net.PartyOptionsRequest
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Party.Manager, as: PartyManager
   alias Aesir.ZoneServer.Party.State, as: PartyState
   alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler
-  alias Aesir.ZoneServer.Unit.Player.PlayerSession
+  alias Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
-  alias Aesir.ZoneServer.Unit.UnitRegistry
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Phoenix.PubSub
 
   setup :verify_on_exit!
@@ -61,7 +62,27 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
   end
 
   defp register_online(%Character{} = character, pid \\ self()) do
-    UnitRegistry.register_player(PlayerState.new(character), pid)
+    DirectoryHelpers.register_player(PlayerState.new(character), pid)
+  end
+
+  defp send_invite(leader_state, target_char_id) do
+    request = %PartyInviteRequest{target_char_id: target_char_id, target_name: ""}
+    {:noreply, state} = PartyHandler.handle_invite_request(request, leader_state)
+    state
+  end
+
+  # The test process stands for both sessions: the target's takes the invite
+  # request it received, and `answer/1` gives the inviter's what it replied.
+  defp take_invite(target_state) do
+    assert_received {:social, {:request, :party_invite, _invite, _reply_to} = request}
+    {:noreply, target_state} = SocialHandler.info(request, target_state)
+    target_state
+  end
+
+  defp answer(leader_state) do
+    assert_received {:social, {:answered, _ref, _result} = answer}
+    {:noreply, leader_state} = SocialHandler.info(answer, leader_state)
+    leader_state
   end
 
   describe "handle_create_request/2" do
@@ -310,35 +331,32 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
       target = insert_party_character("Otto")
       register_online(target)
 
-      expect(PlayerSession, :deliver_party_invite, fn _pid, invite ->
-        assert invite.party_id == party.party_id
-        assert invite.inviter_char_id == leader.id
-        :ok
-      end)
+      state = send_invite(state_for(leader), target.id)
+      refute_received {:send, :gameplay, {:party_action_result, _}}
 
-      assert {:noreply, _state} =
-               PartyHandler.handle_invite_request(
-                 %PartyInviteRequest{target_char_id: target.id, target_name: ""},
-                 state_for(leader)
-               )
+      invited = take_invite(state_for(target))
+      assert invited.pending_party_invite.party_id == party.party_id
+      assert invited.pending_party_invite.inviter_char_id == leader.id
+      answer(state)
 
       assert_received {:send, :gameplay,
                        {:party_action_result,
                         %PartyActionResult{action: "invite", success: true, error: :NONE}}}
     end
 
-    test "a valid invite resolves the target by name via the UnitRegistry reverse lookup" do
+    test "a valid invite resolves the target by name" do
       {leader, _party} = start_party("Petra")
       target = insert_party_character("Quinn")
       register_online(target)
 
-      expect(PlayerSession, :deliver_party_invite, fn _pid, _invite -> :ok end)
-
-      assert {:noreply, _state} =
+      assert {:noreply, state} =
                PartyHandler.handle_invite_request(
                  %PartyInviteRequest{target_char_id: 0, target_name: "Quinn"},
                  state_for(leader)
                )
+
+      take_invite(state_for(target))
+      answer(state)
 
       assert_received {:send, :gameplay,
                        {:party_action_result,
@@ -350,15 +368,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
       target = insert_party_character("Vito")
       register_online(target)
 
-      expect(PlayerSession, :deliver_party_invite, fn _pid, invite ->
-        {:reply, reply, _state} = PartyHandler.handle_invite_delivery(invite, state_for(target))
-        reply
-      end)
-
-      PartyHandler.handle_invite_request(
-        %PartyInviteRequest{target_char_id: target.id, target_name: ""},
-        state_for(leader)
-      )
+      send_invite(state_for(leader), target.id)
+      take_invite(state_for(target))
 
       leader_id = leader.id
       party_id = party.party_id
@@ -385,16 +396,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     end
 
     defp invite(leader, target, target_state) do
-      expect(PlayerSession, :deliver_party_invite, fn _pid, invite ->
-        {:reply, reply, ^target_state} = PartyHandler.handle_invite_delivery(invite, target_state)
-        reply
-      end)
-
-      {:noreply, _state} =
-        PartyHandler.handle_invite_request(
-          %PartyInviteRequest{target_char_id: target.id, target_name: ""},
-          state_for(leader)
-        )
+      state = send_invite(state_for(leader), target.id)
+      assert take_invite(target_state) == target_state
+      answer(state)
     end
 
     test "is refused while an earlier one waits for an answer", context do
@@ -410,6 +414,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
                         }}}
     end
 
+    test "is refused for a player who joined a party since the inviter looked", context do
+      target_state = state_for(context.target)
+      joined = put_in(target_state.game_state.party_id, 42)
+      invite(context.leader, context.target, joined)
+
+      refute_received {:send, :gameplay, {:party_invite_notify, _}}
+
+      assert_received {:send, :gameplay,
+                       {:party_action_result,
+                        %PartyActionResult{success: false, error: :ALREADY_IN_PARTY}}}
+    end
+
     test "is declined for a player whose client is gone", context do
       invite(context.leader, context.target, %{state_for(context.target) | lingering: make_ref()})
 
@@ -421,6 +437,90 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
                           error: :INVITE_DECLINED,
                           target_name: "Vesna"
                         }}}
+    end
+  end
+
+  describe "invites on their way to other sessions" do
+    setup do
+      {leader, party} = start_party("Wanda")
+      target = insert_party_character("Xaver")
+      register_online(target)
+      %{leader: state_for(leader), party: party, target: target}
+    end
+
+    defp assert_invite_ack(name, success, error) do
+      assert_received {:send, :gameplay,
+                       {:party_action_result,
+                        %PartyActionResult{
+                          action: "invite",
+                          target_name: ^name,
+                          success: ^success,
+                          error: ^error
+                        }}}
+    end
+
+    test "two inviters of one player each hear their own outcome", context do
+      {rival, _party} = start_party("Yorick")
+
+      leader = send_invite(context.leader, context.target.id)
+      rival = send_invite(state_for(rival), context.target.id)
+      invited = context.target |> state_for() |> take_invite() |> take_invite()
+      assert invited.pending_party_invite.party_id == context.party.party_id
+
+      assert_received {:social, {:answered, _ref, :ok} = taken}
+      assert_received {:social, {:answered, _ref, {:error, :invite_pending}} = refused}
+
+      {:noreply, _rival} = SocialHandler.info(refused, rival)
+      assert_invite_ack("Xaver", false, :ALREADY_IN_PARTY)
+      {:noreply, _leader} = SocialHandler.info(taken, leader)
+      assert_invite_ack("Xaver", true, :NONE)
+      refute_received {:send, :gameplay, {:party_action_result, _}}
+    end
+
+    test "one inviter's answers are matched to the player each came from", context do
+      other = insert_party_character("Zelda")
+      register_online(other)
+
+      leader = context.leader |> send_invite(context.target.id) |> send_invite(other.id)
+      assert_received {:social, {:request, :party_invite, _, {_, first}}}
+      assert_received {:social, {:request, :party_invite, _, {_, second}}}
+
+      {:noreply, leader} = SocialHandler.info({:answered, second, :ok}, leader)
+      assert_invite_ack("Zelda", true, :NONE)
+
+      {:noreply, leader} =
+        SocialHandler.info({:answered, first, {:error, :invite_declined}}, leader)
+
+      assert_invite_ack("Xaver", false, :INVITE_DECLINED)
+      assert leader.social_requests == %{}
+    end
+
+    test "an unanswered invite is given up as offline, and a late answer changes nothing",
+         context do
+      leader = send_invite(context.leader, context.target.id)
+      assert [{ref, %{timer: timer}}] = Map.to_list(leader.social_requests)
+      assert SessionTimers.read(timer) in 1..5_000
+
+      {:noreply, leader} = SocialHandler.info({:unanswered, ref}, leader)
+      assert_invite_ack("Xaver", false, :TARGET_OFFLINE)
+
+      take_invite(state_for(context.target))
+      assert answer(leader) == leader
+      refute_received {:send, :gameplay, {:party_action_result, _}}
+      refute_received {:social, {:request, _, _, _}}
+    end
+
+    test "an answer is taken once, and stops the wait", context do
+      leader = send_invite(context.leader, context.target.id)
+      assert [{ref, %{timer: timer}}] = Map.to_list(leader.social_requests)
+      take_invite(state_for(context.target))
+      leader = answer(leader)
+      assert_invite_ack("Xaver", true, :NONE)
+      refute SessionTimers.read(timer)
+
+      assert {:noreply, ^leader} = SocialHandler.info({:answered, ref, :ok}, leader)
+      assert {:noreply, ^leader} = SocialHandler.info({:unanswered, ref}, leader)
+      refute_received {:send, :gameplay, {:party_action_result, _}}
     end
   end
 

@@ -60,6 +60,24 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSessionScriptApplyTest do
     assert new_state == state
   end
 
+  test "an op nobody waits for hands its reply over, refused or applied" do
+    state = base_state(zeny: 300)
+    report = &send(self(), {:replied, &1})
+    pay = fn state -> {:npc, {:script_apply, {:pay_zeny, 200}, report}} |> cast(state) end
+
+    state = pay.(state)
+    assert_received {:replied, {:ok, %{zeny: 100}}}
+    assert state.game_state.zeny == 100
+
+    assert pay.(state) == state
+    assert_received {:replied, {:error, :not_enough_zeny}}
+  end
+
+  defp cast(message, state) do
+    {:noreply, state} = PlayerSession.handle_cast(message, state)
+    state
+  end
+
   defp base_state(zeny: zeny) do
     player = build(:player_state, character_id: 1000, account_id: 2000, zeny: zeny)
     build(:session_state, game_state: player)

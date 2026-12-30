@@ -3,27 +3,22 @@ defmodule Aesir.ZoneServer.Gm.Commands.ItemTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Gm.Commands.Item
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Unit.Player.PlayerState
-  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :setup_ets_tables
 
   defp ctx, do: %{game_state: %PlayerState{character_name: "GmChar"}, connection_pid: self()}
 
-  # Mirrors how a live session ends up in the registry: the player's PlayerState
-  # is stored under the PlayerState module. get_player_name/1 reads character_name
-  # off that struct.
-  defp register_target(char_id, name) do
+  defp register_target do
     pid = start_supervised!({Task, fn -> receive do: (:stop -> :ok) end})
-
-    UnitRegistry.register_player(
-      %PlayerState{character_id: char_id, account_id: 1, character_name: name},
-      pid
-    )
-
-    pid
+    id = System.unique_integer([:positive])
+    name = "ItemTarget#{id}x"
+    player = %PlayerState{character_id: id, account_id: id, character_name: name}
+    :ok = DirectoryHelpers.register_player(player, pid)
+    {pid, id, name}
   end
 
   test "name" do
@@ -60,10 +55,10 @@ defmodule Aesir.ZoneServer.Gm.Commands.ItemTest do
 
   test "integer 3rd arg resolves the target via the registry" do
     {:ok, item_def} = ItemManagement.get_item_by_id(501)
-    target = register_target(2000, "TargetChar")
+    {target, id, name} = register_target()
 
-    assert {:ok, msg} = Item.execute(["501", "3", "2000"], ctx())
-    assert msg == "Gave 3x #{item_def.name} to TargetChar"
+    assert {:ok, msg} = Item.execute(["501", "3", "#{id}"], ctx())
+    assert msg == "Gave 3x #{item_def.name} to #{name}"
 
     assert {:messages, [{:"$gen_cast", {:inventory, {:give_item, ^item_def, 3}}}]} =
              Process.info(target, :messages)
@@ -71,10 +66,10 @@ defmodule Aesir.ZoneServer.Gm.Commands.ItemTest do
 
   test "non-integer 3rd arg resolves the target by case-insensitive name" do
     {:ok, item_def} = ItemManagement.get_item_by_id(501)
-    target = register_target(3000, "TargetChar")
+    {target, _id, name} = register_target()
 
-    assert {:ok, msg} = Item.execute(["501", "2", "targetchar"], ctx())
-    assert msg == "Gave 2x #{item_def.name} to TargetChar"
+    assert {:ok, msg} = Item.execute(["501", "2", String.downcase(name)], ctx())
+    assert msg == "Gave 2x #{item_def.name} to #{name}"
 
     assert {:messages, [{:"$gen_cast", {:inventory, {:give_item, ^item_def, 2}}}]} =
              Process.info(target, :messages)

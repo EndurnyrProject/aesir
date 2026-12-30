@@ -11,7 +11,9 @@ defmodule Aesir.ZoneServer.Unit.Broadcast do
   """
   require Logger
 
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Network.MessageRouter
+  alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -19,19 +21,20 @@ defmodule Aesir.ZoneServer.Unit.Broadcast do
   alias Phoenix.PubSub
 
   @doc """
-  Sends a packet to a single player by character id.
+  Sends a packet to a single player by character id. A player of this node is
+  found in its registry; only one who is not here is looked up in the cluster.
 
   Silently ignores players that are no longer registered (e.g. disconnected).
   """
   @spec to_player(integer(), struct()) :: :ok
   def to_player(char_id, packet) do
-    case UnitRegistry.get_player_pid(char_id) do
-      {:ok, pid} ->
-        PlayerSession.send_packet(pid, packet)
-
-      {:error, :not_found} ->
-        Logger.debug("Player #{char_id} not found during broadcast, likely disconnected")
-        :ok
+    with {:error, :not_found} <- UnitRegistry.get_player_pid(char_id),
+         {:error, :not_online} <- Directory.whereis(char_id) do
+      Logger.debug("Player #{char_id} not found during broadcast, likely disconnected")
+      :ok
+    else
+      {:ok, %{pid: pid}} -> PlayerSession.send_packet(pid, packet)
+      {:ok, pid} -> PlayerSession.send_packet(pid, packet)
     end
   end
 
@@ -48,7 +51,9 @@ defmodule Aesir.ZoneServer.Unit.Broadcast do
   end
 
   @doc """
-  Sends a packet to every player within `range` cells of a map position.
+  Sends a packet to every player within `range` cells of a map position. For a
+  map another node runs, that node picks the players and sends; nothing is sent
+  for a map no node runs.
 
   Accepts the same `:exclude_id` option as `to_players/3`.
   """
@@ -57,9 +62,23 @@ defmodule Aesir.ZoneServer.Unit.Broadcast do
   def to_in_range(map_name, x, y, range, packet, opts \\ []) do
     ensure_area_delivery!(packet)
 
-    map_name
-    |> SpatialIndex.get_players_in_range(x, y, range)
-    |> send_to_players(packet, opts)
+    if Owner.serves?(map_name) do
+      map_name
+      |> SpatialIndex.get_players_in_range(x, y, range)
+      |> send_to_players(packet, opts)
+    else
+      to_owner(map_name, [map_name, x, y, range, packet, opts])
+    end
+  end
+
+  defp to_owner(map_name, args) do
+    case Owner.lookup(map_name) do
+      {:remote, peer} ->
+        :erpc.cast(peer, Owner, :run_local, [map_name, __MODULE__, :to_in_range, args])
+
+      _down ->
+        :ok
+    end
   end
 
   @doc """

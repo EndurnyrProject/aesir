@@ -15,11 +15,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
 
   A `PartyInviteRequest` is validated and resolved entirely in the
   *requester's* session (leader check, party-not-full, target resolution,
-  target not already partied), then handed to the *invitee's* session via
-  `PlayerSession.deliver_party_invite/2` -- a synchronous call, so the
-  requester's ack reflects whether the invite was actually accepted for
-  delivery (single-writer-safe since only the invitee's own session ever
-  mutates its `:pending_party_invite`). Storing `%{party_id, inviter_char_id}`
+  target not already partied), then handed to the *invitee's* session, on
+  whatever node it runs, via `SocialHandler.request/5`. The requester is acked
+  when that session answers, so the ack reflects whether the invite was actually
+  accepted for delivery (single-writer-safe since only the invitee's own session
+  ever mutates its `:pending_party_invite`). Storing `%{party_id, inviter_char_id}`
   and sending the `PartyInviteNotify` happen inside `handle_invite_delivery/2`,
   which runs on the invitee's session.
 
@@ -47,12 +47,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
   alias Aesir.ZoneServer.Party.State, as: PartyState
   alias Aesir.ZoneServer.Party.View, as: PartyView
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler
-  alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.Stats
-  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @doc """
   Creates a party led by the requester (design "Create"). Gated by the
@@ -85,25 +84,39 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
       ) do
     char_id = requester_char_id(state)
 
-    {result, invited_name} =
-      with {:ok, requester} <- fetch_character(char_id),
-           {:ok, party_state} <- require_leader(requester.party_id, char_id),
-           {:ok, resolved_target_id} <- resolve_target(target_char_id, target_name),
-           {:ok, target} <- fetch_character(resolved_target_id),
-           {:ok, target_pid} <- fetch_target_pid(resolved_target_id) do
-        {offer_invite(target, target_pid, party_state, requester), target.name}
-      else
-        {:error, _reason} = error -> {error, ""}
-      end
-
-    ack_result(state, "invite", result, invited_name)
+    with {:ok, requester} <- fetch_character(char_id),
+         {:ok, party_state} <- require_leader(requester.party_id, char_id),
+         {:ok, resolved_target_id} <- resolve_target(target_char_id, target_name),
+         {:ok, target} <- fetch_character(resolved_target_id),
+         {:ok, target_pid} <- fetch_target_pid(resolved_target_id) do
+      offer_invite(target, target_pid, party_state, requester, state)
+    else
+      {:error, _reason} = error -> ack_result(state, "invite", error)
+    end
   end
 
-  defp offer_invite(target, target_pid, party_state, requester) do
+  defp offer_invite(target, target_pid, party_state, requester, state) do
     with :ok <- require_not_full(party_state),
-         :ok <- require_no_party(target),
-         do: deliver_invite(target_pid, party_state, requester)
+         :ok <- require_no_party(target) do
+      invite = %{
+        party_id: party_state.party_id,
+        party_name: party_state.name,
+        inviter_char_id: requester.id,
+        inviter_name: requester.name,
+        party: PartyView.party_info(party_state)
+      }
+
+      {:noreply, SocialHandler.request(state, :party_invite, target_pid, invite, target.name)}
+    else
+      {:error, _reason} = error -> ack_result(state, "invite", error, target.name)
+    end
   end
+
+  @doc "Acks an invite once the invitee's session took or refused it."
+  @spec acknowledge_invite(:ok | {:error, atom()}, String.t(), SessionState.t()) ::
+          {:noreply, SessionState.t()}
+  def acknowledge_invite(result, target_name, state),
+    do: ack_result(state, "invite", result, target_name)
 
   @doc """
   The invitee's accept/decline. Any answer spends the pending invite, one
@@ -186,15 +199,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
   end
 
   @doc """
-  Runs on the invitee's session, invoked from `PlayerSession`'s
-  `handle_call({:social, {:deliver_party_invite, invite}}, _from, state)`: stores the
+  Runs on the invitee's session, invoked from `SocialHandler.info/2`: stores the
   pending invite and sends the `PartyInviteNotify`. Rejects a second invite
-  while one is already pending, and any for a player whose client is gone.
+  while one is already pending, one for a player who joined a party since the
+  inviter looked, and any for a player whose client is gone.
   """
   @spec handle_invite_delivery(map(), SessionState.t()) ::
-          {:reply, :ok | {:error, :invite_pending | :invite_declined}, SessionState.t()}
+          {:reply, :ok | {:error, :already_in_party | :invite_pending | :invite_declined},
+           SessionState.t()}
   def handle_invite_delivery(_invite, %{lingering: timer} = state) when is_reference(timer),
     do: {:reply, {:error, :invite_declined}, state}
+
+  def handle_invite_delivery(_invite, %{game_state: %{party_id: party_id}} = state)
+      when party_id != 0,
+      do: {:reply, {:error, :already_in_party}, state}
 
   def handle_invite_delivery(invite, state) do
     if state.pending_party_invite do
@@ -264,29 +282,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
   end
 
   defp resolve_target(0, target_name) do
-    case UnitRegistry.find_char_id_by_name(target_name) do
-      {:ok, char_id} -> {:ok, char_id}
-      {:error, :not_found} -> {:error, :target_offline}
+    case Directory.by_name(target_name) do
+      {:ok, target} -> {:ok, target.char_id}
+      {:error, :not_online} -> {:error, :target_offline}
     end
   end
 
   defp fetch_target_pid(char_id) do
-    case UnitRegistry.get_player_pid(char_id) do
-      {:ok, pid} -> {:ok, pid}
-      {:error, :not_found} -> {:error, :target_offline}
+    case Directory.whereis(char_id) do
+      {:ok, target} -> {:ok, target.pid}
+      {:error, :not_online} -> {:error, :target_offline}
     end
-  end
-
-  defp deliver_invite(target_pid, %PartyState{} = party_state, %Character{} = requester) do
-    invite = %{
-      party_id: party_state.party_id,
-      party_name: party_state.name,
-      inviter_char_id: requester.id,
-      inviter_name: requester.name,
-      party: PartyView.party_info(party_state)
-    }
-
-    PlayerSession.deliver_party_invite(target_pid, invite)
   end
 
   # The inviter of a player who joined a party in the meantime is not told.

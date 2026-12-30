@@ -42,7 +42,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryOps
   alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler
-  alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -144,6 +143,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   defp register_online(%Character{} = character, pid \\ self()) do
     UnitRegistry.register_player(PlayerState.new(character), pid)
+  end
+
+  # The test process stands for both sessions: the target's answers the request
+  # it received, then the sender's handles that answer.
+  defp settle_request(sender_state, target_state) do
+    assert_received {:social, {:request, _kind, _payload, _reply_to} = request}
+    {:noreply, target_state} = SocialHandler.info(request, target_state)
+    assert_received {:social, {:answered, _ref, _result} = answer}
+    {:noreply, _sender_state} = SocialHandler.info(answer, sender_state)
+    target_state
   end
 
   defp bmp(width, height) do
@@ -295,17 +304,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       target = insert(:starting_character, name: "Gill")
       register_online(target)
 
-      expect(PlayerSession, :deliver_guild_invite, fn _pid, invite ->
-        assert invite.guild_id == guild.guild_id
-        assert invite.inviter_char_id == master.id
-        :ok
-      end)
-
-      assert {:noreply, _state} =
+      assert {:noreply, state} =
                GuildHandler.handle_invite_request(
                  %GuildInviteRequest{target_char_id: target.id, target_name: ""},
                  state_for(master)
                )
+
+      refute_received {:send, :gameplay, {:guild_action_result, _}}
+      invited = settle_request(state, state_for(target))
+      assert invited.pending_guild_invite.guild_id == guild.guild_id
+      assert invited.pending_guild_invite.inviter_char_id == master.id
 
       assert_received {:send, :gameplay,
                        {:guild_action_result,
@@ -322,13 +330,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       target = insert(:starting_character, name: "Josy")
       register_online(target)
 
-      reject(&PlayerSession.deliver_guild_invite/2)
-
       assert {:noreply, _state} =
                GuildHandler.handle_invite_request(
                  %GuildInviteRequest{target_char_id: target.id, target_name: ""},
                  state_for(newbie)
                )
+
+      refute_received {:social, {:request, _kind, _payload, _reply_to}}
 
       assert_received {:send, :gameplay,
                        {:guild_action_result,
@@ -439,20 +447,30 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     defp invite(master, target, target_state) do
-      expect(PlayerSession, :deliver_guild_invite, fn _pid, invite ->
-        {:reply, reply, ^target_state} = GuildHandler.handle_invite_delivery(invite, target_state)
-        reply
-      end)
-
-      {:noreply, _state} =
+      {:noreply, state} =
         GuildHandler.handle_invite_request(
           %GuildInviteRequest{target_char_id: target.id, target_name: ""},
           state_for(master)
         )
+
+      assert settle_request(state, target_state) == target_state
     end
 
     test "is refused while an earlier one waits for an answer", context do
       invite(context.master, context.target, invited_to(state_for(context.target), 42, 1))
+
+      assert_received {:send, :gameplay,
+                       {:guild_action_result,
+                        %GuildActionResult{
+                          action: "invite",
+                          success: false,
+                          error: :GUILD_ERR_ALREADY_IN_GUILD
+                        }}}
+    end
+
+    test "is refused for a player who joined a guild since the inviter looked", context do
+      invite(context.master, context.target, state_for(context.target, %{guild_id: 42}))
+      refute_received {:send, :gameplay, {:guild_invite_notify, _}}
 
       assert_received {:send, :gameplay,
                        {:guild_action_result,
@@ -631,8 +649,6 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       newbie = add_member(guild.guild_id, "Milo")
       target = insert(:starting_character, name: "Nash")
 
-      reject(&PlayerSession.deliver_alliance_request/2)
-
       assert {:noreply, _state} =
                GuildHandler.handle_alliance_request(
                  %GuildAllianceRequest{target_char_id: target.id, target_name: ""},
@@ -646,6 +662,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
                           success: false,
                           error: :GUILD_ERR_NO_PERMISSION
                         }}}
+
+      refute_received {:social, {:request, _kind, _payload, _reply_to}}
     end
 
     test "a target who is not their guild's master acks NO_PERMISSION" do
@@ -713,19 +731,25 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       {target_master, _target_guild} = start_guild("Milo")
       register_online(target_master)
 
-      expect(PlayerSession, :deliver_alliance_request, fn _pid, request ->
-        assert request.from_guild_id == guild.guild_id
-        assert request.from_guild_name == guild.name
-        assert request.requester_char_id == master.id
-        assert request.requester_name == master.name
-        :ok
-      end)
-
-      assert {:noreply, _state} =
+      assert {:noreply, state} =
                GuildHandler.handle_alliance_request(
                  %GuildAllianceRequest{target_char_id: target_master.id, target_name: ""},
                  state_for(master)
                )
+
+      asked = settle_request(state, state_for(target_master))
+
+      assert asked.pending_alliance_request == %{
+               from_guild_id: guild.guild_id,
+               from_guild_name: guild.name,
+               requester_char_id: master.id
+             }
+
+      requester_name = master.name
+
+      assert_received {:send, :gameplay,
+                       {:guild_alliance_request_notify,
+                        %GuildAllianceRequestNotify{requester_name: ^requester_name}}}
 
       assert_received {:send, :gameplay,
                        {:guild_action_result,
@@ -737,20 +761,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
     end
 
     test "a target with a request already pending acks REQUEST_PENDING" do
-      {master, guild} = start_guild("Jora")
+      {master, _guild} = start_guild("Jora")
       {target_master, _target_guild} = start_guild("Kellan")
+      {rival, rival_guild} = start_guild("Lotte")
       register_online(target_master)
+      asked = asked_by(state_for(target_master), rival, rival_guild)
 
-      expect(PlayerSession, :deliver_alliance_request, fn _pid, request ->
-        assert request.from_guild_id == guild.guild_id
-        {:error, :request_pending}
-      end)
-
-      assert {:noreply, _state} =
+      assert {:noreply, state} =
                GuildHandler.handle_alliance_request(
                  %GuildAllianceRequest{target_char_id: target_master.id, target_name: ""},
                  state_for(master)
                )
+
+      assert settle_request(state, asked) == asked
 
       assert_received {:send, :gameplay,
                        {:guild_action_result,
@@ -764,7 +787,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   describe "handle_alliance_delivery/2" do
     test "stores the pending request, sends GuildAllianceRequestNotify, and rejects a duplicate" do
-      target_master = insert(:starting_character, name: "Ivor")
+      {target_master, _target_guild} = start_guild("Ivor")
 
       request = %{
         from_guild_id: 42,
@@ -788,6 +811,31 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
       assert {:reply, {:error, :request_pending}, ^state} =
                GuildHandler.handle_alliance_delivery(request, state)
+    end
+
+    test "a target who stopped being a master since the request was sent refuses it" do
+      {master, _guild} = start_guild("Mira")
+      {target_master, target_guild} = start_guild("Nolan")
+      register_online(target_master)
+
+      assert {:noreply, state} =
+               GuildHandler.handle_alliance_request(
+                 %GuildAllianceRequest{target_char_id: target_master.id, target_name: ""},
+                 state_for(master)
+               )
+
+      assert :ok = GuildManager.remove_member(target_guild.guild_id, target_master.id)
+
+      assert settle_request(state, state_for(target_master)).pending_alliance_request == nil
+      refute_received {:send, :gameplay, {:guild_alliance_request_notify, _notify}}
+
+      assert_received {:send, :gameplay,
+                       {:guild_action_result,
+                        %GuildActionResult{
+                          action: "alliance_request",
+                          success: false,
+                          error: :GUILD_ERR_NOT_MEMBER
+                        }}}
     end
   end
 
@@ -994,12 +1042,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       assert_answered(:GUILD_ERR_TARGET_OFFLINE)
     end
 
-    test "keeps the request of a requester who changed guild and tells nobody", context do
+    test "keeps the request of a requester who changed guild and tells only the leaver",
+         context do
       register_online(context.requester)
       {_master, former_guild} = start_guild("Tyra")
       state = asked_by(state_for(context.leaver), context.requester, former_guild)
 
       assert GuildHandler.refuse_pending(state) == state
+      assert_answered(:GUILD_ERR_TARGET_OFFLINE)
       refute_received {:send, :gameplay, {:guild_action_result, _}}
       refute_received {:"$gen_cast", {:send_packet, _}}
     end
@@ -1145,19 +1195,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       {diplomat, guild} = grant_diplomat_position("Eamon", "Edda")
       {target_master, _target_guild} = start_guild("Faris")
       register_online(target_master)
-      target_pid = self()
 
-      expect(PlayerSession, :deliver_alliance_request, fn ^target_pid, request ->
-        assert request.from_guild_id == guild.guild_id
-        assert request.requester_char_id == diplomat.id
-        :ok
-      end)
-
-      assert {:noreply, _state} =
+      assert {:noreply, state} =
                GuildHandler.handle_alliance_request(
                  %GuildAllianceRequest{target_char_id: target_master.id, target_name: ""},
                  state_for(diplomat)
                )
+
+      asked = settle_request(state, state_for(target_master))
+      assert asked.pending_alliance_request.from_guild_id == guild.guild_id
+      assert asked.pending_alliance_request.requester_char_id == diplomat.id
 
       assert_received {:send, :gameplay,
                        {:guild_action_result,

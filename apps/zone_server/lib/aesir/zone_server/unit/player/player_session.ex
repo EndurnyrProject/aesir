@@ -43,7 +43,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Unit.Player.Handlers.ExperienceHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.FalconHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.FameHandler
-  alias Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.LootHandler
@@ -56,7 +55,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcOwnerEventHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
-  alias Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.PickupHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.RentalExpiry
@@ -513,16 +511,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     GenServer.call(pid, {:status, {:has_status, status_id}})
   end
 
-  @doc """
-  Delivers a pending party invite to this player's session: stores it and sends
-  the `PartyInviteNotify`. Rejects a second invite while one is already pending.
-  """
-  @spec deliver_party_invite(pid(), map()) ::
-          :ok | {:error, :invite_pending | :invite_declined}
-  def deliver_party_invite(pid, invite) do
-    GenServer.call(pid, {:social, {:deliver_party_invite, invite}})
-  end
-
   @doc "Delivers a pending trade request to this player's session."
   @spec deliver_trade_request(pid(), map()) :: :ok | {:error, atom()}
   def deliver_trade_request(pid, invite) do
@@ -533,28 +521,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @spec trade_accept(pid(), map()) :: :ok | {:error, atom()}
   def trade_accept(pid, acceptor) do
     GenServer.call(pid, {:trade_call, {:accept, acceptor}})
-  end
-
-  @doc """
-  Delivers a pending guild invite to this player's session: stores it and sends
-  the `GuildInviteNotify`. Rejects a second invite while one is already pending.
-  Mirrors `deliver_party_invite/2`.
-  """
-  @spec deliver_guild_invite(pid(), map()) ::
-          :ok | {:error, :invite_pending | :invite_declined}
-  def deliver_guild_invite(pid, invite) do
-    GenServer.call(pid, {:social, {:deliver_guild_invite, invite}})
-  end
-
-  @doc """
-  Delivers a pending alliance request to this player's session: stores it and
-  sends the `GuildAllianceRequestNotify`. Rejects a second request while one is
-  already pending.
-  Mirrors `deliver_guild_invite/2`.
-  """
-  @spec deliver_alliance_request(pid(), map()) :: :ok | {:error, :request_pending}
-  def deliver_alliance_request(pid, request) do
-    GenServer.call(pid, {:social, {:deliver_alliance_request, request}})
   end
 
   @doc "Notifies this player that `about_char_id` entered their view range."
@@ -845,6 +811,18 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   def script_apply(pid, op) do
     GenServer.call(pid, {:npc, {:script_apply, op}})
   end
+
+  @doc """
+  Applies `op` as `script_apply/2` does, without waiting: `on_result` runs with
+  the reply in this player's session.
+  """
+  @spec script_apply(
+          pid(),
+          ScriptEffectHandler.op(),
+          (ScriptEffectHandler.reply() -> :ok)
+        ) :: :ok
+  def script_apply(pid, op, on_result),
+    do: GenServer.cast(pid, {:npc, {:script_apply, op, on_result}})
 
   @doc """
   Frees this player from the script `interaction_pid` runs, which detached it
@@ -1993,6 +1971,13 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   # NPC: owner-event dispatch; script_apply is a call (see handle_call clauses).
   @impl true
+  def handle_cast({:npc, {:script_apply, op, on_result}}, state) do
+    {:reply, result, state} = ScriptEffectHandler.handle_script_apply(op, state)
+    on_result.(result)
+    {:noreply, state}
+  end
+
+  @impl true
   def handle_cast({:npc, {:run_attached_event, module, gid, label}}, state) do
     {:noreply, NpcOwnerEventHandler.run(module, gid, label, state)}
   end
@@ -2147,22 +2132,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @impl true
   def handle_call({:vending, {:settle_purchase, request_id, seller}}, _from, state) do
     VendingHandler.handle_settle(state, request_id, seller)
-  end
-
-  # Social: pending party/guild invite delivery.
-  @impl true
-  def handle_call({:social, {:deliver_party_invite, invite}}, _from, state) do
-    PartyHandler.handle_invite_delivery(invite, state)
-  end
-
-  @impl true
-  def handle_call({:social, {:deliver_guild_invite, invite}}, _from, state) do
-    GuildHandler.handle_invite_delivery(invite, state)
-  end
-
-  @impl true
-  def handle_call({:social, {:deliver_alliance_request, request}}, _from, state) do
-    GuildHandler.handle_alliance_delivery(request, state)
   end
 
   @impl true

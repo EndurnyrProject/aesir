@@ -41,6 +41,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Whitesmith.MaxOverThrustBehaviorTest do
       PlayerStateFixture.build(%{
         character_id: 101,
         account_id: 101,
+        map_name: "prontera",
         zeny: 10_000,
         inventory: %{},
         stats: %{

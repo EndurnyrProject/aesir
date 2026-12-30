@@ -3,23 +3,21 @@ defmodule Aesir.ZoneServer.Gm.Commands.RepairAllTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Gm.Commands.RepairAll
   alias Aesir.ZoneServer.Unit.Player.PlayerState
-  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :setup_ets_tables
 
   defp ctx, do: %{game_state: %PlayerState{character_name: "GmChar"}, connection_pid: self()}
 
-  defp register_target(char_id, name) do
+  defp register_target do
     pid = start_supervised!({Task, fn -> receive do: (:stop -> :ok) end})
-
-    UnitRegistry.register_player(
-      %PlayerState{character_id: char_id, account_id: 1, character_name: name},
-      pid
-    )
-
-    pid
+    id = System.unique_integer([:positive])
+    name = "RepairTarget#{id}x"
+    player = %PlayerState{character_id: id, account_id: id, character_name: name}
+    :ok = DirectoryHelpers.register_player(player, pid)
+    {pid, id, name}
   end
 
   test "name" do
@@ -33,20 +31,20 @@ defmodule Aesir.ZoneServer.Gm.Commands.RepairAllTest do
   end
 
   test "integer arg resolves the target via the registry" do
-    target = register_target(2000, "TargetChar")
+    {target, id, name} = register_target()
 
-    assert {:ok, msg} = RepairAll.execute(["2000"], ctx())
-    assert msg == "Repaired all broken items for TargetChar"
+    assert {:ok, msg} = RepairAll.execute(["#{id}"], ctx())
+    assert msg == "Repaired all broken items for #{name}"
 
     assert {:messages, [{:"$gen_cast", {:inventory, :repair_all}}]} =
              Process.info(target, :messages)
   end
 
   test "name arg resolves the target by case-insensitive name" do
-    target = register_target(3000, "TargetChar")
+    {target, _id, name} = register_target()
 
-    assert {:ok, msg} = RepairAll.execute(["targetchar"], ctx())
-    assert msg == "Repaired all broken items for TargetChar"
+    assert {:ok, msg} = RepairAll.execute([String.downcase(name)], ctx())
+    assert msg == "Repaired all broken items for #{name}"
 
     assert {:messages, [{:"$gen_cast", {:inventory, :repair_all}}]} =
              Process.info(target, :messages)

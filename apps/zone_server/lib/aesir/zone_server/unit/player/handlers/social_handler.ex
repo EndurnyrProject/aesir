@@ -12,6 +12,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
   `subscribe_party/1`, and `subscribe_guild/1` return the bare session map since
   they run mid-flow (from `PartyHandler`/`GuildHandler` dispatch or `init/1`),
   not as dispatch entry points.
+
+  Party invites, guild invites and alliance requests cross from the sender's
+  session to the target's through `request/5` and `info/2`.
   """
 
   require Logger
@@ -39,8 +42,31 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler
   alias Aesir.ZoneServer.Unit.Player.PartySync
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
   alias Aesir.ZoneServer.Unit.Player.StateCommit
   alias Phoenix.PubSub
+
+  @request_timeout_ms 5_000
+
+  @doc """
+  Sends an invite or alliance request to the target's session, which takes or
+  refuses it and answers with a message, so neither session waits on the other.
+  `target_name` goes into the acknowledgement of a party invite.
+
+  The sender's client is told the outcome once, when the answer arrives. After
+  5 s without one it is told the target is offline. The target may have taken
+  the request even then, so it is never sent again and a later answer is
+  ignored.
+  """
+  @spec request(SessionState.t(), atom(), pid(), map(), String.t()) :: SessionState.t()
+  def request(state, kind, target_pid, payload, target_name \\ "") do
+    ref = make_ref()
+    timer = SessionTimers.send_after({:social, {:unanswered, ref}}, @request_timeout_ms)
+    send(target_pid, {:social, {:request, kind, payload, {self(), ref}}})
+
+    pending = %{kind: kind, target_name: target_name, timer: timer}
+    %{state | social_requests: Map.put(state.social_requests, ref, pending)}
+  end
 
   @doc """
   Routes a `:social`-enveloped session message to its handler. `PlayerSession`'s
@@ -73,12 +99,51 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
   def info({:guild_skill_update, guild_state}, state),
     do: guild_skills_updated(guild_state, state)
 
+  def info({:request, kind, payload, {sender_pid, ref}}, state) do
+    {:reply, result, state} = receive_request(kind, payload, state)
+    send(sender_pid, {:social, {:answered, ref, result}})
+    {:noreply, state}
+  end
+
+  def info({:answered, ref, result}, state), do: settle_request(ref, result, state)
+  def info({:unanswered, ref}, state), do: settle_request(ref, {:error, :target_offline}, state)
+
   # A party or guild chat line, published by `ChatHandler` on the topic this
   # session subscribed to when it joined.
   def info({:chat_line, packet}, state) do
     MessageRouter.send_to(state.connection_pid, packet)
     {:noreply, state}
   end
+
+  defp receive_request(:party_invite, invite, state),
+    do: PartyHandler.handle_invite_delivery(invite, state)
+
+  defp receive_request(:guild_invite, invite, state),
+    do: GuildHandler.handle_invite_delivery(invite, state)
+
+  defp receive_request(:alliance_request, request, state),
+    do: GuildHandler.handle_alliance_delivery(request, state)
+
+  # The first answer, or giving up, spends the request; anything later is dropped.
+  defp settle_request(ref, result, state) do
+    case Map.pop(state.social_requests, ref) do
+      {nil, _requests} ->
+        {:noreply, state}
+
+      {request, requests} ->
+        SessionTimers.cancel(request.timer)
+        acknowledge(request, result, %{state | social_requests: requests})
+    end
+  end
+
+  defp acknowledge(%{kind: :party_invite, target_name: name}, result, state),
+    do: PartyHandler.acknowledge_invite(result, name, state)
+
+  defp acknowledge(%{kind: :guild_invite}, result, state),
+    do: GuildHandler.acknowledge("invite", result, state)
+
+  defp acknowledge(%{kind: :alliance_request}, result, state),
+    do: GuildHandler.acknowledge("alliance_request", result, state)
 
   @doc """
   Subscribes the calling session to a party it just created or joined

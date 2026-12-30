@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
   alias Aesir.Net.ChatLine
   alias Aesir.Net.ChatNotice
   alias Aesir.Net.ChatSend
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler
@@ -72,6 +73,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
     in_view(char_id)
   end
 
+  # Another player in the directory, whose session forwards its casts to the test.
+  defp online_player do
+    {:ok, pid} = MockOtherPlayerSession.start_link(self())
+    id = unique_id()
+    name = "Friend#{id}x"
+    player = %PlayerState{character_id: id, account_id: id, character_name: name}
+    :ok = DirectoryHelpers.register_player(player, pid)
+    name
+  end
+
   defp in_view(char_id), do: SpatialIndex.add_player(char_id, 151, 150, "prontera")
 
   defp unique_id, do: System.unique_integer([:positive])
@@ -134,9 +145,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
     Phoenix.PubSub.subscribe(Aesir.PubSub, "guild:#{guild_id}")
     ServerPubSub.subscribe_to_announcements()
 
+    friend = online_player()
     {:ok, pid} = MockOtherPlayerSession.start_link(self())
     stub(UnitRegistry, :get_player_pid, fn 2 -> {:ok, pid} end)
-    stub(UnitRegistry, :find_char_id_by_name, fn "Friend" -> {:ok, 2} end)
     in_view(2)
 
     state =
@@ -147,7 +158,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
       )
 
     for channel <- [:CHAT_LOCAL, :CHAT_WHISPER, :CHAT_PARTY, :CHAT_GUILD, :CHAT_TRADE] do
-      say(state, channel: channel, text: text, whisper_to: "Friend")
+      say(state, channel: channel, text: text, whisper_to: friend)
     end
 
     refute_received {:send, _channel, _payload}
@@ -251,17 +262,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
 
   describe "CHAT_WHISPER" do
     test "reaches the named player and the sender, naming the recipient" do
-      expect(UnitRegistry, :find_char_id_by_name, fn "Friend" -> {:ok, 2} end)
-      other_player(2)
+      friend = online_player()
 
-      say(state_for(), channel: :CHAT_WHISPER, text: "psst", whisper_to: "Friend")
+      say(state_for(), channel: :CHAT_WHISPER, text: "psst", whisper_to: friend)
 
       line = %ChatLine{
         channel: :CHAT_WHISPER,
         sender_gid: @char_id,
         sender_name: @char_name,
         text: "psst",
-        whisper_to: "Friend"
+        whisper_to: friend
       }
 
       assert_receive {:send, :world, {:chat_line, ^line}}
@@ -269,18 +279,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandlerChatTest do
     end
 
     test "a whisper to oneself arrives once" do
-      expect(UnitRegistry, :find_char_id_by_name, fn @char_name -> {:ok, @char_id} end)
-      reject(&UnitRegistry.get_player_pid/1)
+      id = unique_id()
+      name = "Loner#{id}x"
+      state = state_for(character_id: id, account_id: id, character_name: name)
+      :ok = DirectoryHelpers.register_player(state.game_state, self())
 
-      say(state_for(), channel: :CHAT_WHISPER, text: "note", whisper_to: @char_name)
+      say(state, channel: :CHAT_WHISPER, text: "note", whisper_to: name)
 
-      assert_receive {:send, :world, {:chat_line, %ChatLine{whisper_to: @char_name}}}
+      assert_receive {:send, :world, {:chat_line, %ChatLine{whisper_to: ^name}}}
       refute_received {:send, _channel, _payload}
+      refute_received {:"$gen_cast", _cast}
     end
 
     test "an offline recipient gets the sender a notice" do
-      expect(UnitRegistry, :find_char_id_by_name, fn "Ghost" -> {:error, :not_found} end)
-
       say(state_for(), channel: :CHAT_WHISPER, text: "psst", whisper_to: "Ghost")
 
       assert_receive {:send, :world,

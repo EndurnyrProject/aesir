@@ -12,7 +12,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ChatHandler do
     session, the sender included, is subscribed to.
   - `CHAT_TRADE`: the inter-server announcement topic, which every map
     coordinator fans out to its players, the sender included.
-  - `CHAT_WHISPER`: the named player and the sender.
+  - `CHAT_WHISPER`: the named player, on any node, and the sender. The name is
+    matched whole, whatever its case.
 
   Refusals the player should see come back as an error `ChatNotice`. GM commands
   are not chat: they arrive as their own `GmCommand` message.
@@ -28,9 +29,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ChatHandler do
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.ActionBlocks
+  alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.InventoryView
+  alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
-  alias Aesir.ZoneServer.Unit.UnitRegistry
   alias Phoenix.PubSub
 
   @chat_max_size 255
@@ -117,14 +119,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ChatHandler do
   defp deliver(:CHAT_TRADE, packet, _msg, _state), do: ServerPubSub.broadcast_announcement(packet)
 
   defp deliver(:CHAT_WHISPER, packet, %ChatSend{whisper_to: name}, state) do
-    # NOTE: whispers resolve on this node only, look the name up cluster-wide once a second zone node runs
-    case UnitRegistry.find_char_id_by_name(name) do
-      {:ok, target_id} ->
+    case Directory.by_name(name) do
+      {:ok, target} ->
         packet = %{packet | whisper_to: name}
         MessageRouter.send_to(state.connection_pid, packet)
-        if target_id != state.game_state.character_id, do: Broadcast.to_player(target_id, packet)
 
-      {:error, :not_found} ->
+        if target.char_id != state.game_state.character_id,
+          do: PlayerSession.send_packet(target.pid, packet)
+
+      {:error, :not_online} ->
         refuse(state, "#{name} is not online.")
     end
   end

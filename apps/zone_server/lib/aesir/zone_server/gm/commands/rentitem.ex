@@ -1,10 +1,12 @@
 defmodule Aesir.ZoneServer.Gm.Commands.Rentitem do
   @moduledoc """
   `@rentitem <item_id> <seconds> [char_name | char_id]` - gives a time-limited
-  rental item to an online player (self by default).
+  rental item to an online player (self by default). The target's session grants
+  it and reports back, so the issuer's never waits.
   """
   @behaviour Aesir.ZoneServer.Gm.Command
 
+  alias Aesir.Net.ChatNotice
   alias Aesir.ZoneServer.Gm.Recipient
   alias Aesir.ZoneServer.Mmo.ItemManagement
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
@@ -30,10 +32,20 @@ defmodule Aesir.ZoneServer.Gm.Commands.Rentitem do
   end
 
   defp rent(pid, item_id, seconds, item_name, target_name) do
-    case PlayerSession.script_apply(pid, {:give_item_rental, item_id, seconds, []}) do
-      {:ok, _game_state} -> {:ok, "Rented #{seconds}s #{item_name} to #{target_name}"}
-      {:error, reason} -> {:error, error_message(reason)}
-    end
+    issuer = self()
+
+    PlayerSession.script_apply(pid, {:give_item_rental, item_id, seconds, []}, fn result ->
+      notice =
+        case result do
+          {:ok, _game_state} ->
+            %ChatNotice{kind: :INFO, text: "Rented #{seconds}s #{item_name} to #{target_name}"}
+
+          {:error, reason} ->
+            %ChatNotice{kind: :ERROR, text: error_message(reason)}
+        end
+
+      PlayerSession.send_packet(issuer, notice)
+    end)
   end
 
   defp parse([id, seconds | rest]) do
@@ -56,4 +68,5 @@ defmodule Aesir.ZoneServer.Gm.Commands.Rentitem do
   defp error_message(:not_rentable), do: "Item is not rentable"
   defp error_message(:inventory_full), do: "Inventory full"
   defp error_message(:bad_duration), do: "Invalid duration"
+  defp error_message(reason), do: "Item not rented: #{inspect(reason)}"
 end

@@ -11,11 +11,11 @@ defmodule Aesir.ZoneServer.Gm.DispatcherTest do
   alias Aesir.Net.ChatNotice
   alias Aesir.ZoneServer.Db.Layout
   alias Aesir.ZoneServer.DbTestSetup
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Gm.Dispatcher
   alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
   alias Aesir.ZoneServer.Mmo.Woe.Server
   alias Aesir.ZoneServer.Unit.Player.PlayerState
-  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :verify_on_exit!
   setup :set_mimic_from_context
@@ -176,29 +176,30 @@ defmodule Aesir.ZoneServer.Gm.DispatcherTest do
     setup_ets_tables(context)
     target = start_supervised!({Task, fn -> receive do: (:stop -> :ok) end})
 
-    UnitRegistry.register_player(
-      %PlayerState{character_id: 2000, account_id: 1, character_name: "Target Char"},
-      target
-    )
+    id = System.unique_integer([:positive])
+    name = "Logged Char#{id}x"
+    player = %PlayerState{character_id: id, account_id: id, character_name: name}
+    :ok = DirectoryHelpers.register_player(player, target)
 
     account = seed_account(4)
     ctx = ctx_for(account)
-    log = capture_log(fn -> Dispatcher.dispatch("@ZeNy 333 Target Char", ctx) end)
-    assert %ChatNotice{kind: :INFO, text: "Gave 333 Zeny to Target Char"} = receive_notice()
+    log = capture_log(fn -> Dispatcher.dispatch("@ZeNy 333 #{name}", ctx) end)
+    message = "Gave 333 Zeny to #{name}"
+    assert %ChatNotice{kind: :INFO, text: ^message} = receive_notice()
 
     for value <- [
           "gm_command",
           "account_id: #{account.id}",
           "character_id: 1000",
           "group_id: 4",
-          "target_id: 2000",
+          "target_id: #{id}",
           "command: \"zeny\"",
           "scope: :char_command",
           "outcome: :accepted"
         ],
         do: assert(log =~ value)
 
-    for value <- ["Target Char", "password", "333 Target"], do: refute(log =~ value)
+    for value <- ["Logged Char", "password", "333 Logged"], do: refute(log =~ value)
     denied = capture_log(fn -> Dispatcher.dispatch("@AgitStart secret_payload", ctx) end)
     assert denied =~ "outcome: :denied"
     refute denied =~ "secret_payload"

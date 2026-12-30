@@ -3,9 +3,9 @@ defmodule Aesir.ZoneServer.Gm.Commands.ZenyTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Gm.Commands.Zeny
   alias Aesir.ZoneServer.Unit.Player.PlayerState
-  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   setup :setup_ets_tables
 
@@ -19,16 +19,33 @@ defmodule Aesir.ZoneServer.Gm.Commands.ZenyTest do
   test "grants zeny to a named online character" do
     target = start_supervised!({Task, fn -> receive do: (:stop -> :ok) end})
 
-    UnitRegistry.register_player(
-      %PlayerState{character_id: 2000, account_id: 1, character_name: "Target Char"},
-      target
-    )
+    id = System.unique_integer([:positive])
+    player = %PlayerState{character_id: id, account_id: id, character_name: "Zeny Char#{id}x"}
+    :ok = DirectoryHelpers.register_player(player, target)
 
-    assert {:ok, "Gave 500 Zeny to Target Char"} =
-             Zeny.execute(["500", "target", "char"], ctx())
+    assert {:ok, message} = Zeny.execute(["500", "zeny", "char#{id}x"], ctx())
+    assert message == "Gave 500 Zeny to Zeny Char#{id}x"
 
     assert {:messages, [{:"$gen_cast", {:npc, {:credit_zeny, 500}}}]} =
              Process.info(target, :messages)
+  end
+
+  test "a name cut short finds its only player, and nobody when it fits several" do
+    [first, second] =
+      for suffix <- ["ar", "AS"] do
+        target = start_supervised!({Task, fn -> receive do: (:stop -> :ok) end}, id: suffix)
+        id = System.unique_integer([:positive])
+        player = %PlayerState{character_id: id, account_id: id, character_name: "Nyxe#{suffix}"}
+        :ok = DirectoryHelpers.register_player(player, target)
+        target
+      end
+
+    assert {:ok, "Gave 7 Zeny to NyxeAS"} = Zeny.execute(["7", "nyxeas"], ctx())
+    assert {:error, "Player not online"} = Zeny.execute(["9", "nyxea"], ctx())
+    assert {:messages, []} = Process.info(first, :messages)
+
+    assert {:messages, [{:"$gen_cast", {:npc, {:credit_zeny, 7}}}]} =
+             Process.info(second, :messages)
   end
 
   test "rejects missing, invalid and non-positive amounts" do

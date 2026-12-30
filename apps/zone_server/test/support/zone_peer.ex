@@ -3,7 +3,14 @@ defmodule Aesir.ZoneServer.ZonePeer do
   import Aesir.TestWait
   import ExUnit.Callbacks, only: [on_exit: 1]
 
+  alias Aesir.Repo
   alias Aesir.ZoneServer.StandInZone
+  alias Aesir.ZoneServer.Unit.Player.Directory
+  alias Aesir.ZoneServer.Unit.Player.PlayerSession
+  alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.SessionTimers
+  alias Aesir.ZoneServer.Unit.UnitRegistry
+  alias Ecto.Adapters.SQL.Sandbox
 
   @doc "Starts an isolated zone and waits for its boot batch."
   @spec start(keyword()) :: node()
@@ -16,6 +23,33 @@ defmodule Aesir.ZoneServer.ZonePeer do
     :ok = :erpc.call(peer, StandInZone, :start, [])
     assert_eventually(fn -> :erpc.call(peer, StandInZone, :booted?, []) end, 20_000)
     peer
+  end
+
+  @doc """
+  Gives every process of `peer` one database transaction, rolled back after the
+  test. Rows this node's test inserted are not visible in it.
+  """
+  @spec use_database(node()) :: :ok
+  def use_database(peer) do
+    owner = :erpc.call(peer, Sandbox, :start_owner!, [Repo, [shared: true]])
+    on_exit(fn -> :erpc.call(peer, Sandbox, :stop_owner, [owner]) end)
+  end
+
+  @doc """
+  Runs a player session on `peer` from `state`: the real message handling and
+  registrations, without the character load a login does.
+  """
+  @spec start_session(node(), SessionState.t()) :: pid()
+  def start_session(peer, state),
+    do: :erpc.call(peer, :proc_lib, :spawn, [__MODULE__, :run_session, [state]])
+
+  @doc false
+  @spec run_session(SessionState.t()) :: no_return()
+  def run_session(state) do
+    :ok = SessionTimers.init()
+    :ok = UnitRegistry.register_player(state.game_state, self())
+    {:ok, _entry} = Directory.register(state.game_state)
+    :gen_server.enter_loop(PlayerSession, [], state)
   end
 
   @doc "Records the effect only after the caller has timed out."
