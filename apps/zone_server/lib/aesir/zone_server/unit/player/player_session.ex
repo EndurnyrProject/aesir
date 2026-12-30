@@ -1520,6 +1520,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   def handle_info({:timeout, _stale, {:logout, :linger_expired}}, state), do: {:noreply, state}
 
+  # Another connection logged the character in: this session saves and ends even while it lingers.
+  def handle_info({:logout, :taken_over}, %{game_state: game_state} = state) do
+    Logger.info("Player #{game_state.character_id} logged out for a new login")
+    stop_after_swing(state)
+  end
+
   def handle_info({:logout, :parked_expired}, %{parked_swing: parked} = state)
       when not is_nil(parked),
       do: {:stop, :normal, state}

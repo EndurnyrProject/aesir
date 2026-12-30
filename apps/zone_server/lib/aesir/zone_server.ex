@@ -4,7 +4,8 @@ defmodule Aesir.ZoneServer do
 
     Implements the `Aesir.Commons.Network.QuicConnection` behaviour: handles the
     Control-channel handshake (`Hello`/`HelloAck`), the entry/auth flow
-    (`SessionAuth` -> load character -> start player -> `EnterAck`)
+    (`SessionAuth` -> log out a live session of the character -> load character ->
+    start player -> `EnterAck`)
   """
   @behaviour Aesir.Commons.Network.QuicConnection
 
@@ -60,6 +61,7 @@ defmodule Aesir.ZoneServer do
     with {:ok, _session} <- SessionManager.validate_session(account_id, login_id1, login_id2),
          :ok <- verify_zone_token(account_id, char_id, auth.zone_auth_token),
          updated_session <- build_session_data(session_data, auth),
+         :ok <- PlayerSupervisor.take_over(char_id),
          {:ok, character} <- CharacterLoader.load_character(char_id, account_id),
          :ok <- ensure_map_local(character.last_map),
          {:ok, player_pid} <-

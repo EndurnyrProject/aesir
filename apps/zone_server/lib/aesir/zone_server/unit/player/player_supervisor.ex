@@ -5,13 +5,14 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
 
   A session saves and leaves the world in its `terminate/2`, and it does not
   trap exits, so a supervisor's shutdown signal ends it without that logout.
-  Whoever ends a live session on purpose goes through `stop_all/0` or a
-  re-entry in `start_player/1`, which ask the session to stop instead.
+  Whoever ends a live session on purpose goes through `stop_all/0`, a re-entry
+  in `start_player/1` or `take_over/2`, which ask the session to stop instead.
   """
   use DynamicSupervisor
 
   require Logger
 
+  alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   # A logout waits up to 5 s for an `OnTimerQuit` handler before it saves.
@@ -31,8 +32,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
   end
 
   @doc """
-  Starts a player session, replacing the current owner on re-entry.
-  If another connection wins the retry, leave its session alone.
+  Starts a player session. On a re-entry it replaces the character's current
+  session, unless another connection wins the retry.
+
+  An `entry: :login` never replaces one: `take_over/2` already logged out the
+  session it found, so one running now belongs to another login, and will save
+  over what this one loaded. It answers `{:error, :already_online}`.
   """
   def start_player(args) do
     character = args[:character] || args["character"]
@@ -47,7 +52,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
       ]
     }
 
-    case start_or_replace(child_spec, character.id) do
+    case start_session(args[:entry], child_spec, character.id) do
       {:ok, pid} ->
         Logger.info(
           "Started player session for #{character.name} (#{character.id}) with PID #{inspect(pid)}"
@@ -62,13 +67,70 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
   end
 
   @doc """
+  Logs out whichever session holds the character, on any node, and answers `:ok`
+  once it has stopped, so that a login then reads what it saved.
+
+  The request is an ordinary message: a session the player left forwards it and
+  goes down after the one that took over, with the same reason. A session that
+  is still up after `timeout` ms, or whose end is only known as a lost
+  connection, may still write, so the character stays refused.
+  """
+  @spec take_over(pos_integer(), non_neg_integer()) :: :ok | {:error, :already_online}
+  def take_over(char_id, timeout \\ @stop_timeout),
+    do: take_over(char_id, System.monotonic_time(:millisecond) + timeout, nil)
+
+  # The directory can name a stopped session for a moment.
+  defp take_over(char_id, deadline, stopped) do
+    case Directory.whereis(char_id) do
+      {:ok, %{pid: pid}} when pid != stopped ->
+        with :ok <- await_logout(char_id, pid, deadline) do
+          # The row of a session that was killed would hide a later one elsewhere.
+          UnitRegistry.unregister_player(char_id, pid)
+          take_over(char_id, deadline, pid)
+        end
+
+      _free ->
+        :ok
+    end
+  end
+
+  defp await_logout(char_id, pid, deadline) do
+    Logger.warning(
+      "Logging out player session #{inspect(pid)} of char_id #{char_id} for a new login"
+    )
+
+    ref = Process.monitor(pid)
+    send(pid, {:logout, :taken_over})
+
+    receive do
+      {:DOWN, ^ref, :process, ^pid, :noconnection} ->
+        Logger.warning("Lost contact with player session #{inspect(pid)} during its logout")
+        {:error, :already_online}
+
+      {:DOWN, ^ref, :process, ^pid, _reason} ->
+        :ok
+    after
+      max(deadline - System.monotonic_time(:millisecond), 0) ->
+        Process.demonitor(ref, [:flush])
+        Logger.warning("Player session #{inspect(pid)} did not finish its logout in time")
+        {:error, :already_online}
+    end
+  end
+
+  @doc """
   Gets a player session PID by character ID.
   """
   def get_player_pid(char_id) do
     UnitRegistry.get_player_pid(char_id)
   end
 
-  defp start_or_replace(child_spec, char_id) do
+  defp start_session(:login, child_spec, _char_id) do
+    with {:error, {:already_started, _winner}} <-
+           DynamicSupervisor.start_child(__MODULE__, child_spec),
+         do: {:error, :already_online}
+  end
+
+  defp start_session(_re_entry, child_spec, char_id) do
     with {:error, {:already_started, pid}} <-
            DynamicSupervisor.start_child(__MODULE__, child_spec) do
       Logger.warning(
