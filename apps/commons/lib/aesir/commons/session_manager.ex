@@ -14,6 +14,8 @@ defmodule Aesir.Commons.SessionManager do
   alias Aesir.Commons.InterServer.Schemas.ServerStatus
   alias Aesir.Commons.InterServer.Schemas.Session
 
+  @type handoff :: Session.handoff()
+
   @session_ttl :timer.hours(1)
   @read_retries 10
   @read_interval_ms 50
@@ -52,16 +54,19 @@ defmodule Aesir.Commons.SessionManager do
   Mints a single-use, character-bound zone-entry token and stores it on the
   session. Returned to the client (via the char server) so it can prove it
   passed character selection when it connects to the zone server.
+
+  A move to another zone node passes `handoff`, which `consume_zone_token/3`
+  answers. An account holds one token: issuing replaces the previous one.
   """
-  @spec issue_zone_token(non_neg_integer(), non_neg_integer()) ::
+  @spec issue_zone_token(non_neg_integer(), non_neg_integer(), handoff() | nil) ::
           {:ok, binary()} | {:error, :session_not_found}
-  def issue_zone_token(account_id, char_id) do
+  def issue_zone_token(account_id, char_id, handoff \\ nil) do
     token = :crypto.strong_rand_bytes(32)
 
     case lookup_pid({:session, account_id}) do
       {:ok, pid} ->
         try do
-          Entry.update(pid, &Session.put_zone_token(&1, char_id, token))
+          Entry.update(pid, &Session.put_zone_token(&1, char_id, token, handoff))
           {:ok, token}
         catch
           :exit, _ -> {:error, :session_not_found}
@@ -75,16 +80,20 @@ defmodule Aesir.Commons.SessionManager do
   @doc """
   Atomically validates and consumes the single-use zone-entry token bound to
   `char_id`. Succeeds at most once per issued token; subsequent attempts fail.
+
+  Answers `:ok` for a character selection and `{:handoff, handoff}` for a move
+  between zone nodes. An abandoned move consumes its own token to invalidate it;
+  a token issued since then is left alone.
   """
   @spec consume_zone_token(non_neg_integer(), non_neg_integer(), binary()) ::
-          :ok | {:error, :invalid_zone_token | :session_not_found}
+          :ok | {:handoff, handoff()} | {:error, :invalid_zone_token | :session_not_found}
   def consume_zone_token(account_id, char_id, token) do
     case lookup_pid({:session, account_id}) do
       {:ok, pid} ->
         try do
           Entry.get_and_update(pid, fn session ->
             if Session.valid_zone_token?(session, char_id, token) do
-              {:ok, Session.clear_zone_token(session)}
+              {zone_token_answer(session), Session.clear_zone_token(session)}
             else
               {{:error, :invalid_zone_token}, session}
             end
@@ -97,6 +106,9 @@ defmodule Aesir.Commons.SessionManager do
         {:error, :session_not_found}
     end
   end
+
+  defp zone_token_answer(%Session{zone_auth_handoff: nil}), do: :ok
+  defp zone_token_answer(%Session{zone_auth_handoff: handoff}), do: {:handoff, handoff}
 
   @spec end_session(non_neg_integer()) :: :ok
   def end_session(account_id) do

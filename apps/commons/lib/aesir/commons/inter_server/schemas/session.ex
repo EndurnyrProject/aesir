@@ -9,6 +9,9 @@ defmodule Aesir.Commons.InterServer.Schemas.Session do
   @type state :: :authenticating | :char_select | :in_game | :disconnected
   @type server :: :account_server | :char_server | :zone_server
 
+  @typedoc "A pending move between zone nodes: the session to import from and the destination map."
+  @type handoff :: %{from: pid(), map: String.t()}
+
   typedstruct do
     field :account_id, non_neg_integer(), enforce: true
     field :login_id1, non_neg_integer()
@@ -20,6 +23,7 @@ defmodule Aesir.Commons.InterServer.Schemas.Session do
     field :current_char_id, non_neg_integer()
     field :zone_auth_token, binary()
     field :zone_auth_char_id, non_neg_integer()
+    field :zone_auth_handoff, handoff()
     field :node, node()
     field :created_at, DateTime.t()
     field :last_activity, DateTime.t()
@@ -68,12 +72,18 @@ defmodule Aesir.Commons.InterServer.Schemas.Session do
       })
 
   @doc """
-  Stores a single-use zone-entry token bound to `char_id`, issued when the
-  player selects a character on the char server.
+  Stores a single-use zone-entry token bound to `char_id`, replacing any earlier
+  one. `handoff` is nil when the player selects a character on the char server,
+  and describes the move when a character changes zone node.
   """
-  @spec put_zone_token(t(), non_neg_integer(), binary()) :: t()
-  def put_zone_token(session, char_id, token) do
-    update_activity(%{session | zone_auth_token: token, zone_auth_char_id: char_id})
+  @spec put_zone_token(t(), non_neg_integer(), binary(), handoff() | nil) :: t()
+  def put_zone_token(session, char_id, token, handoff) do
+    update_activity(%{
+      session
+      | zone_auth_token: token,
+        zone_auth_char_id: char_id,
+        zone_auth_handoff: handoff
+    })
   end
 
   @doc """
@@ -81,7 +91,7 @@ defmodule Aesir.Commons.InterServer.Schemas.Session do
   """
   @spec clear_zone_token(t()) :: t()
   def clear_zone_token(session) do
-    %{session | zone_auth_token: nil, zone_auth_char_id: nil}
+    %{session | zone_auth_token: nil, zone_auth_char_id: nil, zone_auth_handoff: nil}
   end
 
   @doc """
