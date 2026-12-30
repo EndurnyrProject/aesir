@@ -136,7 +136,8 @@ config :zone_server, assist_range: 11
 # Require a valid single-use zone-entry token (issued by the char server on
 # character selection) in SessionAuth before admitting a client to the zone.
 # Set to false only during a client rollout that does not yet echo the token;
-# while disabled, missing/invalid tokens are logged but still admitted.
+# while disabled, missing/invalid tokens are logged but still admitted. A move
+# between zone nodes always needs its token.
 config :zone_server, enforce_zone_auth_token: true
 
 # Reconcile persisted boss respawn deadlines during MechanicsSupervisor boot.

@@ -19,6 +19,7 @@ defmodule Aesir.Commons.SessionManager do
   @session_ttl :timer.hours(1)
   @read_retries 10
   @read_interval_ms 50
+  @handoff_token_prefix "handoff:"
 
   @spec create_session(non_neg_integer(), map()) :: :ok | {:error, term()}
   def create_session(account_id, session_data) do
@@ -56,12 +57,14 @@ defmodule Aesir.Commons.SessionManager do
   passed character selection when it connects to the zone server.
 
   A move to another zone node passes `handoff`, which `consume_zone_token/3`
-  answers. An account holds one token: issuing replaces the previous one.
+  answers. Its token is marked, so a used one is never taken for a login. An
+  account holds one token: issuing replaces the previous one.
   """
   @spec issue_zone_token(non_neg_integer(), non_neg_integer(), handoff() | nil) ::
           {:ok, binary()} | {:error, :session_not_found}
   def issue_zone_token(account_id, char_id, handoff \\ nil) do
-    token = :crypto.strong_rand_bytes(32)
+    prefix = if handoff, do: @handoff_token_prefix, else: ""
+    token = prefix <> :crypto.strong_rand_bytes(32)
 
     case lookup_pid({:session, account_id}) do
       {:ok, pid} ->
@@ -109,6 +112,23 @@ defmodule Aesir.Commons.SessionManager do
 
   defp zone_token_answer(%Session{zone_auth_handoff: nil}), do: :ok
   defp zone_token_answer(%Session{zone_auth_handoff: handoff}), do: {:handoff, handoff}
+
+  @doc """
+  Whether an entry whose `token` was refused belongs to a move between zone nodes:
+  it carries the token of a move, or the account has one pending. Such an entry is
+  never a login. A session that does not answer counts as a pending move.
+  """
+  @spec handoff_arrival?(non_neg_integer(), binary()) :: boolean()
+  def handoff_arrival?(_account_id, @handoff_token_prefix <> _random), do: true
+
+  def handoff_arrival?(account_id, _token) do
+    case lookup_pid({:session, account_id}) do
+      {:ok, pid} -> Entry.value(pid).zone_auth_handoff != nil
+      :error -> false
+    end
+  catch
+    :exit, _ -> true
+  end
 
   @spec end_session(non_neg_integer()) :: :ok
   def end_session(account_id) do

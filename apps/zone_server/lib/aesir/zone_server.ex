@@ -6,6 +6,9 @@ defmodule Aesir.ZoneServer do
     Control-channel handshake (`Hello`/`HelloAck`), the entry/auth flow
     (`SessionAuth` -> log out a live session of the character -> load character ->
     start player -> `EnterAck`)
+
+    A player that comes from another zone node is not loaded: its zone token names
+    the session that holds it, and the one started here takes it over from there.
   """
   @behaviour Aesir.Commons.Network.QuicConnection
 
@@ -59,28 +62,21 @@ defmodule Aesir.ZoneServer do
         session_data
       ) do
     with {:ok, _session} <- SessionManager.validate_session(account_id, login_id1, login_id2),
-         :ok <- verify_zone_token(account_id, char_id, auth.zone_auth_token),
-         updated_session <- build_session_data(session_data, auth),
-         :ok <- PlayerSupervisor.take_over(char_id),
-         {:ok, character} <- CharacterLoader.load_character(char_id, account_id),
-         :ok <- ensure_map_local(character.last_map),
-         {:ok, player_pid} <-
-           PlayerSupervisor.start_player(%{
-             entry: :login,
-             character: character,
-             connection_pid: self()
-           }),
-         final_session <- Map.put(updated_session, :player_session_pid, player_pid) do
+         {:ok, entry} <- verify_zone_token(account_id, char_id, auth.zone_auth_token),
+         {:ok, player_pid, {x, y}} <- enter(entry, account_id, char_id) do
       Logger.debug("Started PlayerSession #{inspect(player_pid)} for char #{char_id}")
 
       enter_ack = %EnterAck{
         account_id: account_id,
-        x: character.last_x,
-        y: character.last_y,
+        x: x,
+        y: y,
         dir: 0,
         start_time: System.system_time(:millisecond),
         font: 0
       }
+
+      final_session =
+        session_data |> build_session_data(auth) |> Map.put(:player_session_pid, player_pid)
 
       Metrics.entry(:zone_auth, :success)
       {:ok, final_session, [{:enter_ack, enter_ack}]}
@@ -169,23 +165,55 @@ defmodule Aesir.ZoneServer do
     end
   end
 
+  defp enter(:login, account_id, char_id) do
+    with :ok <- PlayerSupervisor.take_over(char_id),
+         {:ok, character} <- CharacterLoader.load_character(char_id, account_id),
+         :ok <- ensure_map_local(character.last_map),
+         {:ok, player_pid} <-
+           PlayerSupervisor.start_player(%{
+             entry: :login,
+             character: character,
+             connection_pid: self()
+           }) do
+      {:ok, player_pid, {character.last_x, character.last_y}}
+    end
+  end
+
+  # Refused before the import confirms, the player stays with the session it left,
+  # which saves it. After that, the end of this connection logs it out here.
+  defp enter({:handoff, handoff}, _account_id, char_id) do
+    with :ok <- ensure_map_local(handoff.map),
+         {:ok, player_pid} <-
+           PlayerSupervisor.start_player(%{
+             handoff: handoff,
+             char_id: char_id,
+             connection_pid: self()
+           }),
+         {:ok, {_map, x, y}} <- PlayerSession.await_import(player_pid) do
+      {:ok, player_pid, {x, y}}
+    end
+  end
+
   defp ensure_map_local(map),
     do: if(Owner.serves?(map), do: :ok, else: {:error, :map_unavailable})
 
   defp verify_zone_token(account_id, char_id, token) do
     case SessionManager.consume_zone_token(account_id, char_id, token) do
       :ok ->
-        :ok
+        {:ok, :login}
+
+      {:handoff, _handoff} = entry ->
+        {:ok, entry}
 
       {:error, reason} ->
-        if enforce_zone_token?() do
+        if enforce_zone_token?() or SessionManager.handoff_arrival?(account_id, token) do
           {:error, :invalid_zone_token}
         else
           Logger.warning(
             "Zone auth token #{reason} for account #{account_id} (char #{char_id}); allowing because enforcement is disabled"
           )
 
-          :ok
+          {:ok, :login}
         end
     end
   end

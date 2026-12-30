@@ -211,6 +211,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handoff do
 
     Enum.each(export.deferred, &GenServer.cast(self(), &1))
     state = WarpHandler.finish_arrival(state)
+    :ok = hold_presence(player)
     if System.monotonic_time(:millisecond) >= deadline, do: exit(:arrival_expired)
     GenServer.cast(export.source, :handoff_confirmed)
     state
@@ -444,7 +445,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handoff do
   def begin(%SessionState{handoff: %__MODULE__{ticket: ticket, began_at: nil} = handoff} = state) do
     %{game_state: player, connection_pid: connection} = state
     began_at = System.monotonic_time(:millisecond)
-    hold_presence(player)
+
+    if hold_presence(player) != :ok,
+      do: Logger.warning("Player #{player.character_id} changes node without its online presence")
+
     :ok = PubSub.subscribe_to_kicks(player.account_id)
     deadline = SessionTimers.send_after({:handoff, {:deadline, ticket.token}}, @arrival_ms)
 
@@ -467,13 +471,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handoff do
     }
   end
 
-  # The presence follows the connection of a player that arrived from another node.
+  # The presence follows the session, as after a login: one that followed the
+  # connection could end with it before the session keeps it for a combat logout.
   defp hold_presence(%PlayerState{character_id: id, account_id: account}) do
-    with {:ok, %{character_id: ^id} = user} <- SessionManager.get_online_user(account),
-         :ok <- SessionManager.rebind_online(account, user, self()) do
-      :ok
-    else
-      _not_held -> Logger.warning("Player #{id} changes node without its online presence")
+    case SessionManager.get_online_user(account) do
+      {:ok, %{character_id: ^id} = user} ->
+        SessionManager.rebind_online(account, %{user | server_node: node()}, self())
+
+      _not_held ->
+        {:error, :not_found}
     end
   end
 

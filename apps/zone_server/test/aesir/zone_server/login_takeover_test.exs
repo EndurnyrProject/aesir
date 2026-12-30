@@ -56,6 +56,29 @@ defmodule Aesir.ZoneServer.LoginTakeoverTest do
     GenServer.stop(new)
   end
 
+  test "without token enforcement a login with a missing or wrong token still enters", %{
+    character: %{id: id, account_id: account}
+  } do
+    Application.put_env(:zone_server, :enforce_zone_auth_token, false)
+    on_exit(fn -> Application.put_env(:zone_server, :enforce_zone_auth_token, true) end)
+    {:ok, _not_echoed} = SessionManager.issue_zone_token(account, id)
+
+    for token <- ["", <<1>>] do
+      auth = %SessionAuth{
+        account_id: account,
+        char_id: id,
+        login_id1: 1,
+        login_id2: 2,
+        zone_auth_token: token
+      }
+
+      assert {:ok, %{player_session_pid: pid}, [{:enter_ack, %EnterAck{x: 150, y: 150}}]} =
+               ZoneServer.handle_message(auth, :control, %{})
+
+      GenServer.stop(pid)
+    end
+  end
+
   test "a login through a session that was left waits for the one it forwards to", %{
     character: character
   } do
