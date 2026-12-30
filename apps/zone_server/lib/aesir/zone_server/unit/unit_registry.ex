@@ -419,6 +419,24 @@ defmodule Aesir.ZoneServer.Unit.UnitRegistry do
     write_combat_flags(char_id, PlayerState.combat_flags(state))
   end
 
+  @doc "Records the session a departing player's relay forwards to."
+  @spec mark_moved(pos_integer(), pid()) :: :ok
+  def mark_moved(id, target) do
+    :ets.insert(table_for(:unit_registry), {{:moved, id}, target})
+    :ok
+  end
+
+  @doc "Returns the relay target when the local player row is gone."
+  @spec moved_to(pos_integer()) :: pid() | nil
+  def moved_to(id), do: :ets.lookup_element(table_for(:unit_registry), {:moved, id}, 2, nil)
+
+  @doc "Removes only this relay's mark, not a later transfer's."
+  @spec clear_moved(pos_integer(), pid()) :: :ok
+  def clear_moved(id, target) do
+    :ets.delete_object(table_for(:unit_registry), {{:moved, id}, target})
+    :ok
+  end
+
   @doc "Checks a player's job without copying inventory and equipment into the hit resolver."
   @spec player_job_id(integer()) :: non_neg_integer() | nil
   def player_job_id(id) do
