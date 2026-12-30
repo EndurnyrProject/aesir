@@ -277,6 +277,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   # left the world, from where it last stood.
   defp land(%Landing{caster: {:homunculus, gid}} = landing, %SessionState{} = state) do
     with {:ok, homunculus, active?} <- homunculus_view(state, gid),
+         true <- not active? or homunculus.map_name == state.game_state.map_name,
          {:ok, _pid, target, _kind} <- resolve(landing.impact, homunculus),
          {:ok, target} <- batch_view(landing.impact.target, target) do
       case landing.land.(homunculus, target) do
@@ -343,6 +344,10 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DelayedHit do
   @doc "Whether this process is landing a delayed hit now."
   @spec landing?() :: boolean()
   def landing?, do: Process.get(@landing) != nil
+
+  @doc "Whether any hit in this session is waiting to land or still applying its effects."
+  @spec pending?() :: boolean()
+  def pending?, do: landing?() or map_size(Process.get(@ledger, %{})) > 0
 
   @doc "Whether this process holds a pending (or landing) hit of `caster`."
   @spec pending?(caster()) :: boolean()
