@@ -44,6 +44,9 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
   `map_move_hold` is set while `WarpHandler.holding_map_move/3` runs: `:holding`
   until a warp inside it holds its `MapMove` back, `:pending` after; `nil`
   otherwise.
+
+  `handoff` is the player's move to another zone node, from the ticket until this
+  session gives the character up or logs it out; `nil` otherwise.
   """
 
   use TypedStruct
@@ -58,6 +61,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
   alias Aesir.ZoneServer.Unit.Pet.Runtime, as: PetRuntime
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcTimerHandler
+  alias Aesir.ZoneServer.Unit.Player.Handoff
   alias Aesir.ZoneServer.Unit.Player.NaturalHeal.Timing
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -184,6 +188,7 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
     field :castle_regen_map, String.t()
     field :equip_regen_generation, non_neg_integer()
     field :map_move_hold, :holding | :pending
+    field :handoff, Handoff.t()
 
     field :swing_landing, %{
       swing: reference(),

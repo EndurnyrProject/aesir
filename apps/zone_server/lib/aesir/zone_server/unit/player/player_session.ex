@@ -11,6 +11,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   use GenServer, restart: :temporary
 
+  import Aesir.ZoneServer.Unit.Player.Handoff, only: [redirected?: 1]
+
   require Logger
 
   alias Aesir.Commons.Auth
@@ -76,6 +78,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.WarmthHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler
+  alias Aesir.ZoneServer.Unit.Player.Handoff
   alias Aesir.ZoneServer.Unit.Player.Invincibility
   alias Aesir.ZoneServer.Unit.Player.Logout
   alias Aesir.ZoneServer.Unit.Player.PartySync
@@ -1199,7 +1202,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   def handle_info({:movement, :movement_completed}, %{game_state: game_state} = state) do
     # Save position to database asynchronously
-    {map, x, y} = PlayerState.saved_point(game_state)
+    {map, x, y} = PlayerState.saved_point(game_state, Handoff.flag_reader(state))
     CharacterPersistence.update_position(game_state.character_id, x, y, map, async: true)
 
     # Orchestrate based on action state and movement intent
@@ -1459,12 +1462,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     {:noreply, NpcInteractionHandler.script_ended(state)}
   end
 
-  # A frame of a script running in its own process, already routed.
+  # A frame of a script running in its own process, already routed, or one of
+  # this session's own while its client is on the way to another node.
   @impl true
-  def handle_info({:send, _channel, _payload} = frame, state) do
-    send(state.connection_pid, frame)
-    {:noreply, state}
-  end
+  def handle_info({:send, _channel, _payload} = frame, state),
+    do: {:noreply, Handoff.send_frame(state, frame)}
 
   # A queued NPC event's dequeue delay elapsed.
   @impl true
@@ -1523,6 +1525,23 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   # Another connection logged the character in: this session saves and ends even while it lingers.
   def handle_info({:logout, :taken_over}, %{game_state: game_state} = state) do
     Logger.info("Player #{game_state.character_id} logged out for a new login")
+    stop_after_swing(state)
+  end
+
+  def handle_info(
+        {:handoff, {:deadline, token}},
+        %{handoff: %Handoff{ticket: %{token: token}}, game_state: game_state} = state
+      ) do
+    Logger.info("Player #{game_state.character_id} did not reach the other node in time")
+    stop_after_swing(state)
+  end
+
+  def handle_info({:handoff, {:deadline, _stale}}, state), do: {:noreply, state}
+
+  # Heard here only while the client is on the way to another node: a connection
+  # takes its account's kicks itself.
+  def handle_info({:player_event, %{event: "kick_connection", reason: reason}}, state) do
+    Logger.info("Player #{state.game_state.character_id} kicked on its way: #{reason}")
     stop_after_swing(state)
   end
 
@@ -1695,6 +1714,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   def handle_cast({:movement, {:walk_delay, duration}}, state) do
     MovementHandler.handle_walk_delay(state, duration)
   end
+
+  @impl true
+  def handle_cast({:movement, warp} = request, state)
+      when redirected?(state) and elem(warp, 0) in [:warp, :warp_with_fee, :castle_ejection],
+      do: {:noreply, Handoff.defer_warp(state, request)}
 
   @impl true
   def handle_cast({:movement, {:warp, map_name, x, y}}, state) do
@@ -2182,6 +2206,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
         reason,
         %{game_state: _game_state, connection_monitor_ref: connection_monitor_ref} = state
       ) do
+    state = Handoff.abandon(state)
     state = run_timer_quit(state)
     state = SkillTextInputHandler.clear(state)
     state = SkillHandler.cancel_deferred(state)
@@ -2191,7 +2216,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     game_state = FameHandler.drain(nil, state.game_state)
     game_state = PlayerState.clear_pending_forced_movement(game_state)
     state = %{state | game_state: game_state}
-    Process.demonitor(connection_monitor_ref, [:flush])
+    if connection_monitor_ref, do: Process.demonitor(connection_monitor_ref, [:flush])
     state = HomunculusCommandHandler.terminate(state)
     :ok = PetLifecycleHandler.terminate(state)
     state = TradeHandler.cancel_if_trading(state, :disconnected)
@@ -2204,10 +2229,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     VendingHandler.close_shop(state, :disconnected)
 
     # Save final position to database (synchronous to ensure it's persisted)
-    {map, x, y} = PlayerState.saved_point(game_state)
+    flag? = Handoff.flag_reader(state)
+    {map, x, y} = PlayerState.saved_point(game_state, flag?)
     CharacterPersistence.update_position(game_state.character_id, x, y, map)
 
-    CharacterPersistence.update_looks(game_state.character_id, Costumes.worn_looks(game_state))
+    looks = Costumes.worn_looks(game_state, flag?)
+    CharacterPersistence.update_looks(game_state.character_id, looks)
 
     if game_state.party_id > 0 do
       PartySync.sync(game_state, online: false)
@@ -2269,8 +2296,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
         serve_timer_quit(NpcInteractionHandler.detach_script(interaction_pid, state), pid, ref)
 
       {:send, _channel, _payload} = frame ->
-        send(state.connection_pid, frame)
-        serve_timer_quit(state, pid, ref)
+        state |> Handoff.send_frame(frame) |> serve_timer_quit(pid, ref)
     after
       @timer_quit_timeout_ms ->
         Process.demonitor(ref, [:flush])
@@ -2295,6 +2321,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   defp stop_after_swing(%{parked_swing: parked} = state) when not is_nil(parked) do
+    state = Handoff.abandon(state)
     # Logout is irrevocable. Give the holder one linger interval, even if the next hand parks too.
     SessionTimers.send_after({:logout, :parked_expired}, @linger_ms)
     CombatActionHandler.defer_input(state, &stop_after_swing/1)

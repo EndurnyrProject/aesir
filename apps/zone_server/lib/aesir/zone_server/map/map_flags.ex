@@ -91,6 +91,9 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
           | :nocostume
   @type map_name :: String.t()
 
+  @typedoc "Answers whether a flag is set on a map, as `get/2` does."
+  @type reader :: (map_name(), flag() -> boolean())
+
   @flags [
     :gvg,
     :gvg_noparty,

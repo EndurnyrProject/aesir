@@ -24,9 +24,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Costumes do
   alias Aesir.ZoneServer.Unit.Player.Stats.Equipment
 
   @doc "`equipment` as it is drawn on the player: without its costume slots while they are hidden."
-  @spec shown_equipment(Equipment.t(), PlayerState.t()) :: Equipment.t()
-  def shown_equipment(%Equipment{} = equipment, %PlayerState{} = game_state) do
-    if game_state.hide_costumes or MapFlags.get(game_state.map_name, :nocostume),
+  @spec shown_equipment(Equipment.t(), PlayerState.t(), MapFlags.reader()) :: Equipment.t()
+  def shown_equipment(
+        %Equipment{} = equipment,
+        %PlayerState{} = game_state,
+        flag? \\ &MapFlags.get/2
+      ) do
+    if game_state.hide_costumes or flag?.(game_state.map_name, :nocostume),
       do: undressed(equipment),
       else: equipment
   end
@@ -35,8 +39,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Costumes do
   The looks the player wears now, keyed by the `Character` field each is saved
   in. The weapon is its type (`WeaponTypes.get_wielded_id/1`), not its sprite. A
   head or robe look a script set (`setlook`) replaces the worn one until logout.
+  The logout reads the map's flag with `Handoff.flag_reader/1`.
   """
-  @spec worn_looks(PlayerState.t()) :: %{
+  @spec worn_looks(PlayerState.t(), MapFlags.reader()) :: %{
           weapon: non_neg_integer(),
           shield: non_neg_integer(),
           head_top: non_neg_integer(),
@@ -44,8 +49,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Costumes do
           head_bottom: non_neg_integer(),
           robe: non_neg_integer()
         }
-  def worn_looks(%PlayerState{stats: %{equipment: equipment}} = game_state) do
-    shown = shown_equipment(equipment, game_state)
+  def worn_looks(
+        %PlayerState{stats: %{equipment: equipment}} = game_state,
+        flag? \\ &MapFlags.get/2
+      ) do
+    shown = shown_equipment(equipment, game_state, flag?)
 
     %{
       weapon: equipment |> Stats.wielded_weapon_types() |> WeaponTypes.get_wielded_id(),

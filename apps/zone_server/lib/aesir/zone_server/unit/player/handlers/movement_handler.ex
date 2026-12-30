@@ -69,6 +69,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler
+  alias Aesir.ZoneServer.Unit.Player.Handoff
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
@@ -1032,7 +1033,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
     if game_state.movement_state == :standing,
       do: MessageRouter.send_to(state.connection_pid, %MoveStop{gid: id, x: x, y: y})
 
-    {map, saved_x, saved_y} = PlayerState.saved_point(game_state)
+    {map, saved_x, saved_y} = PlayerState.saved_point(game_state, Handoff.flag_reader(state))
     CharacterPersistence.update_position(id, saved_x, saved_y, map, async: true)
     {:noreply, state}
   end

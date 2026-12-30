@@ -479,11 +479,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
 
   @doc """
   The `{map, x, y}` a save of the player's position writes: the save point for a
-  dead player or one on a `nosave` map, the cell it stands on otherwise.
+  dead player or one on a `nosave` map, the cell it stands on otherwise. A
+  session reads the flag with `Handoff.flag_reader/1`.
   """
-  @spec saved_point(t()) :: {String.t(), integer(), integer()}
-  def saved_point(%__MODULE__{} = state) do
-    if state.action_state == :dead or MapFlags.get(state.map_name, :nosave),
+  @spec saved_point(t(), MapFlags.reader()) :: {String.t(), integer(), integer()}
+  def saved_point(%__MODULE__{} = state, flag? \\ &MapFlags.get/2) do
+    if state.action_state == :dead or flag?.(state.map_name, :nosave),
       do: {state.save_map, state.save_x, state.save_y},
       else: {state.map_name, state.x, state.y}
   end

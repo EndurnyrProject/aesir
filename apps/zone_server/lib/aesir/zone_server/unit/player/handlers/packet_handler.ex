@@ -9,6 +9,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
   `Unit.Player.InventoryView` and friends.
   """
 
+  import Aesir.ZoneServer.Unit.Player.Handoff, only: [redirected?: 1]
+
   require Logger
 
   alias Aesir.Net.ActionRequest
@@ -179,9 +181,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler do
 
   Per-feature struct clauses delegate to their handler modules; everything
   else falls to a logging catch-all. Until the player acknowledges its map
-  load, only that acknowledgement is processed.
+  load, only that acknowledgement is processed. Once the client was sent to
+  another node nothing is: what still comes in is from the connection it left.
   """
   def handle_message(message, state)
+
+  def handle_message(_message, state) when redirected?(state), do: {:noreply, state}
 
   def handle_message(message, %{game_state: %PlayerState{pending_map_load: load}} = state)
       when not is_nil(load) and not is_struct(message, MapLoaded) do

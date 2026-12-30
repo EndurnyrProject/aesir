@@ -11,6 +11,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
 
   `leave_current_map/2` is the shared teardown also used by the disconnect path.
   """
+  import Aesir.ZoneServer.Unit.Player.Handoff, only: [redirected?: 1]
+
   require Logger
 
   alias Aesir.Net.MapMove
@@ -44,6 +46,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.TradeHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomHandler
+  alias Aesir.ZoneServer.Unit.Player.Handoff
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.SessionState
@@ -86,9 +89,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   the prior guild's queued update, the old claim can briefly outlive membership.
   Transfers reject a claimed/current guild mismatch and force-close the window;
   an otherwise stranded anchored claim is released when the session ends.
+
+  A player on the way to another node warps after it arrived there; until then
+  only the destination's existence is checked.
   """
   @spec warp(session_state(), String.t(), non_neg_integer(), non_neg_integer()) ::
           {:ok, session_state()} | {:error, :map_not_found | :map_unavailable}
+  def warp(state, dest_map, x, y) when redirected?(state) do
+    dest_map = normalize_map(dest_map)
+
+    with :ok <- fetch_map(dest_map),
+         do: {:ok, Handoff.defer_warp(state, {:movement, {:warp, dest_map, x, y}})}
+  end
+
   def warp(%{game_state: game_state} = state, dest_map, x, y) do
     dest_map = normalize_map(dest_map)
     same_map? = dest_map == game_state.map_name
