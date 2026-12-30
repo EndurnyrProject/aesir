@@ -187,4 +187,27 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
     |> DynamicSupervisor.which_children()
     |> Enum.map(fn {_, pid, _, _} -> pid end)
   end
+
+  @doc """
+  Counts the sessions here that write a character, and apart from them the
+  relays of players that moved away.
+
+  Only a session with its player's row writes: a departure removes the row
+  before the arrival adds its own, so a move never counts twice. An arrival
+  still waiting for its player is in neither count.
+  """
+  @spec census() :: %{sessions: non_neg_integer(), relays: non_neg_integer()} | nil
+  def census do
+    if Process.whereis(__MODULE__) do
+      writers = MapSet.new(UnitRegistry.player_sessions())
+      {sessions, others} = Enum.split_with(list_players(), &(&1 in writers))
+      %{sessions: length(sessions), relays: Enum.count(others, &relay?/1)}
+    end
+  end
+
+  # A session holds its character's name from its start until its end, unless an
+  # export gave it up. The check that it has not ended comes last.
+  defp relay?(pid) do
+    Registry.keys(Aesir.ZoneServer.ProcessRegistry, pid) == [] and Process.alive?(pid)
+  end
 end

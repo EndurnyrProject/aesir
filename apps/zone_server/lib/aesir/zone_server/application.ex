@@ -66,7 +66,7 @@ defmodule Aesir.ZoneServer.Application do
     |> Supervisor.start_link(opts)
     |> tap(fn
       {:ok, _pid} ->
-        Metrics.observe_sessions(Aesir.ZoneServer.Unit.Player.PlayerSupervisor)
+        Metrics.observe_sessions(&PlayerSupervisor.census/0)
         ip = NetworkConfig.bind_ip()
         port = NetworkConfig.port()
 

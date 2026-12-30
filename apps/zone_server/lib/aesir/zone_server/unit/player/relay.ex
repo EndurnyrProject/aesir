@@ -47,7 +47,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Relay do
   def forward_call(request, from, relay), do: forward_info({:"$gen_call", from, request}, relay)
 
   @spec forward_cast(term(), t()) :: {:noreply, t()}
-  def forward_cast(:handoff_confirmed, relay), do: {:noreply, %{relay | pending: nil}}
+  def forward_cast(:handoff_confirmed, %{pending: nil} = relay), do: {:noreply, relay}
+
+  def forward_cast(:handoff_confirmed, %{pending: export} = relay) do
+    Handoff.record_end(export.session.handoff, :confirmed)
+    {:noreply, %{relay | pending: nil}}
+  end
 
   # A block's time means something only with the node it was read on. The sender
   # was on this node: a block an older relay passed on names its node already.
@@ -126,6 +131,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Relay do
     %{session | game_state: player, connection_pid: self(), trade: trade}
   end
 
+  @doc "Ends the relay's work. A move no session confirmed by then has failed."
   @spec terminate(t()) :: :ok
-  def terminate(relay), do: UnitRegistry.clear_moved(relay.character_id, relay.target)
+  def terminate(relay) do
+    if relay.pending, do: Handoff.record_end(relay.pending.session.handoff, :failed)
+    UnitRegistry.clear_moved(relay.character_id, relay.target)
+  end
 end

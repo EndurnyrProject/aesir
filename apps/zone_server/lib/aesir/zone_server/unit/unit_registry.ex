@@ -419,6 +419,12 @@ defmodule Aesir.ZoneServer.Unit.UnitRegistry do
     write_combat_flags(char_id, PlayerState.combat_flags(state))
   end
 
+  @doc "The local sessions with a player's row, each the only writer of its character."
+  @spec player_sessions() :: [pid()]
+  def player_sessions do
+    :ets.select(table_for(:unit_registry), [{{{:player, :_}, :_, :_, :"$1"}, [], [:"$1"]}])
+  end
+
   @doc "Records the session a departing player's relay forwards to."
   @spec mark_moved(pos_integer(), pid()) :: :ok
   def mark_moved(id, target) do

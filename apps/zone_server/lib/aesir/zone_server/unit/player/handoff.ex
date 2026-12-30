@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handoff do
   alias Aesir.Commons.Cluster
   alias Aesir.Commons.Cluster.Entry
   alias Aesir.Commons.InterServer.PubSub
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.Network.QuinnetCodec
   alias Aesir.Commons.SessionManager
   alias Aesir.Net.ZoneServerInfo
@@ -65,6 +66,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handoff do
           token: binary(),
           map: String.t()
         }
+
+  @typedoc """
+  How a move ended: the arrival confirmed, the client's time ran out, the account
+  was kicked, another login took the character, or anything else went wrong first.
+  """
+  @type outcome :: :confirmed | :deadline | :kicked | :taken_over | :failed
 
   @typedoc "A message for the client: its channel, and its envelope tag with the message."
   @type frame :: {QuinnetCodec.channel(), {atom(), struct()}}
@@ -522,14 +529,28 @@ defmodule Aesir.ZoneServer.Unit.Player.Handoff do
 
   @doc """
   Gives up a move that is not completed, so its client can no longer arrive. A
-  token issued since then is left alone. Without a move it does nothing.
+  token issued since then is left alone. Without a move, or once it was given up
+  for another `outcome`, it does nothing.
   """
-  @spec abandon(SessionState.t()) :: SessionState.t()
-  def abandon(%{handoff: %__MODULE__{ticket: %{token: token}} = handoff} = state) do
+  @spec abandon(SessionState.t(), outcome()) :: SessionState.t()
+  def abandon(state, outcome \\ :failed)
+
+  def abandon(%{handoff: %__MODULE__{ticket: %{token: token}} = handoff} = state, outcome) do
     %{account_id: account, character_id: id} = state.game_state
     _used_or_replaced = SessionManager.consume_zone_token(account, id, token)
+    if redirected?(state), do: record_end(handoff, outcome)
     %{state | handoff: %{handoff | ticket: nil}}
   end
 
-  def abandon(state), do: state
+  def abandon(state, _outcome), do: state
+
+  @doc """
+  Records that a move ended with `outcome` and how long it took since its redirect.
+  Called once for each move, on the node the player left: its clock timed the redirect.
+  """
+  @spec record_end(t(), outcome()) :: :ok
+  def record_end(%__MODULE__{began_at: began_at}, outcome) do
+    elapsed = System.monotonic_time(:millisecond) - began_at
+    Metrics.record(:"aesir.handoff.duration", elapsed / 1000, %{outcome: to_string(outcome)})
+  end
 end

@@ -28,6 +28,7 @@ defmodule Aesir.Commons.Metrics do
     :"aesir.input.wait",
     :"aesir.input.handler",
     :"aesir.map.recovery",
+    :"aesir.handoff.duration",
     :"aesir.save.duration",
     :"aesir.save.wait",
     :"aesir.timer.lateness"
@@ -87,18 +88,20 @@ defmodule Aesir.Commons.Metrics do
     :ok
   end
 
-  @doc "Counts local sessions, including those still loading the map."
-  @spec observe_sessions(module()) :: :ok
-  def observe_sessions(supervisor) do
+  @doc """
+  Observes the local sessions, including those still loading the map, and apart
+  from them the relays of players that moved to another node. `census` counts
+  both, or answers `nil` while there is nothing to count.
+  """
+  @spec observe_sessions((-> %{sessions: non_neg_integer(), relays: non_neg_integer()} | nil)) ::
+          :ok
+  def observe_sessions(census) do
     if enabled?() do
-      gauge(:"aesir.player.sessions", fn -> session_count(supervisor) end)
+      gauge(:"aesir.player.sessions", fn -> census.()[:sessions] end)
+      gauge(:"aesir.player.relays", fn -> census.()[:relays] end)
     end
 
     :ok
-  end
-
-  defp session_count(supervisor) do
-    if pid = Process.whereis(supervisor), do: DynamicSupervisor.count_children(pid).active
   end
 
   @doc "Emits the final result of one entry stage, never player or error details."

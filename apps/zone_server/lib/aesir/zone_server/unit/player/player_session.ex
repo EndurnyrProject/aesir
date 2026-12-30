@@ -1565,7 +1565,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   # Another connection logged the character in: this session saves and ends even while it lingers.
   def handle_info({:logout, :taken_over}, %{game_state: game_state} = state) do
     Logger.info("Player #{game_state.character_id} logged out for a new login")
-    stop_after_swing(state)
+    state |> Handoff.abandon(:taken_over) |> stop_after_swing()
   end
 
   def handle_info(
@@ -1573,7 +1573,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
         %{handoff: %Handoff{ticket: %{token: token}}, game_state: game_state} = state
       ) do
     Logger.info("Player #{game_state.character_id} did not reach the other node in time")
-    stop_after_swing(state)
+    state |> Handoff.abandon(:deadline) |> stop_after_swing()
   end
 
   def handle_info({:handoff, {:deadline, _stale}}, state), do: {:noreply, state}
@@ -1582,7 +1582,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   # takes its account's kicks itself.
   def handle_info({:player_event, %{event: "kick_connection", reason: reason}}, state) do
     Logger.info("Player #{state.game_state.character_id} kicked on its way: #{reason}")
-    stop_after_swing(state)
+    state |> Handoff.abandon(:kicked) |> stop_after_swing()
   end
 
   def handle_info({:logout, :parked_expired}, %{parked_swing: parked} = state)
