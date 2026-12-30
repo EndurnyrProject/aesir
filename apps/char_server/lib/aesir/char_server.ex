@@ -15,7 +15,9 @@ defmodule Aesir.CharServer do
   alias Aesir.CharServer.Characters
   alias Aesir.CharServer.CharacterSession
   alias Aesir.CharServer.Config.ServerInfo
+  alias Aesir.Commons.Cluster
   alias Aesir.Commons.GameMode, as: CommonsGameMode
+  alias Aesir.Commons.LoginCities
   alias Aesir.Commons.Metrics
   alias Aesir.Commons.SessionManager
   alias Aesir.Net.CharAuthFailed
@@ -31,6 +33,7 @@ defmodule Aesir.CharServer do
   alias Aesir.Net.SelectChar
   alias Aesir.Net.SessionAuth
   alias Aesir.Net.ZoneServerInfo
+  alias Aesir.Repo
 
   # Character slots exposed to the client. Aesir has no VIP/billing tiers, so
   # normal/producible/valid all equal this. The client renders max(@max_chars/3, 1)
@@ -87,9 +90,9 @@ defmodule Aesir.CharServer do
   def handle_message(%SelectChar{slot: slot}, :control, session_data) do
     with {:ok, account_id} <- authenticated_account(session_data),
          {:ok, character} <- Characters.select_character(account_id, slot),
+         {:ok, character, zone_server} <- login_destination(character, ServerInfo.cluster_id()),
          {:ok, updated_session} <-
            CharacterSession.update_session_for_character_selection(session_data, character),
-         {:ok, zone_server} <- get_available_zone_server(character.last_map),
          {:ok, zone_token} <- SessionManager.issue_zone_token(account_id, character.id) do
       response = %ZoneServerInfo{
         char_id: character.id,
@@ -107,14 +110,9 @@ defmodule Aesir.CharServer do
         Logger.warning("Rejected unauthenticated SelectChar")
         {:ok, session_data, [{:char_auth_failed, %CharAuthFailed{reason: 0}}]}
 
-      {:error, :no_zone_servers} ->
+      {:error, :map_unavailable} ->
         Metrics.entry(:character_select, :error)
         Logger.error("Character selection failed: no zone servers available")
-        {:ok, session_data}
-
-      {:error, :no_compatible_servers} ->
-        Metrics.entry(:character_select, :error)
-        Logger.error("Character selection failed: no compatible zone servers available")
         {:ok, session_data}
 
       {:error, reason} ->
@@ -246,35 +244,42 @@ defmodule Aesir.CharServer do
   defp ip_to_string(ip) when is_tuple(ip), do: ip |> :inet.ntoa() |> List.to_string()
   defp ip_to_string(ip) when is_binary(ip), do: ip
 
-  defp get_available_zone_server(_map_name) do
-    case get_available_servers() do
-      {:ok, servers} -> select_server(servers)
-      err -> err
+  defp login_destination(character, cluster_id) do
+    case map_zone(cluster_id, character.last_map) do
+      {:ok, zone} -> {:ok, character, zone}
+      {:error, :map_unavailable} -> fallback_destination(character, cluster_id)
     end
   end
 
-  defp get_available_servers() do
-    case SessionManager.get_servers(:zone_server) do
-      [] ->
-        {:error, :no_zone_servers}
+  defp fallback_destination(character, cluster_id) do
+    destination =
+      CommonsGameMode.mode()
+      |> LoginCities.points()
+      |> Enum.find_value({:error, :map_unavailable}, fn {map, _, _} = point ->
+        case map_zone(cluster_id, map) do
+          {:ok, zone} -> {:ok, point, zone}
+          {:error, :map_unavailable} -> nil
+        end
+      end)
 
-      servers ->
-        {:ok, servers}
+    with {:ok, {map, x, y}, zone} <- destination,
+         {:ok, character} <- persist_login_point(character, map, x, y) do
+      SessionManager.update_character_location(character.id, character.account_id, map, {x, y})
+      {:ok, character, zone}
     end
   end
 
-  defp select_server(servers) do
-    case servers
-         |> Enum.filter(&compatible_server/1)
-         |> Enum.sort_by(fn server -> server.player_count end) do
-      [] -> {:error, :no_compatible_servers}
-      [best_server | _] -> {:ok, best_server}
-    end
+  defp persist_login_point(character, map, x, y) do
+    character
+    |> Ecto.Changeset.change(last_map: map, last_x: x, last_y: y)
+    |> Repo.update(stale_error_field: :last_map)
   end
 
-  defp compatible_server(server) do
-    cluster_id = ServerInfo.cluster_id()
-    server.status == :online && server.metadata[:cluster_id] == cluster_id
+  defp map_zone(cluster_id, map) do
+    case Cluster.map_node(cluster_id, map) do
+      nil -> {:error, :map_unavailable}
+      owner -> Cluster.online_zone(cluster_id, owner)
+    end
   end
 
   defp delete_error_code(:database_error), do: 1

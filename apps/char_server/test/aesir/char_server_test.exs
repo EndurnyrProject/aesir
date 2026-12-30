@@ -8,8 +8,9 @@ defmodule Aesir.CharServerTest do
   alias Aesir.CharServer
   alias Aesir.CharServer.Characters
   alias Aesir.CharServer.CharacterSession
-  alias Aesir.CharServer.Config.ServerInfo
+  alias Aesir.Commons.Cluster.Entry
   alias Aesir.Commons.GameMode
+  alias Aesir.Commons.InterServer.Schemas.ServerStatus
   alias Aesir.Commons.SessionManager
   alias Aesir.Net.Character, as: NetCharacter
   alias Aesir.Net.CharAuthFailed
@@ -158,28 +159,38 @@ defmodule Aesir.CharServerTest do
   end
 
   describe "character selection" do
-    test "returns zone server info for a valid character slot" do
+    setup %{test: test} do
+      cluster_id = Atom.to_string(test)
+
+      stub(Application, :fetch_env!, fn
+        :char_server, :server_info -> [cluster_id: cluster_id]
+        app, key -> Mimic.call_original(Application, :fetch_env!, [app, key])
+      end)
+
+      start_supervised!({Entry, key: {:map, cluster_id, "prontera"}, value: %{node: node()}},
+        id: :map_owner
+      )
+
+      %{cluster_id: cluster_id}
+    end
+
+    test "returns zone server info for a valid character slot", %{cluster_id: cluster_id} do
       session_data = %{account_id: 1001, authenticated: true, username: "testuser"}
 
       character =
         build(:character, id: 5, name: "TestChar", last_map: "prontera", last_x: 150, last_y: 180)
 
-      cluster_id = ServerInfo.cluster_id()
+      zone =
+        ServerStatus.new(cluster_id, :zone_server, {127, 0, 0, 1}, 5121, 1000, %{
+          cluster_id: cluster_id
+        })
 
-      zone_entry = %{
-        status: :online,
-        player_count: 5,
-        ip: {127, 0, 0, 1},
-        port: 5121,
-        metadata: %{cluster_id: cluster_id}
-      }
+      start_supervised!({Entry, key: {:server, cluster_id}, value: zone}, id: :zone)
 
       Characters
       |> stub(:select_character, fn 1001, 0 -> {:ok, character} end)
 
-      SessionManager
-      |> stub(:get_servers, fn :zone_server -> [zone_entry] end)
-      |> stub(:issue_zone_token, fn 1001, 5 -> {:ok, <<1, 2, 3, 4>>} end)
+      stub(SessionManager, :issue_zone_token, fn 1001, 5 -> {:ok, <<1, 2, 3, 4>>} end)
 
       assert {:ok, updated_session, [{:zone_server_info, zone_info}]} =
                CharServer.handle_message(%SelectChar{slot: 0}, :control, session_data)
@@ -196,20 +207,24 @@ defmodule Aesir.CharServerTest do
       assert updated_session[:last_map] == "prontera"
     end
 
-    test "does not send the player to a zone that is still booting" do
+    test "does not send the player to a zone that is still booting", %{cluster_id: cluster_id} do
       session_data = %{account_id: 1001, authenticated: true, username: "testuser"}
       character = build(:character, id: 5, name: "TestChar", last_map: "prontera")
 
-      booting = %{
-        status: :booting,
-        player_count: 0,
-        ip: {127, 0, 0, 1},
-        port: 5121,
-        metadata: %{cluster_id: ServerInfo.cluster_id()}
-      }
+      zone =
+        ServerStatus.new(
+          cluster_id,
+          :zone_server,
+          {127, 0, 0, 1},
+          5121,
+          1000,
+          %{cluster_id: cluster_id},
+          :booting
+        )
+
+      start_supervised!({Entry, key: {:server, cluster_id}, value: zone}, id: :zone)
 
       stub(Characters, :select_character, fn 1001, 0 -> {:ok, character} end)
-      stub(SessionManager, :get_servers, fn :zone_server -> [booting] end)
 
       capture_log(fn ->
         assert {:ok, ^session_data} =
@@ -225,9 +240,6 @@ defmodule Aesir.CharServerTest do
 
       Characters
       |> stub(:select_character, fn 1001, 0 -> {:ok, character} end)
-
-      SessionManager
-      |> stub(:get_servers, fn :zone_server -> [] end)
 
       log =
         capture_log(fn ->
