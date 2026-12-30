@@ -38,6 +38,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.Mob.MobSupervisor
+  alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
@@ -1035,19 +1036,24 @@ defmodule Aesir.ZoneServer.Script.DslTest do
     setup :setup_ets_tables
 
     setup do
-      player = build(:player_state, character_name: "Alice", account_id: 2_000_001)
+      name = "Alice#{System.unique_integer([:positive])}"
+      player = build(:player_state, character_name: name, account_id: 2_000_001)
       :ok = UnitRegistry.register_player(player, self())
+      {:ok, _entry} = Directory.register(player)
       %{player: player}
     end
 
     test "finds an online player by name, ignoring case", %{player: player} do
-      assert Dsl.convertpcinfo(build_ctx(), "aLICE", 1) == player.character_id
-      assert Dsl.convertpcinfo(build_ctx(), "ALICE", 2) == player.account_id
+      assert Dsl.convertpcinfo(build_ctx(), String.downcase(player.character_name), 1) ==
+               player.character_id
+
+      assert Dsl.convertpcinfo(build_ctx(), String.upcase(player.character_name), 2) ==
+               player.account_id
     end
 
     test "finds an online player by account id or character id", %{player: player} do
-      assert Dsl.convertpcinfo(build_ctx(), player.account_id, 0) == "Alice"
-      assert Dsl.convertpcinfo(build_ctx(), player.character_id, 0) == "Alice"
+      assert Dsl.convertpcinfo(build_ctx(), player.account_id, 0) == player.character_name
+      assert Dsl.convertpcinfo(build_ctx(), player.character_id, 0) == player.character_name
     end
 
     test "an offline player gives an empty name or 0", %{player: player} do
@@ -1056,6 +1062,23 @@ defmodule Aesir.ZoneServer.Script.DslTest do
       assert Dsl.convertpcinfo(build_ctx(), offline, 0) == ""
       assert Dsl.convertpcinfo(build_ctx(), "Nobody", 1) == 0
       assert Dsl.convertpcinfo(build_ctx(), 0, 2) == 0
+    end
+
+    test "an identity its ended session left listed is offline by name, account id and character id" do
+      id = 3_000_000 + System.unique_integer([:positive])
+      account = id + 1_000_000_000
+
+      gone =
+        build(:player_state, character_id: id, account_id: account, character_name: "Gone#{id}")
+
+      {:ok, _entry} = Directory.register(gone)
+      assert {:ok, _identity} = Directory.by_name(gone.character_name)
+
+      for lookup <- [gone.character_name, gone.account_id, gone.character_id] do
+        assert Dsl.convertpcinfo(build_ctx(), lookup, 0) == ""
+        assert Dsl.convertpcinfo(build_ctx(), lookup, 1) == 0
+        assert Dsl.convertpcinfo(build_ctx(), lookup, 2) == 0
+      end
     end
 
     test "an unknown type ends the script", %{player: player} do
@@ -1547,7 +1570,9 @@ defmodule Aesir.ZoneServer.Script.DslTest do
     test "four-arg form with another char id casts to that session" do
       test_pid = self()
 
-      expect(UnitRegistry, :get_player_pid, fn 999 -> {:ok, :pid} end)
+      expect(UnitRegistry, :get_unit, fn :player, 999 ->
+        {:ok, {PlayerState, build(:player_state, character_id: 999), test_pid}}
+      end)
 
       expect(PlayerSession, :warp, fn pid, map, x, y ->
         send(test_pid, {:warped, pid, map, x, y})
@@ -1556,15 +1581,15 @@ defmodule Aesir.ZoneServer.Script.DslTest do
 
       ctx = build_ctx()
       assert Dsl.warpchar(ctx, "in_moc_16", 20, 145, 999) == ctx
-      assert_received {:warped, :pid, "in_moc_16", 20, 145}
+      assert_received {:warped, ^test_pid, "in_moc_16", 20, 145}
     end
 
     test "offline target no-ops" do
-      expect(UnitRegistry, :get_player_pid, fn 999 -> {:error, :not_found} end)
       reject(&PlayerSession.warp/4)
 
       ctx = build_ctx()
-      assert Dsl.warpchar(ctx, "in_moc_16", 20, 145, 999) == ctx
+      offline = System.unique_integer([:positive])
+      assert Dsl.warpchar(ctx, "in_moc_16", 20, 145, offline) == ctx
     end
   end
 

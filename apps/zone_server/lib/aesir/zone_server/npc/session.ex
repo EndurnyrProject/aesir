@@ -41,7 +41,7 @@ defmodule Aesir.ZoneServer.Npc.Session do
   detach flag of `stopnpctimer` clears it, and it otherwise persists. While it
   is set, starting and stopping act on that player's own NPC timer slot
   instead (the player's `sd->npc_timer_id`), which the player's session owns
-  (`Unit.Player.Handlers.NpcTimerHandler`); an offline player makes them a
+  (`Unit.Player.Handlers.NpcTimerHandler`), on any zone; an offline player makes them a
   no-op, as the reference's "Attached player not found". Setting the timer
   always acts on this NPC's own timer. A slot starts from `timer`.
 
@@ -139,6 +139,7 @@ defmodule Aesir.ZoneServer.Npc.Session do
   alias Aesir.ZoneServer.Npc.Warp
   alias Aesir.ZoneServer.Npc.Warps
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -770,9 +771,9 @@ defmodule Aesir.ZoneServer.Npc.Session do
   end
 
   defp with_player(char_id, op, fun) do
-    case UnitRegistry.get_player_pid(char_id) do
-      {:ok, pid} -> fun.(pid)
-      {:error, :not_found} -> Logger.error("#{op}: Attached player not found!")
+    case Directory.whereis(char_id) do
+      {:ok, %{pid: pid}} -> fun.(pid)
+      {:error, :not_online} -> Logger.error("#{op}: Attached player not found!")
     end
 
     :ok

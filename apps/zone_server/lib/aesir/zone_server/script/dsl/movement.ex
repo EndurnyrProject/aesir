@@ -11,11 +11,13 @@ defmodule Aesir.ZoneServer.Script.Dsl.Movement do
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Dsl.Internal
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Mob.MobSession
   alias Aesir.ZoneServer.Unit.Mob.MobState
+  alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -40,8 +42,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.Movement do
   def warp(%Ctx{game_state: nil} = ctx, :random), do: Ctx.halt(ctx, :no_player)
 
   def warp(%Ctx{game_state: game_state} = ctx, :random) do
-    case Cell.random_traversable(game_state.map_name) do
-      {:ok, {x, y}} -> warp(ctx, game_state.map_name, x, y)
+    case random_destination(game_state.map_name) do
+      {:ok, {map, x, y}} -> warp(ctx, map, x, y)
       {:error, reason} -> Ctx.fail(ctx, :warp, reason)
     end
   end
@@ -207,9 +209,9 @@ defmodule Aesir.ZoneServer.Script.Dsl.Movement do
     if char_id == ctx.char_id do
       warp(ctx, map, x, y)
     else
-      case UnitRegistry.get_player_pid(char_id) do
-        {:ok, pid} -> PlayerSession.warp(pid, map, x, y)
-        {:error, :not_found} -> :ok
+      case Directory.whereis(char_id) do
+        {:ok, %{pid: pid}} -> PlayerSession.warp(pid, map, x, y)
+        {:error, :not_online} -> :ok
       end
 
       ctx
@@ -222,9 +224,10 @@ defmodule Aesir.ZoneServer.Script.Dsl.Movement do
 
   `unit_id` `0` is the script's own unit: the monster an `OnTouchNPC` run is
   attached to (`Ctx.attached_unit`), else the attached player. Any other id
-  names a monster instance, else an online player by account id. A unit that
-  is not found, or a `map` that is not loaded (`"this"` is the unit's own map),
-  fails the command and returns `0`, as the reference pushes 0.
+  names a monster instance on this node, else an online player of any zone by
+  account id. A unit that is not found, or a `map` that is not loaded (`"this"`
+  is the unit's own map), fails the command and returns `0`, as the reference
+  pushes 0.
 
   The result is `1` for a dead monster, a monster that is not a slave on a
   `monster_noteleport` map, a player on a `noteleport` map, and a monster warp
@@ -233,7 +236,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.Movement do
   (`Cell.random_traversable_inland/1`), an unwalkable one a cell within 4 of
   it (`Cell.random_traversable_near/3`). An attached player whose warp is
   refused returns `1`; another player's warp is cast to their session and
-  returns `0`.
+  returns `0`. The node that runs the destination picks its cell; a map no node
+  runs has none.
   """
   @spec unitwarp(Ctx.t(), integer(), String.t(), integer(), integer()) :: {Ctx.t(), integer()}
   def unitwarp(%Ctx{status: {:error, _}} = ctx, _unit_id, _map, _x, _y), do: {ctx, 0}
@@ -268,12 +272,9 @@ defmodule Aesir.ZoneServer.Script.Dsl.Movement do
     do: {:ok, {:attached, gs}}
 
   defp warp_player(_ctx, account_id) do
-    with {:ok, char_id} <- UnitRegistry.get_char_id_by_account(account_id),
-         {:ok, {_module, %PlayerState{} = gs, pid}} when is_pid(pid) <-
-           UnitRegistry.get_unit(:player, char_id) do
-      {:ok, {:player, gs, pid}}
-    else
-      _missing -> {:error, :unit_not_found}
+    case Internal.account_view(account_id) do
+      {:ok, {gs, pid}} -> {:ok, {:player, gs, pid}}
+      {:error, :not_online} -> {:error, :unit_not_found}
     end
   end
 
@@ -329,20 +330,35 @@ defmodule Aesir.ZoneServer.Script.Dsl.Movement do
   defp with_cell(ctx, dest, x, y, warp) do
     case warp_cell(dest, x, y) do
       {:ok, {wx, wy}} -> warp.(wx, wy)
-      :error -> {ctx, 2}
+      _no_cell -> {ctx, 2}
     end
   end
 
-  defp warp_cell(dest, x, y) when x < 0 or y < 0, do: Cell.random_traversable_inland(dest)
+  defp warp_cell(dest, x, y) when x < 0 or y < 0,
+    do: on_owner(dest, :random_traversable_inland, [])
 
   defp warp_cell(dest, x, y) do
-    if Cell.traversable?(dest, x, y), do: {:ok, {x, y}}, else: near_cell(dest, {x, y})
+    case on_owner(dest, :traversable?, [x, y]) do
+      true -> {:ok, {x, y}}
+      false -> near_cell(dest, {x, y})
+      {:error, reason} -> {:error, reason}
+    end
   end
 
   defp near_cell(dest, center) do
-    case Cell.random_traversable_near(dest, center, 4) do
+    case on_owner(dest, :random_traversable_near, [center, 4]) do
       ^center -> :error
+      {:error, reason} -> {:error, reason}
       near -> {:ok, near}
+    end
+  end
+
+  # A warp may lead to a map of another node, whose terrain only that node knows.
+  # The timeout is short because an item script warps from inside its session.
+  defp on_owner(map, function, args) do
+    case Owner.call(map, Cell, function, [map | args], kind: :read, timeout: 1_000) do
+      {:ok, answer} -> answer
+      {:error, reason} -> {:error, reason}
     end
   end
 
@@ -366,7 +382,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Movement do
   defp mapwarp_destination(_from_map, to_map, x, y), do: {:ok, {to_map, x, y}}
 
   defp random_destination(map) do
-    case Cell.random_traversable(map) do
+    case on_owner(map, :random_traversable, []) do
       {:ok, {x, y}} -> {:ok, {map, x, y}}
       {:error, reason} -> {:error, reason}
     end

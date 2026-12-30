@@ -319,6 +319,29 @@ defmodule Aesir.ZoneServer.Npc.RegistryTest do
     end
   end
 
+  describe "a registry nobody loaded yet" do
+    # A private supervisor that can be killed, so a deadlock fails this test alone.
+    @tag :capture_log
+    test "is loaded by the first session to start, without waiting for that session" do
+      supervisor =
+        start_supervised!(
+          Supervisor.child_spec({DynamicSupervisor, strategy: :one_for_one},
+            shutdown: :brutal_kill
+          )
+        )
+
+      Process.put({SessionDynamicSupervisor, :server}, supervisor)
+      :persistent_term.erase(Registry)
+
+      task = Task.async(fn -> Session.ensure_started(System.unique_integer([:positive])) end)
+      result = Task.yield(task, 3_000) || Task.shutdown(task, :brutal_kill)
+
+      assert {:ok, session} = result
+      assert [{_id, ^session, _type, _modules}] = DynamicSupervisor.which_children(supervisor)
+      assert Registry.entries() != []
+    end
+  end
+
   defp assert_mode_indexes(active_entries, inactive_entries, shared_placement_xs) do
     assert Enum.map(Registry.entries(), fn {module, placement} -> {module, placement.x} end) ==
              active_entries

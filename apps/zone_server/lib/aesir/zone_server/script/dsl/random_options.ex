@@ -10,7 +10,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.RandomOptions do
   """
 
   import Bitwise
-  import Aesir.ZoneServer.Script.Dsl.Internal, only: [no_player!: 2]
+  import Aesir.ZoneServer.Script.Dsl.Internal, only: [apply_to_player: 2, no_player!: 2]
 
   alias Aesir.Commons.Models.ItemOptions
   alias Aesir.ZoneServer.Mmo.ItemManagement.RandomOptions
@@ -18,8 +18,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.RandomOptions do
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Dsl.Internal
   alias Aesir.ZoneServer.Script.Dsl.Variables
+  alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
-  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @empty %{id: 0, value: 0, param: 0}
 
@@ -53,7 +53,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.RandomOptions do
   def getequiprandomoption(%Ctx{} = ctx, slot, index, type, char_id) do
     case target_state(ctx, char_id) do
       {:ok, game_state} -> read_option(game_state, slot, index, type)
-      :error -> -1
+      {:error, :not_online} -> -1
     end
   end
 
@@ -116,9 +116,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.RandomOptions do
   end
 
   defp apply_set(ctx, char_id, op) do
-    with {:ok, {_module, _game_state, pid}} when is_pid(pid) <-
-           UnitRegistry.get_unit(:player, char_id),
-         {:ok, _game_state} <- PlayerSession.script_apply(pid, op) do
+    with {:ok, %{pid: pid}} <- Directory.whereis(char_id),
+         {:ok, _game_state} <- apply_to_player(pid, op) do
       {ctx, 1}
     else
       _ -> {ctx, 0}
@@ -166,10 +165,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.RandomOptions do
        do: {:ok, game_state}
 
   defp target_state(_ctx, char_id) do
-    case UnitRegistry.get_unit(:player, char_id) do
-      {:ok, {_module, game_state, _pid}} -> {:ok, game_state}
-      _ -> :error
-    end
+    with {:ok, {game_state, _pid}} <- Directory.view(char_id), do: {:ok, game_state}
   end
 
   defp signed(value, bits) do

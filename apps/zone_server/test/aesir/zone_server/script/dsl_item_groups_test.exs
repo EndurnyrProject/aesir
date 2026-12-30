@@ -154,7 +154,11 @@ defmodule Aesir.ZoneServer.Script.DslItemGroupsTest do
         {:ok, %{inventory: %{}}}
       end)
 
-    :ok = UnitRegistry.register_unit(:player, 4242, nil, %{inventory: %{}}, target)
+    :ok =
+      UnitRegistry.register_player(
+        %PlayerState{character_id: 4242, account_id: 4242, inventory: %{}},
+        target
+      )
 
     result = Dsl.get_rand_group_item(npc_ctx(speaker), :target_box, 2, 1, 1, 4242)
 
@@ -170,7 +174,12 @@ defmodule Aesir.ZoneServer.Script.DslItemGroupsTest do
     ])
 
     {:ok, target} = StubSession.start_link(fn _op -> {:error, :overweight} end)
-    :ok = UnitRegistry.register_unit(:player, 4242, nil, %{inventory: %{}}, target)
+
+    :ok =
+      UnitRegistry.register_player(
+        %PlayerState{character_id: 4242, account_id: 4242, inventory: %{}},
+        target
+      )
 
     result = Dsl.get_rand_group_item(npc_ctx(item_ctx()), :target_box, 1, 1, 0, 4242)
 
@@ -200,7 +209,11 @@ defmodule Aesir.ZoneServer.Script.DslItemGroupsTest do
     full =
       Map.new(0..99, fn index -> {index, %InventoryItem{nameid: 90_000 + index, amount: 1}} end)
 
-    :ok = UnitRegistry.register_unit(:player, 4242, nil, %{inventory: full}, target)
+    :ok =
+      UnitRegistry.register_player(
+        %PlayerState{character_id: 4242, account_id: 4242, inventory: full},
+        target
+      )
 
     result = Dsl.get_rand_group_item(npc_ctx(item_ctx()), :target_box, 1, 1, 0, 4242)
 

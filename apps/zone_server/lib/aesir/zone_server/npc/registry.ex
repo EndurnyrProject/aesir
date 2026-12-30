@@ -319,9 +319,10 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   end
 
   # Composing the whole corpus takes a while: a registry an explicit reload
-  # stored meanwhile is kept rather than overwritten by this older read.
+  # stored meanwhile is kept rather than overwritten by this older read. It
+  # leaves the sessions alone: the first reader may be a session in its `init`,
+  # whose supervisor cannot answer until that session has started.
   defp lazy_load do
-    terminate_sessions()
     registry = compose(default_app_modules(), GameMode.mode())
 
     case :persistent_term.get(@pt_key, nil) do

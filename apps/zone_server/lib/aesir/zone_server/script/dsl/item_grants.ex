@@ -17,7 +17,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.ItemGrants do
   `Aesir.ZoneServer.Script.Dsl` facade.
   """
 
-  import Aesir.ZoneServer.Script.Dsl.Internal, only: [apply_op: 2]
+  import Aesir.ZoneServer.Script.Dsl.Internal,
+    only: [account_player: 1, apply_op: 2, apply_to_player: 2]
 
   alias Aesir.Commons.Models.ItemOptions
   alias Aesir.ZoneServer.Map.Coordinator
@@ -28,8 +29,6 @@ defmodule Aesir.ZoneServer.Script.Dsl.ItemGrants do
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items
   alias Aesir.ZoneServer.Mmo.Refine.RefineDatabase
   alias Aesir.ZoneServer.Script.Ctx
-  alias Aesir.ZoneServer.Unit.Player.PlayerSession
-  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @gear [:weapon, :armor, :shadow_gear]
 
@@ -393,19 +392,17 @@ defmodule Aesir.ZoneServer.Script.Dsl.ItemGrants do
   defp target(%Ctx{account_id: own}, own), do: {:ok, :self}
 
   defp target(_ctx, account_id) do
-    with {:ok, char_id} <- UnitRegistry.get_char_id_by_account(account_id),
-         {:ok, {_module, _game_state, pid}} when is_pid(pid) <-
-           UnitRegistry.get_unit(:player, char_id) do
-      {:ok, pid}
-    else
-      _offline -> :skip
+    case account_player(account_id) do
+      {:ok, %{pid: pid}} -> {:ok, pid}
+      {:error, :not_online} -> :skip
     end
   end
 
   defp deliver(ctx, :self, op), do: apply_op(ctx, op)
 
   defp deliver(ctx, pid, op) do
-    case PlayerSession.script_apply(pid, op) do
+    case apply_to_player(pid, op) do
+      {:error, :not_online} -> ctx
       {:error, reason} -> Ctx.fail(ctx, elem(op, 0), reason)
       _ok -> ctx
     end

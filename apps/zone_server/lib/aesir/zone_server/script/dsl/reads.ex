@@ -42,8 +42,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Reads do
   alias Aesir.ZoneServer.Script.Vars
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.Inventory.Weight
-  alias Aesir.ZoneServer.Unit.Player.PlayerState
-  alias Aesir.ZoneServer.Unit.UnitRegistry
+  alias Aesir.ZoneServer.Unit.Player.Directory
 
   @baby_job_id 4023
 
@@ -179,14 +178,14 @@ defmodule Aesir.ZoneServer.Script.Dsl.Reads do
   def char_name(%Ctx{game_state: nil} = ctx, _type), do: no_player!(ctx, "char_name/2")
   def char_name(%Ctx{game_state: game_state}, type), do: Rathena.strcharinfo(game_state, type)
 
-  @doc "`strcharinfo(type, char_id)`: the same read for any online character, `\"\"` when offline."
+  @doc "`strcharinfo(type, char_id)`: the same read for a character online on any zone, `\"\"` when offline."
   @spec char_name(Ctx.t(), integer(), integer()) :: String.t()
   def char_name(%Ctx{char_id: char_id} = ctx, type, char_id), do: char_name(ctx, type)
 
   def char_name(%Ctx{}, type, char_id) do
-    case UnitRegistry.get_unit(:player, char_id) do
-      {:ok, {_module, game_state, _pid}} -> Rathena.strcharinfo(game_state, type)
-      {:error, :not_found} -> ""
+    case Directory.view(char_id) do
+      {:ok, {game_state, _pid}} -> Rathena.strcharinfo(game_state, type)
+      {:error, :not_online} -> ""
     end
   end
 
@@ -937,7 +936,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Reads do
   def getgmlevel(%Ctx{account_id: account_id}), do: Auth.get_account!(account_id).gm_level
 
   @doc """
-  Converts an online player's identity (rAthena `convertpcinfo`): `player` is a
+  Converts the identity of a player online on any zone (rAthena `convertpcinfo`): `player` is a
   character name (matched case-insensitively), an account id or a character id
   (an account id is tried first), and `type` picks the value, `0` the name
   (`CPC_NAME`), `1` the character id (`CPC_CHAR`) or `2` the account id
@@ -950,44 +949,26 @@ defmodule Aesir.ZoneServer.Script.Dsl.Reads do
 
   def convertpcinfo(%Ctx{}, player, type) do
     case online_player(player) do
-      {:ok, %PlayerState{} = state} -> cpc_value(state, type)
-      :error when type == 0 -> ""
-      :error -> 0
+      {:ok, {state, _pid}} -> cpc_value(state, type)
+      {:error, :not_online} when type == 0 -> ""
+      {:error, :not_online} -> 0
     end
   end
 
+  # The directory can still list an ended session, so the player's own node confirms it.
   defp online_player(name) when is_binary(name) do
-    name = String.downcase(name, :ascii)
-
-    UnitRegistry.list_players()
-    |> Stream.map(&player_state/1)
-    |> Enum.find(:error, &named?(&1, name))
+    with {:ok, %{char_id: char_id}} <- Directory.by_name(name), do: Directory.view(char_id)
   end
 
   defp online_player(id) when is_integer(id) and id > 0 do
-    case UnitRegistry.get_char_id_by_account(id) do
-      {:ok, char_id} -> player_state(char_id)
-      {:error, :not_found} -> player_state(id)
-    end
+    with {:error, :not_online} <- Internal.account_view(id), do: Directory.view(id)
   end
 
-  defp online_player(_id), do: :error
+  defp online_player(_id), do: {:error, :not_online}
 
-  defp named?({:ok, %PlayerState{character_name: character_name}}, name),
-    do: String.downcase(character_name, :ascii) == name
-
-  defp named?(:error, _name), do: false
-
-  defp player_state(char_id) do
-    case UnitRegistry.get_unit(:player, char_id) do
-      {:ok, {_module, %PlayerState{} = state, _pid}} -> {:ok, state}
-      _ -> :error
-    end
-  end
-
-  defp cpc_value(%PlayerState{character_name: name}, 0), do: name
-  defp cpc_value(%PlayerState{character_id: char_id}, 1), do: char_id
-  defp cpc_value(%PlayerState{account_id: account_id}, 2), do: account_id
+  defp cpc_value(state, 0), do: state.character_name
+  defp cpc_value(state, 1), do: state.character_id
+  defp cpc_value(state, 2), do: state.account_id
 
   @doc "Returns the guild name for `guild_id`, or `\"null\"` when no guild exists."
   @spec getguildname(Ctx.t(), integer()) :: String.t()

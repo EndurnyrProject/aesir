@@ -13,14 +13,13 @@ defmodule Aesir.ZoneServer.Script.Dsl.ItemCounts do
   `Aesir.ZoneServer.Script.Dsl` facade.
   """
 
-  import Aesir.ZoneServer.Script.Dsl.Internal, only: [apply_op: 3, no_player!: 2]
+  import Aesir.ZoneServer.Script.Dsl.Internal,
+    only: [account_player: 1, account_view: 1, apply_op: 3, apply_to_player: 2, no_player!: 2]
 
   alias Aesir.Commons.Models.ItemOptions
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Unit.Inventory.ItemSearch
-  alias Aesir.ZoneServer.Unit.Player.PlayerSession
-  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @doc "How many of `item_id` the player holds, rentals aside (rAthena `countitem`)."
   @spec count_item(Ctx.t(), integer(), integer() | nil) :: non_neg_integer()
@@ -156,7 +155,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.ItemCounts do
   end
 
   defp remote(ctx, pid, op) do
-    case PlayerSession.script_apply(pid, op) do
+    case apply_to_player(pid, op) do
+      {:error, :not_online} -> Ctx.halt(ctx, :no_player)
       {:error, reason} -> Ctx.halt(ctx, reason)
       _ok -> ctx
     end
@@ -169,10 +169,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.ItemCounts do
   defp target_state(%Ctx{account_id: own, game_state: game_state}, own), do: {:ok, game_state}
 
   defp target_state(_ctx, account_id) do
-    with {:ok, char_id} <- UnitRegistry.get_char_id_by_account(account_id),
-         {:ok, {_module, game_state, _pid}} <- UnitRegistry.get_unit(:player, char_id) do
-      {:ok, game_state}
-    end
+    with {:ok, {game_state, _pid}} <- account_view(account_id), do: {:ok, game_state}
   end
 
   defp target_session(%Ctx{source: {:item, _}, session_state: state}, nil)
@@ -184,12 +181,9 @@ defmodule Aesir.ZoneServer.Script.Dsl.ItemCounts do
   defp target_session(%Ctx{account_id: own}, own), do: {:ok, :self}
 
   defp target_session(_ctx, account_id) do
-    with {:ok, char_id} <- UnitRegistry.get_char_id_by_account(account_id),
-         {:ok, {_module, _game_state, pid}} when is_pid(pid) <-
-           UnitRegistry.get_unit(:player, char_id) do
-      {:ok, pid}
-    else
-      _ -> :no_player
+    case account_player(account_id) do
+      {:ok, %{pid: pid}} -> {:ok, pid}
+      {:error, :not_online} -> :no_player
     end
   end
 end

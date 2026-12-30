@@ -2,6 +2,8 @@ defmodule Aesir.ZoneServer.Script.DslExtendedItemGrantsTest do
   use ExUnit.Case, async: true
   use Mimic
 
+  import Aesir.ZoneServer.Factory
+
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Map.MapCache
@@ -10,6 +12,7 @@ defmodule Aesir.ZoneServer.Script.DslExtendedItemGrantsTest do
   alias Aesir.ZoneServer.Mmo.ItemManagement.Items
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Dsl
+  alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -110,6 +113,33 @@ defmodule Aesir.ZoneServer.Script.DslExtendedItemGrantsTest do
 
       refute_received {:script_apply, _pid, _op}
     end
+  end
+
+  test "a lost reply from another player's session is reported once and never repeated", %{
+    session: s
+  } do
+    test = self()
+    id = 1_000_000 + System.unique_integer([:positive])
+    player = build(:player_state, character_id: id, account_id: id)
+    :ok = UnitRegistry.register_player(player, s)
+    on_exit(fn -> UnitRegistry.unregister_player(player.character_id) end)
+
+    stub(PlayerSession, :script_apply, fn pid, op ->
+      send(test, {:applied, op})
+      exit({:timeout, {GenServer, :call, [pid, op, 5_000]}})
+    end)
+
+    assert %Ctx{status: :ok, failures: [{:give_item2, :unconfirmed}]} =
+             Dsl.getitem2(ctx(s), @potion, 1, 1, 0, 0, 0, 0, 0, 0, player.account_id)
+
+    assert_received {:applied, _give}
+    refute_received {:applied, _give}
+
+    assert {:script_end, %Ctx{status: {:error, :unconfirmed}}} =
+             catch_throw(Dsl.delitem(ctx(s), @potion, 1, player.account_id))
+
+    assert_received {:applied, _delete}
+    refute_received {:applied, _delete}
   end
 
   describe "the option and bound variants" do

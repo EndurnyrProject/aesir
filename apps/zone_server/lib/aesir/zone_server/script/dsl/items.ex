@@ -9,7 +9,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Items do
   """
 
   import Aesir.ZoneServer.Script.Dsl.Internal,
-    only: [apply_op: 2, no_player!: 2, equipped_index: 2]
+    only: [apply_op: 2, apply_to_player: 2, no_player!: 2, equipped_index: 2]
 
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Commons.Models.ItemOptions
@@ -26,9 +26,9 @@ defmodule Aesir.ZoneServer.Script.Dsl.Items do
   alias Aesir.ZoneServer.Script.Dsl.ItemGrants
   alias Aesir.ZoneServer.Unit.Inventory
   alias Aesir.ZoneServer.Unit.Inventory.Weight
+  alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.Handlers.RefineOps
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
-  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   # CompiledItemScripts is created at runtime by ScriptCompiler.compile_all!/1
   # (it does not exist at compile time); `consumeitem/2` dispatches into it.
@@ -191,19 +191,17 @@ defmodule Aesir.ZoneServer.Script.Dsl.Items do
   end
 
   defp deliver_group(ctx, char_id, grant) do
-    case UnitRegistry.get_unit(:player, char_id) do
-      {:ok, {_module, target_state, pid}} when is_pid(pid) ->
-        deliver_to_target(ctx, target_state, pid, grant)
-
-      _offline_or_detached ->
-        ctx
+    case Directory.view(char_id) do
+      {:ok, {target_state, pid}} -> deliver_to_target(ctx, target_state, pid, grant)
+      {:error, :not_online} -> ctx
     end
   end
 
   defp deliver_to_target(ctx, target_state, pid, grant) do
-    if blank_slots?(Map.get(target_state, :inventory, %{}), grant) do
-      case PlayerSession.script_apply(pid, {:give_rand_group_items, [grant]}) do
+    if blank_slots?(target_state.inventory, grant) do
+      case apply_to_player(pid, {:give_rand_group_items, [grant]}) do
         {:ok, _target_state} -> ctx
+        {:error, :not_online} -> ctx
         {:error, reason} -> Ctx.fail(ctx, :getrandgroupitem, reason)
       end
     else

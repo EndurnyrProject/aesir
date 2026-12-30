@@ -8,7 +8,16 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   Imported into scripts via the `Aesir.ZoneServer.Script.Dsl` facade.
   """
 
-  import Aesir.ZoneServer.Script.Dsl.Internal, only: [apply_op: 2, apply_op: 3, no_player!: 2]
+  import Aesir.ZoneServer.Script.Dsl.Internal,
+    only: [
+      account_player: 1,
+      account_view: 1,
+      apply_op: 2,
+      apply_op: 3,
+      apply_to_player: 2,
+      no_player!: 2
+    ]
+
   import Bitwise, only: [band: 2]
 
   require Logger
@@ -26,10 +35,10 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
   alias Aesir.ZoneServer.Script.Rathena
   alias Aesir.ZoneServer.Script.Todo
   alias Aesir.ZoneServer.Unit.Player.ActionBlocks
+  alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.ScriptVitals
-  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @scstart_noavoid 0x01
   @scstart_notickdef 0x02
@@ -509,13 +518,16 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
       do: apply_op(ctx, {:set_pc_block, mask, state > 0}, :halt)
 
   def setpcblock(%Ctx{} = ctx, mask, state, account_id) do
-    with {:ok, {_module, _game_state, pid}} <- pc_block_target(account_id),
-         :ok <- apply_remote_pc_block(pid, {:set_pc_block, mask, state > 0}) do
+    with {:ok, %{pid: pid}} <- account_player(account_id),
+         {:ok, _game_state} <- apply_to_player(pid, {:set_pc_block, mask, state > 0}) do
       ctx
     else
-      {:error, :not_found} ->
+      {:error, :not_online} ->
         Logger.error("setpcblock: player with account id #{account_id} is not online")
         ctx
+
+      {:error, reason} ->
+        Ctx.fail(ctx, :setpcblock, reason)
     end
   end
 
@@ -533,38 +545,20 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
       do: no_player!(ctx, "getpcblock")
 
   def getpcblock(%Ctx{account_id: own} = ctx, account_id) when account_id in [nil, own] do
-    case UnitRegistry.get_unit(:player, ctx.char_id) do
-      {:ok, {_module, game_state, _pid}} -> ActionBlocks.mask(game_state)
-      {:error, :not_found} -> ActionBlocks.mask(ctx.game_state)
+    case Directory.view(ctx.char_id) do
+      {:ok, {game_state, _pid}} -> ActionBlocks.mask(game_state)
+      {:error, :not_online} -> ActionBlocks.mask(ctx.game_state)
     end
   end
 
   def getpcblock(%Ctx{}, account_id) do
-    case pc_block_target(account_id) do
-      {:ok, {_module, game_state, _pid}} ->
+    case account_view(account_id) do
+      {:ok, {game_state, _pid}} ->
         ActionBlocks.mask(game_state)
 
-      {:error, :not_found} ->
+      {:error, :not_online} ->
         Logger.error("getpcblock: player with account id #{account_id} is not online")
         0
-    end
-  end
-
-  defp apply_remote_pc_block(pid, op) do
-    PlayerSession.script_apply(pid, op)
-    :ok
-  catch
-    :exit, {reason, {GenServer, :call, _}} when reason in [:noproc, :normal, :shutdown] ->
-      {:error, :not_found}
-  end
-
-  defp pc_block_target(account_id) do
-    with {:ok, char_id} <- UnitRegistry.get_char_id_by_account(account_id),
-         {:ok, {_module, _game_state, pid}} = unit when is_pid(pid) <-
-           UnitRegistry.get_unit(:player, char_id) do
-      unit
-    else
-      _ -> {:error, :not_found}
     end
   end
 
@@ -583,8 +577,8 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
 
   Returns `{ctx, 1}` with the ctx re-pointed at the target (its session,
   snapshot, connection and the monitor the script's waits watch), or
-  `{ctx, 0}` when the account is offline, has no character in this zone, or
-  refused. A target gone while a forced attach waits leaves the script with
+  `{ctx, 0}` when the account has no character online on any zone, or refused.
+  A target gone while a forced attach waits leaves the script with
   no player. An item script running inline in its player session cannot hand
   that session to another, so the command fails there (no item script uses
   it).
@@ -598,18 +592,20 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
     do: {Ctx.fail(ctx, :attachrid, :inline_script), 0}
 
   def attachrid(%Ctx{} = ctx, account_id, force) do
-    with {:ok, char_id} <- UnitRegistry.get_char_id_by_account(account_id),
-         {:ok, {_module, _game_state, pid}} when is_pid(pid) <-
-           UnitRegistry.get_unit(:player, char_id) do
-      attach_to(ctx, {char_id, account_id, pid}, Rathena.truthy?(force))
-    else
-      _offline -> {ctx, 0}
+    case account_view(account_id) do
+      {:ok, {%{character_id: char_id}, pid}} ->
+        attach_to(ctx, {char_id, account_id, pid}, Rathena.truthy?(force))
+
+      {:error, :not_online} ->
+        {ctx, 0}
     end
   end
 
-  defp attach_to(%Ctx{session_pid: pid} = ctx, {_char_id, _account_id, pid}, force?) do
+  # The script keeps this same player, whose session may be another one since a
+  # change of zone, so there is nobody to let go.
+  defp attach_to(%Ctx{char_id: char_id} = ctx, {char_id, _account_id, pid} = player, force?) do
     case PlayerSession.attach_script(pid, self(), ctx.npc_gid, force?) do
-      {:ok, target} -> {%{ctx | game_state: target.game_state}, 1}
+      {:ok, target} -> {ctx |> drop_monitor() |> repoint(player, target), 1}
       _busy_or_gone -> {ctx, 0}
     end
   end
@@ -632,6 +628,10 @@ defmodule Aesir.ZoneServer.Script.Dsl.PlayerEffects do
 
   defp release_player(ctx) do
     if ctx.session_pid, do: PlayerSession.detach_script(ctx.session_pid, self())
+    drop_monitor(ctx)
+  end
+
+  defp drop_monitor(ctx) do
     if ctx.session_ref, do: Process.demonitor(ctx.session_ref, [:flush])
     ctx
   end

@@ -15,10 +15,12 @@ defmodule Aesir.ZoneServer.Script.Dsl.Internal do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Unit.Inventory
+  alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats, as: PlayerStats
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @doc """
   Routes a state-mutating op through the single-writer session, then folds
@@ -53,6 +55,49 @@ defmodule Aesir.ZoneServer.Script.Dsl.Internal do
       {:error, reason} when on_error == :halt -> Ctx.halt(ctx, reason)
       {:error, reason} -> Ctx.fail(ctx, elem(op, 0), reason)
     end
+  end
+
+  @doc """
+  Finds the online player of an account on any zone. This node's own account
+  index answers first, so a player who lives here costs one table read.
+  """
+  @spec account_player(integer()) :: {:ok, Directory.entry()} | {:error, :not_online}
+  def account_player(account_id) do
+    case UnitRegistry.get_char_id_by_account(account_id) do
+      {:ok, char_id} -> Directory.whereis(char_id)
+      {:error, :not_found} -> Directory.by_account(account_id)
+    end
+  end
+
+  @doc """
+  The current state and session of an account's online player, read on the node
+  where that player lives, so an identity whose session ended is offline.
+  """
+  @spec account_view(integer()) :: {:ok, {PlayerState.t(), pid()}} | {:error, :not_online}
+  def account_view(account_id) do
+    with {:ok, %{char_id: char_id}} <- account_player(account_id), do: Directory.view(char_id)
+  end
+
+  @doc """
+  Applies `op` in the session of a player other than the attached one, on any
+  zone. A session that ended answers `:not_online`. A lost reply answers
+  `:unconfirmed`: the op may have run, so it is never sent again.
+  """
+  @spec apply_to_player(pid(), ScriptEffectHandler.op()) :: ScriptEffectHandler.reply()
+  def apply_to_player(pid, op) do
+    PlayerSession.script_apply(pid, op)
+  catch
+    :exit, {reason, {GenServer, :call, _args}} when reason in [:noproc, :normal, :shutdown] ->
+      {:error, :not_online}
+
+    :exit, {{:shutdown, _reason}, {GenServer, :call, _args}} ->
+      {:error, :not_online}
+
+    :exit, {:timeout, {GenServer, :call, _args}} ->
+      {:error, :unconfirmed}
+
+    :exit, {{:nodedown, _node}, {GenServer, :call, _args}} ->
+      {:error, :unconfirmed}
   end
 
   @doc """
