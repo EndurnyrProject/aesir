@@ -37,8 +37,14 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
 
   An `entry: :login` never replaces one: `take_over/2` already logged out the
   session it found, so one running now belongs to another login, and will save
-  over what this one loaded. It answers `{:error, :already_online}`.
+  over what this one loaded. An incoming handoff also refuses a local incumbent
+  with `{:error, :already_online}`, and takes over before its `:deadline`, in
+  monotonic ms and 34 s from its start unless given, or not at all.
   """
+  def start_player(%{handoff: _, char_id: id, connection_pid: _} = args) do
+    start_session(:login, {Aesir.ZoneServer.Unit.Player.PlayerSession, args}, id)
+  end
+
   def start_player(args) do
     character = args[:character] || args["character"]
     connection_pid = args[:connection_pid] || args["connection_pid"]
@@ -103,6 +109,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
     send(pid, {:logout, :taken_over})
 
     receive do
+      # Its source still owes the rollback save.
+      {:DOWN, ^ref, :process, ^pid, :handoff_failed} ->
+        {:error, :already_online}
+
       {:DOWN, ^ref, :process, ^pid, :noconnection} ->
         Logger.warning("Lost contact with player session #{inspect(pid)} during its logout")
         {:error, :already_online}

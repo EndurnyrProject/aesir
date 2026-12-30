@@ -18,10 +18,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Directory do
         }
   @typep lookup :: {:ok, entry()} | {:error, :not_online}
 
-  @doc "Registers the calling session until it exits or transfers its entry."
-  @spec register(PlayerState.t()) :: {:ok, pid()} | {:error, :already_online}
-  def register(%PlayerState{} = player) do
-    opts = [key: key(player.character_id), value: identity(player, self()), anchor: self()]
+  @doc "Registers `owner`, the calling session unless given, until it exits or transfers its entry."
+  @spec register(PlayerState.t(), pid()) :: {:ok, pid()} | {:error, :already_online}
+  def register(%PlayerState{} = player, owner \\ self()) do
+    opts = [key: key(player.character_id), value: identity(player, owner), anchor: owner]
     start_entry(opts, 5)
   end
 

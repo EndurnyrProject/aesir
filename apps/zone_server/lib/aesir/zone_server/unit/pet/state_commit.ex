@@ -159,6 +159,10 @@ defmodule Aesir.ZoneServer.Unit.Pet.StateCommit do
     definition
   end
 
+  @doc "Stores the arriving pet under its new claim without publishing it before map load."
+  @spec replace_detached(SessionState.t(), PetState.t()) :: SessionState.t()
+  def replace_detached(%SessionState{} = session, %PetState{} = pet), do: %{session | pet: pet}
+
   @doc "Puts a pet held off the map into the world on its cell."
   @spec attach(SessionState.t()) :: SessionState.t()
   def attach(%SessionState{pet: %PetState{world_gid: gid} = pet} = session)

@@ -100,6 +100,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @natural_heal_interval 500
   @rental_expiry_interval 10_000
   @linger_ms 10_000
+  # An arrival takes over within this time of its start or not at all. Its caller
+  # waits 1 s longer, so it hears of every one that did.
+  @import_ms 34_000
   # How long a logout waits for an `OnTimerQuit` label before killing it, as
   # boot waits for `OnInit` (`Npc.Events.run_on_init/1`).
   @timer_quit_timeout_ms 5_000
@@ -109,11 +112,21 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   even after the player row has been removed from the unit registry.
   """
   def start_link(args) do
-    key = {:player_session, args[:character].id}
+    id = if args[:handoff], do: args[:char_id], else: args[:character].id
+    key = {:player_session, id}
 
     GenServer.start_link(__MODULE__, args,
       name: {:via, Registry, {Aesir.ZoneServer.ProcessRegistry, key}}
     )
+  end
+
+  @doc "Waits behind the import and returns the cell for the arriving client."
+  @spec await_import(pid()) ::
+          {:ok, {String.t(), integer(), integer()}} | {:error, :handoff_failed}
+  def await_import(pid) do
+    GenServer.call(pid, :await_import, @import_ms + 1_000)
+  catch
+    :exit, _ -> {:error, :handoff_failed}
   end
 
   @doc """
@@ -945,6 +958,12 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
+  def init(%{handoff: meta, char_id: id, connection_pid: connection} = args) do
+    :ok = SessionTimers.init()
+    deadline = args[:deadline] || System.monotonic_time(:millisecond) + @import_ms
+    {:ok, {:incoming, id, connection}, {:continue, {:import, meta, deadline}}}
+  end
+
   def init(args) do
     :ok = SessionTimers.init()
     character = args[:character]
@@ -1046,6 +1065,23 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   @impl true
   def handle_continue(:handoff_export, state), do: Handoff.complete(state)
+
+  def handle_continue({:import, meta, deadline}, {:incoming, id, connection} = incoming) do
+    with {:ok, delta} <- Handoff.Time.measure(node(meta.from)),
+         {:ok, %{session: %{game_state: %{character_id: ^id}}} = export} <-
+           Handoff.request(meta, self()) do
+      {:noreply, Handoff.import(Handoff.Time.rebase(export, delta), connection, deadline)}
+    else
+      _ -> {:stop, :handoff_failed, incoming}
+    end
+  catch
+    kind, reason ->
+      Logger.error(
+        "Player #{id} import failed: #{Exception.format(kind, reason, __STACKTRACE__)}"
+      )
+
+      {:stop, :handoff_failed, incoming}
+  end
 
   @impl true
   def handle_info(message, %Relay{} = relay), do: Relay.forward_info(message, relay)
@@ -2097,6 +2133,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   @impl true
   def handle_call(request, from, %Relay{} = relay), do: Relay.forward_call(request, from, relay)
 
+  def handle_call(:await_import, _from, %{game_state: player} = state),
+    do: {:reply, {:ok, {player.map_name, player.x, player.y}}, state}
+
   def handle_call({:handoff_export, target}, from, state), do: Handoff.pull(target, from, state)
 
   def handle_call(:get_state, _from, state) do
@@ -2212,6 +2251,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
+  def terminate(_reason, {:incoming, _, _}), do: :ok
   def terminate(_reason, %Relay{} = relay), do: Relay.terminate(relay)
 
   def terminate(

@@ -1,6 +1,6 @@
 defmodule Aesir.ZoneServer.Unit.Player.Handoff do
   @moduledoc """
-  The move of a player to a map another zone node runs, on the node it leaves.
+  The move of a player to a map another zone node runs.
 
   `prepare/3` runs before the player leaves its map: it finds the destination
   zone and issues the token the client enters it with. A refusal leaves the
@@ -28,6 +28,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handoff do
   require Logger
 
   alias Aesir.Commons.Cluster
+  alias Aesir.Commons.Cluster.Entry
   alias Aesir.Commons.InterServer.PubSub
   alias Aesir.Commons.Network.QuinnetCodec
   alias Aesir.Commons.SessionManager
@@ -40,8 +41,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handoff do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Broadcast
+  alias Aesir.ZoneServer.Unit.Homunculus.StateCommit, as: HomunculusCommit
+  alias Aesir.ZoneServer.Unit.Pet.StateCommit, as: PetCommit
   alias Aesir.ZoneServer.Unit.Player.Directory
   alias Aesir.ZoneServer.Unit.Player.Handlers.InventoryStaging
+  alias Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Relay
   alias Aesir.ZoneServer.Unit.Player.SessionState
@@ -49,6 +53,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handoff do
 
   alias Aesir.ZoneServer.Unit.UnitRegistry
   alias Aesir.ZoneServer.Unit.Vending.Registry, as: Shops
+  alias Aesir.ZoneServer.Unit.WorldId
 
   @arrival_ms 30_000
 
@@ -106,6 +111,142 @@ defmodule Aesir.ZoneServer.Unit.Player.Handoff do
   end
 
   def request(_meta, _target), do: {:error, :handoff_failed}
+
+  @doc """
+  Installs a rebased export and confirms only once the destination work is complete.
+
+  At `deadline`, in monotonic ms, it no longer confirms: whoever waited for the
+  arrival has given up. That failure, like any other, undoes the local work and
+  leaves the character to the source, which saves it.
+  """
+  @spec import(Export.t(), pid(), integer()) :: SessionState.t()
+  def import(%Export{session: session} = export, connection, deadline) do
+    player = PlayerState.set_process_pid(session.game_state, self())
+    entry = arrival_entry(session.directory_entry, player)
+
+    try do
+      state = restore_watches(session, player, entry, connection)
+      UnitRegistry.register_player(player, self())
+      old = companions(state)
+      install_companions(old, state, export, %{}, Keyword.values(old), deadline)
+    catch
+      kind, reason ->
+        Shops.remove(player.character_id, self())
+        StatusStorage.export_unit(:player, player.character_id)
+        # The local row goes last: a login here finds an owner until the source has saved.
+        give_back(entry, player, export.source)
+        UnitRegistry.unregister_player(player.character_id, self())
+        :erlang.raise(kind, reason, __STACKTRACE__)
+    end
+  end
+
+  defp give_back(entry, player, source) do
+    Directory.rebind(entry, player, source)
+  catch
+    # Still queued there, ahead of the end of this session.
+    :exit, {:timeout, _call} -> :ok
+    :exit, _lost -> Directory.register(player, source)
+  end
+
+  defp arrival_entry(nil, player) do
+    {:ok, entry} = Directory.register(player)
+    entry
+  end
+
+  defp arrival_entry(entry, player) do
+    owner = self()
+    %{pid: ^owner} = Entry.value(entry)
+    entry
+  catch
+    # Alive but stuck, it still keeps every other session out.
+    :exit, {:timeout, _call} -> entry
+    :exit, _lost -> arrival_entry(nil, player)
+  end
+
+  defp restore_watches(session, player, entry, connection) do
+    %{
+      session
+      | game_state: player,
+        connection_pid: connection,
+        connection_monitor_ref: Process.monitor(connection),
+        directory_entry: entry,
+        directory_monitor_ref: Process.monitor(entry),
+        interaction_lock: watch(session.interaction_lock),
+        dialog_backups:
+          Enum.map(session.dialog_backups, fn {lock, flag} -> {watch(lock), flag} end),
+        npc_timer: watch(session.npc_timer),
+        trade: watch(session.trade),
+        warmth: watch(session.warmth),
+        vending_purchase: watch(session.vending_purchase),
+        handoff: nil
+    }
+  end
+
+  defp install_companions([{type, gid} | rest], state, export, ids, old, deadline) do
+    fresh = claim(type, old)
+
+    try do
+      state = replace_companion(state, type, %{Map.fetch!(state, type) | world_gid: fresh})
+      install_companions(rest, state, export, Map.put(ids, gid, fresh), old, deadline)
+    catch
+      kind, reason ->
+        StatusStorage.export_unit(type, fresh)
+        UnitRegistry.release_unit_id(fresh, type)
+        :erlang.raise(kind, reason, __STACKTRACE__)
+    end
+  end
+
+  defp install_companions([], state, export, ids, _old, deadline) do
+    player = state.game_state
+
+    for unit <- export.statuses,
+        do: unit |> StatusStorage.rekey_unit(ids) |> StatusStorage.import_unit()
+
+    :ok = SessionTimers.import(export.timers)
+    if export.shop, do: Shops.put(player.character_id, self(), export.shop)
+    :ok = Broadcast.subscribe_mob_despawns(player.map_name)
+
+    for {channel, payload} <- export.outbox,
+        do: send(state.connection_pid, {:send, channel, payload})
+
+    Enum.each(export.deferred, &GenServer.cast(self(), &1))
+    state = WarpHandler.finish_arrival(state)
+    if System.monotonic_time(:millisecond) >= deadline, do: exit(:arrival_expired)
+    GenServer.cast(export.source, :handoff_confirmed)
+    state
+  end
+
+  defp watch({pid, nil, gid}), do: {pid, Process.monitor(pid), gid}
+  defp watch(%{npc_pid: pid} = slot) when is_pid(pid), do: %{slot | monitor: Process.monitor(pid)}
+  defp watch(%{seller_pid: pid} = purchase), do: %{purchase | monitor: Process.monitor(pid)}
+  defp watch(%{target: %{owner: pid}} = work), do: %{work | monitor: Process.monitor(pid)}
+  defp watch(%{pid: pid} = trade), do: %{trade | monitor: Process.monitor(pid)}
+  defp watch(other), do: other
+
+  defp companions(state) do
+    for {type, %{world_gid: gid}} <- [homunculus: state.homunculus, pet: state.pet],
+        is_integer(gid),
+        do: {type, gid}
+  end
+
+  defp replace_companion(state, :pet, pet), do: PetCommit.replace_detached(state, pet)
+
+  defp replace_companion(state, :homunculus, hom),
+    do: HomunculusCommit.replace_detached(state, %{hom | owner_session_pid: self()})
+
+  defp claim(type, old) do
+    {:ok, id} = WorldId.allocate(2..1_999_999, type)
+
+    if id in old do
+      try do
+        claim(type, old)
+      after
+        UnitRegistry.release_unit_id(id, type)
+      end
+    else
+      id
+    end
+  end
 
   @typep waiting ::
            {:noreply, SessionState.t()}
@@ -197,10 +338,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handoff do
   defp give_up(state, %{character_id: id} = player, target) do
     rebind(state.directory_entry, player, target)
 
-    companions =
-      for {type, %{world_gid: gid}} <- [homunculus: state.homunculus, pet: state.pet],
-          is_integer(gid),
-          do: {type, gid}
+    companions = companions(state)
 
     statuses =
       for {type, gid} <- [{:player, id} | companions], do: StatusStorage.export_unit(type, gid)

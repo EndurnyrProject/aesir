@@ -36,6 +36,13 @@ defmodule Aesir.ZoneServer.Unit.Vending.Registry do
     end
   end
 
+  @doc "Discards a failed import without removing another seller's shop."
+  @spec remove(unit_id(), pid()) :: :ok
+  def remove(unit_id, owner) do
+    :ets.match_delete(table_for(:vending_registry), {unit_id, {owner, :_}})
+    :ok
+  end
+
   @doc """
   Removes the shop for `unit_id`.
   """
