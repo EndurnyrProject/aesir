@@ -194,6 +194,22 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
   """
   @spec get(map_name(), flag()) :: boolean()
   def get(map_name, flag) when flag in @flags do
+    case Owner.lookup(map_name) do
+      {:remote, _peer} -> from_owner(map_name, flag)
+      _local_or_down -> local(map_name, flag)
+    end
+  end
+
+  def get(_map_name, _flag), do: false
+
+  defp from_owner(map_name, flag) do
+    case Owner.call(map_name, __MODULE__, :get, [map_name, flag], kind: :read, timeout: 1_000) do
+      {:ok, value} -> value
+      {:error, :map_unavailable} -> static(map_name, flag)
+    end
+  end
+
+  defp local(map_name, flag) do
     Owner.ensure_local!(map_name)
 
     case :ets.lookup(overlay_table(), {map_name, flag}) do
@@ -202,17 +218,14 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
     end
   end
 
-  def get(_map_name, _flag), do: false
-
   @doc """
   Sets a runtime overlay flag. WoE toggles `:gvg` here.
   """
   @spec set_runtime(map_name(), flag(), boolean()) :: :ok
   def set_runtime(map_name, flag, value) when flag in @flags do
-    Owner.ensure_local!(map_name)
-    previous = get(map_name, flag)
+    previous = local(map_name, flag)
     :ets.insert(overlay_table(), {{map_name, flag}, value})
-    notify_gvg_transition(map_name, flag, previous, get(map_name, flag))
+    notify_gvg_transition(map_name, flag, previous, local(map_name, flag))
     :ok
   end
 
@@ -223,10 +236,9 @@ defmodule Aesir.ZoneServer.Map.MapFlags do
   """
   @spec clear_runtime(map_name(), flag()) :: :ok
   def clear_runtime(map_name, flag) when flag in @flags do
-    Owner.ensure_local!(map_name)
-    previous = get(map_name, flag)
+    previous = local(map_name, flag)
     :ets.delete(overlay_table(), {map_name, flag})
-    notify_gvg_transition(map_name, flag, previous, get(map_name, flag))
+    notify_gvg_transition(map_name, flag, previous, local(map_name, flag))
     :ok
   end
 
