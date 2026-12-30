@@ -16,6 +16,9 @@ defmodule Aesir.Commons.Network.QuicConnection do
   the owner `{:send, channel, {oneof_tag, struct}}`; the owner wraps it in an
   `Envelope` and frames it on `channel` exactly like a synchronous response.
 
+  After queuing a zone redirect, the session sends `:session_moved` to detach
+  client input and let the client close the connection, with a five-second limit.
+
   The QUIC transport module is injectable (`:transport` option, default `:quic`)
   so the owner logic can be unit-tested without a live connection.
   """
@@ -59,6 +62,7 @@ defmodule Aesir.Commons.Network.QuicConnection do
       field :client_id, non_neg_integer()
       field :account_id, non_neg_integer()
       field :session_monitor_ref, reference()
+      field :detached?, boolean(), default: false
     end
   end
 
@@ -79,7 +83,10 @@ defmodule Aesir.Commons.Network.QuicConnection do
   end
 
   @impl GenServer
-  def handle_info({:quic, conn, {:stream_data, sid, data, _fin}}, %State{conn: conn} = state) do
+  def handle_info(
+        {:quic, conn, {:stream_data, sid, data, _fin}},
+        %State{conn: conn, detached?: false} = state
+      ) do
     buffer = Map.get(state.stream_buffers, sid, <<>>) <> data
 
     case process_buffer(state, buffer) do
@@ -92,7 +99,10 @@ defmodule Aesir.Commons.Network.QuicConnection do
     end
   end
 
-  def handle_info({:quic, conn, {:datagram, data}}, %State{conn: conn} = state) do
+  def handle_info(
+        {:quic, conn, {:datagram, data}},
+        %State{conn: conn, detached?: false} = state
+      ) do
     snapshots_channel_id = QuinnetCodec.channel_id(:snapshots)
 
     case QuinnetCodec.decode_datagram(data) do
@@ -144,6 +154,22 @@ defmodule Aesir.Commons.Network.QuicConnection do
     Logger.debug("QuicConnection closing: player session ended (#{inspect(reason)})")
     {:stop, :normal, state}
   end
+
+  def handle_info(:session_moved, %State{detached?: false} = state) do
+    if state.session_monitor_ref, do: Process.demonitor(state.session_monitor_ref, [:flush])
+    Process.send_after(self(), :close_detached, 5_000)
+
+    {:noreply,
+     %State{
+       state
+       | detached?: true,
+         session_data: Map.delete(state.session_data, :player_session_pid),
+         session_monitor_ref: nil,
+         stream_buffers: %{}
+     }}
+  end
+
+  def handle_info(:close_detached, %State{detached?: true} = state), do: {:stop, :normal, state}
 
   def handle_info({:send, channel, {_tag, _message} = response}, %State{} = state) do
     {:noreply, send_response(state, channel, response)}
