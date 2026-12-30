@@ -34,7 +34,6 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Devotion
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.MagicMirror
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
-  alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Unit
@@ -892,7 +891,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     hit_info =
       hit_info
       |> stamp_landing(target_type)
-      |> stamp_killing_hit(final_damage)
+      |> stamp_killing_hit(final_damage, target_type, target_id)
       |> attach_proc_event(final_damage)
       |> capture_damage_broken(target_type, target_id)
       |> stamp_walk_delay(final_damage, target_type, target_id)
@@ -913,11 +912,11 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
 
   # When a killing hit was dealt, as a status generation: a revival answering
   # it ends the statuses started before, not the effects the attack starts next.
-  defp stamp_killing_hit(%{proc: %{target_hp: hp}} = hit_info, damage)
+  defp stamp_killing_hit(%{proc: %{target_hp: hp}} = hit_info, damage, type, id)
        when is_integer(hp) and hp <= damage,
-       do: Map.put(hit_info, :dealt_at, StatusEntry.next_generation())
+       do: Map.put(hit_info, :dealt_at, StatusStorage.next_generation(type, id))
 
-  defp stamp_killing_hit(hit_info, _damage), do: hit_info
+  defp stamp_killing_hit(hit_info, _damage, _type, _id), do: hit_info
 
   # The settled hit's equipment-proc event rides to the recipient's own handler
   # as `:proc_event`; the attack path dispatches the attacker's side itself.

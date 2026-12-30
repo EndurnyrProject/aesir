@@ -62,8 +62,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManager do
   Arms the deadline timer of a stored status entry.
 
   Re-arming the same generation at the same deadline is a no-op; a changed
-  deadline replaces the pending timer. An entry older than the pending timer's
-  generation is ignored, and an entry without a tick or an expiry disarms any
+  deadline replaces the pending timer. The current row decides the deadline,
+  and an entry without a tick or an expiry disarms any
   pending timer.
   """
   @spec arm(Unit.unit_type(), integer(), StatusEntry.t()) :: :ok
@@ -114,8 +114,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManager do
   end
 
   @impl true
-  def handle_cast({:arm, unit_type, unit_id, %StatusEntry{} = entry}, state) do
-    {:noreply, arm_entry(state, unit_type, unit_id, entry)}
+  def handle_cast({:arm, unit_type, unit_id, %StatusEntry{type: status}}, state) do
+    # A reused world id can have a lower generation than its previous holder.
+    {:noreply, rearm(state, {unit_type, unit_id, status})}
   end
 
   def handle_cast(:force_tick, state) do
@@ -144,9 +145,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManager do
       {due_at, {_ref, ^generation, due_at}} ->
         state
 
-      {_due_at, {_ref, pending_generation, _pending_due}} when pending_generation > generation ->
-        state
-
       {due_at, pending} ->
         if pending, do: Process.cancel_timer(elem(pending, 0))
         delay = max(due_at - System.monotonic_time(:millisecond), 0)
@@ -170,7 +168,14 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManager do
 
   # Deadline processing
 
-  defp process_deadline(state, {unit_type, unit_id, status_id} = key, generation, due_at) do
+  # Export must not split a tick's effect from the advance of its deadline.
+  defp process_deadline(state, {type, id, _} = key, generation, due_at) do
+    StatusStorage.with_claim(type, id, :deadline, fn ->
+      process_current(state, key, generation, due_at)
+    end)
+  end
+
+  defp process_current(state, {unit_type, unit_id, status_id} = key, generation, due_at) do
     case StatusStorage.get_status(unit_type, unit_id, status_id) do
       %StatusEntry{generation: ^generation} = entry ->
         if UnitRegistry.unit_exists?(unit_type, unit_id) do

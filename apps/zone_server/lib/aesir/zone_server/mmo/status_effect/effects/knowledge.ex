@@ -9,7 +9,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Knowledge do
 
   alias Aesir.ZoneServer.Mmo.Skill.StarGladiator
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
-  alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats
@@ -41,7 +40,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Effects.Knowledge do
 
       Interpreter.restart_status_if_current(:player, id, :sc_knowledge, held, %{
         held
-        | generation: StatusEntry.next_generation(),
+        | generation: StatusStorage.next_generation(:player, id),
           started_at: now,
           expires_at: now + @duration
       })

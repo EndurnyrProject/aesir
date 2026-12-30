@@ -429,7 +429,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandlerTest do
       %{character_id: id} = state.game_state
 
       # The attacker writes its effect before the session settles the hit.
-      dealt_at = System.unique_integer([:monotonic, :positive])
+      dealt_at = StatusStorage.next_generation(:player, id)
       :ok = Interpreter.apply_status(:player, id, :sc_quagmire, val1: 5, duration: 5_000)
 
       metadata = %{notify_on_survive: {self(), __MODULE__, :rider}, dealt_at: dealt_at}
@@ -445,7 +445,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandlerTest do
       state = apply_status(kaizel_session(7), :sc_quagmire, val1: 1)
       %{character_id: id} = state.game_state
       held = StatusStorage.get_unit_statuses(:player, id)
-      dealt_at = System.unique_integer([:monotonic, :positive])
+      dealt_at = StatusStorage.next_generation(:player, id)
       :ok = Interpreter.apply_status(:player, id, :sc_quagmire, val1: 5, duration: 5_000)
       stub(StatusStorage, :get_unit_statuses, fn :player, ^id -> held end)
 
@@ -457,8 +457,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RevivalHandlerTest do
     end
 
     test "is used up even when it was given after the killing hit was dealt" do
-      dealt_at = System.unique_integer([:monotonic, :positive])
-      state = kaizel_session(7)
+      id = System.unique_integer([:positive]) + 2_000_000
+      dealt_at = StatusStorage.next_generation(:player, id)
+      state = kaizel_session(7, %{character_id: id})
 
       {:noreply, revived} =
         HealthHandler.apply_damage(500_000, {:mob, 7}, %{dealt_at: dealt_at}, state)

@@ -223,6 +223,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManagerTest do
     end
 
     test "a deadline of a stale generation re-arms its replacement without touching it" do
+      %{generation: stale} = stored(:player, @player_id, tick: 1_000, duration: 5_000)
       now = System.monotonic_time(:millisecond)
       %{generation: generation} = stored(:player, @player_id, tick: 1_000, duration: 5_000)
       set_deadlines(:player, @player_id, now - 1, now + 4_000)
@@ -230,7 +231,6 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManagerTest do
       reject(&Interpreter.expire_status_events_if_current/4)
 
       key = {:player, @player_id, @status}
-      stale = 1
       state = %StatusTickManager.State{timers: %{key => {make_ref(), stale, now - 1}}}
 
       state = fire(state, :player, @player_id, stale, now - 1)

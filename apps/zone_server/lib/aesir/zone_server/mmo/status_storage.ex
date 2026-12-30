@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
   import Aesir.ZoneServer.EtsTable, only: [table_for: 1]
 
   alias Aesir.ZoneServer.Mmo.StatusEntry
+  alias Aesir.ZoneServer.Mmo.StatusTickManager
   alias Aesir.ZoneServer.Unit
 
   @type unit_type :: Unit.unit_type()
@@ -31,6 +32,78 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
           tickets: %{reference() => pos_integer() | nil},
           stage: {reference(), pos_integer() | nil, 0 | 1} | nil
         }
+
+  @type unit_export :: %{
+          unit_type: unit_type(),
+          unit_id: integer(),
+          statuses: [StatusEntry.t()],
+          counters: %{
+            optional(:generation | :storm_gust | :endure_tick) => integer(),
+            optional(:last_effect) => {atom(), integer()},
+            optional({:charges, atom()}) => charge_ledger()
+          }
+        }
+
+  @doc "Allocates an application or hit mark in the target unit's own sequence."
+  @spec next_generation(unit_type(), integer()) :: pos_integer()
+  def next_generation(type, id) do
+    key = {type, id, :generation}
+    :ets.update_counter(table_for(:status_counters), key, 1, {key, 0})
+  end
+
+  @doc "Takes the unit's live rows without ending effects or moving local claims."
+  @spec export_unit(unit_type(), integer()) :: unit_export()
+  def export_unit(type, id) do
+    with_claim(type, id, :deadline, fn ->
+      statuses =
+        for [status] <- :ets.match(table_for(:player_statuses), {{type, id, :"$1"}, :_}),
+            entry = take_status(type, id, status),
+            do: entry
+
+      %{unit_type: type, unit_id: id, statuses: statuses, counters: take_counters(type, id)}
+    end)
+  end
+
+  defp take_counters(type, id) do
+    table = table_for(:status_counters)
+    charges = :ets.match(table, {{type, id, {:charges, :"$1"}}, :_})
+
+    keys =
+      [:generation, :storm_gust, :endure_tick, :last_effect] ++
+        Enum.map(charges, fn [name] -> {:charges, name} end)
+
+    for name <- keys, row <- :ets.take(table, {type, id, name}), into: %{} do
+      case row do
+        {_, value} -> {name, value}
+        {_, status, until} -> {name, {status, until}}
+      end
+    end
+  end
+
+  @doc "Restores all rows before arming their original deadlines, without applying effects."
+  @spec import_unit(unit_export()) :: :ok
+  def import_unit(%{unit_type: type, unit_id: id, statuses: statuses, counters: counters}) do
+    rows =
+      Enum.map(counters, fn
+        {:last_effect, {status, until}} -> {{type, id, :last_effect}, status, until}
+        {name, value} -> {{type, id, name}, value}
+      end)
+
+    :ets.insert(table_for(:status_counters), rows)
+    :ets.insert(table_for(:player_statuses), Enum.map(statuses, &{{type, id, &1.type}, &1}))
+    Enum.each(statuses, &StatusTickManager.arm(type, id, &1))
+  end
+
+  @doc "Rekeys companion holders and sources to their new world ids."
+  @spec rekey_unit(unit_export(), %{optional(integer()) => integer()}) :: unit_export()
+  def rekey_unit(export, ids) do
+    statuses =
+      Enum.map(export.statuses, fn entry ->
+        %{entry | source_id: Map.get(ids, entry.source_id, entry.source_id)}
+      end)
+
+    %{export | unit_id: Map.get(ids, export.unit_id, export.unit_id), statuses: statuses}
+  end
 
   @empty_charge_ledger %{tickets: %{}, stage: nil}
 
@@ -229,7 +302,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
       expires_at: if(duration && duration > 0, do: now_ms + duration, else: nil),
       next_tick_at: StatusEntry.first_tick_at(tick, status_params, now_ms),
       tick_count: 0,
-      generation: StatusEntry.next_generation()
+      generation: next_generation(unit_type, unit_id)
     }
   end
 
@@ -399,6 +472,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
 
     Enum.each(keys, &:ets.delete(table_for(:player_statuses), &1))
     reset_storm_gust_counter(unit_type, unit_id)
+    :ets.delete(table_for(:status_counters), {unit_type, unit_id, :generation})
     :ets.delete(table_for(:status_counters), {unit_type, unit_id, :last_effect})
     :ets.delete(table_for(:status_counters), {unit_type, unit_id, :endure_tick})
     :ets.match_delete(table_for(:status_counters), {{unit_type, unit_id, {:charges, :_}}, :_})
@@ -517,8 +591,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
         :ok
 
       entry ->
-        updated = with_lineage(update_fn.(entry), entry)
-        :ets.insert(table_for(:player_statuses), {{unit_type, unit_id, status_type}, updated})
+        replace_status_if_current(unit_type, unit_id, status_type, entry, update_fn.(entry))
         :ok
     end
   end
