@@ -57,6 +57,20 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
   """
   @spec handle(event(), SessionState.t()) ::
           {:noreply, SessionState.t()} | {:stop, term(), SessionState.t()}
+  def handle(
+        {:apply_damage, _gid, damage, %{tick_homunculus_id: id} = hit_info, attacker},
+        session
+      )
+      when is_integer(damage) and damage >= 0 do
+    case session.homunculus do
+      %HomunculusState{id: ^id, lifecycle: :active} = homunculus ->
+        take_damage(session, homunculus, damage, hit_info, attacker)
+
+      _other ->
+        {:noreply, session}
+    end
+  end
+
   def handle({:apply_damage, gid, damage, hit_info, attacker}, session)
       when is_integer(damage) and damage >= 0 do
     case active_homunculus(session, gid) do

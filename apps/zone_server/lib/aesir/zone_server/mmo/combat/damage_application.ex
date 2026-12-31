@@ -1908,6 +1908,20 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
     end
   end
 
+  # The tick advances before its damage reaches the owner. During that gap a
+  # transfer can change the world ID, but not the companion that owes the tick.
+  defp identify_tick_target(%{status_tick?: true} = hit, gid, owner) do
+    case UnitRegistry.get_unit(:homunculus, gid) do
+      {:ok, {_, %{id: id}, ^owner}} when is_integer(id) and id > 0 ->
+        Map.put(hit, :tick_homunculus_id, id)
+
+      _ ->
+        hit
+    end
+  end
+
+  defp identify_tick_target(hit, _gid, _owner), do: hit
+
   defp deliver_unit_damage(
          _target_type,
          _target_pid,
@@ -1939,6 +1953,8 @@ defmodule Aesir.ZoneServer.Mmo.Combat.DamageApplication do
   # The owner's own hits on its Homunculus cast to self like any other
   # sender's: the message settles after the current handler returns.
   defp deliver_unit_damage(:homunculus, target_pid, target_id, damage, hit_info, attacker) do
+    hit_info = identify_tick_target(hit_info, target_id, target_pid)
+
     GenServer.cast(
       target_pid,
       {:homunculus, {:apply_damage, target_id, damage, hit_info, typed_attacker(attacker)}}

@@ -15,6 +15,49 @@ defmodule Aesir.ZoneServer.Mmo.CompanionDeadlineTest do
   setup :setup_ets_tables
 
   @tag :capture_log
+  test "a poison hit queued before export follows only the same homunculus to its new world ID" do
+    hom =
+      Factory.build(:homunculus_state,
+        id: 21,
+        world_gid: 7001,
+        lifecycle: :active,
+        owner_session_pid: self(),
+        hp: 400,
+        max_hp: 400,
+        map_name: "prontera",
+        x: 100,
+        y: 100
+      )
+
+    UnitRegistry.register_unit(:homunculus, 7001, HomunculusState, hom, self())
+    UnitRegistry.detach_unit(:homunculus, 7001)
+    StatusStorage.apply_status(:homunculus, 7001, :sc_poison, tick: 1_000, duration: 60_000)
+    due = System.monotonic_time(:millisecond) - 1
+    StatusStorage.update_status(:homunculus, 7001, :sc_poison, &%{&1 | next_tick_at: due})
+    StatusTickManager.handle_info(:tick, %StatusTickManager.State{})
+
+    statuses = StatusStorage.export_unit(:homunculus, 7001)
+    UnitRegistry.release_unit_id(7001, :homunculus)
+    arrived = %{hom | world_gid: 7002}
+    UnitRegistry.keep_detached(:homunculus, 7002, {HomunculusState, arrived, self()})
+    statuses |> StatusStorage.rekey_unit(%{7001 => 7002}) |> StatusStorage.import_unit()
+
+    session = %SessionState{
+      connection_pid: self(),
+      game_state: %PlayerState{pending_map_load: :warp},
+      homunculus: arrived
+    }
+
+    assert_received {:"$gen_cast", {:homunculus, {:apply_damage, 7001, 4, _, _} = hit}}
+    assert {:noreply, %{homunculus: %{hp: 396}}} = CombatHandler.handle(hit, session)
+    replacement = %{session | homunculus: %{arrived | id: 22}}
+    assert {:noreply, ^replacement} = CombatHandler.handle(hit, replacement)
+
+    assert {:noreply, ^session} =
+             CombatHandler.handle({:apply_damage, 7001, 4, %{}, nil}, session)
+  end
+
+  @tag :capture_log
   test "poison still damages a detached homunculus without ending its other statuses" do
     gid = 7001
 
