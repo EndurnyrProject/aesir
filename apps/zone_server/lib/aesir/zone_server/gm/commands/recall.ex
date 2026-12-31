@@ -14,8 +14,12 @@ defmodule Aesir.ZoneServer.Gm.Commands.Recall do
     cell = {player.map_name, player.x, player.y}
     ref = Map.get(ctx, :request_id)
 
-    Operation.start(ctx, name(), fn ->
-      with {:ok, entry} <- Movement.resolve(target) do
+    Operation.start(ctx, name(), fn -> recall(target, group, cell, ref) end)
+  end
+
+  defp recall(target, group, cell, ref) do
+    case Movement.resolve(target) do
+      {:ok, entry} ->
         if ref,
           do:
             Logger.info(%{
@@ -30,9 +34,9 @@ defmodule Aesir.ZoneServer.Gm.Commands.Recall do
           :unconfirmed -> {:error, "Recall unconfirmed."}
           {:error, reason} -> {:error, "Recall failed: #{reason}."}
         end
-      else
-        {:error, reason} -> {:error, "Recall failed: #{reason}."}
-      end
-    end)
+
+      {:error, reason} ->
+        {:error, "Recall failed: #{reason}."}
+    end
   end
 end

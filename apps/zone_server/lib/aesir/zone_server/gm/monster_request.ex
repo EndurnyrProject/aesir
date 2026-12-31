@@ -54,7 +54,7 @@ defmodule Aesir.ZoneServer.Gm.MonsterRequest do
   end
 
   defp lookup(key) do
-    with {id, ""} when id not in 3999..20020 <- Integer.parse(key),
+    with {id, ""} when id not in 3999..20_020 <- Integer.parse(key),
          {:ok, _} <- Mobs.by_id(id) do
       id
     else

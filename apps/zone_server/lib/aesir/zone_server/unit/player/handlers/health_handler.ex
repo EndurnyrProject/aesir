@@ -68,6 +68,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillMenuHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillTextInputHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SpiritSphereHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.TradeHandler
@@ -856,7 +857,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
          {:ok, standing} <- PlayerState.transition_to(player, :idle) do
       stats = player.stats.derived_stats
       raised = restore(%{state | game_state: standing}, %{hp: stats.max_hp, sp: stats.max_sp})
-      Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler.restore_aura(raised)
+      SocialHandler.restore_aura(raised)
       Effect.show_as(id, {:player, id}, 54, 4)
 
       MessageRouter.send_to(state.connection_pid, %ChatNotice{

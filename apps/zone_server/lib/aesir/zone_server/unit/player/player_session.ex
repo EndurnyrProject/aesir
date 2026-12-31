@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.Net.VendingBuy
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Constants.DespawnReason
+  alias Aesir.ZoneServer.Gm.Movement, as: GmMovement
   alias Aesir.ZoneServer.Mmo.Combat.DelayedHit
   alias Aesir.ZoneServer.Mmo.ItemManagement.ItemDefinition
   alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
@@ -2139,7 +2140,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   def handle_call({:handoff_export, target}, from, state), do: Handoff.pull(target, from, state)
 
   def handle_call({:gm_move, kind, entry, group, destination}, _from, state),
-    do: Aesir.ZoneServer.Gm.Movement.handle_move(kind, entry, group, destination, state)
+    do: GmMovement.handle_move(kind, entry, group, destination, state)
 
   def handle_call({:raise_on_map, map, token}, _from, state),
     do: HealthHandler.raise_on_map(map, token, state)

@@ -366,20 +366,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
           game_state.zeny < zeny ->
             {:noreply, state}
 
-          match?(%{handoff: %Handoff{}}, state) and redirected?(state) ->
-            {:noreply,
-             Handoff.defer_warp(state, {:movement, {:warp_with_fee, map, fx, fy, zeny}})}
-
           true ->
-            case move(state, normalize_map(map), fx, fy, zeny) do
-              {:ok, updated} -> {:noreply, updated}
-              {:error, _, updated} -> {:noreply, updated}
-            end
+            paid_warp(state, map, fx, fy, zeny)
         end
 
       {:error, reason} ->
         Logger.warning("warp_with_fee failed for #{game_state.character_id}: #{inspect(reason)}")
         {:noreply, state}
+    end
+  end
+
+  defp paid_warp(state, map, x, y, zeny) when redirected?(state),
+    do: {:noreply, Handoff.defer_warp(state, {:movement, {:warp_with_fee, map, x, y, zeny}})}
+
+  defp paid_warp(state, map, x, y, zeny) do
+    case move(state, normalize_map(map), x, y, zeny) do
+      {:ok, updated} -> {:noreply, updated}
+      {:error, _, updated} -> {:noreply, updated}
     end
   end
 

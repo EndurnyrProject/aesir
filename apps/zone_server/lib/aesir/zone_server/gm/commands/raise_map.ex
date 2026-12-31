@@ -26,7 +26,11 @@ defmodule Aesir.ZoneServer.Gm.Commands.RaiseMap do
         selected,
         fn {pid, _} = token ->
           GenServer.call(pid, {:raise_on_map, map, token}, 3000)
-        end, ordered: false, max_concurrency: 16, on_timeout: :kill_task)
+        end,
+        ordered: false,
+        max_concurrency: 16,
+        on_timeout: :kill_task
+      )
       |> Enum.frequencies_by(fn
         {:ok, result} -> result
         {:exit, _} -> :unconfirmed

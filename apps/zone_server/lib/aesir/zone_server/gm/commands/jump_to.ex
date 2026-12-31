@@ -13,14 +13,16 @@ defmodule Aesir.ZoneServer.Gm.Commands.JumpTo do
   def execute(args, %{game_state: player, issuer_group: group} = ctx) do
     target = Map.get(ctx, :raw_args, Enum.join(args, " "))
     id = player.character_id
+    session = player.process_pid || self()
 
     Operation.start(ctx, name(), fn ->
       with {:ok, entry} <- Movement.resolve(target),
            {:ok, cell} <- Movement.destination(entry),
-           {:ok, issuer} <- Directory.whereis(id),
+           {:ok, %{pid: ^session} = issuer} <- Directory.whereis(id),
            :moved <- Movement.move(:jump, issuer, group, cell) do
         {:ok, "Jumped to #{entry.name}."}
       else
+        {:ok, _replacement} -> {:error, "Jump unconfirmed."}
         :unconfirmed -> {:error, "Jump unconfirmed."}
         {:error, reason} -> {:error, "Jump failed: #{reason}."}
       end
