@@ -7,7 +7,7 @@ defmodule Aesir.ZoneServer.Gm.Sanctions do
   alias Aesir.ZoneServer.Gm.Operation
   alias Aesir.ZoneServer.Unit.Player.Directory
 
-  @type action :: :jail | :unjail | {:jailfor, integer()}
+  @type action :: :jail | :unjail | {:jailfor, integer()} | {:mute, integer()} | :unmute
 
   @doc "Separate the first argument without collapsing spaces inside the character name."
   @spec split([String.t()], Command.ctx()) :: [String.t()]
@@ -99,6 +99,9 @@ defmodule Aesir.ZoneServer.Gm.Sanctions do
 
   @doc "Describe the status separately from movement."
   @spec notice(tuple()) :: String.t()
+  def notice({:ok, 0}), do: "Mute cleared."
+  def notice({:ok, debt}), do: "Muted for #{-debt} minute(s)."
+
   def notice({:ok, minutes, move}) do
     change =
       case minutes do

@@ -37,6 +37,8 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
     "resetstat" => Aesir.ZoneServer.Gm.Commands.ResetStat,
     "raisemap" => Aesir.ZoneServer.Gm.Commands.RaiseMap,
     "recallall" => Aesir.ZoneServer.Gm.Commands.RecallAll,
+    "mute" => Aesir.ZoneServer.Gm.Commands.Mute,
+    "unmute" => Aesir.ZoneServer.Gm.Commands.Unmute,
     "jail" => Aesir.ZoneServer.Gm.Commands.Jail,
     "jailfor" => Aesir.ZoneServer.Gm.Commands.JailFor,
     "jailtime" => Aesir.ZoneServer.Gm.Commands.JailTime,
@@ -106,7 +108,7 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
         response -> {response, nil}
       end
 
-    if group.log_commands do
+    if log_result?(group, name, reply) do
       Logger.info(%{
         event: :gm_command,
         request_id: request_id,
@@ -122,6 +124,9 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
 
     reply(ctx, reply)
   end
+
+  defp log_result?(group, name, reply),
+    do: group.log_commands or (name in ~w(jail jailfor unjail mute unmute) and reply != :ok)
 
   defp outcome(false, _), do: :denied
   defp outcome(true, {:error, _}), do: :error

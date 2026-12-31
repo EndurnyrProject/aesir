@@ -24,7 +24,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SanctionHandler do
              target.name == player.character_name,
          nil <- state.handoff,
          :ok <- Sanctions.authorize(issuer, player.account_id, action) do
-      {state, result} = jail(state, action)
+      {state, result} = change(state, action)
       finish(state, result)
     else
       false -> {:reply, {:error, :not_online}, state}
@@ -32,6 +32,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SanctionHandler do
       _ -> {:reply, :unconfirmed, state}
     end
   end
+
+  defp change(state, :unmute), do: mute(state, :unmute)
+  defp change(state, {:mute, _} = action), do: mute(state, action)
+  defp change(state, action), do: jail(state, action)
 
   defp finish(state, {:error, _} = result), do: {:reply, result, state}
 
