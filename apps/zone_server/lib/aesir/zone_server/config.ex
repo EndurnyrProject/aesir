@@ -87,6 +87,10 @@ defmodule Aesir.ZoneServer.Config do
   @spec revive_onwarp?() :: boolean()
   def revive_onwarp?, do: Application.get_env(:zone_server, :revive_onwarp, true)
 
+  @doc "Restriction mask for newly muted characters."
+  @spec manner_system() :: non_neg_integer()
+  def manner_system, do: Application.get_env(:zone_server, :manner_system, 15)
+
   @doc "Maximum monsters per command, or zero for no limit."
   @spec atcommand_spawn_quantity_limit() :: non_neg_integer()
   def atcommand_spawn_quantity_limit,
