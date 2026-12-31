@@ -79,6 +79,11 @@ defmodule Aesir.ZoneServer.Config do
   @default_woe_castle_release_ms 7000
   @default_woe_schedule [{2, {21, 0}, {23, 0}}, {4, {21, 0}, {23, 0}}, {6, {16, 0}, {18, 0}}]
 
+  @doc "Maximum monsters per command, or zero for no limit."
+  @spec atcommand_spawn_quantity_limit() :: non_neg_integer()
+  def atcommand_spawn_quantity_limit,
+    do: Application.get_env(:zone_server, :atcommand_spawn_quantity_limit, 100)
+
   @doc """
   Player view range: the cell radius a client is told about.
 
