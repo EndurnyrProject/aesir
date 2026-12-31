@@ -34,6 +34,8 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
     "resetskill" => Aesir.ZoneServer.Gm.Commands.ResetSkill,
     "giveallskills" => Aesir.ZoneServer.Gm.Commands.GiveAllSkills,
     "resetstat" => Aesir.ZoneServer.Gm.Commands.ResetStat,
+    "localbroadcast" => Aesir.ZoneServer.Gm.Commands.LocalBroadcast,
+    "mapannounce" => Aesir.ZoneServer.Gm.Commands.LocalBroadcast,
     "broadcast" => Aesir.ZoneServer.Gm.Commands.Broadcast,
     "repairall" => Aesir.ZoneServer.Gm.Commands.RepairAll,
     "mount" => Aesir.ZoneServer.Gm.Commands.Mount,
@@ -46,19 +48,19 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
 
   @spec dispatch(String.t(), Aesir.ZoneServer.Gm.Command.ctx()) :: :ok
   def dispatch(rest, ctx, commands \\ @commands) do
+    line = rest |> String.trim_leading("@") |> String.trim_leading()
+
     {token, args} =
-      rest
-      |> String.trim_leading("@")
-      |> String.split()
-      |> case do
-        [token | args] -> {String.downcase(token), args}
+      case String.split(line) do
+        [token | args] -> {token, args}
         [] -> {"", []}
       end
 
     with :ok <- allow_command(rest, ctx.game_state),
-         {:ok, module} <- lookup(commands, token),
+         {:ok, module} <- lookup(commands, String.downcase(token)),
          {:ok, group} <- membership(ctx.game_state.account_id) do
-      invoke(module, args, ctx, group)
+      tail = line |> String.replace_prefix(token, "") |> String.trim_leading()
+      invoke(module, args, Map.put(ctx, :raw_args, tail), group)
     else
       {:error, _reason} = error -> reply(ctx, error)
     end

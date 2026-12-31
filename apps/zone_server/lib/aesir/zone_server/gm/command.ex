@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Gm.Command do
   """
 
   @type ctx :: %{
+          optional(:raw_args) => String.t(),
           optional(:report_target) => boolean(),
           game_state: Aesir.ZoneServer.Unit.Player.PlayerState.t(),
           connection_pid: pid()
