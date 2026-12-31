@@ -52,6 +52,15 @@ defmodule Aesir.ZoneServer.ZonePeer do
     :gen_server.enter_loop(PlayerSession, [], state)
   end
 
+  @doc "Runs a function on this node while one of its shared tables is gone, as at its shutdown."
+  @spec without_table(atom(), {module(), atom(), list()}) :: term()
+  def without_table(table, {module, function, args}) do
+    :ets.rename(table, __MODULE__)
+    apply(module, function, args)
+  after
+    :ets.rename(__MODULE__, table)
+  end
+
   @doc "Sends `test` a `{tag, message}` for each message the process receives."
   @spec report(pid(), atom()) :: no_return()
   def report(test, tag) do

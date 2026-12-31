@@ -101,7 +101,14 @@ defmodule Aesir.ZoneServer.Map.Owner do
   @doc "Checks ownership on the executing node before applying the operation."
   @spec run_local(String.t(), module(), atom(), list()) :: {:ok, term()} | {:error, :not_owner}
   def run_local(map, module, function, args) do
-    if serves?(map), do: {:ok, apply(module, function, args)}, else: {:error, :not_owner}
+    if still_serves?(map), do: {:ok, apply(module, function, args)}, else: {:error, :not_owner}
+  end
+
+  # The registry of a node that is stopping is gone before its cluster entries are.
+  defp still_serves?(map) do
+    serves?(map)
+  rescue
+    ArgumentError -> false
   end
 
   @doc "Every map that runs somewhere in the cluster, as this node sees it."

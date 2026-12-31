@@ -1,6 +1,6 @@
 defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzQuagmire do
   @moduledoc """
-  Quagmire (WZ_QUAGMIRE). A 3x3 enemy ground field with a 9-cell range, 5 to 25 s
+  Quagmire (WZ_QUAGMIRE). A 5x5 enemy ground field with a 9-cell range, 5 to 25 s
   duration, 5 to 25 SP, and at most three fields per caster (a fourth cast fails
   before anything is spent).
 
@@ -33,6 +33,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzQuagmire do
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -48,7 +49,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzQuagmire do
 
     {:ok,
      %{
-       cells: Layout.square(center, 1),
+       cells: Layout.square(center, 2),
        state: %{},
        interval: @reconcile_interval,
        initial_delay: 0,
@@ -75,8 +76,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzQuagmire do
   defp params_for(level, _unit_type, _unit_id), do: [level: level, val1: level, val2: 10 * level]
 
   defp enemy?(%Group{} = group, {target_type, target_id}) do
-    with {:ok, {_caster_module, caster, _caster_pid}} <-
-           UnitRegistry.get_unit(group.caster_type, group.caster_id),
+    with {:ok, caster} <- field_source(group),
          {:ok, {_target_module, target, _target_pid}} <-
            UnitRegistry.get_unit(target_type, target_id) do
       field_target?(group, caster, target)
@@ -84,6 +84,13 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzQuagmire do
       _unavailable -> false
     end
   end
+
+  defp field_source(%Group{redirect_pid: nil} = group) do
+    with {:ok, {_, caster, _}} <- UnitRegistry.get_unit(group.caster_type, group.caster_id),
+         do: {:ok, caster}
+  end
+
+  defp field_source(group), do: Caster.combatant(group)
 
   defp field_target?(%Group{caster_type: :player} = group, caster, target),
     do: Targeting.validate_field_target(group, caster, target) == :ok

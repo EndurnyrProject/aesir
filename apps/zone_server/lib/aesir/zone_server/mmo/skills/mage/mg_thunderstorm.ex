@@ -46,6 +46,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgThunderstorm do
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Skill.Ground
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
 
   @behaviour Ground
@@ -77,7 +78,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgThunderstorm do
 
   @impl Ground
   def unit_targets(%Group{} = group, _cell, refs) do
-    case Combat.resolve_combatant(group.caster_id) do
+    case Caster.by_id(group) do
       {:ok, caster} -> SplashTargets.eligible(refs, caster)
       {:error, _reason} -> []
     end
@@ -85,7 +86,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgThunderstorm do
 
   @impl Ground
   def on_unit_hit(%Group{} = group, _cell, {unit_type, target_id}, _now) do
-    with {:ok, caster} <- Combat.resolve_combatant(group.caster_id) do
+    with {:ok, caster} <- Caster.by_id(group) do
       hit(group, definition(), caster, unit_type, target_id)
     end
 

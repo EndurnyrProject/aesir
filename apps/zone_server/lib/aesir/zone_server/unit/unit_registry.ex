@@ -443,6 +443,28 @@ defmodule Aesir.ZoneServer.Unit.UnitRegistry do
     :ok
   end
 
+  @doc """
+  Keeps the player `source` handed over readable until its next session confirms
+  the arrival. Nothing writes the player meanwhile.
+  """
+  @spec keep_exported(pid(), PlayerState.t()) :: :ok
+  def keep_exported(source, %PlayerState{} = player) do
+    :ets.insert(table_for(:unit_registry), {{:exported, source}, player})
+    :ok
+  end
+
+  @doc "The player `source` handed over, while no session confirmed its arrival."
+  @spec exported(pid()) :: PlayerState.t() | nil
+  def exported(source),
+    do: :ets.lookup_element(table_for(:unit_registry), {:exported, source}, 2, nil)
+
+  @doc "Forgets the player `source` handed over."
+  @spec drop_exported(pid()) :: :ok
+  def drop_exported(source) do
+    :ets.delete(table_for(:unit_registry), {:exported, source})
+    :ok
+  end
+
   @doc "Checks a player's job without copying inventory and equipment into the hit resolver."
   @spec player_job_id(integer()) :: non_neg_integer() | nil
   def player_job_id(id) do

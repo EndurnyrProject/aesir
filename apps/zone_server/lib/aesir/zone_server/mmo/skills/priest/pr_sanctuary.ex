@@ -60,6 +60,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSanctuary do
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
@@ -120,7 +121,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSanctuary do
 
   @impl Ground
   def unit_targets(%Group{} = group, _cell, refs) do
-    case Combat.resolve_combatant(group.caster_type, group.caster_id) do
+    case Caster.combatant(group) do
       {:ok, _caster} -> Enum.filter(refs, &living?/1)
       {:error, _reason} -> []
     end
@@ -128,7 +129,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSanctuary do
 
   @impl Ground
   def on_unit_hit(%Group{} = group, cell, {unit_type, unit_id} = target, _now) do
-    with {:ok, caster} <- Combat.resolve_combatant(group.caster_type, group.caster_id),
+    with {:ok, caster} <- Caster.combatant(group),
          {:ok, {module, state, pid}} <- UnitRegistry.get_unit(unit_type, unit_id) do
       case target_effect(module, state, target, caster) do
         :damage -> damage_target(group, caster, cell, unit_type, unit_id)
@@ -234,9 +235,9 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Priest.PrSanctuary do
   # The recipe for the field's caster as it is now; a caster gone since the
   # strike was decided heals and deals nothing.
   defp heal_amount(%Group{} = group, target, heal?) do
-    case UnitRegistry.get_unit(group.caster_type, group.caster_id) do
-      {:ok, {_module, caster, _pid}} ->
-        SkillHeal.amount(SkillHeal.caster(caster), target, group.skill_id, group.level, heal?)
+    case Caster.healing(group) do
+      {:ok, caster} ->
+        SkillHeal.amount(caster, target, group.skill_id, group.level, heal?)
 
       _gone ->
         0

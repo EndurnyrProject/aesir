@@ -45,6 +45,14 @@ defmodule Aesir.ZoneServer.Map.DestinationTest do
     assert Destination.describe("nowhere", 100, 120, 0) == {:error, :map_not_found}
   end
 
+  test "a node that is stopping runs no map any more, once its tables are gone" do
+    :ets.delete(EtsTable.table_for(:castle_states))
+    assert Destination.describe("aldeg_cas01", 100, 120, 10) == {:error, :map_unavailable}
+
+    :ets.delete(EtsTable.table_for(:map_cache))
+    assert Destination.describe("geffen", 100, 120, 0) == {:error, :map_unavailable}
+  end
+
   test "a blocked cell resolves to the nearest open one, up to five cells away" do
     block(95..105, 115..125, {105, 125})
     assert {:ok, %{x: 105, y: 125}} = Destination.describe("geffen", 100, 120, 0)

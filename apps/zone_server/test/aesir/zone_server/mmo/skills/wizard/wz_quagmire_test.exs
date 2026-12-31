@@ -22,11 +22,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzQuagmireTest do
   setup :verify_on_exit!
 
   describe "on_place/1" do
-    test "creates the canonical 3x3 field and reconciliation cadence" do
+    test "creates the canonical 5x5 field and reconciliation cadence" do
       assert {:ok, placement} = WzQuagmire.on_place(group(level: 5))
 
       assert Enum.sort(placement.cells) ==
-               Enum.sort(for(x <- 9..11, y <- 19..21, do: {x, y}))
+               Enum.sort(for(x <- 8..12, y <- 18..22, do: {x, y}))
 
       assert placement.interval == 1_000
       assert placement.initial_delay == 0

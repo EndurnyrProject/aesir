@@ -49,6 +49,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzStormgust do
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -78,7 +79,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzStormgust do
 
   @impl Ground
   def unit_targets(%Group{} = group, _cell, refs) do
-    case Combat.resolve_combatant(group.caster_id) do
+    case Caster.by_id(group) do
       {:ok, caster} -> SplashTargets.eligible(refs, caster)
       {:error, _reason} -> []
     end
@@ -86,7 +87,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzStormgust do
 
   @impl Ground
   def on_unit_hit(%Group{} = group, cell, target, _now) do
-    with {:ok, caster} <- Combat.resolve_combatant(group.caster_id) do
+    with {:ok, caster} <- Caster.by_id(group) do
       hit(GameMode.mode(), group, definition(), caster, cell, target)
     end
 

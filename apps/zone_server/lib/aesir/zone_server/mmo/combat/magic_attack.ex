@@ -990,8 +990,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   """
   @spec execute_magic_splash(struct(), {integer(), integer()}, non_neg_integer(), keyword()) ::
           [{atom(), integer()}]
-  def execute_magic_splash(caster_state, center, radius, opts) do
-    attacker = caster_state.__struct__.to_combatant(caster_state)
+  def execute_magic_splash(%Combatant{} = attacker, center, radius, opts) do
     split = Keyword.get(opts, :split, false)
     line_of_sight = Keyword.get(opts, :line_of_sight, false)
 
@@ -1007,11 +1006,16 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
       strike_magic_targets(
         targets,
         attacker,
-        magic_splash(caster_state, center, divisor, opts),
+        magic_splash(center, divisor, opts),
         opts
       )
 
     hits
+  end
+
+  def execute_magic_splash(caster_state, center, radius, opts) do
+    caster_state.__struct__.to_combatant(caster_state)
+    |> execute_magic_splash(center, radius, opts)
   end
 
   @doc """
@@ -1056,7 +1060,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
           |> LineTargets.select(attacker.position, {tx, ty}, attacker, lane)
           |> strike_magic_targets(
             attacker,
-            magic_splash(caster_state, attacker.position, 1, opts),
+            magic_splash(attacker.position, 1, opts),
             opts
           )
 
@@ -1075,7 +1079,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
   defp lane_primary(_target_type, {_unit_type, _unit_id} = ref), do: ref
   defp lane_primary(target_type, target_id), do: {target_type, target_id}
 
-  defp magic_splash(caster_state, center, divisor, opts) do
+  defp magic_splash(center, divisor, opts) do
     %{
       element: Keyword.get(opts, :element, :neutral),
       skill_ratio: Keyword.get(opts, :skill_ratio, 100),
@@ -1085,8 +1089,7 @@ defmodule Aesir.ZoneServer.Mmo.Combat.MagicAttack do
       delivery: Keyword.get(opts, :delivery, :direct),
       display: display_overrides(opts),
       immune_miss_ends: Keyword.get(opts, :immune_miss_ends),
-      additional_effect: Keyword.get(opts, :additional_effect),
-      caster_state: caster_state
+      additional_effect: Keyword.get(opts, :additional_effect)
     }
   end
 

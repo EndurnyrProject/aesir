@@ -51,6 +51,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Relay do
 
   def forward_cast(:handoff_confirmed, %{pending: export} = relay) do
     Handoff.record_end(export.session.handoff, :confirmed)
+    UnitRegistry.drop_exported(self())
     {:noreply, %{relay | pending: nil}}
   end
 
@@ -135,6 +136,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Relay do
   @spec terminate(t()) :: :ok
   def terminate(relay) do
     if relay.pending, do: Handoff.record_end(relay.pending.session.handoff, :failed)
+    UnitRegistry.drop_exported(self())
     UnitRegistry.clear_moved(relay.character_id, relay.target)
   end
 end

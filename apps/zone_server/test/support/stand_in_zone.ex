@@ -38,21 +38,28 @@ defmodule Aesir.ZoneServer.StandInZone do
     Application.put_env(:zone_server, :placement, placement)
     :ok = Placement.reload(config: placement, maps: Keyword.fetch!(opts, :maps), castle_maps: [])
     :ok = Placement.validate!()
+    announce(0, :booting)
+  end
 
+  @doc "Announces this node's zone as open to players at `port`, as at the end of its boot."
+  @spec open(non_neg_integer()) :: :ok
+  def open(port), do: announce(port, :online)
+
+  defp announce(port, status) do
     SessionManager.register_server(
       ServerInfo.server_id(),
       :zone_server,
       {127, 0, 0, 1},
-      0,
+      port,
       1000,
       MapManager.entry_metadata(),
-      :booting
+      status
     )
   end
 
   @doc """
-  Starts the shared tables, the map registry, the task supervisor, the unit
-  supervisors and the reconciler. A node that must halt records the reason
+  Starts the shared tables, the map and process registries, the task supervisor,
+  the unit supervisors and the reconciler. A node that must halt records the reason
   instead of stopping, so the test can ask for it with `halted/0`.
   """
   @spec start() :: :ok
@@ -62,6 +69,7 @@ defmodule Aesir.ZoneServer.StandInZone do
     children = [
       EtsTable,
       {Registry, keys: :unique, name: @registry},
+      {Registry, keys: :unique, name: Aesir.ZoneServer.ProcessRegistry},
       {Task.Supervisor, name: Aesir.ZoneServer.TaskSupervisor},
       PartitionedSupervisor,
       {MapManager, halt: halt}

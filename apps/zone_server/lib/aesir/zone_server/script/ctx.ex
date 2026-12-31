@@ -189,9 +189,11 @@ defmodule Aesir.ZoneServer.Script.Ctx do
 
   A script in a process of its own sends through the player's session, which
   knows their connection even after they moved to another node. One running
-  inside the session sends to the connection itself, keeping the packet order.
+  inside the session sends to the session's own connection, keeping the packet
+  order. A warp to another node replaces the one the script started with.
   """
   @spec client_pid(t()) :: pid() | nil
+  def client_pid(%__MODULE__{session_pid: nil, session_state: %{connection_pid: pid}}), do: pid
   def client_pid(%__MODULE__{session_pid: nil, connection_pid: pid}), do: pid
   def client_pid(%__MODULE__{session_pid: pid}), do: pid
 

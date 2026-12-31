@@ -19,6 +19,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cell
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Cells
   alias Aesir.ZoneServer.Mmo.Skill.Unit.FieldSupport
@@ -749,6 +750,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
   defp run_interval(%Group{} = group, now, unit_available?) do
     case lifecycle_action(group, unit_available?) do
       :continue -> run_sequence_interval(group, now)
+      # Still due, so the next pass asks again.
+      :wait -> :ok
       :expire -> GroupLifecycle.cleanup_with_reason(group, :SKILL_UNIT_DESPAWN_REASON_LIFECYCLE)
     end
   end
@@ -773,6 +776,16 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Manager do
   end
 
   defp caster_action(%Group{caster_dead?: true}, _unit_available?), do: :continue
+
+  defp caster_action(%Group{caster_type: :player, redirect_pid: pid} = group, _available?)
+       when is_pid(pid) do
+    case Caster.presence(group) do
+      :alive -> :continue
+      :dead -> group.lifecycle_policy.on_caster_death
+      :gone -> group.lifecycle_policy.on_caster_loss
+      :unconfirmed -> :wait
+    end
+  end
 
   defp caster_action(%Group{} = group, unit_available?) do
     if dead_on_map?(group),

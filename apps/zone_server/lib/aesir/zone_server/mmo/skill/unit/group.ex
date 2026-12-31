@@ -82,6 +82,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.Group do
     field :field_all_targets, boolean(), default: false
     field :lifecycle_policy, LifecyclePolicy.t(), default: %LifecyclePolicy{}
     field :caster_dead?, boolean(), default: false
+    field :redirect_pid, pid() | nil, default: nil
     field :visibility, visibility(), default: :public
     field :state, skill_state(), default: %{}
     field :cell_entries, %{optional(cell()) => integer()}, default: %{}

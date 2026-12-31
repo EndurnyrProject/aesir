@@ -2459,6 +2459,44 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit.ManagerTest do
     end
   end
 
+  test "a redirected caster's field keeps its due tick until the caster is known to be gone" do
+    now = 10_000
+    manager = start_manager(now)
+    caster = System.unique_integer([:positive])
+    session = {:player_session, caster}
+    {:ok, _owner} = Registry.register(Aesir.ZoneServer.ProcessRegistry, session, nil)
+
+    {ended, ref} = spawn_monitor(fn -> :ok end)
+    assert_receive {:DOWN, ^ref, :process, ^ended, _reason}
+    peer = "gone@127.0.0.1"
+    unreachable = :erlang.binary_to_term(<<131, 88, 119, byte_size(peer), peer::binary, 9::96>>)
+
+    [arriving, unknown] =
+      for {id, source} <- [{1, ended}, {2, unreachable}] do
+        :ok =
+          Manager.register(
+            manager,
+            group(id,
+              caster_id: caster,
+              redirect_pid: source,
+              next_tick_at: now,
+              lifecycle_policy: %LifecyclePolicy{on_caster_loss: :expire}
+            )
+          )
+
+        Storage.get(id)
+      end
+
+    :ok = Manager.tick(manager, now)
+    assert Storage.get(1) == arriving
+    assert Storage.get(2) == unknown
+
+    :ok = Registry.unregister(Aesir.ZoneServer.ProcessRegistry, session)
+    :ok = Manager.tick(manager, now)
+    assert Storage.get(1) == nil
+    assert Storage.get(2) == unknown
+  end
+
   test "clear_map/1 destroys every group on the map and leaves other maps" do
     manager = start_manager(10_000)
 

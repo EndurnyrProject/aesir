@@ -57,6 +57,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilion do
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Ground
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Layout
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
@@ -97,7 +98,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilion do
   @impl Ground
   @spec unit_targets(Group.t(), Ground.cell(), [{atom(), integer()}]) :: [{atom(), integer()}]
   def unit_targets(%Group{} = group, _cell, refs) do
-    case Combat.resolve_combatant(group.caster_id) do
+    case Caster.by_id(group) do
       {:ok, caster} -> SplashTargets.eligible(refs, caster)
       {:error, _reason} -> []
     end
@@ -106,7 +107,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzVermilion do
   @impl Ground
   @spec on_unit_hit(Group.t(), Ground.cell(), {atom(), integer()}, integer()) :: {:ok, Group.t()}
   def on_unit_hit(%Group{} = group, _cell, target, _now) do
-    with {:ok, caster} <- Combat.resolve_combatant(group.caster_id) do
+    with {:ok, caster} <- Caster.by_id(group) do
       hit(group, definition(), caster, target)
     end
 

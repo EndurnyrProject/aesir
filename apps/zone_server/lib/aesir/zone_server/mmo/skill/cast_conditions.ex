@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
 
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Map.LineOfSight
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Combat.ElementModifiers
   alias Aesir.ZoneServer.Mmo.Combat.RaceModifiers
@@ -749,13 +750,23 @@ defmodule Aesir.ZoneServer.Mmo.Skill.CastConditions do
   def check_placement(caster, definition, target),
     do: check_placement(caster, definition, target, elem(caster_ref(caster), 0))
 
-  @doc "The skill's unit may be placed at the target, checked as unit kind `as`."
+  @doc """
+  The skill's unit may be placed at the target, checked as unit kind `as`.
+
+  The node running the caster's map answers: the field of a caster on its way to
+  another node is laid there.
+  """
   @spec check_placement(Active.caster(), Definition.t(), Active.target(), atom()) ::
           :ok | {:error, atom()}
   def check_placement(caster, definition, target, as) do
     with true <- placement_checked?(definition),
          {:ok, cell} <- placement_cell(caster, target) do
-      PlacementCheck.check(definition, caster_ref(caster), caster.map_name, cell, as)
+      map = caster.map_name
+      args = [definition, caster_ref(caster), map, cell, as]
+
+      with {:ok, verdict} <-
+             Owner.call(map, PlacementCheck, :check, args, kind: :read, timeout: 1_000),
+           do: verdict
     else
       _unchecked -> :ok
     end

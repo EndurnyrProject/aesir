@@ -35,9 +35,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzHeavendrive do
     target_hidden: true
 
   alias Aesir.Commons.GameMode
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Mmo.Combat
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
+  alias Aesir.ZoneServer.Unit.Player.PlayerState
 
   @behaviour Active
 
@@ -57,11 +59,27 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzHeavendrive do
       delivery: :unit
     ]
 
-    caster
-    |> Combat.execute_magic_splash({x, y}, definition.splash_radius, opts)
-    |> Enum.each(&remove_root_twist/1)
+    if remote_player?(caster) do
+      args = [PlayerState.to_combatant(caster), {x, y}, definition.splash_radius, opts]
 
-    {:ok, caster}
+      with {:ok, :ok} <-
+             Owner.call(caster.map_name, __MODULE__, :strike, args, kind: :write, timeout: 1_000),
+           do: {:ok, caster}
+    else
+      strike(caster, {x, y}, definition.splash_radius, opts)
+      {:ok, caster}
+    end
+  end
+
+  defp remote_player?(%PlayerState{map_name: map}), do: not Owner.serves?(map)
+  defp remote_player?(_caster), do: false
+
+  @doc "Strikes and clears Root Twist on the node running the target cell."
+  @spec strike(struct(), {integer(), integer()}, non_neg_integer(), keyword()) :: :ok
+  def strike(caster, cell, radius, opts) do
+    caster
+    |> Combat.execute_magic_splash(cell, radius, opts)
+    |> Enum.each(&remove_root_twist/1)
   end
 
   @spec remove_root_twist({:mob | :player, integer()}) :: :ok

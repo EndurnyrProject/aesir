@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlTeleport do
     sp_cost: [10, 9]
 
   alias Aesir.ZoneServer.Map.Cell
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Mmo.Skill.Active
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Effect
@@ -89,10 +90,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlTeleport do
   def on_menu_reply(caster, %{id: 2}, 2), do: warp(caster, 2)
   def on_menu_reply(_caster, _selection, _level), do: {:error, :invalid_target}
 
-  defp warp(caster, 1) do
-    case Cell.random_traversable(caster.map_name) do
-      {:ok, {x, y}} -> {:ok, %{caster | pending_warp: {caster.map_name, x, y}}}
-      {:error, _reason} -> {:ok, caster}
+  # A Teleport that follows another can start on a map another node runs.
+  defp warp(%{map_name: map} = caster, 1) do
+    case Owner.call(map, Cell, :random_traversable, [map], kind: :read, timeout: 1_000) do
+      {:ok, {:ok, {x, y}}} -> {:ok, %{caster | pending_warp: {map, x, y}}}
+      _no_cell -> {:ok, caster}
     end
   end
 

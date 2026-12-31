@@ -1,13 +1,14 @@
 defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   @moduledoc """
-  Cross-map warp: relocates a player from one map to another within the same
-  zone server.
+  Relocates a player to another cell or map, whichever zone node runs it.
 
   A warp tears the player down on its current map (vanish to observers, drop it
   from the spatial index), swaps `PlayerState` to the destination, and tells the
-  client to load the new map via `MapMove`. The player re-enters the world when
-  the client re-acks `MapLoaded`, which re-runs the normal spawn flow on the
-  destination map (see `MapLoadHandler.handle_map_loaded/1`).
+  client to load the new map via `MapMove`. For a map another node runs, the
+  client is sent to that node instead and the session there takes the player over
+  (`Handoff`). The player re-enters the world when the client re-acks
+  `MapLoaded`, which re-runs the normal spawn flow on the destination map (see
+  `MapLoadHandler.handle_map_loaded/1`).
 
   `leave_current_map/2` is the shared teardown also used by the disconnect path.
   """
@@ -33,6 +34,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Homunculus.Handlers.CommandHandler, as: HomunculusCommandHandler
   alias Aesir.ZoneServer.Unit.Lifecycle
+  alias Aesir.ZoneServer.Unit.Movement
   alias Aesir.ZoneServer.Unit.Pet.Handlers.LifecycleHandler, as: PetLifecycleHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.GuildStorageHandler
@@ -66,12 +68,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   blocked cell giving way to a walkable one near it, and which of the rules a
   departure applies hold there (`Destination.describe/4`). The departure reads
   nothing else of the destination; `finish_arrival/1` then runs the steps that
-  do.
+  do, on the node that runs the map.
 
-  Returns `{:ok, new_state}` with the player relocated and a `MapMove` sent.
+  Returns `{:ok, new_state}` with the player relocated and its client told: a
+  `MapMove`, or the redirect of `Handoff.begin/1` to the node running the map.
   `{:error, :map_not_found}` when the destination map itself does not exist and
-  `{:error, :map_unavailable}` when it is another map and does not run on this
-  node both leave the session untouched: the player stays. An open storage
+  `{:error, :map_unavailable}` when no node runs it, or the player cannot get a
+  ticket to the one that does, leave the session untouched: the player stays,
+  with everything a departure would have ended. An open storage
   window is force-closed only on a cross-map warp (design "Storage window
   lifecycle": it stays open across same-map movement); a same-map warp (e.g.
   `AL_TELEPORT` level 1) leaves it untouched.
@@ -107,8 +111,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
     same_map? = dest_map == game_state.map_name
 
     with :ok <- fetch_map(dest_map),
-         {:ok, destination} <- fetch_destination(dest_map, x, y, game_state) do
-      %Destination{x: fx, y: fy} = destination
+         {:ok, destination} <- fetch_destination(state, dest_map, x, y),
+         {:ok, state} <- take_ticket(state, destination) do
+      %Destination{x: fx, y: fy, node: node} = destination
+      here? = node == node()
       state = TradeHandler.cancel_if_trading(state, :cancelled)
       state = state |> SkillTextInputHandler.clear() |> SkillHandler.cancel_deferred()
       game_state = WaitingRoomHandler.leave_if_in_room(state.game_state)
@@ -124,7 +130,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
       TouchHandler.leave_all(game_state)
       leave_current_map(game_state, DespawnReason.teleport())
       Broadcast.unsubscribe_mob_despawns(game_state.map_name)
-      Broadcast.subscribe_mob_despawns(dest_map)
+      if here?, do: Broadcast.subscribe_mob_despawns(dest_map)
 
       new_game_state =
         game_state
@@ -157,7 +163,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
         StatusInterpreter.remove_status(:player, game_state.character_id, :sc_endure)
       end
 
-      state = state |> finish_arrival() |> send_map_move(dest_map, fx, fy)
+      state = if here?, do: finish_arrival(state), else: state
+      state = send_map_move(state, dest_map, fx, fy)
 
       Logger.debug(
         "Player #{game_state.character_id} warping #{game_state.map_name} -> #{dest_map} (#{fx}, #{fy})"
@@ -208,6 +215,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
        when hold in [:holding, :pending],
        do: %{state | map_move_hold: :pending}
 
+  defp send_map_move(%{handoff: %Handoff{}} = state, _map, _x, _y),
+    do: %{Handoff.begin(state) | swing_landing: nil}
+
   defp send_map_move(%{connection_pid: connection_pid} = state, map, x, y) do
     MessageRouter.send_to(connection_pid, %MapMove{map_name: map, x: x, y: y})
     Map.put(state, :swing_landing, nil)
@@ -218,8 +228,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   one warped, sends a single `MapMove` for the cell the player stands on when
   `fun` returns. A warp followed by a push in the same step (a counter
   Teleport, then the Cicada push) so tells the loading client the pushed cell:
-  it only applies a position correction once it is back on the map. Only the
-  swing that caused that warp may continue moving the detached player.
+  it only applies a position correction once it is back on the map. The redirect
+  to another node is held the same way: the session there enters the player at
+  the pushed cell. Only the swing that caused that warp may continue moving the
+  detached player.
   """
   @spec holding_map_move(SessionState.t(), reference() | nil, (SessionState.t() ->
                                                                  SessionState.t())) ::
@@ -367,11 +379,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   @doc """
   Drops the player from its current map: vanishes it for every observer with the
   given despawn `reason`, runs the leave events of the ground fields on its
-  cell, removes it from the spatial index and clears its visibility pairs.
+  cell, removes it from the spatial index and clears its unsent movement and its
+  visibility pairs.
   Shared by the warp and disconnect paths.
   """
   @spec leave_current_map(PlayerState.t(), non_neg_integer()) :: :ok
-  def leave_current_map(%PlayerState{character_id: char_id} = _game_state, reason) do
+  def leave_current_map(%PlayerState{character_id: char_id, map_name: map_name}, reason) do
     vanish = %UnitDespawn{gid: char_id, reason: reason}
 
     char_id
@@ -380,6 +393,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
 
     Trigger.on_removed({:player, char_id})
     SpatialIndex.remove_player(char_id)
+    Movement.clear_dirty(map_name, :player, char_id)
     SpatialIndex.clear_visibility(char_id)
     :ok = SkillUnitManager.clear_observer(char_id)
     :ok
@@ -408,21 +422,34 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
     end
   end
 
+  # A held warp took the player to a map of another node: every read of it goes there.
+  defp fetch_destination(%{handoff: %Handoff{}} = state, map, x, y),
+    do: ask_owner(state.game_state, map, x, y)
+
   # The player's own map is read here without asking the cluster where it runs.
-  # A player is not brought onto a map another node runs.
-  defp fetch_destination(map, x, y, %{map_name: map, guild_id: guild_id}),
+  defp fetch_destination(%{game_state: %{map_name: map, guild_id: guild_id}}, map, x, y),
     do: Destination.describe(map, x, y, guild_id)
 
-  defp fetch_destination(map, x, y, %{guild_id: guild_id}) do
+  defp fetch_destination(%{game_state: game_state}, map, x, y),
+    do: ask_owner(game_state, map, x, y)
+
+  defp ask_owner(%{guild_id: guild_id}, map, x, y) do
     args = [map, x, y, guild_id]
 
-    case Owner.call(map, Destination, :describe, args, kind: :read, timeout: 1_000) do
-      {:ok, {:ok, %Destination{node: node}} = described} when node == node() -> described
-      {:ok, {:ok, %Destination{}}} -> {:error, :map_unavailable}
-      {:ok, {:error, :map_not_found} = error} -> error
-      {:error, :map_unavailable} = error -> error
-    end
+    with {:ok, described} <-
+           Owner.call(map, Destination, :describe, args, kind: :read, timeout: 1_000),
+         do: described
   end
+
+  # The ticket comes before the departure, which cannot be undone. A warp that
+  # replaces a held one replaces its ticket, or drops it to stay on this node.
+  defp take_ticket(state, %Destination{node: node, map: map}) when node != node(),
+    do: Handoff.prepare(state, node, map)
+
+  defp take_ticket(%{handoff: %Handoff{}} = state, _destination),
+    do: {:ok, %{Handoff.abandon(state) | handoff: nil}}
+
+  defp take_ticket(state, _destination), do: {:ok, state}
 
   # A player warped before its first map load is still logging in: the next
   # load runs the full initial entry, only at the new cell.

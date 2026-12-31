@@ -251,6 +251,25 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Mage.MgSafetywallTest do
     end
   end
 
+  describe "an equipment autocast" do
+    test "aimed at its wearer lays the wall on the wearer's own cell" do
+      manager =
+        start_supervised!({Manager, name: nil, schedule_tick: fn _pid, _interval -> :ok end})
+
+      Process.put({Manager, :server}, manager)
+      :ets.insert(EtsTable.table_for(:map_cache), {@map_name, MapData.new(@map_name, 200, 200)})
+
+      stub(UnitRegistry, :get_unit_info, fn :player, @caster_id ->
+        {:ok, %{stats: %{int: 50, base_level: 70, max_sp: 200}}}
+      end)
+
+      stub(Broadcast, :to_in_range, fn _map, _x, _y, _range, _packet -> :ok end)
+
+      assert {:ok, %PlayerState{}} = Interpreter.proc_cast(wall_caster(), 12, 10, :self)
+      assert [%Group{skill_id: 12, level: 10, cells: [@center]}] = Storage.all()
+    end
+  end
+
   describe "on_touch/2" do
     test "grants sc_safetywall for the wall's lifetime to a unit stepping on without it" do
       test_pid = self()

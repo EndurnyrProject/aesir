@@ -696,7 +696,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Interpreter do
     with {:ok, definition} <- CastConditions.fetch_definition(skill_id),
          :ok <- CastConditions.check_max_level(definition, level),
          {:ok, module} <- CastConditions.fetch_active_module(definition),
-         {:ok, resolved} <- resolve_auto_cast_target(definition, target),
+         {:ok, resolved} <- resolve_auto_cast_target(game_state, definition, target),
          cost = auto_cast_sp_cost(definition, level),
          :ok <- CastConditions.check_sp(adapter, game_state, cost) do
       charged = adapter.deduct_sp(game_state, cost)
@@ -737,14 +737,21 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Interpreter do
     div(Definition.table_at_level(definition.sp_cost, level) * 2, 3)
   end
 
-  defp resolve_auto_cast_target(%{target_type: :ground}, {:unit, target_id}) do
+  defp resolve_auto_cast_target(caster, definition, :self) do
+    case Definition.cast_type(definition, :self) do
+      :ground -> {:ok, {:ground, caster.x, caster.y}}
+      _on_a_unit -> {:ok, :self}
+    end
+  end
+
+  defp resolve_auto_cast_target(_caster, %{target_type: :ground}, {:unit, target_id}) do
     case Combat.resolve_target_position(target_id) do
       {:ok, _type, {x, y, _map}} -> {:ok, {:ground, x, y}}
       {:error, _reason} = error -> error
     end
   end
 
-  defp resolve_auto_cast_target(_definition, target), do: {:ok, target}
+  defp resolve_auto_cast_target(_caster, _definition, target), do: {:ok, target}
 
   @doc """
   Checks whether an equipment proc may fire `skill_id` for the wearer.
@@ -816,7 +823,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Interpreter do
     with {:ok, definition} <- CastConditions.fetch_definition(skill_id),
          :ok <- CastConditions.check_max_level(definition, level),
          {:ok, module} <- CastConditions.fetch_active_module(definition),
-         {:ok, resolved} <- resolve_auto_cast_target(definition, target),
+         {:ok, resolved} <- resolve_auto_cast_target(game_state, definition, target),
          :ok <- check_proc_placement(game_state, definition, resolved, opts),
          {:ok, charged} <-
            Caster.Player.charge_proc_requirement(game_state, module, resolved, definition, level) do

@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   alias Aesir.ZoneServer.Geometry
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.MapCache
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Mmo.Combat.Knockback, as: CombatKnockback
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItem
   alias Aesir.ZoneServer.Mmo.ItemDrop.GroundItemStore
@@ -1417,7 +1418,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   A push the player's own session runs on itself, from the cell it stands on
   now: `handle_blow/5` stamped with its current map and epoch. While the
   client is loading, only the coordinates move; the player enters the map
-  at the final landing cell.
+  at the final landing cell, which the node running that map answers.
   """
   @spec handle_own_blow({integer(), integer()}, non_neg_integer(), keyword(), SessionState.t()) ::
           {:noreply, SessionState.t()}
@@ -1440,19 +1441,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
 
     if Unit.living?(game_state) do
       {dst_x, dst_y} =
-        CombatKnockback.blow_landing(
-          {:player, id},
-          PlayerState,
-          game_state,
-          {x, y, map_name},
-          from,
-          distance,
-          opts
-        )
+        if CombatKnockback.blow_resisted?({:player, id}, PlayerState, game_state, opts),
+          do: {x, y},
+          else: detached_landing({x, y, map_name}, from, distance)
 
       {:noreply, StateCommit.commit(state, PlayerState.update_position(game_state, dst_x, dst_y))}
     else
       {:noreply, state}
+    end
+  end
+
+  # A map no node runs any more moves nobody.
+  defp detached_landing({x, y, map_name} = position, from, distance) do
+    args = [position, from, distance]
+
+    case Owner.call(map_name, CombatKnockback, :blown_cell, args, kind: :read, timeout: 1_000) do
+      {:ok, landing} -> landing
+      {:error, :map_unavailable} -> {x, y}
     end
   end
 

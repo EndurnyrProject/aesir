@@ -40,9 +40,12 @@ defmodule Aesir.ZoneServer.Map.Destination do
   save points occasionally name a slightly-off cell. With none in reach the
   player still lands on the cell asked for. Every other answer is about the
   cell the player lands on.
+
+  A node that is stopping can still be listed as running the map after its
+  tables are gone; it answers `{:error, :map_unavailable}`.
   """
   @spec describe(String.t(), integer(), integer(), non_neg_integer() | nil) ::
-          {:ok, t()} | {:error, :map_not_found}
+          {:ok, t()} | {:error, :map_not_found | :map_unavailable}
   def describe(map, x, y, guild_id) do
     case MapCache.get(map) do
       {:ok, _map_data} ->
@@ -62,6 +65,13 @@ defmodule Aesir.ZoneServer.Map.Destination do
       {:error, :not_found} ->
         {:error, :map_not_found}
     end
+  rescue
+    error in ArgumentError ->
+      # Only a table that is gone; any other argument error is a bug.
+      case __STACKTRACE__ do
+        [{:ets, _function, _args, _location} | _callers] -> {:error, :map_unavailable}
+        stacktrace -> reraise error, stacktrace
+      end
   end
 
   defp landing_cell(map, x, y) do

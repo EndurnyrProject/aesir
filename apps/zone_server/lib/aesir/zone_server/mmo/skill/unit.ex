@@ -16,6 +16,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
   alias Aesir.ZoneServer.Map.LineOfSight
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapFlags
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
@@ -100,6 +101,11 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
   family placement samples the donor's remaining duration after layout.
   `created_at`, the base of the group's timers, is read after any family clear
   and before the cell checks.
+
+  The field is registered on the node running its map. That is another node for a
+  player whose warp there waits for its client: the group then gets its id and
+  every time from that node. A registration it does not confirm is an error and
+  is not repeated.
   """
   @spec place_group(Group.t(), {integer(), integer()}) :: {:ok, Group.t()} | {:error, term()}
   def place_group(%Group{} = group, origin), do: place_group(group, origin, nil)
@@ -131,7 +137,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
     with {:ok, module} <- module_for(group.skill_name),
          {:ok, placement} = module.on_place(group),
          policy = Map.get(placement, :lifecycle_policy, group.lifecycle_policy),
-         {:ok, placed} <- register_placement(%{group | lifecycle_policy: policy}, placement) do
+         {:ok, placed} <- register_on_owner(%{group | lifecycle_policy: policy}, placement) do
       maybe_announce(placed, Map.get(placement, :announce, true))
       {:ok, placed}
     end
@@ -235,7 +241,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
     {caster_id, caster_type, party_id} = caster_identity(caster_state)
 
     %Group{
-      group_id: System.unique_integer([:monotonic, :positive]),
+      group_id: new_group_id(),
       skill_id: skill_id,
       skill_name: skill_name,
       level: level,
@@ -247,6 +253,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
       state: initial_state
     }
   end
+
+  defp new_group_id, do: System.unique_integer([:monotonic, :positive])
 
   defp caster_identity(%PlayerState{character_id: character_id, party_id: party_id}),
     do: {character_id, :player, party_id}
@@ -273,6 +281,27 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Unit do
 
   defp standable?(%Group{state: %{performance: _}}, _cell), do: true
   defp standable?(%Group{map_name: map_name}, {x, y}), do: Cell.traversable?(map_name, x, y)
+
+  defp register_on_owner(%Group{map_name: map} = group, placement) do
+    if Owner.serves?(map) do
+      register_placement(group, placement)
+    else
+      args = [%{group | redirect_pid: self()}, placement]
+
+      with {:ok, registered} <-
+             Owner.call(map, __MODULE__, :register_foreign, args, kind: :write, timeout: 1_000),
+           do: registered
+    end
+  end
+
+  @doc "Registers on this node a field prepared on another one, with this node's id and clock."
+  @spec register_foreign(Group.t(), Ground.placement()) :: {:ok, Group.t()} | {:error, term()}
+  def register_foreign(%Group{} = group, placement) do
+    register_placement(
+      %{group | group_id: new_group_id(), cast_ended_at: Manager.default_clock()},
+      placement
+    )
+  end
 
   defp register_placement(
          %Group{lifecycle_policy: %{exclusive_family: nil, family_companion: nil}} = group,

@@ -201,9 +201,24 @@ defmodule Aesir.ZoneServer.Mmo.Combat.Knockback do
     if blown_immune?(unit, map_name, module, state, opts) do
       {x, y}
     else
-      {dx, dy} = push_direction({x, y}, from)
-      blow_path(map_name, x, y, dx, dy, distance)
+      blown_cell({x, y, map_name}, from, distance)
     end
+  end
+
+  @doc """
+  The cell a push of `distance` cells away from `from` takes a unit to from
+  `position` when it does not resist it (`blow_resisted?/4`). It reads the
+  map's terrain and nothing of the unit, so the node running the map can answer
+  for a unit whose session is on another.
+  """
+  @spec blown_cell(
+          {integer(), integer(), String.t()},
+          {integer(), integer()},
+          non_neg_integer()
+        ) :: {integer(), integer()}
+  def blown_cell({x, y, map_name}, from, distance) do
+    {dx, dy} = push_direction({x, y}, from)
+    blow_path(map_name, x, y, dx, dy, distance)
   end
 
   @doc """

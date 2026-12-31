@@ -380,6 +380,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handoff do
     PubSub.unsubscribe_from_kicks(player.account_id)
     Broadcast.unsubscribe_mob_despawns(player.map_name)
     for {type, gid} <- companions, do: UnitRegistry.release_unit_id(gid, type)
+    UnitRegistry.keep_exported(self(), player)
     UnitRegistry.mark_moved(id, target)
     UnitRegistry.unregister_player(id, self())
     Registry.unregister(Aesir.ZoneServer.ProcessRegistry, {:player_session, id})

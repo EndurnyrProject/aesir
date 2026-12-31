@@ -54,6 +54,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteor do
   alias Aesir.ZoneServer.Mmo.Combat.SplashTargets
   alias Aesir.ZoneServer.Mmo.Skill.Ground
   alias Aesir.ZoneServer.Mmo.Skill.Unit
+  alias Aesir.ZoneServer.Mmo.Skill.Unit.Caster
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Group
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Unit.Broadcast
@@ -159,7 +160,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteor do
   @impl Ground
   @spec unit_targets(Group.t(), Ground.cell(), [{atom(), integer()}]) :: [{atom(), integer()}]
   def unit_targets(%Group{state: %{falling: true}} = group, _cell, refs) do
-    case Combat.resolve_combatant(group.caster_type, group.caster_id) do
+    case Caster.combatant(group) do
       {:ok, caster} -> SplashTargets.eligible(refs, caster)
       {:error, _reason} -> []
     end
@@ -170,7 +171,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Wizard.WzMeteor do
   @impl Ground
   @spec on_unit_hit(Group.t(), Ground.cell(), {atom(), integer()}, integer()) :: {:ok, Group.t()}
   def on_unit_hit(%Group{} = group, _cell, {unit_type, target_id}, _now) do
-    with {:ok, caster} <- Combat.resolve_combatant(group.caster_type, group.caster_id) do
+    with {:ok, caster} <- Caster.combatant(group) do
       Combat.apply_skill_unit_damage(
         caster,
         unit_type,

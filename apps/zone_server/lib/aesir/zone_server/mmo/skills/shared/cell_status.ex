@@ -10,6 +10,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.CellStatus do
   removes the status when a unit steps off or the cell it stands on is deleted.
   """
 
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Mmo.Skill.Definition
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
   alias Aesir.ZoneServer.Mmo.Skill.Unit.CombatTarget
@@ -39,9 +40,20 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Shared.CellStatus do
     :ok
   end
 
-  @doc "Grants `status` to every unit standing on the group's cells when it is placed."
+  @doc """
+  Grants `status` to every unit standing on the group's cells when it is placed,
+  on the node running its map. A grant that node does not confirm is not repeated.
+  """
   @spec grant_occupants(Group.t(), Definition.t(), atom(), keyword()) :: :ok
-  def grant_occupants(%Group{} = group, definition, status, params) do
+  def grant_occupants(%Group{map_name: map} = group, definition, status, params) do
+    args = [group, definition, status, params]
+    _unconfirmed = Owner.call(map, __MODULE__, :grant_here, args, kind: :write, timeout: 1_000)
+    :ok
+  end
+
+  @doc "`grant_occupants/4` on the node running the group's map."
+  @spec grant_here(Group.t(), Definition.t(), atom(), keyword()) :: :ok
+  def grant_here(%Group{} = group, definition, status, params) do
     group
     |> occupants()
     |> Enum.each(&grant(group, definition, status, params, &1))
