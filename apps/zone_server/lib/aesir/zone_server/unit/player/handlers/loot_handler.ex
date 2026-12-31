@@ -73,6 +73,42 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.LootHandler do
     {:noreply, maybe_credit_zeny(payload, state, rng)}
   end
 
+  @doc "Rolls ordinary loot using priority for level, ore and eggs, without a killer's bonuses."
+  @spec drop_without_killer(map()) :: :ok
+  def drop_without_killer(%{ownership: ownership, map: map, x: x, y: y} = payload) do
+    owner = ownership.first
+    {level, ore} = priority_stats(owner, payload.mob_level)
+
+    {eggs, rolled} =
+      payload.drops
+      |> DropCalculator.roll(0, level, payload.mob_level, 0, map, x, y,
+        fixed_item_drop: payload.fixed_item_drop? or is_nil(owner)
+      )
+      |> take_eggs(owner, map, x, y)
+
+    items =
+      maybe_discover_ore(rolled, ore, x, y, &:rand.uniform/1, {:player, owner}) ++
+        DropCalculator.scatter_loot(payload.looted_items, map, x, y)
+
+    if items != [],
+      do: Coordinator.drop_items(map, items, x, y, ownership: {ownership, payload.boss?})
+
+    if eggs != [], do: send_eggs(eggs, owner, nil)
+    :ok
+  end
+
+  defp priority_stats(nil, level), do: {level, 0}
+
+  defp priority_stats(owner, level) do
+    case UnitRegistry.get_unit(:player, owner) do
+      {:ok, {_, %{stats: %Stats{} = stats}, _}} ->
+        {stats.progression.base_level, Stats.skill_level(stats, @finding_ore)}
+
+      _ ->
+        {level, 0}
+    end
+  end
+
   # A rolled pet egg is granted to the top loot owner, or, if there is none,
   # to the killer if that was a player.
   # With neither, it drops to the floor like any item.

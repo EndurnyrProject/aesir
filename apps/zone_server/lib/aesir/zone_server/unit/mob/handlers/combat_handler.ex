@@ -46,6 +46,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Unit.Mob.SpawnView
   alias Aesir.ZoneServer.Unit.Mob.StateCommit
   alias Aesir.ZoneServer.Unit.Mob.Stats
+  alias Aesir.ZoneServer.Unit.Player.Handlers.LootHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Ref
@@ -345,10 +346,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
 
   def handle_capture(state) do
     {:noreply, state} =
-      handle_death(state, nil, nil, nil, nil,
-        despawn_reason: DespawnReason.out_of_sight(),
-        mvp_effect_only: true
-      )
+      settle_sourceless(state, :suppress_rewards, DespawnReason.out_of_sight())
 
     {:reply, :ok, state}
   end
@@ -568,9 +566,17 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
     {:noreply, state}
   end
 
+  @type reward_policy :: :normal_rewards | :suppress_rewards
+  @spec settle_sourceless(MobState.t(), reward_policy(), non_neg_integer()) ::
+          {:noreply, MobState.t()}
+  defp settle_sourceless(state, policy, reason) do
+    handle_death(state, nil, nil, nil, nil, despawn_reason: reason, policy: policy)
+  end
+
   defp handle_death(state, attacker_ref, reward_owner_id, kill_blow, kill_credit, opts \\ []) do
     exp_bonus = kill_exp_bonus(state.instance_id) + Blessing.rate(attacker_ref, state.mob_id)
-    drops_suppressed? = drops_suppressed?(state)
+    suppressed? = Keyword.get(opts, :policy) == :suppress_rewards
+    drops_suppressed? = suppressed? or drops_suppressed?(state)
     ownership = LootOwnership.determine_typed(state)
     {mvp, tomb_killer} = MvpReward.credit(state, ownership, attacker_ref)
 
@@ -592,20 +598,20 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
       SpawnView.notify_rebirth(updated_state)
     end
 
-    if drops_suppressed? or not is_integer(reward_owner_id), do: Looting.drop_on_death(state)
+    if drops_suppressed?, do: Looting.drop_on_death(state)
 
-    announce_kill(
-      state,
-      attacker_ref,
-      reward_owner_id,
-      kill_blow,
-      exp_bonus,
-      {ownership, drops_suppressed?}
-    )
-
-    if Keyword.get(opts, :mvp_effect_only, false) do
+    if suppressed? do
       MvpReward.play_effect(mvp, state.mob_data)
     else
+      announce_kill(
+        state,
+        attacker_ref,
+        reward_owner_id,
+        kill_blow,
+        exp_bonus,
+        {ownership, drops_suppressed?}
+      )
+
       MvpReward.grant(mvp, state.mob_data, state.map_name, state.x, state.y, ownership)
     end
 
@@ -717,9 +723,6 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   # completes shared rewards but has no session to receive kill-local rewards.
   # `exp_bonus` is a percent applied to both rate-scaled amounts before they are
   # shared. These rewards are settled even if Rebirth prevents a final death.
-  defp announce_kill(_state, nil, _reward_owner_id, _kill_blow, _exp_bonus, _loot),
-    do: :ok
-
   defp announce_kill(
          %MobState{mob_data: mob_data} = state,
          attacker_ref,
@@ -741,29 +744,29 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
       )
     end
 
-    if is_integer(reward_owner_id) do
-      announce_kill_gain(reward_owner_id, attacker_ref, mob_data, kill_blow)
+    if is_integer(reward_owner_id),
+      do: announce_kill_gain(reward_owner_id, attacker_ref, mob_data, kill_blow)
 
-      unless drops_suppressed? do
-        PlayerEvents.notify(
-          reward_owner_id,
-          {:loot,
-           {:mob_killed,
-            %{
-              mob_id: mob_data.id,
-              drops: Mobs.current_drops(mob_data),
-              looted_items: state.looted_items,
-              mob_level: mob_data.level,
-              mob_race: mob_data.race,
-              fixed_item_drop?: :fixed_item_drop in mob_data.modes,
-              map: state.map_name,
-              x: state.x,
-              y: state.y,
-              ownership: ownership,
-              boss?: MobState.is_boss?(state),
-              final_source: attacker_ref
-            }}}
-        )
+    unless drops_suppressed? do
+      payload = %{
+        mob_id: mob_data.id,
+        drops: Mobs.current_drops(mob_data),
+        looted_items: state.looted_items,
+        mob_level: mob_data.level,
+        mob_race: mob_data.race,
+        fixed_item_drop?: :fixed_item_drop in mob_data.modes,
+        map: state.map_name,
+        x: state.x,
+        y: state.y,
+        ownership: ownership,
+        boss?: MobState.is_boss?(state),
+        final_source: attacker_ref
+      }
+
+      if is_integer(reward_owner_id) do
+        PlayerEvents.notify(reward_owner_id, {:loot, {:mob_killed, payload}})
+      else
+        LootHandler.drop_without_killer(payload)
       end
     end
   end
