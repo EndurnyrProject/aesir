@@ -99,7 +99,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   only the destination's existence is checked.
   """
   @spec warp(session_state(), String.t(), non_neg_integer(), non_neg_integer()) ::
-          {:ok, session_state()} | {:error, :map_not_found | :map_unavailable, session_state()}
+          {:ok, session_state()}
+          | {:error, :map_not_found | :map_unavailable | :warp_restricted, session_state()}
   def warp(state, dest_map, x, y) when redirected?(state) do
     dest_map = normalize_map(dest_map)
 
@@ -124,10 +125,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
     end
   end
 
+  defp allow_departure(%{map_name: map}, map), do: :ok
+
+  defp allow_departure(player, _map) do
+    if StatusInterpreter.has_active_flag?(:player, player.character_id, :no_warp),
+      do: {:error, :warp_restricted},
+      else: :ok
+  end
+
   defp depart(%{game_state: game_state} = state, dest_map, x, y, fee, reason) do
     same_map? = dest_map == game_state.map_name
 
-    with {:ok, destination} <- fetch_destination(state, dest_map, x, y),
+    with :ok <- allow_departure(game_state, dest_map),
+         {:ok, destination} <- fetch_destination(state, dest_map, x, y),
          {:ok, state} <- take_ticket(state, destination) do
       state = charge_fee(state, fee)
       %Destination{x: fx, y: fy, node: node} = destination

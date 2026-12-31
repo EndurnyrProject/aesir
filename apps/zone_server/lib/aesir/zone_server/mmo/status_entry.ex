@@ -57,6 +57,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEntry do
           val2: integer(),
           val3: integer(),
           val4: integer(),
+          return_map: String.t() | nil,
           tick: integer(),
           flag: integer(),
           caster_id: integer() | nil,
@@ -83,6 +84,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEntry do
     field :val2, integer()
     field :val3, integer()
     field :val4, integer()
+    field :return_map, String.t() | nil, default: nil
     field :tick, integer()
     field :flag, integer()
     field :source_id, integer()

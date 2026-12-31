@@ -131,9 +131,12 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Applier do
   defp without_events({:ok, _events}), do: :ok
   defp without_events({:error, reason, _events}), do: {:error, reason}
 
+  defp check_life(:player, _id, :sc_jailed), do: :ok
+  defp check_life(type, id, _status), do: StartChecks.ensure_living_target(type, id)
+
   defp apply_known_status(unit_type, unit_id, status_id, status_params, definition) do
     with :ok <- StartChecks.ensure_eligible_target(unit_type, definition),
-         :ok <- StartChecks.ensure_living_target(unit_type, unit_id),
+         :ok <- check_life(unit_type, unit_id, status_id),
          :ok <- StartChecks.ensure_status_allowed(unit_type, unit_id, status_id),
          :ok <- StartChecks.check_failed_mado(unit_type, unit_id, definition, status_params) do
       if Keyword.get(status_params, :loaded, false) do
@@ -275,6 +278,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Applier do
       val2: val2,
       val3: val3,
       val4: val4,
+      return_map: status_params[:return_map],
       tick: tick,
       flag: flag,
       source_id: caster_id,
@@ -559,6 +563,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Applier do
              val2: new_instance.val2,
              val3: new_instance.val3,
              val4: new_instance.val4,
+             return_map: new_instance.return_map,
              tick: instance.tick,
              flag: instance.flag,
              duration: duration,
@@ -634,7 +639,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Applier do
   end
 
   defp finish_application(unit_type, unit_id, status_id, stored_instance, _status_params) do
-    case StartChecks.ensure_living_target(unit_type, unit_id) do
+    case check_life(unit_type, unit_id, status_id) do
       :ok ->
         if StatusStorage.get_status(unit_type, unit_id, status_id) === stored_instance do
           StatusDisplay.on_applied(unit_type, unit_id, status_id, stored_instance)

@@ -193,6 +193,7 @@ sc_itemscript	ends	ends
 sc_intravision	ends	ends
 sc_invincible	ends	ends
 sc_itemboost	survives	survives
+sc_jailed	survives	survives
 sc_jexpboost	survives	survives
 sc_jointbeat	ends	ends
 sc_keeping	ends	ends

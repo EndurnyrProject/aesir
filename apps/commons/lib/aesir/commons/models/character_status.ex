@@ -29,6 +29,7 @@ defmodule Aesir.Commons.Models.CharacterStatus do
           val2: integer(),
           val3: integer(),
           val4: integer(),
+          return_map: String.t() | nil,
           tick: integer(),
           flag: integer(),
           source_id: integer() | nil,
@@ -48,6 +49,7 @@ defmodule Aesir.Commons.Models.CharacterStatus do
     field :val2, :integer, default: 0
     field :val3, :integer, default: 0
     field :val4, :integer, default: 0
+    field :return_map, :string
     field :tick, :integer, default: 0
     field :flag, :integer, default: 0
     field :source_id, :integer
@@ -71,6 +73,7 @@ defmodule Aesir.Commons.Models.CharacterStatus do
       :val2,
       :val3,
       :val4,
+      :return_map,
       :tick,
       :flag,
       :source_id,

@@ -323,6 +323,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusStorage do
       val2: val2,
       val3: val3,
       val4: val4,
+      return_map: status_params[:return_map],
       tick: tick,
       flag: flag,
       source_id: caster_id || unit_id,

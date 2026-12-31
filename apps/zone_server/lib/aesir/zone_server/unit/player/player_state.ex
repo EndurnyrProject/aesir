@@ -35,6 +35,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonCombo
   alias Aesir.ZoneServer.Mmo.Skill.TaekwonMission
   alias Aesir.ZoneServer.Mmo.Skills.Monk.Combo
+  alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.WeaponTypes
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.HitStop
@@ -479,14 +480,15 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
 
   @doc """
   The `{map, x, y}` a save of the player's position writes: the save point for a
-  dead player or one on a `nosave` map, the cell it stands on otherwise. A
+  dead player or one on a `nosave` map, the current cell otherwise. Prisoners always keep their cell. A
   session reads the flag with `Handoff.flag_reader/1`.
   """
   @spec saved_point(t(), MapFlags.reader()) :: {String.t(), integer(), integer()}
   def saved_point(%__MODULE__{} = state, flag? \\ &MapFlags.get/2) do
-    if state.action_state == :dead or flag?.(state.map_name, :nosave),
-      do: {state.save_map, state.save_x, state.save_y},
-      else: {state.map_name, state.x, state.y}
+    if (state.action_state == :dead or flag?.(state.map_name, :nosave)) and
+         not StatusStorage.has_status?(:player, state.character_id, :sc_jailed),
+       do: {state.save_map, state.save_x, state.save_y},
+       else: {state.map_name, state.x, state.y}
   end
 
   @doc """

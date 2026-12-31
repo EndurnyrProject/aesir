@@ -26,6 +26,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.StateCatalogTest do
   # NoDropItem has no reader: players cannot drop items yet. A drop request must
   # add a flag for it here.
   @state_keys %{
+    "NoWarp" => {:flags, :no_warp},
     "NoMove" => {:properties, :prevents_movement},
     "NoAttack" => {:properties, :prevents_attack},
     "NoCast" => {:properties, :prevents_skills},
