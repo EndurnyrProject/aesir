@@ -22,6 +22,10 @@ defmodule Aesir.ZoneServer.Constants.DespawnReason do
   @spec logged_out() :: 2
   def logged_out, do: 2
 
+  @doc "Entity departed for a respawn or recall."
+  @spec respawn() :: 2
+  def respawn, do: 2
+
   @doc "Entity teleported / warped to another map."
   @spec teleport() :: 3
   def teleport, do: 3

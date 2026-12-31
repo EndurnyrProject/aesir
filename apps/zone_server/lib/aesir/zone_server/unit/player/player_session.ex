@@ -2138,6 +2138,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   def handle_call({:handoff_export, target}, from, state), do: Handoff.pull(target, from, state)
 
+  def handle_call({:gm_move, kind, entry, group, destination}, _from, state),
+    do: Aesir.ZoneServer.Gm.Movement.handle_move(kind, entry, group, destination, state)
+
   def handle_call(:get_state, _from, state) do
     {:reply, state, state}
   end

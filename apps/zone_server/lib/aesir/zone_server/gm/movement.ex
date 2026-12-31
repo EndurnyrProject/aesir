@@ -6,11 +6,52 @@ defmodule Aesir.ZoneServer.Gm.Movement do
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Unit.Player.Directory
+  alias Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
   @type cell :: {String.t(), integer(), integer()}
   @type kind :: :jump | :recall
+
+  @type result :: :moved | :unconfirmed | {:error, atom()}
+
+  @doc "One correlated call from a worker, never from another session."
+  @spec move(kind(), Directory.entry(), Groups.t(), cell()) :: result()
+  def move(kind, entry, group, cell) do
+    GenServer.call(entry.pid, {:gm_move, kind, entry, group, cell}, 4000)
+  catch
+    :exit, _ -> :unconfirmed
+  end
+
+  @doc "Rejects travel in progress instead of counting a queued warp as a move."
+  @spec handle_move(kind(), Directory.entry(), Groups.t(), cell(), SessionState.t()) ::
+          {:reply, result(), SessionState.t()}
+  def handle_move(_, _, _, _, %{handoff: handoff} = state) when not is_nil(handoff),
+    do: {:reply, :unconfirmed, state}
+
+  def handle_move(kind, entry, group, {map, x, y} = cell, state) do
+    player = state.game_state
+
+    with true <-
+           entry.pid == self() and entry.char_id == player.character_id and
+             entry.account_id == player.account_id,
+         :ok <- check(kind, group, player, cell) do
+      result =
+        case kind do
+          :jump -> WarpHandler.warp(state, map, x, y)
+          :recall -> WarpHandler.recall(state, map, x, y)
+        end
+
+      case result do
+        {:ok, updated} -> {:reply, :moved, updated}
+        {:error, reason, updated} -> {:reply, {:error, reason}, updated}
+      end
+    else
+      false -> {:reply, {:error, :not_online}, state}
+      {:error, _} = error -> {:reply, error, state}
+    end
+  end
 
   @doc "Name lookup precedes the numeric character fallback."
   @spec resolve(String.t()) :: {:ok, Directory.entry()} | {:error, :not_online | :ambiguous}

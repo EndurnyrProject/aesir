@@ -111,14 +111,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
 
   def warp(state, dest_map, x, y), do: move(state, normalize_map(dest_map), x, y, 0)
 
-  defp move(state, map, x, y, fee) do
+  @doc "Move a recalled player with the respawn departure effect."
+  @spec recall(session_state(), String.t(), integer(), integer()) ::
+          {:ok, session_state()} | {:error, atom(), session_state()}
+  def recall(state, map, x, y),
+    do: move(state, normalize_map(map), x, y, 0, DespawnReason.respawn())
+
+  defp move(state, map, x, y, fee, reason \\ DespawnReason.teleport()) do
     case fetch_map(map) do
-      :ok -> depart(HealthHandler.restart_for_warp(state), map, x, y, fee)
+      :ok -> depart(HealthHandler.restart_for_warp(state), map, x, y, fee, reason)
       {:error, reason} -> {:error, reason, state}
     end
   end
 
-  defp depart(%{game_state: game_state} = state, dest_map, x, y, fee) do
+  defp depart(%{game_state: game_state} = state, dest_map, x, y, fee, reason) do
     same_map? = dest_map == game_state.map_name
 
     with {:ok, destination} <- fetch_destination(state, dest_map, x, y),
@@ -139,7 +145,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
       state = if same_map?, do: state, else: prepare_map_departure(state)
       game_state = state.game_state
       TouchHandler.leave_all(game_state)
-      leave_current_map(game_state, DespawnReason.teleport())
+      leave_current_map(game_state, reason)
       Broadcast.unsubscribe_mob_despawns(game_state.map_name)
       if here?, do: Broadcast.subscribe_mob_despawns(dest_map)
 
