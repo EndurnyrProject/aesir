@@ -12,9 +12,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   warp cooldown, run the on-spawn touch check (the warp underfoot, else the NPC
   trigger areas), start the player's score over on a PvP map (`PvpScore`) and
   publish the player's own vending state (its open shop, or none) with request
-  ID zero, its hat effects, and the looks a worn costume item changes. An ack
-  from a player already on its map is ignored: nothing restarts, nothing is sent
-  and the player is not spawned again.
+  ID zero, its hat effects, the looks a worn costume item changes, and, for a
+  player who arrives seated, that it sits. An ack from a player already on its
+  map is ignored: nothing restarts, nothing is sent and the player is not
+  spawned again.
   """
 
   require Logger
@@ -45,6 +46,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   alias Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.NavigationHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.NpcInteractionHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.SitHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatsManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.TouchHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.VendingHandler
@@ -186,6 +188,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   # map sets no time) are queued messages, so they run after it.
   defp enter_map(%{game_state: game_state} = state) do
     state = index(state, dead_without_hp(game_state))
+    :ok = SitHandler.show_own_sit(state)
     Basilica.sync_cell_status(game_state)
     QuestInfoView.request_refresh()
 
@@ -224,6 +227,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   # since the initial entry and must not stack.
   defp reenter_map(%{game_state: game_state} = state) do
     state = index(state, game_state)
+    :ok = SitHandler.show_own_sit(state)
     state = StateCommit.commit(state, MovementHandler.handle_visibility_update(state.game_state))
     QuestInfoView.request_refresh()
 

@@ -6,9 +6,11 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgGangsterTest do
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.ActionRequest
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.SitHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
@@ -53,6 +55,84 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Rogue.RgGangsterTest do
 
     refute StatusStorage.has_status?(:player, 1, :sc_gangsterparadise)
   end
+
+  describe "beside a protected pair, one of them out of reach" do
+    # Rogue 2 sits one cell from the actor's cell and one from Rogue 3.
+    setup do
+      for {id, x} <- [{2, 101}, {3, 102}] do
+        register(%{player(id, :sitting) | x: x})
+        :ok = StatusStorage.apply_status(:player, id, :sc_gangsterparadise)
+      end
+
+      :ok
+    end
+
+    test "a Rogue not on the map yet is not counted, and ends only a protection left alone" do
+      {:noreply, seated} = SitHandler.handle_sit(%{game_state: player(1)})
+      assert seated.game_state.action_state == :sitting
+      assert protected() == [2, 3]
+
+      {:noreply, _standing} = SitHandler.handle_stand(seated)
+      assert protected() == [2, 3]
+
+      :ok = SpatialIndex.remove_player(3)
+      {:noreply, _standing} = SitHandler.handle_stand(seated)
+      assert protected() == [3]
+    end
+
+    test "a player without Slyness changes nothing" do
+      untrained = put_in(player(1).stats.progression.learned_skills, %{1 => 3})
+      register(untrained)
+
+      {:noreply, seated} = SitHandler.handle_sit(%{game_state: untrained})
+      assert protected() == [2, 3]
+      {:noreply, _standing} = SitHandler.handle_stand(seated)
+      assert protected() == [2, 3]
+    end
+
+    test "a forced stand changes nothing, for the Rogue forced up either" do
+      register(player(1))
+      {:noreply, seated} = SitHandler.handle_sit(%{game_state: player(1)})
+      assert protected() == [1, 2, 3]
+
+      :ok = SpatialIndex.remove_player(3)
+      {:noreply, standing} = SitHandler.handle_force_stand(seated)
+      assert standing.game_state.action_state == :idle
+      assert protected() == [1, 2, 3]
+    end
+  end
+
+  test "a Rogue not on the map yet protects the seated pair around its cell, not itself" do
+    register(player(2, :sitting))
+    register(player(3, :sitting))
+
+    {:noreply, _seated} = SitHandler.handle_sit(%{game_state: player(1)})
+
+    assert protected() == [2, 3]
+  end
+
+  test "a holder of Slyness and a Break counts a seated Rogue for the rest too" do
+    both = put_in(player(1).stats.progression.learned_skills, %{223 => 1, 422 => 1})
+    register(both)
+    register(player(2, :sitting))
+
+    {:noreply, seated} = SitHandler.handle_sit(%{game_state: both})
+
+    assert seated.game_state.taekwon_rest
+    assert protected() == [1, 2]
+  end
+
+  test "death leaves the protection of a Rogue that dies seated" do
+    rogue = player(1)
+    register(rogue)
+    register(player(2, :sitting))
+    {:noreply, _seated} = SitHandler.handle_sit(%{game_state: rogue})
+    :ok = Interpreter.remove_on_death(:player, 1)
+    assert protected() == [1, 2]
+  end
+
+  defp protected,
+    do: for(id <- 1..3, StatusStorage.has_status?(:player, id, :sc_gangsterparadise), do: id)
 
   defp player(id, action_state \\ :idle) do
     player =

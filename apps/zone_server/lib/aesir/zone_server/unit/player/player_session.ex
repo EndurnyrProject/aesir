@@ -2274,7 +2274,6 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     :ok = PetLifecycleHandler.terminate(state)
     state = TradeHandler.cancel_if_trading(state, :disconnected)
     state = SocialHandler.refuse_pending(state)
-    state = SitHandler.stand_for_removal(state)
     game_state = state.game_state
 
     # Tear down an open vending shop so the registry entry + board don't leak;
@@ -2298,6 +2297,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     end
 
     StatusInterpreter.end_unsaved_statuses(:player, game_state.character_id)
+    state = SitHandler.stand_for_removal(state)
     state = apply_pending_vitals(state, NpcInteractionHandler.continuation_pending?(state))
     state = SkillHandler.save_waiting_movement(state)
     game_state = WaitingRoomHandler.leave_if_in_room(state.game_state)

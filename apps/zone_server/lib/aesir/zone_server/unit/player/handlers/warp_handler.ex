@@ -84,7 +84,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   are refused by either kind of warp (`SocialHandler.refuse_pending/1`).
 
   A corpse remains dead when relocated; warp itself never performs resurrection
-  or death-penalty work. An open vending shop moves with the player, unless the
+  or death-penalty work. A player a forced sit holds arrives seated. An open vending shop moves with the player, unless the
   destination is another `novending` map or a `novending` cell, which closes it
   (`VendingHandler.reconcile_relocation/3`).
 
@@ -135,7 +135,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
       new_game_state =
         game_state
         |> PlayerState.relocate(dest_map, fx, fy)
-        |> preserve_corpse(game_state)
+        |> keep_posture(game_state)
         |> Map.put(:pending_map_load, pending_after_warp(game_state.pending_map_load))
 
       state =
@@ -456,7 +456,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   defp pending_after_warp(:login), do: :login
   defp pending_after_warp(_pending), do: :warp
 
-  defp preserve_corpse(relocated, original) do
+  # The departure stood up every seated player but one a forced sit holds.
+  defp keep_posture(relocated, %{action_state: :sitting}),
+    do: %{relocated | action_state: :sitting}
+
+  defp keep_posture(relocated, original) do
     if PlayerState.corpse?(original), do: %{relocated | action_state: :dead}, else: relocated
   end
 

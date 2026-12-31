@@ -2,7 +2,8 @@ defmodule Aesir.ZoneServer.StandInZone do
   @moduledoc """
   The map placement part of a zone node, for the peer nodes of the distributed
   placement tests: the zone entry, the shared tables, the map registry, the
-  task supervisor of the background saves, the unit supervisors and the real
+  tomb registry a player's first look around reads, the task supervisor of the
+  background saves, the unit supervisors and the real
   `Aesir.ZoneServer.Map.MapManager`, over `Aesir.ZoneServer.StandInUnitContents`.
 
   A peer announces itself with `register/1` and starts placing with `start/0`,
@@ -58,7 +59,7 @@ defmodule Aesir.ZoneServer.StandInZone do
   end
 
   @doc """
-  Starts the shared tables, the map and process registries, the task supervisor,
+  Starts the shared tables, the map, process and tomb registries, the task supervisor,
   the unit supervisors and the reconciler. A node that must halt records the reason
   instead of stopping, so the test can ask for it with `halted/0`.
   """
@@ -70,6 +71,7 @@ defmodule Aesir.ZoneServer.StandInZone do
       EtsTable,
       {Registry, keys: :unique, name: @registry},
       {Registry, keys: :unique, name: Aesir.ZoneServer.ProcessRegistry},
+      {Registry, keys: :unique, name: Aesir.ZoneServer.Npc.TombRegistry},
       {Task.Supervisor, name: Aesir.ZoneServer.TaskSupervisor},
       PartitionedSupervisor,
       {MapManager, halt: halt}

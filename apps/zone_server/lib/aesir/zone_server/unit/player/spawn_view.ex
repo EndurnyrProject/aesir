@@ -4,7 +4,8 @@ defmodule Aesir.ZoneServer.Unit.Player.SpawnView do
 
   Mirrors `InventoryView` for the spawn domain: the single owner of the player
   spawn packet shape, folding the sprite-state aggregate (`StatusDisplay`), the
-  equipped appearance (`Appearance`) and the guild identity into one `UnitSpawn`.
+  equipped appearance (`Appearance`), the guild identity and whether the player
+  sits into one `UnitSpawn`.
   """
 
   import Bitwise, only: [bor: 2]
@@ -73,7 +74,8 @@ defmodule Aesir.ZoneServer.Unit.Player.SpawnView do
       hp: game_state.stats.current_state.hp,
       is_boss: false,
       name: game_state.character_name,
-      moving: false
+      moving: false,
+      sitting: game_state.action_state == :sitting
     }
   end
 

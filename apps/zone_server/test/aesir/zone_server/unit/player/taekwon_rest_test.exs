@@ -85,6 +85,22 @@ defmodule Aesir.ZoneServer.Unit.Player.TaekwonRestTest do
       refute_receive {:cast, _pid, _message}
     end
 
+    test "off the map it counts only the seated holders there and gains nothing" do
+      absent = build(:session_state, game_state: breaker())
+      first = neighbor(breaker(x: 151, action_state: :sitting))
+
+      {:noreply, state} = SitHandler.handle_sit(absent)
+      refute state.game_state.taekwon_rest
+      refute_received {:cast, _pid, _message}
+
+      second = neighbor(breaker(x: 151, action_state: :sitting))
+
+      {:noreply, state} = SitHandler.handle_sit(absent)
+      refute state.game_state.taekwon_rest
+      assert_receive {:cast, ^first, {:action, {:taekwon_rest, :grant}}}
+      assert_receive {:cast, ^second, {:action, {:taekwon_rest, :grant}}}
+    end
+
     test "an untrained sitter grants no one" do
       neighbor = neighbor(breaker(x: 151, action_state: :sitting))
 
