@@ -70,6 +70,7 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
   end
 
   defp invoke(module, args, ctx, group) do
+    ctx = Map.put(ctx, :issuer_group, group)
     name = module.name()
     scope = if function_exported?(module, :scope, 1), do: module.scope(args), else: :command
     allowed = Groups.allowed?(group, name, scope)

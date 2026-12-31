@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Gm.Command do
 
   @type ctx :: %{
           optional(:request_id) => String.t(),
+          optional(:issuer_group) => Aesir.ZoneServer.Gm.Groups.t(),
           optional(:raw_args) => String.t(),
           optional(:report_target) => boolean(),
           game_state: Aesir.ZoneServer.Unit.Player.PlayerState.t(),

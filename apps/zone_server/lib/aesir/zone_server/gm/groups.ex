@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Gm.Groups do
     field :level, non_neg_integer()
     field :log_commands, boolean()
     field :all_commands, boolean()
+    field :any_warp, boolean() | nil, enforce: false
     field :commands, [String.t()]
     field :char_commands, [String.t()]
   end
@@ -33,6 +34,7 @@ defmodule Aesir.ZoneServer.Gm.Groups do
          level: level,
          log_commands: log,
          all_commands: all,
+         any_warp: if(is_boolean(row["any_warp"]), do: row["any_warp"]),
          commands: row["commands"],
          char_commands: row["char_commands"]
        }}

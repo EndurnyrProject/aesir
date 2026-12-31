@@ -79,6 +79,10 @@ defmodule Aesir.ZoneServer.Config do
   @default_woe_castle_release_ms 7000
   @default_woe_schedule [{2, {21, 0}, {23, 0}}, {4, {21, 0}, {23, 0}}, {6, {16, 0}, {18, 0}}]
 
+  @doc "Allow unique character name prefixes for GM movement."
+  @spec partial_name_scan?() :: boolean()
+  def partial_name_scan?, do: Application.get_env(:zone_server, :partial_name_scan, true)
+
   @doc "Whether warping a corpse restores restart HP and SP."
   @spec revive_onwarp?() :: boolean()
   def revive_onwarp?, do: Application.get_env(:zone_server, :revive_onwarp, true)
