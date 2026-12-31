@@ -165,6 +165,15 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
     :exit, _gone -> {:error, :dead}
   end
 
+  @doc "Settles a map clear once. A missing reply does not authorize another attempt."
+  @spec clear_on_map(pid(), String.t(), CombatHandler.reward_policy()) ::
+          :killed | :reborn | :skipped | :protected | :unconfirmed
+  def clear_on_map(pid, map, policy) when policy in [:normal_rewards, :suppress_rewards] do
+    GenServer.call(pid, {:combat, {:clear_on_map, map, policy}}, 2000)
+  catch
+    :exit, _ -> :unconfirmed
+  end
+
   @doc """
   Gets the current mob state.
   """
@@ -408,6 +417,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
   def handle_call({:combat, :script_kill}, _from, state) do
     CombatHandler.handle_script_kill(state)
   end
+
+  def handle_call({:combat, {:clear_on_map, map, policy}}, _from, state),
+    do: CombatHandler.clear_on_map(state, map, policy)
 
   def handle_call({:combat, :capture}, _from, state) do
     CombatHandler.handle_capture(state)

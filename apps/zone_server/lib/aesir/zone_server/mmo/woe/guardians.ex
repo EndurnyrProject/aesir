@@ -265,6 +265,11 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Guardians do
     Persistence.persist_guardians(castle_id, [])
   end
 
+  @doc "Whether this instance holds a live slot in the castle."
+  @spec registered?(non_neg_integer(), integer()) :: boolean()
+  def registered?(castle_id, unit_id),
+    do: :ets.match_object(table_for(:castle_guardians), {{castle_id, :_}, unit_id}) != []
+
   @doc """
   Live guardian slots currently filled for `castle_id`.
   """

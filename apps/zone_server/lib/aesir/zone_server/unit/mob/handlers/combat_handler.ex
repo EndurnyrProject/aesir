@@ -26,6 +26,9 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter, as: StatusInterpreter
   alias Aesir.ZoneServer.Mmo.StatusEntry
   alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Mmo.Woe.CastleDb
+  alias Aesir.ZoneServer.Mmo.Woe.CastleStore
+  alias Aesir.ZoneServer.Mmo.Woe.Guardians
   alias Aesir.ZoneServer.Unit.HitStop
   alias Aesir.ZoneServer.Unit.Homunculus.HomunculusState
   alias Aesir.ZoneServer.Unit.Lifecycle
@@ -567,6 +570,34 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   end
 
   @type reward_policy :: :normal_rewards | :suppress_rewards
+
+  @doc "Revalidates the live instance and its castle slot at settlement."
+  @spec clear_on_map(MobState.t(), String.t(), reward_policy()) ::
+          {:reply, :killed | :reborn | :protected | :skipped, MobState.t()}
+  def clear_on_map(state, map, policy) do
+    cond do
+      state.map_name != map or state.is_dead or state.hp <= 0 ->
+        {:reply, :skipped, state}
+
+      castle_unit?(map, state.instance_id) ->
+        {:reply, :protected, state}
+
+      true ->
+        {:noreply, updated} = settle_sourceless(state, policy, DespawnReason.died())
+        {:reply, if(updated.is_dead, do: :killed, else: :reborn), updated}
+    end
+  end
+
+  defp castle_unit?(map, id) do
+    case CastleDb.by_map(map) do
+      {:ok, castle} ->
+        CastleStore.get(castle.id).emperium_unit_id == id or Guardians.registered?(castle.id, id)
+
+      :error ->
+        false
+    end
+  end
+
   @spec settle_sourceless(MobState.t(), reward_policy(), non_neg_integer()) ::
           {:noreply, MobState.t()}
   defp settle_sourceless(state, policy, reason) do
