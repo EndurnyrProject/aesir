@@ -62,6 +62,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   alias Aesir.ZoneServer.Unit.Player.Handlers.PickupHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.RentalExpiry
+  alias Aesir.ZoneServer.Unit.Player.Handlers.SanctionHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SitHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
@@ -1200,6 +1201,10 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
+  def handle_info({:sanction_tick, status, generation, due}, state) when status == :sc_jailed do
+    {:noreply, SanctionHandler.tick(state, status, generation, due)}
+  end
+
   def handle_info(:natural_heal_tick, state) do
     SessionTimers.send_after(:natural_heal_tick, @natural_heal_interval)
     NaturalHealHandler.handle_tick(state, @natural_heal_interval)

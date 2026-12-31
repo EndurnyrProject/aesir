@@ -1,0 +1,105 @@
+defmodule Aesir.ZoneServer.Unit.Player.Handlers.SanctionHandler do
+  @moduledoc "Applies sentences and serves online minutes in the owning player session."
+  alias Aesir.ZoneServer.Gm.JailTerm
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Jailed
+  alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Mmo.StatusTickManager
+  alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
+  alias Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler
+  alias Aesir.ZoneServer.Unit.Player.SessionState
+
+  @prison "sec_pri"
+  @type movement :: :unchanged | :moved | {:failed, atom()}
+
+  @doc "Changes a sentence independently of whether placement or return succeeds."
+  @spec jail(SessionState.t(), :jail | :unjail | {:jailfor, integer()}) ::
+          {SessionState.t(), {:ok, non_neg_integer(), movement()} | {:error, atom()}}
+  def jail(%SessionState{game_state: player} = state, command) do
+    held = StatusStorage.get_status(:player, player.character_id, :sc_jailed)
+
+    case JailTerm.change(held && held.val1, command) do
+      {:ok, 0} -> release(state, held)
+      {:ok, minutes} -> confine(state, held, minutes)
+      error -> {state, error}
+    end
+  end
+
+  defp confine(%{game_state: player} = state, held, minutes) do
+    {map, x, y} = origin(held, player)
+
+    {state, movement} =
+      if is_nil(held) and player.map_name != @prison do
+        warp(state, {@prison, Enum.random([49, 24]), 75})
+      else
+        {state, :unchanged}
+      end
+
+    params = [val1: minutes, return_map: map, val2: x, val3: y, owner_refresh: :defer]
+
+    case StatusManager.handle_apply_status(:sc_jailed, params, state) do
+      {:reply, :ok, state} -> {state, {:ok, minutes, movement}}
+      {:reply, error, state} -> {state, error}
+    end
+  end
+
+  defp origin(%{return_map: map, val2: x, val3: y}, _)
+       when is_binary(map) and map not in ["", @prison], do: {map, x, y}
+
+  defp origin(nil, %{map_name: map, x: x, y: y}) when map != @prison, do: {map, x, y}
+  defp origin(_, player), do: {player.save_map, player.save_x, player.save_y}
+
+  defp release(state, held) do
+    {:reply, :ok, state} = StatusManager.handle_remove_status(:sc_jailed, state)
+
+    {state, movement} =
+      if state.game_state.map_name == @prison do
+        warp(state, origin(held, state.game_state))
+      else
+        {state, :unchanged}
+      end
+
+    {state, {:ok, 0, movement}}
+  end
+
+  defp warp(state, {map, x, y}) do
+    case WarpHandler.warp(state, map, x, y) do
+      {:ok, state} -> {state, :moved}
+      {:error, reason, state} -> {state, {:failed, reason}}
+    end
+  end
+
+  @doc "Consumes only the exact pending minute. Unconsumed work stays due across export."
+  @spec tick(SessionState.t(), atom(), integer(), integer()) :: SessionState.t()
+  def tick(%SessionState{game_state: player} = state, status, generation, due) do
+    id = player.character_id
+
+    with %{generation: ^generation, next_tick_at: ^due} = held <-
+           StatusStorage.get_status(:player, id, status),
+         true <- due <= System.monotonic_time(:millisecond),
+         next = StatusTickManager.next_tick(held),
+         true <- StatusStorage.replace_status_if_current(:player, id, status, held, next) do
+      StatusTickManager.arm(:player, id, next)
+      recover(state, next)
+    else
+      _ -> state
+    end
+  end
+
+  defp recover(state, %{type: :sc_jailed} = entry) do
+    case Jailed.remaining(entry.val1) do
+      0 ->
+        elem(release(state, entry), 0)
+
+      minutes ->
+        StatusStorage.replace_status_if_current(
+          :player,
+          state.game_state.character_id,
+          :sc_jailed,
+          entry,
+          %{entry | val1: minutes}
+        )
+
+        state
+    end
+  end
+end

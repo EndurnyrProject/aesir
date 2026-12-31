@@ -181,8 +181,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManager do
     case StatusStorage.get_status(unit_type, unit_id, status_id) do
       %StatusEntry{generation: ^generation} = entry ->
         if UnitRegistry.unit_exists?(unit_type, unit_id) do
-          run_deadline(unit_type, unit_id, entry, due_at)
-          rearm(state, key)
+          dispatch_deadline(state, key, entry, due_at)
         else
           clear_orphaned_status(unit_type, unit_id, status_id)
           state
@@ -191,6 +190,22 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManager do
       _replaced_or_removed ->
         rearm(state, key)
     end
+  end
+
+  # The owner consumes and re-arms this deadline in one session turn. If ownership
+  # changes before delivery, import arms the still-due entry instead.
+  defp dispatch_deadline(state, {:player, id, :sc_jailed}, %{next_tick_at: due} = entry, at)
+       when due <= at do
+    with {:ok, pid} <- UnitRegistry.get_player_pid(id) do
+      send(pid, {:sanction_tick, entry.type, entry.generation, due})
+    end
+
+    state
+  end
+
+  defp dispatch_deadline(state, {type, id, _} = key, entry, at) do
+    run_deadline(type, id, entry, at)
+    rearm(state, key)
   end
 
   defp run_deadline(unit_type, unit_id, %StatusEntry{type: status_id} = entry, due_at) do
@@ -226,6 +241,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManager do
     notify_unit_session(unit_type, unit_id, status_id, :tick)
     if unit_type == :player, do: notify_player_session(unit_id)
   end
+
+  @doc "Advance an owner-served minute with the same cadence as an interpreter tick."
+  @spec next_tick(StatusEntry.t()) :: StatusEntry.t()
+  def next_tick(entry),
+    do: %{entry | next_tick_at: next_tick_deadline(entry), tick_count: entry.tick_count + 1}
 
   # The next tick is anchored to this tick's deadline, unless the tick ran more
   # than a second late, in which case it anchors to the present.
