@@ -34,6 +34,8 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
     "resetskill" => Aesir.ZoneServer.Gm.Commands.ResetSkill,
     "giveallskills" => Aesir.ZoneServer.Gm.Commands.GiveAllSkills,
     "resetstat" => Aesir.ZoneServer.Gm.Commands.ResetStat,
+    "killmonster" => Aesir.ZoneServer.Gm.Commands.KillMonster,
+    "killmonster2" => Aesir.ZoneServer.Gm.Commands.KillMonster2,
     "monster" => Aesir.ZoneServer.Gm.Commands.Monster,
     "localbroadcast" => Aesir.ZoneServer.Gm.Commands.LocalBroadcast,
     "mapannounce" => Aesir.ZoneServer.Gm.Commands.LocalBroadcast,
