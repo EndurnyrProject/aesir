@@ -55,7 +55,7 @@ defmodule Commons.MixProject do
       {:mimic, "~> 2.4", only: :test},
       {:nimble_options, "~> 1.1"},
       {:nimble_parsec, "~> 1.4"},
-      {:trogon_test, "~> 0.6.0", only: :test},
+      {:trogon_test, "~> 0.9.0", only: :test},
       {:opentelemetry, "~> 1.7"},
       {:opentelemetry_api_experimental, "~> 0.6.0"},
       {:opentelemetry_experimental, "~> 0.6.0"},
