@@ -2141,6 +2141,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   def handle_call({:gm_move, kind, entry, group, destination}, _from, state),
     do: Aesir.ZoneServer.Gm.Movement.handle_move(kind, entry, group, destination, state)
 
+  def handle_call({:raise_on_map, map, token}, _from, state),
+    do: HealthHandler.raise_on_map(map, token, state)
+
   def handle_call(:get_state, _from, state) do
     {:reply, state, state}
   end

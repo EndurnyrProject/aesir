@@ -34,6 +34,7 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
     "resetskill" => Aesir.ZoneServer.Gm.Commands.ResetSkill,
     "giveallskills" => Aesir.ZoneServer.Gm.Commands.GiveAllSkills,
     "resetstat" => Aesir.ZoneServer.Gm.Commands.ResetStat,
+    "raisemap" => Aesir.ZoneServer.Gm.Commands.RaiseMap,
     "recallall" => Aesir.ZoneServer.Gm.Commands.RecallAll,
     "recall" => Aesir.ZoneServer.Gm.Commands.Recall,
     "jumpto" => Aesir.ZoneServer.Gm.Commands.JumpTo,

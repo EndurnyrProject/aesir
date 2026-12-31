@@ -510,6 +510,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
     end
   end
 
+  @doc "Restores the master's aura source after resurrection."
+  @spec restore_aura(Aesir.ZoneServer.Unit.Player.SessionState.t()) :: :ok
+  def restore_aura(%{game_state: %{guild_id: id}} = state) do
+    with true <- is_integer(id) and id > 0, {:ok, guild} <- GuildManager.current(id) do
+      refresh_guild_aura(state, guild)
+    end
+
+    :ok
+  end
+
   defp send_current_guild(state, guild_id) do
     case GuildManager.current(guild_id) do
       {:ok, guild_state} ->

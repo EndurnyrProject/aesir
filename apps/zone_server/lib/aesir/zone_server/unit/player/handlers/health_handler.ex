@@ -22,6 +22,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
   alias Aesir.Commons.Metrics
   alias Aesir.Commons.StatusParams
+  alias Aesir.Net.ChatNotice
   alias Aesir.Net.RespawnResult
   alias Aesir.Net.Resurrect
   alias Aesir.Net.UnitDespawn
@@ -839,8 +840,37 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   (`resurrect/3`) together with its invincibility.
   """
   @spec revive(SessionState.t(), pos_integer()) :: SessionState.t()
-  def revive(%{game_state: %{stats: stats} = game_state} = state, hp_percent) do
-    vitals = revival_vitals(stats, hp_percent)
+  def revive(%{game_state: %{stats: stats}} = state, hp_percent) do
+    restore(state, revival_vitals(stats, hp_percent))
+  end
+
+  @doc "Raises only the selected death of a player still present on the map."
+  @spec raise_on_map(String.t(), term(), SessionState.t()) ::
+          {:reply, :raised | :skipped, SessionState.t()}
+  def raise_on_map(map, token, %{game_state: player} = state) do
+    id = player.character_id
+
+    with true <- token == {self(), player.last_death_epoch} and player.map_name == map,
+         true <- PlayerState.corpse?(player),
+         {:ok, {_, _, ^map}} <- SpatialIndex.get_position(id),
+         {:ok, standing} <- PlayerState.transition_to(player, :idle) do
+      stats = player.stats.derived_stats
+      raised = restore(%{state | game_state: standing}, %{hp: stats.max_hp, sp: stats.max_sp})
+      Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler.restore_aura(raised)
+      Effect.show_as(id, {:player, id}, 54, 4)
+
+      MessageRouter.send_to(state.connection_pid, %ChatNotice{
+        kind: :INFO,
+        text: "Mercy has been shown."
+      })
+
+      {:reply, :raised, raised}
+    else
+      _ -> {:reply, :skipped, state}
+    end
+  end
+
+  defp restore(%{game_state: %{stats: stats} = game_state} = state, vitals) do
     current_state = struct!(stats.current_state, vitals)
     game_state = %{game_state | stats: %{stats | current_state: current_state}}
     state = Invincibility.start(%{state | game_state: game_state})
