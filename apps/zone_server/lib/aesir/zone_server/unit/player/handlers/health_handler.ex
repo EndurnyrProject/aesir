@@ -1434,12 +1434,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
       {:ok, warped_state} ->
         {:noreply, warped_state}
 
-      {:error, reason} ->
+      {:error, reason, state} ->
         Logger.warning(
           "Save-point warp failed for player #{idle_state.character_id} (#{inspect(reason)}); resurrecting in place"
         )
 
-        resurrect_in_place(state, idle_state)
+        resurrect_in_place(state, state.game_state)
     end
   end
 

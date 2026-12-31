@@ -4040,8 +4040,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandlerTest do
       stub(StatusSync, :send_stat_updates, fn _conn, _stats -> :ok end)
       stub(CharacterPersistence, :update_character, fn 1000, _attrs, _opts -> {:ok, %{}} end)
 
-      stub(WarpHandler, :warp, fn _session_state, "unknown_map", 0, 0 ->
-        {:error, :map_not_found}
+      stub(WarpHandler, :warp, fn session_state, "unknown_map", 0, 0 ->
+        {:error, :map_not_found, session_state}
       end)
 
       assert {:noreply, new_state} =

@@ -72,8 +72,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
 
   Returns `{:ok, new_state}` with the player relocated and its client told: a
   `MapMove`, or the redirect of `Handoff.begin/1` to the node running the map.
-  `{:error, :map_not_found}` when the destination map itself does not exist and
-  `{:error, :map_unavailable}` when no node runs it, or the player cannot get a
+  `{:error, :map_not_found, state}` when the destination map itself does not exist and
+  `{:error, :map_unavailable, state}` when no node runs it, or the player cannot get a
   ticket to the one that does, leave the session untouched: the player stays,
   with everything a departure would have ended. An open storage
   window is force-closed only on a cross-map warp (design "Storage window
@@ -98,12 +98,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   only the destination's existence is checked.
   """
   @spec warp(session_state(), String.t(), non_neg_integer(), non_neg_integer()) ::
-          {:ok, session_state()} | {:error, :map_not_found | :map_unavailable}
+          {:ok, session_state()} | {:error, :map_not_found | :map_unavailable, session_state()}
   def warp(state, dest_map, x, y) when redirected?(state) do
     dest_map = normalize_map(dest_map)
 
-    with :ok <- fetch_map(dest_map),
-         do: {:ok, Handoff.defer_warp(state, {:movement, {:warp, dest_map, x, y}})}
+    case fetch_map(dest_map) do
+      :ok -> {:ok, Handoff.defer_warp(state, {:movement, {:warp, dest_map, x, y}})}
+      {:error, reason} -> {:error, reason, state}
+    end
   end
 
   def warp(%{game_state: game_state} = state, dest_map, x, y) do
@@ -171,6 +173,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
       )
 
       {:ok, state}
+    else
+      {:error, reason} -> {:error, reason, state}
     end
   end
 
@@ -278,7 +282,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   GenServer-native entry point for the session's `{:movement, {:warp, ...}}` cast.
 
   Wraps `warp/4`, returning `{:noreply, new_state}` on success. On
-  `{:error, reason}` it logs the failure and returns `{:noreply, state}`
+  `{:error, reason, state}` it logs the failure and returns `{:noreply, state}`
   unchanged, so a bad destination never crashes or stalls the session.
   """
   @spec handle_warp(String.t(), non_neg_integer(), non_neg_integer(), session_state()) ::
@@ -288,7 +292,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
       {:ok, new_state} ->
         {:noreply, new_state}
 
-      {:error, reason} ->
+      {:error, reason, state} ->
         Logger.warning(
           "Warp failed for #{game_state.character_id} to #{dest_map} (#{x}, #{y}): #{inspect(reason)}"
         )

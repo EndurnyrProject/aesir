@@ -2047,7 +2047,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandlerTest do
     end
 
     test "falls back to resurrecting in place when the save-point warp fails" do
-      stub(WarpHandler, :warp, fn _state, _map, _x, _y -> {:error, :map_not_found} end)
+      stub(WarpHandler, :warp, fn state, _map, _x, _y -> {:error, :map_not_found, state} end)
 
       {:noreply, %{game_state: game_state}} =
         HealthHandler.handle_restart(0, build_state(0, :dead))

@@ -151,7 +151,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
   Wraps `apply_op/2` and, on success, commits the new state to the unit
   registry and party/guild views via `StateCommit.commit/2`, then runs the
   scripts of any worn item the op took off or put on (a refine takes the item
-  off and back on); on `{:error, reason}` the state is returned untouched.
+  off and back on); on `{:error, reason}` the operation's returned state is retained.
   """
   @spec handle_script_apply(op(), state()) :: {:reply, reply(), state()}
   def handle_script_apply(op, state) do
@@ -232,7 +232,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
 
   `reply` is `{:ok, game_state}` on success (with the change persisted and pushed
   to the client) or `{:error, reason}` on failure, in which case `new_state`
-  equals the input `state`.
+  retains changes made before the failure.
   """
   @spec apply_op(op(), state()) :: {reply(), state()}
   def apply_op({:set_zeny, value}, state) when is_integer(value) and value >= 0 do
@@ -599,7 +599,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
   def apply_op({:warp, map, x, y}, state) do
     case WarpHandler.warp(state, map, x, y) do
       {:ok, new_state} -> {{:ok, new_state.game_state}, new_state}
-      {:error, reason} -> {{:error, reason}, state}
+      {:error, reason, updated} -> {{:error, reason}, updated}
     end
   end
 

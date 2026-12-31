@@ -119,7 +119,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpDepartureTest do
       stub_destination(node: :zone@elsewhere)
       state = session(%{}, pending_party_invite: party_invite(build(:player_state)))
 
-      assert WarpHandler.warp(state, "geffen", 100, 120) == {:error, :map_unavailable}
+      assert WarpHandler.warp(state, "geffen", 100, 120) == {:error, :map_unavailable, state}
 
       assert {:ok, {_, _, "prontera"}} =
                SpatialIndex.get_unit_position(:player, state.game_state.character_id)

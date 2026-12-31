@@ -188,7 +188,7 @@ defmodule Aesir.ZoneServer.Unit.Player.RemoteWarpDistributedTest do
       player = %{player | waiting_room: room}
 
       refused = fn dest, reason ->
-        assert WarpHandler.warp(state, dest, 20, 20) == {:error, reason}
+        assert WarpHandler.warp(state, dest, 20, 20) == {:error, reason, state}
         assert SpatialIndex.get_position(id) == {:ok, {150, 150, @here}}
         assert {:ok, {_module, ^player, _pid}} = UnitRegistry.get_unit(:player, id)
         assert StatusStorage.has_status?(:player, id, :sc_cloaking)

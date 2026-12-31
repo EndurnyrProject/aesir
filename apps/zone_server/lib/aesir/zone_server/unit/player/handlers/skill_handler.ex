@@ -2688,7 +2688,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler do
 
         case WarpHandler.warp(%{state | game_state: clean_game_state}, dest_map, x, y) do
           {:ok, new_state} -> new_state
-          {:error, _reason} -> %{state | game_state: clean_game_state}
+          {:error, _reason, updated} -> updated
         end
     end
   end

@@ -178,7 +178,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandlerTest do
     test "unknown destination map returns :map_not_found and leaves the session untouched" do
       reject(&SpatialIndex.remove_player/1)
 
-      assert {:error, :map_not_found} = WarpHandler.warp(state(), "nowhere", 100, 120)
+      before = state()
+      assert {:error, :map_not_found, ^before} = WarpHandler.warp(before, "nowhere", 100, 120)
       refute_received {:send, :control, {:map_move, _}}
     end
 
@@ -189,7 +190,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandlerTest do
       Placement.reload(config: [zones: %{"elsewhere" => [elsewhere]}])
       reject(&SpatialIndex.remove_player/1)
 
-      assert {:error, :map_unavailable} = WarpHandler.warp(state(), elsewhere, 100, 120)
+      before = state()
+      assert {:error, :map_unavailable, ^before} = WarpHandler.warp(before, elsewhere, 100, 120)
       refute_received {:send, :control, {:map_move, _}}
     end
 
