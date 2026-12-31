@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Unit.Pet.StateCommit do
 
   alias Aesir.ZoneServer.Constants.DespawnReason
   alias Aesir.ZoneServer.Mmo.PetManagement.Catalog
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
   alias Aesir.ZoneServer.Unit.Movement
   alias Aesir.ZoneServer.Unit.Pet.Clock
   alias Aesir.ZoneServer.Unit.Pet.PetState
@@ -202,6 +203,7 @@ defmodule Aesir.ZoneServer.Unit.Pet.StateCommit do
       )
       when is_integer(gid) do
     leave_world(pet, reason)
+    Interpreter.end_removed_unit_statuses(:pet, gid)
     UnitRegistry.unregister_unit(:pet, gid)
 
     sync_owner_bonus(%{session | pet: nil, pet_runtime: free_runtime(runtime)})

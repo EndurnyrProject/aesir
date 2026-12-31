@@ -95,6 +95,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Directory do
     end
   end
 
+  @doc "Checks peers before treating an absent local identity as safe to load."
+  @spec for_takeover(pos_integer()) :: lookup() | {:error, :unconfirmed}
+  def for_takeover(id) do
+    with {:error, :not_online} <- whereis(id) do
+      case Entry.find(key(id)) do
+        {_owner, identity} -> {:ok, identity}
+        nil -> {:error, :not_online}
+        :unconfirmed -> {:error, :unconfirmed}
+      end
+    end
+  end
+
   @doc "Finds a full name, preferring exact case and then the lowest character id."
   @spec by_name(String.t()) :: lookup()
   def by_name(name) do

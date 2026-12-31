@@ -241,7 +241,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.StateCommit do
         _other -> session
       end
 
-    homunculus = synchronize_presence(session.homunculus, homunculus, :step)
+    homunculus = commit_presence(session, homunculus)
 
     %{
       session
@@ -377,6 +377,18 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.StateCommit do
         register_active(current)
     end
   end
+
+  # A status tick can change HP while the owner is still loading the map.
+  defp commit_presence(
+         %{game_state: %{pending_map_load: :warp}},
+         %HomunculusState{lifecycle: :active, world_gid: gid} = hom
+       )
+       when is_integer(gid) do
+    UnitRegistry.keep_detached(:homunculus, gid, {HomunculusState, hom, self()})
+    hom
+  end
+
+  defp commit_presence(session, hom), do: synchronize_presence(session.homunculus, hom, :step)
 
   defp synchronize_presence(previous, %HomunculusState{lifecycle: :active} = current, move) do
     unless active_world_state?(current) do

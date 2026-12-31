@@ -34,6 +34,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
   alias Aesir.ZoneServer.Unit.Homunculus.Persistence
   alias Aesir.ZoneServer.Unit.Homunculus.StateCommit
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @type event ::
           {:apply_damage, pos_integer(), non_neg_integer(), map(), tuple() | nil}
@@ -280,7 +281,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
 
       case persist_resources(changed) do
         :ok ->
-          notify_hp(changed)
+          notify_hp(session, changed)
           {:noreply, StateCommit.commit(session, changed)}
 
         {:error, reason} ->
@@ -296,7 +297,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
 
   defp commit_recomputed(session, homunculus, status_id) do
     recomputed = recompute_statuses(session, homunculus, status_id)
-    notify_hp(recomputed)
+    notify_hp(session, recomputed)
     {:noreply, StateCommit.commit(session, recomputed)}
   end
 
@@ -304,7 +305,9 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
   # speed, copying its owner's speed again.
   defp recompute_statuses(session, %HomunculusState{} = homunculus, status_id) do
     modifiers =
-      ModifierCalculator.get_all_modifiers(:homunculus, homunculus.world_gid)
+      UnitRegistry.with_status_target(:homunculus, homunculus.world_gid, fn ->
+        ModifierCalculator.get_all_modifiers(:homunculus, homunculus.world_gid)
+      end)
 
     recomputed =
       Stats.recompute(
@@ -374,7 +377,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
          {:ok, _row} <- Persistence.save_semantic(row, attrs) do
       Clock.cancel(old_runtime.active_expiry_timer_ref)
       {:noop, _dead, runtime} = HungerHandler.arm(dead, runtime)
-      notify_hp(dead)
+      notify_hp(session, dead)
 
       session = %{session | homunculus_runtime: runtime}
       {:noreply, StateCommit.commit(session, dead)}
@@ -430,7 +433,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
   end
 
   defp commit_damage(session, previous, updated) do
-    unless previous.hp == updated.hp, do: notify_hp(updated)
+    unless previous.hp == updated.hp, do: notify_hp(session, updated)
     {:noreply, StateCommit.commit(session, updated)}
   end
 
@@ -441,7 +444,9 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
     end
   end
 
-  defp notify_hp(%HomunculusState{} = state) do
+  defp notify_hp(%{game_state: %{pending_map_load: :warp}}, _state), do: :ok
+
+  defp notify_hp(_session, %HomunculusState{} = state) do
     Broadcast.to_in_range(
       state.map_name,
       state.x,
@@ -455,7 +460,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
     case active_homunculus(session, gid) do
       {:ok, homunculus} ->
         updated = %{homunculus | hp: min(homunculus.hp + amount, homunculus.max_hp)}
-        notify_hp(updated)
+        notify_hp(session, updated)
         {:noreply, StateCommit.commit(session, updated)}
 
       {:error, :stale_target} ->

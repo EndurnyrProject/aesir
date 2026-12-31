@@ -88,6 +88,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Relay do
     end
   end
 
+  # Input queued behind export belongs to the old connection, even MapLoaded.
+  def forward_info({:message, _}, relay), do: {:noreply, relay}
+  def forward_info({:message, _, _}, relay), do: {:noreply, relay}
+
   def forward_info(message, relay) do
     send(relay.target, message)
     {:noreply, %{relay | last_message_at: now()}}

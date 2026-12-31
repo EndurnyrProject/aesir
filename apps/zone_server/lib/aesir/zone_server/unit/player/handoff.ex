@@ -194,6 +194,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handoff do
 
     try do
       state = replace_companion(state, type, %{Map.fetch!(state, type) | world_gid: fresh})
+      companion = Map.fetch!(state, type)
+      UnitRegistry.keep_detached(type, fresh, {companion.__struct__, companion, self()})
       install_companions(rest, state, export, Map.put(ids, gid, fresh), old, deadline)
     catch
       kind, reason ->

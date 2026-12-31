@@ -87,7 +87,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
 
   # The directory can name a stopped session for a moment.
   defp take_over(char_id, deadline, stopped) do
-    case Directory.whereis(char_id) do
+    case Directory.for_takeover(char_id) do
       {:ok, %{pid: pid}} when pid != stopped ->
         with :ok <- await_logout(char_id, pid, deadline) do
           # The row of a session that was killed would hide a later one elsewhere.
@@ -95,8 +95,14 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSupervisor do
           take_over(char_id, deadline, pid)
         end
 
-      _free ->
+      {:ok, %{pid: ^stopped}} ->
         :ok
+
+      {:error, :not_online} ->
+        :ok
+
+      {:error, :unconfirmed} ->
+        {:error, :already_online}
     end
   end
 

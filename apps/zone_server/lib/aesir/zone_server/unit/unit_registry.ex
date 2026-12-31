@@ -41,6 +41,7 @@ defmodule Aesir.ZoneServer.Unit.UnitRegistry do
     previous_target = registered_attack_target(key)
     initialize_target_count(key)
     :ets.insert(table_for(:unit_registry), {key, module, state, pid})
+    drop_detached(unit_type, unit_id)
     :ets.insert(table_for(:unit_registry_id_index), {unit_id, unit_type})
     retarget(previous_target, attack_target(unit_type, state))
     :ok
@@ -55,7 +56,7 @@ defmodule Aesir.ZoneServer.Unit.UnitRegistry do
     adjust_target_count(registered_attack_target(key), -1)
     :ets.delete(table_for(:unit_registry), key)
     :ets.delete(table_for(:unit_registry), {:target_count, unit_type, unit_id})
-    :ets.delete_object(table_for(:unit_registry_id_index), {unit_id, unit_type})
+    release_unit_id(unit_id, unit_type)
 
     Logger.debug("Unregistered #{unit_type} unit with ID #{unit_id}")
 
@@ -69,7 +70,17 @@ defmodule Aesir.ZoneServer.Unit.UnitRegistry do
   """
   @spec get_unit(unit_type(), unit_id()) :: {:ok, unit_data()} | {:error, :not_found}
   def get_unit(unit_type, unit_id) do
-    case :ets.lookup(table_for(:unit_registry), {unit_type, unit_id}) do
+    with {:error, :not_found} <- published(unit_type, unit_id),
+         true <- Process.get({__MODULE__, :deadline, unit_type, unit_id}, false) do
+      detached_target(unit_type, unit_id)
+    else
+      false -> {:error, :not_found}
+      found -> found
+    end
+  end
+
+  defp published(type, id) do
+    case :ets.lookup(table_for(:unit_registry), {type, id}) do
       [{_key, module, state, pid}] -> {:ok, {module, state, pid}}
       [] -> {:error, :not_found}
     end
@@ -272,14 +283,66 @@ defmodule Aesir.ZoneServer.Unit.UnitRegistry do
   @doc "Deletes a typed registry row while retaining its numeric ID claim."
   @spec detach_unit(unit_type(), unit_id()) :: :ok
   def detach_unit(unit_type, unit_id) do
+    case get_unit(unit_type, unit_id) do
+      {:ok, data} when unit_type in [:homunculus, :pet] -> keep_detached(unit_type, unit_id, data)
+      _ -> :ok
+    end
+
     adjust_target_count(registered_attack_target({unit_type, unit_id}), -1)
     :ets.delete(table_for(:unit_registry), {unit_type, unit_id})
     :ok
   end
 
+  @doc "Retains a companion for status deadlines without publishing it as a map target."
+  @spec keep_detached(unit_type(), unit_id(), unit_data()) :: :ok
+  def keep_detached(type, id, data) do
+    :ets.insert(table_for(:unit_registry), {{:detached, type, id}, data})
+    :ok
+  end
+
+  @doc "Makes the detached companion visible only while evaluating its status effects."
+  @spec with_status_target(unit_type(), unit_id(), (-> result)) :: result when result: term()
+  def with_status_target(type, id, fun) when type in [:homunculus, :pet] do
+    key = {__MODULE__, :deadline, type, id}
+    Process.put(key, true)
+
+    try do
+      fun.()
+    after
+      Process.delete(key)
+    end
+  end
+
+  def with_status_target(_type, _id, fun), do: fun.()
+
+  defp detached_target(type, id) do
+    table = table_for(:unit_registry)
+    key = {:detached, type, id}
+
+    case :ets.lookup(table, key) do
+      [{^key, {_, _, pid} = data}] when is_pid(pid) and node(pid) == node() ->
+        if Process.alive?(pid) do
+          {:ok, data}
+        else
+          :ets.delete_object(table, {key, data})
+          {:error, :not_found}
+        end
+
+      # MapLoaded may have published the unit between the two reads.
+      _ ->
+        published(type, id)
+    end
+  end
+
+  defp drop_detached(type, id) when type in [:homunculus, :pet],
+    do: :ets.delete(table_for(:unit_registry), {:detached, type, id})
+
+  defp drop_detached(_type, _id), do: :ok
+
   @doc "Releases an unregistered numeric unit ID claim."
   @spec release_unit_id(unit_id(), unit_type()) :: :ok
   def release_unit_id(unit_id, unit_type) do
+    drop_detached(unit_type, unit_id)
     :ets.delete_object(table_for(:unit_registry_id_index), {unit_id, unit_type})
     :ok
   end

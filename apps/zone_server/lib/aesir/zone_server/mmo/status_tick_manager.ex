@@ -171,7 +171,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManager do
   # Export must not split a tick's effect from the advance of its deadline.
   defp process_deadline(state, {type, id, _} = key, generation, due_at) do
     StatusStorage.with_claim(type, id, :deadline, fn ->
-      process_current(state, key, generation, due_at)
+      UnitRegistry.with_status_target(type, id, fn ->
+        process_current(state, key, generation, due_at)
+      end)
     end)
   end
 
