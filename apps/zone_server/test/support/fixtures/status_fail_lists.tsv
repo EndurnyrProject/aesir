@@ -233,6 +233,7 @@ sc_mysticpowder	-	absent
 sc_nen	-	-
 sc_nibelungen	-	-
 sc_noaction	-	-
+sc_nochat	sc_nochat	sc_nochat
 sc_norecover_state	-	-
 sc_oktoberfest	-	-
 sc_onehand	sc_decreaseagi	sc_decreaseagi

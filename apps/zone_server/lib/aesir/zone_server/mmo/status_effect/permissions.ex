@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Permissions do
   alias Aesir.ZoneServer.Mmo.Skill.Catalog
   alias Aesir.ZoneServer.Mmo.Skill.Origin
   alias Aesir.ZoneServer.Mmo.Skill.Passives
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Manner
   alias Aesir.ZoneServer.Mmo.StatusEffect.PropertyChecker
   alias Aesir.ZoneServer.Mmo.StatusEffect.Registry
   alias Aesir.ZoneServer.Mmo.StatusEntry
@@ -26,6 +27,11 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Permissions do
   @doc "Returns whether the unit has an active status indexed for `flag`."
   @spec has_active_flag?(unit_type(), integer(), atom()) :: boolean()
   def has_active_flag?(unit_type, unit_id, flag) do
+    (flag == :no_pick_item and manner_blocks?(unit_type, unit_id, :item)) or
+      indexed_flag?(unit_type, unit_id, flag)
+  end
+
+  defp indexed_flag?(unit_type, unit_id, flag) do
     flag
     |> Registry.statuses_with_flag()
     |> Enum.any?(&StatusStorage.has_status?(unit_type, unit_id, &1))
@@ -79,13 +85,16 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Permissions do
   """
   @spec can_use_skill?(unit_type(), integer()) :: boolean()
   def can_use_skill?(unit_type, unit_id),
-    do: not restricted?(unit_type, unit_id, &PropertyChecker.prevents_skills?/1)
+    do:
+      not manner_blocks?(unit_type, unit_id, :skill) and
+        not restricted?(unit_type, unit_id, &PropertyChecker.prevents_skills?/1)
 
   @doc "Returns whether a unit may use items while status effects are active."
   @spec can_use_item?(unit_type(), integer()) :: boolean()
   def can_use_item?(unit_type, unit_id),
     do:
-      not restricted?(unit_type, unit_id, &PropertyChecker.prevents_items?/1) and
+      not manner_blocks?(unit_type, unit_id, :item) and
+        not restricted?(unit_type, unit_id, &PropertyChecker.prevents_items?/1) and
         not channeling_gravitation?(unit_type, unit_id)
 
   @gravitation_skill 484
@@ -183,7 +192,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Permissions do
   @doc "Returns whether a unit may chat, on any channel, while status effects are active."
   @spec can_chat?(unit_type(), integer()) :: boolean()
   def can_chat?(unit_type, unit_id),
-    do: not restricted?(unit_type, unit_id, &PropertyChecker.prevents_chat?/1)
+    do:
+      not manner_blocks?(unit_type, unit_id, :chat) and
+        not restricted?(unit_type, unit_id, &PropertyChecker.prevents_chat?/1)
 
   @doc "Returns whether active statuses block equipment changes."
   @spec equip_change_blocked?(unit_type(), integer()) :: boolean()
@@ -217,6 +228,19 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Permissions do
            skill_allowed?(entry, unit_type, unit_id, skill_id))
     end)
   end
+
+  @doc "Checks the filter stored at the start of this character's mute."
+  @spec manner_blocks?(integer(), :command | :room) :: boolean()
+  def manner_blocks?(id, action), do: manner_blocks?(:player, id, action)
+
+  defp manner_blocks?(:player, id, action) do
+    case StatusStorage.get_status(:player, id, :sc_nochat) do
+      nil -> false
+      entry -> Manner.blocks?(entry.val1, action)
+    end
+  end
+
+  defp manner_blocks?(_, _, _), do: false
 
   defp renewal_performance?(%StatusEntry{type: :sc_dancing}), do: GameMode.mode() == :renewal
   defp renewal_performance?(_entry), do: false
@@ -314,6 +338,9 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Permissions do
 
     allowed and not hermode_adaptation?(entry, skill_id)
   end
+
+  defp skill_allowed?(%StatusEntry{type: :sc_nochat, val1: mask}, _, _, skill_id),
+    do: skill_id == 0 or not Manner.blocks?(mask, :skill)
 
   defp skill_allowed?(%StatusEntry{type: :sc_auto_counter}, _unit_type, _unit_id, _skill_id),
     do: false

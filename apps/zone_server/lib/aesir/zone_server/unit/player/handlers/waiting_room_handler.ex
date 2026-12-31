@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomHandler do
   alias Aesir.ZoneServer.Map.MapFlags
   alias Aesir.ZoneServer.Mmo.Skills.Novice.NvBasic
   alias Aesir.ZoneServer.Mmo.StatusEffect.Interpreter
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Permissions
   alias Aesir.ZoneServer.Mmo.WaitingRoom
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Npc.Events, as: NpcEvents
@@ -105,6 +106,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomHandler do
 
   defp can_create?(%{game_state: game_state, trade: trade}) do
     game_state.waiting_room == nil and trade == nil and not PlayerState.vending?(game_state) and
+      not Permissions.manner_blocks?(game_state.character_id, :room) and
       basic_skill_allows?(game_state) and not MapFlags.get(game_state.map_name, :nochat)
   end
 

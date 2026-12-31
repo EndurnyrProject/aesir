@@ -1,8 +1,6 @@
 defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingShopHandler do
   @moduledoc "Owns paid vending preparation and the seller's shop lifecycle."
 
-  import Bitwise, only: [band: 2]
-
   alias Aesir.Commons.Models.InventoryItem
   alias Aesir.Net.ChatNotice
   alias Aesir.Net.VendingBoardRemoved
@@ -23,7 +21,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingShopHandler do
   alias Aesir.ZoneServer.Mmo.Skill.PortalAccess
   alias Aesir.ZoneServer.Mmo.Skill.UseRestrictions
   alias Aesir.ZoneServer.Mmo.Skills.Merchant.McVending
-  alias Aesir.ZoneServer.Mmo.StatusStorage
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Permissions, as: StatusPermissions
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.InventoryView
@@ -228,10 +226,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingShopHandler do
   defp same_setup?(_state, _token), do: false
 
   defp check_room_permission(%{character_id: id}) do
-    case StatusStorage.get_status(:player, id, :sc_nochat) do
-      %{val1: flags} when band(flags, 0x10) != 0 -> {:error, :room_restricted}
-      _allowed -> :ok
-    end
+    if StatusPermissions.manner_blocks?(id, :room), do: {:error, :room_restricted}, else: :ok
   end
 
   defp check_cart(%{cart_type: type}) when type > 0, do: :ok

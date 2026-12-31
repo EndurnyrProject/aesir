@@ -131,7 +131,7 @@ defmodule Aesir.ZoneServer.Mmo.StatusEffect.Applier do
   defp without_events({:ok, _events}), do: :ok
   defp without_events({:error, reason, _events}), do: {:error, reason}
 
-  defp check_life(:player, _id, :sc_jailed), do: :ok
+  defp check_life(:player, _id, status) when status in [:sc_jailed, :sc_nochat], do: :ok
   defp check_life(type, id, _status), do: StartChecks.ensure_living_target(type, id)
 
   defp apply_known_status(unit_type, unit_id, status_id, status_params, definition) do

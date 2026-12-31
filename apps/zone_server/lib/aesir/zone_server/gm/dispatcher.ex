@@ -15,6 +15,7 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
   alias Aesir.ZoneServer.Gm.Commands.MonsterIgnore
   alias Aesir.ZoneServer.Gm.Commands.Warp
   alias Aesir.ZoneServer.Gm.Groups
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Permissions
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Player.ActionBlocks
 
@@ -122,7 +123,8 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
   defp outcome(true, _), do: :accepted
 
   defp allow_command(rest, player) do
-    if ActionBlocks.blocked?(player, :commands) do
+    if ActionBlocks.blocked?(player, :commands) or
+         Permissions.manner_blocks?(player.character_id, :command) do
       case String.split(rest) do
         [word | _] -> {:error, "@#{word} failed."}
         [] -> :ok

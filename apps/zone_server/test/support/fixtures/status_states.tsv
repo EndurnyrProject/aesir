@@ -234,6 +234,7 @@ sc_mysticpowder	-	absent
 sc_nen	-	-
 sc_nibelungen	-	-
 sc_noaction	NoMove,NoPickItem,NoCast,NoAttack,NoInteract	NoMove,NoPickItem,NoCast,NoAttack,NoInteract
+sc_nochat	NoPickItemCond,NoDropItemCond,NoChatCond,NoConsumeItemCond	NoPickItemCond,NoDropItemCond,NoChatCond,NoConsumeItemCond
 sc_norecover_state	-	-
 sc_oktoberfest	NoAttack	NoAttack
 sc_onehand	-	-

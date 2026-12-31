@@ -761,7 +761,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
       definition = usable_definition(@red_potion_id, source)
       state = state_with_potion()
       stub(Items, :by_id, fn @red_potion_id -> {:ok, definition} end)
-      stub(WarpHandler, :warp, fn _session, _map, _x, _y -> {:error, :map_not_found} end)
+      stub(WarpHandler, :warp, fn session, _map, _x, _y -> {:error, :map_not_found, session} end)
       reject(&InventoryOps.remove/4)
       reject(&ItemEffectHandler.handle/4)
 
@@ -1127,7 +1127,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ItemHandlerTest do
 
       definition = usable_definition(@warp_item_id, warp_source)
       stub(Items, :by_id, fn @warp_item_id -> {:ok, definition} end)
-      stub(WarpHandler, :warp, fn _session, _map, _x, _y -> {:error, :map_not_found} end)
+      stub(WarpHandler, :warp, fn session, _map, _x, _y -> {:error, :map_not_found, session} end)
       expect_potion_consumed()
 
       state = state_with_potion(@warp_item_id)
