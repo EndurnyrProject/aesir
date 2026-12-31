@@ -246,8 +246,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpDepartureTest do
     ]
   end
 
-  defp party_invite(asker), do: %{party_id: 7, inviter_char_id: asker.character_id}
-  defp guild_invite(asker), do: %{guild_id: 8, inviter_char_id: asker.character_id}
+  defp party_invite(asker), do: %{party_id: 7, inviter_char_id: asker.character_id, owner: self()}
+  defp guild_invite(asker), do: %{guild_id: 8, inviter_char_id: asker.character_id, owner: self()}
 
   defp assert_refused(state) do
     assert state.pending_party_invite == nil

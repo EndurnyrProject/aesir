@@ -2,6 +2,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildStorageHandlerTest do
   use ExUnit.Case, async: false
   use Mimic
 
+  alias Aesir.Commons.Cluster.Entry
   alias Aesir.Commons.ClusterTestHelper
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.InventoryItem
@@ -360,6 +361,16 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildStorageHandlerTest do
 
     assert_received {:send, :gameplay,
                      {:storage_result, %StorageResult{result: :STORAGE_NO_GUILD}}}
+  end
+
+  test "open while the guild does not answer is refused as in use" do
+    stub(Entry, :find, fn {:guild, @guild_id} -> :unconfirmed end)
+    state = state()
+
+    assert {:noreply, ^state} = GuildStorageHandler.open(state)
+
+    assert_received {:send, :gameplay,
+                     {:storage_result, %StorageResult{result: :STORAGE_GUILD_IN_USE}}}
   end
 
   test "open without the guild storage skill is refused before loading rows" do

@@ -297,6 +297,21 @@ defmodule Aesir.ZoneServer.Party.ManagerTest do
       assert {:error, :not_found} = Manager.add_member(0, joiner)
     end
 
+    test "an invite whose entry ended or serves another party adds nobody" do
+      {_leader, other} = start_party("Nadir")
+      joiner = insert(:character, name: "Nimue")
+      gone = other.party_id + 1
+      {:ok, entry} = Manager.owner(other.party_id)
+      {ended, monitor} = spawn_monitor(fn -> :ok end)
+      assert_receive {:DOWN, ^monitor, :process, ^ended, _reason}
+
+      for owner <- [ended, entry],
+          do: assert({:error, :not_found} = Manager.add_member(gone, joiner, owner))
+
+      assert {:ok, ^other} = Manager.current(other.party_id)
+      assert Repo.get(Character, joiner.id).party_id == 0
+    end
+
     test "two concurrent adds into the last slot yield exactly one success and one party_full" do
       {_leader, created} = start_party("Nora")
 

@@ -159,8 +159,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
       {:ok, state} ->
         state
 
-      {:error, _reason} ->
-        reconcile_missing_party(state)
+      {:error, reason} ->
+        reconcile_party(state, reason)
     end
   end
 
@@ -179,8 +179,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
       {:ok, state} ->
         state
 
-      {:error, _reason} ->
-        reconcile_missing_guild(state)
+      {:error, reason} ->
+        reconcile_guild(state, reason)
     end
   end
 
@@ -198,8 +198,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
          {:ok, state} <- sync_and_send_party(state, party_id) do
       state
     else
-      {:error, _reason} ->
-        reconcile_missing_party(state)
+      {:error, reason} ->
+        reconcile_party(state, reason)
     end
   end
 
@@ -216,8 +216,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
          {:ok, state} <- sync_and_send_guild(state, guild_id) do
       state
     else
-      {:error, _reason} ->
-        reconcile_missing_guild(state)
+      {:error, reason} ->
+        reconcile_guild(state, reason)
     end
   end
 
@@ -483,7 +483,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
   end
 
   defp send_current_party(state, party_id) do
-    case PartyManager.get(party_id) do
+    case PartyManager.current(party_id) do
       {:ok, party_state} ->
         MessageRouter.send_to(state.connection_pid, PartyView.party_info(party_state))
         {:ok, state}
@@ -511,7 +511,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
   end
 
   defp send_current_guild(state, guild_id) do
-    case GuildManager.get(guild_id) do
+    case GuildManager.current(guild_id) do
       {:ok, guild_state} ->
         MessageRouter.send_to(state.connection_pid, GuildView.guild_info(guild_state))
         refresh_guild_aura(state, guild_state)
@@ -525,18 +525,30 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SocialHandler do
     end
   end
 
+  # A party whose entry could not be reached may still list the character, who
+  # stays in it.
+  defp reconcile_party(state, :unconfirmed) do
+    Logger.warning("Character #{state.game_state.character_id}'s party did not answer")
+    state
+  end
+
   # Kicked-while-offline reconciliation: the party row is gone, or the
   # character no longer appears in a still-live party's member list. Silent
   # per design -- no ack, just a fire-and-forget persist.
-  defp reconcile_missing_party(%{game_state: game_state} = state) do
+  defp reconcile_party(%{game_state: game_state} = state, _reason) do
     CharacterPersistence.update_character(game_state.character_id, %{party_id: 0}, async: true)
     StateCommit.commit(state, %{game_state | party_id: 0})
   end
 
+  defp reconcile_guild(state, :unconfirmed) do
+    Logger.warning("Character #{state.game_state.character_id}'s guild did not answer")
+    state
+  end
+
   # Guild disbanded while the character was offline: the guild entry can no
   # longer be rebuilt, so silently reset `guild_id` back to 0 (mirrors
-  # `reconcile_missing_party`).
-  defp reconcile_missing_guild(%{game_state: game_state} = state) do
+  # `reconcile_party`).
+  defp reconcile_guild(%{game_state: game_state} = state, _reason) do
     CharacterPersistence.update_character(game_state.character_id, %{guild_id: 0}, async: true)
     StateCommit.commit(state, %{game_state | guild_id: 0})
   end

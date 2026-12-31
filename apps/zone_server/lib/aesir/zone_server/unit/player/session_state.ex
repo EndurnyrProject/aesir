@@ -142,7 +142,12 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
     field :deferred_skill_result, map()
     field :step_action, step_action()
     field :equip_lock_until, integer()
-    field :pending_party_invite, map()
+
+    field :pending_party_invite, %{
+      party_id: pos_integer(),
+      inviter_char_id: pos_integer(),
+      owner: pid()
+    }
 
     field :pending_trade_invite, %{
       requester_char_id: integer(),
@@ -153,7 +158,13 @@ defmodule Aesir.ZoneServer.Unit.Player.SessionState do
     }
 
     field :trade, %{pid: pid(), monitor: reference() | nil, partner_char_id: integer()}
-    field :pending_guild_invite, map()
+
+    field :pending_guild_invite, %{
+      guild_id: pos_integer(),
+      inviter_char_id: pos_integer(),
+      owner: pid()
+    }
+
     field :pending_alliance_request, map()
     field :social_requests, %{reference() => social_request()}, default: %{}
 

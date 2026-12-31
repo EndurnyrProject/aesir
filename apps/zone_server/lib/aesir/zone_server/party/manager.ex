@@ -26,13 +26,12 @@ defmodule Aesir.ZoneServer.Party.Manager do
   alias Aesir.ZoneServer.Unit.Player.PlayerEvents
   alias Ecto.Changeset
 
-  @typep persist_error :: :not_found | Changeset.t()
+  @typep persist_error :: :not_found | :unconfirmed | Changeset.t()
   @typep party_changes :: %{
            optional(:leader_char_id) => non_neg_integer(),
            optional(:exp_share) => boolean(),
            optional(:item_pickup_share) => boolean()
          }
-  @typep party_key :: {:party, non_neg_integer()}
   @typep event ::
            {:party_updated, State.t()}
            | {:party_member_updated, non_neg_integer(), Member.t()}
@@ -84,12 +83,15 @@ defmodule Aesir.ZoneServer.Party.Manager do
   (party row + every `Character` row where `party_id` matches, all offline
   until each member's session pushes presence) when none is running.
   Idempotent -- a no-op returning the existing state if one already is.
+
+  Never rebuilds on `:unconfirmed`: a node that does not answer may run the entry.
   """
   @spec ensure_started(non_neg_integer()) :: {:ok, State.t()} | {:error, term()}
   def ensure_started(party_id) do
-    case get(party_id) do
-      {:ok, state} -> {:ok, state}
-      {:error, :not_found} -> rebuild_or_fetch(party_id)
+    case Entry.find({:party, party_id}) do
+      {_pid, %State{} = state} -> {:ok, state}
+      nil -> rebuild_or_fetch(party_id)
+      :unconfirmed -> {:error, :unconfirmed}
     end
   end
 
@@ -127,14 +129,17 @@ defmodule Aesir.ZoneServer.Party.Manager do
     end
   end
 
+  @doc "The process holding the live entry of `party_id`, on any node."
+  @spec owner(non_neg_integer()) :: {:ok, pid()} | {:error, :not_found | :unconfirmed}
+  def owner(party_id), do: Entry.owner({:party, party_id})
+
   @doc """
   Sends `message` once to the session of every party member, on any node.
   Offline members are skipped. An entry lost with its node is rebuilt first, so
   the members still online keep hearing each other.
 
-  Asks the entry who the members are, because the copy published to other nodes
-  can still list one that was just removed. Must not be called from inside the
-  entry. A message is dropped when the entry does not answer.
+  Must not be called from inside the entry. A message is dropped when the entry
+  does not answer.
   """
   @spec deliver(pos_integer(), term()) :: :ok
   def deliver(party_id, message) do
@@ -144,15 +149,18 @@ defmodule Aesir.ZoneServer.Party.Manager do
     end
   end
 
-  defp current(party_id) do
+  @doc """
+  Reads the party from its entry, rebuilt if it was lost. The copy `get/1` reads
+  can still miss a new party, or list a member that was just removed, when the
+  entry runs on another node. An entry that does not answer is `:unconfirmed`.
+  """
+  @spec current(pos_integer()) :: {:ok, State.t()} | {:error, term()}
+  def current(party_id) do
     with {:ok, _published} <- ensure_started(party_id),
-         {:ok, pid} <- lookup_pid({:party, party_id}) do
-      {:ok, Entry.value(pid)}
-    else
-      _missing -> {:error, :not_found}
-    end
+         {:ok, pid} <- owner(party_id),
+         do: {:ok, Entry.value(pid)}
   catch
-    :exit, _ -> {:error, :not_found}
+    :exit, _ -> {:error, :unconfirmed}
   end
 
   @doc """
@@ -163,13 +171,13 @@ defmodule Aesir.ZoneServer.Party.Manager do
   """
   @spec disband(non_neg_integer(), String.t()) :: :ok | {:error, persist_error()}
   def disband(party_id, reason) do
-    case lookup_pid({:party, party_id}) do
+    case owner(party_id) do
       {:ok, pid} ->
         try do
           case Entry.get_and_update(pid, &disband_reply(party_id, &1)) do
             {:ok, state} ->
               notify(state, {:party_disbanded, party_id, reason})
-              stop_entry({:party, party_id})
+              stop_entry(pid)
               :ok
 
             {:error, _reason} = error ->
@@ -179,8 +187,8 @@ defmodule Aesir.ZoneServer.Party.Manager do
           :exit, _ -> {:error, :not_found}
         end
 
-      :error ->
-        {:error, :not_found}
+      {:error, _reason} = error ->
+        error
     end
   end
 
@@ -215,11 +223,14 @@ defmodule Aesir.ZoneServer.Party.Manager do
   shares `character.account_id` (design "Same-account rule"). Persists
   `characters.party_id` and broadcasts `{:social, {:party_updated, state}}` on
   success; leaves the state and the character's row untouched on failure.
+
+  `owner` is the entry an accepted invite named. The invitee's node may not know
+  the party yet, and then adds the member there.
   """
-  @spec add_member(non_neg_integer(), Character.t()) ::
+  @spec add_member(non_neg_integer(), Character.t(), pid() | nil) ::
           {:ok, State.t()} | {:error, :party_full | :same_account | persist_error()}
-  def add_member(party_id, %Character{} = character) do
-    mutate(party_id, &add_member_reply(character, &1))
+  def add_member(party_id, %Character{} = character, owner \\ nil) do
+    mutate(party_id, Entry.owner({:party, party_id}, owner), &add_member_reply(character, &1))
   end
 
   defp add_member_reply(character, state) do
@@ -478,7 +489,7 @@ defmodule Aesir.ZoneServer.Party.Manager do
   @spec sync_member(non_neg_integer(), non_neg_integer(), Member.t()) ::
           {:ok, State.t()} | {:error, :not_member | persist_error()}
   def sync_member(party_id, char_id, %Member{} = member) do
-    case lookup_pid({:party, party_id}) do
+    case owner(party_id) do
       {:ok, pid} ->
         try do
           case Entry.get_and_update(pid, &replace_member_reply(&1, char_id, member)) do
@@ -498,11 +509,11 @@ defmodule Aesir.ZoneServer.Party.Manager do
               error
           end
         catch
-          :exit, _ -> {:error, :not_found}
+          :exit, _ -> {:error, :unconfirmed}
         end
 
-      :error ->
-        {:error, :not_found}
+      {:error, _reason} = error ->
+        error
     end
   end
 
@@ -597,31 +608,29 @@ defmodule Aesir.ZoneServer.Party.Manager do
 
   # A change is announced to the members it found: the one it removes still hears
   # it, and the one it adds gets the roster when its own session attaches.
-  defp mutate(party_id, reply_fun) do
-    case lookup_pid({:party, party_id}) do
-      {:ok, pid} ->
-        try do
-          case Entry.get_and_update(pid, &with_previous(&1, reply_fun)) do
-            {{:ok, state} = ok, previous} ->
-              notify(previous, {:party_updated, state})
-              ok
+  defp mutate(party_id, reply_fun), do: mutate(party_id, owner(party_id), reply_fun)
 
-            {other, _previous} ->
-              other
-          end
-        catch
-          :exit, _ -> {:error, :not_found}
-        end
+  defp mutate(_party_id, {:error, _reason} = error, _reply_fun), do: error
 
-      :error ->
-        {:error, :not_found}
+  defp mutate(party_id, {:ok, owner}, reply_fun) do
+    case Entry.get_and_update(owner, &with_previous(party_id, &1, reply_fun)) do
+      {{:ok, state} = ok, previous} ->
+        notify(previous, {:party_updated, state})
+        ok
+
+      {other, _previous} ->
+        other
     end
+  catch
+    :exit, _ -> {:error, :not_found}
   end
 
-  defp with_previous(state, reply_fun) do
+  defp with_previous(party_id, %State{party_id: party_id} = state, reply_fun) do
     {reply, new_state} = reply_fun.(state)
     {{reply, state}, new_state}
   end
+
+  defp with_previous(_party_id, other, _reply_fun), do: {{{:error, :not_found}, other}, other}
 
   @spec characters_query(non_neg_integer()) :: Ecto.Query.t()
   defp characters_query(party_id) do
@@ -672,26 +681,10 @@ defmodule Aesir.ZoneServer.Party.Manager do
     end
   end
 
-  defp stop_entry(key) do
-    case lookup_pid(key) do
-      {:ok, pid} ->
-        try do
-          GenServer.stop(pid, :normal, 1_000)
-        catch
-          :exit, _ -> :ok
-        end
-
-      :error ->
-        :ok
-    end
-  end
-
-  @spec lookup_pid(party_key()) :: {:ok, pid()} | :error
-  defp lookup_pid(key) do
-    case Horde.Registry.lookup(Cluster.registry(), key) do
-      [{pid, _value}] -> {:ok, pid}
-      [] -> :error
-    end
+  defp stop_entry(pid) do
+    GenServer.stop(pid, :normal, 1_000)
+  catch
+    :exit, _ -> :ok
   end
 
   @spec notify(State.t(), event()) :: :ok

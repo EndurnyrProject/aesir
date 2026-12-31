@@ -221,6 +221,21 @@ defmodule Aesir.ZoneServer.Guild.ManagerTest do
       assert {:error, :not_found} = Manager.add_member(999_999, joiner)
     end
 
+    test "an invite whose entry ended or serves another guild adds nobody" do
+      {_leader, other} = start_guild("Nadir")
+      joiner = insert(:character, name: "Nimue")
+      gone = other.guild_id + 1
+      {:ok, entry} = Manager.owner(other.guild_id)
+      {ended, monitor} = spawn_monitor(fn -> :ok end)
+      assert_receive {:DOWN, ^monitor, :process, ^ended, _reason}
+
+      for owner <- [ended, entry],
+          do: assert({:error, :not_found} = Manager.add_member(gone, joiner, nil, owner))
+
+      assert {:ok, ^other} = Manager.current(other.guild_id)
+      assert Repo.get(Character, joiner.id).guild_id == 0
+    end
+
     test "two concurrent adds into the last slot yield one success and one guild_full" do
       {_master, created} = start_guild("Race")
       filled = fill_to(created, @max_members - 1, "Race")

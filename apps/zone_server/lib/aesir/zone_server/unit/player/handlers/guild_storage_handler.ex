@@ -66,7 +66,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildStorageHandler do
       {:error, :not_found} ->
         reject_open(state, :STORAGE_NO_GUILD)
 
-      {:error, :in_use} ->
+      # A guild that did not answer is worth another try, like a storage in use.
+      {:error, reason} when reason in [:in_use, :unconfirmed] ->
         reject_open(state, :STORAGE_GUILD_IN_USE)
 
       {:error, reason} ->

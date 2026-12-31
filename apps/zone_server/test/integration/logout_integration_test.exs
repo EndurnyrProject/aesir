@@ -57,19 +57,20 @@ defmodule Aesir.ZoneServer.Integration.LogoutIntegrationTest do
         username: "lgr#{account_id}"
       })
 
-    connection = start_connection(account_id)
+    id = System.unique_integer([:positive])
+    connection = start_connection(account_id, id)
     on_exit(fn -> Process.exit(connection, :kill) end)
     connection_presence = presence_owner(account_id)
 
     player =
       start_player_session(
+        id: id,
         account_id: account_id,
         connection_pid: connection,
         position: {150, 150}
       )
 
     on_exit(fn -> end_player_session(player) end)
-    id = player.character.id
 
     mob = start_mob_session(position: {151, 150}, modes: [:can_move, :can_attack])
     on_exit(fn -> end_mob_session(mob) end)
@@ -84,10 +85,9 @@ defmodule Aesir.ZoneServer.Integration.LogoutIntegrationTest do
 
     assert eventually(fn -> is_reference(:sys.get_state(player.pid).lingering) end)
 
-    assert eventually(fn ->
-             owner = presence_owner(account_id)
-             owner != nil and owner != connection_presence
-           end)
+    assert is_pid(connection_presence)
+    assert presence_owner(account_id) == connection_presence
+    assert Process.alive?(connection_presence)
 
     assert {:ok, %{server_type: :zone_server}} = SessionManager.get_online_user(account_id)
 
@@ -183,12 +183,12 @@ defmodule Aesir.ZoneServer.Integration.LogoutIntegrationTest do
     )
   end
 
-  defp start_connection(account_id) do
+  defp start_connection(account_id, char_id) do
     test = self()
 
     connection =
       spawn(fn ->
-        :ok = SessionManager.set_user_online(account_id, :zone_server)
+        :ok = SessionManager.set_user_online(account_id, :zone_server, char_id, "prontera")
         send(test, :online)
 
         receive do

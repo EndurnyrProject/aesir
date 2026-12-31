@@ -150,12 +150,15 @@ defmodule Aesir.ZoneServer.Guild.Manager do
   (guild row + its positions + every `Character` row where `guild_id` matches,
   all offline until each member's session pushes presence) when none is
   running. Idempotent -- returns the existing state if one already runs.
+
+  Never rebuilds on `:unconfirmed`: a node that does not answer may run the entry.
   """
   @spec ensure_started(non_neg_integer()) :: {:ok, State.t()} | {:error, :not_found | term()}
   def ensure_started(guild_id) do
-    case get(guild_id) do
-      {:ok, state} -> {:ok, state}
-      {:error, :not_found} -> rebuild_or_fetch(guild_id)
+    case Entry.find({:guild, guild_id}) do
+      {_pid, %State{} = state} -> {:ok, state}
+      nil -> rebuild_or_fetch(guild_id)
+      :unconfirmed -> {:error, :unconfirmed}
     end
   end
 
@@ -195,14 +198,17 @@ defmodule Aesir.ZoneServer.Guild.Manager do
     end
   end
 
+  @doc "The process holding the live entry of `guild_id`, on any node."
+  @spec owner(non_neg_integer()) :: {:ok, pid()} | {:error, :not_found | :unconfirmed}
+  def owner(guild_id), do: Entry.owner({:guild, guild_id})
+
   @doc """
   Sends `message` once to the session of every guild member, on any node.
   Offline members are skipped. An entry lost with its node is rebuilt first, so
   the members still online keep hearing each other.
 
-  Asks the entry who the members are, because the copy published to other nodes
-  can still list one that was just removed. Must not be called from inside the
-  entry. A message is dropped when the entry does not answer.
+  Must not be called from inside the entry. A message is dropped when the entry
+  does not answer.
   """
   @spec deliver(pos_integer(), term()) :: :ok
   def deliver(guild_id, message) do
@@ -212,15 +218,18 @@ defmodule Aesir.ZoneServer.Guild.Manager do
     end
   end
 
-  defp current(guild_id) do
+  @doc """
+  Reads the guild from its entry, rebuilt if it was lost. The copy `get/1` reads
+  can still miss a new guild, or list a member that was just removed, when the
+  entry runs on another node. An entry that does not answer is `:unconfirmed`.
+  """
+  @spec current(pos_integer()) :: {:ok, State.t()} | {:error, term()}
+  def current(guild_id) do
     with {:ok, _published} <- ensure_started(guild_id),
-         {:ok, pid} <- lookup_pid({:guild, guild_id}) do
-      {:ok, Entry.value(pid)}
-    else
-      _missing -> {:error, :not_found}
-    end
+         {:ok, pid} <- owner(guild_id),
+         do: {:ok, Entry.value(pid)}
   catch
-    :exit, _ -> {:error, :not_found}
+    :exit, _ -> {:error, :unconfirmed}
   end
 
   @doc """
@@ -237,7 +246,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
   """
   @spec disband(non_neg_integer(), String.t()) :: :ok | {:error, term()}
   def disband(guild_id, reason) do
-    case lookup_pid({:guild, guild_id}) do
+    case owner(guild_id) do
       {:ok, pid} ->
         # Antagonist rows are one-directional: a peer that declared this
         # guild an antagonist has no row of its own for us to find in
@@ -257,7 +266,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
             stop_storage_claim(guild_id)
             notify(state, {:guild_disbanded, guild_id, reason})
             Lifecycle.publish_disbanded(guild_id)
-            stop_entry({:guild, guild_id})
+            stop_entry(pid)
             Enum.each(incoming, &log_lost_relation(&1, state.name))
             refresh_relation_peers(Map.keys(state.relations) ++ Enum.map(incoming, &elem(&1, 0)))
             :ok
@@ -266,8 +275,8 @@ defmodule Aesir.ZoneServer.Guild.Manager do
             error
         end
 
-      :error ->
-        {:error, :not_found}
+      {:error, _reason} = error ->
+        error
     end
   end
 
@@ -339,11 +348,18 @@ defmodule Aesir.ZoneServer.Guild.Manager do
   `{:social, {:guild_updated, state}}` on success, and leaves the state and
   the character's row untouched on failure. `inviter_char_id` is the member
   whose invite was accepted, named in the activity log.
+
+  `owner` is the entry an accepted invite named. The invitee's node may not know
+  the guild yet, and then adds the member there.
   """
-  @spec add_member(non_neg_integer(), Character.t(), non_neg_integer() | nil) ::
+  @spec add_member(non_neg_integer(), Character.t(), non_neg_integer() | nil, pid() | nil) ::
           {:ok, State.t()} | {:error, :guild_full | :not_found | term()}
-  def add_member(guild_id, %Character{} = character, inviter_char_id \\ nil) do
-    mutate(guild_id, &add_member_reply(character, inviter_char_id, &1))
+  def add_member(guild_id, %Character{} = character, inviter_char_id \\ nil, owner \\ nil) do
+    mutate(
+      guild_id,
+      Entry.owner({:guild, guild_id}, owner),
+      &add_member_reply(character, inviter_char_id, &1)
+    )
   end
 
   defp add_member_reply(character, inviter_char_id, %State{} = state) do
@@ -521,7 +537,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
   @spec change_emblem(non_neg_integer(), non_neg_integer(), binary()) ::
           {:ok, non_neg_integer()} | {:error, :no_permission | :not_found | term()}
   def change_emblem(guild_id, char_id, data) do
-    case lookup_pid({:guild, guild_id}) do
+    case owner(guild_id) do
       {:ok, pid} ->
         try do
           case Entry.get_and_update(pid, &change_emblem_reply(char_id, data, &1)) do
@@ -536,8 +552,8 @@ defmodule Aesir.ZoneServer.Guild.Manager do
           :exit, _ -> {:error, :not_found}
         end
 
-      :error ->
-        {:error, :not_found}
+      {:error, _reason} = error ->
+        error
     end
   end
 
@@ -574,7 +590,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
   """
   @spec contribute_exp(non_neg_integer(), non_neg_integer(), pos_integer()) :: :ok
   def contribute_exp(guild_id, char_id, amount) when is_integer(amount) and amount > 0 do
-    case lookup_pid({:guild, guild_id}) do
+    case owner(guild_id) do
       {:ok, pid} ->
         try do
           case Entry.get_and_update(pid, &contribute_exp_reply(char_id, amount, &1)) do
@@ -589,7 +605,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
           :exit, _ -> :ok
         end
 
-      :error ->
+      {:error, _reason} ->
         :ok
     end
   end
@@ -988,7 +1004,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
   @spec sync_member(non_neg_integer(), non_neg_integer(), Member.t()) ::
           {:ok, State.t()} | {:error, :not_member | :not_found | term()}
   def sync_member(guild_id, char_id, %Member{} = member) do
-    case lookup_pid({:guild, guild_id}) do
+    case owner(guild_id) do
       {:ok, pid} ->
         try do
           case Entry.get_and_update(pid, &replace_member_reply(&1, char_id, member)) do
@@ -1003,11 +1019,11 @@ defmodule Aesir.ZoneServer.Guild.Manager do
               error
           end
         catch
-          :exit, _ -> {:error, :not_found}
+          :exit, _ -> {:error, :unconfirmed}
         end
 
-      :error ->
-        {:error, :not_found}
+      {:error, _reason} = error ->
+        error
     end
   end
 
@@ -1052,9 +1068,9 @@ defmodule Aesir.ZoneServer.Guild.Manager do
   transaction that made it. Broadcasts `{:social, {:guild_updated, state}}`.
   """
   @spec put_relations(non_neg_integer(), %{pos_integer() => Relation.t()}) ::
-          :ok | {:error, :not_found}
+          :ok | {:error, :not_found | :unconfirmed}
   def put_relations(guild_id, relations) do
-    case lookup_pid({:guild, guild_id}) do
+    case owner(guild_id) do
       {:ok, pid} ->
         try do
           {:ok, state} = Entry.update(pid, &replace_relations(&1, relations))
@@ -1064,8 +1080,8 @@ defmodule Aesir.ZoneServer.Guild.Manager do
           :exit, _ -> {:error, :not_found}
         end
 
-      :error ->
-        {:error, :not_found}
+      {:error, _reason} = error ->
+        error
     end
   end
 
@@ -1081,7 +1097,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
   """
   @spec record_activity(non_neg_integer(), Activity.kind(), map()) :: :ok
   def record_activity(guild_id, kind, attrs) do
-    case lookup_pid({:guild, guild_id}) do
+    case owner(guild_id) do
       {:ok, pid} ->
         try do
           {:ok, state} = Entry.update(pid, &record(&1, kind, attrs))
@@ -1091,7 +1107,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
           :exit, _ -> :ok
         end
 
-      :error ->
+      {:error, _reason} ->
         _ = Activity.log(guild_id, kind, attrs)
         :ok
     end
@@ -1135,31 +1151,29 @@ defmodule Aesir.ZoneServer.Guild.Manager do
 
   # A change is announced to the members it found: the one it removes still hears
   # it, and the one it adds gets the roster when its own session attaches.
-  defp mutate(guild_id, reply_fun) do
-    case lookup_pid({:guild, guild_id}) do
-      {:ok, pid} ->
-        try do
-          case Entry.get_and_update(pid, &with_previous(&1, reply_fun)) do
-            {{:ok, state} = ok, previous} ->
-              notify(previous, {:guild_updated, state})
-              ok
+  defp mutate(guild_id, reply_fun), do: mutate(guild_id, owner(guild_id), reply_fun)
 
-            {other, _previous} ->
-              other
-          end
-        catch
-          :exit, _ -> {:error, :not_found}
-        end
+  defp mutate(_guild_id, {:error, _reason} = error, _reply_fun), do: error
 
-      :error ->
-        {:error, :not_found}
+  defp mutate(guild_id, {:ok, owner}, reply_fun) do
+    case Entry.get_and_update(owner, &with_previous(guild_id, &1, reply_fun)) do
+      {{:ok, state} = ok, previous} ->
+        notify(previous, {:guild_updated, state})
+        ok
+
+      {other, _previous} ->
+        other
     end
+  catch
+    :exit, _ -> {:error, :not_found}
   end
 
-  defp with_previous(state, reply_fun) do
+  defp with_previous(guild_id, %State{guild_id: guild_id} = state, reply_fun) do
     {reply, new_state} = reply_fun.(state)
     {{reply, state}, new_state}
   end
+
+  defp with_previous(_guild_id, other, _reply_fun), do: {{{:error, :not_found}, other}, other}
 
   defp characters_query(guild_id) do
     from c in Character, where: c.guild_id == ^guild_id
@@ -1253,25 +1267,10 @@ defmodule Aesir.ZoneServer.Guild.Manager do
     end
   end
 
-  defp stop_entry(key) do
-    case lookup_pid(key) do
-      {:ok, pid} ->
-        try do
-          GenServer.stop(pid, :normal, 1_000)
-        catch
-          :exit, _ -> :ok
-        end
-
-      :error ->
-        :ok
-    end
-  end
-
-  defp lookup_pid(key) do
-    case Horde.Registry.lookup(Cluster.registry(), key) do
-      [{pid, _value}] -> {:ok, pid}
-      [] -> :error
-    end
+  defp stop_entry(pid) do
+    GenServer.stop(pid, :normal, 1_000)
+  catch
+    :exit, _ -> :ok
   end
 
   defp notify(state, event), do: send_each(state, {:social, event})

@@ -31,21 +31,28 @@ defmodule Aesir.ZoneServer.Guild.Relations do
   @antagonist_limit 3
 
   @doc """
+  Refuses while a siege is active. An alliance request is refused for the siege
+  before anything about its target is looked at.
+  """
+  @spec siege_check() :: :ok | {:error, :siege_active}
+  def siege_check, do: refuse(siege_active?(), :siege_active)
+
+  @doc """
   Read-only, unlocked check for whether `a` may send `b` an alliance request.
 
-  Checked in order: `:same_guild` when `a == b`, `:siege_active`,
-  `:already_allied` when an ally row exists in either direction,
-  `:ally_limit` when `a` or `b` already has #{@ally_limit} allies, and
+  Checked in order: `:siege_active`, `:same_guild` when `a == b`,
+  `:ally_limit` when `a` or `b` already has #{@ally_limit} allies,
+  `:already_allied` when an ally row exists in either direction, and
   `:not_found` when either guild row is missing.
   """
   @spec request_check(pos_integer(), pos_integer()) ::
-          :ok | {:error, :same_guild | :siege_active | :already_allied | :ally_limit | :not_found}
+          :ok | {:error, :siege_active | :same_guild | :ally_limit | :already_allied | :not_found}
   def request_check(a, b) do
     cond do
-      a == b -> {:error, :same_guild}
       siege_active?() -> {:error, :siege_active}
-      already_allied?(a, b) -> {:error, :already_allied}
+      a == b -> {:error, :same_guild}
       ally_limit_reached?(a, b) -> {:error, :ally_limit}
+      already_allied?(a, b) -> {:error, :already_allied}
       not (guild_exists?(a) and guild_exists?(b)) -> {:error, :not_found}
       true -> :ok
     end
@@ -60,12 +67,12 @@ defmodule Aesir.ZoneServer.Guild.Relations do
   and inserts the ally pair. Refreshes both guilds' live entries on success.
   """
   @spec ally(pos_integer(), pos_integer()) ::
-          :ok | {:error, :same_guild | :already_allied | :ally_limit | :not_found}
+          :ok | {:error, :same_guild | :ally_limit | :already_allied | :not_found}
   def ally(a, b) do
     write([a, b], fn guilds ->
       with :ok <- refuse(a == b, :same_guild),
-           :ok <- refuse(already_allied?(a, b), :already_allied),
-           :ok <- refuse(ally_limit_reached?(a, b), :ally_limit) do
+           :ok <- refuse(ally_limit_reached?(a, b), :ally_limit),
+           :ok <- refuse(already_allied?(a, b), :already_allied) do
         remove_antagonist_row(guilds, a, b)
         remove_antagonist_row(guilds, b, a)
         insert_relation(a, b, "ally", guilds[b].name)

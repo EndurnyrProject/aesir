@@ -34,6 +34,8 @@ defmodule Aesir.Commons.Cluster.Entry do
   @reassert_base_delay 500
   @reassert_jitter 500
 
+  @peer_timeout 1_000
+
   typedstruct do
     field :key, term()
     field :value, term()
@@ -45,6 +47,57 @@ defmodule Aesir.Commons.Cluster.Entry do
 
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts)
+
+  @doc """
+  Finds the owner of `key` and the value it published, on any node.
+
+  A new entry takes a moment to reach the registry copies of the other nodes, so
+  a key missing here is looked up on each of them. Starting the entry again
+  instead would leave two of them until the copies meet and one is killed.
+
+  `:unconfirmed` means no entry was found but a node failed to answer within 1 s:
+  it can own one, so do not start another.
+  """
+  @spec find(term()) :: {pid(), term()} | nil | :unconfirmed
+  def find(key) do
+    case Horde.Registry.lookup(Cluster.registry(), key) do
+      [found] -> found
+      [] -> find_on_peers(key)
+    end
+  end
+
+  defp find_on_peers(key) do
+    args = [Cluster.registry(), key]
+    answers = :erpc.multicall(Node.list(), Horde.Registry, :lookup, args, @peer_timeout)
+
+    case for {:ok, [found]} <- answers, do: found do
+      [found | _] -> found
+      [] -> if Enum.all?(answers, &(&1 == {:ok, []})), do: nil, else: :unconfirmed
+    end
+  end
+
+  @doc """
+  Finds the owner of `key`, as `find/1` does, or answers `named` when this node
+  does not know the key yet. What this node knows comes first: `named` can be an
+  owner that was lost since, its entry started again on another node.
+  """
+  @spec owner(term(), pid() | nil) :: {:ok, pid()} | {:error, :not_found | :unconfirmed}
+  def owner(key, named \\ nil)
+
+  def owner(key, nil) do
+    case find(key) do
+      {pid, _value} -> {:ok, pid}
+      nil -> {:error, :not_found}
+      :unconfirmed -> {:error, :unconfirmed}
+    end
+  end
+
+  def owner(key, named) when is_pid(named) do
+    case Horde.Registry.lookup(Cluster.registry(), key) do
+      [{pid, _value}] -> {:ok, pid}
+      [] -> {:ok, named}
+    end
+  end
 
   @doc """
   Reads the value from the owner process. The registry copy on another node can

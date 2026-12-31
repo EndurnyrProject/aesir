@@ -153,6 +153,24 @@ defmodule Aesir.AccountServer.DuplicateLoginTest do
       refute_received {:player_event, %{event: "kick_connection", account_id: ^account_id}}
     end
 
+    test "refuses a login, without a kick, while a server that may hold the account is silent" do
+      account_id = 209
+      username = "maybe_online_209"
+      PubSub.subscribe_to_kicks(account_id)
+      stub_authenticated(username, account_id)
+      stub_char_servers()
+      stub(SessionManager, :get_online_user, fn ^account_id -> {:error, :unconfirmed} end)
+
+      capture_log(fn ->
+        assert {:ok, session, [{:login_failed, %LoginFailed{reason_code: 3}}]} =
+                 AccountServer.handle_message(login_request(username), :control, %{})
+
+        assert session == %{}
+      end)
+
+      refute_received {:player_event, %{event: "kick_connection", account_id: ^account_id}}
+    end
+
     test "allows login when user is not online" do
       account_id = 201
       username = "fresh_user"

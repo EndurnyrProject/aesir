@@ -164,6 +164,15 @@ defmodule Aesir.ZoneServer.Guild.RelationsTest do
       assert {:error, :ally_limit} = Relations.request_check(a, e)
     end
 
+    test "a guild at its limit hears of the limit even when it asks one of its allies" do
+      a = start_guild("CheckFullA")
+      allies = for n <- 1..3, do: start_guild("CheckFullPeer#{n}")
+      for ally <- allies, do: assert(:ok = Relations.ally(a, ally))
+
+      assert {:error, :ally_limit} = Relations.request_check(a, hd(allies))
+      assert {:error, :ally_limit} = Relations.ally(a, hd(allies))
+    end
+
     test ":ok when nothing refuses the request" do
       a = start_guild("CheckOkA")
       b = start_guild("CheckOkB")

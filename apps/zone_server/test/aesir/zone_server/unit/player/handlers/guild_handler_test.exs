@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.Commons.Cluster.Entry
   alias Aesir.Commons.ClusterTestHelper
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Guild, as: GuildModel
@@ -37,6 +38,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
   alias Aesir.ZoneServer.DirectoryHelpers
   alias Aesir.ZoneServer.Guild.Manager, as: GuildManager
   alias Aesir.ZoneServer.Guild.Relations
+  alias Aesir.ZoneServer.Guild.View, as: GuildView
   alias Aesir.ZoneServer.Mmo.Woe.Server, as: WoeServer
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler
@@ -98,7 +100,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
   end
 
   defp invited_to(state, guild_id, inviter_char_id) do
-    %{state | pending_guild_invite: %{guild_id: guild_id, inviter_char_id: inviter_char_id}}
+    invite = %{guild_id: guild_id, inviter_char_id: inviter_char_id, owner: self()}
+    %{state | pending_guild_invite: invite}
   end
 
   defp asked_by(state, requester, guild) do
@@ -158,6 +161,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
 
   defp bmp(width, height) do
     "BM" <> <<0::size(16 * 8)>> <> <<width::little-signed-32, height::little-signed-32>>
+  end
+
+  @tag :capture_log
+  test "a guild that may run on a node that does not answer is neither rebuilt nor left" do
+    {master, guild} = start_guild("Unanswered")
+    ClusterTestHelper.clear_all()
+    stub(Entry, :find, fn {:guild, _id} -> :unconfirmed end)
+    state = state_for(master)
+
+    assert GuildManager.ensure_started(guild.guild_id) == {:error, :unconfirmed}
+    assert SocialHandler.restore_guild(state) == state
+    assert GuildManager.get(guild.guild_id) == {:error, :not_found}
   end
 
   describe "handle_create_request/2" do
@@ -391,7 +406,15 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
   describe "handle_invite_delivery/2" do
     test "stores the pending invite, sends GuildInviteNotify, and rejects a duplicate" do
       invitee = insert(:starting_character, name: "Otto")
-      invite = %{guild_id: 42, guild_name: "Vanguard", inviter_char_id: 1, inviter_name: "Alice"}
+
+      invite = %{
+        owner: self(),
+        guild_id: 42,
+        guild_name: "Vanguard",
+        inviter_char_id: 1,
+        inviter_name: "Alice",
+        guild: nil
+      }
 
       assert {:reply, :ok, state} =
                GuildHandler.handle_invite_delivery(invite, state_for(invitee))
@@ -413,10 +436,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       master_id = master.id
 
       invite = %{
+        owner: self(),
         guild_id: guild_id,
         guild_name: guild.name,
         inviter_char_id: master_id,
-        inviter_name: master.name
+        inviter_name: master.name,
+        guild: GuildView.guild_info(guild)
       }
 
       assert {:reply, :ok, _state} =
@@ -503,7 +528,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       pending = %{
         pending_guild_invite: %{
           guild_id: guild.guild_id,
-          inviter_char_id: 1
+          inviter_char_id: 1,
+          owner: self()
         }
       }
 
@@ -542,7 +568,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       pending = %{
         pending_guild_invite: %{
           guild_id: guild.guild_id,
-          inviter_char_id: master.id
+          inviter_char_id: master.id,
+          owner: self()
         }
       }
 
@@ -564,7 +591,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       pending = %{
         pending_guild_invite: %{
           guild_id: guild.guild_id,
-          inviter_char_id: 1
+          inviter_char_id: 1,
+          owner: self()
         }
       }
 
@@ -632,7 +660,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
       {inviter, guild} = start_guild("Tilde")
       invitee = insert(:starting_character, name: "Teun")
       register_online(inviter)
-      stub(GuildManager, :add_member, fn _id, _character, _inviter -> {:error, :guild_full} end)
+
+      stub(GuildManager, :add_member, fn _id, _character, _inviter, _owner ->
+        {:error, :guild_full}
+      end)
 
       assert {:noreply, %{pending_guild_invite: nil}} =
                GuildHandler.handle_invite_response(
@@ -724,6 +755,27 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandlerTest do
                           action: "alliance_request",
                           success: false,
                           error: :GUILD_ERR_NOT_MEMBER
+                        }}}
+    end
+
+    test "an active siege refuses the request before looking at its target" do
+      {master, _guild} = start_guild("Imke")
+      guildless = insert(:starting_character, name: "Joost")
+
+      stub(WoeServer, :active?, fn -> true end)
+
+      assert {:noreply, _state} =
+               GuildHandler.handle_alliance_request(
+                 %GuildAllianceRequest{target_char_id: guildless.id, target_name: ""},
+                 state_for(master)
+               )
+
+      assert_received {:send, :gameplay,
+                       {:guild_action_result,
+                        %GuildActionResult{
+                          action: "alliance_request",
+                          success: false,
+                          error: :GUILD_ERR_SIEGE_ACTIVE
                         }}}
     end
 

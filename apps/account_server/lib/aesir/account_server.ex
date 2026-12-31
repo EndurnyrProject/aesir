@@ -65,8 +65,10 @@ defmodule Aesir.AccountServer do
 
   # With no char server online the login fails before anything else. An account
   # already on a char or zone server is kicked and this login refused (code 8);
-  # the player logs in on a retry once the old session has ended. An account that
-  # only authenticated here has its old session replaced by this login.
+  # the player logs in on a retry once the old session has ended. A login is also
+  # refused, without a kick, while a server that may hold the account does not
+  # answer. An account that only authenticated here has its old session replaced
+  # by this login.
   defp handle_successful_login(account, session_data) do
     with {:ok, char_servers} <- available_char_servers(),
          :ok <- refuse_if_online(account) do
@@ -85,6 +87,9 @@ defmodule Aesir.AccountServer do
 
         PubSub.broadcast_kick_connection(account.id, :duplicate_login)
         {:error, :already_online}
+
+      {:error, :unconfirmed} = error ->
+        error
 
       _authed_here_or_offline ->
         :ok

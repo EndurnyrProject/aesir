@@ -28,10 +28,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   already guilded, target online), then handed to the *invitee's* session, on
   whatever node it runs, via `SocialHandler.request/5`. The requester is acked
   when that session answers, so the ack reflects whether the invite was accepted
-  for delivery. Alliance requests go the same way. Storing
-  `%{guild_id, inviter_char_id}` and sending the `GuildInviteNotify` (with a
-  snapshot of the inviting guild, so the invitee sees what they would join)
-  happen inside `handle_invite_delivery/2`, which runs on the invitee's session.
+  for delivery. Alliance requests go the same way. Storing the pending invite
+  and sending the `GuildInviteNotify` (with a snapshot of the inviting guild, so
+  the invitee sees what they would join) happen inside
+  `handle_invite_delivery/2`, which runs on the invitee's session. The snapshot
+  and the guild's entry come with the invite, as the invitee's node may not know
+  a new guild before the answer.
 
   Neither an invite nor an alliance request expires: each waits, and holds off
   any other of its kind, until its receiver answers or leaves the map
@@ -123,16 +125,19 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
 
     with {:ok, requester} <- fetch_character(char_id),
          {:ok, guild_state} <- require_permission(requester.guild_id, char_id, :invite),
+         {:ok, owner} <- GuildManager.owner(requester.guild_id),
          :ok <- require_not_full(guild_state),
          {:ok, resolved_target_id} <- resolve_target(target_char_id, target_name),
          {:ok, target} <- fetch_character(resolved_target_id),
          :ok <- require_no_guild(target),
          {:ok, target_pid} <- fetch_target_pid(resolved_target_id) do
       invite = %{
+        owner: owner,
         guild_id: guild_state.guild_id,
         guild_name: guild_state.name,
         inviter_char_id: requester.id,
-        inviter_name: requester.name
+        inviter_name: requester.name,
+        guild: GuildView.guild_info(guild_state)
       }
 
       {:noreply, SocialHandler.request(state, :guild_invite, target_pid, invite)}
@@ -149,7 +154,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   @doc """
   The invitee's accept/decline of the pending invite; an answer naming another
   guild leaves it waiting. Accepting while already in a guild counts as a
-  decline. `Guild.Manager.add_member/3` re-validates capacity atomically and
+  decline. `Guild.Manager.add_member/4` re-validates capacity atomically and
   joins the target at the Newbie position (design "Invite/Accept").
   """
   @spec handle_invite_response(GuildInviteResponse.t(), SessionState.t()) ::
@@ -309,7 +314,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   @doc """
   Runs on the invitee's session, invoked from `SocialHandler.info/2`: stores the
   pending invite and sends the `GuildInviteNotify` with the inviting guild's
-  current snapshot. Rejects a second invite while one is already pending, one
+  snapshot. Rejects a second invite while one is already pending, one
   for a player who joined a guild since the inviter looked, and any for a player
   whose client is gone.
   """
@@ -323,7 +328,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
       when guild_id != 0,
       do: {:reply, {:error, :already_in_guild}, state}
 
-  def handle_invite_delivery(invite, state) do
+  def handle_invite_delivery(%{owner: owner} = invite, state) when is_pid(owner) do
     if state.pending_guild_invite do
       {:reply, {:error, :invite_pending}, state}
     else
@@ -331,26 +336,17 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
         guild_id: invite.guild_id,
         guild_name: invite.guild_name,
         inviter_name: invite.inviter_name,
-        guild: inviting_guild_info(invite.guild_id),
+        guild: invite.guild,
         inviter_char_id: invite.inviter_char_id
       })
 
       pending = %{
         guild_id: invite.guild_id,
-        inviter_char_id: invite.inviter_char_id
+        inviter_char_id: invite.inviter_char_id,
+        owner: owner
       }
 
       {:reply, :ok, %{state | pending_guild_invite: pending}}
-    end
-  end
-
-  # The invite is delivered right after the inviter's session validated it
-  # against the live entry, so a missing entry means the guild disbanded in
-  # between; the invite then carries no snapshot and its accept fails.
-  defp inviting_guild_info(guild_id) do
-    case GuildManager.get(guild_id) do
-      {:ok, %GuildState{} = guild_state} -> GuildView.guild_info(guild_state)
-      {:error, :not_found} -> nil
     end
   end
 
@@ -370,6 +366,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
     char_id = requester_char_id(state)
 
     with {:ok, requester, guild_state} <- require_relations(char_id),
+         :ok <- Relations.siege_check(),
          {:ok, resolved_target_id} <- resolve_target(target_char_id, target_name),
          {:ok, target} <- fetch_character(resolved_target_id),
          :ok <- require_in_guild(target),
@@ -668,7 +665,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
     result =
       with {:ok, character} <- fetch_character(requester_char_id(state)),
            :ok <- require_no_guild(character) do
-        GuildManager.add_member(invite.guild_id, character, invite.inviter_char_id)
+        GuildManager.add_member(
+          invite.guild_id,
+          character,
+          invite.inviter_char_id,
+          invite.owner
+        )
       end
 
     inviter = invite.inviter_char_id

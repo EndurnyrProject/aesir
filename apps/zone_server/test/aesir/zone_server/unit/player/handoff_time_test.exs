@@ -215,7 +215,7 @@ defmodule Aesir.ZoneServer.Unit.Player.HandoffTimeTest do
         progress_bar: %{npc_gid: 11, deadline: t + 20},
         npc_timer: %{ref: ref, deadline: t + 21, pending: [{5_000, "OnTimer5000"}]},
         pending_trade_invite: %{requester_char_id: 7, token: ref, expires_at: t + 22},
-        pending_party_invite: %{party_id: 3, inviter_char_id: 7},
+        pending_party_invite: %{party_id: 3, inviter_char_id: 7, owner: self()},
         homunculus: %{
           homunculus
           | walk_delay_until: t + 23,

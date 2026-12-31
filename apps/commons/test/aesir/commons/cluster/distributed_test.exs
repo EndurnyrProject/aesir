@@ -20,6 +20,9 @@ defmodule Aesir.Commons.Cluster.DistributedTest do
 
   import Aesir.TestWait
 
+  alias Aesir.Commons.Cluster
+  alias Aesir.Commons.Cluster.Entry
+  alias Aesir.Commons.InterServer.Schemas.OnlineUser
   alias Aesir.Commons.SessionManager
 
   @moduletag :distributed
@@ -64,6 +67,41 @@ defmodule Aesir.Commons.Cluster.DistributedTest do
 
     assert {:ok, %{username: "dist"}} =
              :rpc.call(n2, SessionManager, :get_session, [1_000])
+  end
+
+  test "a new entry is found from a node that has not heard of it yet", %{n1: n1, n2: n2} do
+    :ok = :erpc.call(n2, :sys, :suspend, [Cluster.registry()])
+    child = {Entry, key: {:new, 1}, value: :fresh}
+
+    {:ok, owner} =
+      :erpc.call(n1, DynamicSupervisor, :start_child, [Cluster.owner_supervisor(), child])
+
+    assert [] = :erpc.call(n2, Horde.Registry, :lookup, [Cluster.registry(), {:new, 1}])
+    assert {^owner, :fresh} = :erpc.call(n2, Entry, :find, [{:new, 1}])
+    assert nil == :erpc.call(n2, Entry, :find, [{:new, 2}])
+  after
+    # A suspended registry would also hold up the end of its node.
+    :ok = :erpc.call(n2, :sys, :resume, [Cluster.registry()])
+  end
+
+  test "a key missing here is unconfirmed while another node does not answer", %{n1: n1, n2: n2} do
+    os_pid = to_string(:erpc.call(n2, :os, :getpid, []))
+    user = OnlineUser.new(2_000, "dist", :zone_server, 2_000, "prontera")
+    {_output, 0} = System.cmd("kill", ["-STOP", os_pid])
+
+    try do
+      assert :unconfirmed = :erpc.call(n1, Entry, :find, [{:online, 2_000}])
+
+      assert {:error, :unconfirmed} =
+               :erpc.call(n1, SessionManager, :get_online_user, [2_000])
+
+      assert {:error, :unconfirmed} =
+               :erpc.call(n1, SessionManager, :rebind_online, [2_000, user, self()])
+    after
+      {_output, 0} = System.cmd("kill", ["-CONT", os_pid])
+    end
+
+    assert nil == :erpc.call(n1, Entry, :find, [{:online, 2_000}])
   end
 
   test "entries owned by a node disappear cluster-wide when it goes down", %{

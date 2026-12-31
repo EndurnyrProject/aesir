@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
 
   import Aesir.TestEtsSetup
 
+  alias Aesir.Commons.Cluster.Entry
   alias Aesir.Commons.ClusterTestHelper
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.PartyActionResult
@@ -57,7 +58,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
   end
 
   defp invited_to(state, party_id, inviter_char_id) do
-    %{state | pending_party_invite: %{party_id: party_id, inviter_char_id: inviter_char_id}}
+    invite = %{party_id: party_id, inviter_char_id: inviter_char_id, owner: self()}
+    %{state | pending_party_invite: invite}
   end
 
   defp register_online(%Character{} = character, pid \\ self()) do
@@ -82,6 +84,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     assert_received {:social, {:answered, _ref, _result} = answer}
     {:noreply, leader_state} = SocialHandler.info(answer, leader_state)
     leader_state
+  end
+
+  @tag :capture_log
+  test "a party that may run on a node that does not answer is neither rebuilt nor left" do
+    {leader, party} = start_party("Unanswered")
+    ClusterTestHelper.clear_all()
+    stub(Entry, :find, fn {:party, _id} -> :unconfirmed end)
+    state = state_for(Repo.get(Character, leader.id))
+
+    assert PartyManager.ensure_started(party.party_id) == {:error, :unconfirmed}
+    assert SocialHandler.restore_party(state) == state
+    assert PartyManager.get(party.party_id) == {:error, :not_found}
   end
 
   describe "handle_create_request/2" do
@@ -532,7 +546,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
       pending = %{
         pending_party_invite: %{
           party_id: party.party_id,
-          inviter_char_id: 1
+          inviter_char_id: 1,
+          owner: self()
         }
       }
 
@@ -564,7 +579,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
       pending = %{
         pending_party_invite: %{
           party_id: party.party_id,
-          inviter_char_id: 1
+          inviter_char_id: 1,
+          owner: self()
         }
       }
 
@@ -658,7 +674,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
     test "accepting an invite to a party that filled up tells the inviter" do
       {inviter, party} = start_party("Tamsin")
       register_online(inviter)
-      stub(PartyManager, :add_member, fn _party_id, _character -> {:error, :party_full} end)
+
+      stub(PartyManager, :add_member, fn _party_id, _character, _owner ->
+        {:error, :party_full}
+      end)
 
       assert {:noreply, %{pending_party_invite: nil}} =
                PartyHandler.handle_invite_response(
@@ -697,7 +716,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandlerTest do
       pending = %{
         pending_party_invite: %{
           party_id: party.party_id,
-          inviter_char_id: 1
+          inviter_char_id: 1,
+          owner: self()
         }
       }
 

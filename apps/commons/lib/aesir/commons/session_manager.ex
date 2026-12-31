@@ -178,21 +178,25 @@ defmodule Aesir.Commons.SessionManager do
   end
 
   @doc "Moves an existing presence to its new serving process without a visibility gap."
-  @spec rebind_online(non_neg_integer(), OnlineUser.t(), pid()) :: :ok | {:error, :not_found}
+  @spec rebind_online(non_neg_integer(), OnlineUser.t(), pid()) ::
+          :ok | {:error, :not_found | :unconfirmed}
   def rebind_online(account_id, %OnlineUser{account_id: account_id} = user, anchor) do
-    case lookup_pid({:online, account_id}) do
-      {:ok, pid} -> Entry.rebind(pid, user, anchor)
-      :error -> {:error, :not_found}
-    end
+    with {:ok, pid} <- Entry.owner({:online, account_id}), do: Entry.rebind(pid, user, anchor)
   catch
     :exit, _ -> {:error, :not_found}
   end
 
-  @spec get_online_user(non_neg_integer()) :: {:ok, OnlineUser.t()} | {:error, :not_found}
+  @doc """
+  The presence of an account, even one that came online on another node just now.
+  `:unconfirmed` is not offline: a node that may hold the presence did not answer.
+  """
+  @spec get_online_user(non_neg_integer()) ::
+          {:ok, OnlineUser.t()} | {:error, :not_found | :unconfirmed}
   def get_online_user(account_id) do
-    case Horde.Registry.lookup(Cluster.registry(), {:online, account_id}) do
-      [{_pid, %OnlineUser{} = user}] -> {:ok, user}
-      [] -> {:error, :not_found}
+    case Entry.find({:online, account_id}) do
+      {_pid, %OnlineUser{} = user} -> {:ok, user}
+      nil -> {:error, :not_found}
+      :unconfirmed -> {:error, :unconfirmed}
     end
   end
 

@@ -19,9 +19,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
   whatever node it runs, via `SocialHandler.request/5`. The requester is acked
   when that session answers, so the ack reflects whether the invite was actually
   accepted for delivery (single-writer-safe since only the invitee's own session
-  ever mutates its `:pending_party_invite`). Storing `%{party_id, inviter_char_id}`
-  and sending the `PartyInviteNotify` happen inside `handle_invite_delivery/2`,
-  which runs on the invitee's session.
+  ever mutates its `:pending_party_invite`). Storing the pending invite and
+  sending the `PartyInviteNotify` happen inside `handle_invite_delivery/2`,
+  which runs on the invitee's session. The pending invite keeps the party's
+  entry, as the invitee's node may not know a new party before the answer.
 
   An invite never expires: it waits, and holds off any other, until the invitee
   answers or leaves the map (`refuse_invite/1`). Either way the inviter is told
@@ -86,19 +87,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
 
     with {:ok, requester} <- fetch_character(char_id),
          {:ok, party_state} <- require_leader(requester.party_id, char_id),
+         {:ok, owner} <- PartyManager.owner(requester.party_id),
          {:ok, resolved_target_id} <- resolve_target(target_char_id, target_name),
          {:ok, target} <- fetch_character(resolved_target_id),
          {:ok, target_pid} <- fetch_target_pid(resolved_target_id) do
-      offer_invite(target, target_pid, party_state, requester, state)
+      offer_invite(target, target_pid, {party_state, owner}, requester, state)
     else
       {:error, _reason} = error -> ack_result(state, "invite", error)
     end
   end
 
-  defp offer_invite(target, target_pid, party_state, requester, state) do
+  defp offer_invite(target, target_pid, {party_state, owner}, requester, state) do
     with :ok <- require_not_full(party_state),
          :ok <- require_no_party(target) do
       invite = %{
+        owner: owner,
         party_id: party_state.party_id,
         party_name: party_state.name,
         inviter_char_id: requester.id,
@@ -121,7 +124,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
   @doc """
   The invitee's accept/decline. Any answer spends the pending invite, one
   naming another party included. Accept re-validates that the invitee joined no
-  party meanwhile; `Party.Manager.add_member/2` re-validates room and the
+  party meanwhile; `Party.Manager.add_member/3` re-validates room and the
   same-account rule atomically (design "Invite/Accept").
   """
   @spec handle_invite_response(PartyInviteResponse.t(), SessionState.t()) ::
@@ -214,7 +217,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
       when party_id != 0,
       do: {:reply, {:error, :already_in_party}, state}
 
-  def handle_invite_delivery(invite, state) do
+  def handle_invite_delivery(%{owner: owner} = invite, state) when is_pid(owner) do
     if state.pending_party_invite do
       {:reply, {:error, :invite_pending}, state}
     else
@@ -228,7 +231,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
 
       pending = %{
         party_id: invite.party_id,
-        inviter_char_id: invite.inviter_char_id
+        inviter_char_id: invite.inviter_char_id,
+        owner: owner
       }
 
       {:reply, :ok, %{state | pending_party_invite: pending}}
@@ -321,7 +325,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
     result =
       with {:ok, character} <- fetch_character(requester_char_id(state)),
            :ok <- require_no_party(character) do
-        PartyManager.add_member(invite.party_id, character)
+        PartyManager.add_member(invite.party_id, character, invite.owner)
       end
 
     if match?({:ok, _party}, result) or

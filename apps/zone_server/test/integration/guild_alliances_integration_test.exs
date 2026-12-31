@@ -41,6 +41,7 @@ defmodule Aesir.ZoneServer.Integration.GuildAlliancesIntegrationTest do
   alias Aesir.Net.GuildInviteResponse
   alias Aesir.Net.GuildLeaveRequest
   alias Aesir.Net.GuildPositionEditRequest
+  alias Aesir.Net.MapLoaded
   alias Aesir.Repo
   alias Aesir.ZoneServer.Guild.Manager, as: GuildManager
   alias Aesir.ZoneServer.Guild.Relations
@@ -309,6 +310,7 @@ defmodule Aesir.ZoneServer.Integration.GuildAlliancesIntegrationTest do
   } do
     start_supervised!({WoeServer, []})
     :ok = WoeServer.start()
+    for master <- [master_a, master_b], do: load_map_after_ejection(master)
 
     simulate_incoming_message(master_a.pid, %GuildAllianceRequest{
       target_char_id: master_b.character.id,
@@ -455,6 +457,20 @@ defmodule Aesir.ZoneServer.Integration.GuildAlliancesIntegrationTest do
   defp attack(player, target_id) do
     state = get_player_state(player.pid)
     Combat.execute_attack(state.stats, state, target_id)
+  end
+
+  # A starting siege sends everyone out of the castle, and a session reads no
+  # request until its client has loaded the new map.
+  defp load_map_after_ejection(player) do
+    assert_eventually(fn ->
+      match?(
+        %{map_name: "prontera", pending_map_load: :warp},
+        get_player_state(player.pid)
+      )
+    end)
+
+    simulate_incoming_message(player.pid, %MapLoaded{})
+    assert get_player_state(player.pid).pending_map_load == nil
   end
 
   defp form_alliance(requester, requester_guild_id, target, target_char_id) do
