@@ -1037,6 +1037,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     # Restore the statuses persisted at logout (rAthena sc_data), consuming
     # the saved rows. Runs after registration for the same reason as the cart.
     state = StatusPersistence.restore_on_spawn(state)
+    state = SanctionHandler.restore_mute(state)
     state = StatusPersistence.restore_vitals(state, character)
     state = SkillCooldownPersistence.restore_on_spawn(state)
     {:noreply, state} = EquipProcHandler.reconcile_statuses(state)
@@ -1201,7 +1202,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
-  def handle_info({:sanction_tick, status, generation, due}, state) when status == :sc_jailed do
+  def handle_info({:sanction_tick, status, generation, due}, state)
+      when status in [:sc_jailed, :sc_nochat] do
     {:noreply, SanctionHandler.tick(state, status, generation, due)}
   end
 

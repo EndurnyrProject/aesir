@@ -194,8 +194,8 @@ defmodule Aesir.ZoneServer.Mmo.StatusTickManager do
 
   # The owner consumes and re-arms this deadline in one session turn. If ownership
   # changes before delivery, import arms the still-due entry instead.
-  defp dispatch_deadline(state, {:player, id, :sc_jailed}, %{next_tick_at: due} = entry, at)
-       when due <= at do
+  defp dispatch_deadline(state, {:player, id, status}, %{next_tick_at: due} = entry, at)
+       when status in [:sc_jailed, :sc_nochat] and due <= at do
     with {:ok, pid} <- UnitRegistry.get_player_pid(id) do
       send(pid, {:sanction_tick, entry.type, entry.generation, due})
     end

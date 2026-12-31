@@ -350,6 +350,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
     # kept current by Guild.Manager pushes (`characters.guild_id` is the
     # source of truth; this mirrors it for the session's lifetime).
     field :guild_id, non_neg_integer(), default: 0
+    field :manner, integer(), default: 0
     field :pvp_point, integer(), default: 0
     field :pvp_won, non_neg_integer(), default: 0
     field :pvp_lost, non_neg_integer(), default: 0
@@ -391,6 +392,7 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerState do
       process_pid: nil,
       party_id: character.party_id,
       guild_id: character.guild_id,
+      manner: character.manner,
       pvp_point: character.pvp_point,
       pvp_won: character.pvp_won,
       pvp_lost: character.pvp_lost,

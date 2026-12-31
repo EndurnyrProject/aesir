@@ -1,12 +1,15 @@
 defmodule Aesir.ZoneServer.Unit.Player.Handlers.SanctionHandler do
   @moduledoc "Applies sentences and serves online minutes in the owning player session."
+  alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Gm.JailTerm
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Jailed
+  alias Aesir.ZoneServer.Mmo.StatusEffect.Manner
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.StatusTickManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler
   alias Aesir.ZoneServer.Unit.Player.SessionState
+  alias Aesir.ZoneServer.Unit.Player.StateCommit
 
   @prison "sec_pri"
   @type movement :: :unchanged | :moved | {:failed, atom()}
@@ -83,6 +86,61 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SanctionHandler do
     else
       _ -> state
     end
+  end
+
+  @doc "Reconstruct a missing mute only after saved filters and deadlines have loaded."
+  @spec restore_mute(SessionState.t()) :: SessionState.t()
+  def restore_mute(%SessionState{game_state: player} = state) do
+    held = StatusStorage.has_status?(:player, player.character_id, :sc_nochat)
+
+    cond do
+      player.manner < 0 and not held ->
+        {:reply, :ok, state} =
+          StatusManager.handle_apply_status(:sc_nochat, [owner_refresh: :defer], state)
+
+        state
+
+      player.manner >= 0 and held ->
+        {:reply, :ok, state} = StatusManager.handle_remove_status(:sc_nochat, state)
+        state
+
+      true ->
+        state
+    end
+  end
+
+  @doc "Persist the new debt before changing its live restrictions."
+  @spec mute(SessionState.t(), :unmute | {:mute, integer()}) ::
+          {SessionState.t(), {:ok, integer()} | {:error, atom()}}
+  def mute(%SessionState{game_state: player} = state, :unmute) do
+    if StatusStorage.has_status?(:player, player.character_id, :sc_nochat),
+      do: save_manner(state, 0),
+      else: {state, {:error, :not_muted}}
+  end
+
+  def mute(%SessionState{game_state: player} = state, {:mute, amount}) do
+    case Manner.adjust(player.manner, amount) do
+      {:ok, manner} -> save_manner(state, manner)
+      error -> {state, error}
+    end
+  end
+
+  defp save_manner(%{game_state: player} = state, manner) do
+    case CharacterPersistence.update_character(player.character_id, %{manner: manner},
+           async: false
+         ) do
+      {:ok, _} ->
+        updated = StateCommit.commit(state, %{player | manner: manner})
+        {restore_mute(updated), {:ok, manner}}
+
+      {:error, _} ->
+        {state, {:error, :save_failed}}
+    end
+  end
+
+  defp recover(state, %{type: :sc_nochat}) do
+    {state, _result} = save_manner(state, min(state.game_state.manner + 1, 0))
+    state
   end
 
   defp recover(state, %{type: :sc_jailed} = entry) do
