@@ -79,6 +79,10 @@ defmodule Aesir.ZoneServer.Config do
   @default_woe_castle_release_ms 7000
   @default_woe_schedule [{2, {21, 0}, {23, 0}}, {4, {21, 0}, {23, 0}}, {6, {16, 0}, {18, 0}}]
 
+  @doc "Whether warping a corpse restores restart HP and SP."
+  @spec revive_onwarp?() :: boolean()
+  def revive_onwarp?, do: Application.get_env(:zone_server, :revive_onwarp, true)
+
   @doc "Maximum monsters per command, or zero for no limit."
   @spec atcommand_spawn_quantity_limit() :: non_neg_integer()
   def atcommand_spawn_quantity_limit,

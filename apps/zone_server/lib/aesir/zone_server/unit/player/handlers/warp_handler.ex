@@ -38,6 +38,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   alias Aesir.ZoneServer.Unit.Pet.Handlers.LifecycleHandler, as: PetLifecycleHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.EquipmentHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.GuildStorageHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SitHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillHandler
@@ -74,7 +75,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   `MapMove`, or the redirect of `Handoff.begin/1` to the node running the map.
   `{:error, :map_not_found, state}` when the destination map itself does not exist and
   `{:error, :map_unavailable, state}` when no node runs it, or the player cannot get a
-  ticket to the one that does, leave the session untouched: the player stays,
+  ticket to the one that does, return the session at the original position,
   with everything a departure would have ended. An open storage
   window is force-closed only on a cross-map warp (design "Storage window
   lifecycle": it stays open across same-map movement); a same-map warp (e.g.
@@ -83,8 +84,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   Party and guild invites and an alliance request still waiting for an answer
   are refused by either kind of warp (`SocialHandler.refuse_pending/1`).
 
-  A corpse remains dead when relocated; warp itself never performs resurrection
-  or death-penalty work. A player a forced sit holds arrives seated. An open vending shop moves with the player, unless the
+  A valid map triggers configured restart recovery before destination and ticket checks.
+  A failure after that point retains the new vitals. A player a forced sit holds arrives seated. An open vending shop moves with the player, unless the
   destination is another `novending` map or a `novending` cell, which closes it
   (`VendingHandler.reconcile_relocation/3`).
 
@@ -108,13 +109,21 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
     end
   end
 
-  def warp(%{game_state: game_state} = state, dest_map, x, y) do
-    dest_map = normalize_map(dest_map)
+  def warp(state, dest_map, x, y), do: move(state, normalize_map(dest_map), x, y, 0)
+
+  defp move(state, map, x, y, fee) do
+    case fetch_map(map) do
+      :ok -> depart(HealthHandler.restart_for_warp(state), map, x, y, fee)
+      {:error, reason} -> {:error, reason, state}
+    end
+  end
+
+  defp depart(%{game_state: game_state} = state, dest_map, x, y, fee) do
     same_map? = dest_map == game_state.map_name
 
-    with :ok <- fetch_map(dest_map),
-         {:ok, destination} <- fetch_destination(state, dest_map, x, y),
+    with {:ok, destination} <- fetch_destination(state, dest_map, x, y),
          {:ok, state} <- take_ticket(state, destination) do
+      state = charge_fee(state, fee)
       %Destination{x: fx, y: fy, node: node} = destination
       here? = node == node()
       state = TradeHandler.cancel_if_trading(state, :cancelled)
@@ -344,22 +353,35 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler do
   def handle_warp_with_fee(dest, x, y, zeny, %{game_state: game_state} = state) do
     case resolve_destination(dest, x, y, game_state) do
       {:ok, map, fx, fy} ->
-        {reply, state} =
-          if zeny > 0 do
-            ScriptEffectHandler.apply_op({:pay_zeny, zeny}, state)
-          else
-            {:ok, state}
-          end
+        cond do
+          zeny == 0 ->
+            handle_warp(map, fx, fy, state)
 
-        case reply do
-          {:error, _reason} -> {:noreply, state}
-          _ok -> handle_warp(map, fx, fy, state)
+          game_state.zeny < zeny ->
+            {:noreply, state}
+
+          match?(%{handoff: %Handoff{}}, state) and redirected?(state) ->
+            {:noreply,
+             Handoff.defer_warp(state, {:movement, {:warp_with_fee, map, fx, fy, zeny}})}
+
+          true ->
+            case move(state, normalize_map(map), fx, fy, zeny) do
+              {:ok, updated} -> {:noreply, updated}
+              {:error, _, updated} -> {:noreply, updated}
+            end
         end
 
       {:error, reason} ->
         Logger.warning("warp_with_fee failed for #{game_state.character_id}: #{inspect(reason)}")
         {:noreply, state}
     end
+  end
+
+  defp charge_fee(state, 0), do: state
+
+  defp charge_fee(state, fee) do
+    {_reply, paid} = ScriptEffectHandler.apply_op({:pay_zeny, fee}, state)
+    paid
   end
 
   defp resolve_destination(:random, _x, _y, game_state) do

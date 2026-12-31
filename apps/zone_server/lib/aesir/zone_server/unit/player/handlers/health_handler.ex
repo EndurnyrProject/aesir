@@ -1404,8 +1404,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
   def saved_vitals(%{stats: %{current_state: %{hp: hp, sp: sp}}}), do: %{hp: hp, sp: sp}
 
-  # The respawn sets 1 HP and heals the restart HP on top of it.
-  defp respawn(%{game_state: %{stats: stats} = game_state} = state) do
+  defp respawn(state) do
+    state = restart(state)
+    warp_to_save_point(state, state.game_state)
+  end
+
+  @doc "Stands a corpse with restart vitals, without moving to the save point."
+  @spec restart_for_warp(SessionState.t()) :: SessionState.t()
+  def restart_for_warp(%{game_state: %{action_state: :dead}} = state) do
+    if Config.revive_onwarp?(), do: restart(state), else: state
+  end
+
+  def restart_for_warp(state), do: state
+
+  defp restart(%{game_state: %{stats: stats} = game_state} = state) do
     %{max_hp: max_hp, max_sp: max_sp} = stats.derived_stats
     %{hp: restart_hp, sp: sp} = saved_vitals(game_state)
     vitals = %{hp: min(1 + restart_hp, max_hp), sp: sp}
@@ -1424,7 +1436,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
 
     CharacterPersistence.update_stats(game_state.character_id, vitals, async: true)
     Metrics.record(:"aesir.player.revivals", 1, %{kind: "respawn"})
-    warp_to_save_point(state, idle_state)
+    state
   end
 
   # Warp the revived player to their save point. On failure (unknown save map)
