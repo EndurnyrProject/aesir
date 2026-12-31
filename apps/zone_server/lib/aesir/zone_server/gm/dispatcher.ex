@@ -34,6 +34,7 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
     "resetskill" => Aesir.ZoneServer.Gm.Commands.ResetSkill,
     "giveallskills" => Aesir.ZoneServer.Gm.Commands.GiveAllSkills,
     "resetstat" => Aesir.ZoneServer.Gm.Commands.ResetStat,
+    "monster" => Aesir.ZoneServer.Gm.Commands.Monster,
     "localbroadcast" => Aesir.ZoneServer.Gm.Commands.LocalBroadcast,
     "mapannounce" => Aesir.ZoneServer.Gm.Commands.LocalBroadcast,
     "broadcast" => Aesir.ZoneServer.Gm.Commands.Broadcast,
@@ -70,12 +71,18 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
     name = module.name()
     scope = if function_exported?(module, :scope, 1), do: module.scope(args), else: :command
     allowed = Groups.allowed?(group, name, scope)
+    request_id = if group.log_commands, do: inspect(make_ref())
 
     result =
       cond do
-        not allowed -> {:error, "Insufficient permission"}
-        group.log_commands -> module.execute(args, Map.put(ctx, :report_target, true))
-        true -> module.execute(args, ctx)
+        not allowed ->
+          {:error, "Insufficient permission"}
+
+        group.log_commands ->
+          module.execute(args, Map.merge(ctx, %{report_target: true, request_id: request_id}))
+
+        true ->
+          module.execute(args, ctx)
       end
 
     {reply, target_id} =
@@ -87,6 +94,7 @@ defmodule Aesir.ZoneServer.Gm.Dispatcher do
     if group.log_commands do
       Logger.info(%{
         event: :gm_command,
+        request_id: request_id,
         account_id: ctx.game_state.account_id,
         character_id: ctx.game_state.character_id,
         group_id: group.id,
