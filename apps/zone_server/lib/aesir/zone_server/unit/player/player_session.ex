@@ -2146,6 +2146,9 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
 
   def handle_call({:handoff_export, target}, from, state), do: Handoff.pull(target, from, state)
 
+  def handle_call({:gm_sanction, target, issuer, action}, _from, state),
+    do: SanctionHandler.handle_command(target, issuer, action, state)
+
   def handle_call({:gm_move, kind, entry, group, destination}, _from, state),
     do: GmMovement.handle_move(kind, entry, group, destination, state)
 

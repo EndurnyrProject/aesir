@@ -118,6 +118,20 @@ defmodule Aesir.ZoneServer.Unit.Player.Directory do
     |> found()
   end
 
+  @doc "Selects one full name and pins its registration across session handoff."
+  @spec unique_login(String.t()) :: {:ok, map()} | {:error, :not_online | :ambiguous}
+  def unique_login(name) do
+    folded = String.downcase(name, :ascii)
+    guards = [{:==, {:map_get, :folded, :"$1"}, folded}]
+    query = [{{key(:_), :"$2", :"$1"}, guards, [{{:"$2", :"$1"}}]}]
+
+    case Horde.Registry.select(Cluster.registry(), query) do
+      [{login, entry}] -> {:ok, Map.put(entry, :login, login)}
+      [] -> {:error, :not_online}
+      _ -> {:error, :ambiguous}
+    end
+  end
+
   @doc "Matches an exact spelling or a unique case-insensitive prefix."
   @spec by_name_prefix(String.t()) :: lookup() | {:error, :ambiguous}
   def by_name_prefix(name) do

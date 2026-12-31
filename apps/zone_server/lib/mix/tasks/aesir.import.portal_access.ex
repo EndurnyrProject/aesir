@@ -200,6 +200,7 @@ defmodule Mix.Tasks.Aesir.Import.PortalAccess do
   defp command_name("char_block"), do: "block"
   defp command_name("char_unblock"), do: "unblock"
   defp command_name("mapannounce"), do: "localbroadcast"
+  defp command_name("discharge"), do: "unjail"
   defp command_name(name), do: name
 
   defp merge_flags(previous, attrs, key, normalize) do

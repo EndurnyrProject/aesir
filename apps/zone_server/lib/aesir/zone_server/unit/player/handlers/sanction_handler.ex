@@ -1,15 +1,49 @@
 defmodule Aesir.ZoneServer.Unit.Player.Handlers.SanctionHandler do
   @moduledoc "Applies sentences and serves online minutes in the owning player session."
+  alias Aesir.Net.ChatNotice
   alias Aesir.ZoneServer.CharacterPersistence
   alias Aesir.ZoneServer.Gm.JailTerm
+  alias Aesir.ZoneServer.Gm.Sanctions
   alias Aesir.ZoneServer.Mmo.StatusEffect.Effects.Jailed
   alias Aesir.ZoneServer.Mmo.StatusEffect.Manner
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Mmo.StatusTickManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.Handlers.WarpHandler
+  alias Aesir.ZoneServer.Unit.Player.Handoff
   alias Aesir.ZoneServer.Unit.Player.SessionState
   alias Aesir.ZoneServer.Unit.Player.StateCommit
+
+  @doc "Validate the directory registration, which follows handoff but not a fresh login."
+  @spec handle_command(map(), integer(), Sanctions.action(), SessionState.t()) ::
+          {:reply, term(), SessionState.t()}
+  def handle_command(target, issuer, action, %{game_state: player} = state) do
+    with true <-
+           is_pid(target.login) and target.login == state.directory_entry and
+             target.char_id == player.character_id and target.account_id == player.account_id and
+             target.name == player.character_name,
+         nil <- state.handoff,
+         :ok <- Sanctions.authorize(issuer, player.account_id, action) do
+      {state, result} = jail(state, action)
+      finish(state, result)
+    else
+      false -> {:reply, {:error, :not_online}, state}
+      {:error, _} = error -> {:reply, error, state}
+      _ -> {:reply, :unconfirmed, state}
+    end
+  end
+
+  defp finish(state, {:error, _} = result), do: {:reply, result, state}
+
+  defp finish(%{handoff: %Handoff{}} = state, {:ok, n, :moved}),
+    do: notify(state, {:ok, n, :redirected})
+
+  defp finish(state, result), do: notify(state, result)
+
+  defp notify(state, result) do
+    notice = %ChatNotice{kind: :INFO, text: Sanctions.notice(result)}
+    {:reply, result, Handoff.send_frame(state, {:send, :world, {:chat_notice, notice}})}
+  end
 
   @prison "sec_pri"
   @type movement :: :unchanged | :moved | {:failed, atom()}
