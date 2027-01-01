@@ -30,7 +30,7 @@ defmodule Aesir.ZoneServer.Npc.Proximity do
       abs(nx - x) <= @vend_chat_distance and abs(ny - y) <= @vend_chat_distance
     end
 
-    Enum.any?(Tomb.for_map(map) ++ Registry.entries(), fn {_module, placement} ->
+    Enum.any?(Tomb.for_map(map) ++ Registry.live_on(map), fn {_module, placement} ->
       placement.map == map and near?.(placement.x, placement.y) and
         not Session.hidden?(Registry.entity_id(placement))
     end) or

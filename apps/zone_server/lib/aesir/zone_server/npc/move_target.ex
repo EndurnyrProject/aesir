@@ -66,7 +66,7 @@ defmodule Aesir.ZoneServer.Npc.MoveTarget do
   @doc "Fetches the original placement without consulting live map state."
   @spec base(t()) :: {:ok, SourceNames.placement()} | :error
   def base({:script, id, map}) do
-    case Registry.module_for_unit(id) do
+    case Registry.base_for_unit(id) do
       {:ok, {_, %Placement{map: ^map} = p}} -> {:ok, p}
       _ -> :error
     end

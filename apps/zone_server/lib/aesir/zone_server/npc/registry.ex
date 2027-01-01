@@ -190,7 +190,28 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   @spec entries_at(String.t(), integer(), integer()) :: [entry()]
   def entries_at(map, x, y) do
     tombs = Enum.filter(Tomb.for_map(map), &match?({_module, %{x: ^x, y: ^y}}, &1))
-    Map.get(registry().cells, {map, x, y}, []) ++ tombs
+    poses = Relocation.snapshot(map)
+
+    scripts =
+      if map_size(poses) == 0 do
+        Map.get(registry().cells, {map, x, y}, [])
+      else
+        Enum.filter(live_on(map, poses), &match?({_, %{x: ^x, y: ^y}}, &1))
+      end
+
+    scripts ++ tombs
+  end
+
+  @doc "The map's script placements in declaration order at their current cells, excluding tombs."
+  @spec live_on(String.t()) :: [entry()]
+  def live_on(map), do: live_on(map, Relocation.snapshot(map))
+
+  defp live_on(map, poses) do
+    entries = Map.get(registry().by_map, map, [])
+
+    if map_size(poses) == 0,
+      do: entries,
+      else: Enum.map(entries, fn {m, p} -> {m, Relocation.project(p, poses)} end)
   end
 
   @doc """
@@ -230,7 +251,16 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   """
   @spec module_for_unit(non_neg_integer()) :: {:ok, entry()} | :error
   def module_for_unit(unit_id) do
-    with :error <- Map.fetch(registry().by_unit, unit_id), do: Tomb.fetch(unit_id)
+    case base_for_unit(unit_id) do
+      {:ok, {module, p}} -> {:ok, {module, Relocation.project(p, Relocation.snapshot(p.map))}}
+      :error -> Tomb.fetch(unit_id)
+    end
+  end
+
+  @doc "Original declaration by gid, independent of movement and temporary tombs."
+  @spec base_for_unit(non_neg_integer()) :: {:ok, entry()} | :error
+  def base_for_unit(unit_id) do
+    Map.fetch(registry().by_unit, unit_id)
   end
 
   @doc """
@@ -303,7 +333,15 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   expanded by the trigger's half-extents.
   """
   @spec touch_rects(String.t()) :: [touch_rect()]
-  def touch_rects(map), do: Map.get(registry().touch_rects, map, [])
+  def touch_rects(map) do
+    poses = Relocation.snapshot(map)
+
+    if map_size(poses) == 0 do
+      Map.get(registry().touch_rects, map, [])
+    else
+      for {_, p} <- live_on(map, poses), p.trigger, do: touch_rect(p)
+    end
+  end
 
   # Guarded on the supervisor being started at all: many tests reload the
   # registry standalone, without booting the NPC session tree.
