@@ -42,7 +42,9 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Npc
   alias Aesir.ZoneServer.Npc.ContentScope
+  alias Aesir.ZoneServer.Npc.MoveTarget
   alias Aesir.ZoneServer.Npc.Placement
+  alias Aesir.ZoneServer.Npc.SourceNames
   alias Aesir.ZoneServer.Npc.Tomb
 
   @pt_key __MODULE__
@@ -123,20 +125,22 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   `@reloadscript` semantics call `Events.run_on_init/0` afterwards.
   """
   @spec reload() :: registry()
-  def reload, do: reload(default_app_modules(), GameMode.mode())
+  def reload, do: replace(default_app_modules(), GameMode.mode(), :imported)
 
   @spec reload([module()]) :: registry()
   def reload(modules), do: reload(modules, GameMode.mode())
 
   @spec reload([module()], GameMode.t()) :: registry()
-  def reload(modules, mode) do
+  def reload(modules, mode), do: replace(modules, mode, :explicit)
+
+  defp replace(modules, mode, source) do
     terminate_sessions()
-    registry = compose(modules, mode)
+    registry = compose(modules, mode, source)
     :persistent_term.put(@pt_key, registry)
     registry
   end
 
-  defp compose(modules, mode) do
+  defp compose(modules, mode, source) do
     entries =
       for module <- npc_modules(modules),
           ContentScope.active?(module.content_scope(), mode),
@@ -144,7 +148,24 @@ defmodule Aesir.ZoneServer.Npc.Registry do
           ContentScope.active?(placement.scope, mode),
           do: {module, placement}
 
-    entries |> drop_uncached_maps() |> build()
+    {modules, placements} = entries |> drop_uncached_maps() |> Enum.unzip()
+    assigned = MoveTarget.assign(:script, annotate(placements, mode, source))
+
+    entries =
+      Enum.zip_with([modules, placements, assigned], fn [module, original, p] ->
+        if source == :explicit and p.gid == entity_id(original),
+          do: {module, original},
+          else: {module, p}
+      end)
+
+    build(entries)
+  end
+
+  defp annotate(placements, mode, :imported),
+    do: SourceNames.annotate(mode, :script, placements)
+
+  defp annotate(placements, _mode, :explicit) do
+    Enum.with_index(placements, fn p, i -> {p, i, p.unique_name} end)
   end
 
   @doc """
@@ -192,6 +213,8 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   onto one.
   """
   @spec entity_id(Placement.t()) :: non_neg_integer()
+  def entity_id(%Placement{gid: gid}) when is_integer(gid), do: gid
+
   def entity_id(%Placement{} = placement) do
     @npc_entity_id_base +
       :erlang.phash2({placement.map, placement.x, placement.y, placement.unique_name})
@@ -323,7 +346,7 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   # leaves the sessions alone: the first reader may be a session in its `init`,
   # whose supervisor cannot answer until that session has started.
   defp lazy_load do
-    registry = compose(default_app_modules(), GameMode.mode())
+    registry = compose(default_app_modules(), GameMode.mode(), :imported)
 
     case :persistent_term.get(@pt_key, nil) do
       nil ->

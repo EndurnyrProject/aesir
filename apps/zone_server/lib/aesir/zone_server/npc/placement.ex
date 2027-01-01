@@ -43,6 +43,8 @@ defmodule Aesir.ZoneServer.Npc.Placement do
 
   @typedoc "A normalized script placement, including its display and touch area."
   typedstruct enforce: true do
+    field :gid, non_neg_integer() | nil, default: nil
+    field :move_name, String.t() | nil, default: nil
     field :map, String.t() | nil
     field :x, non_neg_integer()
     field :y, non_neg_integer()

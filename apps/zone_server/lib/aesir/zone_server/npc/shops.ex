@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Npc.Shops do
 
   require Logger
 
+  alias Aesir.ZoneServer.Npc.MoveTarget
   alias Aesir.ZoneServer.Npc.Shop
   alias Aesir.ZoneServer.Npc.Shops.Loader
 
@@ -54,7 +55,7 @@ defmodule Aesir.ZoneServer.Npc.Shops do
 
   @spec load() :: Loader.index()
   defp load do
-    index = Loader.load()
+    index = MoveTarget.index(:shop, Loader.load())
     count = index.by_map |> Map.values() |> Enum.map(&length/1) |> Enum.sum()
     Logger.info("Loaded #{count} shops across #{map_size(index.by_map)} maps")
     index

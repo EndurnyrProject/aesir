@@ -19,6 +19,8 @@ defmodule Aesir.ZoneServer.Npc.Shop do
   @typedoc "A vendor placement and its buy list and discount policy."
   typedstruct enforce: true do
     field :id, String.t()
+    field :gid, non_neg_integer() | nil, default: nil
+    field :move_name, String.t() | nil, default: nil
     field :map, String.t()
     field :x, non_neg_integer()
     field :y, non_neg_integer()
@@ -61,6 +63,8 @@ defmodule Aesir.ZoneServer.Npc.Shop.Registry do
   independently clickable rather than collapsing onto one.
   """
   @spec entity_id(Shop.t()) :: non_neg_integer()
+  def entity_id(%Shop{gid: gid}) when is_integer(gid), do: gid
+
   def entity_id(%Shop{} = shop) do
     @shop_entity_id_base + :erlang.phash2({shop.map, shop.x, shop.y, shop.id})
   end

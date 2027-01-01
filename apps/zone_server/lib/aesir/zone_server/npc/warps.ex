@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Npc.Warps do
 
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapData
+  alias Aesir.ZoneServer.Npc.MoveTarget
   alias Aesir.ZoneServer.Npc.Warp
   alias Aesir.ZoneServer.Npc.Warps.Loader
 
@@ -82,7 +83,7 @@ defmodule Aesir.ZoneServer.Npc.Warps do
 
   @spec load() :: Loader.index()
   defp load do
-    sanitized = Loader.load() |> sanitize()
+    sanitized = MoveTarget.index(:warp, sanitize(Loader.load()))
     count = sanitized.by_map |> Map.values() |> Enum.map(&length/1) |> Enum.sum()
     Logger.info("Loaded #{count} warps across #{map_size(sanitized.by_map)} maps")
     sanitized

@@ -14,7 +14,7 @@ defmodule Aesir.ZoneServer.Npc.Shops.Loader do
 
   @type index :: %{by_map: %{String.t() => [Shop.t()]}}
 
-  @cache_file "shops.etf"
+  @cache_file "shops_v2.etf"
 
   @spec load() :: index()
   def load, do: "shops" |> DataLoader.load(@cache_file, &build/1) |> index()

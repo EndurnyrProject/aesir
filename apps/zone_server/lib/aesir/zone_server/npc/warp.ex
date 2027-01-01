@@ -23,6 +23,9 @@ defmodule Aesir.ZoneServer.Npc.Warp do
   @typedoc "A warp's trigger area, landing cell, display, concealment policy and starting state."
   typedstruct enforce: true do
     field :id, String.t()
+    field :gid, non_neg_integer() | nil, default: nil
+    field :move_name, String.t() | nil, default: nil
+    field :dir, non_neg_integer(), default: 0
     field :map, String.t()
     field :to_map, String.t()
     field :x, non_neg_integer()
@@ -84,6 +87,8 @@ defmodule Aesir.ZoneServer.Npc.Warp.Registry do
   it disjoint from player `character_id`s and mob `instance_id`s.
   """
   @spec entity_id(Warp.t()) :: non_neg_integer()
+  def entity_id(%Warp{gid: gid}) when is_integer(gid), do: gid
+
   def entity_id(%Warp{} = warp) do
     @warp_entity_id_base + :erlang.phash2({warp.map, warp.x, warp.y})
   end

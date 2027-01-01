@@ -13,7 +13,7 @@ defmodule Aesir.ZoneServer.Npc.Warps.Loader do
 
   @type index :: %{by_map: %{String.t() => [Warp.t()]}}
 
-  @cache_file "warps_v3.etf"
+  @cache_file "warps_v4.etf"
 
   @spec load() :: index()
   def load, do: "warps" |> DataLoader.load(@cache_file, &build/1) |> index()
