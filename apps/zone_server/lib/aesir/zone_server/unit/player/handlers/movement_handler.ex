@@ -1967,15 +1967,23 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   end
 
   @doc "Invalidate one placement, resolving its pose on receipt rather than replaying an old spawn."
-  @spec refresh_placement(SessionState.t(), integer(), MoveTarget.t()) :: SessionState.t()
-  def refresh_placement(%{game_state: player} = state, char_id, {kind, gid, map} = target) do
+  @spec refresh_placement(SessionState.t(), integer(), MoveTarget.t(), :old | :new) ::
+          SessionState.t()
+  def refresh_placement(
+        %{game_state: player} = state,
+        char_id,
+        {kind, gid, map} = target,
+        audience
+      ) do
     with %{character_id: ^char_id, map_name: ^map} <- player,
          {:ok, pid} when pid == self() <- UnitRegistry.get_player_pid(char_id),
          {:ok, {_, _, ^map}} <- SpatialIndex.get_unit_position(:player, char_id),
          {:ok, p} <- Relocation.read(target) do
       key = visible_set(kind)
       visible = Map.fetch!(player, key)
-      if MapSet.member?(visible, gid), do: send_npc_vanish_packet_to(char_id, gid)
+      # A direct reveal can reach an old observer between visibility scans.
+      if audience == :old or MapSet.member?(visible, gid),
+        do: send_npc_vanish_packet_to(char_id, gid)
 
       updated =
         if show_placement(player, p, gid),

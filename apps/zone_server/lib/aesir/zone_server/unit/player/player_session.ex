@@ -1738,8 +1738,8 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
   end
 
   @impl true
-  def handle_cast({:npc, {:relocated, char_id, target}}, state) do
-    {:noreply, MovementHandler.refresh_placement(state, char_id, target)}
+  def handle_cast({:npc, {:relocated, char_id, target, audience}}, state) do
+    {:noreply, MovementHandler.refresh_placement(state, char_id, target, audience)}
   end
 
   def handle_cast({:npc, {:touch_handoff, gid, excluded}}, state) do

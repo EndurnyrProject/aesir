@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.CommandMap do
     `:equip_slot`, `:skill`) tells the codegen how to render/resolve the argument. A call
     with more arguments than declared types is truncated to the declared arity
     (trailing/optional buildin args, e.g. `setnpcdisplay`'s size, are dropped).
+    An explicit `arity` range instead keeps unsupported forms as stubs.
   - `%{shape: :nullary, dsl: name}` — a no-argument effect (`nude`) → `name(ctx)`;
     any trailing rAthena arg (e.g. the optional char id) is dropped.
   - `%{shape: :heal, dsl: name}` — `heal <hp>,<sp>` → `name(ctx, hp: _, sp: _)`.
@@ -291,6 +292,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.CommandMap do
     "itemskill" => %{dsl: "itemskill", args: [:skill_opts]},
     "donpcevent" => %{shape: :ref1, dsl: "donpcevent"},
     "doevent" => %{shape: :ref1, dsl: "doevent"},
+    "movenpc" => %{dsl: "movenpc", args: [:string, :int, :int, :int], arity: 3..4},
     "npctalk" => %{shape: :npctalk, dsl: "npctalk"},
     "enablenpc" => %{shape: :opt1, dsl: "enablenpc"},
     "disablenpc" => %{shape: :opt1, dsl: "disablenpc"},

@@ -107,7 +107,10 @@ defmodule Aesir.ZoneServer.Npc.ProximityTest do
     do: build(:npc_placement, map: "prox_map", x: x, y: y, unique_name: name)
 
   defp stub_placements(placements),
-    do: stub(Registry, :entries, fn -> Enum.map(placements, &{__MODULE__, &1}) end)
+    do:
+      stub(Registry, :live_on, fn map ->
+        for p <- placements, p.map == map, do: {__MODULE__, p}
+      end)
 
   defp put_flags(placement, enabled?, hidden?, cloaked?) do
     gid = Registry.entity_id(placement)

@@ -94,6 +94,12 @@ defmodule Aesir.ZoneServer.NpcTranspilerIntegrationTest do
 
     @impl true
     def handle_cast(_message, state), do: {:noreply, state}
+
+    @impl true
+    def handle_info({:send, _channel, _packet} = message, state) do
+      send(state.connection_pid, message)
+      {:noreply, state}
+    end
   end
 
   setup :set_mimic_from_context

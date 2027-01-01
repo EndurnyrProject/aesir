@@ -69,9 +69,34 @@ defmodule Aesir.ZoneServer.Script.MovenpcTest do
   end
 
   test "shops and entrances move by name", %{ctx: ctx} do
-    for catalog <- [Shops, Warps] do
-      p = catalog.all() |> Map.fetch!("prontera") |> Enum.find(&((&1.move_name || &1.id) != ""))
-      name = p.move_name || p.id
+    shop = %Aesir.ZoneServer.Npc.Shop{
+      id: "Shop#move",
+      map: "prontera",
+      x: 3,
+      y: 4,
+      dir: 2,
+      sprite: 85
+    }
+
+    warp = %Aesir.ZoneServer.Npc.Warp{
+      id: "Gate#move",
+      map: "prontera",
+      x: 5,
+      y: 6,
+      to_map: "alberta",
+      to_x: 1,
+      to_y: 1
+    }
+
+    for {catalog, p} <- [{Shops, shop}, {Warps, warp}] do
+      old = :persistent_term.get(catalog, nil)
+
+      on_exit(fn ->
+        if old, do: :persistent_term.put(catalog, old), else: :persistent_term.erase(catalog)
+      end)
+
+      :persistent_term.put(catalog, %{by_map: %{"prontera" => [p]}})
+      name = p.id
       assert {:ok, t} = MoveTarget.resolve(name)
       assert ^ctx = Dsl.movenpc(ctx, name, 21, 22)
       assert {:ok, %{x: 21, y: 22}} = Relocation.current(t)

@@ -296,7 +296,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomHandlerTest do
     test "an NPC within three cells refuses with the NV_BASIC NPC-nearby failure" do
       test_pid = self()
       npc = %Placement{map: "test_map", x: 97, y: 103, sprite: 1, name: "n", unique_name: "n"}
-      stub(NpcRegistry, :entries, fn -> [{__MODULE__, npc}] end)
+      stub(NpcRegistry, :live_on, fn "test_map" -> [{__MODULE__, npc}] end)
 
       stub(Broadcast, :to_player, fn 1, packet ->
         send(test_pid, {:to_player, packet})

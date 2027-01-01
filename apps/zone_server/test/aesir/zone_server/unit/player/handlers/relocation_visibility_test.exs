@@ -55,7 +55,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RelocationVisibilityTest do
   end
 
   defp refresh(state) do
-    assert_receive {:"$gen_cast", {:npc, {:relocated, _, _}} = msg}
+    assert_receive {:"$gen_cast", {:npc, {:relocated, _, _, _}} = msg}
     {:noreply, next} = PlayerSession.handle_cast(msg, state)
     next
   end
@@ -104,6 +104,18 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.RelocationVisibilityTest do
                      {:send_packet, %UnitSpawn{gid: ^gid, x: 31, dir: 5, name: "Greeter"}}}
 
     assert_received {:"$gen_cast", {:send_packet, %{title: "Room"}}}
+  end
+
+  test "moving away removes a direct reveal even before the next visibility scan", %{
+    state: state,
+    gid: gid,
+    target: target
+  } do
+    # A reveal broadcasts a spawn without inserting the GID in the player's scan set.
+    revealed = put_in(state.game_state.visible_npcs, MapSet.new())
+    :ok = Relocation.move(target, 100, 100, nil)
+    assert refresh(revealed) == revealed
+    assert_received {:"$gen_cast", {:send_packet, %UnitDespawn{gid: ^gid}}}
   end
 
   test "old and new audiences receive the right presentation", %{

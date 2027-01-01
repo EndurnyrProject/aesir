@@ -1096,7 +1096,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
     end
 
     test "reads the running NPC's map and coordinates" do
-      stub(NpcRegistry, :module_for_unit, fn 7777 ->
+      stub(NpcRegistry, :current_for_unit, fn 7777 ->
         {:ok, {__MODULE__, %{map: "payg_cas01", x: 87, y: 35}}}
       end)
 
@@ -1104,8 +1104,19 @@ defmodule Aesir.ZoneServer.Script.DslTest do
     end
 
     test "reads a named NPC's position and returns :error when it does not resolve" do
+      placement = %Aesir.ZoneServer.Npc.Placement{
+        map: "prontera",
+        x: 1,
+        y: 2,
+        unique_name: "Lospii#prt",
+        sprite: 85,
+        gid: 7778
+      }
+
+      stub(NpcRegistry, :current_for_unit, fn 7778 -> {:ok, {__MODULE__, placement}} end)
+
       stub(NpcRegistry, :by_name, fn
-        "Lospii#prt" -> [{__MODULE__, %{map: "prontera", x: 1, y: 2}}]
+        "Lospii#prt" -> [{__MODULE__, placement}]
         _other -> []
       end)
 

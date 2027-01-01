@@ -56,9 +56,8 @@ defmodule Aesir.ZoneServer.Npc.Relocation do
   defp writer(nil), do: Process.whereis(LocalWriter)
 
   defp writer(map) do
-    if Placement.placed?(map) or Owner.local?(map),
-      do: Coordinator.writer(map),
-      else: Process.whereis(LocalWriter)
+    Coordinator.writer(map) ||
+      if not (Placement.placed?(map) or Owner.local?(map)), do: Process.whereis(LocalWriter)
   end
 
   @doc false
@@ -74,14 +73,19 @@ defmodule Aesir.ZoneServer.Npc.Relocation do
       old = viewers(map, live)
       :ok = publish(map || Placement.world(), updated)
 
-      Enum.each(MapSet.union(old, viewers(map, pose)), fn {char_id, pid} ->
-        GenServer.cast(pid, {:npc, {:relocated, char_id, target}})
-      end)
+      refresh(target, old, viewers(map, pose))
     else
       {:error, _} = error -> error
       false -> {:error, :map_unavailable}
       :error -> {:error, :not_found}
     end
+  end
+
+  defp refresh(target, old, new) do
+    Enum.each(MapSet.union(old, new), fn {char_id, pid} = viewer ->
+      audience = if MapSet.member?(old, viewer), do: :old, else: :new
+      GenServer.cast(pid, {:npc, {:relocated, char_id, target, audience}})
+    end)
   end
 
   defp viewers(nil, _), do: MapSet.new()

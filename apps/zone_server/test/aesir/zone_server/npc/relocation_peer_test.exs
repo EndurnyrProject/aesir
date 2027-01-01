@@ -9,6 +9,8 @@ defmodule Aesir.ZoneServer.Npc.RelocationPeerTest do
   alias Aesir.ZoneServer.Npc.Relocation
   alias Aesir.ZoneServer.Placement
   alias Aesir.ZoneServer.RelocationPeer
+  alias Aesir.ZoneServer.Script.Ctx
+  alias Aesir.ZoneServer.Script.Dsl
   alias Aesir.ZoneServer.ZonePeer
 
   @moduletag :distributed
@@ -22,13 +24,18 @@ defmodule Aesir.ZoneServer.Npc.RelocationPeerTest do
     :erpc.call(peer, Application, :load, [:zone_server])
     :erpc.call(peer, MapCache, :init, [])
     {:ok, pid} = :erpc.call(peer, GenServer, :start, [RelocationPeer, {map, self()}])
-    {_, p} = Enum.find(Registry.entries(), fn {_, p} -> p.map == map and p.unique_name != "" end)
+
+    {module, p} =
+      Enum.find(Registry.entries(), fn {_, p} -> p.map == map and p.unique_name != "" end)
+
     target = {:script, Registry.entity_id(p), map}
     assert {:ok, ^p} = :erpc.call(peer, MoveTarget, :base, [target])
-    task = Task.async(fn -> Relocation.move(target, 14, 15, 2) end)
+    ctx = Ctx.detached(module, Registry.entity_id(p))
+    task = Task.async(fn -> Dsl.movenpc(ctx, p.move_name, 14, 15, 2) end)
     assert_receive {:committed, ^pid}, 3000
     send(pid, :release)
-    assert Task.await(task) == :ok
+    assert Task.await(task) == ctx
+    assert Dsl.getmapxy(ctx, :npc) == {map, 14, 15}
     assert {:ok, %{x: 14, y: 15}} = Relocation.current(target)
 
     task =

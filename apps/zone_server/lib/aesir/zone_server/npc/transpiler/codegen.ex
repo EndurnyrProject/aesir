@@ -1832,6 +1832,11 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
     end
   end
 
+  defp emit_mapped(name, %{arity: min..max//1}, args, env) when length(args) not in min..max//1 do
+    {pre, args} = hoist_all(args, env)
+    {pre ++ [todo_stmt(name, args, env)], :cont}
+  end
+
   defp emit_mapped(_name, %{dsl: dsl, args: types}, args, env) do
     {pre, args} = hoist_all(args, env)
 
