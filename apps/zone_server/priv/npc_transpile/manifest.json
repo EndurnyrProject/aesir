@@ -24553,6 +24553,2198 @@
       }
     ]
   },
+  "other/hugel_bingo.txt|function|Func_BingoResult|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Functions.FuncBingoresult",
+    "output_hash": "2ebab1179b45b3fff0b6075d8b0b8bf1d51aca6fb30469495e2e58b6a8957eaf",
+    "output_path": "lib/aesir/zone_server/content/npc/functions/func_bingoresult.ex",
+    "source_hash": "c5f54923cfbde0d22e15ca7940194567b49a57843752047e6b7a82f055384fd5",
+    "spawns": []
+  },
+  "other/hugel_bingo.txt|function|Func_Bingo|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Functions.FuncBingo",
+    "output_hash": "ca55ae14e25673f6f68e7f2ce93e42f311fdf55147fb8139534d8e6865a85b0d",
+    "output_path": "lib/aesir/zone_server/content/npc/functions/func_bingo.ex",
+    "source_hash": "60a6888b54d269ea0e4958948fac24a9322e1e25ab10d69c49397cb500cb8d8a",
+    "spawns": []
+  },
+  "other/hugel_bingo.txt|script|1a#bingo|que_bingo:49:125": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.HugelBingo.M1a",
+    "output_hash": "0694698d40d9c77b789bcab7c7894b4afc13db7664089719a8c3289473cead18",
+    "output_path": "lib/aesir/zone_server/content/npc/other/hugel_bingo/1a.ex",
+    "source_hash": "f1cc7c90db884b2abbba938bcac05a6c38817a86e443c9d08168b63f1eb6a739",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "1a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "1a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "2a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "2a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "3a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "3a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "4a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "4a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "5a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "5a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "6a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "6a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "7a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "7a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "8a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "8a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "9a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "9a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "10a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "10a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "11a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "11a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "12a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "12a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "13a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "13a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "14a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "14a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "15a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "15a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "16a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "16a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "17a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "17a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "18a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "18a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "19a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "19a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "20a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "20a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "21a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "21a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "22a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "22a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "23a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "23a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "24a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "24a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "25a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "25a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "1b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "1b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "2b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "2b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "3b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "3b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "4b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "4b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "5b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "5b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "6b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "6b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "7b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "7b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "8b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "8b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "9b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "9b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "10b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "10b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "11b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "11b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "12b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "12b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "13b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "13b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "14b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "14b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "15b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "15b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "16b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "16b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "17b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "17b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "18b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "18b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "19b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "19b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "20b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "20b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "21b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "21b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "22b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "22b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "23b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "23b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "24b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "24b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "25b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "25b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "1c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "1c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "2c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "2c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "3c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "3c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "4c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "4c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "5c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "5c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "6c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "6c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "7c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "7c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "8c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "8c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "9c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "9c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "10c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "10c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "11c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "11c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "12c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "12c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "13c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "13c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "14c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "14c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "15c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "15c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "16c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "16c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "17c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "17c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "18c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "18c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "19c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "19c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "20c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "20c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "21c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "21c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "22c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "22c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "23c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "23c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "24c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "24c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "25c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "25c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "1d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "1d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "2d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "2d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "3d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "3d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "4d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "4d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "5d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "5d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "6d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "6d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "7d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "7d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "8d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "8d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "9d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "9d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "10d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "10d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "11d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "11d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "12d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "12d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "13d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "13d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "14d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "14d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "15d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "15d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "16d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "16d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "17d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "17d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "18d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "18d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "19d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "19d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "20d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "20d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "21d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "21d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "22d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "22d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "23d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "23d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "24d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "24d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "25d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "25d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "1e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "1e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "2e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "2e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "3e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "3e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "4e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "4e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "5e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "5e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "6e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "6e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "7e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "7e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "8e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "8e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "9e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "9e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "10e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "10e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "11e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "11e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "12e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "12e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "13e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "13e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "14e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "14e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "15e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "15e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "16e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "16e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "17e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "17e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "18e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "18e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "19e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "19e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "20e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "20e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "21e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "21e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "22e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "22e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "23e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "23e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "24e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "24e#bingo",
+        "x": 45,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "25e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "25e#bingo",
+        "x": 45,
+        "y": 121
+      }
+    ]
+  },
+  "other/hugel_bingo.txt|script|Arcade Helper#1|que_bingo:49:31": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.HugelBingo.ArcadeHelper",
+    "output_hash": "d202a780ab8ed9a179f15369724e7bfe09489f1eb39af208ba1ad48e990c3466",
+    "output_path": "lib/aesir/zone_server/content/npc/other/hugel_bingo/arcade_helper.ex",
+    "source_hash": "983bfda5454ec179d8dd4e2f9a2c0b500f5b0a8a114b555f940cb5624abba3f1",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "que_bingo",
+        "name": "Arcade Helper",
+        "scope": "shared",
+        "sprite": 47,
+        "unique_name": "Arcade Helper#1",
+        "x": 49,
+        "y": 31
+      },
+      {
+        "dir": 4,
+        "map": "que_bingo",
+        "name": "Arcade Helper",
+        "scope": "shared",
+        "sprite": 66,
+        "unique_name": "Arcade Helper#2",
+        "x": 42,
+        "y": 31
+      }
+    ]
+  },
+  "other/hugel_bingo.txt|script|Arcade Owner|que_bingo:54:17": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.HugelBingo.ArcadeOwner",
+    "output_hash": "2f36002c6a644dc2d0c92aeb326bd2392773a7991139426488e5239599659e46",
+    "output_path": "lib/aesir/zone_server/content/npc/other/hugel_bingo/arcade_owner.ex",
+    "source_hash": "ee4d7e5170d4bb019435a89ee540d29e2cb1416aa8694b8eb0de3cfe164d1110",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "que_bingo",
+        "name": "Arcade Owner",
+        "scope": "shared",
+        "sprite": 712,
+        "x": 54,
+        "y": 17
+      }
+    ]
+  },
+  "other/hugel_bingo.txt|script|Bingo Waiting Room|que_bingo:48:84": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.HugelBingo.BingoWaitingRoom",
+    "output_hash": "603c4555ce229f0c00b1495baf471199bffddd35c0f96c67acbda883509f0629",
+    "output_path": "lib/aesir/zone_server/content/npc/other/hugel_bingo/bingo_waiting_room.ex",
+    "source_hash": "0a9bb4fcf569b4976f5912ecf6520221196754669d800829d411c92d837d9896",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "que_bingo",
+        "name": "Bingo Waiting Room",
+        "scope": "shared",
+        "sprite": 124,
+        "x": 48,
+        "y": 84
+      }
+    ]
+  },
+  "other/hugel_bingo.txt|script|end#bingo|que_bingo:89:59": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.HugelBingo.End",
+    "output_hash": "73697a17eb49a1bc8f6b02f0c14f209d03f8eb15986f2b7e181a33ba1dc605d1",
+    "output_path": "lib/aesir/zone_server/content/npc/other/hugel_bingo/end.ex",
+    "source_hash": "dfb8a70f5e8a8273b9cb50be4a7959db98f625933049a8c9a0724ecfadf4b018",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "end",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          4,
+          4
+        ],
+        "unique_name": "end#bingo",
+        "x": 89,
+        "y": 59
+      }
+    ]
+  },
+  "other/hugel_bingo.txt|script|end1a#bingo|que_bingo:49:125": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.HugelBingo.End1a",
+    "output_hash": "9e7efb156f7dc8ffd3faec73f4fa2a456c0e52e439564f11fde78f48d6b197ba",
+    "output_path": "lib/aesir/zone_server/content/npc/other/hugel_bingo/end1a.ex",
+    "source_hash": "6e2d8ec2ac930307aaaec797e17e3fa742984cb2254d9611857738abd0051ef8",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "end1a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "end1a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "end1b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "end1b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "end1c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "end1c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "end1d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "end1d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "end1e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "end1e#bingo",
+        "x": 45,
+        "y": 121
+      }
+    ]
+  },
+  "other/hugel_bingo.txt|script|go3#bingo|que_bingo:49:136": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.HugelBingo.Go3",
+    "output_hash": "78d8744aecb27f6898cdc3b70132b0dcfaa2e3c89c0c032cb341ab557a28fdcf",
+    "output_path": "lib/aesir/zone_server/content/npc/other/hugel_bingo/go3.ex",
+    "source_hash": "8c27c8806d465e0d74adc5fbbcb34dde6fe8afdbff16b0b920ae2e20f7e0d50a",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "go3",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "go3#bingo",
+        "x": 49,
+        "y": 136
+      }
+    ]
+  },
+  "other/hugel_bingo.txt|script|out3#bingo|que_bingo:50:138": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.HugelBingo.Out3",
+    "output_hash": "25ea30d871581398dad13e1b36fbdc3f4ddd288990fbb1d6d16b2a7bfef844f0",
+    "output_path": "lib/aesir/zone_server/content/npc/other/hugel_bingo/out3.ex",
+    "source_hash": "2e6818957fadd5b140b155d023b8be5eba20908c0b7b1f9d751f1f9672738c25",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "que_bingo",
+        "name": "out3",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          5,
+          8
+        ],
+        "unique_name": "out3#bingo",
+        "x": 50,
+        "y": 138
+      }
+    ]
+  },
+  "other/hugel_bingo.txt|script|plate1#bingo|que_bingo:49:125": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.HugelBingo.Plate1",
+    "output_hash": "2a6e9a6432a4d1ab78dc21721a2ad5443a1b72b996d53a7c83a99d653583f0cb",
+    "output_path": "lib/aesir/zone_server/content/npc/other/hugel_bingo/plate1.ex",
+    "source_hash": "40a5ad688cca160df45abc50d5155c6856ecaacdf07fbdfbb733f0d2cd951ea6",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "plate1",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "plate1#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "plate2",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "plate2#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "plate3",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "plate3#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "plate4",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "plate4#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "plate5",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "plate5#bingo",
+        "x": 45,
+        "y": 121
+      }
+    ]
+  },
+  "other/hugel_bingo.txt|script|start#bingo|que_bingo:51:51": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.HugelBingo.Start",
+    "output_hash": "10d68384debe704c8dd54a53b15c9e2a2f0f57ab4499fc6d2cb97ea154a03ec7",
+    "output_path": "lib/aesir/zone_server/content/npc/other/hugel_bingo/start.ex",
+    "source_hash": "07d256b606216fb3eb46a47db33d130605afac2b27291fab85b262abb2a45d35",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "start",
+        "scope": "shared",
+        "sprite": 139,
+        "unique_name": "start#bingo",
+        "x": 51,
+        "y": 51
+      }
+    ]
+  },
+  "other/hugel_bingo.txt|script|start2#bingo|que_bingo:52:52": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.HugelBingo.Start2",
+    "output_hash": "2addd3f0a5613f56eb89270dce87e7b6aabac7e1fad96149d3e6ac6958922a47",
+    "output_path": "lib/aesir/zone_server/content/npc/other/hugel_bingo/start2.ex",
+    "source_hash": "cfd46d8458e7acf6d8da6fb8f3700e7bd9a07f55972c5bd6ae10fc849eab1cb5",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "start2",
+        "scope": "shared",
+        "sprite": 139,
+        "unique_name": "start2#bingo",
+        "x": 52,
+        "y": 52
+      }
+    ]
+  },
+  "other/hugel_bingo.txt|script|win1a#bingo|que_bingo:79:19": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.HugelBingo.Win1a",
+    "output_hash": "2fcfb5170e8d01163da24027995a96535962ab5dd748bf68d60a785e4e05f544",
+    "output_path": "lib/aesir/zone_server/content/npc/other/hugel_bingo/win1a.ex",
+    "source_hash": "2a0498cd76ecdfe25ea2078ec78512bfb57f2ee80784a3f0632b55aa67756039",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "win1a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          4,
+          4
+        ],
+        "unique_name": "win1a#bingo",
+        "x": 79,
+        "y": 19
+      }
+    ]
+  },
+  "other/hugel_bingo.txt|script|win2a#bingo|que_bingo:49:125": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.HugelBingo.Win2a",
+    "output_hash": "5a82c85eaeeae640e2df7137b9e82ba7bceeb0b4c031f137a4d902334edc93de",
+    "output_path": "lib/aesir/zone_server/content/npc/other/hugel_bingo/win2a.ex",
+    "source_hash": "49bd7e312622f2405a76637c7fc50b799335c8d6fc25ce434a5cc50e764f11d2",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "win2a",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "win2a#bingo",
+        "x": 49,
+        "y": 125
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "win2b",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "win2b#bingo",
+        "x": 53,
+        "y": 121
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "win2c",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "win2c#bingo",
+        "x": 51,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "win2d",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "win2d#bingo",
+        "x": 46,
+        "y": 116
+      },
+      {
+        "dir": 0,
+        "map": "que_bingo",
+        "name": "win2e",
+        "scope": "shared",
+        "sprite": 139,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "win2e#bingo",
+        "x": 45,
+        "y": 121
+      }
+    ]
+  },
   "pre-re/guides/guides_alberta.txt|script|Guide#alb::AlbGuide|alberta:23:238": {
     "module": "Aesir.ZoneServer.Content.Npc.PreRe.Guides.GuidesAlberta.Guide",
     "output_hash": "79f0b7f99af7da460b6238322dae13d28f93984e6e5bae4b6c84b4618e5ed633",
