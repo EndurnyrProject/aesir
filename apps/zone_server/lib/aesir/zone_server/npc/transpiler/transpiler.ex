@@ -591,8 +591,9 @@ defmodule Aesir.ZoneServer.Npc.Transpiler do
       (MapSet.size(owner_keys) == 0 or owner_keys == MapSet.new([Manifest.key(entry)]))
   end
 
-  defp dedupe_key(%{kind: :script} = entry), do: ModuleName.dir_slug(entry)
-  defp dedupe_key(entry), do: {entry.kind, entry.scope}
+  defp dedupe_key(%{kind: :function, scope: scope}), do: {:function, scope}
+  defp dedupe_key(%{kind: :floating, scope: :renewal}), do: {:floating, :renewal}
+  defp dedupe_key(entry), do: ModuleName.dir_slug(entry)
 
   defp coord_slug(%{x: x, y: y}, base), do: "#{base}_#{x}_#{y}"
   defp coord_slug(_entry, _base), do: nil

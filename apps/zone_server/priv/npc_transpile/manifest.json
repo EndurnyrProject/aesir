@@ -636,9 +636,9 @@
     ]
   },
   "airports/izlude.txt|floating|::Airship_Staff_izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Airports.Izlude.AirshipStaffIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Airports.Izlude.AirshipStaffIzlude",
     "output_hash": "ccc23b09917f829bacf7739c7648ab53051fd9e02022894b7661054cb29e164b",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/airports/izlude/airship_staff_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/airports/izlude/airship_staff_izlude.ex",
     "source_hash": "e668173b3c8ec010dad640bb5465aecbf8410cf045c5c826ed5564c4414d5c25",
     "spawns": [
       {
@@ -1690,9 +1690,9 @@
     ]
   },
   "cities/amatsu.txt|floating|::Sea_Captain_amatsu|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Amatsu.SeaCaptainAmatsu",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Amatsu.SeaCaptainAmatsu",
     "output_hash": "cdf9a8145e40118def6c2e2cffaca0bfc8be32b764778764d30af92728501057",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/amatsu/sea_captain_amatsu.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/amatsu/sea_captain_amatsu.ex",
     "source_hash": "cbc0c970b6e607560ebbb7196899d850d21bee1a19c48a037d06c3b8a0f04695",
     "spawns": [
       {
@@ -1951,9 +1951,9 @@
     ]
   },
   "cities/ayothaya.txt|floating|::Aibakthing_ayothaya|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Ayothaya.AibakthingAyothaya",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Ayothaya.AibakthingAyothaya",
     "output_hash": "97129dcad8072d860a8576f1219487fcee0a9860eb986e849b6896e134ed4815",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/ayothaya/aibakthing_ayothaya.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/ayothaya/aibakthing_ayothaya.ex",
     "source_hash": "b22faaa2294a182893024f33a8553d1d326348057c28e3a6c89608ff67a7ba27",
     "spawns": [
       {
@@ -2105,9 +2105,9 @@
     ]
   },
   "cities/brasilis.txt|floating|::Crewman_bra2|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Brasilis.CrewmanBra2",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Brasilis.CrewmanBra2",
     "output_hash": "b929219bfefbff9ef90aba598ae3b07495fb76ca10bc29b1a5d8a144758da064",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/brasilis/crewman_bra2.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/brasilis/crewman_bra2.ex",
     "source_hash": "e2675d282b4c2d9a36b3e5fe72f6de29f8385f8eb3e65f613c9e06844eca01c6",
     "spawns": [
       {
@@ -4008,9 +4008,9 @@
     ]
   },
   "cities/gonryun.txt|floating|::Kunlun_Envoy_gonryun|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Gonryun.KunlunEnvoyGonryun",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Gonryun.KunlunEnvoyGonryun",
     "output_hash": "461a3b5dcdd25477c09e54d18b7c54830dcc9820ca50db2a850f93bda6c4b54e",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/gonryun/kunlun_envoy_gonryun.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/gonryun/kunlun_envoy_gonryun.ex",
     "source_hash": "bbda10cf2464240d20b485c2d28d5b312a0c7b84f63d19444e2709840ad46f20",
     "spawns": [
       {
@@ -4442,9 +4442,9 @@
     ]
   },
   "cities/izlude.txt|floating|::Bonne_izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Izlude.BonneIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Izlude.BonneIzlude",
     "output_hash": "499e81a29c0c1fb1146352b250f753f190a987d0f3b021dfd990415635771a07",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/izlude/bonne_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/izlude/bonne_izlude.ex",
     "source_hash": "867c8223f7691079491a582f393651eced47b4226b16f69df32ddbe3696a2bf4",
     "spawns": [
       {
@@ -4510,9 +4510,9 @@
     ]
   },
   "cities/izlude.txt|floating|::Cebalis_izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Izlude.CebalisIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Izlude.CebalisIzlude",
     "output_hash": "f47999bd50a66fb4a1918b2759e9ea468756b8bfd287edcc75a541f016900793",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/izlude/cebalis_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/izlude/cebalis_izlude.ex",
     "source_hash": "7e13eeea55b4d6c6742ada510c1ab4d6961be8ad5c5979ea7fbb774fa72b2648",
     "spawns": [
       {
@@ -4578,9 +4578,9 @@
     ]
   },
   "cities/izlude.txt|floating|::Charfri_izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Izlude.CharfriIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Izlude.CharfriIzlude",
     "output_hash": "e088a81aab1b065866ed160ad837d8406f560951a102aeccf76a4530ccd22560",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/izlude/charfri_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/izlude/charfri_izlude.ex",
     "source_hash": "de8c57fe4fe427d9791d77041e8042a35ed31864f5869108434da0c472f5208b",
     "spawns": [
       {
@@ -4646,9 +4646,9 @@
     ]
   },
   "cities/izlude.txt|floating|::Cuskoal_izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Izlude.CuskoalIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Izlude.CuskoalIzlude",
     "output_hash": "06f57b7bd9642ba567ba12b0e40a3c8ab0860f434c95d96b88ae016abdd035a6",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/izlude/cuskoal_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/izlude/cuskoal_izlude.ex",
     "source_hash": "90e7029c9aa0225be33b4c370ffcfe3fdb7e01c1771d61d6451eca92fc39368c",
     "spawns": [
       {
@@ -4714,9 +4714,9 @@
     ]
   },
   "cities/izlude.txt|floating|::Dega_izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Izlude.DegaIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Izlude.DegaIzlude",
     "output_hash": "46ff1ecdbdd41c0730c644e64b1443fa6adbd953eda67f901d44982ca6f79eaf",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/izlude/dega_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/izlude/dega_izlude.ex",
     "source_hash": "35b3df18476ee9c50f0c313088dc679fc4c4a58a277ef9f467614c3a7f09146b",
     "spawns": [
       {
@@ -4782,9 +4782,9 @@
     ]
   },
   "cities/izlude.txt|floating|::Kylick_izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Izlude.KylickIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Izlude.KylickIzlude",
     "output_hash": "3c8e78309275f12fb3a4c877544d61dd93acbd3a49c9c8e8135eac54e4bbe067",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/izlude/kylick_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/izlude/kylick_izlude.ex",
     "source_hash": "0a9226450a862a617802a2122cf7fb8a061f1df2752e4f79e9e8c619882bfc6c",
     "spawns": [
       {
@@ -4850,9 +4850,9 @@
     ]
   },
   "cities/izlude.txt|floating|::Red_izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Izlude.RedIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Izlude.RedIzlude",
     "output_hash": "8322c188ec0dc74138210c35c7e819c8b1d0a206ce86503cf3f315f39de08a1a",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/izlude/red_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/izlude/red_izlude.ex",
     "source_hash": "5fe08e241f78c411299258102e0331362187c5f98252a151bf800cbf675bf3d9",
     "spawns": [
       {
@@ -4918,9 +4918,9 @@
     ]
   },
   "cities/izlude.txt|floating|::Sailor_izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Izlude.SailorIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Izlude.SailorIzlude",
     "output_hash": "2da2dd9238e4f48ec128d0f70ad29abbbe05288a061ea6539bf51a628187be42",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/izlude/sailor_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/izlude/sailor_izlude.ex",
     "source_hash": "99314c3ebabdcd87c271d6fd1bc58cdfb7ac6d70ff539b306d61fcb73a50d995",
     "spawns": [
       {
@@ -4986,9 +4986,9 @@
     ]
   },
   "cities/izlude.txt|floating|::Soldier_izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Izlude.SoldierIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Izlude.SoldierIzlude",
     "output_hash": "63ccc55cf9c66949ed65af193883bb69b67d4e0cdcfcd98b0f9d0c22af810ab9",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/izlude/soldier_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/izlude/soldier_izlude.ex",
     "source_hash": "854afbb55024e21c5d9fe3854c6aa366482f7bdfe166fe4c1eb4e28bfabb933a",
     "spawns": [
       {
@@ -5090,9 +5090,9 @@
     ]
   },
   "cities/jawaii.txt|floating|::Honeymoon_Helper_Izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Jawaii.HoneymoonHelperIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Jawaii.HoneymoonHelperIzlude",
     "output_hash": "69e9c3efb851310904693862e6186d0d00e3c5462e959caba36795c1de2b1c7a",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/jawaii/honeymoon_helper_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/jawaii/honeymoon_helper_izlude.ex",
     "source_hash": "c8acfe299e17492688a98b1f9a816a077b681a41098c68051691f6a2a036edf7",
     "spawns": []
   },
@@ -8038,9 +8038,9 @@
     ]
   },
   "cities/louyang.txt|floating|::Girl_louyang|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Louyang.GirlLouyang",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Louyang.GirlLouyang",
     "output_hash": "e0940e3f1b87c600d24380dafbc9f3cdbdabe7c367e8f5f986b5806b168b3395",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/louyang/girl_louyang.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/louyang/girl_louyang.ex",
     "source_hash": "629e230c2c833ef007498d209796a7f6f459071f04205adddeae9ab19b1d1237",
     "spawns": [
       {
@@ -8342,9 +8342,9 @@
     ]
   },
   "cities/lutie.txt|floating|Mr. Claus|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Lutie.MrClaus",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Lutie.MrClaus",
     "output_hash": "d5f841df3adbf266d3f4b1eb7213f2baf043b25b26acbbdc8033c8c6a3e53912",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/lutie/mr_claus.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/lutie/mr_claus.ex",
     "source_hash": "21f605c4d9ed90de928a5fc31ef759d746c9d046c62bcfa7134e7def10b4fe94",
     "spawns": [
       {
@@ -9613,9 +9613,9 @@
     ]
   },
   "cities/moscovia.txt|floating|::PR_Officer_moscovia|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Moscovia.PrOfficerMoscovia",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Moscovia.PrOfficerMoscovia",
     "output_hash": "0a41184bb3d0d1df29afb247ac4129a3a4464ec5ee46beed120a3ec90d258f15",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/moscovia/pr_officer_moscovia.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/moscovia/pr_officer_moscovia.ex",
     "source_hash": "76a11d6bd75693b0328ceb5c608789201ccc095022df94835f0cfba69f4ac446",
     "spawns": [
       {
@@ -9641,9 +9641,9 @@
     ]
   },
   "cities/moscovia.txt|floating|Soldier#mosk::MoscSoldier|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Moscovia.Soldier",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Moscovia.Soldier0",
     "output_hash": "8bbc1c819a4fafeb167fbb937ec1bd474a9b6fc8a0ae12bd329d2b8a4a8170af",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/moscovia/soldier.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/moscovia/soldier_0.ex",
     "source_hash": "c666b88af2bdd8cc96fa7860f3c93be96da7477fc77df8abc37a58d827a72c27",
     "spawns": [
       {
@@ -10123,9 +10123,9 @@
     ]
   },
   "cities/prontera.txt|floating|Guard#pront::prtguard|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Prontera.Guard",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Prontera.Guard",
     "output_hash": "0083452da710d71a7f4b25c616116695c0d92119444fffc7a199f725b2350c5e",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/prontera/guard.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/prontera/guard.ex",
     "source_hash": "214cf54cf8870806e2f3f26f8f633074696e0cdbe451674f383ef70b265f4904",
     "spawns": [
       {
@@ -12796,9 +12796,9 @@
     ]
   },
   "cities/yuno.txt|floating|::JunoSoldier1|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Yuno.Junosoldier1",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Yuno.Junosoldier1",
     "output_hash": "77063663e91fe0116034c81a93a289241018df56da9b69bf8233dc3bdbd09726",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/yuno/junosoldier1.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/yuno/junosoldier1.ex",
     "source_hash": "7cc6c50f2272c32fee0ec3b0d7d867b46ec257f565b96ef4c36723954495c35c",
     "spawns": [
       {
@@ -12824,9 +12824,9 @@
     ]
   },
   "cities/yuno.txt|floating|::JunoSoldier2|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Yuno.Junosoldier2",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Yuno.Junosoldier2",
     "output_hash": "166e2530b668a6257fca046e681f9343932f7868d3baf449616c51f25ea7faaf",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/yuno/junosoldier2.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/yuno/junosoldier2.ex",
     "source_hash": "6446131d6575196bc2a7e02fdebf8770fa9f114c6eccd3ef41953db2516e8d62",
     "spawns": [
       {
@@ -12852,9 +12852,9 @@
     ]
   },
   "cities/yuno.txt|floating|::JunoSoldier3|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Yuno.Junosoldier3",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Yuno.Junosoldier3",
     "output_hash": "7fabbf3bfd3723dfe82a7b11713e6060c4f8f182701da9f7d3c8e0c2ec145187",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/yuno/junosoldier3.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/yuno/junosoldier3.ex",
     "source_hash": "fd268af428aca479fed3ae78c9b9b8301b5c37c67f4c4d7ae67bbeed6194e755",
     "spawns": [
       {
@@ -12880,9 +12880,9 @@
     ]
   },
   "cities/yuno.txt|floating|::JunoSoldier4|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Yuno.Junosoldier4",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Yuno.Junosoldier4",
     "output_hash": "7df82e2b085181e818b37d7c93ba490b7f2947d2685833efb925585f0e1f361c",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/yuno/junosoldier4.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/yuno/junosoldier4.ex",
     "source_hash": "0f6d4d66e9d1b17521cf9f2b64e2a3dba9edcc57322ddd1e24f084388a5c33f8",
     "spawns": [
       {
@@ -12908,9 +12908,9 @@
     ]
   },
   "cities/yuno.txt|floating|::JunoSoldier5|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Yuno.Junosoldier5",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Yuno.Junosoldier5",
     "output_hash": "a669fb6948c4cd56db7a26c36804b775a4cf6d200fe622e2ef578729fa60df0b",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/yuno/junosoldier5.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/yuno/junosoldier5.ex",
     "source_hash": "3efc29e078b783745465bfba5c7d881adeb650b99d2152baa8581da11584ca9c",
     "spawns": [
       {
@@ -12936,9 +12936,9 @@
     ]
   },
   "cities/yuno.txt|floating|::JunoSoldier6|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Yuno.Junosoldier6",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Yuno.Junosoldier6",
     "output_hash": "d96a7f158fa027256497080a8e5a61d6589111dd1d22238a32a26eb0c5c28c63",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/yuno/junosoldier6.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/yuno/junosoldier6.ex",
     "source_hash": "dfa4325f7cb5b90bbbed117762f3535f9e24d1c9e27c02bdeb0dce19eef67263",
     "spawns": [
       {
@@ -12964,9 +12964,9 @@
     ]
   },
   "cities/yuno.txt|floating|::JunoSoldier7|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Cities.Yuno.Junosoldier7",
+    "module": "Aesir.ZoneServer.Content.Npc.Cities.Yuno.Junosoldier7",
     "output_hash": "b4bf459dd1773671922138a27b71b9ffaeeb94af7c338de050e0be3097776bfc",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/cities/yuno/junosoldier7.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/cities/yuno/junosoldier7.ex",
     "source_hash": "eca84a4201351f3c7444e522f20efd762abfdbad58de5aec0e8de50b059da22c",
     "spawns": [
       {
@@ -13204,9 +13204,9 @@
     ]
   },
   "jobs/1-1e/taekwon.txt|floating|Phoenix::PhoenixTKJobChange|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Jobs.M11e.Taekwon.PhoenixPhoenixtkjobchange",
+    "module": "Aesir.ZoneServer.Content.Npc.Jobs.M11e.Taekwon.PhoenixPhoenixtkjobchange",
     "output_hash": "9cb4f3e5b614855fe0e8ddbee4e944a8659f8fa9b741b6ea9c646ace030a724f",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/jobs/1_1e/taekwon/phoenix_phoenixtkjobchange.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/jobs/1_1e/taekwon/phoenix_phoenixtkjobchange.ex",
     "source_hash": "574cf990f190e5fa18f0867cafec55555cb2393974538398d20ff8d191cc1cf1",
     "spawns": [
       {
@@ -13232,9 +13232,9 @@
     ]
   },
   "jobs/2-1/assassin.txt|floating|#moc_assin_dup|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Jobs.M21.Assassin.MocAssinDup",
+    "module": "Aesir.ZoneServer.Content.Npc.Jobs.M21.Assassin.MocAssinDup",
     "output_hash": "e62abb53925e6316a8ef4a0324dc8c2274d331e173e782a24b8cc0ed4ae8fd3a",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/jobs/2_1/assassin/moc_assin_dup.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/jobs/2_1/assassin/moc_assin_dup.ex",
     "source_hash": "51fa05632ba96e1fd9ae84ddde098a7055ac391203005453f44e2d33f1bfa766",
     "spawns": [
       {
@@ -13982,23 +13982,23 @@
     ]
   },
   "jobs/2-1/knight.txt|floating|Knight1|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Jobs.M21.Knight.Knight1",
+    "module": "Aesir.ZoneServer.Content.Npc.Jobs.M21.Knight.Knight1",
     "output_hash": "791edaa62dbb16d70111ff17f68f310ce987c95f6e2a7105e3899c8ac5eeb267",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/jobs/2_1/knight/knight1.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/jobs/2_1/knight/knight1.ex",
     "source_hash": "786f66b846513d64cc5a6311301585d55a064e8eece38742e563fe4d815e4f72",
     "spawns": []
   },
   "jobs/2-1/knight.txt|floating|Knight2|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Jobs.M21.Knight.Knight2",
+    "module": "Aesir.ZoneServer.Content.Npc.Jobs.M21.Knight.Knight2",
     "output_hash": "83780c96558a8b8d6c62d5cbdead1f8b7e8b5a0067fcd5a655836badc58d4ece",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/jobs/2_1/knight/knight2.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/jobs/2_1/knight/knight2.ex",
     "source_hash": "f51276be0230b8f1ecf8fc252e0635698deaea4069bf2b70ad6b241efc7ef2d6",
     "spawns": []
   },
   "jobs/2-1/knight.txt|floating|Knight3|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Jobs.M21.Knight.Knight3",
+    "module": "Aesir.ZoneServer.Content.Npc.Jobs.M21.Knight.Knight3",
     "output_hash": "c14752f0117f52f3318df7c6e1c949a78551aa6eb832082c03f181b171ffa490",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/jobs/2_1/knight/knight3.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/jobs/2_1/knight/knight3.ex",
     "source_hash": "0905f4f645a533949ecef2f2df61af77be8a2b2fe85dee883aae42f32af56aea",
     "spawns": []
   },
@@ -14205,16 +14205,16 @@
     ]
   },
   "jobs/2-1/priest.txt|floating|Z_C#prst|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Jobs.M21.Priest.ZC",
+    "module": "Aesir.ZoneServer.Content.Npc.Jobs.M21.Priest.ZC",
     "output_hash": "cf50157f4ee1236222e617a768937e907900965582e3a2ed1378d28e40342b1c",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/jobs/2_1/priest/z_c.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/jobs/2_1/priest/z_c.ex",
     "source_hash": "1b1145117b1aa215486a0a7c6b6f5b463115c8401fa70904a8dee92a8331a96c",
     "spawns": []
   },
   "jobs/2-1/priest.txt|floating|Zombie_Generator#prst|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Jobs.M21.Priest.ZombieGenerator",
+    "module": "Aesir.ZoneServer.Content.Npc.Jobs.M21.Priest.ZombieGenerator",
     "output_hash": "36cefecd0ea32d43bef7ac9a8a613ad66dbf849ff9cc8e85afa04a28f96e06dc",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/jobs/2_1/priest/zombie_generator.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/jobs/2_1/priest/zombie_generator.ex",
     "source_hash": "7eb61c33b8f552a9962cca8bc5c4c06946f9c5b8f0ea470672fa7e66259fd884",
     "spawns": []
   },
@@ -15085,23 +15085,23 @@
     ]
   },
   "jobs/2-2/crusader.txt|floating|Man in Anguish_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Jobs.M22.Crusader.ManInAnguish",
+    "module": "Aesir.ZoneServer.Content.Npc.Jobs.M22.Crusader.ManInAnguish",
     "output_hash": "e7cf0dab53aecdd4a58c263033ae80ddab8d82fb462b358ce097aab99390f18a",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/jobs/2_2/crusader/man_in_anguish.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/jobs/2_2/crusader/man_in_anguish.ex",
     "source_hash": "8d4f69615b0948c61fb6fd6957463586e71142de71b33015b03766cef4387e20",
     "spawns": []
   },
   "jobs/2-2/crusader.txt|floating|Patron Knight_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Jobs.M22.Crusader.PatronKnight",
+    "module": "Aesir.ZoneServer.Content.Npc.Jobs.M22.Crusader.PatronKnight0",
     "output_hash": "2498c0d57fab89eea3bdb6296345606061f80aa7e3bd922ba210a9b696ea6402",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/jobs/2_2/crusader/patron_knight.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/jobs/2_2/crusader/patron_knight_0.ex",
     "source_hash": "af429e329d9644af231d55a3ec1459993426314888dc3bcb30c4d6c638cac140",
     "spawns": []
   },
   "jobs/2-2/crusader.txt|floating|Senior Crusader_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Jobs.M22.Crusader.SeniorCrusader",
+    "module": "Aesir.ZoneServer.Content.Npc.Jobs.M22.Crusader.SeniorCrusader",
     "output_hash": "caa765ac9226cea8b761df8eb46d76211705f3e0fc79d1f7fe553de76ca18e45",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/jobs/2_2/crusader/senior_crusader.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/jobs/2_2/crusader/senior_crusader.ex",
     "source_hash": "2cb7c885fd2063971653aa9ee9bac61d6ad12b6f5847e1e61fd8578a75c637f1",
     "spawns": []
   },
@@ -15243,9 +15243,9 @@
     "spawns": []
   },
   "jobs/2-2/dancer.txt|floating|dancestep::StepTrigger|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Jobs.M22.Dancer.DancestepSteptrigger",
+    "module": "Aesir.ZoneServer.Content.Npc.Jobs.M22.Dancer.DancestepSteptrigger",
     "output_hash": "0def9baa0fa483acf352ec64138236c2a579c7c2d8a89f783c8bd00f934c49eb",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/jobs/2_2/dancer/dancestep_steptrigger.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/jobs/2_2/dancer/dancestep_steptrigger.ex",
     "source_hash": "05f9b0b10e65e1f348532230cc0a67f884f7f143bcb21b4f411352d747815c34",
     "spawns": [
       {
@@ -16420,37 +16420,37 @@
     ]
   },
   "jobs/2-2/sage.txt|floating|Arena#1|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Jobs.M22.Sage.Arena",
+    "module": "Aesir.ZoneServer.Content.Npc.Jobs.M22.Sage.Arena",
     "output_hash": "7d3ce3100b1c569f25ae415a31feaafd595159bc5471213ad50e8bb1e8ae6707",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/jobs/2_2/sage/arena.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/jobs/2_2/sage/arena.ex",
     "source_hash": "1e304bcad850a14f1becc2cfc33a63ee0c53909309a66c5b666c8586e34677e1",
     "spawns": []
   },
   "jobs/2-2/sage.txt|floating|Arena#2|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Jobs.M22.Sage.Arena0",
+    "module": "Aesir.ZoneServer.Content.Npc.Jobs.M22.Sage.Arena0",
     "output_hash": "cb1a9c7ea040cbddf39686257e01c3500441a422eb7120010dcf6a71e8958408",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/jobs/2_2/sage/arena_0.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/jobs/2_2/sage/arena_0.ex",
     "source_hash": "68728c9ec25679aa6957fd27914075199530cdeeac18eedbe6e30df742a5735c",
     "spawns": []
   },
   "jobs/2-2/sage.txt|floating|Arena#3|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Jobs.M22.Sage.Arena2",
+    "module": "Aesir.ZoneServer.Content.Npc.Jobs.M22.Sage.Arena2",
     "output_hash": "e24a46478231a8bd4f2a73628fe2702aaf5244044b375186fe4d5f6b2749d710",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/jobs/2_2/sage/arena_2.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/jobs/2_2/sage/arena_2.ex",
     "source_hash": "f328ac72b5d2a3c8f1c2b9bce166f3d38774fd72b6598125ba5db4bf15af5d58",
     "spawns": []
   },
   "jobs/2-2/sage.txt|floating|Arena#Doorkeeper|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Jobs.M22.Sage.Arena1",
+    "module": "Aesir.ZoneServer.Content.Npc.Jobs.M22.Sage.Arena1",
     "output_hash": "f6dc952653158b42c6f473035efec39fdefaa362cb51b22987b47d11e901619b",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/jobs/2_2/sage/arena_1.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/jobs/2_2/sage/arena_1.ex",
     "source_hash": "3b73761e29f068ba20aec4e489431fffbe7b14ab82a1a3a2e245ba78c4282988",
     "spawns": []
   },
   "jobs/2-2/sage.txt|floating|Test Helper#sg|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Jobs.M22.Sage.TestHelper",
+    "module": "Aesir.ZoneServer.Content.Npc.Jobs.M22.Sage.TestHelper0",
     "output_hash": "5ebc490d5fa067ea51341b7566bef9417e3bf6e95535f9a7cd1992090459eb22",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/jobs/2_2/sage/test_helper.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/jobs/2_2/sage/test_helper_0.ex",
     "source_hash": "c8289de2bc4ae101bd9587c6e246ec083222394f9f4def7013da0f137cc9e1e7",
     "spawns": []
   },
@@ -17087,9 +17087,9 @@
     ]
   },
   "kafras/dts_warper.txt|floating|Cool Event Staff::VotingStaffCCE|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Kafras.DtsWarper.CoolEventStaffVotingstaffcce",
+    "module": "Aesir.ZoneServer.Content.Npc.Kafras.DtsWarper.CoolEventStaffVotingstaffcce",
     "output_hash": "f91d132b5e4883bab07516157ed219f66768865c7e03b584dd64b0f713fe926a",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/kafras/dts_warper/cool_event_staff_votingstaffcce.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/kafras/dts_warper/cool_event_staff_votingstaffcce.ex",
     "source_hash": "ec79b1f163be50107a89c4d2d51ecc71f3c1e28da0fb01765871921cf536ba24",
     "spawns": [
       {
@@ -17522,9 +17522,9 @@
     "spawns": []
   },
   "kafras/kafras.txt|floating|::kaf_izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Kafras.Kafras.KafIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Kafras.Kafras.KafIzlude",
     "output_hash": "45b6898f213a42c6647f1a0f9bdbba5597578c7de38ce16a91196fe46f701656",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/kafras/kafras/kaf_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/kafras/kafras/kaf_izlude.ex",
     "source_hash": "dd9ade569f05eb2048f3b9e8a007e74718cc3de50654622eeb1581ae7d884ec7",
     "spawns": [
       {
@@ -23042,30 +23042,30 @@
     ]
   },
   "quests/cooking_quest.txt|floating|Charles Orleans#cook_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.CookingQuest.CharlesOrleans",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.CookingQuest.CharlesOrleans",
     "output_hash": "668eb01adb6facbbb35cf0089b628976d29bbf2827416aa80b4c3981c86f4270",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/cooking_quest/charles_orleans.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/cooking_quest/charles_orleans.ex",
     "source_hash": "b7d99940c1795f936323d67c0bdca09e7e8894e33eaf623d80bd1dc25c03a2b5",
     "spawns": []
   },
   "quests/cooking_quest.txt|floating|Child with Cat#cook_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.CookingQuest.ChildWithCat",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.CookingQuest.ChildWithCat",
     "output_hash": "c64b8bd0bc7246ffe4d0fd6dfac9f3fd47c00d3686c40edef5083aae303acca2",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/cooking_quest/child_with_cat.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/cooking_quest/child_with_cat.ex",
     "source_hash": "8c694f7f3a39edfc894e54797e7ac6e2679ee9bf717441eb4391db2e3c79fba1",
     "spawns": []
   },
   "quests/cooking_quest.txt|floating|Madeleine Chu#cook_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.CookingQuest.MadeleineChu",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.CookingQuest.MadeleineChu",
     "output_hash": "7172ceb314962eab0e1a23c57571ff750f46777b0857132a2f4259b5106d2361",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/cooking_quest/madeleine_chu.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/cooking_quest/madeleine_chu.ex",
     "source_hash": "e89f513a0384fca13f8ec2a6f0edaa097c50a9df7a9589030c178f173f902378",
     "spawns": []
   },
   "quests/cooking_quest.txt|floating|Wickebine#cook_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.CookingQuest.Wickebine",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.CookingQuest.Wickebine",
     "output_hash": "e7359f94aee887cee1fd82ca4badc09dafc661b6b9421b3fbb797aecd85fd442",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/cooking_quest/wickebine.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/cooking_quest/wickebine.ex",
     "source_hash": "5665b74bb64d3ebe609cfa49fca8f385a31be2914671c7f7f152d3707a62f266",
     "spawns": []
   },
@@ -23696,23 +23696,23 @@
     ]
   },
   "quests/first_class/tu_archer.txt|floating|#sound_tu_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.FirstClass.TuArcher.SoundTu",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.FirstClass.TuArcher.SoundTu",
     "output_hash": "984d8c26d21c8c70309db8a4f2b0f499860e4357b6c92875c25d82ad1bfc444d",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/first_class/tu_archer/sound_tu.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/first_class/tu_archer/sound_tu.ex",
     "source_hash": "d820f19a29af372b081a3821970a59bc2ee371073c1bd00281457c0b8e808ab6",
     "spawns": []
   },
   "quests/first_class/tu_archer.txt|floating|::Acolyte_Tu|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.FirstClass.TuArcher.AcolyteTu",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.FirstClass.TuArcher.AcolyteTu",
     "output_hash": "27cfc64a7238cb1ad53c9a0049daaab1171bdcfa062a628b6a6ff8947e5198fb",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/first_class/tu_archer/acolyte_tu.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/first_class/tu_archer/acolyte_tu.ex",
     "source_hash": "acd075b259efcedb3d4750826963ea872845303fb8391ab5bc00b63ce43c43d0",
     "spawns": []
   },
   "quests/first_class/tu_archer.txt|floating|Minister#tu_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.FirstClass.TuArcher.Minister",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.FirstClass.TuArcher.Minister",
     "output_hash": "5ea6f53309285a9d2fa39e986b8987b9ef28dcba8299fd21bf3b70abf8057ef8",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/first_class/tu_archer/minister.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/first_class/tu_archer/minister.ex",
     "source_hash": "9644e9784f691f2c264906b5f0f364379e37747187ef21b055de4e9e94aa9524",
     "spawns": []
   },
@@ -24457,9 +24457,9 @@
     ]
   },
   "quests/guildrelay.txt|floating|GuildDummy4::GuildRelay4|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Guildrelay.Guilddummy4Guildrelay4",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Guildrelay.Guilddummy4Guildrelay4",
     "output_hash": "e9e894b2e32654d18030676cf775a71476a1af74b05490cec8066a7117c72e22",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/guildrelay/guilddummy4_guildrelay4.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/guildrelay/guilddummy4_guildrelay4.ex",
     "source_hash": "07c2c92100a41db3de643609354c2b0539c32b1b11c6ea256c325b144ce0314a",
     "spawns": [
       {
@@ -24665,9 +24665,9 @@
     ]
   },
   "quests/guildrelay.txt|floating|RelayDummy1::GuildRelay1|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Guildrelay.Relaydummy1Guildrelay1",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Guildrelay.Relaydummy1Guildrelay1",
     "output_hash": "312391f7ea5fe17d579f51375a344873228b030b914a51f7bf4609189e9cce45",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/guildrelay/relaydummy1_guildrelay1.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/guildrelay/relaydummy1_guildrelay1.ex",
     "source_hash": "16db6faf31bba2ef186ce9254906c458fc5fda411f46b3424cfe9fc296c5d525",
     "spawns": [
       {
@@ -24873,9 +24873,9 @@
     ]
   },
   "quests/guildrelay.txt|floating|RelayDummy2::GuildRelay2|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Guildrelay.Relaydummy2Guildrelay2",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Guildrelay.Relaydummy2Guildrelay2",
     "output_hash": "e8fd6b76fe06ca8e8d7de8a354c3d9fd93ddaa3862525c6cc3d8b63f019752dc",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/guildrelay/relaydummy2_guildrelay2.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/guildrelay/relaydummy2_guildrelay2.ex",
     "source_hash": "33576908d775cf67b35356f8578ce528d115eb85fada87b3dfdb492583aeae57",
     "spawns": [
       {
@@ -25081,9 +25081,9 @@
     ]
   },
   "quests/guildrelay.txt|floating|RelayDummy3::GuildRelay3|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Guildrelay.Relaydummy3Guildrelay3",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Guildrelay.Relaydummy3Guildrelay3",
     "output_hash": "5a8c7c6a432f07a7ca33613296ce8844a708e3702b07fbf0e5030100d556f8ba",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/guildrelay/relaydummy3_guildrelay3.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/guildrelay/relaydummy3_guildrelay3.ex",
     "source_hash": "0fdbe330b0da39e41023ba95b3768b420c1506d55bfc3a5a88fc936cb1b7d2cb",
     "spawns": [
       {
@@ -27296,9 +27296,9 @@
     ]
   },
   "quests/monstertamers.txt|floating|::MonsterTamer_izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Monstertamers.MonstertamerIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Monstertamers.MonstertamerIzlude",
     "output_hash": "a0b7296869f74446b1954c365b899c554cfc0463feba28991f63c7279259d0bc",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/monstertamers/monstertamer_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/monstertamers/monstertamer_izlude.ex",
     "source_hash": "053b8131cbdb2683e34c7530c71d49dae7e2dd7a33c1939ab6f56ac753d56990",
     "spawns": []
   },
@@ -27356,9 +27356,9 @@
     ]
   },
   "quests/mrsmile.txt|floating|Smile Assistance::SmileHelper|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Mrsmile.SmileAssistanceSmilehelper",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Mrsmile.SmileAssistanceSmilehelper",
     "output_hash": "8bf3d9ce714ef0cfc752f07e4c9361b8ec158116933e31a8968a3906ae5a5f9e",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/mrsmile/smile_assistance_smilehelper.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/mrsmile/smile_assistance_smilehelper.ex",
     "source_hash": "0cbc2de6583fd3cdb54523c11e72ff43ba27d782dfa78a378d91694b0e5ccbbe",
     "spawns": [
       {
@@ -27581,9 +27581,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#Gate_manager_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.GateManagerMain",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.GateManagerMain",
     "output_hash": "5ede1ac1af448b52d67d5bbf7601f5623cd832ba7301d4763d0cb5d5c1ddf8c2",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/gate_manager_main.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/gate_manager_main.ex",
     "source_hash": "8c168ad0cb9784b0428dfef1b9ae0c6fcf0e663f67e2e9661fb81ab8d07cd248",
     "spawns": [
       {
@@ -27689,9 +27689,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#Maze_Manager_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.MazeManagerMain",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.MazeManagerMain",
     "output_hash": "e9ffb2c55035c7d72c72b97496fa13c0e35eb517eee01dcba7f2003fc332d0b0",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/maze_manager_main.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/maze_manager_main.ex",
     "source_hash": "df070cc81ee9bdccb79b7a91adc8c832a4cbbd1b7c3298ac7f375f530e89b619",
     "spawns": [
       {
@@ -27797,9 +27797,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#event_start01_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.EventStart01Main",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.EventStart01Main",
     "output_hash": "6d6cf94fcdb9434a67ca4f4eabf70403927e48c69c335d80d164ef9dde82534a",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/event_start01_main.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/event_start01_main.ex",
     "source_hash": "7802e7db0a88a634fc1c346f22194b507691c527234dd0bb59adff03db935887",
     "spawns": [
       {
@@ -27945,9 +27945,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#gdtimer01_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.Gdtimer01Main",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.Gdtimer01Main",
     "output_hash": "f43bee506d3db5abe752be7fe5755b69de07361bb10fed418148f6b1eed3ddb9",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/gdtimer01_main.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/gdtimer01_main.ex",
     "source_hash": "abbd6eeac91b4ecc0f673684386e65545054874348c33e22996aabe710a3edbd",
     "spawns": [
       {
@@ -28053,9 +28053,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#gdtimer02_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.Gdtimer02Main",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.Gdtimer02Main",
     "output_hash": "99516e517edd2ffd68c3d3bb3062078a1fdeaae752ac4959516e4f825bb343e4",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/gdtimer02_main.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/gdtimer02_main.ex",
     "source_hash": "0b46f245a19b79b8d436d0977cca3d03471db8886f5265e99065f4b4eb143ab7",
     "spawns": [
       {
@@ -28161,9 +28161,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#getspells_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.GetspellsMain",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.GetspellsMain",
     "output_hash": "933203300bef8e140456c049c3a0cb4b93510dc477c3205096187ad2324e49a4",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/getspells_main.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/getspells_main.ex",
     "source_hash": "860a6ecce6bffb589c5e3857498123ccaffa0fcb965039db3adf987baec57cdf",
     "spawns": [
       {
@@ -29289,9 +29289,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#gq_miromob2_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.GqMiromob2Main",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.GqMiromob2Main",
     "output_hash": "4c42eae9fbd1bb96d06be755b493f29846455704482fa109858ecd4ec57c6768",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/gq_miromob2_main.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/gq_miromob2_main.ex",
     "source_hash": "c806760e3ea455721dce24d452bf94f6cc132d184ce456fa807f1a4acd60eb0d",
     "spawns": [
       {
@@ -29397,9 +29397,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#main_cages|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.MainCages",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.MainCages",
     "output_hash": "2a60b3b84773db004b52e73c202ab027859a60eed2d87748d9f47a9b8b21ff55",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/main_cages.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/main_cages.ex",
     "source_hash": "0b68398689137df753c70302bf16e16d693ec0a225d5a27752dabc81ce86b460",
     "spawns": [
       {
@@ -30245,9 +30245,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#main_stone01|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.MainStone01",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.MainStone01",
     "output_hash": "8bdd2e9c2d5ee289d430fd54582c3b3882aa372fbf85a2f4f90ae42bcb86437a",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/main_stone01.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/main_stone01.ex",
     "source_hash": "9e21ef7eda373e8bddfd60b4bce648a5c93afd25de490d13dd480adcf040fb17",
     "spawns": [
       {
@@ -30353,9 +30353,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#main_stone02|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.MainStone02",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.MainStone02",
     "output_hash": "876648fa6d4efadc9c3a1edf1e60d115754dce259f9adafe9572e250642d3ab8",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/main_stone02.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/main_stone02.ex",
     "source_hash": "512b62de660e36546924a0f3238045f5cf8b35a491efc10fb40e131036216fe4",
     "spawns": [
       {
@@ -30461,9 +30461,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#main_stone03|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.MainStone03",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.MainStone03",
     "output_hash": "2b24c2c6ae19d93ee4a0afd45c914e673bdc101448a24721139d7e4518304892",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/main_stone03.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/main_stone03.ex",
     "source_hash": "35baccd2ce71230265c396b7cb9edf50d52a7af906ad21f8b5ea7041c431efd0",
     "spawns": [
       {
@@ -30569,9 +30569,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#miro_bf_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.MiroBfMain",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.MiroBfMain",
     "output_hash": "5eb78f680daa1cceaabff9d14765a539b31083b1a013bdd5bf0235327c531b63",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/miro_bf_main.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/miro_bf_main.ex",
     "source_hash": "02b1d891f64a22adebba8294cdeef8afa1b2923421311b1b7877741e09e68324",
     "spawns": [
       {
@@ -30677,9 +30677,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#miro_rf_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.MiroRfMain",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.MiroRfMain",
     "output_hash": "cf4c5be4db4f52bc1daf9ba07980333c78db8b46a1ad19d5310ec32276361fb9",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/miro_rf_main.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/miro_rf_main.ex",
     "source_hash": "1ac63d0c19f80b93d535f406640a0bca16800c4fa56170fae3ddaa2695453075",
     "spawns": [
       {
@@ -30785,9 +30785,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#miro_yf_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.MiroYfMain",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.MiroYfMain",
     "output_hash": "9b6f7ab566784b91ed05a25cd30a606a60767d50606ea0a23cb0baa7e60b73c4",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/miro_yf_main.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/miro_yf_main.ex",
     "source_hash": "22f41baab8c55c5955397a07c4555dc5340874172f5a51a0294afc87e5c83689",
     "spawns": [
       {
@@ -30893,9 +30893,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#nm_switch_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.NmSwitchMain",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.NmSwitchMain",
     "output_hash": "6338cb21c9eb84e5c29f28c924b249ee7eb3a6eda25e22e140044cecf3c2180a",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/nm_switch_main.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/nm_switch_main.ex",
     "source_hash": "787d847d2e3478a85c48dd088afa384738f5664ca5dce2c674e22f95a10c4350",
     "spawns": [
       {
@@ -31041,9 +31041,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#nmsommain_jin01|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.NmsommainJin01",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.NmsommainJin01",
     "output_hash": "21578a49ba9e81494032f4357f6eb424c512c058db5cfe4a37f1886112ed95bb",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/nmsommain_jin01.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/nmsommain_jin01.ex",
     "source_hash": "f137d97873affb9aab150416f8acc2540e3ca639a013787a9166588dcc206f91",
     "spawns": [
       {
@@ -31149,9 +31149,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#nmsommain_jin02|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.NmsommainJin02",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.NmsommainJin02",
     "output_hash": "8150d4c78b4211a045ebcfb0ad64c3114a1470e58b9d3e6c7d79f5f3c8c26406",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/nmsommain_jin02.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/nmsommain_jin02.ex",
     "source_hash": "24c4e34a09f6f66f0f206735cd305af558bdb942a08c71df06e8ba55d9384c05",
     "spawns": [
       {
@@ -31257,9 +31257,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#nmsommain_jin03|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.NmsommainJin03",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.NmsommainJin03",
     "output_hash": "738655db3add8ee0681401d1b303e330369abd5f3aa0e26f3767391af07c20d1",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/nmsommain_jin03.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/nmsommain_jin03.ex",
     "source_hash": "78843d11b93c908346fbea73bc08c1888a830c3db3930569822b59de51994bfa",
     "spawns": [
       {
@@ -31365,9 +31365,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#okolnir_main_time01|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.OkolnirMainTime01",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.OkolnirMainTime01",
     "output_hash": "e91ef6680ab087aeebf1d051db02c7d350b68a98a9ea99b11ef962d6a5d18a4b",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/okolnir_main_time01.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/okolnir_main_time01.ex",
     "source_hash": "9248b4a06922f40c2ed0af216d8376584d56e26ff11dc3451ff4445cde0caaa8",
     "spawns": [
       {
@@ -31473,9 +31473,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#okolnir_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.OkolnirMain",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.OkolnirMain",
     "output_hash": "b9f216b21fe5ad3137d677a15ed92da6844e692c47843fc3d45a40dfda626444",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/okolnir_main.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/okolnir_main.ex",
     "source_hash": "5c606aa9730a53c8e37105dae439ad22c5217df7e909892bcafd862b527f84c2",
     "spawns": [
       {
@@ -31581,9 +31581,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#piamette_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.PiametteMain",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.PiametteMain",
     "output_hash": "eb6911a93a476f4b0c22c0fc5889cb364c5ba23fbbf9a91c1df78a1b3b8dc534",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/piamette_main.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/piamette_main.ex",
     "source_hash": "f1edbdf0a838ce1312a31985cb8d4b63ebd75fefca03e7df79428da03a13a009",
     "spawns": [
       {
@@ -31689,9 +31689,9 @@
     ]
   },
   "quests/okolnir.txt|floating|#to_agit_main_gate|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.ToAgitMainGate",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.ToAgitMainGate",
     "output_hash": "f71a3424e4044dc998db7f3cb8b62f49b913934cdc8e7a295ac02a96c46d97c1",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/to_agit_main_gate.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/to_agit_main_gate.ex",
     "source_hash": "fc8dcd957b769c6bc609c1e76da164ed6dc610fe74251bc30833f405b29ec4f5",
     "spawns": [
       {
@@ -31837,9 +31837,9 @@
     ]
   },
   "quests/okolnir.txt|floating|Bloody Hunter#main_all|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.BloodyHunter",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.BloodyHunter",
     "output_hash": "a888130ea3b5f926560b3cfe6325fde5bbb7c9a17daf610561aec66d688300c2",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/bloody_hunter.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/bloody_hunter.ex",
     "source_hash": "b9c12beddcbb32cf98ed79c3706fedebc64d2cf36ca5d6898e5cceafae612d36",
     "spawns": [
       {
@@ -32405,9 +32405,9 @@
     ]
   },
   "quests/okolnir.txt|floating|Gate01#gq_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.Gate01",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.Gate01",
     "output_hash": "b78d8ced082c1982b987619a906d0d4d6508430631d378d29bc287f8c0a24260",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/gate01.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/gate01.ex",
     "source_hash": "45c4c8a80b16b2aa6093d8aaf088a64384890a22e592fc27a7b8eb6f0920859c",
     "spawns": [
       {
@@ -32553,9 +32553,9 @@
     ]
   },
   "quests/okolnir.txt|floating|Guard of Shadow#main_all|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.GuardOfShadow",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.GuardOfShadow",
     "output_hash": "c6bc6ccf566a1ecaef3d6fda54e13fabbdf5e51e8fe8f3e4c7d6be121b5f8e8c",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/guard_of_shadow.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/guard_of_shadow.ex",
     "source_hash": "4c757d1f8a50f8c2a9646e3ccbf11ab1ae45d8afc342024129383dfe16ddedbd",
     "spawns": [
       {
@@ -33121,9 +33121,9 @@
     ]
   },
   "quests/okolnir.txt|floating|Guide#gq_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.Guide",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.Guide",
     "output_hash": "98d58c4166ec296e2d61995b3672c028e1d12a48272cef03b8914ac82a1ff046",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/guide.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/guide.ex",
     "source_hash": "912cef26388eb016440298a0403002dcc7b47edf1e7101a28f9dc6d366d8bee8",
     "spawns": [
       {
@@ -33229,9 +33229,9 @@
     ]
   },
   "quests/okolnir.txt|floating|Piamette#main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.Piamette",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.Piamette",
     "output_hash": "7daa984054641e8d0fc31e6b4846d4c81ea0c0a4b7793b8869e2331a5d380b43",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/piamette.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/piamette.ex",
     "source_hash": "e7b1b26bc90996c1b55ac4d0f2456c2f886fa8528a5fd5cce827c7178eea6258",
     "spawns": [
       {
@@ -33337,9 +33337,9 @@
     ]
   },
   "quests/okolnir.txt|floating|Temple Keeper#main_all|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.TempleKeeper",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.TempleKeeper",
     "output_hash": "412eeb015fc72ca94bcb69770664eaa6c15058caf546354f941b10019340c5a8",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/temple_keeper.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/temple_keeper.ex",
     "source_hash": "0a9cb3f5688b3b860c062f71f9fb0adc6b77a55b3423374557a0806505910aa4",
     "spawns": [
       {
@@ -33625,9 +33625,9 @@
     ]
   },
   "quests/okolnir.txt|floating|Wish Maiden#gq_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.WishMaiden",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.WishMaiden",
     "output_hash": "8ba19b8b862313b84c963aee25ea171b6da908810516fd320fcd3262a9d20b22",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/wish_maiden.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/wish_maiden.ex",
     "source_hash": "9ab3312842bf5507d81ebf1bfc7627525a404ef0ecffcb4f4d7defd2abeb016b",
     "spawns": [
       {
@@ -33733,9 +33733,9 @@
     ]
   },
   "quests/okolnir.txt|floating|Wish Maiden#main_boss|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.WishMaiden0",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.WishMaiden0",
     "output_hash": "e925434a7e9d8a35dbf2a5113e53eee305e3e63229fabe74fd1322c16f8a6dd4",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/wish_maiden_0.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/wish_maiden_0.ex",
     "source_hash": "3fca793040427d35f85b0e104fefae65f0a89ef0639ea11b356de17a7b81dd55",
     "spawns": [
       {
@@ -33841,9 +33841,9 @@
     ]
   },
   "quests/okolnir.txt|floating|Wish Maiden#main_gift|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.WishMaiden1",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.WishMaiden1",
     "output_hash": "d3b57d3f4dc69520fd608672f246cf1daea002baf55c2ae0f0f923f207b5af94",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/wish_maiden_1.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/wish_maiden_1.ex",
     "source_hash": "a8a6b98aff27de90e222898adf5c900a6e81cf9d4f8ef843fc661fd9119ff2c8",
     "spawns": [
       {
@@ -33949,9 +33949,9 @@
     ]
   },
   "quests/okolnir.txt|floating|windpath01_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.Windpath01Main",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.Windpath01Main",
     "output_hash": "3893b34d11c3eb74f19968d814f7461db83d587271506cf32d131b2f1f0e7986",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/windpath01_main.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/windpath01_main.ex",
     "source_hash": "f69bd73a0fb0b4fe44c8a578ce47c649e9ef4d0477c6baee2f7d4fd956adc029",
     "spawns": [
       {
@@ -34087,9 +34087,9 @@
     ]
   },
   "quests/okolnir.txt|floating|windpaths_main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Okolnir.WindpathsMain",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Okolnir.WindpathsMain",
     "output_hash": "172e6e34b375c253013be056062fb90e37edced380d0a58271b7ceb964df109d",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/okolnir/windpaths_main.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/okolnir/windpaths_main.ex",
     "source_hash": "bcafc128ebe159891cb8c5f033b1a519107de92062002ebde2d12bcbd352bf8e",
     "spawns": [
       {
@@ -34759,9 +34759,9 @@
     ]
   },
   "quests/quests_13_1.txt|floating|#dandelion_duplicates|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests131.DandelionDuplicates",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests131.DandelionDuplicates",
     "output_hash": "ddcd1165a37e1e78dc7215fac00f1eca220badb569b588eef4f6cf9d10c2cd7f",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_1/dandelion_duplicates.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_1/dandelion_duplicates.ex",
     "source_hash": "1593edcc3624072caed4e523078abdd167046e4588926e32ffaac8ed8432b82c",
     "spawns": [
       {
@@ -34847,9 +34847,9 @@
     ]
   },
   "quests/quests_13_1.txt|floating|::PromotionalStaff_izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests131.PromotionalstaffIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests131.PromotionalstaffIzlude",
     "output_hash": "e73caf0360f31a9b51f378a0d11b369befe8762cce9cf8c021c9cb4d6f2216ad",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_1/promotionalstaff_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_1/promotionalstaff_izlude.ex",
     "source_hash": "4426ccff8b04f23f8822b17da9c09b888de7443f2708bdf8a10797d28635f66f",
     "spawns": [
       {
@@ -34915,9 +34915,9 @@
     ]
   },
   "quests/quests_13_1.txt|floating|Alliance Manager#prt_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests131.AllianceManager",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests131.AllianceManager0",
     "output_hash": "3a2a03b214db9827b84be04d45145873eb17d0fda72bbbf10d23131fe9a2ffb6",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_1/alliance_manager.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_1/alliance_manager_0.ex",
     "source_hash": "56ba12154d92442413d3e7d1c4db6747a186c8be70eb1fd57d275afecf590573",
     "spawns": [
       {
@@ -34943,9 +34943,9 @@
     ]
   },
   "quests/quests_13_1.txt|floating|Diego#ep13bs_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests131.Diego",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests131.Diego",
     "output_hash": "f9b33512dbe7e2ebbd538771a28b7ed27fc6601f6ab98d9d1e636d1cf4ee9445",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_1/diego.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_1/diego.ex",
     "source_hash": "5a3cf03ad36cdf3ccc8130f3229eee8fceb776bcc11343365ce9845eebe1210d",
     "spawns": [
       {
@@ -34971,9 +34971,9 @@
     ]
   },
   "quests/quests_13_1.txt|floating|Laur_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests131.Laur",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests131.Laur",
     "output_hash": "c88e49d1107a3afcfc4cf32dd114698aa08a92e88a3e0da6b66bbea5ce1a8af6",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_1/laur.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_1/laur.ex",
     "source_hash": "9817d04615034d718fd2afe9cbc40b92b2acdc071923e15a351bdfbaa1224f42",
     "spawns": [
       {
@@ -34997,9 +34997,9 @@
     ]
   },
   "quests/quests_13_1.txt|floating|Member of Alliance#prt_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests131.MemberOfAlliance",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests131.MemberOfAlliance0",
     "output_hash": "ba19071e86763dfc289070b5693802cdebeb80923bf03ead3e2cbf6bf0053ff0",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_1/member_of_alliance.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_1/member_of_alliance_0.ex",
     "source_hash": "de6099d9043af9e18995a1b232b053fe2924db83a501c98e92bde55d9f4b204c",
     "spawns": [
       {
@@ -35025,9 +35025,9 @@
     ]
   },
   "quests/quests_13_1.txt|floating|Mysterious Rock#0::manukrock|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests131.MysteriousRock",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests131.MysteriousRock",
     "output_hash": "477647e98a9bef45c1e55ecaae865fbafd4351ddc334b078965f88987728f61e",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_1/mysterious_rock.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_1/mysterious_rock.ex",
     "source_hash": "a97123bbcaa21e82c321732092cce0cae5832a97ac46a621c4dbbab2a06184b0",
     "spawns": [
       {
@@ -35213,9 +35213,9 @@
     ]
   },
   "quests/quests_13_1.txt|floating|Recruiter for the Brave_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests131.RecruiterForTheBrave",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests131.RecruiterForTheBrave",
     "output_hash": "6985a016144cd7e37cbbc73f5283a6be1a49b578e4b32bf1c7cae70233d04414",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_1/recruiter_for_the_brave.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_1/recruiter_for_the_brave.ex",
     "source_hash": "6652c63d9388544e330bd33f9749850c631f266302383fa24c35b98b455a29f6",
     "spawns": [
       {
@@ -37871,9 +37871,9 @@
     ]
   },
   "quests/quests_13_2.txt|floating|Dragon Egg#ep13_degg_0|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests132.DragonEgg",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests132.DragonEgg0",
     "output_hash": "88f57e0aee0df589eb8fab5fc75c49d6804d41289e63b6730f00afd28faaca60",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_2/dragon_egg.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_2/dragon_egg_0.ex",
     "source_hash": "f564babe243f1a2b98b86a8dc9573b2390c7ae1643ab8780d2a19b5249645de9",
     "spawns": [
       {
@@ -37939,9 +37939,9 @@
     ]
   },
   "quests/quests_13_2.txt|floating|Mysterious Rock#30::manukrock2|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests132.MysteriousRock",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests132.MysteriousRock",
     "output_hash": "9bf500a049804998dd96a3a8539d1121a618157efca928772996316aa577dabc",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_2/mysterious_rock.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_2/mysterious_rock.ex",
     "source_hash": "331259581b3c17016356f23c4f64438591e31261ead6658cf7bfc09edb827a34",
     "spawns": [
       {
@@ -38047,9 +38047,9 @@
     ]
   },
   "quests/quests_13_2.txt|floating|Purifier|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests132.Purifier",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests132.Purifier",
     "output_hash": "99398b3eda57551371a5c16075b1f49b4815f18b39a43621e2fed01ae472a6dc",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_2/purifier.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_2/purifier.ex",
     "source_hash": "058d6e0d5fe90a9a69dea955145067bda91586f56741f611bc95f384ab084c18",
     "spawns": [
       {
@@ -38115,9 +38115,9 @@
     ]
   },
   "quests/quests_13_2.txt|floating|ep13_warp_s_0|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests132.Ep13WarpS0",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests132.Ep13WarpS0",
     "output_hash": "cde7d6c8aca92d1720b19b9f34bd12ac8e37553a7d367190680af202453fb3f7",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_2/ep13_warp_s_0.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_2/ep13_warp_s_0.ex",
     "source_hash": "3a5692027436428b8b65ea8f1ded29839eafef24b000f8921f1680d1efb438ab",
     "spawns": [
       {
@@ -38330,9 +38330,9 @@
     ]
   },
   "quests/quests_13_2.txt|floating|ep13_warp_s_1|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests132.Ep13WarpS1",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests132.Ep13WarpS1",
     "output_hash": "2e089f1f919059292c57b5b54816d57bb27ad61902024dacf25b6dae7fb67b32",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_2/ep13_warp_s_1.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_2/ep13_warp_s_1.ex",
     "source_hash": "a2a812abfd37408370b764169516324542b44c9ac8f67172909ba6ac924f87c9",
     "spawns": [
       {
@@ -38419,9 +38419,9 @@
     ]
   },
   "quests/quests_13_2.txt|floating|ep13_warp_s_2|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests132.Ep13WarpS2",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests132.Ep13WarpS2",
     "output_hash": "6adb4c6136e98e4f88a7889d58e879922164085c73e0cf21433e3972ce03786b",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_2/ep13_warp_s_2.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_2/ep13_warp_s_2.ex",
     "source_hash": "da4424a185e6b7fc59783f3f550c5ac853b5d545fc52aeaabf1f84411af9ea94",
     "spawns": [
       {
@@ -38535,9 +38535,9 @@
     ]
   },
   "quests/quests_13_2.txt|floating|ep13_warp_w_0|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests132.Ep13WarpW0",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests132.Ep13WarpW0",
     "output_hash": "b4ba473f2a6cc441df8ed54e9700c6bd8b35f350318806e75bdb03f48f76b134",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_2/ep13_warp_w_0.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_2/ep13_warp_w_0.ex",
     "source_hash": "25baaeb0e04ddb6f243f915f31d6f88a9f0926e347c10cab40c020eefd7ede18",
     "spawns": [
       {
@@ -38725,9 +38725,9 @@
     ]
   },
   "quests/quests_13_2.txt|floating|hu_find|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests132.HuFind",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests132.HuFind",
     "output_hash": "f339bfab930700c255c6d7d462a2de927a975c36a70a81464fbff2ba01317dfa",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_2/hu_find.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_2/hu_find.ex",
     "source_hash": "caf038e9e82f4028322bd0b571eb37ff71755650eaf5724aa821f5428645bd6d",
     "spawns": [
       {
@@ -38803,9 +38803,9 @@
     ]
   },
   "quests/quests_13_2.txt|floating|mjo_find|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests132.MjoFind",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests132.MjoFind",
     "output_hash": "25258a977e3abd6d11d2c030762c5c51c819b640b037a9eb4e86979f5d29674d",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_2/mjo_find.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_2/mjo_find.ex",
     "source_hash": "ba7b22e3abc12064bddd1a3ea51ebed95f46a5bc4df1866d5a2936cc21af748e",
     "spawns": [
       {
@@ -38923,9 +38923,9 @@
     ]
   },
   "quests/quests_13_2.txt|floating|mjo_no_find|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests132.MjoNoFind",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests132.MjoNoFind",
     "output_hash": "45ece40d6f53265dcf182ee152f2852dd234da866a1540eea4915bc120d2ff22",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_2/mjo_no_find.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_2/mjo_no_find.ex",
     "source_hash": "dbd3f9011eb84ff0b569858fe78c1ee2ba09a4ab70f7f960ca2d6b86dc1274cf",
     "spawns": [
       {
@@ -39253,9 +39253,9 @@
     ]
   },
   "quests/quests_13_2.txt|floating|ve_find|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Quests132.VeFind",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests132.VeFind",
     "output_hash": "b63df723417bdcd29a8693f48bb7ca145789d203a04801f4c8bb15a0bcd17072",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_13_2/ve_find.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_2/ve_find.ex",
     "source_hash": "e21d12e3ffc4d758e04a5e63d024bded73896a45d7ede62efcae53fe2f38b628",
     "spawns": [
       {
@@ -42356,16 +42356,16 @@
     ]
   },
   "quests/quests_alberta.txt|floating|::Sailor_alberta|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsAlberta.SailorAlberta",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsAlberta.SailorAlberta",
     "output_hash": "81fcbca7bc2adac7ef2320c35adb82635358e947841fd84b17d319fc4fbca27c",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_alberta/sailor_alberta.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_alberta/sailor_alberta.ex",
     "source_hash": "e86e9d774e76c49141e734aa840b3a708d9b5b22fb0bab07f35fc9dde46dd688",
     "spawns": []
   },
   "quests/quests_alberta.txt|floating|::Turtle_Scholar_alberta|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsAlberta.TurtleScholarAlberta",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsAlberta.TurtleScholarAlberta",
     "output_hash": "65a5c0f48d3b9f5a4dcc9f87d76f4bdc3376c9d501fb7b2d8df1df88eec1b86d",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_alberta/turtle_scholar_alberta.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_alberta/turtle_scholar_alberta.ex",
     "source_hash": "6a3193232fd8f7fff9932117e4a782b23c312cf2f817b522864807d9c0b12950",
     "spawns": []
   },
@@ -44381,9 +44381,9 @@
     ]
   },
   "quests/quests_brasilis.txt|floating|Puppy#bra|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsBrasilis.Puppy",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsBrasilis.Puppy",
     "output_hash": "0fa85e3e8c40204d5ea6eaf3bd3b6a6ffc31888324d44783e28919a85163f207",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_brasilis/puppy.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_brasilis/puppy.ex",
     "source_hash": "b41133db2575e57774f97827f98cbcfb563fa6c6d64285e67dab95935c46624e",
     "spawns": [
       {
@@ -49278,177 +49278,177 @@
     ]
   },
   "quests/quests_izlude.txt|floating|::Edgar_izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsIzlude.EdgarIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsIzlude.EdgarIzlude",
     "output_hash": "348561496b88f6460be224e4ea75b758198a86404884051d57e56986a06ea72e",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_izlude/edgar_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_izlude/edgar_izlude.ex",
     "source_hash": "a095a51a9e2e31865acab56042851f2ab1c4574cc6612d4edbb316f6fb59b0b4",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Monster1#1-1|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.Monster1",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.Monster1",
     "output_hash": "b3db4bbf84a86887e5b9fb1f6ec233c58da45bf749a96122ebcef44cfe543b64",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/monster1.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/monster1.ex",
     "source_hash": "81f7bbc7e447f5faafeb98c44370737367317883477273ccd5f0df02887ef4d4",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Monster1#1-2|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.Monster10",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.Monster10",
     "output_hash": "b9291ce17dc02a438c540a44acc569a4b4348d9c534444ad2baad1dba9d72433",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/monster1_0.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/monster1_0.ex",
     "source_hash": "cf06b4970c8a76188a357dba7b2343912db962e4b9468e6a29aa9673f3057c76",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Monster1#1-3|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.Monster11",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.Monster11",
     "output_hash": "f343c44e0d957832b94e55e8ce7d1eac6d21c4e54ecb182b885bf5883fb36593",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/monster1_1.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/monster1_1.ex",
     "source_hash": "c3c9730932acb6583570282652722b0c4fff97060adbc1e3e9fc671d482eed74",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Monster1#1-4|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.Monster12",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.Monster12",
     "output_hash": "2a79df1f916eef8a613c200e26d31ad203eb87bdb521177bf82cc262973999be",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/monster1_2.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/monster1_2.ex",
     "source_hash": "94078813f5152643309d5717ded3f3d8fa0bb78e603c6d4de13214bca7c868d5",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Monster1#2-1|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.Monster13",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.Monster13",
     "output_hash": "88a38db058079d9bfdf1f71456b34390b34adbeee2475444f89943cb2db0ccb2",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/monster1_3.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/monster1_3.ex",
     "source_hash": "230e2a460dfe453f282b92e3a161951be8f529cbe1c70d9fc62e606867617e2a",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Monster1#2-2|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.Monster14",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.Monster14",
     "output_hash": "89e259751841e2031d526adc28662580a08abcdadb101c9b8098a1a394f64b47",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/monster1_4.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/monster1_4.ex",
     "source_hash": "a8b58742c8ad3a62c06821290cc0647c7648b3cc8ee20e8af9a81d4394663b7d",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Monster1#2-3|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.Monster15",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.Monster15",
     "output_hash": "02016f39aa7fe50645787ffd438a829c746a2cd10d8dfbda5c4b87e7e749cf8c",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/monster1_5.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/monster1_5.ex",
     "source_hash": "d49ab8eeec7e67f50346929b9bf1f6d5f7dfb4625a2f6d94bcd6d31f27d3a16b",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Monster1#2-4|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.Monster16",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.Monster16",
     "output_hash": "a2d74ff30719b764cd453a359b04fb64f3942d1f41580dbcc03a873dd0f2836d",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/monster1_6.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/monster1_6.ex",
     "source_hash": "ea188aeca106686f64cc632872ce6194611b750dfc72dc0e10d1df50461e401e",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Monster2#1-1|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.Monster2",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.Monster2",
     "output_hash": "9a88e69a058c428d0a4319742dc3cf0587ea79764cb6a4bbc8803d59d2c99c0a",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/monster2.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/monster2.ex",
     "source_hash": "e3229c9623c4ea38987661598ed4a59d61849350b225b7e12b76947c75a2d8b3",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Monster2#1-2|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.Monster20",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.Monster20",
     "output_hash": "71ae5621a061354ac751186ab02e1778b4a9b0d74c93dce05536436e7777a106",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/monster2_0.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/monster2_0.ex",
     "source_hash": "cc37ed2b235d85032f185bdf9ea551cfea6623f55c8826b0b31ff6eff92a3d29",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Monster2#1-3|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.Monster21",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.Monster21",
     "output_hash": "08879e9268c0ef32b0085957b9edcb72ab7bb3a924433806e240594fd20e8e3b",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/monster2_1.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/monster2_1.ex",
     "source_hash": "9b0caee7fec0d706f8f3e3973537ff2475bf2d220f0ba166d27ae74f9e503efa",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Monster2#1-4|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.Monster22",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.Monster22",
     "output_hash": "386dd275056ffd5c37bbb453dc7fd4a05bd71f935bf3aca23cd67785cf2fde08",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/monster2_2.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/monster2_2.ex",
     "source_hash": "cfb821be5c578d03ea95497ecc8efefe6794bfb7f8e2a32f60097b0586700093",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Monster2#2-1|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.Monster23",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.Monster23",
     "output_hash": "72f343527d3a94b35d8930cdfb8fde74c96f567dc20188daa6d06e3cd304c432",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/monster2_3.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/monster2_3.ex",
     "source_hash": "d8590299c4acc2ad02a1e96505330c9665f20f4cca3c12386892ca800f088246",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Monster2#2-2|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.Monster24",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.Monster24",
     "output_hash": "8a3caea36ef675d02875c891901acfb36dc49c494a29f968eaf72676c1d7684c",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/monster2_4.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/monster2_4.ex",
     "source_hash": "282555a94c94d5893449ef229fbb764e7299d11cf465da673421ecb8907f9642",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Monster2#2-3|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.Monster25",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.Monster25",
     "output_hash": "0561841051d12e062e0bfb43540e9d09961d8390276faa865517db7c763479e0",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/monster2_5.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/monster2_5.ex",
     "source_hash": "deb1a2cee077c99a8a83088889646c59c40954d25217b552e042589df7f42541",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Monster2#2-4|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.Monster26",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.Monster26",
     "output_hash": "bf418fb8e8638c18709c36fa1372be3361b1418923c67a92b30dcfb25d0e4312",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/monster2_6.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/monster2_6.ex",
     "source_hash": "d0892349274a8d3b6006815a12d17bbc00577eed045bbda4ee1b4759a2871075",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Red Alarm On#1-1|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.RedAlarmOn",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.RedAlarmOn",
     "output_hash": "aff0c2fa1aece6ce98fab340d78401334cf57c70842742b251fefc3a0ee725b7",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/red_alarm_on.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/red_alarm_on.ex",
     "source_hash": "51b3a7deb45995d483e3d9770252c519396422cb8bdac1b9c8c133a2390c4a22",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Red Alarm On#1-2|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.RedAlarmOn0",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.RedAlarmOn0",
     "output_hash": "1c68aca3681235f7f478f220f0f7d65b1efc14cdb696498b1ca403ee5ee31b1f",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/red_alarm_on_0.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/red_alarm_on_0.ex",
     "source_hash": "f01a5797efbed7e3b9bcc0270fee928b5b6531637d494ec38895491c97c46e1f",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Red Alarm On#1-3|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.RedAlarmOn1",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.RedAlarmOn1",
     "output_hash": "8618ca0abbbd22ec1bf56768b1319ef7676f6f1a4c34b86341ad15fefd8a11f0",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/red_alarm_on_1.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/red_alarm_on_1.ex",
     "source_hash": "e2c45c41b2e0782f3556063de59c084e878c4e93611d2ca5c46efa121ac014ba",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Red Alarm On#1-4|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.RedAlarmOn2",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.RedAlarmOn2",
     "output_hash": "8fb83aefbc373a44c8302aae20bd53d997572599973679ce69db230f7b65b020",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/red_alarm_on_2.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/red_alarm_on_2.ex",
     "source_hash": "8bb48cffd4c5e3e6189019f0897ac56e0cab2bd1e1a01a77a1d4334f02eec8cb",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Red Alarm On#2-1|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.RedAlarmOn3",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.RedAlarmOn3",
     "output_hash": "b17bea2b245a992441a18fe2e164c705ef6ed2d59d038d45e56b6d5037274767",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/red_alarm_on_3.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/red_alarm_on_3.ex",
     "source_hash": "1ac5c8e339c8b2098be9bd8e82ca21ee281547933ec7cbc14c8425db20b3c97c",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Red Alarm On#2-2|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.RedAlarmOn4",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.RedAlarmOn4",
     "output_hash": "1f5809305a383e7318d948947c69999d6a1542f14891115140094f4ca4d0990d",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/red_alarm_on_4.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/red_alarm_on_4.ex",
     "source_hash": "b7731c6e1b7f59510b7d24c92215b1a628df109c129f7b9c1723b903c1bb8330",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Red Alarm On#2-3|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.RedAlarmOn5",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.RedAlarmOn5",
     "output_hash": "e5915774560ebc439e27b0a92d2a18a0549ac8ee195e9f45dac16fdff7228ec5",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/red_alarm_on_5.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/red_alarm_on_5.ex",
     "source_hash": "ecc6220261d59c6d112bd20c2ade4d0ca196f85f3a55a535a8536a79157b5859",
     "spawns": []
   },
   "quests/quests_juperos.txt|floating|Red Alarm On#2-4|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsJuperos.RedAlarmOn6",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsJuperos.RedAlarmOn6",
     "output_hash": "15d11ee4f9211f5412b75f488f5355f5f2355652c31727e83eccc37313cab019",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_juperos/red_alarm_on_6.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_juperos/red_alarm_on_6.ex",
     "source_hash": "491ac75357713c28f5488c0d5777ba897ae514bb10d54e2eaa4342ddfd5b5f5b",
     "spawns": []
   },
@@ -50717,23 +50717,23 @@
     ]
   },
   "quests/quests_lighthalzen.txt|floating|#bully1|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsLighthalzen.Bully1",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsLighthalzen.Bully1",
     "output_hash": "5941eb1321b8d74e1817d0afba9cc9fd81b96c4cab898ba2bd9561a1914a5c94",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_lighthalzen/bully1.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_lighthalzen/bully1.ex",
     "source_hash": "10209e21e81a54a01c5be8bc2fc957715687a70a0e68c25f82962d2f3ff5bcea",
     "spawns": []
   },
   "quests/quests_lighthalzen.txt|floating|#bully2|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsLighthalzen.Bully2",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsLighthalzen.Bully2",
     "output_hash": "66e6a5f50d83f6c14cfc1af390c279ca2b02f79e246229b8b65969250c2a2677",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_lighthalzen/bully2.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_lighthalzen/bully2.ex",
     "source_hash": "5dfedc6557dc9188fea67b3c118379bcc70ed84fe4144a287143e06b9b447198",
     "spawns": []
   },
   "quests/quests_lighthalzen.txt|floating|::Scamp|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsLighthalzen.Scamp",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsLighthalzen.Scamp",
     "output_hash": "c084b75e41b8837f481b594de12dbffe3de2b9322f27333779f93629e09ddc6d",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_lighthalzen/scamp.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_lighthalzen/scamp.ex",
     "source_hash": "aee208b17f92805121a8fda985cf7138409584af937707795f4e893fef4b840f",
     "spawns": []
   },
@@ -53530,16 +53530,16 @@
     ]
   },
   "quests/quests_morocc.txt|floating|Alchemist|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsMorocc.Alchemist",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsMorocc.Alchemist",
     "output_hash": "821539715f90d29079047a37a1a63850624cea61f6026bf643fed60e1bf3403a",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_morocc/alchemist.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_morocc/alchemist.ex",
     "source_hash": "83ed5f294d7d03c07068163aaecce62074af84541062885dd007cf9ef1590819",
     "spawns": []
   },
   "quests/quests_morocc.txt|floating|Continental Messenger#00::ConMessenger|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsMorocc.ContinentalMessenger",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsMorocc.ContinentalMessenger",
     "output_hash": "48c916793f9e65e5662ba455d7b576a4935bdfc40b67af63b6db9b90238405f6",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_morocc/continental_messenger.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_morocc/continental_messenger.ex",
     "source_hash": "c91e83903426c3f585d7a7d38034a3a1d664da6fa1ee4336c1c49a68aedae47f",
     "spawns": [
       {
@@ -53615,16 +53615,16 @@
     ]
   },
   "quests/quests_morocc.txt|floating|Continental Official|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsMorocc.ContinentalOfficial",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsMorocc.ContinentalOfficial",
     "output_hash": "fefdcdf7b246fdc1d2152e53cad52885668bd360e839ac6279e236b9049fd126",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_morocc/continental_official.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_morocc/continental_official.ex",
     "source_hash": "2f45c7bf2448168422a62d2cb136692615e1818dbacb4f7df78129eef132bed9",
     "spawns": []
   },
   "quests/quests_morocc.txt|floating|William|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsMorocc.William",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsMorocc.William",
     "output_hash": "af73bc3bc0c44ede44b5c2cb2fb80555c685e05e159aff7924ce8b0dd7aef92a",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_morocc/william.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_morocc/william.ex",
     "source_hash": "8c14675b1d67eed0c8bc278344582d445dfdb86f4535b886ab4dfeb91754afd4",
     "spawns": []
   },
@@ -54629,9 +54629,9 @@
     ]
   },
   "quests/quests_moscovia.txt|floating|Baehideun#main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsMoscovia.Baehideun",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsMoscovia.Baehideun",
     "output_hash": "6fc55c5777be28aba0c4ac6a45eb0ceaa98932e849db81e91f8f79c0a69311db",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_moscovia/baehideun.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_moscovia/baehideun.ex",
     "source_hash": "6eb90d03046dc58968f92566762d26f4ac5b073166f50f700adeca13b31275ab",
     "spawns": [
       {
@@ -54667,9 +54667,9 @@
     ]
   },
   "quests/quests_moscovia.txt|floating|Caution#07rus::NoSwim|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsMoscovia.Caution",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsMoscovia.Caution",
     "output_hash": "2a920245c92f22110222a6109a1ed729c335de148ba657ca9d9232950a5e7f4e",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_moscovia/caution.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_moscovia/caution.ex",
     "source_hash": "3af646bce179a191820f56010ddfcd1d1f396db529e4ab41daad04d00cd9e178",
     "spawns": [
       {
@@ -54695,9 +54695,9 @@
     ]
   },
   "quests/quests_moscovia.txt|floating|PTree#rusmain|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsMoscovia.Ptree",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsMoscovia.Ptree",
     "output_hash": "7c3758a8d4ce465a8a13b36ec7b6af5a507a18594cc080cf5ae4dbc4777eca8a",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_moscovia/ptree.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_moscovia/ptree.ex",
     "source_hash": "8b27125ec72418e94a8c82416c3de7fa9d0003c03f159ef68f7d8217db9ab675",
     "spawns": [
       {
@@ -54783,9 +54783,9 @@
     ]
   },
   "quests/quests_moscovia.txt|floating|mos_rus#main|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsMoscovia.MosRus",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsMoscovia.MosRus",
     "output_hash": "db4cae0d04462ada06406d12118288720e1a2cbf480475ef01bf938c00e91a41",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_moscovia/mos_rus.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_moscovia/mos_rus.ex",
     "source_hash": "20469c3af82c06d35762b6c34e6ecfafa46fe725f428db2c04e8fe5328698f6a",
     "spawns": [
       {
@@ -56343,16 +56343,16 @@
     ]
   },
   "quests/quests_nameless.txt|floating|#ZGuard|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsNameless.Zguard",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsNameless.Zguard",
     "output_hash": "802b21f20f9c5ca5a726c71fba37c038042328652a5ac73dc2b82c1bd60adb05",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_nameless/zguard.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_nameless/zguard.ex",
     "source_hash": "6f05f7d3e8c4a80eb832a61bf9e1d84221d08de97ed961855d415cc3b02a5b96",
     "spawns": []
   },
   "quests/quests_nameless.txt|floating|::Dorian_izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsNameless.DorianIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsNameless.DorianIzlude",
     "output_hash": "e0d120f4841d0550adad2c89b0fd26018591f873950263c2679a80a07b203eca",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_nameless/dorian_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_nameless/dorian_izlude.ex",
     "source_hash": "1eea262d87894bd749efaa2af3342e736c9a6259f8015db7d4869c7e2adc5082",
     "spawns": [
       {
@@ -56384,9 +56384,9 @@
     ]
   },
   "quests/quests_nameless.txt|floating|::StrangeMachine_izlude|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsNameless.StrangemachineIzlude",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsNameless.StrangemachineIzlude",
     "output_hash": "122cef894e175edd678d873042b16ce43d05766c9de0ccd58aaf148b5188c833",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_nameless/strangemachine_izlude.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_nameless/strangemachine_izlude.ex",
     "source_hash": "be8ca02d260d1eef5d69653704efbdc7bfd062ff122e11f276716bb449b03ed8",
     "spawns": [
       {
@@ -58154,9 +58154,9 @@
     ]
   },
   "quests/quests_niflheim.txt|floating|Piano3|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsNiflheim.Piano3",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsNiflheim.Piano3",
     "output_hash": "a29a37e5b353a797b4487cd4a7f7e2579a0cb63dcbc00ee64c8617b9c44eae9c",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_niflheim/piano3.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_niflheim/piano3.ex",
     "source_hash": "a6285c151f48b14fb58efedaf2dbcf101836323afe2e9b9616eefcb24a759e14",
     "spawns": []
   },
@@ -58351,9 +58351,9 @@
     ]
   },
   "quests/quests_payon.txt|floating|Young man#12|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsPayon.YoungMan",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsPayon.YoungMan",
     "output_hash": "358a5b23880fe0966243f2c652ab9aee1e9aa3faa711da47c720d17fa926ceb9",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_payon/young_man.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_payon/young_man.ex",
     "source_hash": "752db9e50aafecdc1c83baf7efcc137ffbfd25545b2a6acea6ddd6bc0a4a2f6a",
     "spawns": []
   },
@@ -60491,9 +60491,9 @@
     ]
   },
   "quests/quests_veins.txt|floating|::WincingOldMan_veins|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.QuestsVeins.WincingoldmanVeins",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.QuestsVeins.WincingoldmanVeins",
     "output_hash": "b9dc9a86b313653b6ef943f6e96f0277ff2e5a1bf12f9e6d63d061f635c2c8e3",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/quests_veins/wincingoldman_veins.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/quests_veins/wincingoldman_veins.ex",
     "source_hash": "f07f56f4563cca273cd7915de6f4adb035cf1b8a2b1328deb1612cc0252f1c04",
     "spawns": []
   },
@@ -62810,9 +62810,9 @@
     ]
   },
   "quests/seals/brisingamen_seal.txt|floating|Librarian#2_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Seals.BrisingamenSeal.Librarian",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Seals.BrisingamenSeal.Librarian",
     "output_hash": "d7705cc893c88903c86f5bd260275bbc70ae03f1926643588f3740f24c54c4aa",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/seals/brisingamen_seal/librarian.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/seals/brisingamen_seal/librarian.ex",
     "source_hash": "b78c07bca9703176a978a87882d3133edbe8eb6e2cae2c3b225b3f0c296c58bd",
     "spawns": []
   },
@@ -63680,16 +63680,16 @@
     ]
   },
   "quests/seals/megingard_seal.txt|floating|Crusader#God_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Seals.MegingardSeal.Crusader",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Seals.MegingardSeal.Crusader0",
     "output_hash": "80503208d592c66a242dc6015177c8b0f9b77183d4815ee2c535e094529a8b61",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/seals/megingard_seal/crusader.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/seals/megingard_seal/crusader_0.ex",
     "source_hash": "195b915f3d8044f7272ada59f6671534b7df88232e8e46e88819621bedd358cc",
     "spawns": []
   },
   "quests/seals/megingard_seal.txt|floating|Rebarev Doug_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Seals.MegingardSeal.RebarevDoug",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Seals.MegingardSeal.RebarevDoug",
     "output_hash": "ea7c32988c3576b0128201d612803ebea6aba8b3aa2235d299004cce54dfac5d",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/seals/megingard_seal/rebarev_doug.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/seals/megingard_seal/rebarev_doug.ex",
     "source_hash": "d0c48c18712c1fc5bc7a58a692edb43cd1ce0c400904ba34a629454e956fdb0b",
     "spawns": []
   },
@@ -65254,9 +65254,9 @@
     ]
   },
   "quests/skills/merchant_skills.txt|floating|::Gershaun_alberta|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Skills.MerchantSkills.GershaunAlberta",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Skills.MerchantSkills.GershaunAlberta",
     "output_hash": "eeef898c0e317bee3c90af5607f15dfd82e6b488f32363fbc4bce1da88db5121",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/skills/merchant_skills/gershaun_alberta.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/skills/merchant_skills/gershaun_alberta.ex",
     "source_hash": "47da09e30b87dd036375c8c6746f6fbbd6020cf34149cd2edf0beb0e49d66be5",
     "spawns": []
   },
@@ -65687,9 +65687,9 @@
     ]
   },
   "quests/skills/swordman_skills.txt|floating|::KnightDeThomas|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.Skills.SwordmanSkills.Knightdethomas",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Skills.SwordmanSkills.Knightdethomas",
     "output_hash": "bd617bff0d27626d78af7e2307d50678274ebe80d5a12b7f7fc1ffb41bf0aed7",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/skills/swordman_skills/knightdethomas.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/skills/swordman_skills/knightdethomas.ex",
     "source_hash": "52b553cdb7c5e904bd0d849a582d20defbe708f88c836cf340ac1f9a998ab8e4",
     "spawns": []
   },
@@ -66584,9 +66584,9 @@
     ]
   },
   "quests/the_sign_quest.txt|floating|Sign::TheSign|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.TheSignQuest.SignThesign",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.TheSignQuest.SignThesign",
     "output_hash": "c5c1c166f1e05bab975df74538c188bbc84bffed923de300126f7d1907e0d9af",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/the_sign_quest/sign_thesign.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/the_sign_quest/sign_thesign.ex",
     "source_hash": "370f41e4081c3b86dd6bf5cf29d4e45344b7f6b9666b34b1af342fbc4058f246",
     "spawns": [
       {
@@ -66652,9 +66652,9 @@
     ]
   },
   "quests/the_sign_quest.txt|floating|Soldier#s11_|-": {
-    "module": "Aesir.ZoneServer.Content.Npc.Floating.Quests.TheSignQuest.Soldier",
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.TheSignQuest.Soldier",
     "output_hash": "0709e9d793ea92eb76ec90997613a3e7da95e0223fb7e4a8c66cca4ad363ee15",
-    "output_path": "lib/aesir/zone_server/content/npc/floating/quests/the_sign_quest/soldier.ex",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/the_sign_quest/soldier.ex",
     "source_hash": "9e32bb23f8be60b59da138b3e143380e706b6a814099c9c06f85429aee98864b",
     "spawns": []
   },

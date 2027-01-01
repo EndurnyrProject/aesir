@@ -16,7 +16,7 @@ defmodule Aesir.ZoneServer.Npc.ModeGatingIntegrationTest do
   # The floating shared body itself (rAthena registers every `-` script).
   @floating_x 0
 
-  @shared_module Aesir.ZoneServer.Content.Npc.Floating.ZzzTask8ModeGating.Shared.Zzztask8modegatingsharedbody
+  @shared_module Aesir.ZoneServer.Content.Npc.ZzzTask8ModeGating.Shared.Zzztask8modegatingsharedbody
   @renewal_module Aesir.ZoneServer.Content.Npc.Re.ZzzTask8ModeGating.RenewalOnly.RenewalOnly
   @pre_renewal_module Aesir.ZoneServer.Content.Npc.PreRe.ZzzTask8ModeGating.PreRenewalOnly.PreRenewalOnly
   @generated_modules [@shared_module, @renewal_module, @pre_renewal_module]

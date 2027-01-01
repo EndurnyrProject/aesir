@@ -3,11 +3,11 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.ModuleName do
   Derives module names, file slugs and output paths for transpiled NPC
   entries.
 
-  Placed scripts mirror the rAthena source path — directory plus file basename
+  Scripts mirror the source path, using the directory and file basename
   (`Content.Npc.<Dir…>.<File>.<Name>` under `content/npc/<dir>/<file>/<slug>.ex`),
-  so every NPC in one source file shares a folder and module parent; floating
-  scripts and global functions keep their own namespaces. rAthena names are
-  sanitized (the `::exname` and `#hidden` suffixes stripped for display,
+  so shared and pre-renewal floating scripts live beside their placed counterparts.
+  Renewal-only floating scripts and global functions keep their own namespaces.
+  Names are sanitized (the `::exname` and `#hidden` suffixes stripped for display,
   everything non-alphanumeric squashed for slugs); directory/map names like
   `1-1` or `1@mcd` gain an `M` prefix to stay valid Elixir aliases.
   """
@@ -78,11 +78,11 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.ModuleName do
           String.t()
   def module(kind, entry, slug, scope \\ :shared)
 
-  def module(:script, entry, slug, _scope),
-    do: "#{@root}.#{namespace(entry)}.#{camelize(slug)}"
+  def module(:floating, entry, slug, :renewal),
+    do: "#{module_root(:renewal)}.Floating.#{namespace(entry, :renewal)}.#{camelize(slug)}"
 
-  def module(:floating, entry, slug, scope),
-    do: "#{module_root(scope)}.Floating.#{namespace(entry, scope)}.#{camelize(slug)}"
+  def module(kind, entry, slug, _scope) when kind in [:script, :floating],
+    do: "#{@root}.#{namespace(entry)}.#{camelize(slug)}"
 
   def module(:function, _entry, slug, scope),
     do: "#{module_root(scope)}.Functions.#{camelize(slug)}"
@@ -92,24 +92,22 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.ModuleName do
           String.t()
   def path(kind, entry, slug, scope \\ :shared)
 
-  def path(:script, entry, slug, _scope),
-    do: "lib/aesir/zone_server/content/npc/#{dir_slug(entry)}/#{slug}.ex"
+  def path(:floating, entry, slug, :renewal),
+    do: "#{output_root(:renewal)}/floating/#{dir_slug(entry, :renewal)}/#{slug}.ex"
 
-  def path(:floating, entry, slug, scope),
-    do: "#{output_root(scope)}/floating/#{dir_slug(entry, scope)}/#{slug}.ex"
+  def path(kind, entry, slug, _scope) when kind in [:script, :floating],
+    do: "lib/aesir/zone_server/content/npc/#{dir_slug(entry)}/#{slug}.ex"
 
   def path(:function, _entry, slug, scope), do: "#{output_root(scope)}/functions/#{slug}.ex"
 
   @doc """
-  The slugged output folder for a placed script: its rAthena source directory
+  The slugged output folder for a script: its rAthena source directory
   plus file basename (e.g. `cities/morocc.txt` → `cities/morocc`).
   """
   @spec dir_slug(map(), ContentScope.t() | nil) :: String.t()
   def dir_slug(entry, scope \\ nil), do: entry.file |> dir_segments(scope) |> Enum.join("/")
 
-  # A floating body's output root already carries the scope directory (`content/npc/re`, ...), so
-  # the source path it mirrors drops that leading segment; a placed script keeps it, matching the
-  # `Re`/`PreRe` module roots.
+  # Renewal floating scripts already include the scope in their output root.
   defp namespace(entry, scope \\ nil) do
     dir_slug(entry, scope) |> String.split("/") |> Enum.map_join(".", &camelize/1)
   end

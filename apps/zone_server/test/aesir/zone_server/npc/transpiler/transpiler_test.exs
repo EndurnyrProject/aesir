@@ -105,6 +105,32 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.TranspilerTest do
   end
 
   @tag :tmp_dir
+  test "placed and floating scripts with the same display name keep distinct files together", %{
+    tmp_dir: tmp_dir
+  } do
+    npc_dir = Path.join(tmp_dir, "npc")
+    File.mkdir_p!(npc_dir)
+
+    File.write!(Path.join(npc_dir, "guards.txt"), """
+    prontera,150,150,4\tscript\tGuard#gate\t54,{
+    end;
+    }
+    -\tscript\tGuard#alarm\t-1,{
+    end;
+    }
+    """)
+
+    out_root = Path.join(tmp_dir, "out")
+    result = run_enabled(tmp_dir, out_root)
+
+    assert result.failures == []
+    assert result.conflicts == []
+    dir = Path.join(out_root, "lib/aesir/zone_server/content/npc/guards")
+    assert File.read!(Path.join(dir, "guard.ex")) =~ "Guard#gate"
+    assert File.read!(Path.join(dir, "guard_0.ex")) =~ "Guard#alarm"
+  end
+
+  @tag :tmp_dir
   test "floating scripts and floating duplicates are emitted as floating spawns", %{
     tmp_dir: tmp_dir
   } do
@@ -361,7 +387,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.TranspilerTest do
            ]
 
     source_path =
-      Path.join(out_root, "lib/aesir/zone_server/content/npc/floating/shared/guard/guardfloat.ex")
+      Path.join(out_root, "lib/aesir/zone_server/content/npc/shared/guard/guardfloat.ex")
 
     source = File.read!(source_path)
 
@@ -578,13 +604,13 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.TranspilerTest do
 
     assert MapSet.member?(
              paths,
-             "lib/aesir/zone_server/content/npc/pre_re/floating/overlay/overlay_float.ex"
+             "lib/aesir/zone_server/content/npc/pre_re/overlay/overlay_float.ex"
            )
 
     refute Enum.any?(result.written, &String.contains?(&1, "disabled"))
 
     guard_path =
-      "lib/aesir/zone_server/content/npc/floating/shared/main/guardfloat.ex"
+      "lib/aesir/zone_server/content/npc/shared/main/guardfloat.ex"
 
     guard_source = File.read!(Path.join(out_root, guard_path))
     assert guard_source =~ ~S|map: "prontera"|
@@ -664,7 +690,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.TranspilerTest do
       File.read!(
         Path.join(
           out_root,
-          "lib/aesir/zone_server/content/npc/pre_re/floating/source/modeguard.ex"
+          "lib/aesir/zone_server/content/npc/pre_re/source/modeguard.ex"
         )
       )
 
@@ -1549,7 +1575,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.TranspilerTest do
     assert first.failures == []
     assert length(first.written) == 2
 
-    stale_rel_path = Enum.find(first.written, &String.contains?(&1, "/floating/"))
+    stale_rel_path = Enum.find(first.written, &String.ends_with?(&1, "/stalebody.ex"))
     removable_rel_path = Enum.find(first.written, &String.contains?(&1, "/functions/"))
     stale_path = Path.join(out_root, stale_rel_path)
     removable_path = Path.join(out_root, removable_rel_path)

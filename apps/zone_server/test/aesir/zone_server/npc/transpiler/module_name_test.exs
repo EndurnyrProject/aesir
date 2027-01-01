@@ -29,20 +29,20 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.ModuleNameTest do
              "lib/aesir/zone_server/content/npc/pre_re/functions/f_mode.ex"
 
     assert ModuleName.module(:floating, entry, "guard_izlude", :pre_renewal) ==
-             "Aesir.ZoneServer.Content.Npc.PreRe.Floating.Cities.Izlude.GuardIzlude"
+             "Aesir.ZoneServer.Content.Npc.PreRe.Cities.Izlude.GuardIzlude"
 
     assert ModuleName.path(:floating, entry, "guard_izlude", :pre_renewal) ==
-             "lib/aesir/zone_server/content/npc/pre_re/floating/cities/izlude/guard_izlude.ex"
+             "lib/aesir/zone_server/content/npc/pre_re/cities/izlude/guard_izlude.ex"
   end
 
   test "shared floating output mirrors its source file, keeping the scope directory" do
     entry = %{file: "re/cities/izlude.txt"}
 
     assert ModuleName.module(:floating, entry, "guard_izlude") ==
-             "Aesir.ZoneServer.Content.Npc.Floating.Re.Cities.Izlude.GuardIzlude"
+             "Aesir.ZoneServer.Content.Npc.Re.Cities.Izlude.GuardIzlude"
 
     assert ModuleName.path(:floating, entry, "guard_izlude") ==
-             "lib/aesir/zone_server/content/npc/floating/re/cities/izlude/guard_izlude.ex"
+             "lib/aesir/zone_server/content/npc/re/cities/izlude/guard_izlude.ex"
   end
 
   test "invisible rAthena names keep their name for slugs but stay unnamed for display" do
@@ -65,7 +65,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.ModuleNameTest do
     assert ModuleName.display_name("::Kafra_Template") == ""
   end
 
-  test "shared output APIs and placed-script outputs remain unchanged" do
+  test "shared scripts use their source directory and helpers keep their namespace" do
     entry = %{file: "cities/morocc.txt"}
 
     assert ModuleName.module(:function, nil, "f_shared") ==
@@ -75,10 +75,10 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.ModuleNameTest do
              "lib/aesir/zone_server/content/npc/functions/f_shared.ex"
 
     assert ModuleName.module(:floating, entry, "floating_npc") ==
-             "Aesir.ZoneServer.Content.Npc.Floating.Cities.Morocc.FloatingNpc"
+             "Aesir.ZoneServer.Content.Npc.Cities.Morocc.FloatingNpc"
 
     assert ModuleName.path(:floating, entry, "floating_npc") ==
-             "lib/aesir/zone_server/content/npc/floating/cities/morocc/floating_npc.ex"
+             "lib/aesir/zone_server/content/npc/cities/morocc/floating_npc.ex"
 
     assert ModuleName.module(:script, entry, "guard", :renewal) ==
              "Aesir.ZoneServer.Content.Npc.Cities.Morocc.Guard"
