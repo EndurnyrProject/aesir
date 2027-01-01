@@ -1,7 +1,8 @@
 defmodule Aesir.ZoneServer.Npc.Events do
   @moduledoc """
   Stateless dispatch facade every rAthena-style NPC event source routes
-  through: `donpcevent`/`doevent`-style targeted dispatch (`trigger/1,2`),
+  through: ordered `donpcevent` calls (`trigger_script/1`),
+  asynchronous targeted dispatch (`trigger/1,2`),
   broadcast dispatch to every NPC declaring a label (`trigger_all/1`), and
   player-attached dispatch for events that need a live session (`OnTouch`,
   `doevent`, `trigger_attached/4`).
@@ -35,7 +36,8 @@ defmodule Aesir.ZoneServer.Npc.Events do
   alias Aesir.ZoneServer.Script.Interaction
 
   @supervisor Aesir.ZoneServer.Npc.InteractionSupervisor
-  @on_init_timeout 5_000
+  @handler_timeout 5_000
+  @typep dispatch :: (module(), non_neg_integer(), String.t() -> :ok)
 
   # A detached script runs under the script supervisor of its NPC's map when
   # that map runs as a unit (`{:scripts, map}` in the map registry), so stopping
@@ -54,18 +56,28 @@ defmodule Aesir.ZoneServer.Npc.Events do
   end
 
   @doc """
-  Targeted, detached event dispatch — what `donpcevent "Name::OnLabel"`
-  compiles to.
+  Runs each named handler in order for `donpcevent`. The calling script
+  resumes when the handler returns, crashes or first sleeps. As for `OnInit`,
+  a handler that does none of these within #{@handler_timeout}ms is stopped.
+  """
+  @spec trigger_script(String.t()) :: :ok
+  def trigger_script(ref), do: dispatch_ref(ref, &await_detached/3)
+
+  @doc """
+  Targeted, asynchronous event dispatch.
 
   Parses `ref` as `"Name::OnLabel"` and resolves it exactly like
   `trigger/2`. A malformed ref (no `"::"`) logs a warning and returns `:ok`,
   matching rAthena's no-op-on-bad-target behavior.
   """
   @spec trigger(String.t()) :: :ok
-  def trigger(ref) do
+  def trigger(ref), do: dispatch_ref(ref, &spawn_detached/3)
+
+  @spec dispatch_ref(String.t(), dispatch()) :: :ok
+  defp dispatch_ref(ref, dispatch) do
     case String.split(ref, "::", parts: 2) do
       [name, label] ->
-        trigger(name, label)
+        dispatch_named(name, label, dispatch)
 
       _malformed ->
         Logger.warning("npc event trigger: malformed ref #{inspect(ref)}")
@@ -83,14 +95,17 @@ defmodule Aesir.ZoneServer.Npc.Events do
   `:ok`.
   """
   @spec trigger(String.t(), String.t()) :: :ok
-  def trigger(name, label) do
+  def trigger(name, label), do: dispatch_named(name, label, &spawn_detached/3)
+
+  @spec dispatch_named(String.t(), String.t(), dispatch()) :: :ok
+  defp dispatch_named(name, label, dispatch) do
     case Registry.by_name(name) do
       [] ->
         Logger.warning("npc event trigger: unknown name #{inspect(name)}")
         :ok
 
       entries ->
-        dispatch_named(name, label, entries)
+        dispatch_targets(name, label, entries, dispatch)
     end
   end
 
@@ -189,7 +204,7 @@ defmodule Aesir.ZoneServer.Npc.Events do
   Every `{module, gid}` in `Registry.entries_for_label("OnInit")` gets its own
   detached task dispatched straight to the declaring module (so a cell shared by
   a non-`OnInit` NPC cannot misroute the event), then this waits up to
-  `:timeout` (default #{@on_init_timeout}ms; a test seam, not a production
+  `:timeout` (default #{@handler_timeout}ms; a test seam, not a production
   knob) total for each of them to end or `sleep`. A handler that sleeps is left
   running unawaited. A handler that raises is logged and does not stop the
   others; a handler still running past the timeout is logged as a straggler
@@ -198,15 +213,12 @@ defmodule Aesir.ZoneServer.Npc.Events do
   """
   @spec run_on_init(timeout: non_neg_integer(), maps: [String.t() | nil]) :: :ok
   def run_on_init(opts \\ []) do
-    timeout = Keyword.get(opts, :timeout, @on_init_timeout)
+    timeout = Keyword.get(opts, :timeout, @handler_timeout)
 
     "OnInit"
     |> Registry.entries_for_label()
     |> on_maps(Keyword.get(opts, :maps))
-    |> Enum.map(&start_on_init_task/1)
-    |> await_on_init(timeout)
-
-    :ok
+    |> run_awaited("OnInit", timeout)
   end
 
   @spec on_maps([{module(), non_neg_integer()}], [String.t() | nil] | nil) ::
@@ -298,8 +310,8 @@ defmodule Aesir.ZoneServer.Npc.Events do
     end
   end
 
-  @spec dispatch_named(String.t(), String.t(), [Registry.entry()]) :: :ok
-  defp dispatch_named(name, label, entries) do
+  @spec dispatch_targets(String.t(), String.t(), [Registry.entry()], dispatch()) :: :ok
+  defp dispatch_targets(name, label, entries, dispatch) do
     targets = Enum.filter(entries, fn {module, _placement} -> label in module.events() end)
 
     case targets do
@@ -307,15 +319,15 @@ defmodule Aesir.ZoneServer.Npc.Events do
         Logger.warning("npc event trigger: #{inspect(name)} has no handler for #{inspect(label)}")
 
       _hit ->
-        Enum.each(targets, &dispatch_target(&1, name, label))
+        Enum.each(targets, &dispatch_target(&1, name, label, dispatch))
     end
 
     :ok
   end
 
-  defp dispatch_target({module, placement}, name, label) do
+  defp dispatch_target({module, placement}, name, label, dispatch) do
     if runs_here?(placement) do
-      spawn_detached(module, Registry.entity_id(placement), label)
+      dispatch.(module, Registry.entity_id(placement), label)
     else
       Logger.error(
         "npc event trigger: #{inspect(name)} is on #{placement.map || "the world unit"}, " <>
@@ -349,23 +361,24 @@ defmodule Aesir.ZoneServer.Npc.Events do
     end
   end
 
-  @spec start_on_init_task({module(), non_neg_integer()}) :: {non_neg_integer(), Task.t()}
-  defp start_on_init_task({module, gid}) do
-    ctx = %{Ctx.detached(module, gid) | awaiter: self()}
+  @spec await_detached(module(), non_neg_integer(), String.t()) :: :ok
+  defp await_detached(module, gid, label),
+    do: run_awaited([{module, gid}], label, @handler_timeout)
 
-    task =
-      Task.Supervisor.async_nolink(supervisor(gid), fn -> run_detached(module, "OnInit", ctx) end)
+  @spec run_awaited([{module(), non_neg_integer()}], String.t(), non_neg_integer()) :: :ok
+  defp run_awaited(entries, label, timeout) do
+    pending =
+      Map.new(entries, fn {module, gid} ->
+        ctx = %{Ctx.detached(module, gid) | awaiter: self()}
 
-    {gid, task}
-  end
+        task =
+          Task.Supervisor.async_nolink(supervisor(gid), fn -> run_detached(module, label, ctx) end)
 
-  @spec await_on_init([{non_neg_integer(), Task.t()}], non_neg_integer()) :: :ok
-  defp await_on_init(gid_tasks, timeout) do
+        {task.ref, {gid, task}}
+      end)
+
     deadline = System.monotonic_time(:millisecond) + timeout
-
-    gid_tasks
-    |> Map.new(fn {gid, task} -> {task.ref, {gid, task}} end)
-    |> await_pending(deadline, timeout)
+    await_pending(pending, label, deadline, timeout)
   end
 
   # Waits for every pending task to reply, crash or report that it sleeps
@@ -373,29 +386,31 @@ defmodule Aesir.ZoneServer.Npc.Events do
   # A sleeping task is ignored, not killed: it finishes on its own.
   @spec await_pending(
           %{reference() => {non_neg_integer(), Task.t()}},
+          String.t(),
           integer(),
           non_neg_integer()
         ) ::
           :ok
-  defp await_pending(pending, _deadline, _timeout) when map_size(pending) == 0, do: :ok
+  defp await_pending(pending, _label, _deadline, _timeout) when map_size(pending) == 0, do: :ok
 
-  defp await_pending(pending, deadline, timeout) do
+  defp await_pending(pending, label, deadline, timeout) do
     remaining = max(deadline - System.monotonic_time(:millisecond), 0)
 
     receive do
       {ref, _result} when is_map_key(pending, ref) ->
         Process.demonitor(ref, [:flush])
-        await_pending(Map.delete(pending, ref), deadline, timeout)
+        await_pending(Map.delete(pending, ref), label, deadline, timeout)
 
       {:DOWN, ref, :process, _pid, reason} when is_map_key(pending, ref) ->
         {gid, _task} = pending[ref]
-        Logger.warning("npc OnInit: gid #{inspect(gid)} crashed: #{inspect(reason)}")
-        await_pending(Map.delete(pending, ref), deadline, timeout)
+        Logger.warning("npc #{label}: gid #{inspect(gid)} crashed: #{inspect(reason)}")
+        await_pending(Map.delete(pending, ref), label, deadline, timeout)
 
       {:script_suspended, pid} ->
-        pending |> drop_suspended(pid) |> await_pending(deadline, timeout)
+        pending |> drop_suspended(pid) |> await_pending(label, deadline, timeout)
     after
-      remaining -> Enum.each(pending, fn {_ref, gid_task} -> abandon(gid_task, timeout) end)
+      remaining ->
+        Enum.each(pending, fn {_ref, gid_task} -> abandon(gid_task, label, timeout) end)
     end
   end
 
@@ -410,9 +425,9 @@ defmodule Aesir.ZoneServer.Npc.Events do
     end
   end
 
-  defp abandon({gid, task}, timeout) do
+  defp abandon({gid, task}, label, timeout) do
     Logger.warning(
-      "npc OnInit: gid #{inspect(gid)} did not finish within #{timeout}ms, abandoning"
+      "npc #{label}: gid #{inspect(gid)} did not finish within #{timeout}ms, abandoning"
     )
 
     Task.shutdown(task, :brutal_kill)

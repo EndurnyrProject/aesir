@@ -260,16 +260,16 @@ defmodule Aesir.ZoneServer.Script.Dsl.NpcControl do
   end
 
   @doc """
-  Fires `"Name::OnLabel"` as a detached, fire-and-forget event (rAthena
-  `donpcevent`). Delegates to `Npc.Events.trigger/1`: an unresolved name or
-  undeclared label logs a warning and no-ops. Returns `ctx` unchanged; valid
-  on both an attached and a detached ctx, since it touches no player state.
+  Runs `"Name::OnLabel"` detached from the player, waiting for the handler's
+  immediate effects before continuing. `Npc.Events.trigger_script/1` releases
+  the caller on completion, suspension, crash or timeout. An unresolved name
+  or undeclared label logs a warning. Returns `ctx` unchanged.
   """
   @spec donpcevent(Ctx.t(), String.t()) :: Ctx.t()
   def donpcevent(%Ctx{status: {:error, _}} = ctx, _ref), do: ctx
 
   def donpcevent(%Ctx{} = ctx, ref) do
-    NpcEvents.trigger(ref)
+    NpcEvents.trigger_script(ref)
     ctx
   end
 
