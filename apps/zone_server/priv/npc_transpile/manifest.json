@@ -24456,6 +24456,61 @@
       }
     ]
   },
+  "other/fortune.txt|script|Ascetic|payon_in03:118:119": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Fortune.Ascetic",
+    "output_hash": "193d91851a230343f13a7da928328499f42e6107b3eba3fd21d6ae7a92c7c7ce",
+    "output_path": "lib/aesir/zone_server/content/npc/other/fortune/ascetic.ex",
+    "source_hash": "9749bd7e4a2b5c392efc86ea02f29a96945f29cb06fa44e92ef3373db11a8488",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "payon_in03",
+        "name": "Ascetic",
+        "scope": "shared",
+        "sprite": 101,
+        "trigger": [
+          2,
+          2
+        ],
+        "x": 118,
+        "y": 119
+      }
+    ]
+  },
+  "other/fortune.txt|script|Fortune Teller|payon_in03:117:128": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Fortune.FortuneTeller",
+    "output_hash": "ea278f4d86e5320f22b052e959d95f029e44747bf9296b597ea4680ab92bbbcf",
+    "output_path": "lib/aesir/zone_server/content/npc/other/fortune/fortune_teller.ex",
+    "source_hash": "da01f54af4df3083f7395592f0ceb6b100cd1a06e1e7597cbb8ecc3d30c0f74c",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "payon_in03",
+        "name": "Fortune Teller",
+        "scope": "shared",
+        "sprite": 704,
+        "x": 117,
+        "y": 128
+      }
+    ]
+  },
+  "other/fortune.txt|script|Poring Fortune Teller|payon_in03:75:129": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Fortune.PoringFortuneTeller",
+    "output_hash": "05e1dbd0ee504121007f4f40529eb5a70582278be326728452692aff88258400",
+    "output_path": "lib/aesir/zone_server/content/npc/other/fortune/poring_fortune_teller.ex",
+    "source_hash": "555c9e904992445c99291b7307ed490738378c0068b719643f15c2b8b6eba5d6",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "payon_in03",
+        "name": "Poring Fortune Teller",
+        "scope": "shared",
+        "sprite": 704,
+        "x": 75,
+        "y": 129
+      }
+    ]
+  },
   "other/gm_npcs.txt|function|F_GM_NPC|-": {
     "module": "Aesir.ZoneServer.Content.Npc.Functions.FGmNpc",
     "output_hash": "519d92b389dab14c485a0902da0dc38ff6e150709dd0b7887d76120e41374583",
