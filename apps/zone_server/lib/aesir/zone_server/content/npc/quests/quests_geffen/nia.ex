@@ -237,7 +237,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Quests.QuestsGeffen.Nia do
   end
 
   defp ask_guess(ctx) do
-    {ctx, raw} = input(ctx, :int)
+    {ctx, raw} = input(ctx, :raw_int)
 
     case Rathena.input_int(raw, 100, 999) do
       {0, number} ->

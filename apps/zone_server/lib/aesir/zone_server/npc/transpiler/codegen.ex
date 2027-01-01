@@ -2861,7 +2861,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
   end
 
   # `input(<var>{,<min>{,<max>}})` in expression position: rAthena returns a
-  # range status (0 in range, 1 below min, 2 above max) while writing the
+  # range status (0 in range, -1 below min, 1 above max) while writing the
   # clamped entry back to the var. The status temp becomes the expression.
   defp hoist_walk({:call, "input", [target | bounds]}, env, pre) do
     {status, lines} = input_lines(target, bounds, env)
@@ -2982,9 +2982,14 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
   # writes the clamped value back to the var. Returns {status_temp, lines} in
   # execution order; the status temp is only used in expression position.
   defp input_lines(target, bounds, env, status \\ nil) do
-    kind = if str_target?(target), do: ":string", else: ":int"
-    helper = if str_target?(target), do: "input_str", else: "input_int"
-    {min, max} = input_bounds(bounds, env)
+    {kind, helper, limits} =
+      if str_target?(target) do
+        {min, max} = input_bounds(bounds, env)
+        {":string", "input_str", [min, max]}
+      else
+        {":raw_int", "input_int", Enum.map(Enum.take(bounds, 2), &render(&1, env))}
+      end
+
     raw = tmp_var()
     status = status || tmp_var()
     stored = tmp_var()
@@ -2994,13 +2999,13 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.Codegen do
     lines =
       [
         "{ctx, #{raw}} = input(ctx, #{kind})",
-        "{#{status}, #{stored}} = Rathena.#{helper}(#{raw}, #{min}, #{max})"
+        "{#{status}, #{stored}} = Rathena.#{helper}(#{Enum.join([raw | limits], ", ")})"
       ] ++ writeback
 
     {status, lines}
   end
 
-  # rAthena `input` bounds default to `[0, INT_MAX]`.
+  # String prompts check length without truncating the answer.
   defp input_bounds([], _env), do: {"0", "2_147_483_647"}
   defp input_bounds([min], env), do: {render(min, env), "2_147_483_647"}
   defp input_bounds([min, max | _], env), do: {render(min, env), render(max, env)}

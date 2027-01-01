@@ -65,7 +65,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Functions.FGmNpc do
   end
 
   defp check_number(ctx, password, min, max) do
-    {ctx, typed} = input(ctx, :int)
+    {ctx, typed} = input(ctx, if(Rathena.truthy?(max), do: :raw_int, else: :int))
 
     {error, number} =
       if Rathena.truthy?(max), do: Rathena.input_int(typed, min, max), else: {0, typed}

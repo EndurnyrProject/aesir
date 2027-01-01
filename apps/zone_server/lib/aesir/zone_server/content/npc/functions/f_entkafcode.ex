@@ -26,7 +26,6 @@ defmodule Aesir.ZoneServer.Content.Npc.Functions.FEntkafcode do
 
   @shortest_password 1000
   @attempt_limit 10
-  @int_max 2_147_483_647
 
   @doc """
   Callable rAthena global function `F_EntKafCode`; returns the entered storage password or `0`.
@@ -48,8 +47,8 @@ defmodule Aesir.ZoneServer.Content.Npc.Functions.FEntkafcode do
   end
 
   defp prompt(ctx) do
-    {ctx, typed} = input(ctx, :int)
-    {outcome, password} = Rathena.input_int(typed, 0, @int_max)
+    {ctx, typed} = input(ctx, :raw_int)
+    {outcome, password} = Rathena.input_int(typed)
     ctx = set_local(ctx, :code_, password)
 
     cond do

@@ -169,13 +169,14 @@ defmodule Aesir.ZoneServer.Script.Rathena do
     do: Enum.take(list, index) ++ Enum.drop(list, index + count)
 
   @doc """
-  Clamps an integer `input` result to `[min, max]`, returning `{status, value}`
-  where status is rAthena's `input` return: `0` in range, `1` below min (value
-  clamped to min), `2` above max (value clamped to max).
+  Clamps a numeric answer to the supplied range (default `0..10_000_000`).
+  Returns `{status, value}` with `-1` below the minimum, `0` in range and `1` above the maximum.
   """
-  @spec input_int(term(), integer(), integer()) :: {0 | 1 | 2, term()}
-  def input_int(raw, min, _max) when is_integer(raw) and raw < min, do: {1, min}
-  def input_int(raw, _min, max) when is_integer(raw) and raw > max, do: {2, max}
+  @spec input_int(term(), integer(), integer()) :: {-1 | 0 | 1, term()}
+  def input_int(raw, min \\ 0, max \\ 10_000_000)
+  def input_int(raw, _min, max) when is_integer(raw) and raw > max, do: {1, max}
+  def input_int(raw, min, max) when is_integer(raw) and raw < min and raw == max, do: {-1, max}
+  def input_int(raw, min, _max) when is_integer(raw) and raw < min, do: {-1, min}
   def input_int(raw, _min, _max), do: {0, raw}
 
   @doc """

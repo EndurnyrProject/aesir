@@ -119,7 +119,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Quests.Seals.GodGlobal.GolbalVar do
   end
 
   defp change_seal_counter(ctx, [var]) do
-    {ctx, typed} = input(ctx, :int)
+    {ctx, typed} = input(ctx, :raw_int)
     {_, value} = Rathena.input_int(typed, 0, get_server_temp_var(ctx, "god_check2", 0))
 
     {ctx, password} =

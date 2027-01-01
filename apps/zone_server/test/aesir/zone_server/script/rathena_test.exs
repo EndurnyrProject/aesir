@@ -105,18 +105,30 @@ defmodule Aesir.ZoneServer.Script.RathenaTest do
     end
   end
 
-  describe "input_int/3" do
+  describe "numeric input" do
+    test "a minimum above the maximum gives the upper limit priority when clamping" do
+      assert Rathena.input_int(10_000_001, 10_000_002) == {1, 10_000_000}
+      assert Rathena.input_int(10_000_000, 10_000_002) == {-1, 10_000_000}
+    end
+
+    test "only missing limits use the defaults" do
+      assert Rathena.input_int(-1) == {-1, 0}
+      assert Rathena.input_int(10_000_001, 2) == {1, 10_000_000}
+      assert Rathena.input_int(-1, -2, 5) == {0, -1}
+      assert Rathena.input_int(10_000_001, 1, 11_000_000) == {0, 10_000_001}
+    end
+
     test "returns {0, value} when in range" do
       assert Rathena.input_int(3, 1, 5) == {0, 3}
     end
 
-    test "clamps to min and returns status 1 when below" do
-      assert Rathena.input_int(0, 1, 5) == {1, 1}
-      assert Rathena.input_int(-10, 1, 5) == {1, 1}
+    test "clamps to min and returns status -1 when below" do
+      assert Rathena.input_int(0, 1, 5) == {-1, 1}
+      assert Rathena.input_int(-10, 1, 5) == {-1, 1}
     end
 
-    test "clamps to max and returns status 2 when above" do
-      assert Rathena.input_int(9, 1, 5) == {2, 5}
+    test "clamps to max and returns status 1 when above" do
+      assert Rathena.input_int(9, 1, 5) == {1, 5}
     end
   end
 

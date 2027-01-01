@@ -242,7 +242,7 @@ defmodule Aesir.ZoneServer.Content.Npc.Cities.Aldebaran.KafraEmployeeReserve1 do
   end
 
   defp ask_spin_count(ctx) do
-    {ctx, input} = input(ctx, :int)
+    {ctx, input} = input(ctx, :raw_int)
     {invalid, spins} = Rathena.input_int(input, 1, 5)
 
     if invalid != 0 do

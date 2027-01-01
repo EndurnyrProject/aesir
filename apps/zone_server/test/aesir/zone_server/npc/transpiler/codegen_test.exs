@@ -2934,21 +2934,27 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.CodegenTest do
       close;
       """)
 
-    assert src =~ "= input(ctx, :int)"
+    assert src =~ "= input(ctx, :raw_int)"
     assert src =~ "Rathena.input_int("
     assert src =~ ", 1, 5)"
     assert src =~ "set_local(:x,"
     refute src =~ "Todo.call!(:input"
   end
 
-  test "input in expression position yields its range status (0/1/2)" do
+  test "numeric expressions and minimum-only prompts use the configured upper bound" do
+    src = gen!("if (input(.@n)) close; input .@qty, 2; close;")
+    assert src =~ ~r/Rathena\.input_int\(v\d+\)/
+    assert src =~ ~r/Rathena\.input_int\(v\d+, 2\)/
+  end
+
+  test "input in expression position yields its range status (-1/0/1)" do
     src =
       gen!("""
       if (input(.@x, 1, 5) != 0) mes "out of range";
       close;
       """)
 
-    assert src =~ "= input(ctx, :string)" or src =~ "= input(ctx, :int)"
+    assert src =~ "= input(ctx, :raw_int)"
     assert src =~ "Rathena.input_int("
     assert src =~ "set_local(ctx, :x,"
     assert src =~ "!= 0"

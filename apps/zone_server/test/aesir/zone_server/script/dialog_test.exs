@@ -92,9 +92,22 @@ defmodule Aesir.ZoneServer.Script.DialogTest do
   end
 
   describe "input/2" do
-    test "INPUT_INT returns the routed number" do
+    test "plain numeric input clamps to the default range" do
+      for {answer, expected} <- [
+            {-42, 0},
+            {0, 0},
+            {42, 42},
+            {10_000_000, 10_000_000},
+            {10_000_001, 10_000_000}
+          ] do
+        ctx = build_ctx()
+        assert {_, ^expected} = run_blocking(fn -> Dsl.input(ctx, :int) end, {:number, answer})
+      end
+    end
+
+    test "INPUT_INT preserves the original number for explicit range checks" do
       ctx = build_ctx()
-      {_ctx, value} = run_blocking(fn -> Dsl.input(ctx, :int) end, {:number, -42})
+      {_ctx, value} = run_blocking(fn -> Dsl.input(ctx, :raw_int) end, {:number, -42})
 
       assert_received {:send, _ch, {:npc_dialog, %NpcDialog{expect: :INPUT_INT}}}
       assert value == -42

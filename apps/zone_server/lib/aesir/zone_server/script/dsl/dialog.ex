@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Dialog do
   alias Aesir.ZoneServer.Npc.Session, as: NpcSession
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Dsl.Variables
+  alias Aesir.ZoneServer.Script.Rathena
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
@@ -121,16 +122,21 @@ defmodule Aesir.ZoneServer.Script.Dsl.Dialog do
   Flushes the buffered page as an input frame, blocks for the client's value,
   and returns `{ctx, value}`.
 
-  `kind` is `:int` (an `INPUT_INT` frame returning a number) or `:string` (an
-  `INPUT_STR` frame returning a string). The page buffer is cleared. On a
-  detached ctx, halts `:no_player` without flushing or
-  blocking.
+  `:int` clamps to the default numeric range. Use `:raw_int` with
+  `Rathena.input_int/3` when the caller sets bounds or needs the range status.
+  `:string` returns the text unchanged. A detached ctx halts without flushing.
   """
-  @spec input(Ctx.t(), :int) :: {Ctx.t(), integer()}
+  @spec input(Ctx.t(), :int | :raw_int) :: {Ctx.t(), integer()}
   @spec input(Ctx.t(), :string) :: {Ctx.t(), String.t()}
   def input(%Ctx{game_state: nil} = ctx, _kind), do: {Ctx.halt(ctx, :no_player), nil}
 
   def input(%Ctx{} = ctx, :int) do
+    {ctx, raw} = input(ctx, :raw_int)
+    {_, value} = Rathena.input_int(raw)
+    {ctx, value}
+  end
+
+  def input(%Ctx{} = ctx, :raw_int) do
     ctx = pause(ctx)
     flush(ctx, :INPUT_INT, [])
     {%{ctx | page: []}, await(ctx, :number)}
