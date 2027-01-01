@@ -40,8 +40,27 @@ jobs:
     - name: Fetch Dependencies
       run: mix deps.get
 
-    - name: Run Checks
-      run: mix check --except ex_unit
+    - name: Compile with Warnings as Errors
+      run: mix compile --warnings-as-errors --force
+
+    - name: Check for Unused Dependencies
+      run: mix deps.unlock --check-unused
+
+    - name: Check Formatting
+      run: mix format --check-formatted
+
+    - name: Audit Hex Dependencies
+      run: mix hex.audit
+
+    - name: Run Credo
+      run: mix credo
+
+    - name: Run Sobelow on Commons
+      working-directory: apps/commons
+      run: mix sobelow --exit
+
+    - name: Run Dialyzer
+      run: mix dialyzer
 
     - name: Save deps and _build
       if: always() && steps.cache.outputs.cache-hit != 'true'
