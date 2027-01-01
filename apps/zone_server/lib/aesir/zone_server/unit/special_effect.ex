@@ -14,7 +14,9 @@ defmodule Aesir.ZoneServer.Unit.SpecialEffect do
 
   alias Aesir.Net.SpecialEffect, as: SpecialEffectMsg
   alias Aesir.ZoneServer.Config
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Mmo.EffectId
+  alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Broadcast
   alias Aesir.ZoneServer.Unit.SpatialIndex
@@ -72,6 +74,14 @@ defmodule Aesir.ZoneServer.Unit.SpecialEffect do
     Broadcast.to_player(char_id, packet)
   end
 
+  defp dispatch({:npc, gid}, packet, :area) do
+    with {:ok, {_, %{map: map}}} when is_binary(map) <- NpcRegistry.module_for_unit(gid) do
+      Owner.call(map, __MODULE__, :npc_area, [gid, packet], kind: :write)
+    end
+
+    :ok
+  end
+
   defp dispatch({unit_type, unit_id}, packet, :area) do
     case SpatialIndex.get_unit_position(unit_type, unit_id) do
       {:ok, {x, y, map_name}} ->
@@ -81,5 +91,15 @@ defmodule Aesir.ZoneServer.Unit.SpecialEffect do
         Logger.debug("SpecialEffect: unit #{inspect({unit_type, unit_id})} has no position")
         :ok
     end
+  end
+
+  @doc false
+  @spec npc_area(integer(), SpecialEffectMsg.t()) :: :ok
+  def npc_area(gid, packet) do
+    with {:ok, {_, p}} <- NpcRegistry.module_for_unit(gid) do
+      Broadcast.to_in_range(p.map, p.x, p.y, Config.view_range(), packet, [])
+    end
+
+    :ok
   end
 end

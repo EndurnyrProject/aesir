@@ -778,7 +778,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Reads do
 
   def getmapxy(%Ctx{} = ctx, :npc) do
     with gid when is_integer(gid) <- ctx.npc_gid,
-         {:ok, {_module, placement}} <- NpcRegistry.module_for_unit(gid) do
+         {:ok, {_module, placement}} <- NpcRegistry.current_for_unit(gid) do
       npc_position(placement)
     else
       _missing -> no_player!(ctx, "getmapxy/2")
@@ -795,13 +795,17 @@ defmodule Aesir.ZoneServer.Script.Dsl.Reads do
           {String.t(), integer(), integer()} | :error
   def getmapxy(%Ctx{}, :npc, name) when is_binary(name) do
     case NpcRegistry.by_name(name) do
-      [{_module, placement} | _rest] -> npc_position(placement)
+      [{_module, placement} | _rest] -> npc_by_gid(NpcRegistry.entity_id(placement))
       [] -> :error
     end
   end
 
   def getmapxy(%Ctx{}, :npc, gid) when is_integer(gid) do
-    case NpcRegistry.module_for_unit(gid) do
+    npc_by_gid(gid)
+  end
+
+  defp npc_by_gid(gid) do
+    case NpcRegistry.current_for_unit(gid) do
       {:ok, {_module, placement}} -> npc_position(placement)
       :error -> :error
     end

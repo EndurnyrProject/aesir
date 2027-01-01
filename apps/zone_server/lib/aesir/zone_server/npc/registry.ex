@@ -40,6 +40,7 @@ defmodule Aesir.ZoneServer.Npc.Registry do
 
   alias Aesir.Commons.GameMode
   alias Aesir.ZoneServer.Map.MapCache
+  alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Npc
   alias Aesir.ZoneServer.Npc.ContentScope
   alias Aesir.ZoneServer.Npc.MoveTarget
@@ -254,6 +255,21 @@ defmodule Aesir.ZoneServer.Npc.Registry do
     case base_for_unit(unit_id) do
       {:ok, {module, p}} -> {:ok, {module, Relocation.project(p, Relocation.snapshot(p.map))}}
       :error -> Tomb.fetch(unit_id)
+    end
+  end
+
+  @doc "Owner-aware script lookup for coordinate queries outside the map."
+  @spec current_for_unit(non_neg_integer()) :: {:ok, entry()} | :error
+  def current_for_unit(gid) do
+    with {:ok, {module, p}} = local <- module_for_unit(gid) do
+      if is_nil(p.map) or Owner.serves?(p.map), do: local, else: remote_entry(module, gid, p.map)
+    end
+  end
+
+  defp remote_entry(module, gid, map) do
+    case Relocation.current({:script, gid, map}) do
+      {:ok, live} -> {:ok, {module, live}}
+      {:error, _} -> :error
     end
   end
 

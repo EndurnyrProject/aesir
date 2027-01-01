@@ -68,7 +68,7 @@ defmodule Aesir.ZoneServer.Navigation.Target do
   defp npc_placements(name) do
     case Registry.by_name(name) do
       [] -> placements_for_label(name)
-      entries -> Enum.map(entries, &elem(&1, 1))
+      entries -> Enum.flat_map(entries, fn {_, p} -> current(Registry.entity_id(p)) end)
     end
   end
 
@@ -76,12 +76,14 @@ defmodule Aesir.ZoneServer.Navigation.Target do
   defp placements_for_label(label) do
     label
     |> Registry.entries_for_label()
-    |> Enum.flat_map(fn {_module, gid} ->
-      case Registry.module_for_unit(gid) do
-        {:ok, {_module, placement}} -> [placement]
-        :error -> []
-      end
-    end)
+    |> Enum.flat_map(fn {_, gid} -> current(gid) end)
+  end
+
+  defp current(gid) do
+    case Registry.current_for_unit(gid) do
+      {:ok, {_, placement}} -> [placement]
+      :error -> []
+    end
   end
 
   @spec known_map?(candidate()) :: boolean()

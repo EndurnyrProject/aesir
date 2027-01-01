@@ -235,7 +235,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Visuals do
   def questinfo(%Ctx{npc_gid: nil} = ctx, _icon, _color, _condition), do: ctx
 
   def questinfo(%Ctx{npc_gid: gid} = ctx, icon, color, condition) do
-    case NpcRegistry.module_for_unit(gid) do
+    case NpcRegistry.current_for_unit(gid) do
       {:ok, {_module, %Placement{map: nil}}} ->
         Ctx.fail(ctx, :questinfo, :floating_npc)
 

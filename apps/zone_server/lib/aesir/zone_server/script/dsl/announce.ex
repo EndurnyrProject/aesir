@@ -238,7 +238,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Announce do
   defp area_anchor(%Ctx{npc_gid: nil}, :npc), do: :error
 
   defp area_anchor(%Ctx{npc_gid: npc_gid}, :npc) do
-    case NpcRegistry.module_for_unit(npc_gid) do
+    case NpcRegistry.current_for_unit(npc_gid) do
       {:ok, {_module, %Placement{map: nil}}} -> :error
       {:ok, {_module, placement}} -> {:ok, placement.map, {placement.x, placement.y}}
       :error -> :error
