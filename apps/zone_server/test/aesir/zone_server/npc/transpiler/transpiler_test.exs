@@ -105,6 +105,33 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.TranspilerTest do
   end
 
   @tag :tmp_dir
+  test "scripts whose compiled names differ only by case get distinct sibling names", %{
+    tmp_dir: root
+  } do
+    dir = Path.join(root, "npc")
+    File.mkdir_p!(dir)
+
+    File.write!(Path.join(dir, "exhibits.txt"), """
+    yuno_in03,28,124,5\tscript\tRide Word#yuno\t1195,{
+    end;
+    }
+    yuno_in03,28,122,1\tscript\t#RIDEWORD\t111,{
+    end;
+    }
+    """)
+
+    out = Path.join(root, "out")
+    assert %{failures: [], conflicts: [], written: paths} = run_enabled(root, out)
+
+    assert Enum.sort(Enum.map(paths, &Path.basename/1)) == [
+             "ride_word_yuno.ex",
+             "rideword_yuno_in03.ex"
+           ]
+
+    assert %{written: [], skipped: 2} = run_enabled(root, out)
+  end
+
+  @tag :tmp_dir
   test "placed and floating scripts with the same display name keep distinct files together", %{
     tmp_dir: tmp_dir
   } do

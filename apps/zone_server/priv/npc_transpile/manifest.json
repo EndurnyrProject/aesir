@@ -26745,6 +26745,1121 @@
       }
     ]
   },
+  "other/monster_museum.txt|script|#ALICE|yuno_in03:12:39": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.AliceYunoIn03",
+    "output_hash": "a5c462b0dd0a3043ff4857f5ed38c5fb7c4d7151767f0e3dae6d764af873c4f3",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/alice_yuno_in03.ex",
+    "source_hash": "8c466b94dbe3f940a06b5f74116de5ff2800a6e1262ad5d176b56a31d9d67091",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#ALICE",
+        "x": 12,
+        "y": 39
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#ANCIENT_MUMMY|yuno_in03:39:122": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.AncientMummyYunoIn03",
+    "output_hash": "6dafdc47ceb2ac0a932ccf11249471da9a5de6e0b1ed47ac6fb982e2f8df335f",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/ancient_mummy_yuno_in03.ex",
+    "source_hash": "eedff5a90f0af90fb8e0f56b697f8effb1d0c41179ff441ffe49bce2c5ee3c3e",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#ANCIENT_MUMMY",
+        "x": 39,
+        "y": 122
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#ARCLOUSE|yuno_in03:18:111": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.Arclouse",
+    "output_hash": "5e02c5ad468493df67a09a585fd45a256999824f67a6226a3c465bcb408498fc",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/arclouse.ex",
+    "source_hash": "4e10aa9ffba412560666c78b5c12f045bb3745a585dcdf45ccdee50216406673",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#ARCLOUSE",
+        "x": 18,
+        "y": 111
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#ASSULTER|yuno_in03:12:45": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.AssulterYunoIn03",
+    "output_hash": "6a41f03a8429f7e0268d9d16399e77d3108a9a4a21222d5f0d95660e17fb76c5",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/assulter_yuno_in03.ex",
+    "source_hash": "3f198666c6984b3b055280df913cf4bd74e16d2831be8091318a9217c87418ee",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#ASSULTER",
+        "x": 12,
+        "y": 45
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#BLAZZER|yuno_in03:24:122": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.BlazzerYunoIn03",
+    "output_hash": "296d74f99c283f3a29c5b9477f26c596c8c7992f1464b0d3cdd6f75eea33be75",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/blazzer_yuno_in03.ex",
+    "source_hash": "bbff1c35089ed971717a98486745b9c86329b4233efe9b4fa3f6967ce8c0f6a9",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#BLAZZER",
+        "x": 24,
+        "y": 122
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#CATERPILLAR|yuno_in03:18:100": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.CaterpillarYunoIn03",
+    "output_hash": "6b8fa68340e898728f35d79df0df433314ec9258a1ada835db69165e080d2457",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/caterpillar_yuno_in03.ex",
+    "source_hash": "ec9aec45a373b42662985684de8a026fd2bff8a4925710400c330b0c035732b1",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#CATERPILLAR",
+        "x": 18,
+        "y": 100
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#CHEPET|yuno_in03:19:27": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.ChepetYunoIn03",
+    "output_hash": "9790515cad8daef5c779fe217f8d209e6aaf170a0152e3bf338458632971293d",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/chepet_yuno_in03.ex",
+    "source_hash": "4efccca83cf7e48604676c6f10d433b8e38c6007d73f147a9ce46d4dc80f7285",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#CHEPET",
+        "x": 19,
+        "y": 27
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#DEVIACE|yuno_in03:33:21": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.DeviaceYunoIn03",
+    "output_hash": "581bc684c32e2a4052dc5f70a5daa781a06ca2904c7beb001025f610736ecd00",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/deviace_yuno_in03.ex",
+    "source_hash": "b8f57b21db913673b543ae774515d1efcb9e489d9e682a591c9e7c5775e5f13e",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#DEVIACE",
+        "x": 33,
+        "y": 21
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#DRAGON_TAIL|yuno_in03:18:116": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.DragonTailYunoIn03",
+    "output_hash": "8ff4f660b67642f13ad0adab60f0fce126ef1ed745b382933f1f3c94bb170820",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/dragon_tail_yuno_in03.ex",
+    "source_hash": "c635d05ad8e63ad92289fc7acdc7eac49d229e6f9b72e3eee264612f482cfeb2",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#DRAGON_TAIL",
+        "x": 18,
+        "y": 116
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#FUR_SEAL|yuno_in03:33:27": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.FurSeal",
+    "output_hash": "8e3a0ca3668549a9675ed6bf40457e700d059ed1204b460aa9224b1ce7286b0a",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/fur_seal.ex",
+    "source_hash": "283071bc62ed1756ed336ab75a3fc2671946c12d598b5c9c2a76514c087419f6",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#FUR_SEAL",
+        "x": 33,
+        "y": 27
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#GALAPAGO|yuno_in03:37:44": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.GalapagoYunoIn03",
+    "output_hash": "e36dd234ac1f4a55b2aa9e6228b8ecec02e6cfa8c0929e7a312b15fa033191a2",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/galapago_yuno_in03.ex",
+    "source_hash": "c1edc89d61d889500b29b09b81a828a3ecc8bf5b2901ae834f7bd314163a3d42",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#GALAPAGO",
+        "x": 37,
+        "y": 44
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#GEOGRAPHER|yuno_in03:46:108": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.GeographerYunoIn03",
+    "output_hash": "cb155dd181ba078b374e957d73a313544d37e8c1677f83c038e255ca4c382c35",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/geographer_yuno_in03.ex",
+    "source_hash": "a75dc425fbdabde0c8b75c9eed1c6184ca88ea9700dea67da2726dd80f221eec",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#GEOGRAPHER",
+        "x": 46,
+        "y": 108
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#INCUBUS|yuno_in03:19:120": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.IncubusYunoIn03",
+    "output_hash": "d42e661df0bfe8906e99287b1e837cf95619f760a2be86110cb7f2d0553ee09b",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/incubus_yuno_in03.ex",
+    "source_hash": "623c92d53911ff639c400f03abd80196527dcaf8176ee248b2f7bec99eb3d86e",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#INCUBUS",
+        "x": 19,
+        "y": 120
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#MANDRAGORA|yuno_in03:46:105": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.MandragoraYunoIn03",
+    "output_hash": "a25432d86890165b763dc1321dc8df0844fb718ac4f905fa7761fb43f4e1c858",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/mandragora_yuno_in03.ex",
+    "source_hash": "1084c5272d30db253f30853c69f771994b7345e26f0dcab98599287c52ff7a45",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#MANDRAGORA",
+        "x": 46,
+        "y": 105
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#MARINE_SPHERE|yuno_in03:46:101": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.MarineSphereYunoIn03",
+    "output_hash": "7eb23fe735a4e7f6d0f2d6a1657787c77e679c5b8f22648079235e0f06fd8bb4",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/marine_sphere_yuno_in03.ex",
+    "source_hash": "ee7cb4a977e1ba21713878c5999002b3c027646186c92d172e014af935f02220",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#MARINE_SPHERE",
+        "x": 46,
+        "y": 101
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#MEGALODON|yuno_in03:31:122": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.MegalodonYunoIn03",
+    "output_hash": "ec02e909eb40af63e091945f5f81b90bec12faf88e9510e5781255f3979717f3",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/megalodon_yuno_in03.ex",
+    "source_hash": "f77165663ce32562c82ec261159c2a00bf52e3457b383e6f1d950c91cd8f69e0",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#MEGALODON",
+        "x": 31,
+        "y": 122
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#OWL_DUKE|yuno_in03:44:96": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.OwlDukeYunoIn03",
+    "output_hash": "91aa0b2712efaac1d080e0cc237db532e92f3786fb3ede58edd5d92886062217",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/owl_duke_yuno_in03.ex",
+    "source_hash": "57644ba12bd25730f5f9dd50dd15f7c9488931c00bedcd494e4b568db1d8e9a6",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#OWL_DUKE",
+        "x": 44,
+        "y": 96
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#PENOMANA|yuno_in03:38:39": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.Penomana",
+    "output_hash": "aaae0a7ecc7c94d329880e16c2104acd0efef0b24a1d65062f0f6526e20c498b",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/penomana.ex",
+    "source_hash": "2363c02b4830408480da52a49a61facb40fb6b154a8a131161e59876b025b7cf",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#PENOMANA",
+        "x": 38,
+        "y": 39
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#RAFFLESIA|yuno_in03:46:112": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.RafflesiaYunoIn03",
+    "output_hash": "19f7f7010ca1c25b1ef559aee0d7c5dc8a6fc9d94aab82b2b67ecacf7a77f0f7",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/rafflesia_yuno_in03.ex",
+    "source_hash": "719b4282329bc02fa6d46cd52e189b17f65aab30b101a27a49d0adca4392f47d",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#RAFFLESIA",
+        "x": 46,
+        "y": 112
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#RAYDRIC|yuno_in03:19:21": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.RaydricYunoIn03",
+    "output_hash": "7ccf11f141208acdcc0e237a8b55f5bfd80af2f752fe47c2abc29c15f0354821",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/raydric_yuno_in03.ex",
+    "source_hash": "aea32d4251d393c4b0906e115f41483f777e1a407d143993f1652297dd644afa",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#RAYDRIC",
+        "x": 19,
+        "y": 21
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#RIDEWORD|yuno_in03:28:122": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.RidewordYunoIn03",
+    "output_hash": "697ddcb1abbecf91a5eb0de1293db46355b9886db42259c69266067e6284c66f",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/rideword_yuno_in03.ex",
+    "source_hash": "9f4012ec64efedb8a6d2aa7bffdcbedc187e345c8c629fa0cee24fb92cfdcc3f",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#RIDEWORD",
+        "x": 28,
+        "y": 122
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#SAGEWORM|yuno_in03:33:33": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.SagewormYunoIn03",
+    "output_hash": "0ba4322e8639789b812465a68e122ec398310faa08520428e41a4a1cf2e51fa4",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/sageworm_yuno_in03.ex",
+    "source_hash": "4c9da5fdf0212879fdf199dac4b9c5bb35aecb94eca1100b5bfa8e2ba5595b20",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#SAGEWORM",
+        "x": 33,
+        "y": 33
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#SLEEPER|yuno_in03:35:122": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.SleeperYunoIn03",
+    "output_hash": "e33f86a7241eb966fe630ab3e9a12f6a07a7236e84fbdb0a342aa2d15a3425bf",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/sleeper_yuno_in03.ex",
+    "source_hash": "8f84e14bcc512c35b52f936657859b5e432ea0784f64ecaf4ea0b66b455c58ef",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#SLEEPER",
+        "x": 35,
+        "y": 122
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#STEM_WORM|yuno_in03:45:116": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.StemWormYunoIn03",
+    "output_hash": "c10940b4188f3c35645eb9998a0371c7e0158128965b49824b4d44d4b33c59e3",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/stem_worm_yuno_in03.ex",
+    "source_hash": "d24d5eecee05ed3a25eabbf0885aa9629ac4c85729d4837c7d380a30bf499e4c",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#STEM_WORM",
+        "x": 45,
+        "y": 116
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#SUCCUBUS|yuno_in03:42:120": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.SuccubusYunoIn03",
+    "output_hash": "69e0fcc25b3189294157b2e9d6073e80b32c6209e6a877ec466f8999bea6966f",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/succubus_yuno_in03.ex",
+    "source_hash": "f15beadc089f7816b1f37d0fc33a5806be6d5cc9fb964f332836458958be8c50",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#SUCCUBUS",
+        "x": 42,
+        "y": 120
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#THIEF_BUG__|yuno_in03:18:104": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.ThiefBug",
+    "output_hash": "ad530d906252db19c0c812cc49e5e1738d946dd0e98b0a64da7b17b8971f7c6c",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/thief_bug.ex",
+    "source_hash": "364b7d78061188a6d1945633b1c115ef5e0c32c04bddc0ec7445610ba159e03f",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#THIEF_BUG__",
+        "x": 18,
+        "y": 104
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#TRI_JOINT|yuno_in03:18:108": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.TriJointYunoIn03",
+    "output_hash": "66482db19b563a6c5750c99f303e3717836952cc7843111208be1e9cba5925c0",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/tri_joint_yuno_in03.ex",
+    "source_hash": "d8cfd1c97ac05453b4aa056079db70bae2feb65e3598c75099dd777ea67f5c93",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#TRI_JOINT",
+        "x": 18,
+        "y": 108
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#VIOLY|yuno_in03:19:33": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.ViolyYunoIn03",
+    "output_hash": "6363c8b7545e142c9173d9e63ebd2068a8341fcd69cfde12ed9b0ecf630a4b8d",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/violy_yuno_in03.ex",
+    "source_hash": "b8d52a92eaea7c993140e01a85bfa2f6486e6aa382094a3c88dfe7aec5040c25",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#VIOLY",
+        "x": 19,
+        "y": 33
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|#WANDER_MAN|yuno_in03:20:96": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.WanderMan",
+    "output_hash": "2ad89a32f065dee908fb10c22c80cd8cee2ebd2941ae01462169129fd669611e",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/wander_man.ex",
+    "source_hash": "7f10236c6b2b75cb58cb3057677aa1099466dc5d759d5d176fd3e557c16ac93b",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "yuno_in03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "#WANDER_MAN",
+        "x": 20,
+        "y": 96
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Alice#yuno|yuno_in03:10:39": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.AliceYuno",
+    "output_hash": "32314d665f9b3bfb93dd16bf04f10857a3c4f4f74925694a8e16483f9ce92360",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/alice_yuno.ex",
+    "source_hash": "a7495b568af20ae62086bef24026eaf79fe83e1668b029f475ef6bb964cd4843",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "yuno_in03",
+        "name": "Alice",
+        "scope": "shared",
+        "sprite": 1275,
+        "unique_name": "Alice#yuno",
+        "x": 10,
+        "y": 39
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Ancient Mummy#yuno|yuno_in03:39:124": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.AncientMummyYuno",
+    "output_hash": "a4c1b189d9af92d22102a2cdb0b78e060503a127d3684d150f83e61ec638d36b",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/ancient_mummy_yuno.ex",
+    "source_hash": "5270722c77b6da1e246480e1b4ea0d8b4f7abc4cf24bfa53cc519cf2d63b97ac",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Ancient Mummy",
+        "scope": "shared",
+        "sprite": 1297,
+        "unique_name": "Ancient Mummy#yuno",
+        "x": 39,
+        "y": 124
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Ant Egg#yuno|yuno_in03:12:50": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.AntEgg",
+    "output_hash": "76109b6ffa3e45002394f889bb248f932e62a604112675e5153fb663d78c1086",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/ant_egg.ex",
+    "source_hash": "39c6deef1b6d2ba5a4eb00bd66d8ee3e86018501d0dd91f884ea8896dd5c26ac",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Ant Egg",
+        "scope": "shared",
+        "sprite": 1097,
+        "unique_name": "Ant Egg#yuno",
+        "x": 12,
+        "y": 50
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Arclouz#yuno|yuno_in03:16:111": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.Arclouz",
+    "output_hash": "0961b047b795371e0f764e6dd7ba27dc3ea945d6e8611128865cede6a21e048e",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/arclouz.ex",
+    "source_hash": "4132ed32bbced11cf3a0a685b552904ddc3f0391f704ccae81b47bba69677d51",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "yuno_in03",
+        "name": "Arclouz",
+        "scope": "shared",
+        "sprite": 1194,
+        "unique_name": "Arclouz#yuno",
+        "x": 16,
+        "y": 111
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Assulter#yuno|yuno_in03:10:45": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.AssulterYuno",
+    "output_hash": "4a3740bf37b7179d66ce78565a466d9548e0118841c45acc3ff11e2b83f5f644",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/assulter_yuno.ex",
+    "source_hash": "00aedee215fa12b7e1f5a4c77172122946cac2f54ecf87535af85ab21e5da01e",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "yuno_in03",
+        "name": "Assulter",
+        "scope": "shared",
+        "sprite": 1315,
+        "unique_name": "Assulter#yuno",
+        "x": 10,
+        "y": 45
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Blazzer#yuno|yuno_in03:24:124": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.BlazzerYuno",
+    "output_hash": "9cac2e93f899634c8a3013948b785a8a4e80389c9968726b011f7d734a61614f",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/blazzer_yuno.ex",
+    "source_hash": "b3b390cd4bb506af2dc2f5c7df7695f01c34a8fea4afde3270ec001467e4bf9f",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Blazzer",
+        "scope": "shared",
+        "sprite": 1367,
+        "unique_name": "Blazzer#yuno",
+        "x": 24,
+        "y": 124
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Caterpillar#yuno|yuno_in03:16:100": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.CaterpillarYuno",
+    "output_hash": "0e93213db5fd409e7002545369bc9e695729b59610a8c0c16cf0752ec4bbf141",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/caterpillar_yuno.ex",
+    "source_hash": "4dc6da7ed23ac6229783fd49d14a773e84451fcd73075c7c0022d1d38492aa93",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "yuno_in03",
+        "name": "Caterpillar",
+        "scope": "shared",
+        "sprite": 1300,
+        "unique_name": "Caterpillar#yuno",
+        "x": 16,
+        "y": 100
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Chepet#yuno|yuno_in03:15:27": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.ChepetYuno",
+    "output_hash": "21eef8645a9cf56716d727617c23778c219f0d3b793c9f76263719504aa944b6",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/chepet_yuno.ex",
+    "source_hash": "b9c47b0e9e40a0bb06a0a84658432a99c538526a6fa7da698d66817c7d463494",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "yuno_in03",
+        "name": "Chepet",
+        "scope": "shared",
+        "sprite": 1250,
+        "unique_name": "Chepet#yuno",
+        "x": 15,
+        "y": 27
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Deviace#yuno|yuno_in03:36:21": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.DeviaceYuno",
+    "output_hash": "52f407a7fd356c34ff44486c6fabf7ef912218f0960bc183d222153c331a715a",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/deviace_yuno.ex",
+    "source_hash": "f16d520f350c24f6e3731d79723ca00197f5efdece0368f9798f0053e251dcda",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Deviace",
+        "scope": "shared",
+        "sprite": 1108,
+        "unique_name": "Deviace#yuno",
+        "x": 36,
+        "y": 21
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Dragon Tail#yuno|yuno_in03:16:117": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.DragonTailYuno",
+    "output_hash": "42fa8d7bac825f9312a2fdffdb5d81dc032fd0ff2e343f08d8e69e92c891f4ae",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/dragon_tail_yuno.ex",
+    "source_hash": "e2f6178f4a2d8d8e590270652bdc7931a8cb861e5cb6ea739e7e8ee28d108b64",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "yuno_in03",
+        "name": "Dragon Tail",
+        "scope": "shared",
+        "sprite": 1321,
+        "unique_name": "Dragon Tail#yuno",
+        "x": 16,
+        "y": 117
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Galapago#yuno|yuno_in03:39:44": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.GalapagoYuno",
+    "output_hash": "d180e8aec3b15d6ff7ca4c15dc092b8cb00e4c8cfe69744b4675b182cde87ecf",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/galapago_yuno.ex",
+    "source_hash": "d66d3cb3a7504bcc7df2a533832bea7865efa3de5bdeba89cec5b3edca25fe3b",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Galapago",
+        "scope": "shared",
+        "sprite": 1391,
+        "unique_name": "Galapago#yuno",
+        "x": 39,
+        "y": 44
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Geographer#yuno|yuno_in03:48:108": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.GeographerYuno",
+    "output_hash": "bc275341aadc2a503c47aa4c409edaab313916ffecc4a962ad82567c06a172cd",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/geographer_yuno.ex",
+    "source_hash": "e09300c7cec8958d38667179d5a32ac6e36df2cef301821979e99e02d5fab74d",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Geographer",
+        "scope": "shared",
+        "sprite": 1368,
+        "unique_name": "Geographer#yuno",
+        "x": 48,
+        "y": 108
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Incubus#yuno|yuno_in03:18:122": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.IncubusYuno",
+    "output_hash": "2c1d273addb3a09a4a21f7d2aac1c01f3aecf682ccdc3ec39b73990878da3978",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/incubus_yuno.ex",
+    "source_hash": "44a56f00af37cfc6b6ab14bc0119b1d70bf10e0723e63824edbdb582427627a6",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "yuno_in03",
+        "name": "Incubus",
+        "scope": "shared",
+        "sprite": 1374,
+        "unique_name": "Incubus#yuno",
+        "x": 18,
+        "y": 122
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Male Thiefbug#yuno|yuno_in03:16:104": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.MaleThiefbug",
+    "output_hash": "24b77c1e9576cf46686d9141a1a0d6a37f67aede7a7e64f27de2667e9ee23e1d",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/male_thiefbug.ex",
+    "source_hash": "2efdb6f62161716c8039ee2f4695538e96d90a7f8bf4194200edcf265d93fb62",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "yuno_in03",
+        "name": "Male Thiefbug",
+        "scope": "shared",
+        "sprite": 1054,
+        "unique_name": "Male Thiefbug#yuno",
+        "x": 16,
+        "y": 104
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Mandragora#yuno|yuno_in03:48:104": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.MandragoraYuno",
+    "output_hash": "2c497ea102289632c75864bb122c3ef8ba53533fa382fdd8ad0f4f7edc11f550",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/mandragora_yuno.ex",
+    "source_hash": "9ba15ce5c48d0a6bd8042d78d3f10427133a3b8b36d9ab8d830081cfe2ee5506",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Mandragora",
+        "scope": "shared",
+        "sprite": 1020,
+        "unique_name": "Mandragora#yuno",
+        "x": 48,
+        "y": 104
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Marine Sphere#yuno|yuno_in03:48:100": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.MarineSphereYuno",
+    "output_hash": "16746e6480899a70a7e2d23c1d986dcfae066b8dff080127c602bfeaab4b1ae2",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/marine_sphere_yuno.ex",
+    "source_hash": "088f2a1e852c1ae44508968fc7359fc3bbf59e9b819d164b86fc54a7b8c09d6e",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Marine Sphere",
+        "scope": "shared",
+        "sprite": 1142,
+        "unique_name": "Marine Sphere#yuno",
+        "x": 48,
+        "y": 100
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Megalodon#yuno|yuno_in03:31:124": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.MegalodonYuno",
+    "output_hash": "681d78c993c52538c4fcc316131819818a9876e77fac1604abc9a087280c1ddf",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/megalodon_yuno.ex",
+    "source_hash": "0f779402f4f8211cefd0d7741ffa2b546fe57ba96897dab039568802bbda7be5",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Megalodon",
+        "scope": "shared",
+        "sprite": 1064,
+        "unique_name": "Megalodon#yuno",
+        "x": 31,
+        "y": 124
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Museum Guide|yuno_in03:32:15": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.MuseumGuide",
+    "output_hash": "e0de72ca7673ddfb7277d9ef4c0bb63ecb7c84b70ce18e8c63ddf952ef0c08ac",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/museum_guide.ex",
+    "source_hash": "ecca9058e4c4e3854b2ce8265c79de445cccfa2ddc82bc8832b32564f0106dc9",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Museum Guide",
+        "scope": "shared",
+        "sprite": 67,
+        "x": 32,
+        "y": 15
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Owl Duke#yuno|yuno_in03:46:96": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.OwlDukeYuno",
+    "output_hash": "3bd63d7a769af903783c011840955f17760432d1772453d879e6a835ae1d42d0",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/owl_duke_yuno.ex",
+    "source_hash": "577342104ba4c386dc8c3438335e25fa65f2d9424b08c75f583c1bae48fe4289",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Owl Duke",
+        "scope": "shared",
+        "sprite": 1320,
+        "unique_name": "Owl Duke#yuno",
+        "x": 46,
+        "y": 96
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|PecoPeco Egg#yuno|yuno_in03:38:50": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.PecopecoEgg",
+    "output_hash": "88c4cc044c44b55d55c0b8ecf121e60e1dd7b427db97b3f5b39c925f41f50d6b",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/pecopeco_egg.ex",
+    "source_hash": "d2b18ac5c3bcf3b560cde1868f995823ebd8a9c42acc0058e6af8b1127821227",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "PecoPeco Egg",
+        "scope": "shared",
+        "sprite": 1047,
+        "unique_name": "PecoPeco Egg#yuno",
+        "x": 38,
+        "y": 50
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Penomena#yuno|yuno_in03:39:39": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.Penomena",
+    "output_hash": "aa9bb284ae7b074239de1bc424e594a974df7c9c8642b3086f23854a9e498f46",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/penomena.ex",
+    "source_hash": "8b5c9fc45b99612636f78b5931a043fae52f0aadda29e7e4aa08f5b8648f2bd2",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Penomena",
+        "scope": "shared",
+        "sprite": 1216,
+        "unique_name": "Penomena#yuno",
+        "x": 39,
+        "y": 39
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Rafflesia#yuno|yuno_in03:48:112": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.RafflesiaYuno",
+    "output_hash": "0d51907630df7cc0a54f0779b504d6fafe037b5fc750567a5bb6f24710bb804b",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/rafflesia_yuno.ex",
+    "source_hash": "c535bc89d74a2a372ab12f513b497ff9bebae8a01803f0e31b8479cff598d4ef",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Rafflesia",
+        "scope": "shared",
+        "sprite": 1162,
+        "unique_name": "Rafflesia#yuno",
+        "x": 48,
+        "y": 112
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Raydric#yuno|yuno_in03:15:21": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.RaydricYuno",
+    "output_hash": "366456e173e86261b52362f2543ff5b85a554552a498d7f98ad859b096854f31",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/raydric_yuno.ex",
+    "source_hash": "9eb8e911271a0cb7b42f05d92c1242b89f6369e39001241dd370791d019d6bbf",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "yuno_in03",
+        "name": "Raydric",
+        "scope": "shared",
+        "sprite": 1163,
+        "unique_name": "Raydric#yuno",
+        "x": 15,
+        "y": 21
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Ride Word#yuno|yuno_in03:28:124": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.RideWordYuno",
+    "output_hash": "52103d81895c99e3e994f27d90cdc022ad62b18eca7363c416c0b4f80dd8c8dd",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/ride_word_yuno.ex",
+    "source_hash": "839adf16e8a659fc1bc9a0954a59867f7c30d0d3ef14254a624cb94b9e66fbc8",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "yuno_in03",
+        "name": "Ride Word",
+        "scope": "shared",
+        "sprite": 1195,
+        "unique_name": "Ride Word#yuno",
+        "x": 28,
+        "y": 124
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Sage Worm#yuno|yuno_in03:36:33": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.SageWormYuno",
+    "output_hash": "b536a26a743120f2b8c80dc1c0db4e2c78b6aee7b14f65b251e9ad95308aa3a2",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/sage_worm_yuno.ex",
+    "source_hash": "36afdcba4e24e6b54c88fa0db867ef9e71f711c56c72283bad8f3c664d8e6c8f",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Sage Worm",
+        "scope": "shared",
+        "sprite": 1281,
+        "unique_name": "Sage Worm#yuno",
+        "x": 36,
+        "y": 33
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Seal#yuno|yuno_in03:36:27": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.Seal",
+    "output_hash": "d242f4337e384113a3c816a69168202bb49f14b7b0dd46f8030db8bd4ac0d995",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/seal.ex",
+    "source_hash": "de077eb3861df146a66004f9fec8a67b0251184e6a17bdfcea1bca47500ab619",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Seal",
+        "scope": "shared",
+        "sprite": 1317,
+        "unique_name": "Seal#yuno",
+        "x": 36,
+        "y": 27
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Sleeper#yuno|yuno_in03:35:124": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.SleeperYuno",
+    "output_hash": "5b3fbf5224ddc3af4e75c09647c844cbc787d67ca49dfc090bcd64c2f5db9229",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/sleeper_yuno.ex",
+    "source_hash": "1aebc996a1b9f8cfb622a214a23969a60f41f5dc4f2705abf8c681d2b240bc84",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Sleeper",
+        "scope": "shared",
+        "sprite": 1386,
+        "unique_name": "Sleeper#yuno",
+        "x": 35,
+        "y": 124
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Stem Worm#yuno|yuno_in03:48:116": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.StemWormYuno",
+    "output_hash": "4a873d5048a4162156b68a18b62c428900642910d9fc70b81b1e12764e08a06c",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/stem_worm_yuno.ex",
+    "source_hash": "f08735519a8c8616ad845b9931ea6b7ffe46b2c9dd72efbffe049a4aa6e5fab1",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Stem Worm",
+        "scope": "shared",
+        "sprite": 1215,
+        "unique_name": "Stem Worm#yuno",
+        "x": 48,
+        "y": 116
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Succubus#yuno|yuno_in03:44:120": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.SuccubusYuno",
+    "output_hash": "cf135aab7cb71a24f372bf97f438fdb135e567d67dcb3e1dc30105890393a139",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/succubus_yuno.ex",
+    "source_hash": "2c5baa298ce2fd5cb7f7aa9ea1a4b19ab9f67aeb1d9734c3830c6685aaf423dc",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Succubus",
+        "scope": "shared",
+        "sprite": 1370,
+        "unique_name": "Succubus#yuno",
+        "x": 44,
+        "y": 120
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Thief Bug Egg#yuno|yuno_in03:34:54": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.ThiefBugEgg",
+    "output_hash": "fe78d44593f413a13e7d2987d3bcb87497ba18adf6ce4d2aef3eef1ea610d828",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/thief_bug_egg.ex",
+    "source_hash": "8d1cfe90c9ab4de4fe0a4ce934ae9924eab71c57d46910b7e3f224c008aec8a4",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in03",
+        "name": "Thief Bug Egg",
+        "scope": "shared",
+        "sprite": 1048,
+        "unique_name": "Thief Bug Egg#yuno",
+        "x": 34,
+        "y": 54
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Tri Joint#yuno|yuno_in03:16:108": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.TriJointYuno",
+    "output_hash": "7ece551b65bfdaf664ff0d0b4168f14e8725baf1ffa91756bb4d4596faff8caf",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/tri_joint_yuno.ex",
+    "source_hash": "5994d0eb91c07c0ae094cf1640240ced398554bf4ea396a9e4d55031108215ee",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "yuno_in03",
+        "name": "Tri Joint",
+        "scope": "shared",
+        "sprite": 1279,
+        "unique_name": "Tri Joint#yuno",
+        "x": 16,
+        "y": 108
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Violy#yuno|yuno_in03:15:33": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.ViolyYuno",
+    "output_hash": "e83fa5e4f3ad80e19803d1aad16100a525aa8d2b0a72397e79a54bdee5b89364",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/violy_yuno.ex",
+    "source_hash": "d07a0789c26e21d77571fcc2805b794bba8673ec1aae00bcd40feeccf56c9ae1",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "yuno_in03",
+        "name": "Violy",
+        "scope": "shared",
+        "sprite": 1390,
+        "unique_name": "Violy#yuno",
+        "x": 15,
+        "y": 33
+      }
+    ]
+  },
+  "other/monster_museum.txt|script|Wanderer#yuno|yuno_in03:18:96": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.MonsterMuseum.Wanderer",
+    "output_hash": "cdddd4f9d09d9c2ff37e5775882d828ff6348fa70aa893c36e6d754d739acf24",
+    "output_path": "lib/aesir/zone_server/content/npc/other/monster_museum/wanderer.ex",
+    "source_hash": "1b0ff34cc619fb2e1cbca288b379dbcafebd0fab77429d251446ad19d41ffd00",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "yuno_in03",
+        "name": "Wanderer",
+        "scope": "shared",
+        "sprite": 1208,
+        "unique_name": "Wanderer#yuno",
+        "x": 18,
+        "y": 96
+      }
+    ]
+  },
   "pre-re/guides/guides_alberta.txt|script|Guide#alb::AlbGuide|alberta:23:238": {
     "module": "Aesir.ZoneServer.Content.Npc.PreRe.Guides.GuidesAlberta.Guide",
     "output_hash": "79f0b7f99af7da460b6238322dae13d28f93984e6e5bae4b6c84b4618e5ed633",

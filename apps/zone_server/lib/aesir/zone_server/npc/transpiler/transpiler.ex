@@ -551,11 +551,11 @@ defmodule Aesir.ZoneServer.Npc.Transpiler do
   # manifest owners keep their paths, including hand-edited files on partial imports.
   defp dedupe_slugs(entries, owners, path_fun, build) do
     named = Enum.map(entries, &{&1, ModuleName.slug(ModuleName.script_name(&1.name))})
-    counts = Enum.frequencies_by(named, fn {entry, base} -> {dedupe_key(entry), base} end)
+    counts = Enum.frequencies_by(named, fn {entry, base} -> dedupe_key(entry, base) end)
 
     named
     |> Enum.reduce({[], MapSet.new()}, fn {entry, base}, {units, seen} ->
-      candidates = slug_candidates(entry, base, counts[{dedupe_key(entry), base}])
+      candidates = slug_candidates(entry, base, counts[dedupe_key(entry, base)])
 
       slug =
         [preferred_slug(entry, owners, path_fun) | candidates]
@@ -564,7 +564,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler do
         |> Stream.concat(Stream.map(0..1_000_000//1, &"#{base}_#{&1}"))
         |> Enum.find(&slug_free?(&1, entry, seen, owners, path_fun))
 
-      {[build.(entry, slug) | units], MapSet.put(seen, {dedupe_key(entry), slug})}
+      {[build.(entry, slug) | units], MapSet.put(seen, dedupe_key(entry, slug))}
     end)
     |> elem(0)
     |> Enum.reverse()
@@ -586,13 +586,14 @@ defmodule Aesir.ZoneServer.Npc.Transpiler do
     {:ok, relative, _output} = normalize_output_path(owners.out_root, path_fun.(entry, slug))
     owner_keys = Map.get(owners.by_path, relative, MapSet.new())
 
-    not MapSet.member?(seen, {dedupe_key(entry), slug}) and
+    not MapSet.member?(seen, dedupe_key(entry, slug)) and
       (MapSet.size(owner_keys) == 0 or owner_keys == MapSet.new([Manifest.key(entry)]))
   end
 
-  defp dedupe_key(%{kind: :function, scope: scope}), do: {:function, scope}
-  defp dedupe_key(%{kind: :floating, scope: :renewal}), do: {:floating, :renewal}
-  defp dedupe_key(entry), do: ModuleName.dir_slug(entry)
+  # Distinct source paths can still produce the same BEAM filename on a case-insensitive volume.
+  defp dedupe_key(entry, slug) do
+    entry.kind |> ModuleName.module(entry, slug, entry.scope) |> String.downcase()
+  end
 
   defp slug_candidates(%{scope: :renewal, x: x, y: y}, base, _count),
     do: [base, "#{base}_#{x}_#{y}"]
