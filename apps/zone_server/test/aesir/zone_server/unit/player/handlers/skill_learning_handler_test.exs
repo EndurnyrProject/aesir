@@ -18,9 +18,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
   alias Aesir.ZoneServer.Mmo.StatusStorage
   alias Aesir.ZoneServer.Party.Manager
   alias Aesir.ZoneServer.Party.Member
+  alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.Player.Handlers.MountHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.PacketHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.ProgressionHandler
+  alias Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler
   alias Aesir.ZoneServer.Unit.Player.PlayerState
   alias Aesir.ZoneServer.Unit.Player.Stats.Calculator
@@ -369,6 +371,24 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandlerTest do
       9001 -> {:ok, quest_definition()}
       _other -> :error
     end)
+  end
+
+  test "restoring a saved training level updates the carry limit after Knowledge" do
+    state = swordman_state(3, %{681 => 5})
+    state = update_in(state.game_state.stats.modifiers, &Map.put(&1, :knowledge, 2))
+    previous = Weight.max_weight(state.game_state.stats)
+    limit = StatusParams.max_weight()
+    expected = previous - 2 * 2000
+
+    stub(CharacterPersistence, :update_character, fn _, _, _ -> {:ok, %{}} end)
+    expect(StatusSync, :send_param, fn _, ^limit, ^expected -> :ok end)
+
+    assert {{:ok, _}, updated} =
+             ScriptEffectHandler.apply_op({:grant_skill, 681, 3, :permanent_grant}, state)
+
+    assert updated.game_state.stats.progression.learned_skills == %{681 => 3}
+    assert Weight.max_weight(updated.game_state.stats) == expected
+    assert updated.game_state.stats.progression.skill_point == 3
   end
 
   describe "grant_skill/3" do

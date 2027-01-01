@@ -291,23 +291,18 @@ defmodule Aesir.ZoneServer.Script.Dsl.Skills do
   def reset_skills(%Ctx{} = ctx), do: apply_op(ctx, {:reset_skills})
 
   @doc """
-  Grants a skill permanently through the session seam (rAthena `skill
-  <id>,<level>{,<flag>}` - the "platinum skill" style permanent grant outside
-  the normal skill tree). Aesir implements only the permanent-grant flag
-  (rAthena's `SKILL_PERM`); `flag` is accepted for source compatibility with
-  transpiled scripts but is otherwise unused. `skill` is a skill id or its
-  catalog name atom.
-
-  The session keeps `max(existing, requested)` as the learned level and never
-  spends or refunds a skill point, so a repeat or lower-level grant is a
-  no-op. A `level` of `0` removes the skill instead, which job-change scripts
-  use to strip a platinum skill; removing an unlearned skill is a no-op.
+  Grants a quest skill by id or name without spending or refunding skill points.
+  `:permanent_grant` sets the exact level. Other flags keep the higher level.
+  A level of zero removes the skill; removing an unlearned skill is a no-op.
   An unknown skill, an invalid level, or a definition without quest-grant
   metadata fails the command and the script goes on, without mutation; a
   detached ctx halts `:no_player`.
   """
   @spec skill(Ctx.t(), integer() | atom(), integer(), integer() | atom()) :: Ctx.t()
   def skill(%Ctx{status: {:error, _}} = ctx, _skill, _level, _flag), do: ctx
+
+  def skill(%Ctx{} = ctx, skill_id_or_name, level, :permanent_grant),
+    do: apply_op(ctx, {:grant_skill, skill_id_or_name, level, :permanent_grant})
 
   def skill(%Ctx{} = ctx, skill_id_or_name, level, _flag),
     do: apply_op(ctx, {:grant_skill, skill_id_or_name, level})

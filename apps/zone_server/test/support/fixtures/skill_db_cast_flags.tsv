@@ -511,6 +511,7 @@
 676	NPC_ANTIMAGIC	Self	none	none	none	Self	none	none	none
 677	NPC_WIDECURSE	Self	none	none	none	Self	none	none	none
 678	NPC_WIDESTUN	Self	none	none	none	Self	none	none	none
+681	ALL_INCCARRY	Passive	none	none	none	Passive	none	none	none
 683	NPC_HELLPOWER	Attack	none	none	none	Attack	none	none	none
 684	NPC_WIDEHELLDIGNITY	Self	none	none	none	Self	none	none	none
 685	NPC_INVINCIBLE	Self	none	none	none	Self	none	none	none

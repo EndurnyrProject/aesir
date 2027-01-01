@@ -113,6 +113,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
           | {:reset_skills}
           | {:reset_level, integer()}
           | {:grant_skill, integer() | atom(), integer()}
+          | {:grant_skill, integer() | atom(), integer(), :permanent_grant}
           | {:stage_item_skill, integer(), pos_integer()}
           | {:stage_item_skill, integer(), pos_integer(), boolean()}
           | {:stage_item_skill, integer(), pos_integer(), {non_neg_integer(), integer()}}
@@ -585,12 +586,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
     {{:ok, started.game_state}, started}
   end
 
-  def apply_op({:grant_skill, skill_id_or_name, level}, state) do
-    case SkillLearningHandler.grant_skill(skill_id_or_name, level, state) do
-      {:ok, new_state} -> {{:ok, new_state.game_state}, new_state}
-      {:error, reason} -> {{:error, reason}, state}
-    end
-  end
+  def apply_op({:grant_skill, skill, level}, state),
+    do: grant_result(SkillLearningHandler.grant_skill(skill, level, state), state)
+
+  def apply_op({:grant_skill, skill, level, :permanent_grant}, state),
+    do:
+      grant_result(SkillLearningHandler.grant_skill(skill, level, :permanent_grant, state), state)
 
   # Scripted warp of the attached player. Runs here, in the session process,
   # so the authoritative `PlayerState` (map, coordinates, `pending_map_load`)
@@ -937,6 +938,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.ScriptEffectHandler do
     Zeny.record(reason, balance - gs.zeny)
     commit(state, %{gs | zeny: balance})
   end
+
+  defp grant_result({:ok, updated}, _state), do: {{:ok, updated.game_state}, updated}
+  defp grant_result({:error, reason}, state), do: {{:error, reason}, state}
 
   defp commit(state, new_gs), do: {{:ok, new_gs}, %{state | game_state: new_gs}}
 

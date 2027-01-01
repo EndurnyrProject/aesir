@@ -236,7 +236,7 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
       [
         %{
           skill_id: definition.id,
-          owner_job_id: quest_owner_job_id!(definition),
+          owner_job_id: quest_owner_job_id!(definition, job_id),
           level: level,
           max_level: definition.max_level,
           requires: [],
@@ -250,10 +250,10 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
     end
   end
 
-  @doc "Returns whether the current job lineage includes a quest skill's declared owner."
+  @doc "Accepts all-job quest skills and skills owned by the current job's lineage."
   @spec quest_skill_available?(non_neg_integer(), Definition.t()) :: boolean()
   def quest_skill_available?(job_id, %Definition{quest_skill: true} = definition) do
-    JobLineage.descendant_or_self?(job_id, quest_owner_job_id!(definition))
+    JobLineage.descendant_or_self?(job_id, quest_owner_job_id!(definition, job_id))
   end
 
   def quest_skill_available?(_job_id, %Definition{quest_skill: false}), do: true
@@ -263,7 +263,9 @@ defmodule Aesir.ZoneServer.Mmo.SkillTree do
   def spirit_skill?(skill_id),
     do: match?({:ok, %Definition{spirit_skill: true}}, Catalog.by_id(skill_id))
 
-  defp quest_owner_job_id!(%Definition{quest_owner_job: owner}) do
+  defp quest_owner_job_id!(%Definition{quest_owner_job: :all}, job_id), do: job_id
+
+  defp quest_owner_job_id!(%Definition{quest_owner_job: owner}, _job_id) do
     {:ok, owner_job_id} = AvailableJobs.job_name_to_id(owner)
     owner_job_id
   end

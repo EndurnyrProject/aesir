@@ -24535,6 +24535,24 @@
       }
     ]
   },
+  "other/gympass.txt|script|Ripped Cabus#GymPass|payon:173:141": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Gympass.RippedCabus",
+    "output_hash": "e4d2d686028958dd93911acaf9aa7b128eda000a69e848329f05486611c8d728",
+    "output_path": "lib/aesir/zone_server/content/npc/other/gympass/ripped_cabus.ex",
+    "source_hash": "5378a477d89d59f83ae710ee611347b77a6967a215d3c8d879f9be22626c5393",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "payon",
+        "name": "Ripped Cabus",
+        "scope": "shared",
+        "sprite": 899,
+        "unique_name": "Ripped Cabus#GymPass",
+        "x": 173,
+        "y": 141
+      }
+    ]
+  },
   "pre-re/guides/guides_alberta.txt|script|Guide#alb::AlbGuide|alberta:23:238": {
     "module": "Aesir.ZoneServer.Content.Npc.PreRe.Guides.GuidesAlberta.Guide",
     "output_hash": "79f0b7f99af7da460b6238322dae13d28f93984e6e5bae4b6c84b4618e5ed633",

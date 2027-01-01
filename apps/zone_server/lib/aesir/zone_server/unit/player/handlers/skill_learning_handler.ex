@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler do
   alias Aesir.ZoneServer.Mmo.Skills.Knight.KnCavaliermastery
   alias Aesir.ZoneServer.Mmo.SkillTree
   alias Aesir.ZoneServer.Network.MessageRouter
+  alias Aesir.ZoneServer.Unit.Inventory.Weight
   alias Aesir.ZoneServer.Unit.Player.Handlers.MountHandler
   alias Aesir.ZoneServer.Unit.Player.Handlers.StatusManager
   alias Aesir.ZoneServer.Unit.Player.SkillListView
@@ -151,13 +152,9 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler do
   Grants `skill_id_or_name` permanently at `level` through the session
   (rAthena's platinum-skill style `skill <id>,<level>,SKILL_PERM`).
 
-  Resolves and validates the grant through `Mmo.Skill.Grant`, keeping the
-  greater of the existing and requested learned level (idempotent - a repeat
-  or lower-level grant leaves the level unchanged; level `0` removes the
-  skill), persists the updated `learned_skills`, and pushes a refreshed
-  `SkillList` to the client. Spends and refunds no skill points, so no
-  `ParamChange` is sent, and every other
-  learned skill is left untouched.
+  Keeps the greater level unless `:permanent_grant` requests the exact level.
+  Zero removes the skill. Persists learned skills and refreshes the skill list
+  and any changed carrying limit without spending or refunding skill points.
 
   Returns `{:error, reason}` without mutating `state` when the skill is
   unknown, `level` is out of range, or the definition lacks quest-grant
@@ -165,10 +162,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler do
   """
   @spec grant_skill(integer() | atom(), integer(), map()) ::
           {:ok, map()} | {:error, Grant.reason()}
-  def grant_skill(skill_id_or_name, level, %{game_state: game_state} = state) do
+  @spec grant_skill(integer() | atom(), integer(), :permanent | :permanent_grant, map()) ::
+          {:ok, map()} | {:error, Grant.reason()}
+  def grant_skill(skill_id_or_name, level, mode \\ :permanent, %{game_state: game_state} = state) do
     progression = game_state.stats.progression
 
-    case Grant.grant(progression.learned_skills, skill_id_or_name, level) do
+    case Grant.grant(progression.learned_skills, skill_id_or_name, level, mode) do
       {:ok, learned_skills} ->
         {:ok, commit_grant(learned_skills, state, game_state)}
 
@@ -188,6 +187,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler do
     )
 
     MessageRouter.send_to(state.connection_pid, SkillListView.build(new_game_state))
+
+    limit = Weight.max_weight(new_game_state.stats)
+
+    if limit != Weight.max_weight(game_state.stats) do
+      StatusSync.send_param(state.connection_pid, StatusParams.max_weight(), limit)
+    end
 
     %{state | game_state: new_game_state}
   end

@@ -133,6 +133,34 @@ defmodule Aesir.ZoneServer.Mmo.Skill.GrantTest do
     end
   end
 
+  test "Gym Pass training survives a reset for every job without granting spendable points" do
+    assert {:ok, learned} = Grant.grant(%{}, :all_inccarry, 10)
+    assert {:error, :invalid_level} = Grant.grant(learned, :all_inccarry, 11)
+    {:ok, skill} = Catalog.by_id(681)
+
+    for id <- AvailableJobs.ids() do
+      assert SkillTree.quest_skill_available?(id, skill)
+    end
+
+    progression = %PlayerProgression{
+      base_level: 20,
+      job_level: 10,
+      base_exp: 0,
+      job_exp: 0,
+      job_id: job_id(:swordman),
+      skill_point: 0,
+      status_point: 0,
+      learned_skills: learned
+    }
+
+    assert SkillTree.reset_skills(progression) == progression
+
+    assert Enum.any?(
+             SkillTree.available_for(progression),
+             &match?(%{skill_id: 681, level: 10, upgradable: false}, &1)
+           )
+  end
+
   describe "Assassin quest grants" do
     test "both platinum skills belong to Assassin lineage only" do
       {:ok, sonic_acceleration} = Catalog.by_id(1003)

@@ -5,8 +5,8 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Grant do
   tree, never spending or refunding a skill point).
 
   Resolves a catalog skill, validates its level and quest-grant metadata, and
-  computes the idempotent learned-level increase - `max(existing, requested)`,
-  never a decrease. Level `0` is the one exception: it removes the skill, the
+  keeps the higher level by default. An explicit `:permanent_grant` restores
+  the exact requested level. Level `0` removes the skill in either mode, the
   way a script strips a platinum skill before a job change. Pure over the
   learned map; the session-owned persistence and client sync live in
   `Aesir.ZoneServer.Unit.Player.Handlers.SkillLearningHandler.grant_skill/3`.
@@ -24,7 +24,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Grant do
 
   @doc """
   Resolves `skill_id_or_name`, validates `level` against it, and returns
-  `learned_skills` with `max(existing, level)` stored at the resolved skill id.
+  `learned_skills` with the higher level, or exactly `level` for `:permanent_grant`.
   A `level` of `0` removes the skill instead (a no-op when it is not learned).
 
   Returns `{:error, reason}` without touching `learned_skills` when:
@@ -37,16 +37,21 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Grant do
   """
   @spec grant(Learned.t(), integer() | atom(), integer()) ::
           {:ok, Learned.t()} | {:error, reason()}
-  def grant(learned_skills, skill_id_or_name, level) do
+  @spec grant(Learned.t(), integer() | atom(), integer(), :permanent | :permanent_grant) ::
+          {:ok, Learned.t()} | {:error, reason()}
+  def grant(learned_skills, skill_id_or_name, level, mode \\ :permanent) do
     with {:ok, definition} <- resolve(skill_id_or_name),
          :ok <- validate(definition, level) do
-      {:ok, apply_level(learned_skills, definition.id, level)}
+      {:ok, apply_level(learned_skills, definition.id, level, mode)}
     end
   end
 
-  defp apply_level(learned_skills, skill_id, 0), do: Map.delete(learned_skills, skill_id)
+  defp apply_level(learned_skills, skill_id, 0, _mode), do: Map.delete(learned_skills, skill_id)
 
-  defp apply_level(learned_skills, skill_id, level),
+  defp apply_level(learned_skills, skill_id, level, :permanent_grant),
+    do: Map.put(learned_skills, skill_id, level)
+
+  defp apply_level(learned_skills, skill_id, level, :permanent),
     do: Map.update(learned_skills, skill_id, level, &max(&1, level))
 
   @spec resolve(integer() | atom()) :: {:ok, Definition.t()} | {:error, :unknown_skill}

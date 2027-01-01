@@ -650,6 +650,7 @@ defmodule Aesir.ZoneServer.Mmo.Skill.Definition do
   end
 
   defp validate_quest_owner!(%{quest_owner_job: nil}, _module), do: :ok
+  defp validate_quest_owner!(%{quest_skill: true, quest_owner_job: :all}, _module), do: :ok
 
   defp validate_quest_owner!(%{quest_owner_job: owner}, module) do
     case AvailableJobs.job_name_to_id(owner) do

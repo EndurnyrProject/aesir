@@ -516,6 +516,7 @@
 676	NPC_ANTIMAGIC	Magic	true	Magic	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 677	NPC_WIDECURSE	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 678	NPC_WIDESTUN	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
+681	ALL_INCCARRY	None	false	None	false	none	none	none	0,0,0,0,0,0,0,0,0,0	none	0,0,0,0,0,0,0,0,0,0
 683	NPC_HELLPOWER	None	true	None	true	none	none	none	0,0,0,0,0	none	0,0,0,0,0
 684	NPC_WIDEHELLDIGNITY	None	true	None	true	none	none	none	0	none	0
 685	NPC_INVINCIBLE	None	true	None	true	none	none	none	0	none	0
