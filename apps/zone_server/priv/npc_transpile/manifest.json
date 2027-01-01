@@ -19870,6 +19870,402 @@
     "source_hash": "0172cc8d8318240a27b7fcefe862dbc33756b390817687ee74ad2b8f9f11a3b0",
     "spawns": []
   },
+  "other/arena/arena_room.txt|floating|npctime#arena|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaRoom.Npctime",
+    "output_hash": "e486b9ae0c1c595dd8eab27150d1f241d81834e5a6c742aad21043d144e55ae9",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_room/npctime.ex",
+    "source_hash": "d9ad52174cabdd5369be318eb48b8e2bb97dfc500115d3de9c62bf1a5d329339",
+    "spawns": []
+  },
+  "other/arena/arena_room.txt|function|Func_Are_Rew|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Functions.FuncAreRew",
+    "output_hash": "52bd1761390668f83970381dcb554214f330584e515d2c02b5bd93741dbe4fb4",
+    "output_path": "lib/aesir/zone_server/content/npc/functions/func_are_rew.ex",
+    "source_hash": "e5f851fa489a18479f67be61e1f1da484e21310342d3e727fb1130c81949a2eb",
+    "spawns": []
+  },
+  "other/arena/arena_room.txt|script|#arena_1039|prt_are_in:1:1": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaRoom.Arena1039",
+    "output_hash": "0075e4324389bb5622be1a28712e766fd6ec3fd63597a110d60055e78019a15b",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_room/arena_1039.ex",
+    "source_hash": "738db62dd79356842478a8f3976b854b3f699d5237ba0aee36f10dbfd0e19684",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "prt_are_in",
+        "name": "",
+        "scope": "shared",
+        "sprite": 1039,
+        "unique_name": "#arena_1039",
+        "x": 1,
+        "y": 1
+      },
+      {
+        "dir": 5,
+        "map": "prt_are_in",
+        "name": "",
+        "scope": "shared",
+        "sprite": 714,
+        "unique_name": "#arena_6969",
+        "x": 1,
+        "y": 1
+      },
+      {
+        "dir": 5,
+        "map": "prt_are_in",
+        "name": "",
+        "scope": "shared",
+        "sprite": 714,
+        "unique_name": "#arena_ss_2",
+        "x": 94,
+        "y": 26
+      },
+      {
+        "dir": 3,
+        "map": "prt_are_in",
+        "name": "",
+        "scope": "shared",
+        "sprite": 714,
+        "unique_name": "#arena_ss_3",
+        "x": 100,
+        "y": 28
+      },
+      {
+        "dir": 3,
+        "map": "prt_are_in",
+        "name": "",
+        "scope": "shared",
+        "sprite": 714,
+        "unique_name": "#arena_ss_4",
+        "x": 102,
+        "y": 26
+      },
+      {
+        "dir": 5,
+        "map": "prt_are_in",
+        "name": "",
+        "scope": "shared",
+        "sprite": 1272,
+        "unique_name": "#arena_1272",
+        "x": 1,
+        "y": 1
+      },
+      {
+        "dir": 5,
+        "map": "prt_are_in",
+        "name": "",
+        "scope": "shared",
+        "sprite": 1046,
+        "unique_name": "#arena_1046",
+        "x": 1,
+        "y": 1
+      },
+      {
+        "dir": 5,
+        "map": "prt_are_in",
+        "name": "",
+        "scope": "shared",
+        "sprite": 1115,
+        "unique_name": "#arena_1115",
+        "x": 1,
+        "y": 1
+      },
+      {
+        "dir": 5,
+        "map": "prt_are_in",
+        "name": "",
+        "scope": "shared",
+        "sprite": 1389,
+        "unique_name": "#arena_1389",
+        "x": 1,
+        "y": 1
+      },
+      {
+        "dir": 5,
+        "map": "prt_are_in",
+        "name": "",
+        "scope": "shared",
+        "sprite": 1492,
+        "unique_name": "#arena_1492",
+        "x": 1,
+        "y": 1
+      },
+      {
+        "dir": 5,
+        "map": "prt_are_in",
+        "name": "",
+        "scope": "shared",
+        "sprite": 1251,
+        "unique_name": "#arena_1251",
+        "x": 1,
+        "y": 1
+      },
+      {
+        "dir": 5,
+        "map": "prt_are_in",
+        "name": "",
+        "scope": "shared",
+        "sprite": 1159,
+        "unique_name": "#arena_1159",
+        "x": 1,
+        "y": 1
+      },
+      {
+        "dir": 5,
+        "map": "prt_are_in",
+        "name": "",
+        "scope": "shared",
+        "sprite": 811,
+        "unique_name": "#arena_7777",
+        "x": 1,
+        "y": 1
+      }
+    ]
+  },
+  "other/arena/arena_room.txt|script|Arena Manager#arena|sec_in02:72:180": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaRoom.ArenaManager",
+    "output_hash": "84ffedb913ecbd357708861c110c71607f5d562717be192a8401a8c3e7ccb947",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_room/arena_manager.ex",
+    "source_hash": "a42372f3ea1887b6f8f138943512648748d586309b75149affd2db3bb3ba18dc",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "sec_in02",
+        "name": "Arena Manager",
+        "scope": "shared",
+        "sprite": 802,
+        "unique_name": "Arena Manager#arena",
+        "x": 72,
+        "y": 180
+      }
+    ]
+  },
+  "other/arena/arena_room.txt|script|Arena Record Staff|arena_room:105:82": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaRoom.ArenaRecordStaff",
+    "output_hash": "6be3dfda5669b1eaa10c3a2c7954447853f224028265dda43ba74b3de334a583",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_room/arena_record_staff.ex",
+    "source_hash": "b354f500a49137b420c2071a77744e64950315981e203a89671c1a42bf2c70e0",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "arena_room",
+        "name": "Arena Record Staff",
+        "scope": "shared",
+        "sprite": 57,
+        "x": 105,
+        "y": 82
+      }
+    ]
+  },
+  "other/arena/arena_room.txt|script|Givu#arena|prt_are_in:98:14": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaRoom.Givu",
+    "output_hash": "89bd1ac6943a0be821473a4f8fa952474ab0384db1b6d3b8e79dc64480e62e45",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_room/givu.ex",
+    "source_hash": "b13bd33706a5e768b824bf7231c47a2a94fad828c5c273048e7c0dc38c44b088",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "prt_are_in",
+        "name": "Givu",
+        "scope": "shared",
+        "sprite": 728,
+        "unique_name": "Givu#arena",
+        "x": 98,
+        "y": 14
+      }
+    ]
+  },
+  "other/arena/arena_room.txt|script|Helper Ben|arena_room:41:93": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaRoom.HelperBen",
+    "output_hash": "3f8a1c0eef941f4afca715fb0e1a421b9d81eb4e13b04840c3e602c5dbce170b",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_room/helper_ben.ex",
+    "source_hash": "e5a650541c6c9cffe9078847da859b41d799972d642ebbf711d9d289a1eb9210",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "arena_room",
+        "name": "Helper Ben",
+        "scope": "shared",
+        "sprite": 750,
+        "x": 41,
+        "y": 93
+      }
+    ]
+  },
+  "other/arena/arena_room.txt|script|Helper Epin|arena_room:147:49": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaRoom.HelperEpin",
+    "output_hash": "f3d8f4afc12b7fae99f31c7795707b0a4a5ebcfeb37045e75fc5406562ae4cc4",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_room/helper_epin.ex",
+    "source_hash": "11a5efeca1baa6437a560bae416c56dae2ba9617995c22e07ccdadea746c2549",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "arena_room",
+        "name": "Helper Epin",
+        "scope": "shared",
+        "sprite": 727,
+        "x": 147,
+        "y": 49
+      }
+    ]
+  },
+  "other/arena/arena_room.txt|script|Helper Lonik|arena_room:158:82": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaRoom.HelperLonik",
+    "output_hash": "33bb7c35de756691a4cf808218eb8f792a3fe436902a96fbaa90c097e6dec21c",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_room/helper_lonik.ex",
+    "source_hash": "2f1c37aa7562ce7aaba97c84e7b06f2f9751a24a3b5507f9fcfbdf905e64e2b1",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "arena_room",
+        "name": "Helper Lonik",
+        "scope": "shared",
+        "sprite": 828,
+        "x": 158,
+        "y": 82
+      }
+    ]
+  },
+  "other/arena/arena_room.txt|script|Helper Lunic|arena_room:158:93": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaRoom.HelperLunic",
+    "output_hash": "026669a6b8af59024c6e4a684d27f6182f407acbde2e38f1f98dffabd31575ca",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_room/helper_lunic.ex",
+    "source_hash": "43d1c341c36f6870afc64c02e1d6b40154e2df4fadee8a6f9983f712715c22ce",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "arena_room",
+        "name": "Helper Lunic",
+        "scope": "shared",
+        "sprite": 828,
+        "x": 158,
+        "y": 93
+      }
+    ]
+  },
+  "other/arena/arena_room.txt|script|Helper Pat|arena_room:68:135": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaRoom.HelperPat",
+    "output_hash": "8e6daf4319918eb48fce3ea8d72ed88bbca523fe89b7522112fba319062cf2f4",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_room/helper_pat.ex",
+    "source_hash": "8a96c3add510e51c6a33e3feb7e7f90cd3f4cb837bfb37298efcdfeaa4ef879b",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "arena_room",
+        "name": "Helper Pat",
+        "scope": "shared",
+        "sprite": 726,
+        "x": 68,
+        "y": 135
+      }
+    ]
+  },
+  "other/arena/arena_room.txt|script|Helper Vicious|arena_room:53:49": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaRoom.HelperVicious",
+    "output_hash": "25416edb25bcca68e69b4b2dd4bbb8706b5f79d4e83eb14e4481673f46c351ae",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_room/helper_vicious.ex",
+    "source_hash": "2e39c69daa1490831a838fc62e962541e3aaff0c4099073940422e0711fe0ccd",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "arena_room",
+        "name": "Helper Vicious",
+        "scope": "shared",
+        "sprite": 730,
+        "x": 53,
+        "y": 49
+      }
+    ]
+  },
+  "other/arena/arena_room.txt|script|Live Broadcast#arena|sec_in02:76:176": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaRoom.LiveBroadcast",
+    "output_hash": "6952bb4e935af0f00b6215d686ba1c0eca4e001af9f5645d7b9395309c6b0b31",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_room/live_broadcast.ex",
+    "source_hash": "9939976701667a5509ce01c4c9d0697de9ed9679dffc7218447dd4306dbfe545",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "sec_in02",
+        "name": "Live Broadcast",
+        "scope": "shared",
+        "sprite": 802,
+        "unique_name": "Live Broadcast#arena",
+        "x": 76,
+        "y": 176
+      }
+    ]
+  },
+  "other/arena/arena_room.txt|script|Picture Manager#arena|sec_in02:72:171": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaRoom.PictureManager",
+    "output_hash": "3efa76718482e6ab394113a772e4db2a506eaea9263aae511b9a596ac9ec6834",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_room/picture_manager.ex",
+    "source_hash": "9842df79663d77f4dfbafb673672bd64072bd651c1384a6c9ab4732223b05203",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "sec_in02",
+        "name": "Picture Manager",
+        "scope": "shared",
+        "sprite": 802,
+        "unique_name": "Picture Manager#arena",
+        "x": 72,
+        "y": 171
+      }
+    ]
+  },
+  "other/arena/arena_room.txt|script|Reward Manager#arena|sec_in02:79:171": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaRoom.RewardManager",
+    "output_hash": "97eca05bdd2f1a5a386c3c05adca48ec7eb26a14267a6bc919fb4e609f4bea12",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_room/reward_manager.ex",
+    "source_hash": "9a56eab76a45303fb0e7f1b4b9f0dab715dbb2db44bdfceb7712ca93abca0296",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "sec_in02",
+        "name": "Reward Manager",
+        "scope": "shared",
+        "sprite": 802,
+        "unique_name": "Reward Manager#arena",
+        "x": 79,
+        "y": 171
+      }
+    ]
+  },
+  "other/arena/arena_room.txt|script|Teleporter#arena|arena_room:105:93": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaRoom.Teleporter",
+    "output_hash": "a6f81e04619c25e6c0c087cb51ad6c9113ecc3c5d1392a39e2a329ece2151f41",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_room/teleporter.ex",
+    "source_hash": "ba264963b6e6ea16121140a0fdb1b742055bd1da4067029169c33b50824ab410",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "arena_room",
+        "name": "Teleporter",
+        "scope": "shared",
+        "sprite": 55,
+        "unique_name": "Teleporter#arena",
+        "x": 105,
+        "y": 93
+      }
+    ]
+  },
+  "other/arena/arena_room.txt|script|Vendigos|arena_room:94:93": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaRoom.Vendigos",
+    "output_hash": "98a9fd435325288a248bebaa08a67e9fe4b2b440c452c3fb9a3dce3bb1156701",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_room/vendigos.ex",
+    "source_hash": "382393409dd2297c21db4a0b2297695750366f154da1ea295e59b98ee6cf109e",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "arena_room",
+        "name": "Vendigos",
+        "scope": "shared",
+        "sprite": 97,
+        "x": 94,
+        "y": 93
+      }
+    ]
+  },
   "other/gm_npcs.txt|function|F_GM_NPC|-": {
     "module": "Aesir.ZoneServer.Content.Npc.Functions.FGmNpc",
     "output_hash": "519d92b389dab14c485a0902da0dc38ff6e150709dd0b7887d76120e41374583",
