@@ -27,8 +27,10 @@ defmodule Aesir.ZoneServer.Script.Dsl.NpcControl do
   alias Aesir.ZoneServer.Mmo.MobManagement.SummonGroups
   alias Aesir.ZoneServer.Mmo.WaitingRoom
   alias Aesir.ZoneServer.Npc.Events, as: NpcEvents
+  alias Aesir.ZoneServer.Npc.MoveTarget
   alias Aesir.ZoneServer.Npc.Placement
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
+  alias Aesir.ZoneServer.Npc.Relocation
   alias Aesir.ZoneServer.Npc.Session, as: NpcSession
   alias Aesir.ZoneServer.Npc.Warp
   alias Aesir.ZoneServer.Npc.Warps
@@ -39,6 +41,26 @@ defmodule Aesir.ZoneServer.Script.Dsl.NpcControl do
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
+
+  @doc "Moves one named placement on its own map, retaining its facing if omitted."
+  @spec movenpc(Ctx.t(), String.t(), integer(), integer(), integer() | nil) :: Ctx.t()
+  def movenpc(ctx, name, x, y, heading \\ nil)
+  def movenpc(%Ctx{status: {:error, _}} = ctx, _, _, _, _), do: ctx
+
+  def movenpc(%Ctx{} = ctx, name, x, y, heading) do
+    with {:ok, target} <- MoveTarget.resolve(name),
+         :ok <- Relocation.move(target, x, y, heading) do
+      ctx
+    else
+      :not_found ->
+        Logger.error("script: movenpc: NPC with ID '#{name}' was not found!")
+        ctx
+
+      {:error, reason} ->
+        Logger.warning("script: movenpc: #{inspect(name)}: #{reason}")
+        ctx
+    end
+  end
 
   @doc """
   Spawns a monster on the player's current map, registered so it is attackable.
