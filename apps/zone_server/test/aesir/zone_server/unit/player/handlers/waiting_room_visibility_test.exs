@@ -77,7 +77,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.WaitingRoomVisibilityTest do
   describe "handle_visibility_update/1 with NPCs" do
     setup do
       placement = hd(RoomNpc.spawn())
-      stub(NpcRegistry, :entries, fn -> [{RoomNpc, placement}] end)
+      stub(NpcRegistry, :live_on, fn "prontera" -> [{RoomNpc, placement}] end)
       stub(SpatialIndex, :get_players_in_range, fn _, _, _, _ -> [] end)
       stub(SpatialIndex, :get_units_in_range, fn _, _, _, _, _ -> [] end)
       stub(SpatialIndex, :update_visibility, fn _, _, _ -> :ok end)

@@ -64,7 +64,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingHandlerTest do
       :ok
     end)
 
-    stub(NpcRegistry, :entries, fn -> [] end)
+    stub(NpcRegistry, :live_on, fn _map -> [] end)
     stub(Warps, :for_map, fn _map -> :error end)
     stub(Shops, :for_map, fn _map -> :error end)
 
@@ -253,7 +253,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.VendingHandlerTest do
     test "an NPC within three cells refuses activation before anything is spent" do
       mount_cart()
       npc = %Placement{map: "prontera", x: 153, y: 147, sprite: 1, name: "n", unique_name: "n"}
-      stub(NpcRegistry, :entries, fn -> [{__MODULE__, npc}] end)
+      stub(NpcRegistry, :live_on, fn "prontera" -> [{__MODULE__, npc}] end)
       base = state(learned_skills: learned(@vending_level), prepared: false)
 
       assert {:noreply, ^base} = SkillHandler.handle_use_skill(base, 41, @vending_level, @char_id)

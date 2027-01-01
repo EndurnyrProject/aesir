@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Gm.LocalBroadcastTest do
   alias Aesir.ZoneServer.Gm.Dispatcher
   alias Aesir.ZoneServer.Unit.Player.PlayerState
 
+  setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "scope words stay local" do

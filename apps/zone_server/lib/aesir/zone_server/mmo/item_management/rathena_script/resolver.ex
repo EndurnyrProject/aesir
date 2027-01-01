@@ -206,6 +206,8 @@ defmodule Aesir.ZoneServer.Mmo.ItemManagement.RathenaScript.Resolver do
     "SC_CONFUSION" => :sc_confusion,
     "SC_HALLUCINATION" => :sc_hallucination,
     "SC_BLEEDING" => :sc_bleeding,
+    "SC_JAILED" => :sc_jailed,
+    "SC_NOCHAT" => :sc_nochat,
     "SC_STRFOOD" => :sc_strfood,
     "SC_AGIFOOD" => :sc_agifood,
     "SC_VITFOOD" => :sc_vitfood,

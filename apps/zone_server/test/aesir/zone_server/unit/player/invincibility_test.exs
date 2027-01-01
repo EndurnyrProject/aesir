@@ -158,10 +158,10 @@ defmodule Aesir.ZoneServer.Unit.Player.InvincibilityTest do
 
       stub(Warps, :for_map, fn _map -> :error end)
       stub(Shops, :for_map, fn _map -> :error end)
-      stub(NpcRegistry, :entries, fn -> [{__MODULE__, far}] end)
+      stub(NpcRegistry, :live_on, fn "prontera" -> [{__MODULE__, far}] end)
       assert ended?(Invincibility.end_on_request(started, {:skill, @vending}))
 
-      stub(NpcRegistry, :entries, fn -> [{__MODULE__, far}, {__MODULE__, near}] end)
+      stub(NpcRegistry, :live_on, fn "prontera" -> [{__MODULE__, far}, {__MODULE__, near}] end)
       refute ended?(Invincibility.end_on_request(started, {:skill, @vending}))
     end
 

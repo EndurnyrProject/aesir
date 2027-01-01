@@ -8,6 +8,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ConquestEjectionTest do
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.MapMove
   alias Aesir.ZoneServer.Announcement
+  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Guild.Manager
   alias Aesir.ZoneServer.Guild.State
   alias Aesir.ZoneServer.Mmo.Woe.CastleDb
@@ -219,6 +220,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.ConquestEjectionTest do
   end
 
   test "castle ejection moves a corpse without reviving it or changing experience" do
+    stub(Config, :revive_onwarp?, fn -> false end)
     castle = hd(CastleDb.all())
     capture_epoch = claim_castle(castle.id, @new_owner_guild_id)
     state = session_state(11, castle.map, 8, save_point: {"prontera", 150, 150})
