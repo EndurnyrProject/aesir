@@ -84402,5 +84402,1650 @@
         "y": 54
       }
     ]
+  },
+  "warps/cities/umbala.txt|script|um_shaman1-1|umbala:220:189": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Cities.Umbala.UmShaman11",
+    "output_hash": "0fd067ac355d1e4d062641617f78b34c5e9d5ad68bb24fb2dc476e035648f1e4",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/cities/umbala/um_shaman1_1.ex",
+    "source_hash": "89f651c1b2e524c9a5dd31f108ea7d7ff82023d28d5776052de4345d0416a13c",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "umbala",
+        "name": "um_shaman1-1",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 220,
+        "y": 189
+      }
+    ]
+  },
+  "warps/cities/yuno.txt|script|#yun63|yuno_in05:153:141": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Cities.Yuno.Yun63",
+    "output_hash": "5cf807afc88c9748fa284dfb3e9756f46df1988b432f451f31b42d464f321b1d",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/cities/yuno/yun63.ex",
+    "source_hash": "8241dc543065cb17f221d9e07997a95e4ea61da26c811b5aec2559006890897b",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "yuno_in05",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#yun63",
+        "x": 153,
+        "y": 141
+      }
+    ]
+  },
+  "warps/cities/yuno.txt|script|#yun64|yuno_in05:196:102": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Cities.Yuno.Yun64",
+    "output_hash": "67520e2e1b8c301c986ef907c8facd991802dbf6c009d4ea24163334c97cf8b7",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/cities/yuno/yun64.ex",
+    "source_hash": "adb4a8c47c8863f8fbf773a9822c1c1d14cca4076b3277ba5f2e5dc126d465e4",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "yuno_in05",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#yun64",
+        "x": 196,
+        "y": 102
+      }
+    ]
+  },
+  "warps/cities/yuno.txt|script|#yun65|yuno_in05:181:116": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Cities.Yuno.Yun65",
+    "output_hash": "dde327595c8e2cc5e1b06211158173befe064077493d52d599d7475aed139384",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/cities/yuno/yun65.ex",
+    "source_hash": "6c64e5dd02cb4f1f71b066583bd3eb46c3af9188aed5ece04e68642da358a666",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "yuno_in05",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#yun65",
+        "x": 181,
+        "y": 116
+      }
+    ]
+  },
+  "warps/cities/yuno.txt|script|#yun66|yuno_in05:165:102": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Cities.Yuno.Yun66",
+    "output_hash": "0e37448a5693071cb4ed4d3f5027e2cf1edb0019ef3e6d2657d5f0fd0940a40e",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/cities/yuno/yun66.ex",
+    "source_hash": "18cbbcd6e9c9e41eea09bf0560e790251adb6c4d02576d885b1cd60636629171",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "yuno_in05",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#yun66",
+        "x": 165,
+        "y": 102
+      }
+    ]
+  },
+  "warps/cities/yuno.txt|script|#yun67|yuno_in05:181:91": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Cities.Yuno.Yun67",
+    "output_hash": "f8506de500aaeda72a491ca8d6a3ccb3ecb54b44c8e449db7838b12b759944ad",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/cities/yuno/yun67.ex",
+    "source_hash": "935b245465db0f5efadd722d04d65b0e86267e8c95ea1a46cf96dd1b2f855e2a",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "yuno_in05",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#yun67",
+        "x": 181,
+        "y": 91
+      }
+    ]
+  },
+  "warps/cities/yuno.txt|script|#yun68|yuno_in05:148:82": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Cities.Yuno.Yun68",
+    "output_hash": "4e9134cda885e10645001b0584bbc0aab033191f9d331797425f1f3fedb48536",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/cities/yuno/yun68.ex",
+    "source_hash": "5aac3c12fe7f295d27a9730d0b791ec4ac9d1559e845991afdf7f049b356c4a1",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "yuno_in05",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#yun68",
+        "x": 148,
+        "y": 82
+      }
+    ]
+  },
+  "warps/cities/yuno.txt|script|#yun69|yuno_in05:125:82": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Cities.Yuno.Yun69",
+    "output_hash": "e7e66e714935a90841c5836475165dd0e0cc29d137591a2684bc9a9bf446144f",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/cities/yuno/yun69.ex",
+    "source_hash": "fbba9bfcd370b418ae3f3ecd697c489c8608fd312ab9c47269ba53aaca55aeed",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "yuno_in05",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#yun69",
+        "x": 125,
+        "y": 82
+      }
+    ]
+  },
+  "warps/cities/yuno.txt|script|#yun70|yuno_in05:136:71": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Cities.Yuno.Yun70",
+    "output_hash": "f8afa95ffbb786354b3727b66bcb8ef01b86a8acaa0f1b76c08802cc7531663b",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/cities/yuno/yun70.ex",
+    "source_hash": "7b58493b234f383531cf82632e971fd96126fe933ec994cbb44496c1f4aaa4e7",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "yuno_in05",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#yun70",
+        "x": 136,
+        "y": 71
+      }
+    ]
+  },
+  "warps/cities/yuno.txt|script|#yun71|yuno_in05:16:188": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Cities.Yuno.Yun71",
+    "output_hash": "dd6c4b4209065c85cd8b88e71a815885b3bd471a4a3fb372ebdde1dfe98fbaf3",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/cities/yuno/yun71.ex",
+    "source_hash": "a72027192f39e3a6e3954bd5f80e52b9b404ad9c41ef90cee9066023686a3bd4",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "yuno_in05",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#yun71",
+        "x": 16,
+        "y": 188
+      }
+    ]
+  },
+  "warps/cities/yuno.txt|script|#yun72|yuno_in05:176:9": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Cities.Yuno.Yun72",
+    "output_hash": "72c11db803efdc8da40baa154630d1bd9021a7cbc711ce5a5452f3032998b8d9",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/cities/yuno/yun72.ex",
+    "source_hash": "2d32ce44e1556fc66b0a032408234f84d5de08a367e765b1fe7f5bc23503122d",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "yuno_in05",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#yun72",
+        "x": 176,
+        "y": 9
+      }
+    ]
+  },
+  "warps/cities/yuno.txt|script|#yun73|yuno_in05:176:52": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Cities.Yuno.Yun73",
+    "output_hash": "85ff8b421d5f9b9f14c82884c3ecaab7a66b84c5c3cf32563297173549f13dee",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/cities/yuno/yun73.ex",
+    "source_hash": "9eb7a9624974fb65f6ae5511390892b1ab05ac1f5aff90ea149b87a20a6017fd",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "yuno_in05",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#yun73",
+        "x": 176,
+        "y": 52
+      }
+    ]
+  },
+  "warps/cities/yuno.txt|script|#yun74|yuno_in05:40:178": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Cities.Yuno.Yun74",
+    "output_hash": "13152040430d4ffedd6165ef918640605d36dd94a8da492abaee0d933ec3fd3a",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/cities/yuno/yun74.ex",
+    "source_hash": "516837311f985993efaccfeb3450f9a76b0b1b49fa90d168d836c6ab40660b71",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "yuno_in05",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#yun74",
+        "x": 40,
+        "y": 178
+      }
+    ]
+  },
+  "warps/cities/yuno.txt|script|#yun75|yuno_in05:47:186": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Cities.Yuno.Yun75",
+    "output_hash": "d3ece2fde0158bda2bd6f1c960701a3c612af7200972474406eb6fd527cd4041",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/cities/yuno/yun75.ex",
+    "source_hash": "82c3f27ddd7ecc81baa9fca9112df81f20074365ead7ee52fc326d58acee1b70",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "yuno_in05",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#yun75",
+        "x": 47,
+        "y": 186
+      }
+    ]
+  },
+  "warps/dungeons/alde_dun.txt|script|ald008r|alde_dun02:267:41": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.AldeDun.Ald008r",
+    "output_hash": "741a00c6a553dfa7e3df4e4297fbc95b62c27a504ba250c382636e0a041179b9",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/alde_dun/ald008r.ex",
+    "source_hash": "47ab8917ae231d1577194a2bbef21efe948a21db5581022c21eba2f6144bc331",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "alde_dun02",
+        "name": "ald008r",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 267,
+        "y": 41
+      }
+    ]
+  },
+  "warps/dungeons/alde_dun.txt|script|ald014r|alde_dun03:130:125": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.AldeDun.Ald014r",
+    "output_hash": "ecfc24bed8207711b67e8df2f9e6ea7db87577d9ecb946788bf73eb5847175ec",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/alde_dun/ald014r.ex",
+    "source_hash": "e83eb8ef69c293f87af54e6c06243fe406c8992bb2c14b6198c521f5215d59e9",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "alde_dun03",
+        "name": "ald014r",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 130,
+        "y": 125
+      }
+    ]
+  },
+  "warps/dungeons/alde_dun.txt|script|ald015r|alde_dun03:171:127": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.AldeDun.Ald015r",
+    "output_hash": "f29a844d43b07be014aadb6c852aa10bcfcd9996196e6afeaa6ac356cc47b62c",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/alde_dun/ald015r.ex",
+    "source_hash": "ba1e51116fa2f0a783105137b14fc663cd74dfa02a8d7487755536f3230029d7",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "alde_dun03",
+        "name": "ald015r",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 171,
+        "y": 127
+      }
+    ]
+  },
+  "warps/dungeons/alde_dun.txt|script|ald022r|alde_dun04:80:34": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.AldeDun.Ald022r",
+    "output_hash": "2e482b56bbfd90ecf7d160071850cf6c5f76f35961f08cd5bfe8cde248dbae60",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/alde_dun/ald022r.ex",
+    "source_hash": "8ff51a3b5952f81783d2838d35cf07364d49ea0eba1d1d4a51937abdd159c72f",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "alde_dun04",
+        "name": "ald022r",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 80,
+        "y": 34
+      }
+    ]
+  },
+  "warps/dungeons/c_tower.txt|script|clt006r|c_tower2:13:288": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.CTower.Clt006r",
+    "output_hash": "7d77d1702956396f802eeb582bf8d1dfdaaa098285170cbc16b87908b8c31fec",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/c_tower/clt006r.ex",
+    "source_hash": "7310c80ee211c20c38561334e27898da283f599b99b0585fc2213ba14f501e16",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "c_tower2",
+        "name": "clt006r",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 13,
+        "y": 288
+      }
+    ]
+  },
+  "warps/dungeons/c_tower.txt|script|clt007r|c_tower2:223:267": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.CTower.Clt007r",
+    "output_hash": "de18b3acd02233f27911d09ac36420f8a79ca194a8f1699ee7966cad6fb30ac3",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/c_tower/clt007r.ex",
+    "source_hash": "c58611f5f8f6d49f5854315dd718db344401920db983a9e8609b67fcf331b4e5",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "c_tower2",
+        "name": "clt007r",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 223,
+        "y": 267
+      }
+    ]
+  },
+  "warps/dungeons/c_tower.txt|script|clt014r|c_tower3:163:252": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.CTower.Clt014r",
+    "output_hash": "fccb191dc02f461a1a8cb399c49a67a4b63fca15e085287b468aa982e340af95",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/c_tower/clt014r.ex",
+    "source_hash": "fc5d67a58cf5b06be388fdc0a4bb8968a7abaedefc2732f76f356b8af38b8154",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "c_tower3",
+        "name": "clt014r",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 163,
+        "y": 252
+      }
+    ]
+  },
+  "warps/dungeons/c_tower.txt|script|clt015r|c_tower3:240:7": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.CTower.Clt015r",
+    "output_hash": "6e4ead5244444c867b72d04f32f0fe9e865268660005af824fc36caa3b4e1618",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/c_tower/clt015r.ex",
+    "source_hash": "e94f2eae2e65aa9f643126ef12e0fe748e694e5b5ca6a78e99f543f1669e85da",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "c_tower3",
+        "name": "clt015r",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 240,
+        "y": 7
+      }
+    ]
+  },
+  "warps/dungeons/c_tower.txt|script|clt016r|c_tower3:252:24": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.CTower.Clt016r",
+    "output_hash": "489627e59832c53b96098308f1223e01abdc2325d2d15db241d33e09aadd2824",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/c_tower/clt016r.ex",
+    "source_hash": "0e381f713c25d10236e01ac079581912f32c1513618cf23e5d58aebc6ae7155d",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "c_tower3",
+        "name": "clt016r",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 252,
+        "y": 24
+      }
+    ]
+  },
+  "warps/dungeons/c_tower.txt|script|clt027r|c_tower4:75:156": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.CTower.Clt027r",
+    "output_hash": "c1f0b28745395c39f63a28eaf1a01ca8153afbe388c0e3ac6c809b52df3b05a6",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/c_tower/clt027r.ex",
+    "source_hash": "55a598dbf27bdb8489421ee99635801f8b233164174e2b24b113735160826a6b",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "c_tower4",
+        "name": "clt027r",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          0,
+          0
+        ],
+        "x": 75,
+        "y": 156
+      }
+    ]
+  },
+  "warps/dungeons/c_tower.txt|script|clt028r|c_tower4:68:79": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.CTower.Clt028r",
+    "output_hash": "ec41d1def57f278fb12664047277f85e56b58f01166e6aa1fa64ae9f9eca4c1d",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/c_tower/clt028r.ex",
+    "source_hash": "68f863557980c2fd5a4f2a5e26a044aa0136274ca1a805b5bfc8e7e2d1466a64",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "c_tower4",
+        "name": "clt028r",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          0,
+          0
+        ],
+        "x": 68,
+        "y": 79
+      }
+    ]
+  },
+  "warps/dungeons/c_tower.txt|script|clt029r|c_tower4:142:151": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.CTower.Clt029r",
+    "output_hash": "090ff03c65344b991a5b6f56c22777d2344f7aa138a36d40761ad38f21b6919a",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/c_tower/clt029r.ex",
+    "source_hash": "74d8710ed13eda1981a41f5153336929e7771619c1879cd585f7b397bcb9a282",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "c_tower4",
+        "name": "clt029r",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          0,
+          0
+        ],
+        "x": 142,
+        "y": 151
+      }
+    ]
+  },
+  "warps/dungeons/c_tower.txt|script|clt030r|c_tower4:151:96": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.CTower.Clt030r",
+    "output_hash": "54eb516b5303cd0d61ec9a7e04ff7b18374b23672901cc9114155afc563ca8ab",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/c_tower/clt030r.ex",
+    "source_hash": "a1e2e0695dcce91e7aebf517aa29d269f0d8a05451106e979780b7b6607381e5",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "c_tower4",
+        "name": "clt030r",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          0,
+          0
+        ],
+        "x": 151,
+        "y": 96
+      }
+    ]
+  },
+  "warps/dungeons/c_tower.txt|script|clt031r|c_tower4:189:40": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.CTower.Clt031r",
+    "output_hash": "1e20f5ec74cb50a1a94ca3cd62025153302c49e3983b5d9c740f531542767d78",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/c_tower/clt031r.ex",
+    "source_hash": "d7073f0fb3a904a2b2a9f2147b9945d2b232c78016cac55e5d564d9790d99501",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "c_tower4",
+        "name": "clt031r",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          2,
+          2
+        ],
+        "x": 189,
+        "y": 40
+      }
+    ]
+  },
+  "warps/dungeons/kh_dun.txt|script|kh_dun04|kh_dun02:43:195": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.KhDun.KhDun04",
+    "output_hash": "488a496c025a5317ac73a83ddcf5b29ca675ef1b27fdc24570f523973f138a88",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/kh_dun/kh_dun04.ex",
+    "source_hash": "8e79935e9e4cc3717dd9e5520e2c0f8aa981c6f72bff2815b746ceafc46bd53f",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "kh_dun02",
+        "name": "kh_dun04",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 43,
+        "y": 195
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|function|randomw|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Functions.Randomw",
+    "output_hash": "7884dd53d05763baf92b959fb286e343c732270e86355e2214b6997417b9a4fe",
+    "output_path": "lib/aesir/zone_server/content/npc/functions/randomw.ex",
+    "source_hash": "71418d7b4fb0baf80f2011325ede727ffea5d1093238be6bdca00ca0c357132a",
+    "spawns": []
+  },
+  "warps/dungeons/lhz_dun.txt|script|Sewer Pipe#lt|lighthalzen:313:301": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.SewerPipe",
+    "output_hash": "42edfc0853914c3b5e21e62e6f9ecb33ec9aacd3a4c8c6591ae2936ec581065c",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/sewer_pipe.ex",
+    "source_hash": "937126c616abb686c223c1fb2a3e84cff07a807d892093bc223265ca382241d5",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lighthalzen",
+        "name": "Sewer Pipe",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Sewer Pipe#lt",
+        "x": 313,
+        "y": 301
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew01-1|lhz_cube:74:74": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew011",
+    "output_hash": "2c536da05337ae0a534300559d3793d387e19aa3da4f1203a20cf390d0fcfc4d",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew01_1.ex",
+    "source_hash": "15b9acfa4287ff881b0b2c591a48b6f5d30cc790300f4701acdfee3ca635b08f",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew01-1",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 74,
+        "y": 74
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew01-3|lhz_cube:59:74": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew013",
+    "output_hash": "ae1a1698409f9bf0d7fec7734bbafc796b088912a810b998952636362e6ad4d5",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew01_3.ex",
+    "source_hash": "7197eb8a65cda0dc423ca53f2ceb94e748264a448afb32590d1752e50f325fd9",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew01-3",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 59,
+        "y": 74
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew01-4|lhz_cube:66:82": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew014",
+    "output_hash": "b4bbb31066d142700386f9880ab788a554b975df2dcec4088e67bd25fa84d3de",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew01_4.ex",
+    "source_hash": "80cce0a6635263d5fc8589ffbc8c14e981f6854719130e332c45b670d0bf3bd8",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew01-4",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 66,
+        "y": 82
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew02-2|lhz_cube:66:129": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew022",
+    "output_hash": "8d9fdbf9d454e21b95a682df3cf1fa7d3509017a83ab78f5c4cda959ebb71289",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew02_2.ex",
+    "source_hash": "0a9fa3c01e7bcbfac2c56d8b06b0d5e65c7a9f14afa9cff02d0dc27589975f52",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew02-2",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 66,
+        "y": 129
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew02-3|lhz_cube:59:136": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew023",
+    "output_hash": "d4e02e1989b2cabb5191391acfbf8998994f91f0a1bf63189a4c1f41a6b30083",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew02_3.ex",
+    "source_hash": "7c18e04ddba4aa9e23994229dc4a7a0e66d136b9b19f81df21c05a7b2d68d2cd",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew02-3",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 59,
+        "y": 136
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew02-4|lhz_cube:66:144": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew024",
+    "output_hash": "1afe3c1c45b082ddf98fa354342322fa5579135441ae41b2dc511b64aacf6fe9",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew02_4.ex",
+    "source_hash": "c581dacb87d072633fd25fbd2ce9c5063b13006c01d1799c9a966fbed637edbd",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew02-4",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 66,
+        "y": 144
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew03-1|lhz_cube:74:192": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew031",
+    "output_hash": "e58f27ce43238585295a90add70613741bbe7c9b3b746dcdcbca62e325220826",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew03_1.ex",
+    "source_hash": "a2992423177c175f4f786bd6eb9e9b7dbe1e5097cf2a023feb0737892eedf928",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew03-1",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 74,
+        "y": 192
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew03-2|lhz_cube:67:185": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew032",
+    "output_hash": "81179fab323867b73433822306c6b0efdd76e794068e34a990cc930f018de169",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew03_2.ex",
+    "source_hash": "da7a8c768cbad5db17dcbfa5d99ad5281b271cc3905004b3948d027d1fff0eef",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew03-2",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 67,
+        "y": 185
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew03-3|lhz_cube:59:192": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew033",
+    "output_hash": "9440916bd21c034afe7988ff76e2e5a4d0f1f1d13302424e4f7ad8dd74f42694",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew03_3.ex",
+    "source_hash": "a987ce05b926eb3cbaddfc8a6a8766637a564166721da95d9b9f12cbb2ec46d9",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew03-3",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 59,
+        "y": 192
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew04-1|lhz_cube:74:18": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew041",
+    "output_hash": "f60a90852b249492b29d5baee6c07c3f2f5ec54809a7b3f46cf2f5b1fb29da66",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew04_1.ex",
+    "source_hash": "9a9b77a732efa01d26cba2351453ef83b1253d1b11bba0fdd71083e909d85419",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew04-1",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 74,
+        "y": 18
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew04-3|lhz_cube:59:18": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew043",
+    "output_hash": "e98895598d22141a3d4f9105635e56521f5d8ca6888efa0571cb3cbcd48c5d5f",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew04_3.ex",
+    "source_hash": "73724a232fb6cc1bc8aee7774beb9cb2c231e4e19322fdba54da940af29e52f3",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew04-3",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 59,
+        "y": 18
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew05-3|lhz_cube:3:18": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew053",
+    "output_hash": "43e45dd21a2d2e142a905e9aa6a101418257e58aa43348d9dd1d00ee65eeccc4",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew05_3.ex",
+    "source_hash": "9441875dcad6e244f8de384650b4f56c517abe3f903d9ef36e5599d8e22a5df1",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew05-3",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 3,
+        "y": 18
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew05-4|lhz_cube:10:26": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew054",
+    "output_hash": "c6c192c314af4728c35b0d95b28a1f3036bf0d6927f2b7987ea83257257d572b",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew05_4.ex",
+    "source_hash": "b3f03fd0375a4079c6e31d599ab7d9a356250d0db3393bb3fbdb46fe5d275da6",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew05-4",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 10,
+        "y": 26
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew06-1|lhz_cube:18:74": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew061",
+    "output_hash": "60d86c1e35dee3f437af7a5617d3e8aedc56e9db0b7508168b2d3a6b41931e5d",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew06_1.ex",
+    "source_hash": "039202b487053fd3967d4267c93cc4574c8baa8726cc80fe9cdece056dd2889a",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew06-1",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 18,
+        "y": 74
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew06-4|lhz_cube:10:82": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew064",
+    "output_hash": "eccce282a8dc47e223f5fed900767a6d0809b2431352c93b575f78b4612abe72",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew06_4.ex",
+    "source_hash": "4aec864b321c6a0e5f22ac5bee4ae26ddd533cc95da5a4cd60c098b80622f2ef",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew06-4",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 10,
+        "y": 82
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew07-2|lhz_cube:10:129": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew072",
+    "output_hash": "de2d97afd14b6f4b5d830c62177a841c07a34f717a4ad842c1cdcd87a8d45243",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew07_2.ex",
+    "source_hash": "857ff926b182363c3ee2345c2698db34166e062aee199e3cfa9933617d9beb91",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew07-2",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 10,
+        "y": 129
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew07-3|lhz_cube:3:136": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew073",
+    "output_hash": "3a0c65899a65b0b48b9e1cbc5bd148c378400a0120b30c50c92c9fd0ad5e9dbb",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew07_3.ex",
+    "source_hash": "d495a2d4ea9b86504534f39725f87bf6b83084992bba7439240611b307bb9736",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew07-3",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 3,
+        "y": 136
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew07-4|lhz_cube:10:144": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew074",
+    "output_hash": "3397458b8238563d9717b2e4ef2c84777c3ee7f6eec3284d42d4efb1de26ec6e",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew07_4.ex",
+    "source_hash": "15a60b6842567b469f2cb31e7c7a0c60ebdfa8e25e03768f72a866e34a277d95",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew07-4",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 10,
+        "y": 144
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew08-1|lhz_cube:18:192": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew081",
+    "output_hash": "b9c0c2ca04d15b37925639cbc015f495ddf73cbdbbb5703a5593cd135813eb78",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew08_1.ex",
+    "source_hash": "27bce2a8d406e180f787d0228d4ff369cee0fba386b72fbd6cbebc3cba7951bb",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew08-1",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 18,
+        "y": 192
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew08-2|lhz_cube:10:185": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew082",
+    "output_hash": "dffafcc2f2ff6a1067885eb40a67df78e2aefcb34ad0f8139d1e0efe2795d7a4",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew08_2.ex",
+    "source_hash": "33877ac8b2b129792608d386a6e326c2e8d2ea722251e83d1a2c643076c649bd",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew08-2",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 10,
+        "y": 185
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew09-1|lhz_cube:130:18": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew091",
+    "output_hash": "ab30259ee2a228ac7b3600265021a98ea37ce394b347f71c612f0f3da91277fc",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew09_1.ex",
+    "source_hash": "3b62e7d5ad4ccb16d5c5b040aa03b1d9dc3b592351a752e60455bb2a38f3cf02",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew09-1",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 130,
+        "y": 18
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew09-2|lhz_cube:123:11": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew092",
+    "output_hash": "31f1f650c4cfee839682ccb776c78c4c5de446afd053d1d8f7c45203e977265c",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew09_2.ex",
+    "source_hash": "b9da49b89a88c7c6c47c193fab1e68803e46b4c8e5341445c3ffeaa1c33ebc77",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew09-2",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 123,
+        "y": 11
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|cubew09-4|lhz_cube:123:26": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.Cubew094",
+    "output_hash": "bbaf7fee226631f148579ff3b0ac36e729e187ff672ee797d9fc9fe2ea4360cf",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/cubew09_4.ex",
+    "source_hash": "49f2e7ae1179b12fcfe99bc8ea756ae6a7e1e37f3b8fe67b5b7de51f6f47b7d8",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lhz_cube",
+        "name": "cubew09-4",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 123,
+        "y": 26
+      }
+    ]
+  },
+  "warps/dungeons/lhz_dun.txt|script|lhz_dun5-1|lhz_dun02:149:149": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.LhzDun.LhzDun51",
+    "output_hash": "d62eb7557abfb33ea2bbae22b3cff1d6ff993bfe4fee0cb81b91c3ae6f4b1be7",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/lhz_dun/lhz_dun5_1.ex",
+    "source_hash": "fca044c303003800cc520d50b2920566dee779aa0418e4fba2139c20b5814def",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "lhz_dun02",
+        "name": "lhz_dun5-1",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          2,
+          2
+        ],
+        "x": 149,
+        "y": 149
+      }
+    ]
+  },
+  "warps/dungeons/mosk_dun.txt|script|#babayagain|mosk_dun02:53:220": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.MoskDun.Babayagain",
+    "output_hash": "3c8941b896c34632bc1af4dc6acf8c8b71a8d318684abc8fee261acc0f843b77",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/mosk_dun/babayagain.ex",
+    "source_hash": "14bf09a1107be610f78e94b2c769967bf0d744df501580f7b878b6d7aca4fa56",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "mosk_dun02",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#babayagain",
+        "x": 53,
+        "y": 220
+      }
+    ]
+  },
+  "warps/dungeons/mosk_dun.txt|script|Milestone#1-1|mosk_dun01:194:43": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.MoskDun.Milestone11",
+    "output_hash": "7981c8e12e47c166d1cbab4279e2126138c192931674c04369a98a2defb13043",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/mosk_dun/milestone_1_1.ex",
+    "source_hash": "eda4c5e04f319284b791fba3cc55d8631a8b5b91f898cb047f316817d7a82497",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "mosk_dun01",
+        "name": "Milestone",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Milestone#1-1",
+        "x": 194,
+        "y": 43
+      }
+    ]
+  },
+  "warps/dungeons/mosk_dun.txt|script|Milestone#1-2|mosk_dun01:207:276": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.MoskDun.Milestone12",
+    "output_hash": "b522bd0680fadb53bb2f717810fd7e82b570fde195ac4af10b360b8723964345",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/mosk_dun/milestone_1_2.ex",
+    "source_hash": "589d779996a28bd9e3752f649805ba446b99e9cc1dc235b32fc7671887ec59d0",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "mosk_dun01",
+        "name": "Milestone",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Milestone#1-2",
+        "x": 207,
+        "y": 276
+      }
+    ]
+  },
+  "warps/dungeons/mosk_dun.txt|script|Milestone#1-3|mosk_dun01:264:191": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.MoskDun.Milestone13",
+    "output_hash": "861f271ed363ebf910ae491103456f72a34cdeee3bde988cfe0efdcc011c693d",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/mosk_dun/milestone_1_3.ex",
+    "source_hash": "484700c7fafa67bb8ff22f1baf2ce3b84dae7c2f3c418ffaf208392dd9c71795",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "mosk_dun01",
+        "name": "Milestone",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Milestone#1-3",
+        "x": 264,
+        "y": 191
+      }
+    ]
+  },
+  "warps/dungeons/mosk_dun.txt|script|Milestone#1|mosk_dun01:170:164": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.MoskDun.Milestone1",
+    "output_hash": "f817ddf50c7ac17611125d4901f375394710a9d55516df3c288e06fdb3d41043",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/mosk_dun/milestone_1.ex",
+    "source_hash": "dff32712a9f59b9d1d1f3e9603af34b1fd3940a884468fa9e3514cc1e1480f17",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "mosk_dun01",
+        "name": "Milestone",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Milestone#1",
+        "x": 170,
+        "y": 164
+      }
+    ]
+  },
+  "warps/dungeons/mosk_dun.txt|script|Milestone#2-1|mosk_dun02:168:28": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.MoskDun.Milestone21",
+    "output_hash": "a754239f2840063d4de7bad0eb76db0c234e3aaf3a87207d4548bf6b7c841ecd",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/mosk_dun/milestone_2_1.ex",
+    "source_hash": "e6b8fa7defff0810ad8467519708d543583770e49488c7e9d8305c7f4734d248",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "mosk_dun02",
+        "name": "Milestone",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Milestone#2-1",
+        "x": 168,
+        "y": 28
+      }
+    ]
+  },
+  "warps/dungeons/mosk_dun.txt|script|Milestone#2-3|mosk_dun02:268:117": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.MoskDun.Milestone23",
+    "output_hash": "1278c9afddeed1c9be2d777cf5f91ba1d69295add218935cbba051fa87bb40af",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/mosk_dun/milestone_2_3.ex",
+    "source_hash": "19e0179d42f1f25e857484f1b386bc8fb68f3ee16736bffe21ba0918d1b520fd",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "mosk_dun02",
+        "name": "Milestone",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Milestone#2-3",
+        "x": 268,
+        "y": 117
+      }
+    ]
+  },
+  "warps/dungeons/mosk_dun.txt|script|Milestone#3-1|mosk_dun03:119:46": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.MoskDun.Milestone31",
+    "output_hash": "1176406be5b9773c5c17b5d87d32b3156ed9cfe2fe381b7e0e60c4069e3e3744",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/mosk_dun/milestone_3_1.ex",
+    "source_hash": "c747aaa31bac8c0b8804c2454ec52e031f4beba72a5a37c754e9e2be168e0ff3",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "mosk_dun03",
+        "name": "Milestone",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Milestone#3-1",
+        "x": 119,
+        "y": 46
+      }
+    ]
+  },
+  "warps/dungeons/mosk_dun.txt|script|Milestone#3-2|mosk_dun03:27:131": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.MoskDun.Milestone32",
+    "output_hash": "4338aca8aedab7288e099db5b4b498ba9da5fb9ec57c282f89beb12ea7ec9ab4",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/mosk_dun/milestone_3_2.ex",
+    "source_hash": "63e79fece3d53f4ac2b5650a9ff05697cce7cd9a5df6eda23311a21ad9f8084b",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "mosk_dun03",
+        "name": "Milestone",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Milestone#3-2",
+        "x": 27,
+        "y": 131
+      }
+    ]
+  },
+  "warps/dungeons/mosk_dun.txt|script|Ship#mos_dun|mosk_fild02:198:53": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.MoskDun.Ship",
+    "output_hash": "7f140b487a4d943a92f16a227f768fe5d3e704dbdcfd9e8c54cac5698bb33351",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/mosk_dun/ship.ex",
+    "source_hash": "25bb6a30e6b7572fbcac22016025e03a5cab1fb406ca56d2495f119f1f98c5f0",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "mosk_fild02",
+        "name": "Ship",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Ship#mos_dun",
+        "x": 198,
+        "y": 53
+      }
+    ]
+  },
+  "warps/dungeons/mosk_dun.txt|script|Soldier1#mos|mosk_dun02:53:215": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.MoskDun.Soldier1",
+    "output_hash": "1f236596b12dc011e6b696491409e49c72a34f50eec2329e41a132351b7c3925",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/mosk_dun/soldier1.ex",
+    "source_hash": "17604ea4fff9c08dc4e10d8f2b8bb255f2415550b35c5f6e1270e80ec546a11e",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "mosk_dun02",
+        "name": "Soldier1",
+        "scope": "shared",
+        "sprite": 966,
+        "unique_name": "Soldier1#mos",
+        "x": 53,
+        "y": 215
+      },
+      {
+        "dir": 3,
+        "map": "mosk_dun02",
+        "name": "Soldier2",
+        "scope": "shared",
+        "sprite": 966,
+        "unique_name": "Soldier2#mos",
+        "x": 50,
+        "y": 217
+      },
+      {
+        "dir": 5,
+        "map": "mosk_dun02",
+        "name": "Soldier3",
+        "scope": "shared",
+        "sprite": 966,
+        "unique_name": "Soldier3#mos",
+        "x": 56,
+        "y": 217
+      }
+    ]
+  },
+  "warps/dungeons/pay_dun.txt|script|payd04r|pay_dun03:127:62": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.PayDun.Payd04r",
+    "output_hash": "923fa4093c18945411e2aeb359c7c0d5dbc6473a93f6657134b402d88f464c3e",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/pay_dun/payd04r.ex",
+    "source_hash": "2bcb4d310518a457e60dab63ae3d140ba5c5fdf8ac8c3c712740dbdd6acd8a73",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "pay_dun03",
+        "name": "payd04r",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          2,
+          2
+        ],
+        "x": 127,
+        "y": 62
+      }
+    ]
+  },
+  "warps/dungeons/prt_maze.txt|script|#mazewarp5303|prt_maze03:58:194": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.PrtMaze.Mazewarp5303",
+    "output_hash": "7c129d4701f0cd246b407962f729269ee7359c610408322f704fa28f0b2d28f1",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/prt_maze/mazewarp5303.ex",
+    "source_hash": "7087440f969dcf48770693fccc1d33b7be0e5272c95256b49e88420f5b91c1c5",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_maze03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#mazewarp5303",
+        "x": 58,
+        "y": 194
+      }
+    ]
+  },
+  "warps/dungeons/prt_maze.txt|script|#mazewarp5339|prt_maze03:74:74": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.PrtMaze.Mazewarp5339",
+    "output_hash": "783f7872b5020ed4c22a145cf4ccaf478988bb2878cc980f238d981eb1fcd9f0",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/prt_maze/mazewarp5339.ex",
+    "source_hash": "6835af0de68377d3bfd99ae0e28d3f48ed97812b53e29125154decc65cefa180",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_maze03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#mazewarp5339",
+        "x": 74,
+        "y": 74
+      }
+    ]
+  },
+  "warps/dungeons/prt_maze.txt|script|#mazewarp5346|prt_maze03:139:45": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.PrtMaze.Mazewarp5346",
+    "output_hash": "97ebfc562a151c6c3b28dfe2b912f428df5ad90daf9a2a2e2dd34ae6262dc516",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/prt_maze/mazewarp5346.ex",
+    "source_hash": "d2c4a7077c63e3dfe12623ac991fa91ac11625daa1376cb9af6c0daf7c157746",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_maze03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#mazewarp5346",
+        "x": 139,
+        "y": 45
+      }
+    ]
+  },
+  "warps/dungeons/prt_maze.txt|script|#mazewarp5358|prt_maze03:154:22": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.PrtMaze.Mazewarp5358",
+    "output_hash": "664bbc178a3b735f2565fff5c5ee62ca04e1eea08593bfe491cc91a0f4688fa2",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/prt_maze/mazewarp5358.ex",
+    "source_hash": "2028b35f888750850ff4311fea7184e4c59671716e420dc367d5d307f9badff0",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_maze03",
+        "name": "",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#mazewarp5358",
+        "x": 154,
+        "y": 22
+      }
+    ]
+  },
+  "warps/dungeons/ra_san.txt|script|sanctuary01|ra_san01:139:13": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Dungeons.RaSan.Sanctuary01",
+    "output_hash": "446da49507df69cd79699451606444e73049d299388d0f54901f471d7635d3e7",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/dungeons/ra_san/sanctuary01.ex",
+    "source_hash": "2a3b6c2ac5a9c1c743be092f220f5c9c5d7a116cd0bbc8ad5af626c6138a5d81",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "ra_san01",
+        "name": "sanctuary01",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 139,
+        "y": 13
+      }
+    ]
+  },
+  "warps/fields/abyss_warper.txt|script|AbyssWarp|hu_fild05:196:210": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Fields.AbyssWarper.Abysswarp",
+    "output_hash": "dead4d632b96e02844e07eab8a57f48cbcdc6d8ff9b68b6fb0175111269ee8dd",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/fields/abyss_warper/abysswarp.ex",
+    "source_hash": "2565fe2bed3312fe717b3017d9e01a25169208209b1786f0500fdd1180b2e75c",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "hu_fild05",
+        "name": "AbyssWarp",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          2,
+          2
+        ],
+        "x": 196,
+        "y": 210
+      }
+    ]
+  },
+  "warps/fields/abyss_warper.txt|script|Column#abyss1|hu_fild05:168:304": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Fields.AbyssWarper.ColumnAbyss1",
+    "output_hash": "52c34f6473f1164528403251875cae9299948335f7e57c46a426095a6104c054",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/fields/abyss_warper/column_abyss1.ex",
+    "source_hash": "37f43c1820a1ef06977f95aa67dfc211309272c45074f75bf83ebb966fa4bf0f",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "hu_fild05",
+        "name": "Column",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Column#abyss1",
+        "x": 168,
+        "y": 304
+      }
+    ]
+  },
+  "warps/fields/abyss_warper.txt|script|Column#abyss2|hu_fild05:171:211": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Fields.AbyssWarper.ColumnAbyss2",
+    "output_hash": "79f9ea4b367dc075089cdad7927110ca2061b839a8b29fc24930fe154fb0abb5",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/fields/abyss_warper/column_abyss2.ex",
+    "source_hash": "81670db5bcdbf23ee3a46da0a9e28b9c7b6282293a34b76e969fd6e85f79dda2",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "hu_fild05",
+        "name": "Column",
+        "scope": "shared",
+        "sprite": 111,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "Column#abyss2",
+        "x": 171,
+        "y": 211
+      }
+    ]
+  },
+  "warps/fields/glastheim.txt|script|gl18-2|gl_prison:11:70": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Fields.Glastheim.Gl182",
+    "output_hash": "997dfb4eea0adaca1b7e442705f2abc9f5fb6024817e92c4809d59d41b29fba7",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/fields/glastheim/gl18_2.ex",
+    "source_hash": "7f15278528f6b503666a24bbd5df8a0a4580ed809074eed7d4222b98f7cfef37",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "gl_prison",
+        "name": "gl18-2",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 11,
+        "y": 70
+      }
+    ]
+  },
+  "warps/fields/jawaii.txt|script|jawaiiwarp006|jawaii_in:27:91": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Fields.Jawaii.Jawaiiwarp006",
+    "output_hash": "044c2edbc0f79701c892afc5f5ff8ece2c5a956cdc63c017ee527a8660e09ff1",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/fields/jawaii/jawaiiwarp006.ex",
+    "source_hash": "5952b074221218e84cb00a1e9ceb37f433d90c0eb437502028b33d5b18f10ec2",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "jawaii_in",
+        "name": "jawaiiwarp006",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 27,
+        "y": 91
+      }
+    ]
+  },
+  "warps/guildcastles.txt|script|aldeg-4-15_aldeg-4-|aldeg_cas04:132:231": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Guildcastles.Aldeg415Aldeg4",
+    "output_hash": "273446da941e283da8efc10d37e49cc6f4bba62db48d0be25d4e1e19c5637d12",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/guildcastles/aldeg_4_15_aldeg_4.ex",
+    "source_hash": "ef050d0ad1a21d9099f8c9a1f7acce9ec4c7cf8b0fa952fe4f1904d342846f1b",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "aldeg_cas04",
+        "name": "aldeg-4-15_aldeg-4-",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "x": 132,
+        "y": 231
+      }
+    ]
+  },
+  "warps/other/arena.txt|script|#arenacontrol|sec_in02:79:180": {
+    "module": "Aesir.ZoneServer.Content.Npc.Warps.Other.Arena.Arenacontrol",
+    "output_hash": "7b90209ef726c12749050de01efe0240bf6bd9075072e1d20369ff2193be092c",
+    "output_path": "lib/aesir/zone_server/content/npc/warps/other/arena/arenacontrol.ex",
+    "source_hash": "1c5c45e584c487e27c67cf3c1576e9d87036d4e1512533576f737dac969c4bad",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "sec_in02",
+        "name": "",
+        "scope": "shared",
+        "sprite": 81,
+        "unique_name": "#arenacontrol",
+        "x": 79,
+        "y": 180
+      }
+    ]
   }
 }
