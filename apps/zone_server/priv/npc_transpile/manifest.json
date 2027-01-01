@@ -22807,6 +22807,656 @@
       }
     ]
   },
+  "pre-re/quests/quests_morocc.txt|script|#arm1|prt_castle:316:313": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.Arm1",
+    "output_hash": "beac90a7fb73a1b087f5100ce50e2c90a8aac8c4269e678bdf0fd171146c05a8",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/arm1.ex",
+    "source_hash": "622f1ab0d26739681ce2576138cd4da98233bb70d0cc64f6ac4789b65c4873a4",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_castle",
+        "name": "",
+        "scope": "pre_renewal",
+        "sprite": 111,
+        "trigger": [
+          3,
+          3
+        ],
+        "unique_name": "#arm1",
+        "x": 316,
+        "y": 313
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|#arm|prt_castle:121:168": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.Arm",
+    "output_hash": "c8192ff07d1867f2f388843854721aff2800196cc7c010ad535cbdcc98e57016",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/arm.ex",
+    "source_hash": "b84cd086905285f7f9f7bbbba08cadc26cdc3ef4a45a3454567cafa700a735bd",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_castle",
+        "name": "",
+        "scope": "pre_renewal",
+        "sprite": 111,
+        "trigger": [
+          4,
+          4
+        ],
+        "unique_name": "#arm",
+        "x": 121,
+        "y": 168
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|#eisen|prt_castle:318:276": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.Eisen",
+    "output_hash": "c295ff154663b0cd220e1743c9cd8e2e6ec634e6d01a8af1d98784415b84d72d",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/eisen.ex",
+    "source_hash": "e16a560704715ea624f04bb430c9838a490a402fa97003020b0e3dcca404f03a",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_castle",
+        "name": "",
+        "scope": "pre_renewal",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#eisen",
+        "x": 318,
+        "y": 276
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|#erich|prt_castle:300:276": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.Erich",
+    "output_hash": "189fb63e5483bfccf0135a0886f89435902e5026ab43910f39068db3d2f38204",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/erich.ex",
+    "source_hash": "49c0df4dddba09e07a2b4ece145ed0bd6b1a9171b605420b34903d94af3bc96e",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_castle",
+        "name": "",
+        "scope": "pre_renewal",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#erich",
+        "x": 300,
+        "y": 276
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|#ern|prt_castle:336:276": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.Ern",
+    "output_hash": "3a0b860ceeff7c786a311281a5681253484ebc54c7c84adb81264779a5981a7d",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/ern.ex",
+    "source_hash": "1476b4081c3a86fff56a4194aedfbc21ad91388c1acafe105dca0b57d582b9af",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_castle",
+        "name": "",
+        "scope": "pre_renewal",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#ern",
+        "x": 336,
+        "y": 276
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|#helmut|prt_castle:330:271": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.Helmut",
+    "output_hash": "a700f296bf5988a5aa64ffd709c4092391f743c44d6d3b5220a86e240f99c666",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/helmut.ex",
+    "source_hash": "eab0ca342beb7ac1772e2614ac6066c8aeb3fc2d1e014db3be10b0971dd58d09",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_castle",
+        "name": "",
+        "scope": "pre_renewal",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#helmut",
+        "x": 330,
+        "y": 271
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|#peter|prt_castle:354:276": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.Peter",
+    "output_hash": "24c60a368e51593b1b8929368724213f4296a0da9330ef8ced1d815a814286c6",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/peter.ex",
+    "source_hash": "570a9904f072827cb9da4bf79b69c107770a2c875eb6d347a7f1e05ff06ed547",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_castle",
+        "name": "",
+        "scope": "pre_renewal",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#peter",
+        "x": 354,
+        "y": 276
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|#poe|prt_castle:348:271": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.Poe",
+    "output_hash": "929ad60ef1cc118a856466492b63c4b7639e6d1e3c67d139fbf6cd32e811432f",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/poe.ex",
+    "source_hash": "5488fb0f440cacc7fde0085cf5e964237462788e7d05bf9f5ef0e5c2a20b3819",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_castle",
+        "name": "",
+        "scope": "pre_renewal",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#poe",
+        "x": 348,
+        "y": 271
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|#twonoble|prt_castle:163:319": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.Twonoble",
+    "output_hash": "063dc7662ec699a09ec15d8093234d8b6b7e147a81efd02f7ae57c86f47de258",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/twonoble.ex",
+    "source_hash": "6b7f0709c4c01defec81af6d130c17ea1a170f3ba94c5ba2b757b257a487c71d",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_castle",
+        "name": "",
+        "scope": "pre_renewal",
+        "sprite": -1,
+        "trigger": [
+          3,
+          3
+        ],
+        "unique_name": "#twonoble",
+        "x": 163,
+        "y": 319
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|#urgen|prt_castle:310:271": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.Urgen",
+    "output_hash": "c07fcd6208bfc5e071d5b9a1ee670f556e243912db292e215e852688cdc84b6a",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/urgen.ex",
+    "source_hash": "49998db1826d35818e117d1d3f8cec82312bc4255989462dd4d5c71460927e62",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_castle",
+        "name": "",
+        "scope": "pre_renewal",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "#urgen",
+        "x": 310,
+        "y": 271
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Aged Noble#rihart|prt_castle:157:323": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.AgedNoble",
+    "output_hash": "c75db0c1e4d45487f50e73d6a18bb7c85c8fcc7667806f013f0d51154a762a34",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/aged_noble.ex",
+    "source_hash": "bab0cb0400f6ce0cc25814ed6c75e29bad0ed5cfe87e3d55c69528e4d38441e0",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "prt_castle",
+        "name": "Aged Noble",
+        "scope": "pre_renewal",
+        "sprite": 880,
+        "unique_name": "Aged Noble#rihart",
+        "x": 157,
+        "y": 323
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Calbern|prt_castle:288:208": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.Calbern",
+    "output_hash": "f869781f152e91c9e4ed8f5b3441786d91f4e53c56dacf46ce461a4e8796e7b6",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/calbern.ex",
+    "source_hash": "9ae4f5113aae234c788ca8062790c66abcf0d3bb0d1093d4c5e4d33163a7aca5",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_castle",
+        "name": "Calbern",
+        "scope": "pre_renewal",
+        "sprite": 962,
+        "x": 288,
+        "y": 208
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Girl#prince|aldebaran:132:184": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.Girl",
+    "output_hash": "98135f55aa4631784e6fb0480e7d52c43da97d497a01f94b4455c0373d7feab7",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/girl.ex",
+    "source_hash": "6928d9e90152ba393404d2467576bc8cbcf2963026e2a378c79d7e17548cd666",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "aldebaran",
+        "name": "Girl",
+        "scope": "pre_renewal",
+        "sprite": 96,
+        "unique_name": "Girl#prince",
+        "x": 132,
+        "y": 184
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Guard#princein|prt_castle:176:170": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.Guard",
+    "output_hash": "5e8e336804f449d237d54958dec5337110f5b7b240b43db3c497293913fc13fa",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/guard.ex",
+    "source_hash": "92bdefe059b2b8725dc982ee2d6ea0f45d7ac612d82a67496e0f8418d8d44c2b",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "prt_castle",
+        "name": "Guard",
+        "scope": "pre_renewal",
+        "sprite": 105,
+        "unique_name": "Guard#princein",
+        "x": 176,
+        "y": 170
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Inspector#prince|prt_castle:117:163": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.Inspector",
+    "output_hash": "65dc94f37ebda03b14270d4238f41b3264baf181a4eeebef4d8d7ddd946ff9d3",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/inspector.ex",
+    "source_hash": "09e054469aa06ac1c28caec9302e9b364ad297e6ee93355b9b30bca1fc9684e6",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "prt_castle",
+        "name": "Inspector",
+        "scope": "pre_renewal",
+        "sprite": 755,
+        "unique_name": "Inspector#prince",
+        "x": 117,
+        "y": 163
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Messenger#prince1|prontera:153:353": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.Messenger",
+    "output_hash": "36b6740689073a5064543c693acb99683b734604e8a725b4f32b40b5d1550fcf",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/messenger.ex",
+    "source_hash": "3a38b0a768d359c8a3d7da1b6c91987c07f876ecc012f345cfa13f77b5746723",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prontera",
+        "name": "Messenger",
+        "scope": "pre_renewal",
+        "sprite": 105,
+        "unique_name": "Messenger#prince1",
+        "x": 153,
+        "y": 353
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Prince#another_ern1|prt_castle:314:372": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.PrinceAnotherErn1",
+    "output_hash": "ecb8cd4921486023ff7ae52a84d0768db525082aaacf064c26a8cffca8e58244",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/prince_another_ern1.ex",
+    "source_hash": "98821cc3a23d08534577df5b71a960aa958dbabc30a132bec5bfd5ab26e45f08",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_castle",
+        "name": "Prince",
+        "scope": "pre_renewal",
+        "sprite": 985,
+        "unique_name": "Prince#another_ern1",
+        "x": 314,
+        "y": 372
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Prince#another_ern|prt_castle:314:371": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.PrinceAnotherErn",
+    "output_hash": "23a5fd364445e62db53126305697d43532c02bed49cca4bcd116d17ab241439d",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/prince_another_ern.ex",
+    "source_hash": "642b21145b56ac990c5e63367faa5b9442123eb75b9027ac17d381b16d20e1b5",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_castle",
+        "name": "Prince",
+        "scope": "pre_renewal",
+        "sprite": 985,
+        "unique_name": "Prince#another_ern",
+        "x": 314,
+        "y": 371
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Prince#eisen1|prt_castle:272:372": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.PrinceEisen1",
+    "output_hash": "eeca87bea223fae1dd5b0d7fcf86be0017dac7b481bb42c2d350e53fb6602460",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/prince_eisen1.ex",
+    "source_hash": "e0768cb31095b8f866131266d0f9b2a25cc8b68be20f8e36ad477fb69ef5197d",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "prt_castle",
+        "name": "Prince",
+        "scope": "pre_renewal",
+        "sprite": 983,
+        "unique_name": "Prince#eisen1",
+        "x": 272,
+        "y": 372
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Prince#eisen2|prt_castle:336:202": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.PrinceEisen2",
+    "output_hash": "65a339d79009bed77ea5ad9f5efc21103ff10a0741d909c99212715f0c493a30",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/prince_eisen2.ex",
+    "source_hash": "6f90698c180b8feffdc8d6d2a2e96bd90c330adf11490e43d003019e9da35015",
+    "spawns": [
+      {
+        "dir": 7,
+        "map": "prt_castle",
+        "name": "Prince",
+        "scope": "pre_renewal",
+        "sprite": 983,
+        "unique_name": "Prince#eisen2",
+        "x": 336,
+        "y": 202
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Prince#eisen3|prt_castle:286:201": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.PrinceEisen3",
+    "output_hash": "7e35f88fcb401c3b0e9211f7a3ac8b54295d1e853570dbc9f17b7add6fc71178",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/prince_eisen3.ex",
+    "source_hash": "b353bc5f07365cf4466bbcd0cbe4b37a94105aa22084547ae21c09d70b46b105",
+    "spawns": [
+      {
+        "dir": 7,
+        "map": "prt_castle",
+        "name": "Prince",
+        "scope": "pre_renewal",
+        "sprite": 983,
+        "unique_name": "Prince#eisen3",
+        "x": 286,
+        "y": 201
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Prince#eisen4|prt_castle:388:205": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.PrinceEisen4",
+    "output_hash": "1317c092bd5c9bf18ff4f807b0673bc7c381c94248dd69e813f8f7691b01caf8",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/prince_eisen4.ex",
+    "source_hash": "37e889cd0782c8f8b0ecda7341c24a72443652bec4927728a1c9e645750061a9",
+    "spawns": [
+      {
+        "dir": 6,
+        "map": "prt_castle",
+        "name": "Prince",
+        "scope": "pre_renewal",
+        "sprite": 983,
+        "unique_name": "Prince#eisen4",
+        "x": 388,
+        "y": 205
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Prince#eisen5|prt_castle:364:372": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.PrinceEisen5",
+    "output_hash": "ce87a146b05e1c482cbad2a776559bdd6844d11645bc17f9f47fa2b791075ba6",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/prince_eisen5.ex",
+    "source_hash": "ddbb97e43269e9660b066c3ff0512142c4527b19351d8c075168f8f0aaf5489c",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "prt_castle",
+        "name": "Prince",
+        "scope": "pre_renewal",
+        "sprite": 983,
+        "unique_name": "Prince#eisen5",
+        "x": 364,
+        "y": 372
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Prince#eisen6|prt_castle:368:310": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.PrinceEisen6",
+    "output_hash": "52d406c87eac310de583418e796782e2c81d01cf5dc18f99be3fb40af67073b1",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/prince_eisen6.ex",
+    "source_hash": "518e4887a70e0b954d38ae48c215b472bfe7b4d84c9d0807af27418e6fb472ce",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "prt_castle",
+        "name": "Prince",
+        "scope": "pre_renewal",
+        "sprite": 983,
+        "unique_name": "Prince#eisen6",
+        "x": 368,
+        "y": 310
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Prince#eisen|prt_castle:314:373": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.PrinceEisen",
+    "output_hash": "24015f5a364f6f02174f6fd5722e17b878f0e38a11d588e9ffae59034681a33c",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/prince_eisen.ex",
+    "source_hash": "2d9a01e09926e0236618eee2055556009939a88e16a39fa239af4261ffd311b1",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_castle",
+        "name": "Prince",
+        "scope": "pre_renewal",
+        "sprite": 983,
+        "unique_name": "Prince#eisen",
+        "x": 314,
+        "y": 373
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Prince#ern|prt_castle:368:312": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.PrinceErn",
+    "output_hash": "3b97712d5adeb86db5406720bb2ab377986853b4df14bc2004dd4d464f9f732b",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/prince_ern.ex",
+    "source_hash": "40b5c51544b3c4f5acf1fad0b3d9d0ea4684c3d7f7e207ad25d4e0b7640abc6f",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_castle",
+        "name": "Prince",
+        "scope": "pre_renewal",
+        "sprite": 985,
+        "unique_name": "Prince#ern",
+        "x": 368,
+        "y": 312
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Prince#helmut|prt_castle:289:201": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.PrinceHelmut",
+    "output_hash": "58232ae2e52487d9e577434eabe31ab9bbe5f421aa811311a9473d1f43bfdf0e",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/prince_helmut.ex",
+    "source_hash": "572035780a4338ef2fcff136de9a700705eecc29a0d4e57a4e8b3138152de485",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "prt_castle",
+        "name": "Prince",
+        "scope": "pre_renewal",
+        "sprite": 991,
+        "unique_name": "Prince#helmut",
+        "x": 289,
+        "y": 201
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Prince#peter|prt_castle:364:375": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.PrincePeter",
+    "output_hash": "d9386c47aee1388bc6ca349cbbafbc7e2c94dca81edca909ae541e1e07815d37",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/prince_peter.ex",
+    "source_hash": "7a22e4139726c87607741bad68852e0affbfe99aa79796bc563fe26cc2a71b5b",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_castle",
+        "name": "Prince",
+        "scope": "pre_renewal",
+        "sprite": 987,
+        "unique_name": "Prince#peter",
+        "x": 364,
+        "y": 375
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Prince#poe|prt_castle:391:205": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.PrincePoe",
+    "output_hash": "9b697721611b5529f85f6b5a241dfc492bcc3ec41dccb786fb9aa7383fa6b228",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/prince_poe.ex",
+    "source_hash": "8cb08d02fa86f3de8eef57007ee79b9762b274500d3f3f0950e3fcd90ef1bf36",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "prt_castle",
+        "name": "Prince",
+        "scope": "pre_renewal",
+        "sprite": 993,
+        "unique_name": "Prince#poe",
+        "x": 391,
+        "y": 205
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Prince#urgen|prt_castle:339:202": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.PrinceUrgen",
+    "output_hash": "92513be25c03da5a404da41e1abf8c0a635fe07065c961856ce1cd69682d00a1",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/prince_urgen.ex",
+    "source_hash": "2cb13b4f1b29f8ed9a8ec8c6d12b7e36a6296505f476dc426e381381953120e7",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "prt_castle",
+        "name": "Prince",
+        "scope": "pre_renewal",
+        "sprite": 989,
+        "unique_name": "Prince#urgen",
+        "x": 339,
+        "y": 202
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Prince|prt_castle:272:375": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.PrincePrtCastle",
+    "output_hash": "35b710eaab3776b15c96536decb75cc784221e008dfa3b5e6fcbdbadec7b2e16",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/prince_prt_castle.ex",
+    "source_hash": "dc9bc197c764ff4aea5d30ea6f51ddf7a1c95e01b808ef99417c96474bb544d5",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_castle",
+        "name": "Prince",
+        "scope": "pre_renewal",
+        "sprite": 881,
+        "x": 272,
+        "y": 375
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Servant#hans|prt_castle:274:372": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.Servant",
+    "output_hash": "b82b8146262c2435efa747760684652a3914f0f44ef097c6653b176a20619f14",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/servant.ex",
+    "source_hash": "8f224afe22ccc75e54ef1c1534148272a46837c28f105cd87a7a4950124bd7e8",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_castle",
+        "name": "Servant",
+        "scope": "pre_renewal",
+        "sprite": 48,
+        "unique_name": "Servant#hans",
+        "x": 274,
+        "y": 372
+      }
+    ]
+  },
+  "pre-re/quests/quests_morocc.txt|script|Young Noble#valter|prt_castle:156:325": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.QuestsMorocc.YoungNoble",
+    "output_hash": "fba61a66373d267b826c0cf5babd5f61a0c45c1a940ef2d9d6cc140859b1878e",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/quests_morocc/young_noble.ex",
+    "source_hash": "94b25c49389f5ac64568c68f30fc9768b2368ab797721a1a0819f023bb2d8897",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_castle",
+        "name": "Young Noble",
+        "scope": "pre_renewal",
+        "sprite": 86,
+        "unique_name": "Young Noble#valter",
+        "x": 156,
+        "y": 325
+      }
+    ]
+  },
+  "pre-re/quests/seals/brisingamen_seal.txt|script|Personnel Record#book1|prt_castle:80:52": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Quests.Seals.BrisingamenSeal.PersonnelRecord",
+    "output_hash": "f4f3c96d0edf54f63155dfcce9b934b04c3befd0f2dbeca33990b862af3f5193",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/quests/seals/brisingamen_seal/personnel_record.ex",
+    "source_hash": "c8a6e1395d1f9d5eb2364a376f002ab529e4873a1a66c2000b3c79798d33a32e",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_castle",
+        "name": "Personnel Record",
+        "scope": "pre_renewal",
+        "sprite": 111,
+        "unique_name": "Personnel Record#book1",
+        "x": 80,
+        "y": 52
+      }
+    ]
+  },
   "pre-re/warps/fields/veins_fild.txt|script|ve_fild6-2|ve_fild06:81:177": {
     "module": "Aesir.ZoneServer.Content.Npc.PreRe.Warps.Fields.VeinsFild.VeFild62",
     "output_hash": "3468ba4c240f301179cfd4b3cc920328b0a667282e9fb0ab2d092b84b8ceeaff",
@@ -23137,6 +23787,150 @@
         "unique_name": "Morgenstein#cm",
         "x": 141,
         "y": 140
+      }
+    ]
+  },
+  "quests/doomed_swords.txt|script|Cetsu#magum|morocc:281:178": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.DoomedSwords.Cetsu",
+    "output_hash": "2b918d44d27698c44741e1ee9c1a07e5d8048a3b24c3a1106fe8303bc2cb587c",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/doomed_swords/cetsu.ex",
+    "source_hash": "193746933f90944bf536b857e4a5c13ddd1d7879c12e5d2c56461c846ab9077f",
+    "spawns": [
+      {
+        "dir": 2,
+        "map": "morocc",
+        "name": "Cetsu",
+        "scope": "shared",
+        "sprite": 97,
+        "unique_name": "Cetsu#magum",
+        "x": 281,
+        "y": 178
+      }
+    ]
+  },
+  "quests/doomed_swords.txt|script|Ghatu#magum|prt_in:162:11": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.DoomedSwords.Ghatu",
+    "output_hash": "e4a94c96074e582c3ba3f28221ea8ee9b147842d74b30cc49431d1c46f297562",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/doomed_swords/ghatu.ex",
+    "source_hash": "68dc19ad641264579e4b775ff62de555fd7233ad26b4a85fc77c7a73f654a138",
+    "spawns": [
+      {
+        "dir": 2,
+        "map": "prt_in",
+        "name": "Ghatu",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Ghatu#magum",
+        "x": 162,
+        "y": 11
+      }
+    ]
+  },
+  "quests/doomed_swords.txt|script|Mysterious Man#magum|pay_fild08:218:283": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.DoomedSwords.MysteriousMan",
+    "output_hash": "a3c4f13d3162b64e355d49e2587abc569679fad426b1d8da6d38759e5219a9aa",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/doomed_swords/mysterious_man.ex",
+    "source_hash": "276f9bdb7216e2a6e24120b974ee74962a34bcb345c786be828eb091492d7499",
+    "spawns": [
+      {
+        "dir": 2,
+        "map": "pay_fild08",
+        "name": "Mysterious Man",
+        "scope": "shared",
+        "sprite": 89,
+        "unique_name": "Mysterious Man#magum",
+        "x": 218,
+        "y": 283
+      }
+    ]
+  },
+  "quests/doomed_swords.txt|script|Nain#magum|izlude_in:173:88": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.DoomedSwords.Nain",
+    "output_hash": "9c73d8ec52ec311d1156becce3db9204f06db0591485ccbdbd1ed7029102f11d",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/doomed_swords/nain.ex",
+    "source_hash": "039d3ce0483a351685f7b66fe10eeb06fab5d92c1ffa2e68eab7978ad7a312ee",
+    "spawns": [
+      {
+        "dir": 2,
+        "map": "izlude_in",
+        "name": "Nain",
+        "scope": "shared",
+        "sprite": 102,
+        "unique_name": "Nain#magum",
+        "x": 173,
+        "y": 88
+      }
+    ]
+  },
+  "quests/doomed_swords.txt|script|Veeyop#magum|prontera:197:188": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.DoomedSwords.Veeyop",
+    "output_hash": "9c87b647171cbac2fd5fb52c1c48290b312379694d920fd214c342edc7d5d1ad",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/doomed_swords/veeyop.ex",
+    "source_hash": "b3f866f5d5edc1d75f62505ab6ae4a7c03ec48df1fb55dde982145649e124479",
+    "spawns": [
+      {
+        "dir": 2,
+        "map": "prontera",
+        "name": "Veeyop",
+        "scope": "shared",
+        "sprite": 50,
+        "unique_name": "Veeyop#magum",
+        "x": 197,
+        "y": 188
+      }
+    ]
+  },
+  "quests/doomed_swords_quest.txt|script|Middle-Aged Man#magum1|mjolnir_02:186:193": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.DoomedSwordsQuest.MiddleAgedMan",
+    "output_hash": "a1405350006ad3337cc71c2fb57d29e61b98743f66a447f9301a984df20b76f5",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/doomed_swords_quest/middle_aged_man.ex",
+    "source_hash": "4b78932a097fb210e0ee2bde216cef5e8bb5266538e00e9d87938bffff8fd6da",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "mjolnir_02",
+        "name": "Middle-Aged Man",
+        "scope": "shared",
+        "sprite": 57,
+        "unique_name": "Middle-Aged Man#magum1",
+        "x": 186,
+        "y": 193
+      }
+    ]
+  },
+  "quests/doomed_swords_quest.txt|script|Old Man#magum1|payon:248:159": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.DoomedSwordsQuest.OldMan",
+    "output_hash": "8ccd717df2c33b5425f98f4bb8368ee7ff162e95266ff99d55ef87942a9b661d",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/doomed_swords_quest/old_man.ex",
+    "source_hash": "416d63139800d5c98ed0b85b9e0f8fa35fcde65667493306a03dcba246990c3f",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "payon",
+        "name": "Old Man",
+        "scope": "shared",
+        "sprite": 120,
+        "unique_name": "Old Man#magum1",
+        "x": 248,
+        "y": 159
+      }
+    ]
+  },
+  "quests/doomed_swords_quest.txt|script|Young Man#magum1|morocc:248:159": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.DoomedSwordsQuest.YoungMan",
+    "output_hash": "e8c5f48713cf92e0b6b7d48837e29404e7fb5dcdce9d8c74b38ceff4d6928244",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/doomed_swords_quest/young_man.ex",
+    "source_hash": "b6d0ea02ae77922b2646ee6031cdb27962766e28c85a40cf1c98a8d5316f881a",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "morocc",
+        "name": "Young Man",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Young Man#magum1",
+        "x": 248,
+        "y": 159
       }
     ]
   },
@@ -25288,6 +26082,108 @@
       }
     ]
   },
+  "quests/gunslinger_quests.txt|script|F. Harrison|lighthalzen:205:284": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.GunslingerQuests.FHarrison",
+    "output_hash": "b1d17559188637b71379abff80cb4aa37de0bfb3eb9d506a0e98df4b7947b220",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/gunslinger_quests/f_harrison.ex",
+    "source_hash": "61b49fc021b0f6a6591fd09d979bd3cf760f86f335db1d1c0047c0b89a76f803",
+    "spawns": [
+      {
+        "dir": 6,
+        "map": "lighthalzen",
+        "name": "F. Harrison",
+        "scope": "shared",
+        "sprite": 85,
+        "x": 205,
+        "y": 284
+      }
+    ]
+  },
+  "quests/gunslinger_quests.txt|script|Garrison|que_ng:182:85": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.GunslingerQuests.Garrison",
+    "output_hash": "f14b0264719afe8c640465c9492772aa695dafaa87278d74e9e0337829566f55",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/gunslinger_quests/garrison.ex",
+    "source_hash": "b52f8cfe81b176b9b6f97dbbee2f3acb23947a1ee87dcd528696952d25e52490",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "que_ng",
+        "name": "Garrison",
+        "scope": "shared",
+        "sprite": 109,
+        "x": 182,
+        "y": 85
+      }
+    ]
+  },
+  "quests/gunslinger_quests.txt|script|Ingrid|que_ng:187:163": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.GunslingerQuests.Ingrid",
+    "output_hash": "c1c0931dbb828352dece624668f2646b631c39c9234e18f3863d49d1f7852a0a",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/gunslinger_quests/ingrid.ex",
+    "source_hash": "12328fdaaa478b43df771da2da4cf9fa5b5b4368515e03498a77b34d1a9a4a11",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "que_ng",
+        "name": "Ingrid",
+        "scope": "shared",
+        "sprite": 744,
+        "x": 187,
+        "y": 163
+      }
+    ]
+  },
+  "quests/gunslinger_quests.txt|script|Lab Director|que_ng:149:178": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.GunslingerQuests.LabDirector",
+    "output_hash": "c60da5574591b16b7150630b74fadf64e90a734c4c8294ebd1cf14b4cdb9844f",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/gunslinger_quests/lab_director.ex",
+    "source_hash": "9d10a1b314010309d24e16e4e6c671b5a2b7ab8d586ad34a83f7ad82d4cce654",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "que_ng",
+        "name": "Lab Director",
+        "scope": "shared",
+        "sprite": 744,
+        "x": 149,
+        "y": 178
+      }
+    ]
+  },
+  "quests/gunslinger_quests.txt|script|Ravey|lighthalzen:322:247": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.GunslingerQuests.Ravey",
+    "output_hash": "107b99f6987838c00f4fb4e53390eb136f1f731233cf927e07955f464011a2a0",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/gunslinger_quests/ravey.ex",
+    "source_hash": "73a5cd69ef7afd14a89ea1c289715533b6f540efce23a82506b6e948c6f8c249",
+    "spawns": [
+      {
+        "dir": 6,
+        "map": "lighthalzen",
+        "name": "Ravey",
+        "scope": "shared",
+        "sprite": 86,
+        "x": 322,
+        "y": 247
+      }
+    ]
+  },
+  "quests/gunslinger_quests.txt|script|Vanessa|que_ng:185:180": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.GunslingerQuests.Vanessa",
+    "output_hash": "cc7c78dc5406241abbdef34474fb387670f50720939800965cd8f499cdb9d7ad",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/gunslinger_quests/vanessa.ex",
+    "source_hash": "2a06fc1b29f374f17be1a5e01793f4b2dc5c0d2240bd7d9d97867a473d941639",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "que_ng",
+        "name": "Vanessa",
+        "scope": "shared",
+        "sprite": 726,
+        "x": 185,
+        "y": 180
+      }
+    ]
+  },
   "quests/juice_maker.txt|script|Marianne#juice|prt_in:49:172": {
     "module": "Aesir.ZoneServer.Content.Npc.Quests.JuiceMaker.Marianne",
     "output_hash": "5fad126e5abd819b3584a2f2df20daf9b6d9526501d97c2ffef20e18c78df75d",
@@ -27420,6 +28316,771 @@
         "unique_name": "Smile Assistance#prt",
         "x": 157,
         "y": 187
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script| #Alarm Mask Man1|alde_alche:86:184": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.AlarmMaskMan1",
+    "output_hash": "cd9afab4bbf73b1cce28c032ed55942b11cdb74e2f11d268aeed3837ab01acd9",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/alarm_mask_man1.ex",
+    "source_hash": "82504f31bb06073034963c5629054c5b64aff8986aca139930f6354cdecb77dd",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "alde_alche",
+        "name": " ",
+        "scope": "shared",
+        "sprite": 1193,
+        "unique_name": " #Alarm Mask Man1",
+        "x": 86,
+        "y": 184
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script| #Alarm Mask Man2|alde_alche:89:184": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.AlarmMaskMan2",
+    "output_hash": "035560382156f317e31a26e74ae57d3aa4ae5eda63dafbf5b1ef516ec9f87895",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/alarm_mask_man2.ex",
+    "source_hash": "b477fa3a9cf3d25735da184e5f945787bb0fc22419bcb4f75b75a5e201d226ae",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "alde_alche",
+        "name": " ",
+        "scope": "shared",
+        "sprite": 1193,
+        "unique_name": " #Alarm Mask Man2",
+        "x": 89,
+        "y": 184
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script| #Alarm Mask Man3|alde_alche:92:184": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.AlarmMaskMan3",
+    "output_hash": "6382863e65fa6b31693f0de3a7f1f704380b5cdd5ce0e00d0d351839c7658fbc",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/alarm_mask_man3.ex",
+    "source_hash": "308e0df021cee6232c90ae87971aa542de409c998a6701bcd1f8c863b9851d19",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "alde_alche",
+        "name": " ",
+        "scope": "shared",
+        "sprite": 1193,
+        "unique_name": " #Alarm Mask Man3",
+        "x": 92,
+        "y": 184
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script| #Alarm Mask Man4|alde_alche:95:184": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.AlarmMaskMan4",
+    "output_hash": "afbbe631ca5bf1ede193f3da6a7baaf1fe7c0cad6ccdf30d9a2ecc19ddb70b8b",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/alarm_mask_man4.ex",
+    "source_hash": "67a27c62fc74296c5d6170e96962787456d4fb44123af16ab0be6a65c227f425",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "alde_alche",
+        "name": " ",
+        "scope": "shared",
+        "sprite": 1193,
+        "unique_name": " #Alarm Mask Man4",
+        "x": 95,
+        "y": 184
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Argen#1|geffen:129:148": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.Argen",
+    "output_hash": "4897bf5b1c8eee5ab8b1123538917f50a4f0d83d5e9e27300969339d35321b56",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/argen.ex",
+    "source_hash": "f6f2b123c0f57e0dff6bef94c88766ce91d592d74d064b0fbd58fdf379b9fa48",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "geffen",
+        "name": "Argen",
+        "scope": "shared",
+        "sprite": 779,
+        "unique_name": "Argen#1",
+        "x": 129,
+        "y": 148
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Educated Traveller|morocc:273:79": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.EducatedTraveller",
+    "output_hash": "d13c194b7fa50f5cc84526a54825ac1a83c2c696c512c49ad6843754b206013d",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/educated_traveller.ex",
+    "source_hash": "7d97a0bcade7c2028ea7d8817c8987536f82e6b53ec56bd66bb98c479bb38eed",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "morocc",
+        "name": "Educated Traveller",
+        "scope": "shared",
+        "sprite": 99,
+        "x": 273,
+        "y": 79
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Fuzzy Fuzz#1|xmas:175:156": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.FuzzyFuzz",
+    "output_hash": "08f368d0b9681731feffaefb5cfab96938cb0564c4a9b3a9319cc7cd8b7945f7",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/fuzzy_fuzz.ex",
+    "source_hash": "50df76b6780c6ccf5c7b61b1bd242293b8c09a5a4722a618baf957ad4eff9394",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "xmas",
+        "name": "Fuzzy Fuzz",
+        "scope": "shared",
+        "sprite": 712,
+        "unique_name": "Fuzzy Fuzz#1",
+        "x": 175,
+        "y": 156
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Hat Merchant#zero|xmas_in:35:30": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.HatMerchant",
+    "output_hash": "c9041deb45c303ad0d1c701dea8ed13582541e25323b9df1ec00763dfe3a4d65",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/hat_merchant.ex",
+    "source_hash": "afc44e4be0b768d8846a5459038fd8fdd79e63f5aa3a7e339db42f34b78c695b",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "xmas_in",
+        "name": "Hat Merchant",
+        "scope": "shared",
+        "sprite": 797,
+        "unique_name": "Hat Merchant#zero",
+        "x": 35,
+        "y": 30
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Ipore#1|geffen:67:87": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.Ipore",
+    "output_hash": "66e2920e6598f4f17e791ff43abc62da182a7d45dbddafe41cf23a4cc4e7531b",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/ipore.ex",
+    "source_hash": "7dc73a283f010183e68f28f15630c7e9fe95c8004846f0a7bdc5d4c250fba360",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "geffen",
+        "name": "Ipore",
+        "scope": "shared",
+        "sprite": 700,
+        "unique_name": "Ipore#1",
+        "x": 67,
+        "y": 87
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Meruntei#1|comodo:237:217": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.Meruntei",
+    "output_hash": "2dad8788d2b7caea5f759059b1c8c473e972357219884edec65ff8a56e490724",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/meruntei.ex",
+    "source_hash": "d3f0380d1980f1404f3ca36faf65258680b7bb0d03b10c13ab763566952445a2",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "comodo",
+        "name": "Meruntei",
+        "scope": "shared",
+        "sprite": 732,
+        "unique_name": "Meruntei#1",
+        "x": 237,
+        "y": 217
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Muscle Man#Alarm Mask|alde_alche:88:180": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.MuscleMan",
+    "output_hash": "175bb2617c45eb5e1de372803b90b0e687b41ac2757678c32dd5a89f721be712",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/muscle_man.ex",
+    "source_hash": "1303240065c813a573fefc16d8378b5512a4fa53fcf663ae7b6348b1dac460d8",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "alde_alche",
+        "name": "Muscle Man",
+        "scope": "shared",
+        "sprite": 748,
+        "unique_name": "Muscle Man#Alarm Mask",
+        "x": 88,
+        "y": 180
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Nanhyang#1|payon_in03:8:193": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.Nanhyang",
+    "output_hash": "faa7d4536b2ec3c13e253109fac93c2f3a351c27f91a86fa1e6034a398cc7263",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/nanhyang.ex",
+    "source_hash": "0123a42d964160c426c57264a1b06fb9e7047717a7baf91e1dc4a80cb8315e1b",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "payon_in03",
+        "name": "Nanhyang",
+        "scope": "shared",
+        "sprite": 77,
+        "unique_name": "Nanhyang#1",
+        "x": 8,
+        "y": 193
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Nehris#1|yuno_in03:20:18": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.Nehris",
+    "output_hash": "acbed13ace560fe1575266b795533f6485ea5520e0d0a9803b879ff560386c18",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/nehris.ex",
+    "source_hash": "d7dadf060385825f8af2b3b6c72c03c7a9e608501bdac2b5d1c4e3d724be7c04",
+    "spawns": [
+      {
+        "dir": 6,
+        "map": "yuno_in03",
+        "name": "Nehris",
+        "scope": "shared",
+        "sprite": 726,
+        "unique_name": "Nehris#1",
+        "x": 20,
+        "y": 18
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Neko Neko#1|payon:115:131": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.NekoNeko",
+    "output_hash": "b711566bdf6fcbce60d8d1859a61482543c2b7a075b64b871aa16767baead72a",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/neko_neko.ex",
+    "source_hash": "84519aef42118a386edf20fcd85b01e93b59939014927072067fd5c20381cf2f",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "payon",
+        "name": "Neko Neko",
+        "scope": "shared",
+        "sprite": 725,
+        "unique_name": "Neko Neko#1",
+        "x": 115,
+        "y": 131
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Nephia#1|prontera:165:232": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.Nephia",
+    "output_hash": "7291c26b8af753d91d5d05cfde356e3b4267794d0e88eadeead117aadc982e8d",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/nephia.ex",
+    "source_hash": "ca6c3838b584b77712b4fb26cb2b7f8e1297428312edab28f1d015ac0024c578",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "prontera",
+        "name": "Nephia",
+        "scope": "shared",
+        "sprite": 744,
+        "unique_name": "Nephia#1",
+        "x": 165,
+        "y": 232
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Nine Tails#Kitsune Man|pay_dun03:48:84": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.NineTailsKitsuneMan",
+    "output_hash": "c32657a1df18cb55d00454011b5350dd494f869c003b467ea6dd8ba6d44213f6",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/nine_tails_kitsune_man.ex",
+    "source_hash": "3a4d9e140f4d2a0b85acf68fea7a2cbf3a14916cb62e58352d5222dea2e088bc",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "pay_dun03",
+        "name": "Nine Tails",
+        "scope": "shared",
+        "sprite": 762,
+        "unique_name": "Nine Tails#Kitsune Man",
+        "x": 48,
+        "y": 84
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Nine Tails#Kitsune Mask|pay_dun03:48:84": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.NineTailsKitsuneMask",
+    "output_hash": "c3637d177591de384e96205e64e0c2dfe50d1c7ae8d97225a7afb0f3a17c762a",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/nine_tails_kitsune_mask.ex",
+    "source_hash": "5ab8ee8dc0290206ef5afd853c4eab932c1898349372968112448105fa3cf8d6",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "pay_dun03",
+        "name": "Nine Tails",
+        "scope": "shared",
+        "sprite": 1180,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "Nine Tails#Kitsune Mask",
+        "x": 48,
+        "y": 84
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Old Blacksmith#hgear|yuno:241:52": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.OldBlacksmith",
+    "output_hash": "2952b5190d2d30b8e35adaf0d243a470bde74c010b9eb82f62ea5d9566dc4ce1",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/old_blacksmith.ex",
+    "source_hash": "3dae96c5eec5e6759305f9d8835cdfa78bac275dd4d37236f15234800fc7e455",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno",
+        "name": "Old Blacksmith",
+        "scope": "shared",
+        "sprite": 813,
+        "unique_name": "Old Blacksmith#hgear",
+        "x": 241,
+        "y": 52
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Orc Hero#1|in_orcs01:162:33": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.OrcHero",
+    "output_hash": "ce576969484b8d85dd77af04aec20ff9eaba48fdba941ef2a04112d55b71143f",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/orc_hero.ex",
+    "source_hash": "688a6876822b2c884699796e60d6ace6f9b3c7f84f269269d5e4c6eaf48af0ea",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "in_orcs01",
+        "name": "Orc Hero",
+        "scope": "shared",
+        "sprite": 1087,
+        "trigger": [
+          2,
+          2
+        ],
+        "unique_name": "Orc Hero#1",
+        "x": 162,
+        "y": 33
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Orc Warrior#1|in_orcs01:31:93": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.OrcWarrior",
+    "output_hash": "22a098d8bf200563a4a3cd28c8ea71d39403aee103f557a3833e521840439ab9",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/orc_warrior.ex",
+    "source_hash": "cd5d216347f69ce08743fce3ffdae78de4e5d2166fdd32f31b03b951b48bb1de",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "in_orcs01",
+        "name": "Orc Warrior",
+        "scope": "shared",
+        "sprite": 1023,
+        "trigger": [
+          2,
+          2
+        ],
+        "unique_name": "Orc Warrior#1",
+        "x": 31,
+        "y": 93
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Pretty Lindsay#1|xmas:183:267": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.PrettyLindsay",
+    "output_hash": "dd5160586ebc81e954f0ce695ef7e0687814080e3d1900449f58e0ffce76039d",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/pretty_lindsay.ex",
+    "source_hash": "3cbc7675f7bfdf85a590f8cbba7ae4d2e44e42cf03024d4fb81baea01665adfa",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "xmas",
+        "name": "Pretty Lindsay",
+        "scope": "shared",
+        "sprite": 793,
+        "unique_name": "Pretty Lindsay#1",
+        "x": 183,
+        "y": 267
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Seth#1|geffen:83:189": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.Seth",
+    "output_hash": "1e5290b7026486c9f7336497e5e32057f7802ebed7c63333ee5c33ee2bc03ad4",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/seth.ex",
+    "source_hash": "da3325154cda117282b4da43d237feceec033f878ba6aa010b0b120e2a91479a",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "geffen",
+        "name": "Seth",
+        "scope": "shared",
+        "sprite": 716,
+        "unique_name": "Seth#1",
+        "x": 83,
+        "y": 189
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|SpawnManager#Kitsune|pay_dun03:48:84": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.Spawnmanager",
+    "output_hash": "2d1e086fde98a030a0bac7ad1fbe3d659c50a2e7ffb08541d7447d3b141e0909",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/spawnmanager.ex",
+    "source_hash": "54c47f3014c4938e4fdd414778919c4a5d642011abc16e664ff9568038f91e4a",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "pay_dun03",
+        "name": "SpawnManager",
+        "scope": "shared",
+        "sprite": -1,
+        "unique_name": "SpawnManager#Kitsune",
+        "x": 48,
+        "y": 84
+      }
+    ]
+  },
+  "quests/newgears/2004_headgears.txt|script|Zhenbolt#1|yuno:300:188": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2004Headgears.Zhenbolt",
+    "output_hash": "1feba9928fe6ddc51485f26e951154f39b8e7c70bda36e3919c1a059c0b0e9be",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2004_headgears/zhenbolt.ex",
+    "source_hash": "f8d3a24b61fe3683108953e61c09d86d42b764fc2fc4e9681a42ee2e5eb54526",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "yuno",
+        "name": "Zhenbolt",
+        "scope": "shared",
+        "sprite": 753,
+        "unique_name": "Zhenbolt#1",
+        "x": 300,
+        "y": 188
+      }
+    ]
+  },
+  "quests/newgears/2005_headgears.txt|script|Freight Manager#toast|airport:148:41": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2005Headgears.FreightManager",
+    "output_hash": "b9723c333df8b85ad0c21eb07106ffc8b1554a76293135594e0772210aed8f3c",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2005_headgears/freight_manager.ex",
+    "source_hash": "ca1b66190241aa6716ff303cbeb758b777b8470d0c9ca49f23a7df2b3152e3c7",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "airport",
+        "name": "Freight Manager",
+        "scope": "shared",
+        "sprite": 852,
+        "unique_name": "Freight Manager#toast",
+        "x": 148,
+        "y": 41
+      }
+    ]
+  },
+  "quests/newgears/2005_headgears.txt|script|Kasis#LhzHat|yuno:222:116": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2005Headgears.Kasis",
+    "output_hash": "a4f428c0b193901d47095d201778513e57805853d9da85473b51d38a23f38b37",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2005_headgears/kasis.ex",
+    "source_hash": "48d0aadef7fc0f2ece7403a3b395a7be2f8a3894f415060b4716ffced3c7839c",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno",
+        "name": "Kasis",
+        "scope": "shared",
+        "sprite": 851,
+        "unique_name": "Kasis#LhzHat",
+        "x": 222,
+        "y": 116
+      }
+    ]
+  },
+  "quests/newgears/2005_headgears.txt|script|Kid#LhzHat|lighthalzen:360:313": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2005Headgears.Kid",
+    "output_hash": "4c52ba20939621c7b412727070d212ad2f71104dd201612f601d240136945803",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2005_headgears/kid.ex",
+    "source_hash": "e12f75267087283049f7b73f8f51952a75dc13957d7eea0769b34c9edadbff9e",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "lighthalzen",
+        "name": "Kid",
+        "scope": "shared",
+        "sprite": 706,
+        "unique_name": "Kid#LhzHat",
+        "x": 360,
+        "y": 313
+      }
+    ]
+  },
+  "quests/newgears/2005_headgears.txt|script|Margaret Mary#LhzHat|lhz_in02:91:38": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2005Headgears.MargaretMary",
+    "output_hash": "62762a0daf8d8fda6dff2a2b2b5d9d19291f8d553e615d817228c315cdad60f4",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2005_headgears/margaret_mary.ex",
+    "source_hash": "13df7b82582bc1dc7b141134e57658aaa22eae7456c8847442917a7801e9df2f",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "lhz_in02",
+        "name": "Margaret Mary",
+        "scope": "shared",
+        "sprite": 90,
+        "unique_name": "Margaret Mary#LhzHat",
+        "x": 91,
+        "y": 38
+      }
+    ]
+  },
+  "quests/newgears/2005_headgears.txt|script|Metelle#LhzHat|einbech:70:222": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2005Headgears.Metelle",
+    "output_hash": "ae7b17822be40e7dc801a230f4fcdea0b01c36d4fc3ae6388673df88ac5db3db",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2005_headgears/metelle.ex",
+    "source_hash": "81e9b8c7742174e0ec1a6115864fe701c58abaaa778057d2b90fcc062c2f9d88",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "einbech",
+        "name": "Metelle",
+        "scope": "shared",
+        "sprite": 91,
+        "unique_name": "Metelle#LhzHat",
+        "x": 70,
+        "y": 222
+      }
+    ]
+  },
+  "quests/newgears/2005_headgears.txt|script|Phendark#LhzHat|gl_prison1:97:104": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2005Headgears.Phendark",
+    "output_hash": "c40c14acbebad5e9eaa6e3ef93c35e895161c1c435760c100f930f40ed63ebae",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2005_headgears/phendark.ex",
+    "source_hash": "75e03e562dca4edc83ee8d4025ebe2dba770277f3c40da84d7a59750fef25632",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "gl_prison1",
+        "name": "Phendark",
+        "scope": "shared",
+        "sprite": 1202,
+        "unique_name": "Phendark#LhzHat",
+        "x": 97,
+        "y": 104
+      }
+    ]
+  },
+  "quests/newgears/2005_headgears.txt|script|Relaxed-Looking Lady|lighthalzen:182:89": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2005Headgears.RelaxedLookingLady",
+    "output_hash": "d58a0b5a32a185782cccd2ac329f7e9a41464f687c9b38ed1962a5023e30de2b",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2005_headgears/relaxed_looking_lady.ex",
+    "source_hash": "dff33fe99d2014184d29d6e326e9f28ebd0676b6ab6461d02205e0223ea81742",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lighthalzen",
+        "name": "Relaxed-Looking Lady",
+        "scope": "shared",
+        "sprite": 91,
+        "x": 182,
+        "y": 89
+      }
+    ]
+  },
+  "quests/newgears/2005_headgears.txt|script|Rybio#LhzHat|gl_prison1:100:48": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2005Headgears.Rybio",
+    "output_hash": "9b34f200e292e1c535a087f5193d06d27c6bfeda6447048176daf89fcfa27281",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2005_headgears/rybio.ex",
+    "source_hash": "d7696fb3e2114cf081ce73750bdc4b7ce086f512e247df83755ea65edf0bd8eb",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "gl_prison1",
+        "name": "Rybio",
+        "scope": "shared",
+        "sprite": 1201,
+        "unique_name": "Rybio#LhzHat",
+        "x": 100,
+        "y": 48
+      }
+    ]
+  },
+  "quests/newgears/2005_headgears.txt|script|Strange Guy#LhzHat|lighthalzen:143:68": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2005Headgears.StrangeGuy",
+    "output_hash": "e7ec6aba5c426de2b5c481756a3fa948e89ba246f410440c4530fd311fdae9c5",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2005_headgears/strange_guy.ex",
+    "source_hash": "25bcf86cb6a7cb728d1c73c1e3f6f51d2ae2068d2428e6a682b77b4f84294e81",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "lighthalzen",
+        "name": "Strange Guy",
+        "scope": "shared",
+        "sprite": 47,
+        "unique_name": "Strange Guy#LhzHat",
+        "x": 143,
+        "y": 68
+      }
+    ]
+  },
+  "quests/newgears/2005_headgears.txt|script|Zealotus#LhzHat|gl_prison1:137:138": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2005Headgears.Zealotus",
+    "output_hash": "4a536b8f6e91b6853475e6b6b1bb8e4f03f947453bf5a19032db008d92187c39",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2005_headgears/zealotus.ex",
+    "source_hash": "2eb496f9de78243cbc7d5c1492983a80486c9f2dbeca373d16cb97e3b1f2abef",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "gl_prison1",
+        "name": "Zealotus",
+        "scope": "shared",
+        "sprite": 1200,
+        "unique_name": "Zealotus#LhzHat",
+        "x": 137,
+        "y": 138
+      }
+    ]
+  },
+  "quests/newgears/2006_headgears.txt|script|?|rachel:91:273": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2006Headgears.Npc",
+    "output_hash": "aa029db76f800684a7a53ad9a1f7342d1d00cb986f977c1a7037135b4c05a3c8",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2006_headgears/npc.ex",
+    "source_hash": "91988d9120871418e1983c1f1e4193ca3433f13d1e35ccfdcdcc6447d3247a0b",
+    "spawns": [
+      {
+        "dir": 8,
+        "map": "rachel",
+        "name": "?",
+        "scope": "shared",
+        "sprite": 930,
+        "x": 91,
+        "y": 273
+      }
+    ]
+  },
+  "quests/newgears/2006_headgears.txt|script|Chungwolmang|payon:135:320": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2006Headgears.Chungwolmang",
+    "output_hash": "e91798481000e13b8b0e4121b7490d5e2982030042bef847110e9facaf9fc4fd",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2006_headgears/chungwolmang.ex",
+    "source_hash": "eb3b7658709691b8bfa4c5e2c50d2d8453bc71ac38862ea1b6acb4b24b443f39",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "payon",
+        "name": "Chungwolmang",
+        "scope": "shared",
+        "sprite": 97,
+        "x": 135,
+        "y": 320
+      }
+    ]
+  },
+  "quests/newgears/2006_headgears.txt|script|Ghenirhemin|hugel:147:103": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2006Headgears.Ghenirhemin",
+    "output_hash": "df14870bb59c5bebcec2454a0ea8986d5c5edf2cf23ff2dcee6c19af9fe53b63",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2006_headgears/ghenirhemin.ex",
+    "source_hash": "959c059b67b7427b478c3d935a1e01462a730840ee3d6ca5a0564b744b26ad8b",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "hugel",
+        "name": "Ghenirhemin",
+        "scope": "shared",
+        "sprite": 897,
+        "x": 147,
+        "y": 103
+      }
+    ]
+  },
+  "quests/newgears/2006_headgears.txt|script|Han Garam|payon_in03:139:124": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2006Headgears.HanGaram",
+    "output_hash": "8be44aaeb6d35175db7053acfa9f91b29f40c76ca14e71db9a78f3f0701266da",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2006_headgears/han_garam.ex",
+    "source_hash": "cc4c34d3184063a3cc02460c79f6c4a8575acb59f6d90ca7688ae9c1ac9892c8",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "payon_in03",
+        "name": "Han Garam",
+        "scope": "shared",
+        "sprite": 88,
+        "x": 139,
+        "y": 124
+      }
+    ]
+  },
+  "quests/newgears/2006_headgears.txt|script|Sakjul|rachel:152:131": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2006Headgears.Sakjul",
+    "output_hash": "9a00383e2cdb0c740314f77fedda9c64bcbdbf0d1514c8d8e5223a8ca6ed0393",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2006_headgears/sakjul.ex",
+    "source_hash": "08bc8c9f50d89720b8e531e6364c774d225608aeaf2429b7db1ae2ecc839af02",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "rachel",
+        "name": "Sakjul",
+        "scope": "shared",
+        "sprite": 928,
+        "x": 152,
+        "y": 131
+      }
+    ]
+  },
+  "quests/newgears/2008_headgears.txt|script|Myu#08_hat|gef_fild05:80:149": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2008Headgears.Myu",
+    "output_hash": "d402ff6ffd86f2af5c68936b64f01857915875aa2b950f03f2f324e0dfb92b53",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2008_headgears/myu.ex",
+    "source_hash": "2d5782bdd59d49b35535466a7ad8b88af634d736e4b08f3f551d792c55340182",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "gef_fild05",
+        "name": "Myu",
+        "scope": "shared",
+        "sprite": 877,
+        "unique_name": "Myu#08_hat",
+        "x": 80,
+        "y": 149
+      }
+    ]
+  },
+  "quests/newgears/2008_headgears.txt|script|Orc Lady#2008hat03|in_orcs01:119:106": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2008Headgears.OrcLady",
+    "output_hash": "9cc3d0f100eac53b334eeba5e7b3d4e990403e81a9c731446a57751787e347c1",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2008_headgears/orc_lady.ex",
+    "source_hash": "19a7d91939767e05fe59e4df467c7f10241154f7bc33bac502348c3c9a8dfc20",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "in_orcs01",
+        "name": "Orc Lady",
+        "scope": "shared",
+        "sprite": 1273,
+        "trigger": [
+          2,
+          2
+        ],
+        "unique_name": "Orc Lady#2008hat03",
+        "x": 119,
+        "y": 106
+      }
+    ]
+  },
+  "quests/newgears/2008_headgears.txt|script|Trainee#2008hat01|morocc_in:137:102": {
+    "module": "Aesir.ZoneServer.Content.Npc.Quests.Newgears.M2008Headgears.Trainee",
+    "output_hash": "598562e5dff5753c1dd5fc0da2fa7f7ff6f737a554e06a2f900e136a1132df9a",
+    "output_path": "lib/aesir/zone_server/content/npc/quests/newgears/2008_headgears/trainee.ex",
+    "source_hash": "9806eaf14747bac67a05c94080708609c11d34de78df1df91af964562482e0ae",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "morocc_in",
+        "name": "Trainee",
+        "scope": "shared",
+        "sprite": 82,
+        "unique_name": "Trainee#2008hat01",
+        "x": 137,
+        "y": 102
       }
     ]
   },
@@ -41369,7 +43030,7 @@
     "module": "Aesir.ZoneServer.Content.Npc.Quests.Quests132.TranslatorPreparation",
     "output_hash": "a4bab41f9192f167f8be1625e79c1259d6d7ab88843473a307368dfa6ec3ad5d",
     "output_path": "lib/aesir/zone_server/content/npc/quests/quests_13_2/translator_preparation.ex",
-    "source_hash": "a87aa4ef22d179e6c3b7a03252673461bb47ff9885bff6b4a97fe7f0c57f3bd4",
+    "source_hash": "cf640f7c7c27432cc2be0549f758a4851d8999c2f43ca863d2bd587949c3228e",
     "spawns": [
       {
         "dir": 0,
