@@ -23,6 +23,7 @@ defmodule Aesir.ZoneServer.Map.Unit.Contents do
   alias Aesir.ZoneServer.Mmo.Woe.Services
   alias Aesir.ZoneServer.Npc.Events, as: NpcEvents
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
+  alias Aesir.ZoneServer.Npc.Relocation
   alias Aesir.ZoneServer.Npc.Session, as: NpcSession
   alias Aesir.ZoneServer.Placement
   alias Aesir.ZoneServer.Script.Vars
@@ -54,6 +55,7 @@ defmodule Aesir.ZoneServer.Map.Unit.Contents do
 
   @impl __MODULE__
   def prepare(maps) do
+    Enum.each(maps, &Relocation.clear_map/1)
     castles = for map <- maps, {:ok, castle} <- [CastleDb.by_map(map)], do: castle
 
     # The maps have no unit yet.

@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.EtsTable.Scopes do
   alias Aesir.ZoneServer.Mmo.Skill.Unit.Manager, as: SkillUnitManager
   alias Aesir.ZoneServer.Mmo.WaitingRoom
   alias Aesir.ZoneServer.Mmo.Woe.CastleStore
+  alias Aesir.ZoneServer.Npc.Relocation
   alias Aesir.ZoneServer.Npc.Session
   alias Aesir.ZoneServer.Npc.Touch
   alias Aesir.ZoneServer.Unit.Movement
@@ -77,6 +78,7 @@ defmodule Aesir.ZoneServer.EtsTable.Scopes do
       ground_items: {:map_owned, {GroundItemStore, :clear_map}},
       server_temp_vars: :node,
       npc_vars: :node,
+      npc_poses: {:map_owned, {Relocation, :clear_map}},
       # A player room's allocated id never equals an NPC gid.
       waiting_rooms: {:npc_owned, {WaitingRoom, :delete}},
       map_flag_overrides: {:map_owned, {MapFlags, :clear_map}},

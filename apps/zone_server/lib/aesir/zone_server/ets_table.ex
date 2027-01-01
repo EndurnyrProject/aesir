@@ -24,6 +24,7 @@ defmodule Aesir.ZoneServer.EtsTable do
     ground_item_tables(seed)
     script_var_tables(seed)
     waiting_room_tables(seed)
+    :ets.new(table_for(:npc_poses, seed), [:set, :public, :named_table, read_concurrency: true])
     map_flag_tables(seed)
     castle_tables(seed)
 

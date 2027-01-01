@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
   alias Aesir.ZoneServer.Mmo.Skill.Ground.Trigger
   alias Aesir.ZoneServer.Npc.Events, as: NpcEvents
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
+  alias Aesir.ZoneServer.Npc.Relocation
   alias Aesir.ZoneServer.Npc.Tomb
   alias Aesir.ZoneServer.Unit
   alias Aesir.ZoneServer.Unit.Broadcast
@@ -447,6 +448,14 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
   end
 
   @impl true
+  def handle_call(
+        {:move_npc, {_, _, map} = target, x, y, heading},
+        _from,
+        %{map_name: map} = state
+      ) do
+    {:reply, Relocation.commit(target, x, y, heading), state}
+  end
+
   def handle_call({:claim_item, ground_id, char_id, party_ctx}, _from, state) do
     with {:ok, item} <- GroundItemStore.get(state.map_name, ground_id),
          :ok <-
@@ -756,6 +765,15 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
 
   defp server(map_name) do
     ProcessTree.get({__MODULE__, map_name}) || via_tuple(map_name)
+  end
+
+  @doc false
+  @spec writer(String.t()) :: pid() | nil
+  def writer(map) do
+    case lookup_server(map) do
+      [{pid, _}] -> pid
+      [] -> nil
+    end
   end
 
   defp lookup_server(map_name) do

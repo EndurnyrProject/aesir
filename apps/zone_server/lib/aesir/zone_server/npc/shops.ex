@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Npc.Shops do
   require Logger
 
   alias Aesir.ZoneServer.Npc.MoveTarget
+  alias Aesir.ZoneServer.Npc.Relocation
   alias Aesir.ZoneServer.Npc.Shop
   alias Aesir.ZoneServer.Npc.Shops.Loader
 
@@ -36,6 +37,7 @@ defmodule Aesir.ZoneServer.Npc.Shops do
   """
   @spec reload() :: :ok
   def reload do
+    Relocation.reset!()
     :persistent_term.put(@pt_key, load())
     :ok
   end

@@ -67,7 +67,7 @@ defmodule Aesir.ZoneServer.MechanicsSupervisor do
     # `Map.MapManager` is last: it starts the map units at once, and they need
     # every process above, the WoE server listening for them included.
     children =
-      [Aesir.ZoneServer.Map.PartitionedSupervisor] ++
+      [Aesir.ZoneServer.Map.PartitionedSupervisor, Aesir.ZoneServer.Npc.Relocation.LocalWriter] ++
         fame_board_children() ++
         [
           Aesir.ZoneServer.Unit.Player.PlayerSupervisor,

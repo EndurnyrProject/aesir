@@ -18,6 +18,7 @@ defmodule Aesir.ZoneServer.Npc.Warps do
   alias Aesir.ZoneServer.Map.MapCache
   alias Aesir.ZoneServer.Map.MapData
   alias Aesir.ZoneServer.Npc.MoveTarget
+  alias Aesir.ZoneServer.Npc.Relocation
   alias Aesir.ZoneServer.Npc.Warp
   alias Aesir.ZoneServer.Npc.Warps.Loader
 
@@ -64,6 +65,7 @@ defmodule Aesir.ZoneServer.Npc.Warps do
   """
   @spec reload() :: :ok
   def reload do
+    Relocation.reset!()
     :persistent_term.put(@pt_key, load())
     :ok
   end

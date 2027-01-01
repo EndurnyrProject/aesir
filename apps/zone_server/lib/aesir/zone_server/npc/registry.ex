@@ -44,6 +44,7 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   alias Aesir.ZoneServer.Npc.ContentScope
   alias Aesir.ZoneServer.Npc.MoveTarget
   alias Aesir.ZoneServer.Npc.Placement
+  alias Aesir.ZoneServer.Npc.Relocation
   alias Aesir.ZoneServer.Npc.SourceNames
   alias Aesir.ZoneServer.Npc.Tomb
 
@@ -134,6 +135,7 @@ defmodule Aesir.ZoneServer.Npc.Registry do
   def reload(modules, mode), do: replace(modules, mode, :explicit)
 
   defp replace(modules, mode, source) do
+    Relocation.reset!()
     terminate_sessions()
     registry = compose(modules, mode, source)
     :persistent_term.put(@pt_key, registry)
