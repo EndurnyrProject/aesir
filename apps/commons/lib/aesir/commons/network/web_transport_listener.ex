@@ -50,7 +50,7 @@ defmodule Aesir.Commons.Network.WebTransportListener do
 
     settings = :webtransport.h3_settings()
 
-    h3_opts = Map.delete(settings, :connection_handler)
+    h3_opts = Map.drop(settings, [:connection_handler, :quic_opts])
 
     quic_opts =
       settings.quic_opts
