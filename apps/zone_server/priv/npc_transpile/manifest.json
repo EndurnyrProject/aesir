@@ -24387,6 +24387,75 @@
       }
     ]
   },
+  "other/comodo_gambling.txt|script|Blacksmith Miner|mjolnir_02:85:362": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.ComodoGambling.BlacksmithMiner",
+    "output_hash": "4a4e9bbb0a03ac3cec04657eda8a97692a103785e306b9bfe5a8d2498d8705ae",
+    "output_path": "lib/aesir/zone_server/content/npc/other/comodo_gambling/blacksmith_miner.ex",
+    "source_hash": "f0b6be3278708df3b66f4f15b6dfbf9a164a240cfa5d5846ca1608de00b20711",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "mjolnir_02",
+        "name": "Blacksmith Miner",
+        "scope": "shared",
+        "sprite": 726,
+        "x": 85,
+        "y": 362
+      }
+    ]
+  },
+  "other/comodo_gambling.txt|script|Devellin|comodo:204:148": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.ComodoGambling.Devellin",
+    "output_hash": "90b26851bf2b1d07634d8a8f78ec5d81aaa8c6cd8e4768e722319803647f9e59",
+    "output_path": "lib/aesir/zone_server/content/npc/other/comodo_gambling/devellin.ex",
+    "source_hash": "55a6178e55420def7ea916128b0de98af633f870e09319a624b24a2191e4bb01",
+    "spawns": [
+      {
+        "dir": 7,
+        "map": "comodo",
+        "name": "Devellin",
+        "scope": "shared",
+        "sprite": 90,
+        "x": 204,
+        "y": 148
+      }
+    ]
+  },
+  "other/comodo_gambling.txt|script|Kachua|comodo:219:158": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.ComodoGambling.Kachua",
+    "output_hash": "441f6dbf8f8e65e478ff6d7af24ece98c6ad05f5bc43e5fd65cae9d310c6ed6a",
+    "output_path": "lib/aesir/zone_server/content/npc/other/comodo_gambling/kachua.ex",
+    "source_hash": "3a70c08d0bbbad05b30195b50eafda42a4566194f201821b8d2d08678bdd0f4b",
+    "spawns": [
+      {
+        "dir": 6,
+        "map": "comodo",
+        "name": "Kachua",
+        "scope": "shared",
+        "sprite": 91,
+        "x": 219,
+        "y": 158
+      }
+    ]
+  },
+  "other/comodo_gambling.txt|script|Suspicious Guy#cmd|comodo:210:154": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.ComodoGambling.SuspiciousGuy",
+    "output_hash": "b7a2c8ad763a01a3850e7dc2466ccc8d89d91332d6776d413ec62467edfaf378",
+    "output_path": "lib/aesir/zone_server/content/npc/other/comodo_gambling/suspicious_guy.ex",
+    "source_hash": "88d1cd8dc0951a6be5b07ef56c239933af5b4e75b3b2b6bc4c4f976da3ab2fb4",
+    "spawns": [
+      {
+        "dir": 2,
+        "map": "comodo",
+        "name": "Suspicious Guy",
+        "scope": "shared",
+        "sprite": 118,
+        "unique_name": "Suspicious Guy#cmd",
+        "x": 210,
+        "y": 154
+      }
+    ]
+  },
   "other/gm_npcs.txt|function|F_GM_NPC|-": {
     "module": "Aesir.ZoneServer.Content.Npc.Functions.FGmNpc",
     "output_hash": "519d92b389dab14c485a0902da0dc38ff6e150709dd0b7887d76120e41374583",
