@@ -24518,6 +24518,23 @@
     "source_hash": "fb264df0d85b6e6ed1b82ff90de1204567d60f9a6abe045657f2f8a59ec82d6b",
     "spawns": []
   },
+  "other/guildpvp.txt|script|Guild Battle Guide|pvp_y_room:77:85": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Guildpvp.GuildBattleGuide",
+    "output_hash": "d2d629dda8ebc1e89ac5ca0f2851ab2cdb434b67762774b9fa3637779fe4cc0d",
+    "output_path": "lib/aesir/zone_server/content/npc/other/guildpvp/guild_battle_guide.ex",
+    "source_hash": "61bbe944dba1ff60f670f4d5fd7dc5e21a344b34346be526e18a9aa3f876d9d0",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "pvp_y_room",
+        "name": "Guild Battle Guide",
+        "scope": "shared",
+        "sprite": 105,
+        "x": 77,
+        "y": 85
+      }
+    ]
+  },
   "pre-re/guides/guides_alberta.txt|script|Guide#alb::AlbGuide|alberta:23:238": {
     "module": "Aesir.ZoneServer.Content.Npc.PreRe.Guides.GuidesAlberta.Guide",
     "output_hash": "79f0b7f99af7da460b6238322dae13d28f93984e6e5bae4b6c84b4618e5ed633",
