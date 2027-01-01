@@ -1,5 +1,6 @@
 defmodule Aesir.ZoneServer.Npc.Relocation do
   @moduledoc "Owner-local sparse pose overrides, published one map at a time."
+  alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.EtsTable
   alias Aesir.ZoneServer.Map.Coordinator
   alias Aesir.ZoneServer.Map.MapCache
@@ -9,6 +10,8 @@ defmodule Aesir.ZoneServer.Npc.Relocation do
   alias Aesir.ZoneServer.Npc.Relocation.Pose
   alias Aesir.ZoneServer.Npc.SourceNames
   alias Aesir.ZoneServer.Placement
+  alias Aesir.ZoneServer.Unit.SpatialIndex
+  alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @type snapshot :: %{optional(non_neg_integer()) => Pose.t()}
   @type error :: {:error, :map_unavailable | :unconfirmed | :not_found}
@@ -68,12 +71,26 @@ defmodule Aesir.ZoneServer.Npc.Relocation do
          live = Map.get(poses, id, home),
          {:ok, pose} <- next(map, live, x, y, heading) do
       updated = if pose == home, do: Map.delete(poses, id), else: Map.put(poses, id, pose)
-      publish(map || Placement.world(), updated)
+      old = viewers(map, live)
+      :ok = publish(map || Placement.world(), updated)
+
+      Enum.each(MapSet.union(old, viewers(map, pose)), fn {char_id, pid} ->
+        GenServer.cast(pid, {:npc, {:relocated, char_id, target}})
+      end)
     else
       {:error, _} = error -> error
       false -> {:error, :map_unavailable}
       :error -> {:error, :not_found}
     end
+  end
+
+  defp viewers(nil, _), do: MapSet.new()
+
+  defp viewers(map, {x, y, _}) do
+    for id <- SpatialIndex.get_players_in_range(map, x, y, Config.view_range()),
+        {:ok, pid} <- [UnitRegistry.get_player_pid(id)],
+        into: MapSet.new(),
+        do: {id, pid}
   end
 
   defp next(nil, {x, y, dir}, _, _, heading), do: {:ok, {x, y, Pose.facing(dir, heading)}}

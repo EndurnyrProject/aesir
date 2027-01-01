@@ -124,7 +124,7 @@ defmodule Aesir.ZoneServer.Npc.Packets do
       sex: 0,
       x: warp.x,
       y: warp.y,
-      dir: 0,
+      dir: warp.dir,
       clevel: 0,
       max_hp: 0,
       hp: 0,

@@ -41,9 +41,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
   alias Aesir.ZoneServer.Mmo.WaitingRoom
   alias Aesir.ZoneServer.Mmo.Woe.Rules
   alias Aesir.ZoneServer.Network.MessageRouter
+  alias Aesir.ZoneServer.Npc.MoveTarget
   alias Aesir.ZoneServer.Npc.Packets, as: NpcPackets
   alias Aesir.ZoneServer.Npc.Placement
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
+  alias Aesir.ZoneServer.Npc.Relocation
   alias Aesir.ZoneServer.Npc.Session, as: NpcSession
   alias Aesir.ZoneServer.Npc.Shop
   alias Aesir.ZoneServer.Npc.Shops
@@ -1706,7 +1708,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
     # wait for this diff to notice. Boss tombs (`Npc.Tomb`) are diffed with them.
     npcs_in_range =
       Enum.filter(
-        Tomb.for_map(game_state.map_name) ++ NpcRegistry.entries(),
+        Tomb.for_map(game_state.map_name) ++ NpcRegistry.live_on(game_state.map_name),
         &npc_visible_to?(&1, game_state)
       )
 
@@ -1735,7 +1737,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
     shops_in_range =
       Enum.filter(shops_on_map, fn shop ->
         Geometry.chebyshev_distance(game_state.x, game_state.y, shop.x, shop.y) <=
-          game_state.view_range
+          game_state.view_range and NpcSession.visible?(shop)
       end)
 
     shops_by_id = Map.new(shops_in_range, &{Shop.Registry.entity_id(&1), &1})
@@ -1961,6 +1963,54 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
 
       {:error, :not_found} ->
         :ok
+    end
+  end
+
+  @doc "Invalidate one placement, resolving its pose on receipt rather than replaying an old spawn."
+  @spec refresh_placement(SessionState.t(), integer(), MoveTarget.t()) :: SessionState.t()
+  def refresh_placement(%{game_state: player} = state, char_id, {kind, gid, map} = target) do
+    with %{character_id: ^char_id, map_name: ^map} <- player,
+         {:ok, pid} when pid == self() <- UnitRegistry.get_player_pid(char_id),
+         {:ok, {_, _, ^map}} <- SpatialIndex.get_unit_position(:player, char_id),
+         {:ok, p} <- Relocation.read(target) do
+      key = visible_set(kind)
+      visible = Map.fetch!(player, key)
+      if MapSet.member?(visible, gid), do: send_npc_vanish_packet_to(char_id, gid)
+
+      updated =
+        if show_placement(player, p, gid),
+          do: MapSet.put(visible, gid),
+          else: MapSet.delete(visible, gid)
+
+      %{state | game_state: Map.replace!(player, key, updated)}
+    else
+      _ -> state
+    end
+  end
+
+  defp visible_set(:script), do: :visible_npcs
+  defp visible_set(:shop), do: :visible_shops
+  defp visible_set(:warp), do: :visible_warps
+
+  defp show_placement(player, %Placement{} = p, gid) do
+    with {:ok, {module, _}} <- NpcRegistry.base_for_unit(gid),
+         true <- npc_visible_to?({module, p}, player) do
+      send_npc_spawn_packet_to(player.character_id, {module, p})
+      true
+    else
+      _ -> false
+    end
+  end
+
+  defp show_placement(player, p, _gid) do
+    if Geometry.chebyshev_distance(player.x, player.y, p.x, p.y) <= player.view_range and
+         NpcSession.visible?(p) do
+      case p do
+        %Warp{} -> send_warp_spawn_packet_to(player.character_id, p)
+        %Shop{} -> send_shop_spawn_packet_to(player.character_id, p)
+      end
+
+      true
     end
   end
 
