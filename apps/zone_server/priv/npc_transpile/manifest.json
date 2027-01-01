@@ -24061,6 +24061,332 @@
       }
     ]
   },
+  "other/bulletin_boards.txt|script|Bulletin Board#06|payon:178:108": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoard06",
+    "output_hash": "0a9be333d04c069474da8dab19288b6d36f33f725a292f3595c046256be9dce4",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_06.ex",
+    "source_hash": "b562e5af4ae8ef1fe8229953f8382883c5b003369de821ad4d9ac4a88576d74f",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "payon",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#06",
+        "x": 178,
+        "y": 108
+      }
+    ]
+  },
+  "other/bulletin_boards.txt|script|Bulletin Board#07|pay_arche:79:31": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoard07",
+    "output_hash": "fe3defd66d97722da5507f6818a32127472d033c3fbe76b950743c92ce7264a8",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_07.ex",
+    "source_hash": "20799aceaa35b1ff33327c245315b821ee8a12349785b1aa2897db87245bfd46",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "pay_arche",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#07",
+        "x": 79,
+        "y": 31
+      }
+    ]
+  },
+  "other/bulletin_boards.txt|script|Bulletin Board#09|prontera:148:49": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoard09",
+    "output_hash": "1c6b3620b58d4a0b92563a0c51065e0598fc14fee5673ef300e476e5727ac721",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_09.ex",
+    "source_hash": "133e9d2d4bffbd48ffb5f75fd3e1f34b2b95871183b5282db6c8824d6fc1af2b",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "prontera",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#09",
+        "x": 148,
+        "y": 49
+      }
+    ]
+  },
+  "other/bulletin_boards.txt|script|Bulletin Board#11|morocc:152:110": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoard11",
+    "output_hash": "8e131efe34322ee168dd52d5d1fdf9bc9672b3a96727bfd5ca28e308d5ede13d",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_11.ex",
+    "source_hash": "5e683641b7753e45c7798a63d5e58535334e4b02b03175872e25c7db9bb9e2d1",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "morocc",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#11",
+        "x": 152,
+        "y": 110
+      }
+    ]
+  },
+  "other/bulletin_boards.txt|script|Bulletin Board#12|comodo:210:148": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoard12",
+    "output_hash": "348a46960eac25e13cf2a15721ba8bb72013acc8cd33fbb997bbc7c7f56772fb",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_12.ex",
+    "source_hash": "6106359072ad5c1a9ececf34387f963f377603c2ad0ec89baa8cd80fb5d71ec7",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "comodo",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#12",
+        "x": 210,
+        "y": 148
+      }
+    ]
+  },
+  "other/bulletin_boards.txt|script|Bulletin Board#13|umbala:137:94": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoard13",
+    "output_hash": "135d98dc8cb3b51b1f10d76dc41e494f07f6687d10c4c0241ba76c13787adcbf",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_13.ex",
+    "source_hash": "66a75c2e00f1c5ad68044a56b4638fb9e6609d0ef069b4f2e45b3a950621ee23",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "umbala",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#13",
+        "x": 137,
+        "y": 94
+      }
+    ]
+  },
+  "other/bulletin_boards.txt|script|Bulletin Board#15|gef_fild10:109:23": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoard15",
+    "output_hash": "cf423649abdd8bbad9db38e80bf31696c72c62bf13ba5690317b886e23958543",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_15.ex",
+    "source_hash": "b885b06f9eac57678c5e293661c1732598e5244c1c3b6ccf922fb81380631c2b",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "gef_fild10",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 836,
+        "unique_name": "Bulletin Board#15",
+        "x": 109,
+        "y": 23
+      }
+    ]
+  },
+  "other/bulletin_boards.txt|script|Bulletin Board#17|yuno:154:112": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoard17",
+    "output_hash": "f3318e626e05c7a68e3703c23a2bdb4b36960734cc15c236b0089e989fbff6a2",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_17.ex",
+    "source_hash": "dbbaeebf9748fd3b7fbbfa33b67b869d33eeb105a177eda768e4876bff8d5bd9",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "yuno",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#17",
+        "x": 154,
+        "y": 112
+      }
+    ]
+  },
+  "other/bulletin_boards.txt|script|Bulletin Board#18|aldebaran:145:105": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoard18",
+    "output_hash": "07d4df23341f8ce865157113acae2f0bd20cb1c1e45a6ec9605f148e201511b8",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_18.ex",
+    "source_hash": "d9c2a6e059142c0f9048119a1995c86d127095c9728867069ac0203a7d0f4f36",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "aldebaran",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#18",
+        "x": 145,
+        "y": 105
+      }
+    ]
+  },
+  "other/bulletin_boards.txt|script|Bulletin Board#1|alberta:111:59": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoard1",
+    "output_hash": "dac00fec219b9b84b7cf30dd2732ba3a5ccbe15500bdbc9c201480d6bb02c1b2",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_1.ex",
+    "source_hash": "8d1d2d277c88dba2358b835aa907fe86973730555e69ef48797304329a38204e",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "alberta",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#1",
+        "x": 111,
+        "y": 59
+      }
+    ]
+  },
+  "other/bulletin_boards.txt|script|Bulletin Board#22|xmas_fild01:75:80": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoard22",
+    "output_hash": "f47d8d495265d844d85e3fdb41f6f627f1e156d2401ac8abb6fcf5e42a43bca8",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_22.ex",
+    "source_hash": "ca8aae67fd11f5e1028fdca788a397acc8c1b3db415def075d68867f03710788",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "xmas_fild01",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#22",
+        "x": 75,
+        "y": 80
+      }
+    ]
+  },
+  "other/bulletin_boards.txt|script|Bulletin Board#25|niflheim:200:191": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoard25",
+    "output_hash": "076077699b9da8ec07e5a7d0caed96babf12b76195a5c953b10a315023b008d8",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_25.ex",
+    "source_hash": "25ad3a6a57e1914e1e49344438c997979127438d30422da987f102ec6642b652",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "niflheim",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#25",
+        "x": 200,
+        "y": 191
+      }
+    ]
+  },
+  "other/bulletin_boards.txt|script|Bulletin Board#28|glast_01:369:308": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoard28",
+    "output_hash": "c04c4e45fee5bb68f9d82b305c4debcf28be032c5feca29472aa998b2bdfccd5",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_28.ex",
+    "source_hash": "95ffc1f342f47033c3e802593a3ece0f86073fcf852ec50cbadc135b634f3fba",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "glast_01",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#28",
+        "x": 369,
+        "y": 308
+      }
+    ]
+  },
+  "other/bulletin_boards.txt|script|Bulletin Board#2|geffen:124:65": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoard2",
+    "output_hash": "c0ad1f280af5d9f610c1a4c7d637fb15bb8a97b9973e0c2c48024d44315ca6ee",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_2.ex",
+    "source_hash": "5a6a00f1c44bb91f31d2e972273424ecc3c39985778e73d9a4fd0cacb625a88e",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "geffen",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#2",
+        "x": 124,
+        "y": 65
+      }
+    ]
+  },
+  "other/bulletin_boards.txt|script|Bulletin Board#4|izlu2dun:104:92": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoard4",
+    "output_hash": "31b794af911f4a21060b68753f257bdc32c39aef5210082848bf9cc197efe3d9",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_4.ex",
+    "source_hash": "77eb177121732a6afad764b2c96a3810802cc30a317c48861c0c19f72b0cf73f",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "izlu2dun",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#4",
+        "x": 104,
+        "y": 92
+      }
+    ]
+  },
+  "other/bulletin_boards.txt|script|Bulletin Board::KoboldsBoard|gef_fild13:29:206": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoardKoboldsboard",
+    "output_hash": "d6963874d25537ac198cb7b30f8ab30ef8717d23355a35a80cdd1121ee51a610",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_koboldsboard.ex",
+    "source_hash": "1181c76f2edca20e40300a603cce72880ecb04ab0befdc39c8426af70a209d32",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "gef_fild13",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 836,
+        "unique_name": "KoboldsBoard",
+        "x": 29,
+        "y": 206
+      },
+      {
+        "dir": 5,
+        "map": "gef_fild08",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 836,
+        "unique_name": "Bulletin Board#kb1",
+        "x": 211,
+        "y": 24
+      }
+    ]
+  },
+  "other/bulletin_boards.txt|script|Bulletin Board::OrcsBoard|gef_fild09:227:29": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.BulletinBoards.BulletinBoardOrcsboard",
+    "output_hash": "c6e11eb0ab6c329ecf02731b2c4b16e6d9108c05069ffbf9467574bbd94927a2",
+    "output_path": "lib/aesir/zone_server/content/npc/other/bulletin_boards/bulletin_board_orcsboard.ex",
+    "source_hash": "e89e70af959263a95d8fef5c1b8663c2abd8190a13fd931393ee71efb3454eab",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "gef_fild09",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 835,
+        "unique_name": "OrcsBoard",
+        "x": 227,
+        "y": 29
+      },
+      {
+        "dir": 5,
+        "map": "gef_fild13",
+        "name": "Bulletin Board",
+        "scope": "shared",
+        "sprite": 835,
+        "unique_name": "Bulletin Board#orc1",
+        "x": 202,
+        "y": 31
+      }
+    ]
+  },
   "other/gm_npcs.txt|function|F_GM_NPC|-": {
     "module": "Aesir.ZoneServer.Content.Npc.Functions.FGmNpc",
     "output_hash": "519d92b389dab14c485a0902da0dc38ff6e150709dd0b7887d76120e41374583",
@@ -28494,6 +28820,204 @@
         "sprite": -1,
         "x": 2,
         "y": 2
+      }
+    ]
+  },
+  "pre-re/other/bulletin_boards.txt|script|Bulletin Board#08|pay_arche:39:134": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Other.BulletinBoards.BulletinBoard08",
+    "output_hash": "9c2cda177d3a1ad215ba1b2dadc939576473b4a60f9337be438dfe4038996ef3",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/other/bulletin_boards/bulletin_board_08.ex",
+    "source_hash": "fde6980dd33e4db390ef0a58cb634ace54b1659821013e2713796700d93264bd",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "pay_arche",
+        "name": "Bulletin Board",
+        "scope": "pre_renewal",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#08",
+        "x": 39,
+        "y": 134
+      }
+    ]
+  },
+  "pre-re/other/bulletin_boards.txt|script|Bulletin Board#10|mjolnir_02:76:362": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Other.BulletinBoards.BulletinBoard10",
+    "output_hash": "512236dd3078c7d923cbf895411c89fba1c73f305359121e7c9bad94a7c39dcc",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/other/bulletin_boards/bulletin_board_10.ex",
+    "source_hash": "037444b2b2e9e01284e2cd0c971b1830b7bf602913ba83d5012b966f3520bc0e",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "mjolnir_02",
+        "name": "Bulletin Board",
+        "scope": "pre_renewal",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#10",
+        "x": 76,
+        "y": 362
+      }
+    ]
+  },
+  "pre-re/other/bulletin_boards.txt|script|Bulletin Board#16|prt_fild05:278:220": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Other.BulletinBoards.BulletinBoard16",
+    "output_hash": "1ebb13ea71e7f860e1fd035e80c8b26a30ae1904c4d56d1eef106cf065204ae9",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/other/bulletin_boards/bulletin_board_16.ex",
+    "source_hash": "c16445c310d07742ae084322922683b2346fea50cb0df8374b36e0832aa329c7",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "prt_fild05",
+        "name": "Bulletin Board",
+        "scope": "pre_renewal",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#16",
+        "x": 278,
+        "y": 220
+      }
+    ]
+  },
+  "pre-re/other/bulletin_boards.txt|script|Bulletin Board#19|aldebaran:136:133": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Other.BulletinBoards.BulletinBoard19",
+    "output_hash": "6141c4f241d67016873383ead2f8933c99e2a2b985d2f6dc64690112d5b1290a",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/other/bulletin_boards/bulletin_board_19.ex",
+    "source_hash": "d81da591e53ad5abd7b3b93eb390afe991987224172ba40f7123b8e6e3937ab4",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "aldebaran",
+        "name": "Bulletin Board",
+        "scope": "pre_renewal",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#19",
+        "x": 136,
+        "y": 133
+      }
+    ]
+  },
+  "pre-re/other/bulletin_boards.txt|script|Bulletin Board#20|moc_fild19:107:101": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Other.BulletinBoards.BulletinBoard20",
+    "output_hash": "0915784ec35c1a9210f215a4395046b0606c9572b95910323c797d3656873ee0",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/other/bulletin_boards/bulletin_board_20.ex",
+    "source_hash": "6cc0f448fe0ffee34c5efd47d618222e47cfd9cb9d30664e26ce27f3ebf6359d",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "moc_fild19",
+        "name": "Bulletin Board",
+        "scope": "pre_renewal",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#20",
+        "x": 107,
+        "y": 101
+      }
+    ]
+  },
+  "pre-re/other/bulletin_boards.txt|script|Bulletin Board#21|gef_tower:55:142": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Other.BulletinBoards.BulletinBoard21",
+    "output_hash": "bc1b1a833f754e608e8c130a72a335fb4c3428836142ccc87110ed9ce2ab597a",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/other/bulletin_boards/bulletin_board_21.ex",
+    "source_hash": "5bc32b45729e34202d5900d1f4f29ac28e080006c7cdc91322b67f0686e12631",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "gef_tower",
+        "name": "Bulletin Board",
+        "scope": "pre_renewal",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#21",
+        "x": 55,
+        "y": 142
+      }
+    ]
+  },
+  "pre-re/other/bulletin_boards.txt|script|Bulletin Board#23|xmas:147:311": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Other.BulletinBoards.BulletinBoard23",
+    "output_hash": "e97a275b84f448e4667dc4970c5ea17b97cad57dabb579e48d2dc6aa5869b3d7",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/other/bulletin_boards/bulletin_board_23.ex",
+    "source_hash": "f3039c9ad8765b3336aab9ca69e5ea8e55395652ee85d8e48611def44fe45e03",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "xmas",
+        "name": "Bulletin Board",
+        "scope": "pre_renewal",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#23",
+        "x": 147,
+        "y": 311
+      }
+    ]
+  },
+  "pre-re/other/bulletin_boards.txt|script|Bulletin Board#24|yuno_fild03:37:143": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Other.BulletinBoards.BulletinBoard24",
+    "output_hash": "e25d586e7e496b254f83cc81b8e3a0b2829fbd6dd75f4e0bebe448b4c558619f",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/other/bulletin_boards/bulletin_board_24.ex",
+    "source_hash": "78af10010aa109777b21c24232715fc2ebc0b6838344c2957807855252e30662",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "yuno_fild03",
+        "name": "Bulletin Board",
+        "scope": "pre_renewal",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#24",
+        "x": 37,
+        "y": 143
+      }
+    ]
+  },
+  "pre-re/other/bulletin_boards.txt|script|Bulletin Board#27|moc_ruins:61:164": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Other.BulletinBoards.BulletinBoard27",
+    "output_hash": "15ad8ab229ee91615637a19ae6dbc7d6cf144ec3ff1ac40a030e308e67dd4f21",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/other/bulletin_boards/bulletin_board_27.ex",
+    "source_hash": "6f8ef7526c808557aa27074538ceba3177a874b82d8e8bf391832447f73d227b",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "moc_ruins",
+        "name": "Bulletin Board",
+        "scope": "pre_renewal",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#27",
+        "x": 61,
+        "y": 164
+      }
+    ]
+  },
+  "pre-re/other/bulletin_boards.txt|script|Bulletin Board#3|gef_fild10:69:340": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Other.BulletinBoards.BulletinBoard3",
+    "output_hash": "45872833b351e2204155c6d06d23afb2fd5a66190696c46534ce5c17ca225bec",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/other/bulletin_boards/bulletin_board_3.ex",
+    "source_hash": "087e874f3ce57798aaa66a360e3ea6b7b1dadff90905ed3f609264d1a38ed9bc",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "gef_fild10",
+        "name": "Bulletin Board",
+        "scope": "pre_renewal",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#3",
+        "x": 69,
+        "y": 340
+      }
+    ]
+  },
+  "pre-re/other/bulletin_boards.txt|script|Bulletin Board#5|izlude:131:116": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Other.BulletinBoards.BulletinBoard5",
+    "output_hash": "fc99dc740272a99d4e62911e12797482250a1cac7d3be473882c24c13940d79c",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/other/bulletin_boards/bulletin_board_5.ex",
+    "source_hash": "9fd247e96d85ff89be0373b074e4d0ae56b7388c0d204bf27ad1cdd5deddf2a3",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "izlude",
+        "name": "Bulletin Board",
+        "scope": "pre_renewal",
+        "sprite": 837,
+        "unique_name": "Bulletin Board#5",
+        "x": 131,
+        "y": 116
       }
     ]
   },
