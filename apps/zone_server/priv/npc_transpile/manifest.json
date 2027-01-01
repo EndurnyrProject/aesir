@@ -19870,6 +19870,810 @@
     "source_hash": "0172cc8d8318240a27b7fcefe862dbc33756b390817687ee74ad2b8f9f11a3b0",
     "spawns": []
   },
+  "other/arena/arena_aco.txt|floating|#Vendigos|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Vendigos",
+    "output_hash": "987280d17521bf278d924e3a851edd582b97d0dd134b6b04a8c998afa24a1d10",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/vendigos.ex",
+    "source_hash": "005c3af2a3edd0dc8a83eb8261822cd6618c31f3b5ea62a0d301c1c123ddfb5e",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|#arn_timer_aco|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.ArnTimerAco",
+    "output_hash": "d85660137ac9a969a012ad877b037cd20baa9ac8637c701162815bc0ff5af37c",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/arn_timer_aco.ex",
+    "source_hash": "f298be342ca747245ae4da8d2829cf46a81373e337eda791b68f27038a4c71ff",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|Trocco#aco1|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.TroccoAco1",
+    "output_hash": "54e51972440f94bbe438526dc686290899bcd83cf44908c268d3c9b46b521737",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/trocco_aco1.ex",
+    "source_hash": "0567677b8b4516c567bbf0257b05552b7323fe20e4122bcf3d91491d2ec7dab3",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|Trocco#aco2|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.TroccoAco2",
+    "output_hash": "05c89264b1ba1f68eb2d2b5ecc048526400041662da4be91fc5f4564eccaef02",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/trocco_aco2.ex",
+    "source_hash": "3d5181fd6b2fc4a4a1174b52f366c4c5259fa7c03cf99662d1e84d130ee1faef",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|allkill#aco|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Allkill",
+    "output_hash": "f20b14674fee13a26fd4c56eba52a9f089b0e32d93e12c66c4ef273cbf79f635",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/allkill.ex",
+    "source_hash": "7f586fbe838012743c7afe2f63ca20e433a1da2a412a52ec1c490220acc91bd0",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|arena_aco1|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.ArenaAco1",
+    "output_hash": "aca54089c7b9cf78772803813dcc7e434a19d05c809060d25f3e47b246f5c18a",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/arena_aco1.ex",
+    "source_hash": "f6c95b616aec1c35700c48f3fea7da3bdb02ba95c4cfac90a8953df51c337ead",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|arena_aco2|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.ArenaAco2",
+    "output_hash": "4c185f26397f1d73cbf6dc89832a5af412866a6157e822adca718b5cc1f79233",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/arena_aco2.ex",
+    "source_hash": "5b48da75b924a10b6eac16d30e3e754433f342bd6cdec2bf4090c9ef81fe47a2",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_01mob#aco|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force01mobAco",
+    "output_hash": "56e4b4eaaba6fe1d304e5e4a9983b9183cee7521096829f72e335fbc97e780dd",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_01mob_aco.ex",
+    "source_hash": "4e4106ac455fb6b06229681abcce168e93161ab4b19a51c487cfb5a5045fc48f",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_01mob#pri|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force01mobPri",
+    "output_hash": "035a1d0dc567b843ada6a4cd9f1f24ac3bdd6eb316991a3387871cd47aeef7a1",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_01mob_pri.ex",
+    "source_hash": "c3d6acffb87ec1d2970c78e360f045216d25e4024b9a611ae72889c1cab06859",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_02mob#aco|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force02mobAco",
+    "output_hash": "35143215953ed9ca061cc260e539703813346f6f0130410d825f9c706745aa2f",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_02mob_aco.ex",
+    "source_hash": "581017b0e62c886f8df84f844337c411dacbd57c19110d0328500849acd08211",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_02mob#pri|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force02mobPri",
+    "output_hash": "b14f96e072e6d35611f64cb996a6b66911f2a1accb2c719dea8d454df36b6f15",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_02mob_pri.ex",
+    "source_hash": "e2405f15d30a9d90e2e73e1675f8ad241cd6013bf354ff3e3e868a2a5ef1351b",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_03mob#aco|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force03mobAco",
+    "output_hash": "5a83af215db37199a1d306762954e54386fb9f2888c39cc6ae203efd626f7708",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_03mob_aco.ex",
+    "source_hash": "54f95dd9af2c5f5aad9ff23258591f63363eeedced700a686bf7f8e3540c4232",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_03mob#pri|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force03mobPri",
+    "output_hash": "8bdf3d1a9e06257595de87022fa733896fbc560b786abbb33db33cb68a8a3362",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_03mob_pri.ex",
+    "source_hash": "ec327a1c04dfd25dbd1f5be156a4eaaa16fb83282ed19bd365b01c831089dbc3",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_04mob#pri|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force04mob",
+    "output_hash": "e430fd7758c5b9220b3e1c4008af4442c40d4027c77f71ba177ead412f0322b3",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_04mob.ex",
+    "source_hash": "855551f0dc00c70cd944413b73929569347e39c4c63399b91f28ccc0cdd5bc2f",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_05ex#pri|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force05ex",
+    "output_hash": "01a72e8e8cb80c18ddba90b9f67c33625e05b7542ef31aca8cb640855e4de817",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_05ex.ex",
+    "source_hash": "1919f6f56fc59a23e22283d75ac77c48d9e789f66b2d725ffcc24d1b8d6344e5",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_05mob#aco|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force05mobAco",
+    "output_hash": "7915f0ce54b723dc3133a956b9bf5d4970113ea38ebce660354eb4a65e6c1b84",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_05mob_aco.ex",
+    "source_hash": "b736740fc176a33fd3c460be25ec8ca6626d8fec90a550134069a95533a024e3",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_05mob#pri|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force05mobPri",
+    "output_hash": "ab1ce5ab04985643c0a7088c04e12191c6b6b6317e5670cc622ba6522b0c0d14",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_05mob_pri.ex",
+    "source_hash": "dd143953011815cf4518001bb301f2660af2ce9d2a76188b7cc5ea41d45d2fa0",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_06ex#pri|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force06ex",
+    "output_hash": "ef6581c15bd8f2a752bc427a5bceff396fa1b39a5b8fcc3162137f9f63949cdc",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_06ex.ex",
+    "source_hash": "2701cf57baf22f4333a66883803a56498ed5f365325cd995a79d9bff94aca09d",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_06mob#aco|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force06mobAco",
+    "output_hash": "0b8143e9dc85180a372d39952862a907654cad5be0c84b1bb6b5879d6849d3bb",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_06mob_aco.ex",
+    "source_hash": "853003067bdbcc79f093a3708c01614fc650564d0cda24d5ea55bfbff381b64e",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_06mob#pri|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force06mobPri",
+    "output_hash": "a1dd9909ed2ea7585a0f17a65751175052ff59ddb56426747c7f6566909cc078",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_06mob_pri.ex",
+    "source_hash": "1a3315ab3bac1824c2da051e58bed688f159dcc7f083d8dfb14e11650d65a768",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_07mob#aco|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force07mobAco",
+    "output_hash": "3aea961580b078850b625e9f99ae66f688f366fc5440d78ae434a55df9979ece",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_07mob_aco.ex",
+    "source_hash": "bdfac37a9411247dc043bfd4848a29b8d2c9f44b017175baf5d9afd8c3802d86",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_07mob#pri|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force07mobPri",
+    "output_hash": "a762e68230dca75384b56d87f81bdf691b6ef39a366248cb31571dffc0ac5c97",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_07mob_pri.ex",
+    "source_hash": "117549d9baf8c20d31a73ab27ce1898de8b64d829cddeaa48f9fdcfd85284de1",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_09mob#aco|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force09mobAco",
+    "output_hash": "75188fe18285fa58520a7bba392c7fa7ea408ddd0ddb1f84f5a021f3203dadef",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_09mob_aco.ex",
+    "source_hash": "5e122af8dde62bc34e565a31a8a6fd4cd7110716825185a4eead7d6d29e6a8eb",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|force_09mob#pri|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force09mobPri",
+    "output_hash": "b563455eda66797e5c21bf05e0320d6680508fa47fcf4be2e14024e7d146e82c",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_09mob_pri.ex",
+    "source_hash": "8459778aca9dae8dceaeccdcf9e794c0158ad3be274b6a7c89793359cbbb6679",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|floating|timer_aco2|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.TimerAco2",
+    "output_hash": "5e9152e0c27a0d7d3a7c92b03f309f46498b3f0f038047252ccc0d37cec9d70f",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/timer_aco2.ex",
+    "source_hash": "94bdc791a13e443a9dc112b8f80a5cab4834c3eb9ac4c01ba2126b10545c98a2",
+    "spawns": []
+  },
+  "other/arena/arena_aco.txt|script|Acolyte Waiting Room|arena_room:136:138": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.AcolyteWaitingRoom",
+    "output_hash": "b7463ba13fcfc14e9c001c6122cb848da1ed1d4335f1a87246ff8cfdec537588",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/acolyte_waiting_room.ex",
+    "source_hash": "6e61e85e300fefa2b4c799b419efe96955a29b059e74bae2112e6facf6d9a1a9",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "arena_room",
+        "name": "Acolyte Waiting Room",
+        "scope": "shared",
+        "sprite": 124,
+        "x": 136,
+        "y": 138
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|Arena Record Staff#aco|arena_room:94:82": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.ArenaRecordStaff",
+    "output_hash": "e38407c4df6a85ac1b3ad60ee8eed0e3691f8b55454138139d27cf8ff83e8c8a",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/arena_record_staff.ex",
+    "source_hash": "6f5f2925b755e9fdead7ee1afd811ce6b609b1685cc4ee72655b1c949587026e",
+    "spawns": [
+      {
+        "dir": 7,
+        "map": "arena_room",
+        "name": "Arena Record Staff",
+        "scope": "shared",
+        "sprite": 79,
+        "unique_name": "Arena Record Staff#aco",
+        "x": 94,
+        "y": 82
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|Guide Alias|arena_room:140:136": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.GuideAlias",
+    "output_hash": "6f7285adc94eace0cddd8e569ea98cf934a7bc5fcd44d7306c8aafd5c67aa6e6",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/guide_alias.ex",
+    "source_hash": "6ef970d92c5776686ce8ab22850cc212fc3def0efc69e2f32a8a0b93ef4db4fd",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "arena_room",
+        "name": "Guide Alias",
+        "scope": "shared",
+        "sprite": 729,
+        "x": 140,
+        "y": 136
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|Staff#aco-1|prt_are_in:181:83": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.StaffAco1",
+    "output_hash": "08978b6c4cc06de1f58676861c15cf30f3f8fb6e34b650f5d2a4e620faca6801",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/staff_aco_1.ex",
+    "source_hash": "d18b96f57fba3323555f208ae2472aa942c95b25883b299b925d4662e6602d96",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "prt_are_in",
+        "name": "Staff",
+        "scope": "shared",
+        "sprite": 67,
+        "unique_name": "Staff#aco-1",
+        "x": 181,
+        "y": 83
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|Staff#aco-2|prt_are_in:25:31": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.StaffAco2",
+    "output_hash": "420d78e182affabb1dac102ad49542041f6de05a8dc021185453106978da0dc3",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/staff_aco_2.ex",
+    "source_hash": "28e6916d9115f71bbee3505a56e5ed724a60f543a05c945ba19531405cee0fa2",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "prt_are_in",
+        "name": "Staff",
+        "scope": "shared",
+        "sprite": 67,
+        "unique_name": "Staff#aco-2",
+        "x": 25,
+        "y": 31
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|acolink#arena|arena_room:195:10": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Acolink",
+    "output_hash": "c111d6d0af7ad8fb22116fae147bbd06e498e647ffe8e554cd39ea8cfb89a182",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/acolink.ex",
+    "source_hash": "5182766694abdb94fac2920bbadec25de86810ce5d29c6feb591f2290fcfb123",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "arena_room",
+        "name": "acolink",
+        "scope": "shared",
+        "sprite": 802,
+        "unique_name": "acolink#arena",
+        "x": 195,
+        "y": 10
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|arena#aco|force_5-1:100:12": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Arena",
+    "output_hash": "034256db2a93182e3ba5b83c5f09d9059a72b0cb245c0041efbbc2f6749e3e8b",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/arena.ex",
+    "source_hash": "23d35b12d3a6d643541085c30e0edf3197ab5dfd80bb280a5eb3fb988fdba5e1",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "arena",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          5,
+          5
+        ],
+        "unique_name": "arena#aco",
+        "x": 100,
+        "y": 12
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|arn_warp_aco|prt_are_in:22:29": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.ArnWarpAco",
+    "output_hash": "fd82d8c96aa13ee8fbb57f3d6dc602618dee663255f4973d9626efb0c9d36b04",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/arn_warp_aco.ex",
+    "source_hash": "d29c1f3a33ebf2f9a7c1a8fd81cda31f9a8de819df411021c49b2c82be36d117",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prt_are_in",
+        "name": "arn_warp_aco",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          20,
+          20
+        ],
+        "x": 22,
+        "y": 29
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_01start#aco|force_5-1:40:26": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force01startAco",
+    "output_hash": "69ed6650fae5cebc0ccd940d82259a5b86552daf0f64c23523ba4952d7568f24",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_01start_aco.ex",
+    "source_hash": "9ca927a32a86f7d4e87e4dd24615cd874730296774655699d514111340c6c9ca",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_01start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_01start#aco",
+        "x": 40,
+        "y": 26
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_01start#pri|force_5-1:40:26": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force01startPri",
+    "output_hash": "05b7a9a65d60a1b9c52b44710bcfd233692796c37fd672a43c2689b7363cc3b5",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_01start_pri.ex",
+    "source_hash": "e6190dea52e9cd5482ca9fcb1b47afbbd83c32e103ea2e2550278c12bc4ce2bc",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_01start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_01start#pri",
+        "x": 40,
+        "y": 26
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_02start#aco|force_5-1:25:69": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force02startAco",
+    "output_hash": "e276fc0d6f3c8ac708db30c742bf3ae322f0a9f418e638fa1029012e017950be",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_02start_aco.ex",
+    "source_hash": "744519881073ae7e358c4108d38e61b059f862724da0b9ff5e897487f7a5a620",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_02start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_02start#aco",
+        "x": 25,
+        "y": 69
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_02start#pri|force_5-1:25:69": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force02startPri",
+    "output_hash": "7a146fb1ddb73a79775b71e366c560b3a3026263296d303192ca1fe216bed867",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_02start_pri.ex",
+    "source_hash": "2f9778012f3abb1eb410f43eb2c96cd876a195155d4967d540d74baec3d83547",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_02start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_02start#pri",
+        "x": 25,
+        "y": 69
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_03start#aco|force_5-1:25:159": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force03startAco",
+    "output_hash": "7a90afe0a9375273349b1f0f1f4f7d0dda3aa18b73aea62234071921dfaeaa97",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_03start_aco.ex",
+    "source_hash": "5ef48e0daa23762fcbdc82bd6155c7ed5e14a3c1c950487aa2d4285d6d026fc8",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_03start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_03start#aco",
+        "x": 25,
+        "y": 159
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_03start#pri|force_5-1:25:159": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force03startPri",
+    "output_hash": "9d1ecf6d32946bf4e172732b67b8a33f5359c7f58109e39001d5225ab62b6724",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_03start_pri.ex",
+    "source_hash": "4be5a8699a2b756164cdc4221efd743124d6b41763de3a757e09d083c71bbe70",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_03start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_03start#pri",
+        "x": 25,
+        "y": 159
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_04start#aco|force_5-1:69:174": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force04startAco",
+    "output_hash": "305c3001c86c0479bb3652cb9736f94d2b18f003efc908ff78e5fff39f98cf8d",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_04start_aco.ex",
+    "source_hash": "2f53d9c23f27e8d180f37e617474cd34dfd758cdce46783cff03adcffdd362cf",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_04start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_04start#aco",
+        "x": 69,
+        "y": 174
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_04start#pri|force_5-1:69:174": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force04startPri",
+    "output_hash": "13291ac8017437d05924b165adb9ac05b3a7f8f4187c38a5a5695ac63b21a3e2",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_04start_pri.ex",
+    "source_hash": "fc906c0a624a25ae34cf3ada81cafe9bf9b5da4dd9185f80080e1e2c0302c28a",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_04start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_04start#pri",
+        "x": 69,
+        "y": 174
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_05start#aco|force_5-1:159:174": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force05startAco",
+    "output_hash": "9847068daa9b78857d098c68f1522162fc054a3245e9e76c96eee1459b2e75df",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_05start_aco.ex",
+    "source_hash": "69fe02c8fce2f7402cf65c060b883b35a0ddd58084a333d03293c4e24aaeaf99",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_05start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_05start#aco",
+        "x": 159,
+        "y": 174
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_05start#pri|force_5-1:159:174": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force05startPri",
+    "output_hash": "2d96ea3e2c74d99444594d27b93851dc9200ca152b4a2b66e3d0b6d5b9ecd5ca",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_05start_pri.ex",
+    "source_hash": "8d2de7f982c2ad9a2f6f9588f6503f1a5fd0424ce7d741b620689b88c0c73013",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_05start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_05start#pri",
+        "x": 159,
+        "y": 174
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_06start#aco|force_5-1:174:130": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force06startAco",
+    "output_hash": "ae430ade86a49569c90f5d6a14d822cc0e044afa96c6015a33691306e7c8845d",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_06start_aco.ex",
+    "source_hash": "3f360b89e738ed395ff5ed1c41b8bc2260ad7569120cbf0b2a2cbe64f06e4e75",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_06start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_06start#aco",
+        "x": 174,
+        "y": 130
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_06start#pri|force_5-1:174:130": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force06startPri",
+    "output_hash": "4ac832ded8d868a641818cc44fbf15dcd2a509f52096bb272e1362eb9ce31050",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_06start_pri.ex",
+    "source_hash": "2be1ffb557a9893450ad4a299f43002bea581ae9388ff49dd53b50718194dff5",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_06start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_06start#pri",
+        "x": 174,
+        "y": 130
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_07start#aco|force_5-1:174:40": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force07startAco",
+    "output_hash": "d76c1bc1d91cd3f6d13b135e2050fdb2725f61329f2e224080c4ea8bb1803e8e",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_07start_aco.ex",
+    "source_hash": "bd6ed7e82891ec1ce8b6fd562473a3edc7bb27af3fd0eb4478929fc891112a01",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_07start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_07start#aco",
+        "x": 174,
+        "y": 40
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_07start#pri|force_5-1:174:40": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force07startPri",
+    "output_hash": "e5b25184e1ac3e0665c2e5bb527962b617cb6dae8565ab4467557e143cc8b0cd",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_07start_pri.ex",
+    "source_hash": "c415d9c7f7ce4d3d1521db076b23aded4c62a20add487d484ce04cdaec38b225",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_07start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_07start#pri",
+        "x": 174,
+        "y": 40
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_08_01#aco|force_5-1:62:26": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force0801",
+    "output_hash": "3acde70bd82a2a7672d10a20556a0a3a260e624c256714ee389e38275db67052",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_08_01.ex",
+    "source_hash": "e7e6271b4594820a7fa7597c2f495d3e57df2e67b5b62f72fc65b405671c0c39",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_08_01",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_08_01#aco",
+        "x": 62,
+        "y": 26
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_08start#aco|force_5-1:132:26": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force08startAco",
+    "output_hash": "26a5f8f1d55397bea7d12898f2e329114859b8a08043aed386f6a720d144997d",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_08start_aco.ex",
+    "source_hash": "5fa4ab68ccc8e7c5e98bd4fbde6c694ed684a7d120fdaf9dcb42cfac35577adb",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_08start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_08start#aco",
+        "x": 132,
+        "y": 26
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_08start#pri|force_5-1:132:26": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force08startPri",
+    "output_hash": "4358ebadc6f0add66c1543ea5ea83eb4e95618febf173cd4d93a81db2243451d",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_08start_pri.ex",
+    "source_hash": "5fb5059cc087811083bcd401d49a335e9e05b16a5bb75007b36ad93327f137ce",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_08start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_08start#pri",
+        "x": 132,
+        "y": 26
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_09start#aco|force_5-1:99:82": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force09startAco",
+    "output_hash": "66a9ab4199a0d86c4085e0510870fb367f7df155012eed2e3edb92175f17c460",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_09start_aco.ex",
+    "source_hash": "a4c5814f34ae326e9521e09b26e5137f97b84a43690401cda31e89ab54d21c13",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_09start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_09start#aco",
+        "x": 99,
+        "y": 82
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_09start#pri|force_5-1:99:82": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Force09startPri",
+    "output_hash": "7ede40f43487302bfbc145bd8dba630ff8e0dab072ea780514f33a63566488c8",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_09start_pri.ex",
+    "source_hash": "c51dc302cfd44aa2e2ed32ef842e82c1deb066a4009705688f44564237f14d7b",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_09start",
+        "scope": "shared",
+        "sprite": -1,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_09start#pri",
+        "x": 99,
+        "y": 82
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|force_exit#aco|force_5-1:99:124": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.ForceExit",
+    "output_hash": "f9207a6afa4975e90f4d85e6cbf6a94b96ab24f520f5b8099dd779337c81f0bb",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/force_exit.ex",
+    "source_hash": "aa79869c6975fb0a38cdb14697dd13ca3cfa9b90f98faf696a51be5e8caf8c69",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "force_5-1",
+        "name": "force_exit",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "force_exit#aco",
+        "x": 99,
+        "y": 124
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|log-on-aco#arena|arena_room:195:5": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.LogOnAco",
+    "output_hash": "cd6e84cb3faaea3f0a7be8194e315855104fe4fcbc8e8194e2b37b7388210654",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/log_on_aco.ex",
+    "source_hash": "fea9197c6c37b9ca232329c4cb8dbe9113fc6888fce1f69c0c1ade771b3c9131",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "arena_room",
+        "name": "log-on-aco",
+        "scope": "shared",
+        "sprite": 802,
+        "unique_name": "log-on-aco#arena",
+        "x": 195,
+        "y": 5
+      }
+    ]
+  },
+  "other/arena/arena_aco.txt|script|onlyaco#arena|arena_room:114:102": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaAco.Onlyaco",
+    "output_hash": "4d3c0c1327d388a10082b7ce6007093da9cc72d4c1108ab73bf3295b099e9346",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_aco/onlyaco.ex",
+    "source_hash": "28e814c5a4628a89223e9844c40cd8aa299cdf7e52e06364533db191d99ef1f4",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "arena_room",
+        "name": "onlyaco",
+        "scope": "shared",
+        "sprite": 45,
+        "trigger": [
+          1,
+          1
+        ],
+        "unique_name": "onlyaco#arena",
+        "x": 114,
+        "y": 102
+      }
+    ]
+  },
   "other/arena/arena_lvl50.txt|floating|#arn_timer_50|-": {
     "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaLvl50.ArnTimer50",
     "output_hash": "f77a1eed5b5edab61a4857469690c85ab60ef10b3044ef86684eaf04141a4ddb",
@@ -22404,6 +23208,23 @@
         "unique_name": "toout#party",
         "x": 73,
         "y": 79
+      }
+    ]
+  },
+  "other/arena/arena_point.txt|script|Arena Point Manager|prt_are_in:103:11": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Arena.ArenaPoint.ArenaPointManager",
+    "output_hash": "1971f881dfab30fe7d003012e74026a1a7eb1c9d57110ff1b39407e91ec85d9a",
+    "output_path": "lib/aesir/zone_server/content/npc/other/arena/arena_point/arena_point_manager.ex",
+    "source_hash": "cfe36fa13571887b27ad5e87b8ced2ce4737914f66aca3fd8ddeeddb345ca5c0",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "prt_are_in",
+        "name": "Arena Point Manager",
+        "scope": "shared",
+        "sprite": 732,
+        "x": 103,
+        "y": 11
       }
     ]
   },
