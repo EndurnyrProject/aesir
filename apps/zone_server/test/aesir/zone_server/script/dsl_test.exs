@@ -1311,7 +1311,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
 
     @tag :capture_log
     test "fails the command, goes on and leaves position unchanged when the warp fails" do
-      stub(WarpHandler, :warp, fn _session, _map, _x, _y -> {:error, :map_not_found} end)
+      stub(WarpHandler, :warp, fn session, _map, _x, _y -> {:error, :map_not_found, session} end)
 
       ctx = warp_ctx()
       result = Dsl.warp(ctx, {"prontera", 150, 100})
@@ -1372,7 +1372,7 @@ defmodule Aesir.ZoneServer.Script.DslTest do
 
     @tag :capture_log
     test "fails the command, goes on and leaves position unchanged when the warp fails" do
-      stub(WarpHandler, :warp, fn _session, _map, _x, _y -> {:error, :map_not_found} end)
+      stub(WarpHandler, :warp, fn session, _map, _x, _y -> {:error, :map_not_found, session} end)
 
       game_state = %{build_game_state() | save_map: "izlude", save_x: 90, save_y: 105}
       ctx = %{warp_ctx() | game_state: game_state}
