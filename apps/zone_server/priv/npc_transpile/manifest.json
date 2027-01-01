@@ -23899,6 +23899,168 @@
       }
     ]
   },
+  "other/books.txt|script|Blacksmith Guide#pront|prt_in:168:68": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Books.BlacksmithGuide",
+    "output_hash": "4874957557a845b371da52738d2e1b1032f6ae016b4298c5afda54d81ec76a1d",
+    "output_path": "lib/aesir/zone_server/content/npc/other/books/blacksmith_guide.ex",
+    "source_hash": "0c0a9d56890ef5d6dd77a9be70b7e19e39741550c80bb8440e1b2faa03faeeb9",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_in",
+        "name": "Blacksmith Guide",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Blacksmith Guide#pront",
+        "x": 168,
+        "y": 68
+      }
+    ]
+  },
+  "other/books.txt|script|Monster Encyclopedia#2pr|prt_in:159:56": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Books.MonsterEncyclopedia2pr",
+    "output_hash": "8265951e48257d077ff3c7b8a2a61266df4661fbb6c7720e7a7dfcdf021a8f68",
+    "output_path": "lib/aesir/zone_server/content/npc/other/books/monster_encyclopedia_2pr.ex",
+    "source_hash": "5d9acaab088c77ae4c553770723caa44df753d8ce291c7fcff06231a2afac83b",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_in",
+        "name": "Monster Encyclopedia",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Monster Encyclopedia#2pr",
+        "x": 159,
+        "y": 56
+      }
+    ]
+  },
+  "other/books.txt|script|Monster Encyclopedia#3pr|prt_in:161:50": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Books.MonsterEncyclopedia3pr",
+    "output_hash": "3fafca7c46d121c4e241b05d9042cea5a38cde24eecd8585e1c7d9935d131d98",
+    "output_path": "lib/aesir/zone_server/content/npc/other/books/monster_encyclopedia_3pr.ex",
+    "source_hash": "d86ae4d6b07bd0dffc3c52ec5eab65e0f55a26c61eba6dd5ee59dd80d8d5ff45",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_in",
+        "name": "Monster Encyclopedia",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Monster Encyclopedia#3pr",
+        "x": 161,
+        "y": 50
+      }
+    ]
+  },
+  "other/books.txt|script|Monster Encyclopedia#4pr|prt_in:172:96": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Books.MonsterEncyclopedia4pr",
+    "output_hash": "0c5df1adb73325620d8e47ef5ab1ef04b01efa1cf6f209fa171703b00a8eee0e",
+    "output_path": "lib/aesir/zone_server/content/npc/other/books/monster_encyclopedia_4pr.ex",
+    "source_hash": "1b9f9dd46f748282a77af8d230af34ac2bd0992095af3cdcec8f8d3931667fdb",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_in",
+        "name": "Monster Encyclopedia",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Monster Encyclopedia#4pr",
+        "x": 172,
+        "y": 96
+      }
+    ]
+  },
+  "other/books.txt|script|Monster Encyclopedia#5pr|prt_in:164:96": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Books.MonsterEncyclopedia5pr",
+    "output_hash": "edf0d042a7b79d648a2f2d387a407b473483db9a1bc2e6ad8acacbb60b7557ab",
+    "output_path": "lib/aesir/zone_server/content/npc/other/books/monster_encyclopedia_5pr.ex",
+    "source_hash": "99029a4834d3344917fcae53fd1a8cd60b27d582de0d4774b1ec02bcf34615ae",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_in",
+        "name": "Monster Encyclopedia",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Monster Encyclopedia#5pr",
+        "x": 164,
+        "y": 96
+      }
+    ]
+  },
+  "other/books.txt|script|Monster Encyclopedia#6pr|prt_in:172:102": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Books.MonsterEncyclopedia6pr",
+    "output_hash": "6adc1e7db2a09fc04426aa030417a0bcd93410d32b048e9fc493464ef8bdc36d",
+    "output_path": "lib/aesir/zone_server/content/npc/other/books/monster_encyclopedia_6pr.ex",
+    "source_hash": "041ee7d70dafc3d94042f9bd59a744e479c150bd02ac9b2d832de1cfe4268fd1",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_in",
+        "name": "Monster Encyclopedia",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Monster Encyclopedia#6pr",
+        "x": 172,
+        "y": 102
+      }
+    ]
+  },
+  "other/books.txt|script|Monster Encyclopedia#7pr|prt_in:164:102": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Books.MonsterEncyclopedia7pr",
+    "output_hash": "67fa10fb168d2a7f1455f574792305ba471ca56ddd961e9b44e65d230e878025",
+    "output_path": "lib/aesir/zone_server/content/npc/other/books/monster_encyclopedia_7pr.ex",
+    "source_hash": "98a70635271ec460811a41f007512657f25e8a131535f4a46df2383ba49fc557",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_in",
+        "name": "Monster Encyclopedia",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Monster Encyclopedia#7pr",
+        "x": 164,
+        "y": 102
+      }
+    ]
+  },
+  "other/books.txt|script|Monster Encyclopedia#prt|prt_in:168:56": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Books.MonsterEncyclopediaPrt",
+    "output_hash": "c1ca06d4228af3f526ed5dcaeb1a2c1497bb00fdb9717a656158cea0af7cf00a",
+    "output_path": "lib/aesir/zone_server/content/npc/other/books/monster_encyclopedia_prt.ex",
+    "source_hash": "a6669063f9a22b4af396f383605a41654e55037f1b81c27136305cf0618c7bc3",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_in",
+        "name": "Monster Encyclopedia",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Monster Encyclopedia#prt",
+        "x": 168,
+        "y": 56
+      }
+    ]
+  },
+  "other/books.txt|script|Vending Guide#pront|prt_in:162:68": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Books.VendingGuide",
+    "output_hash": "968339feeccadf4d477d57bd6be7ef601988f27f9452a8349180d3a439239ccb",
+    "output_path": "lib/aesir/zone_server/content/npc/other/books/vending_guide.ex",
+    "source_hash": "24ab859e14a4dcb37aa30cc8babc35a329ebd2f50100a4c98af5c9b789d3b457",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_in",
+        "name": "Vending Guide",
+        "scope": "shared",
+        "sprite": 111,
+        "unique_name": "Vending Guide#pront",
+        "x": 162,
+        "y": 68
+      }
+    ]
+  },
   "other/gm_npcs.txt|function|F_GM_NPC|-": {
     "module": "Aesir.ZoneServer.Content.Npc.Functions.FGmNpc",
     "output_hash": "519d92b389dab14c485a0902da0dc38ff6e150709dd0b7887d76120e41374583",
