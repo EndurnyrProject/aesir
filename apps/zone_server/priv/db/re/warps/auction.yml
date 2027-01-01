@@ -1,0 +1,49 @@
+---
+- id: auction_entrance_moc
+  map: auction_01
+  name: ''
+  sprite: 45
+  to:
+    map: moc_ruins
+    x: 78
+    'y': 171
+  x: 180
+  xs: 1
+  'y': 49
+  ys: 1
+- id: auction_entrance_prt
+  map: auction_01
+  name: ''
+  sprite: 45
+  to:
+    map: prontera
+    x: 214
+    'y': 120
+  x: 22
+  xs: 1
+  'y': 37
+  ys: 1
+- id: auction_enterance_juno
+  map: auction_02
+  name: ''
+  sprite: 45
+  to:
+    map: yuno
+    x: 132
+    'y': 119
+  x: 151
+  xs: 1
+  'y': 17
+  ys: 1
+- id: auction_enterance_lhz
+  map: auction_02
+  name: ''
+  sprite: 45
+  to:
+    map: lighthalzen
+    x: 209
+    'y': 169
+  x: 43
+  xs: 1
+  'y': 17
+  ys: 1

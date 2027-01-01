@@ -23624,6 +23624,281 @@
       }
     ]
   },
+  "other/auction.txt|floating|Auction Broker#dum::AuctionBroker|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Auction.AuctionBroker",
+    "output_hash": "c2b0c08b761d5f259b198831f43d81b257da50416cee032ac3b1408a98629f86",
+    "output_path": "lib/aesir/zone_server/content/npc/other/auction/auction_broker.ex",
+    "source_hash": "3fd3e2286cffb7a7dbc4d100227beca60393884eb46801843a5c6915cb3a7cfb",
+    "spawns": [
+      {
+        "dir": 6,
+        "map": "auction_01",
+        "name": "Auction Broker",
+        "scope": "shared",
+        "sprite": 98,
+        "unique_name": "Auction Broker#moc1",
+        "x": 182,
+        "y": 68
+      },
+      {
+        "dir": 0,
+        "map": "auction_01",
+        "name": "Auction Broker",
+        "scope": "shared",
+        "sprite": 99,
+        "unique_name": "Auction Broker#moc2",
+        "x": 182,
+        "y": 75
+      },
+      {
+        "dir": 2,
+        "map": "auction_01",
+        "name": "Auction Broker",
+        "scope": "shared",
+        "sprite": 98,
+        "unique_name": "Auction Broker#moc3",
+        "x": 177,
+        "y": 75
+      },
+      {
+        "dir": 4,
+        "map": "auction_01",
+        "name": "Auction Broker",
+        "scope": "shared",
+        "sprite": 99,
+        "unique_name": "Auction Broker#moc4",
+        "x": 177,
+        "y": 68
+      },
+      {
+        "dir": 4,
+        "map": "auction_01",
+        "name": "Auction Broker",
+        "scope": "shared",
+        "sprite": 117,
+        "unique_name": "Auction Broker#prt1",
+        "x": 21,
+        "y": 74
+      },
+      {
+        "dir": 4,
+        "map": "auction_01",
+        "name": "Auction Broker",
+        "scope": "shared",
+        "sprite": 116,
+        "unique_name": "Auction Broker#prt2",
+        "x": 27,
+        "y": 78
+      },
+      {
+        "dir": 4,
+        "map": "auction_01",
+        "name": "Auction Broker",
+        "scope": "shared",
+        "sprite": 115,
+        "unique_name": "Auction Broker#prt3",
+        "x": 16,
+        "y": 78
+      },
+      {
+        "dir": 6,
+        "map": "auction_02",
+        "name": "Auction Broker",
+        "scope": "shared",
+        "sprite": 90,
+        "unique_name": "Auction Broker#yuno1",
+        "x": 158,
+        "y": 47
+      },
+      {
+        "dir": 2,
+        "map": "auction_02",
+        "name": "Auction Broker",
+        "scope": "shared",
+        "sprite": 90,
+        "unique_name": "Auction Broker#yuno2",
+        "x": 145,
+        "y": 47
+      },
+      {
+        "dir": 0,
+        "map": "auction_02",
+        "name": "Auction Broker",
+        "scope": "shared",
+        "sprite": 90,
+        "unique_name": "Auction Broker#yuno3",
+        "x": 151,
+        "y": 54
+      },
+      {
+        "dir": 4,
+        "map": "auction_02",
+        "name": "Auction Broker",
+        "scope": "shared",
+        "sprite": 90,
+        "unique_name": "Auction Broker#yuno4",
+        "x": 152,
+        "y": 41
+      },
+      {
+        "dir": 2,
+        "map": "auction_02",
+        "name": "Auction Broker",
+        "scope": "shared",
+        "sprite": 874,
+        "unique_name": "Auction Broker#lhz1",
+        "x": 57,
+        "y": 46
+      },
+      {
+        "dir": 6,
+        "map": "auction_02",
+        "name": "Auction Broker",
+        "scope": "shared",
+        "sprite": 874,
+        "unique_name": "Auction Broker#lhz2",
+        "x": 31,
+        "y": 46
+      },
+      {
+        "dir": 4,
+        "map": "auction_02",
+        "name": "Auction Broker",
+        "scope": "shared",
+        "sprite": 833,
+        "unique_name": "Auction Broker#lhz3",
+        "x": 43,
+        "y": 65
+      }
+    ]
+  },
+  "other/auction.txt|floating|Information Post#dum::AuctionSign|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Auction.InformationPost",
+    "output_hash": "8a300625a41b3756287cdd39be5588a528d697e1a1433fae642feb758ae1a4d2",
+    "output_path": "lib/aesir/zone_server/content/npc/other/auction/information_post.ex",
+    "source_hash": "a6f0ac800e732b164df4b3029e0b19da635f9bc8bf8f3d9cc07d0b2b1111ff61",
+    "spawns": [
+      {
+        "dir": 6,
+        "map": "moc_ruins",
+        "name": "Information Post",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Information Post#moc",
+        "x": 76,
+        "y": 176
+      },
+      {
+        "dir": 4,
+        "map": "prontera",
+        "name": "Information Post",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Information Post#prt",
+        "x": 216,
+        "y": 120
+      },
+      {
+        "dir": 0,
+        "map": "yuno",
+        "name": "Information Post",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Information Post#yuno",
+        "x": 131,
+        "y": 116
+      },
+      {
+        "dir": 6,
+        "map": "lighthalzen",
+        "name": "Information Post",
+        "scope": "shared",
+        "sprite": 837,
+        "unique_name": "Information Post#lhz",
+        "x": 207,
+        "y": 169
+      }
+    ]
+  },
+  "other/auction.txt|function|F_AuctionWarper|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Functions.FAuctionwarper",
+    "output_hash": "23c91ffb8d38cf187e391a9e8c6e65dcd7df7fa65872298cc3a1b4f51fb57f1b",
+    "output_path": "lib/aesir/zone_server/content/npc/functions/f_auctionwarper.ex",
+    "source_hash": "9616b1d81864b7ac9304d06f078d15c83a66e93ee50f25207a437e2192e72331",
+    "spawns": []
+  },
+  "other/auction.txt|script|Auction Hall Guide#lhz|lighthalzen:205:169": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Auction.AuctionHallGuideLhz",
+    "output_hash": "760ebd928a92afc8934052aac2e98318ab15be9cb59b4e7fa395809b1eb102f6",
+    "output_path": "lib/aesir/zone_server/content/npc/other/auction/auction_hall_guide_lhz.ex",
+    "source_hash": "2de198e244e6356cb2af05137bd04213eb3b47c2dc2f75cb4bc5409f9c073301",
+    "spawns": [
+      {
+        "dir": 6,
+        "map": "lighthalzen",
+        "name": "Auction Hall Guide",
+        "scope": "shared",
+        "sprite": 833,
+        "unique_name": "Auction Hall Guide#lhz",
+        "x": 205,
+        "y": 169
+      }
+    ]
+  },
+  "other/auction.txt|script|Auction Hall Guide#moc|moc_ruins:78:173": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Auction.AuctionHallGuideMoc",
+    "output_hash": "aa2af558266ee8cb0d8059279cf573534c4d1faedff70da7b7c9d957d6a4bec7",
+    "output_path": "lib/aesir/zone_server/content/npc/other/auction/auction_hall_guide_moc.ex",
+    "source_hash": "45930d964246e14a018d3a205cfebcb0da47a8be5b9c29092440c1738d271e87",
+    "spawns": [
+      {
+        "dir": 6,
+        "map": "moc_ruins",
+        "name": "Auction Hall Guide",
+        "scope": "shared",
+        "sprite": 98,
+        "unique_name": "Auction Hall Guide#moc",
+        "x": 78,
+        "y": 173
+      }
+    ]
+  },
+  "other/auction.txt|script|Auction Hall Guide#prt|prontera:218:120": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Auction.AuctionHallGuidePrt",
+    "output_hash": "3784a3026d5bbec448c6fae04129c313c28cf6dd2f0c7c1373fcc7611d4e15fc",
+    "output_path": "lib/aesir/zone_server/content/npc/other/auction/auction_hall_guide_prt.ex",
+    "source_hash": "cf07431310934e1eb72b4dac7a1cf730afe175804bae2ce6682894ad918d0259",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prontera",
+        "name": "Auction Hall Guide",
+        "scope": "shared",
+        "sprite": 117,
+        "unique_name": "Auction Hall Guide#prt",
+        "x": 218,
+        "y": 120
+      }
+    ]
+  },
+  "other/auction.txt|script|Auction Hall Guide#yuno|yuno:129:116": {
+    "module": "Aesir.ZoneServer.Content.Npc.Other.Auction.AuctionHallGuideYuno",
+    "output_hash": "31321135ab0bd341c55bd56eb637ce77f8fb496e4aa0e8e4aa54a5dcc68ed877",
+    "output_path": "lib/aesir/zone_server/content/npc/other/auction/auction_hall_guide_yuno.ex",
+    "source_hash": "8e1c88489c3ebac061e9f322548fe8c6c671806d5a7ba8ed30aa6ecd765451ac",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "yuno",
+        "name": "Auction Hall Guide",
+        "scope": "shared",
+        "sprite": 90,
+        "unique_name": "Auction Hall Guide#yuno",
+        "x": 129,
+        "y": 116
+      }
+    ]
+  },
   "other/gm_npcs.txt|function|F_GM_NPC|-": {
     "module": "Aesir.ZoneServer.Content.Npc.Functions.FGmNpc",
     "output_hash": "519d92b389dab14c485a0902da0dc38ff6e150709dd0b7887d76120e41374583",
