@@ -18276,6 +18276,1404 @@
       }
     ]
   },
+  "merchants/advanced_refiner.txt|script|Suhnbi#cash|payon:157:146": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.AdvancedRefiner.Suhnbi",
+    "output_hash": "a9a0ff0ffd1db5e65e83096cfb40ac141d1cd620328d8a063344f60c5d70f9ba",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/advanced_refiner/suhnbi.ex",
+    "source_hash": "c42fb19353a87c575e5767154bf173b72b6650c6f23162ae05de30390999c527",
+    "spawns": [
+      {
+        "dir": 6,
+        "map": "payon",
+        "name": "Suhnbi",
+        "scope": "shared",
+        "sprite": 85,
+        "unique_name": "Suhnbi#cash",
+        "x": 157,
+        "y": 146
+      }
+    ]
+  },
+  "merchants/alchemist.txt|script|Guild Dealer|alde_alche:24:188": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Alchemist.GuildDealer",
+    "output_hash": "fc240422dab733b1c4a2a5a6b557ed9106552fde4056424ee4ff9b1d21ad5256",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/alchemist/guild_dealer.ex",
+    "source_hash": "07a3006aa6b16d0ea909c5703355326585563cc4b480bc91e2f3963e6ac9d050",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "alde_alche",
+        "name": "Guild Dealer",
+        "scope": "shared",
+        "sprite": 740,
+        "x": 24,
+        "y": 188
+      }
+    ]
+  },
+  "merchants/cashheadgear_dye.txt|script|Alora|prt_in:253:168": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.CashheadgearDye.Alora",
+    "output_hash": "7b0a26513636836586242ac06927fd89295c4531123cff725f77b0fc96f1560e",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/cashheadgear_dye/alora.ex",
+    "source_hash": "d488190b694c39f5b8f1d4233aa32db51208fb991fc5d45013be138cd14f6115",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_in",
+        "name": "Alora",
+        "scope": "shared",
+        "sprite": 862,
+        "x": 253,
+        "y": 168
+      }
+    ]
+  },
+  "merchants/coin_exchange.txt|floating|::merchant_13_2|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.CoinExchange.Merchant132",
+    "output_hash": "e14771e853000dc063306fd45b550dc1ecdf50ed68436f4726c6c58c2a76c224",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/coin_exchange/merchant_13_2.ex",
+    "source_hash": "cdce366d7fac9aa5f939e3a5af557ce0836cb9756d57b9998e9a6ad51999eeba",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "man_in01",
+        "name": "Merchant of Manuk",
+        "scope": "shared",
+        "sprite": 454,
+        "x": 286,
+        "y": 16
+      },
+      {
+        "dir": 5,
+        "map": "spl_in01",
+        "name": "Merchant of Splendide",
+        "scope": "shared",
+        "sprite": 439,
+        "x": 110,
+        "y": 326
+      }
+    ]
+  },
+  "merchants/dye_maker.txt|script|Java Dullihan|morocc_in:146:99": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.DyeMaker.JavaDullihan",
+    "output_hash": "703f95d7f221f5addc6b2e538d9d0a79c40e29974ee308aadfba6a5962a06ca7",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/dye_maker/java_dullihan.ex",
+    "source_hash": "e640a2f12ebc9977cf41d80dfe92e16455c39cfa2f47e65944ec93a1c8d11130",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "morocc_in",
+        "name": "Java Dullihan",
+        "scope": "shared",
+        "sprite": 58,
+        "x": 146,
+        "y": 99
+      }
+    ]
+  },
+  "merchants/elemental_trader.txt|script|Alchemist#ama|ama_in02:61:27": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.ElementalTrader.Alchemist",
+    "output_hash": "4f0e4995c8f4a038cd2e7a0dfad994418e154b8047f52ed0928c6c17c790c08c",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/elemental_trader/alchemist.ex",
+    "source_hash": "95ecebfd865d2571a10918f25131c0f7fe433451a14fd6da7f74c3ee13afe06a",
+    "spawns": [
+      {
+        "dir": 7,
+        "map": "ama_in02",
+        "name": "Alchemist",
+        "scope": "shared",
+        "sprite": 749,
+        "unique_name": "Alchemist#ama",
+        "x": 61,
+        "y": 27
+      }
+    ]
+  },
+  "merchants/enchan_arm.txt|script|Apprentice Craftsman|prontera:165:60": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.EnchanArm.ApprenticeCraftsman",
+    "output_hash": "60d928eda048ceaff9dffa739b7b8d832fea267ae6974b15354df7a065db0402",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/enchan_arm/apprentice_craftsman.ex",
+    "source_hash": "c5cc68ba68bbcc3b3bea06310a6f1f3b98b9d737d48bd1737d7cd4a0a03d9fa5",
+    "spawns": [
+      {
+        "dir": 2,
+        "map": "prontera",
+        "name": "Apprentice Craftsman",
+        "scope": "shared",
+        "sprite": 73,
+        "x": 165,
+        "y": 60
+      }
+    ]
+  },
+  "merchants/gemstone.txt|script|Jade#pay|payon:173:238": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Gemstone.Jade",
+    "output_hash": "c2ca4660a7892c2943bddbc38a3d535bd5e9bc84e3d81357de03abc1350af9e9",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/gemstone/jade.ex",
+    "source_hash": "8e266fc91f776214519f51404e66ac2193502f92fea82a052e11d86e46343f04",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "payon",
+        "name": "Jade",
+        "scope": "shared",
+        "sprite": 754,
+        "unique_name": "Jade#pay",
+        "x": 173,
+        "y": 238
+      }
+    ]
+  },
+  "merchants/hair_dyer.txt|script|Hair Dyer#lich|lhz_in02:100:134": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.HairDyer.HairDyer",
+    "output_hash": "aa1f29666d178639f87ac579b65549b897eb55ce18d30b55d65477072a216d5c",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/hair_dyer/hair_dyer.ex",
+    "source_hash": "e129fa54d08e95e8aa5130edde5510228d3280461395dc722b9d08a35c5d7579",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "lhz_in02",
+        "name": "Hair Dyer",
+        "scope": "shared",
+        "sprite": 850,
+        "unique_name": "Hair Dyer#lich",
+        "x": 100,
+        "y": 134
+      }
+    ]
+  },
+  "merchants/hair_style.txt|script|Assistant Beautician#li|lhz_in02:91:155": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.HairStyle.AssistantBeautician",
+    "output_hash": "2c037ce058d8b8f082f1568779a3c2e3bc77dec9137544f4d867f45d5f90eeb1",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/hair_style/assistant_beautician.ex",
+    "source_hash": "2a46b7027ecdd065b9a491bd94c2ae405fb919c4f64b3ddaabe05f1231cf5721",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "lhz_in02",
+        "name": "Assistant Beautician",
+        "scope": "shared",
+        "sprite": 862,
+        "unique_name": "Assistant Beautician#li",
+        "x": 91,
+        "y": 155
+      }
+    ]
+  },
+  "merchants/hair_style.txt|script|Roving Hair Dresser|alberta:33:141": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.HairStyle.RovingHairDresser",
+    "output_hash": "e4f8486aaa4dd368b964fc2668ecee3a0f6043dbe76c3a68b1bf9174792b778f",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/hair_style/roving_hair_dresser.ex",
+    "source_hash": "30f956661dce5cdc73952cc98f7803270da36102f4cd5fd79ea880ec2b1317a1",
+    "spawns": [
+      {
+        "dir": 7,
+        "map": "alberta",
+        "name": "Roving Hair Dresser",
+        "scope": "shared",
+        "sprite": 87,
+        "x": 33,
+        "y": 141
+      }
+    ]
+  },
+  "merchants/inn.txt|function|F_InnMaid|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Functions.FInnmaid",
+    "output_hash": "99de8d67178b15d72c7969f8da8260c77440778ddce4a1cf65eea3244ced78f0",
+    "output_path": "lib/aesir/zone_server/content/npc/functions/f_innmaid.ex",
+    "source_hash": "d23bdb5c7b1980fb3fb6a728cc87d0e3d38c2ecea13e2c8e57ab0e43bb0c7971",
+    "spawns": []
+  },
+  "merchants/inn.txt|script|Hotel Employee#01|lhz_in02:230:284": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Inn.HotelEmployee01",
+    "output_hash": "d07f733eed542cdeff797406e5df333def4a7effe8ccf5931d68ba186b254aca",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/inn/hotel_employee_01.ex",
+    "source_hash": "c0903be56d48624af4a736c265d93fec4d5eef5804e80bd9da6eebad4c276318",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "lhz_in02",
+        "name": "Hotel Employee",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Hotel Employee#01",
+        "x": 230,
+        "y": 284
+      }
+    ]
+  },
+  "merchants/inn.txt|script|Hotel Employee#ein|ein_in01:206:224": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Inn.HotelEmployeeEin",
+    "output_hash": "9aeccd9ce9fff69254085a5836eec961d8bfa3a46e18df30361e6c6d14eaa895",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/inn/hotel_employee_ein.ex",
+    "source_hash": "b858295f66f19d9d820651ebf40638ad2e24385cf27132c76ebf0f85b4453e44",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "ein_in01",
+        "name": "Hotel Employee",
+        "scope": "shared",
+        "sprite": 855,
+        "unique_name": "Hotel Employee#ein",
+        "x": 206,
+        "y": 224
+      }
+    ]
+  },
+  "merchants/inn.txt|script|Hotel Keeper#bra1|bra_in01:27:24": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Inn.HotelKeeper",
+    "output_hash": "847bf2fccbfc9f934501b8086e480fe8266661eb177fac38819dcacc4251afbf",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/inn/hotel_keeper.ex",
+    "source_hash": "a8acbc027f53dc2432a23a2cd7f5c67e666735eb3436a86146319eb087b52007",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "bra_in01",
+        "name": "Hotel Keeper",
+        "scope": "shared",
+        "sprite": 478,
+        "unique_name": "Hotel Keeper#bra1",
+        "x": 27,
+        "y": 24
+      }
+    ]
+  },
+  "merchants/inn.txt|script|Inn Employee#Ahee|payon_in01:132:62": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Inn.InnEmployeeAhee",
+    "output_hash": "1daa14bfada980ef33fa12bd5253619fa2f28057502172e86b052571afb6983d",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/inn/inn_employee_ahee.ex",
+    "source_hash": "a88b19241a82bd3546a43f526e84e1b76a9d9230d4fdc8f6840a2b9a24792719",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "payon_in01",
+        "name": "Inn Employee",
+        "scope": "shared",
+        "sprite": 53,
+        "unique_name": "Inn Employee#Ahee",
+        "x": 132,
+        "y": 62
+      }
+    ]
+  },
+  "merchants/inn.txt|script|Inn Employee#Ahlma|prt_in:61:141": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Inn.InnEmployeeAhlma",
+    "output_hash": "68f279bd6d3626ee2c1432b1f4cc361f921240e8731a751e38c0f94c5e312023",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/inn/inn_employee_ahlma.ex",
+    "source_hash": "cb1687d3370b0b29340dc792149de47cc586069dff2e1cd156472173c02bea6f",
+    "spawns": [
+      {
+        "dir": 2,
+        "map": "prt_in",
+        "name": "Inn Employee",
+        "scope": "shared",
+        "sprite": 53,
+        "unique_name": "Inn Employee#Ahlma",
+        "x": 61,
+        "y": 141
+      }
+    ]
+  },
+  "merchants/inn.txt|script|Inn Employee#Cena|geffen_in:70:64": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Inn.InnEmployeeCena",
+    "output_hash": "2baebad4a7fe2518d2d1608fe20fc9c3e671dc41cadaa8d9fc2f432429c39e27",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/inn/inn_employee_cena.ex",
+    "source_hash": "6aa8aef8ef43ab477c5082642543fffc12689d1a4b2acd4c28a9795a380dd031",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "geffen_in",
+        "name": "Inn Employee",
+        "scope": "shared",
+        "sprite": 53,
+        "unique_name": "Inn Employee#Cena",
+        "x": 70,
+        "y": 64
+      }
+    ]
+  },
+  "merchants/inn.txt|script|Inn Employee#Jennie|alberta_in:32:142": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Inn.InnEmployeeJennie",
+    "output_hash": "aeb7302bc2bb277724c39d4d1b1af35855f8ef6d9a3111091069bd833d32fb59",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/inn/inn_employee_jennie.ex",
+    "source_hash": "123fc21d274188c03d6656ecef8ed2856bca980c9b44f2e3d2d749118561d8cd",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "alberta_in",
+        "name": "Inn Employee",
+        "scope": "shared",
+        "sprite": 53,
+        "unique_name": "Inn Employee#Jennie",
+        "x": 32,
+        "y": 142
+      }
+    ]
+  },
+  "merchants/inn.txt|script|Inn Employee#Sammy|prt_in:244:135": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Inn.InnEmployeeSammy",
+    "output_hash": "a36e20e94c25dbd6cc8b749f57e510584dc1922ee0415d1fd5f3e133e2794aab",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/inn/inn_employee_sammy.ex",
+    "source_hash": "2d86f26177f2c3aba786f347e684bf7a6382d982398e6b9e443641b6661d804b",
+    "spawns": [
+      {
+        "dir": 2,
+        "map": "prt_in",
+        "name": "Inn Employee",
+        "scope": "shared",
+        "sprite": 53,
+        "unique_name": "Inn Employee#Sammy",
+        "x": 244,
+        "y": 135
+      }
+    ]
+  },
+  "merchants/inn.txt|script|Inn Keeper#Annie|ra_in01:376:69": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Inn.InnKeeper",
+    "output_hash": "5326f5e5bfccb00de03a20db4109dc9e19a1c8c5bbe0e052711eb72fb21eb9b8",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/inn/inn_keeper.ex",
+    "source_hash": "64829299db88bc18fb80aff5e93e37978061bab8002f857ba83c4a2e3ceaec77",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "ra_in01",
+        "name": "Inn Keeper",
+        "scope": "shared",
+        "sprite": 931,
+        "unique_name": "Inn Keeper#Annie",
+        "x": 376,
+        "y": 69
+      }
+    ]
+  },
+  "merchants/inn.txt|script|Inn Maid#Receptionist|hu_in01:246:107": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Inn.InnMaidReceptionist",
+    "output_hash": "10035a949ee7996a950cfb9eb7a5a9c70329d70e82dfef77f26517775dcc8d31",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/inn/inn_maid_receptionist.ex",
+    "source_hash": "8a58029a9d5db3dcc1ccff1f8b65774820ea44435ad6339c4cf75e81e41c62d5",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "hu_in01",
+        "name": "Inn Maid",
+        "scope": "shared",
+        "sprite": 53,
+        "unique_name": "Inn Maid#Receptionist",
+        "x": 246,
+        "y": 107
+      }
+    ]
+  },
+  "merchants/inn.txt|script|Inn Maid#Rilim|aldeba_in:92:58": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Inn.InnMaidRilim",
+    "output_hash": "d5903c857299121da9a25ca52ab09c233469c6e8c61462cb95fdf685385ed616",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/inn/inn_maid_rilim.ex",
+    "source_hash": "6b0fe86541f4464cef2956c7693a89c33459202777aa11a8bb89047809d22b50",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "aldeba_in",
+        "name": "Inn Maid",
+        "scope": "shared",
+        "sprite": 53,
+        "unique_name": "Inn Maid#Rilim",
+        "x": 92,
+        "y": 58
+      }
+    ]
+  },
+  "merchants/inn.txt|script|Inn Master#Receptionist|ve_in:157:219": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Inn.InnMaster",
+    "output_hash": "511f521fb2dfa0554129f5793b5b3d8bb6931db07189fbee98e2e54571d818a6",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/inn/inn_master.ex",
+    "source_hash": "5797f7587e9dc35574feb610ca4045afae6968bf15f3f4b8f377b5d83f2a1b50",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "ve_in",
+        "name": "Inn Master",
+        "scope": "shared",
+        "sprite": 709,
+        "unique_name": "Inn Master#Receptionist",
+        "x": 157,
+        "y": 219
+      }
+    ]
+  },
+  "merchants/kunai_maker.txt|function|Kunai_Trade|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Functions.KunaiTrade",
+    "output_hash": "2be81a80f3c7a631c66cd992cda95be56973a5b8ac5445750ffeeded583c133f",
+    "output_path": "lib/aesir/zone_server/content/npc/functions/kunai_trade.ex",
+    "source_hash": "19a52e9e39c3fd15644a0bbe474e015e6de5512e0346550301b9c270fde0b3ad",
+    "spawns": []
+  },
+  "merchants/kunai_maker.txt|script|Kunai Merchant Kashin|que_ng:72:29": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.KunaiMaker.KunaiMerchantKashin",
+    "output_hash": "793e6da15d2adc4b5cfcead648f5b6afed9da342b34bd0e8f55563555fd30dd2",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/kunai_maker/kunai_merchant_kashin.ex",
+    "source_hash": "d61e02b799f32d0d7e833616417a5c106f889b721502214e66623126fd686110",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "que_ng",
+        "name": "Kunai Merchant Kashin",
+        "scope": "shared",
+        "sprite": 83,
+        "x": 72,
+        "y": 29
+      }
+    ]
+  },
+  "merchants/milk_trader.txt|script|Milk Vendor|prontera:73:140": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.MilkTrader.MilkVendor",
+    "output_hash": "9ff57fdae7de1857ae63046b40d98d73ec4a1b4b459e71173b922d6d6780ca6d",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/milk_trader/milk_vendor.ex",
+    "source_hash": "4a63ddc29685e357baa93182cec98ba416cca3a0f4a25a5e11256b0d00a4f5bf",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "prontera",
+        "name": "Milk Vendor",
+        "scope": "shared",
+        "sprite": 86,
+        "x": 73,
+        "y": 140
+      }
+    ]
+  },
+  "merchants/novice_exchange.txt|function|F_PotExchange|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Functions.FPotexchange",
+    "output_hash": "c0a903d88222214179ff8e210621c9069cb788260f61fe7e0dc35839c44461cc",
+    "output_path": "lib/aesir/zone_server/content/npc/functions/f_potexchange.ex",
+    "source_hash": "59c9d5a8531a5703b5f2c984e114d989a00a4ac177144b4a80157c3eb3a6e726",
+    "spawns": []
+  },
+  "merchants/novice_exchange.txt|script|Merchant#Morocc|morocc:180:259": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.NoviceExchange.MerchantMorocc",
+    "output_hash": "eef493197c496028161c3609a5a8d73e15d138d91d0feb75360c5bb47e718e74",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/novice_exchange/merchant_morocc.ex",
+    "source_hash": "926867e9cbc047b80c0023828cf0db944224d4e64bd7311455f5cc8540739f28",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "morocc",
+        "name": "Merchant",
+        "scope": "shared",
+        "sprite": 85,
+        "unique_name": "Merchant#Morocc",
+        "x": 180,
+        "y": 259
+      }
+    ]
+  },
+  "merchants/novice_exchange.txt|script|Merchant#alde|aldebaran:152:63": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.NoviceExchange.MerchantAlde",
+    "output_hash": "65073f9ecd87a18712f64761f4caf554696882edb9d0c99902652734c7853407",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/novice_exchange/merchant_alde.ex",
+    "source_hash": "b618b1315fcce33ff2ae2b4ffddf814f6683124bd5983665bd107e0e97b93bcd",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "aldebaran",
+        "name": "Merchant",
+        "scope": "shared",
+        "sprite": 85,
+        "unique_name": "Merchant#alde",
+        "x": 152,
+        "y": 63
+      }
+    ]
+  },
+  "merchants/novice_exchange.txt|script|Merchant#geff|geffen:173:88": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.NoviceExchange.MerchantGeff",
+    "output_hash": "99b24abc1df9e9f30b52b5de2594cdd7b1efdc0bc4d0a3bba3b7c72a3883caef",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/novice_exchange/merchant_geff.ex",
+    "source_hash": "2779720ecbaf6da942d23b8cbc1f50dd16bd0988ea6519a6353b1e32891442d0",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "geffen",
+        "name": "Merchant",
+        "scope": "shared",
+        "sprite": 85,
+        "unique_name": "Merchant#geff",
+        "x": 173,
+        "y": 88
+      }
+    ]
+  },
+  "merchants/novice_exchange.txt|script|Merchant#pay|payon:200:134": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.NoviceExchange.MerchantPay",
+    "output_hash": "6dd165773560a753f009de3ffb2185dce7079c53752c802b1151c58afaa56401",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/novice_exchange/merchant_pay.ex",
+    "source_hash": "95840a2df3f0ab3a4b64f6dd2f87ae3db68b155066bbea7e5e771e868f49c9a9",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "payon",
+        "name": "Merchant",
+        "scope": "shared",
+        "sprite": 85,
+        "unique_name": "Merchant#pay",
+        "x": 200,
+        "y": 134
+      }
+    ]
+  },
+  "merchants/novice_exchange.txt|script|Merchant#pron|prontera:123:102": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.NoviceExchange.MerchantPron",
+    "output_hash": "a1aa3fe09d82091dd27c5dc698e36b661ef2bb359137d272b070156ceebf8d46",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/novice_exchange/merchant_pron.ex",
+    "source_hash": "b0c6f43bc2d2c276a5896df3c29e03f65d025916f778f1c8459e85796ef10a04",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "prontera",
+        "name": "Merchant",
+        "scope": "shared",
+        "sprite": 85,
+        "unique_name": "Merchant#pron",
+        "x": 123,
+        "y": 102
+      }
+    ]
+  },
+  "merchants/old_pharmacist.txt|script|Pharmacist|alberta_in:16:28": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.OldPharmacist.Pharmacist",
+    "output_hash": "a155ab8f14543cd6358119c32d9d101c250fc9101f3cba91456d6d12f445be1a",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/old_pharmacist/pharmacist.ex",
+    "source_hash": "c0e104c7762f679099da9a6fc23dc2993cbfa667ba4ea0c9d3a5fe6603731f78",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "alberta_in",
+        "name": "Pharmacist",
+        "scope": "shared",
+        "sprite": 61,
+        "x": 16,
+        "y": 28
+      }
+    ]
+  },
+  "merchants/quivers.txt|script|Inventor Jaax|payon_in01:5:134": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Quivers.InventorJaax",
+    "output_hash": "c46d3e57bf96daa79bc6ff22657a68412f402896744b2098a52f8e31d0eab772",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/quivers/inventor_jaax.ex",
+    "source_hash": "bef60d1e6df6792c3c30f481cafd941c4611c45de5ee07587260396c50092f86",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "payon_in01",
+        "name": "Inventor Jaax",
+        "scope": "shared",
+        "sprite": 89,
+        "x": 5,
+        "y": 134
+      }
+    ]
+  },
+  "merchants/refine.txt|function|orimain|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Functions.Orimain",
+    "output_hash": "5920492676bf9af8389427893212bff2c0ccd2e3293efd3b0a7d1c182853c873",
+    "output_path": "lib/aesir/zone_server/content/npc/functions/orimain.ex",
+    "source_hash": "06b30f71f4ea1f819c863d32435ddd496e32f8670fe62c318d75167beb56febb",
+    "spawns": []
+  },
+  "merchants/refine.txt|function|phramain|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Functions.Phramain",
+    "output_hash": "990bbb552dfade1c222cd8f0818835d4310051f71fc3a4165093b26699fb4f87",
+    "output_path": "lib/aesir/zone_server/content/npc/functions/phramain.ex",
+    "source_hash": "41c94e5a1a8a73990cfff5776e0b85065ae1747378b5d9b645656e51c51d169b",
+    "spawns": []
+  },
+  "merchants/refine.txt|function|repairmain|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Functions.Repairmain",
+    "output_hash": "3a7cf7db0a3c50ed70e19eb6b750a233e00199e9e4d202afec3b2d91ff824c79",
+    "output_path": "lib/aesir/zone_server/content/npc/functions/repairmain.ex",
+    "source_hash": "60a12e5a41753fe2d148e045e9ae0047686edaf44be4fef888b8bd4dce09b584",
+    "spawns": []
+  },
+  "merchants/refine.txt|script|Abdula|morocc_in:72:32": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.Abdula",
+    "output_hash": "8f245d66eaee0054493b9777d8b8594f6d7a9bf8f5af0068afbec6773ef9e55d",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/abdula.ex",
+    "source_hash": "58645041bdfcdfe310cb96265c69a69ca09d0043c7f34140e73b0456dd89d130",
+    "spawns": [
+      {
+        "dir": 6,
+        "map": "morocc_in",
+        "name": "Abdula",
+        "scope": "shared",
+        "sprite": 99,
+        "x": 72,
+        "y": 32
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Begnahd|payon:145:178": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.Begnahd",
+    "output_hash": "9a9eb0da627467e6d6ff7417f782bbdd6a36625f4a0938820de54458f794bcd7",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/begnahd.ex",
+    "source_hash": "6a558d40c4fd496a1a6edf770fabb3564d04e0d46b2ecb982528cebddfc55750",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "payon",
+        "name": "Begnahd",
+        "scope": "shared",
+        "sprite": 88,
+        "x": 145,
+        "y": 178
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Christopher#1|geffen_in:110:172": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.Christopher",
+    "output_hash": "38c852e53e830e5cdc74c091ab5b311b5c05fade10912a5ef0822439ddc1f4ec",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/christopher.ex",
+    "source_hash": "98d5f884ff15b6e2e566f00120f9ed83e22e0c9f9ff36833ba94a3e7b3f5126f",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "geffen_in",
+        "name": "Christopher",
+        "scope": "shared",
+        "sprite": 63,
+        "unique_name": "Christopher#1",
+        "x": 110,
+        "y": 172
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Delight|yuno_in01:164:27": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.Delight",
+    "output_hash": "953e03250b71c839172e79486df8693bb899cd702a424dafd541b55e1a9502be",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/delight.ex",
+    "source_hash": "5e9e381c378505f0cc5e8e9722611213e4c81af619c92f737fb18b1bb071d69b",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "yuno_in01",
+        "name": "Delight",
+        "scope": "shared",
+        "sprite": 88,
+        "x": 164,
+        "y": 27
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Dietrich|prt_in:63:69": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.Dietrich",
+    "output_hash": "7f463f427615530cb2f25696f7ecb74e1c185eabca66c6252cb8e745b83dd661",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/dietrich.ex",
+    "source_hash": "1e422cc6c1ab6d4ae72a4fefea26c75b55d53d8c1fde8ba775eb8c9adfdb5733",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "prt_in",
+        "name": "Dietrich",
+        "scope": "shared",
+        "sprite": 84,
+        "x": 63,
+        "y": 69
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Dilemma|yuno_in01:171:27": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.Dilemma",
+    "output_hash": "76b999f51698f117e5c7411849d18451f2ff5f4f7db1d35879a3553f07f1b131",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/dilemma.ex",
+    "source_hash": "e40446633bbafed8fa0bce5fa52294fbd71e7f7f02a197d3175d4c5a0d3e0fbd",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "yuno_in01",
+        "name": "Dilemma",
+        "scope": "shared",
+        "sprite": 88,
+        "x": 171,
+        "y": 27
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Fruel|lhz_in02:281:24": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.Fruel",
+    "output_hash": "9fd18c4cb904fb135757dd60429212b2f3860d8738b83c37364e4320036adcb7",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/fruel.ex",
+    "source_hash": "40dbf0ef77a4bd2eec7484ef810c016b7edbdef61a442133d36910219a6742a1",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "lhz_in02",
+        "name": "Fruel",
+        "scope": "shared",
+        "sprite": 84,
+        "x": 281,
+        "y": 24
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Hakhim|payon:137:178": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.Hakhim",
+    "output_hash": "d26df344fce7cf7ba761ddb712aab4f6f64876babb03cbb74f9c2d0f8cdd9c17",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/hakhim.ex",
+    "source_hash": "3b605937bdf9a15a5f3c5497a8c0aca1ab15dca7fd9e5d39142311031b89ba90",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "payon",
+        "name": "Hakhim",
+        "scope": "shared",
+        "sprite": 88,
+        "x": 137,
+        "y": 178
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Kahlamanlith|alberta_in:13:71": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.Kahlamanlith",
+    "output_hash": "bd4c1af2b11a80d4bb6e35960437bc6b6aab51abaaff38ae9fee6086bd6ccc16",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/kahlamanlith.ex",
+    "source_hash": "3ff20fbf89d5554ffb522cf19f6cd9193cb6e7372856d34bc008d9779f4dd97c",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "alberta_in",
+        "name": "Kahlamanlith",
+        "scope": "shared",
+        "sprite": 86,
+        "x": 13,
+        "y": 71
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Krugg|lhz_in02:278:24": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.Krugg",
+    "output_hash": "e911cf8d5dca84aac97a3d54e87e127fcf0b330cc15fa9c6962101c4119b3813",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/krugg.ex",
+    "source_hash": "c82b779aec401049c7e46f056d932157f56dd6be50205faa355ca3eba851aabe",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "lhz_in02",
+        "name": "Krugg",
+        "scope": "shared",
+        "sprite": 86,
+        "x": 278,
+        "y": 24
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Matestein|ein_in01:18:82": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.Matestein",
+    "output_hash": "bd2fd6f37cf3eef6cdc7bc96ccc8c213221ffd549772ca8e6196cac9c0bb8fce",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/matestein.ex",
+    "source_hash": "c80ff0ed8d8dff8616b43c11bf0bc3486ffb860e9bc19e805944349b5abbb534",
+    "spawns": [
+      {
+        "dir": 6,
+        "map": "ein_in01",
+        "name": "Matestein",
+        "scope": "shared",
+        "sprite": 84,
+        "x": 18,
+        "y": 82
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Paul Spanner|ein_in01:38:29": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.PaulSpanner",
+    "output_hash": "dc89b64e2c8f503909523bb4d028e0b3bc3a4d0e5e5a260b687810d3b1818f72",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/paul_spanner.ex",
+    "source_hash": "f847eabf031f40464e19c220b7d455c192bf93884adeafab8b0b2c8206d47e75",
+    "spawns": [
+      {
+        "dir": 0,
+        "map": "ein_in01",
+        "name": "Paul Spanner",
+        "scope": "shared",
+        "sprite": 63,
+        "x": 38,
+        "y": 29
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Repairman#alb|alberta_in:31:65": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.RepairmanAlb",
+    "output_hash": "67720079b6e38820978effdee0fa0b2e418568a7268d7cb3ac7354bbe253514a",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/repairman_alb.ex",
+    "source_hash": "1ca20e1ba6f10c1ebf470c3df7d07d196009037ec4cff4db7bb18082b64765d6",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "alberta_in",
+        "name": "Repairman",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Repairman#alb",
+        "x": 31,
+        "y": 65
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Repairman#alde_gld|alde_gld:220:152": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.RepairmanAldeGld",
+    "output_hash": "5b41f06d53033f51c050f23227ae1b1d584c3eb1038ddacd7342c98bd75373ab",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/repairman_alde_gld.ex",
+    "source_hash": "4ba029039ba21318af1e25bc427960ab9099b630144fd0597f7e0341b70b04dd",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "alde_gld",
+        "name": "Repairman",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Repairman#alde_gld",
+        "x": 220,
+        "y": 152
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Repairman#alde|aldeba_in:38:60": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.RepairmanAlde",
+    "output_hash": "134431588dd098f2efe149d669c1e877ae00523d4c1de5818063b459e078df78",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/repairman_alde.ex",
+    "source_hash": "e0a66eb07cf46ef7d76bbf7e79a1d9ed213793d31151c10949add59b4df1814a",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "aldeba_in",
+        "name": "Repairman",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Repairman#alde",
+        "x": 38,
+        "y": 60
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Repairman#aru_gld|aru_gld:189:336": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.RepairmanAruGld",
+    "output_hash": "8adba0e27208ac173be8c7e8efd01b60f062bf7219d13bc610d14ea7c9081f09",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/repairman_aru_gld.ex",
+    "source_hash": "4a173e35d0c3c988a9b3c0f7b0a781c4aa5913e261b7482b249e68b45e626923",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "aru_gld",
+        "name": "Repairman",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Repairman#aru_gld",
+        "x": 189,
+        "y": 336
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Repairman#gef_fild|gef_fild13:263:117": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.RepairmanGefFild",
+    "output_hash": "3864667a4de277d98384643cf73b14feaf3c191d930293019dabd18215c29025",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/repairman_gef_fild.ex",
+    "source_hash": "06143da036ac530c7171b6fb5bf9b71f7bf52c7417e2e6d6fadd4dd053ab2ff7",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "gef_fild13",
+        "name": "Repairman",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Repairman#gef_fild",
+        "x": 263,
+        "y": 117
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Repairman#gef|geffen_in:34:166": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.RepairmanGef",
+    "output_hash": "7324ec077978705626e4f39a8b4cbbfaca113c4d7e84ce8793c86c5f9fbb5179",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/repairman_gef.ex",
+    "source_hash": "50463e94d16e1c60dc62ccf449b0147758deb0e764bd713bd69dca6b62926169",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "geffen_in",
+        "name": "Repairman",
+        "scope": "shared",
+        "sprite": 99,
+        "unique_name": "Repairman#gef",
+        "x": 34,
+        "y": 166
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Repairman#juno|yuno_in01:175:28": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.RepairmanJuno",
+    "output_hash": "5a78816f31d39ffb0e276aaf955dbcecb1fa743a94e0fc41e6c74b3ff0c95145",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/repairman_juno.ex",
+    "source_hash": "530bde1963285ff1962df0d83e08fda832872a7ce12d714b4a4c70d4bc3529f3",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "yuno_in01",
+        "name": "Repairman",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Repairman#juno",
+        "x": 175,
+        "y": 28
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Repairman#lhz|lhz_in02:284:14": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.RepairmanLhz",
+    "output_hash": "ba6c5dbcf902ed8b7ea56a723bb274b2d05ffeb45933e686f2ab82e6069101ab",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/repairman_lhz.ex",
+    "source_hash": "d3194aafa7051786a297617664a15722629549dfbc17f9a17c9fe31a82329524",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "lhz_in02",
+        "name": "Repairman",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Repairman#lhz",
+        "x": 284,
+        "y": 14
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Repairman#moc|moc_ruins:107:94": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.RepairmanMoc",
+    "output_hash": "84df2622e6dca48463c5a32d861c9616c8647e65d0919463e3ac4f7c99580d9c",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/repairman_moc.ex",
+    "source_hash": "e70a326aaa883987e46d33e13e73b21f4994d6dd081fcba30e851add679d28cb",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "moc_ruins",
+        "name": "Repairman",
+        "scope": "shared",
+        "sprite": 99,
+        "unique_name": "Repairman#moc",
+        "x": 107,
+        "y": 94
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Repairman#pay_gld|pay_gld:295:183": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.RepairmanPayGld",
+    "output_hash": "424afc9b797f28875327247a0697cb4851b59aaa176ccaad301fec49a4fc232f",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/repairman_pay_gld.ex",
+    "source_hash": "2cf98d4397336dac9caf11a2915f103004d0ce03b97f3c631a4f0c0d10443f99",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "pay_gld",
+        "name": "Repairman",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Repairman#pay_gld",
+        "x": 295,
+        "y": 183
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Repairman#pay|payon:143:165": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.RepairmanPay",
+    "output_hash": "b9cbc87dff2976e6151e56e08e8ad01d330f0d1afd708004dbbd8b87794187ee",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/repairman_pay.ex",
+    "source_hash": "cf20261206e431b6f4cad4dc26c693b090bb99bea379474de66cfcfde6989b43",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "payon",
+        "name": "Repairman",
+        "scope": "shared",
+        "sprite": 88,
+        "unique_name": "Repairman#pay",
+        "x": 143,
+        "y": 165
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Repairman#prt_gld|prt_gld:139:117": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.RepairmanPrtGld",
+    "output_hash": "3b3f3f7c65e0e3b690a629f1d671e91a5c9c6537ae9a8476b2c2bcdd801511a2",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/repairman_prt_gld.ex",
+    "source_hash": "c1a4a7b15bdcd0f35ebdafa6e13dca91bb902fa04509f44998aba1b79c23b46a",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_gld",
+        "name": "Repairman",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Repairman#prt_gld",
+        "x": 139,
+        "y": 117
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Repairman#prt|prt_in:63:54": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.RepairmanPrt",
+    "output_hash": "d1e12a6ba8cf86e4098a65f360b5f5f171ca01a60ccca96cd22f76fecd5f2334",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/repairman_prt.ex",
+    "source_hash": "391e560a5710a16f45a5e71bbda6f139974ebf9a84224aa449c94c401e29b457",
+    "spawns": [
+      {
+        "dir": 2,
+        "map": "prt_in",
+        "name": "Repairman",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Repairman#prt",
+        "x": 63,
+        "y": 54
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Repairman#sch_gld|sch_gld:340:80": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.RepairmanSchGld",
+    "output_hash": "73feaf2158e4e5c8bef7443b05328917cf0f2cb68f00b4f32f26a7384f422ce2",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/repairman_sch_gld.ex",
+    "source_hash": "040a4c79f24fa4a6be61bcb3434b5fff1fa30eef497369728629c4e8c2a7ff7a",
+    "spawns": [
+      {
+        "dir": 7,
+        "map": "sch_gld",
+        "name": "Repairman",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Repairman#sch_gld",
+        "x": 340,
+        "y": 80
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Sade|morocc_in:63:32": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.Sade",
+    "output_hash": "6db285b9d662d206ee8634bb5f776c6092d82005402e7e63ffb70ceb91fe7ee3",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/sade.ex",
+    "source_hash": "5ad4de68a47d08ff92e9a87e5cbc2c39c4b480f85664fc125a8c3c14694d5373",
+    "spawns": [
+      {
+        "dir": 6,
+        "map": "morocc_in",
+        "name": "Sade",
+        "scope": "shared",
+        "sprite": 99,
+        "x": 63,
+        "y": 32
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Tirehaus|ein_in01:15:87": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.Tirehaus",
+    "output_hash": "3be8c903b1f477edb95e8db45dd7080b2d093bc41aaca4820f8daf866a4c8be8",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/tirehaus.ex",
+    "source_hash": "b246cf56124fb70cb4906a58ffae7995ddcc6502726acb375771692527cf5426",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "ein_in01",
+        "name": "Tirehaus",
+        "scope": "shared",
+        "sprite": 86,
+        "x": 15,
+        "y": 87
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Vurewell|prt_in:56:68": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.Vurewell",
+    "output_hash": "f621604b4df464bbc3d58d4e583bd52cdda2d348e80fcaaeb634689d3bca154d",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/vurewell.ex",
+    "source_hash": "8d940bae73aa7220793b62721b0d9f1fc07e37b71f9cc71bfe631c93d4da8f60",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "prt_in",
+        "name": "Vurewell",
+        "scope": "shared",
+        "sprite": 86,
+        "x": 56,
+        "y": 68
+      }
+    ]
+  },
+  "merchants/refine.txt|script|Xenophon|alberta_in:21:63": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Refine.Xenophon",
+    "output_hash": "27b8e779e74164fafa9c2d4f85c1105d287b2d960b73a385ca01c2fc23278ce2",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/refine/xenophon.ex",
+    "source_hash": "ace4902ed34d8360da83f3c1a00cff923f2fc9e1ac6a53fcb54b46b6409e94fb",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "alberta_in",
+        "name": "Xenophon",
+        "scope": "shared",
+        "sprite": 84,
+        "x": 21,
+        "y": 63
+      }
+    ]
+  },
+  "merchants/renters.txt|script|Falcon Breeder#hnt|hu_in01:381:304": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Renters.FalconBreeder",
+    "output_hash": "282bdc98a89fd7e8d6b8652bcf6257c5285e48cb50827311b771bb6753277f9e",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/renters/falcon_breeder.ex",
+    "source_hash": "b19be2d60a5a86da5ed7b2bdf82bf81cd573ed2fc591e93174667754bfc3f884",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "hu_in01",
+        "name": "Falcon Breeder",
+        "scope": "shared",
+        "sprite": 105,
+        "unique_name": "Falcon Breeder#hnt",
+        "x": 381,
+        "y": 304
+      }
+    ]
+  },
+  "merchants/renters.txt|script|Peco Peco Breeder#cru|prontera:232:318": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Renters.PecoPecoBreederCru",
+    "output_hash": "43555d2127ed2ad03317f3b8ebe5236a57ce223bdd2f1db6b5be058d87e3505e",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/renters/peco_peco_breeder_cru.ex",
+    "source_hash": "8b0395b4da2d04bb8fce53fd17d14e3db366f3433dfebea2933235e539d23499",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "prontera",
+        "name": "Peco Peco Breeder",
+        "scope": "shared",
+        "sprite": 105,
+        "unique_name": "Peco Peco Breeder#cru",
+        "x": 232,
+        "y": 318
+      }
+    ]
+  },
+  "merchants/renters.txt|script|Peco Peco Breeder#knt|prontera:55:350": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.Renters.PecoPecoBreederKnt",
+    "output_hash": "fa688352a811935562d062e077b33713d3671589531f10c615d959f92e8d02ac",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/renters/peco_peco_breeder_knt.ex",
+    "source_hash": "07e458b4c69b8a51d848aaacd745bbb29d26bab0aeb7e7c4cf9c5c6d1b01907f",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "prontera",
+        "name": "Peco Peco Breeder",
+        "scope": "shared",
+        "sprite": 105,
+        "unique_name": "Peco Peco Breeder#knt",
+        "x": 55,
+        "y": 350
+      }
+    ]
+  },
+  "merchants/socket_enchant.txt|floating|Seiyablem#dummy::SocketEnchant|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.SocketEnchant.Seiyablem",
+    "output_hash": "df3bf2036653ab21c178ae5913747dcbbf10e92f52bc8f49807b3ae1085072c2",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/socket_enchant/seiyablem.ex",
+    "source_hash": "03ee72ebb075d7ec24e2eb226c7982fe3b20903e4975abf4c69cfe71a724c726",
+    "spawns": [
+      {
+        "dir": 5,
+        "map": "payon",
+        "name": "Seiyablem",
+        "scope": "shared",
+        "sprite": 84,
+        "unique_name": "Seiyablem#pay",
+        "x": 140,
+        "y": 151
+      },
+      {
+        "dir": 5,
+        "map": "lhz_in02",
+        "name": "Seiyablem",
+        "scope": "shared",
+        "sprite": 84,
+        "unique_name": "Seiyablem#lhz",
+        "x": 281,
+        "y": 35
+      },
+      {
+        "dir": 5,
+        "map": "prt_in",
+        "name": "Seiyablem",
+        "scope": "shared",
+        "sprite": 84,
+        "unique_name": "Seiyablem#prt",
+        "x": 33,
+        "y": 70
+      },
+      {
+        "dir": 4,
+        "map": "morocc",
+        "name": "Seiyablem",
+        "scope": "shared",
+        "sprite": 84,
+        "unique_name": "Seiyablem#moc",
+        "x": 51,
+        "y": 41
+      }
+    ]
+  },
+  "merchants/socket_enchant.txt|floating|Young Man#dummy::SocketMan|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.SocketEnchant.YoungMan",
+    "output_hash": "65c32dfd6503ffde13b6b176b3477b819b477faedc2954328d646e386a715b9a",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/socket_enchant/young_man.ex",
+    "source_hash": "4351d744d5dfea26aab6bdcf2dad30a75dfe167ba35020c4b0cfbd66cf3c3461",
+    "spawns": [
+      {
+        "dir": 1,
+        "map": "prt_in",
+        "name": "Young Man",
+        "scope": "shared",
+        "sprite": 97,
+        "unique_name": "Young Man#prt",
+        "x": 31,
+        "y": 57
+      },
+      {
+        "dir": 7,
+        "map": "payon",
+        "name": "Young Man",
+        "scope": "shared",
+        "sprite": 97,
+        "unique_name": "Young Man#pay",
+        "x": 143,
+        "y": 143
+      },
+      {
+        "dir": 3,
+        "map": "morocc",
+        "name": "Young Man",
+        "scope": "shared",
+        "sprite": 97,
+        "unique_name": "Young Man#moc",
+        "x": 60,
+        "y": 42
+      },
+      {
+        "dir": 5,
+        "map": "lhz_in02",
+        "name": "Young Man",
+        "scope": "shared",
+        "sprite": 97,
+        "unique_name": "Young Man#lhz",
+        "x": 269,
+        "y": 33
+      }
+    ]
+  },
+  "merchants/socket_enchant.txt|function|Func_Socket|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Functions.FuncSocket",
+    "output_hash": "c9a828b34a002ad3876a6da344b45ef0da43bb9eac49376f0ddec31d765cbb01",
+    "output_path": "lib/aesir/zone_server/content/npc/functions/func_socket.ex",
+    "source_hash": "da9c3c53b35dff0e2c374e76fb59b49cfe2ac9cf7d3a36348901656fba7e335d",
+    "spawns": []
+  },
+  "merchants/socket_enchant2.txt|floating|Leablem#dummy::SocketEnchant2|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.SocketEnchant2.Leablem",
+    "output_hash": "f582fdca4f34e10ed783edbc70474b18b69c338b7371349f41ee0bd1c319d3bd",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/socket_enchant2/leablem.ex",
+    "source_hash": "14d063dfe521bf122a3a8956a07973e2f2ea08ec6dbdb55a4ed0275db06ff7fe",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "payon",
+        "name": "Leablem",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Leablem#pay",
+        "x": 236,
+        "y": 199
+      },
+      {
+        "dir": 3,
+        "map": "lighthalzen",
+        "name": "Leablem",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Leablem#lhz",
+        "x": 96,
+        "y": 137
+      },
+      {
+        "dir": 6,
+        "map": "prt_in",
+        "name": "Leablem",
+        "scope": "shared",
+        "sprite": 86,
+        "unique_name": "Leablem#prt",
+        "x": 22,
+        "y": 60
+      },
+      {
+        "dir": 3,
+        "map": "moc_ruins",
+        "name": "Leablem",
+        "scope": "pre_renewal",
+        "sprite": 86,
+        "unique_name": "Leablem#moc",
+        "x": 154,
+        "y": 86
+      },
+      {
+        "dir": 3,
+        "map": "morocc",
+        "name": "Leablem",
+        "scope": "renewal",
+        "sprite": 86,
+        "unique_name": "Leablem#moc",
+        "x": 270,
+        "y": 159
+      }
+    ]
+  },
+  "merchants/socket_enchant2.txt|function|Func_Socket2|-": {
+    "module": "Aesir.ZoneServer.Content.Npc.Functions.FuncSocket2",
+    "output_hash": "328f9b85073bd49d03b420b41aef2264a1a1a6c3d65161812322df86686f9ff8",
+    "output_path": "lib/aesir/zone_server/content/npc/functions/func_socket2.ex",
+    "source_hash": "658b421cf0550d016c8fd7634a4660687d1003a2cea3745a6da8b59763925561",
+    "spawns": []
+  },
+  "merchants/wander_pet_food.txt|script|Berry Toe|prontera:220:218": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.WanderPetFood.BerryToe",
+    "output_hash": "6cb29406d52cd3dd15f4ba2926b6ae164916403990caa2f5abf5de5a57220c70",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/wander_pet_food/berry_toe.ex",
+    "source_hash": "392bfd1d07285ecb53e48a84144e18a4207db3673b2f8ac5826779c05ad6d975",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "prontera",
+        "name": "Berry Toe",
+        "scope": "shared",
+        "sprite": 955,
+        "x": 220,
+        "y": 218
+      }
+    ]
+  },
+  "merchants/wander_pet_food.txt|script|Pet Enthusiast|prontera:218:218": {
+    "module": "Aesir.ZoneServer.Content.Npc.Merchants.WanderPetFood.PetEnthusiast",
+    "output_hash": "e3f78500e3c600d14105946239845b0d50630100166dfea377179475e5d1c6df",
+    "output_path": "lib/aesir/zone_server/content/npc/merchants/wander_pet_food/pet_enthusiast.ex",
+    "source_hash": "95d9a86f345a4fbb7af16487d35e61304e9f09c90ebc52c5554680665e67e847",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "prontera",
+        "name": "Pet Enthusiast",
+        "scope": "shared",
+        "sprite": 96,
+        "x": 218,
+        "y": 218
+      }
+    ]
+  },
   "other/Global_Functions.txt|function|F_Bye|-": {
     "module": "Aesir.ZoneServer.Content.Npc.Functions.FBye",
     "output_hash": "768924cf8f390b3ba971b916b0ee9ab46b05581a254b4112db37fdfc4b63a9d3",
@@ -22769,6 +24167,125 @@
         "sprite": 47,
         "x": 184,
         "y": 172
+      }
+    ]
+  },
+  "pre-re/merchants/ammo_boxes.txt|script|Magazine Dealer Kenny::mdk|que_ng:187:149": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Merchants.AmmoBoxes.MagazineDealerKennyMdk",
+    "output_hash": "5fb35123ef918102bec2fa225870a4dc1fd3dc04fbb854610013d99cab619e29",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/merchants/ammo_boxes/magazine_dealer_kenny_mdk.ex",
+    "source_hash": "9b5864f53ede6fc72d5da3cece66f3b426b919ef6a2724753fb0f02b356affea",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "que_ng",
+        "name": "Magazine Dealer Kenny",
+        "scope": "pre_renewal",
+        "sprite": 83,
+        "unique_name": "mdk",
+        "x": 187,
+        "y": 149
+      },
+      {
+        "dir": 3,
+        "map": "izlude",
+        "name": "Magazine Dealer Kenny",
+        "scope": "pre_renewal",
+        "sprite": 83,
+        "unique_name": "Magazine Dealer Kenny#iz",
+        "x": 171,
+        "y": 127
+      }
+    ]
+  },
+  "pre-re/merchants/ammo_dealer.txt|script|Bullet Dealer Tony#alb::bdt|alberta:118:160": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Merchants.AmmoDealer.BulletDealerTony",
+    "output_hash": "d110936170b28e054928d3072f66ad92b96b6d491e3ca16325f7e562aae7406e",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/merchants/ammo_dealer/bullet_dealer_tony.ex",
+    "source_hash": "85a3f377430e104d95d0a4a80f3697f22631f0e6efa94e188a2e8e184c224be3",
+    "spawns": [
+      {
+        "dir": 3,
+        "hidden_name": "alb",
+        "map": "alberta",
+        "name": "Bullet Dealer Tony",
+        "scope": "pre_renewal",
+        "sprite": 86,
+        "unique_name": "bdt",
+        "x": 118,
+        "y": 160
+      },
+      {
+        "dir": 3,
+        "map": "que_ng",
+        "name": "Bullet Dealer Tony",
+        "scope": "pre_renewal",
+        "sprite": 86,
+        "unique_name": "Bullet Dealer Tony#ng",
+        "x": 187,
+        "y": 156
+      },
+      {
+        "dir": 3,
+        "map": "izlude",
+        "name": "Bullet Dealer Tony",
+        "scope": "pre_renewal",
+        "sprite": 86,
+        "unique_name": "Bullet Dealer Tony#iz",
+        "x": 171,
+        "y": 133
+      }
+    ]
+  },
+  "pre-re/merchants/hair_dyer.txt|script|Jovovich|prt_in:243:168": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Merchants.HairDyer.Jovovich",
+    "output_hash": "2ff07976601625a603b985b5c723a473da3335f57240582b00fef0211e5cf6da",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/merchants/hair_dyer/jovovich.ex",
+    "source_hash": "a06d30c3d7a3c9328c26c0c74dbfc224e56f3f79305936bb19c82d3b6f85f1d8",
+    "spawns": [
+      {
+        "dir": 4,
+        "map": "prt_in",
+        "name": "Jovovich",
+        "scope": "pre_renewal",
+        "sprite": 91,
+        "x": 243,
+        "y": 168
+      }
+    ]
+  },
+  "pre-re/merchants/hair_style.txt|script|Hair Dresser#li|lhz_in02:100:143": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Merchants.HairStyle.HairDresserLi",
+    "output_hash": "f0c191572ff2ebb2994c61c36390b642969d72c0de1c9016dd050182335eac80",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/merchants/hair_style/hair_dresser_li.ex",
+    "source_hash": "db026d133e2b3612e7685ccff2010f2ecbdd660bdd23b04bc0da4f8cfc0f548b",
+    "spawns": [
+      {
+        "dir": 3,
+        "map": "lhz_in02",
+        "name": "Hair Dresser",
+        "scope": "pre_renewal",
+        "sprite": 122,
+        "unique_name": "Hair Dresser#li",
+        "x": 100,
+        "y": 143
+      }
+    ]
+  },
+  "pre-re/merchants/hair_style.txt|script|Hair Dresser|alberta_in:55:142": {
+    "module": "Aesir.ZoneServer.Content.Npc.PreRe.Merchants.HairStyle.HairDresserAlbertaIn",
+    "output_hash": "34aac3262746707646e09db2b24f7dbee1885f9917cee362419656abcd75407e",
+    "output_path": "lib/aesir/zone_server/content/npc/pre_re/merchants/hair_style/hair_dresser_alberta_in.ex",
+    "source_hash": "cb8da4fbdab9781cd5e6f8c874321f063075a26bd4272d2e2aa4b93f6f9db5c8",
+    "spawns": [
+      {
+        "dir": 7,
+        "map": "alberta_in",
+        "name": "Hair Dresser",
+        "scope": "pre_renewal",
+        "sprite": 91,
+        "x": 55,
+        "y": 142
       }
     ]
   },
