@@ -96,6 +96,13 @@ defmodule Aesir.ZoneServer.Npc.Relocation do
   @spec snapshot(String.t() | nil) :: snapshot()
   def snapshot(map), do: :ets.lookup_element(table(), map || Placement.world(), 2, %{})
 
+  @doc "Project a service catalog slice from one snapshot in its original priority order."
+  @spec on_map([SourceNames.placement()], String.t()) :: [SourceNames.placement()]
+  def on_map(rows, map) do
+    poses = snapshot(map)
+    if map_size(poses) == 0, do: rows, else: Enum.map(rows, &project(&1, poses))
+  end
+
   @doc "Applies the live pose to a base record without changing its ID."
   @spec project(SourceNames.placement(), snapshot()) :: SourceNames.placement()
   def project(p, poses) when map_size(poses) == 0, do: p

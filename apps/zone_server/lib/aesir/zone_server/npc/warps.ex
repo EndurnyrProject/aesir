@@ -28,7 +28,10 @@ defmodule Aesir.ZoneServer.Npc.Warps do
   Returns the warp list for a given map.
   """
   @spec for_map(String.t()) :: {:ok, [Aesir.ZoneServer.Npc.Warp.t()]} | :error
-  def for_map(map_name), do: Map.fetch(index().by_map, map_name)
+  def for_map(map_name) do
+    with {:ok, rows} <- Map.fetch(index().by_map, map_name),
+         do: {:ok, Relocation.on_map(rows, map_name)}
+  end
 
   @doc """
   Returns all warp data, keyed by map name.
@@ -46,7 +49,7 @@ defmodule Aesir.ZoneServer.Npc.Warps do
   def fetch(gid) do
     case Enum.find(all_warps(), &(Warp.Registry.entity_id(&1) == gid)) do
       nil -> :error
-      warp -> {:ok, warp}
+      warp -> {:ok, Relocation.project(warp, Relocation.snapshot(warp.map))}
     end
   end
 

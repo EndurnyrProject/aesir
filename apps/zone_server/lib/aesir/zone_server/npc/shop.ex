@@ -43,6 +43,7 @@ defmodule Aesir.ZoneServer.Npc.Shop.Registry do
   `module_for_unit/1` and `module_at/3` read its own registry.
   """
 
+  alias Aesir.ZoneServer.Npc.Relocation
   alias Aesir.ZoneServer.Npc.Shop
   alias Aesir.ZoneServer.Npc.Shops
 
@@ -88,7 +89,7 @@ defmodule Aesir.ZoneServer.Npc.Shop.Registry do
   def fetch(gid) do
     case Enum.find(entries(), &(entity_id(&1) == gid)) do
       nil -> :error
-      %Shop{} = shop -> {:ok, shop}
+      %Shop{} = shop -> {:ok, Relocation.project(shop, Relocation.snapshot(shop.map))}
     end
   end
 

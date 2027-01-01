@@ -24,7 +24,10 @@ defmodule Aesir.ZoneServer.Npc.Shops do
   Returns the shop list for a given map.
   """
   @spec for_map(String.t()) :: {:ok, [Shop.t()]} | :error
-  def for_map(map_name), do: Map.fetch(index().by_map, map_name)
+  def for_map(map_name) do
+    with {:ok, rows} <- Map.fetch(index().by_map, map_name),
+         do: {:ok, Relocation.on_map(rows, map_name)}
+  end
 
   @doc """
   Returns all shop data, keyed by map name.
