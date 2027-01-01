@@ -126,8 +126,8 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.TranspilerTest do
     assert result.failures == []
     assert result.conflicts == []
     dir = Path.join(out_root, "lib/aesir/zone_server/content/npc/guards")
-    assert File.read!(Path.join(dir, "guard.ex")) =~ "Guard#gate"
-    assert File.read!(Path.join(dir, "guard_0.ex")) =~ "Guard#alarm"
+    assert File.read!(Path.join(dir, "guard_gate.ex")) =~ "Guard#gate"
+    assert File.read!(Path.join(dir, "guard_alarm.ex")) =~ "Guard#alarm"
   end
 
   @tag :tmp_dir
@@ -254,7 +254,7 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.TranspilerTest do
   end
 
   @tag :tmp_dir
-  test "same-named NPCs in one file take a coordinate suffix instead of conflicting", %{
+  test "same-named NPCs use their hidden names or maps instead of coordinates", %{
     tmp_dir: tmp_dir
   } do
     npc_dir = Path.join(tmp_dir, "npc")
@@ -279,25 +279,45 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.TranspilerTest do
 
     assert Enum.sort(result.written) ==
              Enum.sort([
-               "lib/aesir/zone_server/content/npc/cities/kafra/kafra_service.ex",
-               "lib/aesir/zone_server/content/npc/cities/kafra/kafra_service_160_160.ex"
+               "lib/aesir/zone_server/content/npc/cities/kafra/kafra_service_a.ex",
+               "lib/aesir/zone_server/content/npc/cities/kafra/kafra_service_prontera.ex"
              ])
 
     first =
       File.read!(
-        Path.join(out_root, "lib/aesir/zone_server/content/npc/cities/kafra/kafra_service.ex")
+        Path.join(out_root, "lib/aesir/zone_server/content/npc/cities/kafra/kafra_service_a.ex")
       )
 
     second =
       File.read!(
         Path.join(
           out_root,
-          "lib/aesir/zone_server/content/npc/cities/kafra/kafra_service_160_160.ex"
+          "lib/aesir/zone_server/content/npc/cities/kafra/kafra_service_prontera.ex"
         )
       )
 
     assert first =~ ~S{mes("A")}
     assert second =~ ~S{mes("B")}
+  end
+
+  @tag :tmp_dir
+  test "pre-renewal siblings prefer exports and keep invisible name fragments", %{tmp_dir: root} do
+    dir = Path.join(root, "npc/pre-re")
+    File.mkdir_p!(dir)
+
+    File.write!(Path.join(dir, "gates.txt"), """
+    izlude,10,10,4\tscript\t#Gate#1::WestGate\t-1,{
+    end;
+    }
+    izlude,11,10,4\tscript\t#Gate#2\t-1,{
+    end;
+    }
+    """)
+
+    out = Path.join(root, "out")
+    assert %{failures: [], conflicts: [], written: paths} = run_enabled(root, out)
+    assert Enum.sort(Enum.map(paths, &Path.basename/1)) == ["gate_2.ex", "west_gate.ex"]
+    assert %{written: [], skipped: 2} = run_enabled(root, out)
   end
 
   @tag :tmp_dir

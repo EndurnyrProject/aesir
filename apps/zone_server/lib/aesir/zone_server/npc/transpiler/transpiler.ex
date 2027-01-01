@@ -547,19 +547,18 @@ defmodule Aesir.ZoneServer.Npc.Transpiler do
   defp compatible_source?(scope, scope), do: true
   defp compatible_source?(_source_scope, _duplicate_scope), do: false
 
-  # Slugs collide (same display name on one map, or across files); append the
-  # placement coordinates, then an index, deterministically. A candidate is
-  # also rejected when its output path is already owned by a *different*
-  # manifest entry — a cross-run collision (e.g. kafras.txt "Kafra Service"
-  # vs the imported cities "Kafra Service#alde" on the same map), which would
-  # otherwise land in `_conflicts/` despite being two distinct NPCs.
+  # Count siblings first so the first script gets a descriptive name too. Existing
+  # manifest owners keep their paths, including hand-edited files on partial imports.
   defp dedupe_slugs(entries, owners, path_fun, build) do
-    entries
-    |> Enum.reduce({[], MapSet.new()}, fn entry, {units, seen} ->
-      base = ModuleName.slug(ModuleName.script_name(entry.name))
+    named = Enum.map(entries, &{&1, ModuleName.slug(ModuleName.script_name(&1.name))})
+    counts = Enum.frequencies_by(named, fn {entry, base} -> {dedupe_key(entry), base} end)
+
+    named
+    |> Enum.reduce({[], MapSet.new()}, fn {entry, base}, {units, seen} ->
+      candidates = slug_candidates(entry, base, counts[{dedupe_key(entry), base}])
 
       slug =
-        [preferred_slug(entry, owners, path_fun), base, coord_slug(entry, base)]
+        [preferred_slug(entry, owners, path_fun) | candidates]
         |> Enum.reject(&is_nil/1)
         |> Enum.uniq()
         |> Stream.concat(Stream.map(0..1_000_000//1, &"#{base}_#{&1}"))
@@ -595,8 +594,13 @@ defmodule Aesir.ZoneServer.Npc.Transpiler do
   defp dedupe_key(%{kind: :floating, scope: :renewal}), do: {:floating, :renewal}
   defp dedupe_key(entry), do: ModuleName.dir_slug(entry)
 
-  defp coord_slug(%{x: x, y: y}, base), do: "#{base}_#{x}_#{y}"
-  defp coord_slug(_entry, _base), do: nil
+  defp slug_candidates(%{scope: :renewal, x: x, y: y}, base, _count),
+    do: [base, "#{base}_#{x}_#{y}"]
+
+  defp slug_candidates(%{scope: :renewal}, base, _count), do: [base]
+  defp slug_candidates(%{kind: :function}, base, _count), do: [base]
+  defp slug_candidates(_entry, base, 1), do: [base]
+  defp slug_candidates(entry, base, _count), do: ModuleName.sibling_slugs(entry, base)
 
   # `duplicate(X)` references the source NPC's export name: the part after
   # `::` (even with an empty display prefix, as in `::Guard_izlude`);

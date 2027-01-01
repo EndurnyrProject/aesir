@@ -1,0 +1,56 @@
+defmodule Aesir.ZoneServer.Content.Npc.Jobs.M22.Monk.MobMonk23 do
+  @moduledoc """
+  Spawns undead in the Monk spirit maze when a candidate steps on this spot.
+
+  ## Behavior
+
+  - Summons a Mummy when touched.
+  - Removes every monster from the test map when disabled.
+
+  ## Credits
+
+  - Original from rAthena, authors and Contributors
+    - Dino9021
+    - Celest
+    - L0ne_W0lf
+    - Samuray22
+    - Kisuka
+    - Lupus
+    - Yor
+    - Zephiris
+    - Vicious
+    - Silent
+
+  ## Adaptation
+
+  - Transpiled by mix aesir.import.npcs from rAthena script
+  - LLM-assisted Elixir refactor reviewed by Cλstor
+  """
+
+  use Aesir.ZoneServer.Npc,
+    scope: :shared,
+    spawn: [
+      %{
+        map: "monk_test",
+        x: 158,
+        y: 192,
+        dir: 0,
+        sprite: -1,
+        name: "mob_monk",
+        scope: :shared,
+        unique_name: "mob_monk#2_3",
+        trigger: {1, 1}
+      }
+    ]
+
+  @impl true
+  def on_event("OnTouch_", ctx) do
+    summon_mob(ctx, mob_id: 1041, map: "monk_test", at: {158, 192})
+  end
+
+  def on_event("OnDisable", ctx), do: killmonsterall(ctx, "monk_test")
+
+  @impl true
+  # rAthena starts a click at the first label, so it runs this body too.
+  def on_talk(ctx), do: on_event("OnTouch_", ctx)
+end

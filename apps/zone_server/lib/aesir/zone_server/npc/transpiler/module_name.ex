@@ -73,6 +73,28 @@ defmodule Aesir.ZoneServer.Npc.Transpiler.ModuleName do
     end
   end
 
+  @doc "Ordered alternatives for scripts sharing a base name in one source file."
+  @spec sibling_slugs(map(), String.t()) :: [String.t()]
+  def sibling_slugs(entry, base) do
+    export = exname(entry.name)
+
+    hidden =
+      entry.name
+      |> String.split("::", parts: 2)
+      |> hd()
+      |> String.trim()
+      |> String.trim_leading("#")
+      |> String.split("#", parts: 2)
+      |> Enum.at(1)
+
+    [
+      export && slug(Macro.underscore(export)),
+      hidden && slug("#{base}_#{hidden}"),
+      entry[:map] && slug("#{base}_#{entry.map}")
+    ]
+    |> Enum.reject(&(&1 in [nil, base]))
+  end
+
   @doc "Module name for an entry kind + entry/name pair."
   @spec module(:script | :floating | :function, map() | nil, String.t(), ContentScope.t()) ::
           String.t()
