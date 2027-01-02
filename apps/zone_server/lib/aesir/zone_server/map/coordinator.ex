@@ -7,6 +7,7 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
   require Logger
 
   alias Aesir.Commons.InterServer.PubSub, as: ServerPubSub
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.Models.BossRespawn, as: BossRow
   alias Aesir.Commons.Utils.ServerTick
   alias Aesir.Net.ItemOnGround
@@ -102,6 +103,7 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
     field :boss_deadlines, BossRespawn.deadlines(), default: %{}
     field :mobs_spawned, boolean(), default: false
     field :mobs_awake, boolean(), default: false
+    field :hard_ai_due, integer()
     field :recently_stopped, %{{atom(), integer()} => non_neg_integer()}, default: %{}
   end
 
@@ -212,9 +214,8 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
     ServerPubSub.subscribe_to_announcements()
     schedule_item_sweep()
     schedule_broadcast(idle_broadcast_interval())
-    schedule_hard_ai()
 
-    {:ok, state}
+    {:ok, schedule_hard_ai(state)}
   end
 
   @doc """
@@ -595,15 +596,16 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
   # The monster hard AI pass, every 100 ms per player on the map
   # (`MobSupervisor.drive_hard_ai/2`); the mobs' own 1 s tick runs the lazy AI.
   @impl true
-  def handle_info(:hard_ai_tick, state) do
-    if state.mobs_awake do
+  def handle_info(:hard_ai_tick, %{mobs_awake: true} = state) do
+    Metrics.mob_ai("mob_dispatch", state.hard_ai_due, fn ->
       MobSupervisor.drive_hard_ai(state.map_name, SpatialIndex.get_players_on_map(state.map_name))
-      schedule_hard_ai()
-    else
-      schedule_hard_ai(idle_broadcast_interval())
-    end
+    end)
 
-    {:noreply, state}
+    {:noreply, schedule_hard_ai(state)}
+  end
+
+  def handle_info(:hard_ai_tick, state) do
+    {:noreply, schedule_hard_ai(state, idle_broadcast_interval())}
   end
 
   @impl true
@@ -1167,8 +1169,11 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
   defp schedule_broadcast(interval), do: Process.send_after(self(), :broadcast_tick, interval)
 
   @hard_ai_interval 100
-  defp schedule_hard_ai(interval \\ @hard_ai_interval),
-    do: Process.send_after(self(), :hard_ai_tick, interval)
+  defp schedule_hard_ai(state, interval \\ @hard_ai_interval) do
+    due = System.monotonic_time(:millisecond) + interval
+    Process.send_after(self(), :hard_ai_tick, interval)
+    %{state | hard_ai_due: due}
+  end
 
   @doc "The per-map delta-snapshot flush interval in milliseconds."
   @spec broadcast_interval() :: pos_integer()

@@ -1,7 +1,7 @@
 defmodule Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler do
   @moduledoc """
   Handles a mob's AI loop: the hard think the map sends per nearby player
-  (`{:ai, {:hard, player_id}}`), the mob's own 1 s `{:ai, :tick}` (the lazy
+  (`{:ai, {:hard, player_id}}`), the mob's own 1 s tick (the lazy
   think), the attack timer and chase resume messages the thinks arm, the
   attacked event's think, sleep/wake suspension of the loop while its map has
   no players, and AI target locks.
@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler do
   a cast resolves.
   """
 
+  alias Aesir.Commons.Metrics
   alias Aesir.ZoneServer.Mmo.MobSkill.Db, as: MobSkillDb
   alias Aesir.ZoneServer.Mmo.MobSkill.Selector, as: MobSkillSelector
   alias Aesir.ZoneServer.Mmo.Skill.Targeting
@@ -33,17 +34,18 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler do
   @hard_think_guard 200
 
   @doc """
-  Processes the periodic `{:ai, :tick}`: dead and dormant mobs drop it, any
-  other mob runs the lazy think (`lazy_think/1`) and reschedules the tick a
-  second later.
+  Processes the periodic tick. Dead and dormant mobs drop it, any other mob
+  runs the lazy think and reschedules the tick a second later. Only scheduled
+  ticks have a monotonic millisecond deadline.
   """
-  @spec handle_ai_tick(MobState.t()) :: {:noreply, MobState.t()}
-  def handle_ai_tick(state) do
-    cond do
-      state.is_dead -> {:noreply, state}
-      not state.ai_awake -> {:noreply, state}
-      true -> {:noreply, state |> timed(&lazy_think/1) |> schedule_ai_tick()}
-    end
+  @spec handle_ai_tick(MobState.t(), integer() | nil) :: {:noreply, MobState.t()}
+  def handle_ai_tick(state, due \\ nil)
+  def handle_ai_tick(%MobState{is_dead: true} = state, _due), do: {:noreply, state}
+  def handle_ai_tick(%MobState{ai_awake: false} = state, _due), do: {:noreply, state}
+
+  def handle_ai_tick(state, due) do
+    updated = Metrics.mob_ai("mob_lazy", due, fn -> timed(state, &lazy_think/1) end)
+    {:noreply, schedule_ai_tick(updated)}
   end
 
   @doc """
@@ -55,8 +57,12 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler do
   def handle_hard_think(%MobState{is_dead: true} = state, _player_id), do: {:noreply, state}
   def handle_hard_think(%MobState{ai_awake: false} = state, _player_id), do: {:noreply, state}
 
-  def handle_hard_think(state, player_id),
-    do: {:noreply, timed(state, &(&1 |> spot(player_id) |> think()))}
+  def handle_hard_think(state, player_id) do
+    updated =
+      Metrics.mob_ai("mob_hard", fn -> timed(state, &(&1 |> spot(player_id) |> think())) end)
+
+    {:noreply, updated}
+  end
 
   @doc """
   Processes the `{:ai, {:attack_timer, at}}` message of the attack timer armed
@@ -424,12 +430,13 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.AiHandler do
     do: {:noreply, timed(state, &AIStateMachine.attack_once(&1, target_ref))}
 
   @doc """
-  Schedules the next `{:ai, :tick}` after `interval` milliseconds (defaults to
+  Schedules the next lazy tick after `interval` milliseconds (defaults to
   the lazy tick interval), stamping the new timer ref on the state.
   """
   @spec schedule_ai_tick(MobState.t(), non_neg_integer()) :: MobState.t()
   def schedule_ai_tick(state, interval \\ @ai_tick_interval) do
-    %{state | ai_timer_ref: Process.send_after(self(), {:ai, :tick}, interval)}
+    due = System.monotonic_time(:millisecond) + interval
+    %{state | ai_timer_ref: Process.send_after(self(), {:ai, {:tick, due}}, interval)}
   end
 
   @doc """

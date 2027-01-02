@@ -613,6 +613,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.MobSession do
 
   # AI: the self-armed periodic tick.
   @impl GenServer
+  def handle_info({:ai, {:tick, due}}, state) when is_integer(due) do
+    AiHandler.handle_ai_tick(state, due)
+  end
+
   def handle_info({:ai, :tick}, state) do
     AiHandler.handle_ai_tick(state)
   end

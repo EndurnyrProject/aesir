@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Unit.Broadcast do
   """
   require Logger
 
+  alias Aesir.Commons.Metrics
   alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Network.MessageRouter
   alias Aesir.ZoneServer.Unit.Player.Directory
@@ -28,10 +29,15 @@ defmodule Aesir.ZoneServer.Unit.Broadcast do
   """
   @spec to_player(integer(), struct()) :: :ok
   def to_player(char_id, packet) do
+    dispatch(char_id, packet)
+    :ok
+  end
+
+  defp dispatch(char_id, packet) do
     with {:error, :not_found} <- UnitRegistry.get_player_pid(char_id),
          {:error, :not_online} <- Directory.whereis(char_id) do
       Logger.debug("Player #{char_id} not found during broadcast, likely disconnected")
-      :ok
+      :not_found
     else
       {:ok, %{pid: pid}} -> PlayerSession.send_packet(pid, packet)
       {:ok, pid} -> PlayerSession.send_packet(pid, packet)
@@ -102,11 +108,20 @@ defmodule Aesir.ZoneServer.Unit.Broadcast do
   end
 
   defp send_to_players(char_ids, packet, opts) do
+    started = if Metrics.enabled?(), do: System.monotonic_time()
     exclude_id = Keyword.get(opts, :exclude_id)
 
-    char_ids
-    |> Enum.reject(&(&1 == exclude_id))
-    |> Enum.each(&to_player(&1, packet))
+    recipients =
+      char_ids
+      |> Enum.reject(&(&1 == exclude_id))
+      |> Enum.count(&(dispatch(&1, packet) == :ok))
+
+    if started do
+      Metrics.elapsed(:"aesir.broadcast.duration", started)
+      Metrics.record(:"aesir.broadcast.recipients", recipients)
+    end
+
+    :ok
   end
 
   defp ensure_area_delivery!(packet) do

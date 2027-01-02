@@ -14,6 +14,7 @@ defmodule Aesir.ZoneServer.Pathfinding do
   `Aesir.ZoneServer.Navigation.RouteSearch` instead.
   """
 
+  alias Aesir.Commons.Metrics
   alias Aesir.ZoneServer.Map.Cell
   alias Aesir.ZoneServer.Map.LineOfSight
   alias Aesir.ZoneServer.Map.MapData
@@ -45,7 +46,24 @@ defmodule Aesir.ZoneServer.Pathfinding do
   """
   @spec find_path(MapData.t(), cell(), cell(), opts()) ::
           {:ok, [cell()]} | {:error, atom()}
-  def find_path(map_data, {start_x, start_y} = start, {goal_x, goal_y} = goal, opts \\ []) do
+  def find_path(map_data, start, goal, opts \\ []) do
+    started = if Metrics.enabled?(), do: System.monotonic_time()
+    result = do_find_path(map_data, start, goal, opts)
+
+    if started do
+      outcome =
+        case result do
+          {:ok, _path} -> "success"
+          {:error, reason} -> Atom.to_string(reason)
+        end
+
+      Metrics.elapsed(:"aesir.pathfinding.duration", started, %{outcome: outcome})
+    end
+
+    result
+  end
+
+  defp do_find_path(map_data, {start_x, start_y} = start, {goal_x, goal_y} = goal, opts) do
     cond do
       not valid_position?(map_data, start_x, start_y) ->
         {:error, :invalid_start}

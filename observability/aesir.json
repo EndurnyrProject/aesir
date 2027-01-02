@@ -334,6 +334,77 @@
       "targets": [
         {"refId": "A", "expr": "rate(aesir_network_payload_bytes[$__rate_interval])", "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}} / {{transport}} / {{direction}}"}
       ]
+    },
+    {
+      "id": 34, "type": "timeseries", "title": "Broadcast fan-out duration",
+      "gridPos": {"x": 0, "y": 128, "w": 8, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s", "min": 0}, "overrides": []},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.50, rate(aesir_broadcast_duration_bucket[$__rate_interval]))", "legendFormat": "p50 {{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}}"},
+        {"refId": "B", "expr": "histogram_quantile(0.95, rate(aesir_broadcast_duration_bucket[$__rate_interval]))", "legendFormat": "p95 {{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}}"},
+        {"refId": "C", "expr": "histogram_quantile(0.99, rate(aesir_broadcast_duration_bucket[$__rate_interval]))", "legendFormat": "p99 {{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}}"}
+      ]
+    },
+    {
+      "id": 35, "type": "timeseries", "title": "Recipients per broadcast",
+      "gridPos": {"x": 8, "y": 128, "w": 8, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.50, rate(aesir_broadcast_recipients_bucket[$__rate_interval]))", "legendFormat": "p50 {{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}}"},
+        {"refId": "B", "expr": "histogram_quantile(0.95, rate(aesir_broadcast_recipients_bucket[$__rate_interval]))", "legendFormat": "p95 {{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}}"},
+        {"refId": "C", "expr": "histogram_quantile(0.99, rate(aesir_broadcast_recipients_bucket[$__rate_interval]))", "legendFormat": "p99 {{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}}"}
+      ]
+    },
+    {
+      "id": 36, "type": "timeseries", "title": "Broadcasts/s",
+      "gridPos": {"x": 16, "y": 128, "w": 8, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "ops", "min": 0}, "overrides": []},
+      "targets": [
+        {"refId": "A", "expr": "rate(aesir_broadcast_duration_count[$__rate_interval])", "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}}"}
+      ]
+    },
+    {
+      "id": 37, "type": "timeseries", "title": "Pathfinding duration",
+      "gridPos": {"x": 0, "y": 136, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s", "min": 0}, "overrides": []},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.50, rate(aesir_pathfinding_duration_bucket[$__rate_interval]))", "legendFormat": "p50 {{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}} / {{outcome}}"},
+        {"refId": "B", "expr": "histogram_quantile(0.95, rate(aesir_pathfinding_duration_bucket[$__rate_interval]))", "legendFormat": "p95 {{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}} / {{outcome}}"},
+        {"refId": "C", "expr": "histogram_quantile(0.99, rate(aesir_pathfinding_duration_bucket[$__rate_interval]))", "legendFormat": "p99 {{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}} / {{outcome}}"}
+      ]
+    },
+    {
+      "id": 38, "type": "timeseries", "title": "Pathfinding calls/s",
+      "gridPos": {"x": 12, "y": 136, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "ops", "min": 0}, "overrides": []},
+      "targets": [
+        {"refId": "A", "expr": "rate(aesir_pathfinding_duration_count[$__rate_interval])", "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}} / {{outcome}}"}
+      ]
+    },
+    {
+      "id": 39, "type": "timeseries", "title": "Mob AI duration",
+      "gridPos": {"x": 0, "y": 144, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s", "min": 0}, "overrides": []},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.50, rate(aesir_mob_ai_duration_bucket[$__rate_interval]))", "legendFormat": "p50 {{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}} / {{kind}}"},
+        {"refId": "B", "expr": "histogram_quantile(0.95, rate(aesir_mob_ai_duration_bucket[$__rate_interval]))", "legendFormat": "p95 {{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}} / {{kind}}"},
+        {"refId": "C", "expr": "histogram_quantile(0.99, rate(aesir_mob_ai_duration_bucket[$__rate_interval]))", "legendFormat": "p99 {{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}} / {{kind}}"}
+      ]
+    },
+    {
+      "id": 40, "type": "timeseries", "title": "Mob AI passes/s",
+      "gridPos": {"x": 12, "y": 144, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "ops", "min": 0}, "overrides": []},
+      "targets": [
+        {"refId": "A", "expr": "rate(aesir_mob_ai_duration_count[$__rate_interval])", "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{aesir_role}} / {{service_instance_id}} / {{kind}}"}
+      ]
     }
   ]
 }

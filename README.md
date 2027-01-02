@@ -107,6 +107,23 @@ missing samples do not mean zero latency. Durations use the server clock only.
   Initial starts and remote takeovers are not local recoveries. Check retries
   and running units when there are no recovery samples.
 
+### Zone simulation
+
+- **Broadcast fan-out duration** covers filtering, session lookup and dispatch,
+  not spatial lookup or network delivery. **Recipients per broadcast** counts
+  session sends after exclusions, including broadcasts that reach no sessions.
+  Compare both with **Broadcasts/s** to separate larger audiences from more
+  frequent broadcasts. Direct sends to one player are excluded.
+- **Pathfinding duration** and **Pathfinding calls/s** cover unit path searches.
+  `no_path` includes searches that exhaust the path window. Invalid endpoints
+  and blocked goals are separate outcomes. A successful search can still exceed
+  the walk distance limit.
+- **Mob AI duration** and **Mob AI passes/s** separate the map's dispatch to
+  nearby mobs (`mob_dispatch`) from each mob's per-player response (`mob_hard`)
+  and periodic work (`mob_lazy`). Compare `mob_dispatch` and `mob_lazy` with
+  **Timer lateness** to distinguish slow work from a late start. Only scheduled
+  ticks on awake maps and mobs contribute lateness, not the scheduled interval.
+
 ### Network diagnostics
 
 Compare native QUIC and browser WebTransport on the same node in Grafana.

@@ -28,12 +28,16 @@ defmodule Aesir.Commons.Metrics do
     :"aesir.input.queue",
     :"aesir.input.wait",
     :"aesir.input.handler",
+    :"aesir.broadcast.duration",
+    :"aesir.pathfinding.duration",
+    :"aesir.mob.ai.duration",
     :"aesir.map.recovery",
     :"aesir.handoff.duration",
     :"aesir.save.duration",
     :"aesir.save.wait",
     :"aesir.timer.lateness"
   ]
+  @histograms [:"aesir.broadcast.recipients" | @durations]
   @query [:aesir, :repo, :query]
   @timings [queue_time: :"aesir.db.queue.duration", query_time: :"aesir.db.query.duration"]
   @seconds System.convert_time_unit(1, :second, :native)
@@ -51,6 +55,12 @@ defmodule Aesir.Commons.Metrics do
       :otel_meter.create_counter(meter, :"aesir.network.payload_bytes", %{unit: :By})
 
       for name <- @counters, do: :otel_meter.create_counter(meter, name, %{})
+
+      :otel_meter.create_histogram(meter, :"aesir.broadcast.recipients", %{
+        advisory_params: %{
+          explicit_bucket_boundaries: [0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024]
+        }
+      })
 
       for name <- Keyword.values(@timings) ++ @durations do
         :otel_meter.create_histogram(meter, name, %{
@@ -146,7 +156,7 @@ defmodule Aesir.Commons.Metrics do
     end
   end
 
-  def handle_event(@zone, %{name: name, value: value}, attrs, meter) when name in @durations do
+  def handle_event(@zone, %{name: name, value: value}, attrs, meter) when name in @histograms do
     :otel_histogram.record(%{}, meter, name, value, attrs)
   end
 
@@ -156,7 +166,7 @@ defmodule Aesir.Commons.Metrics do
 
   @doc "Emits a bounded zone measurement. Durations are in seconds."
   @spec record(atom(), number(), map()) :: :ok
-  def record(name, value, attrs \\ %{}) when name in @durations or name in @counters do
+  def record(name, value, attrs \\ %{}) when name in @histograms or name in @counters do
     :telemetry.execute(@zone, %{name: name, value: value}, attrs)
   end
 
@@ -171,6 +181,20 @@ defmodule Aesir.Commons.Metrics do
   def timer(kind, due) do
     late = max(System.monotonic_time(:millisecond) - due, 0)
     record(:"aesir.timer.lateness", late / 1000, %{kind: kind})
+  end
+
+  @doc "Times a mob AI pass, recording lateness only for scheduled work."
+  @spec mob_ai(String.t(), integer() | nil, (-> result)) :: result when result: var
+  def mob_ai(kind, due \\ nil, run) do
+    if enabled?() do
+      if due, do: timer(kind, due)
+      start = System.monotonic_time()
+      result = run.()
+      elapsed(:"aesir.mob.ai.duration", start, %{kind: kind})
+      result
+    else
+      run.()
+    end
   end
 
   @doc "Whether this VM has an export reader."
