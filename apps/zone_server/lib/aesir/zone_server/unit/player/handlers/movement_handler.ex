@@ -6,6 +6,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
 
   require Logger
 
+  alias Aesir.Commons.Metrics
   alias Aesir.Net.ItemOnGround
   alias Aesir.Net.ItemVanished
   alias Aesir.Net.Knockback
@@ -1793,7 +1794,22 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MovementHandler do
       updated_game_state
     )
 
+    record_visibility(updated_game_state)
     updated_game_state
+  end
+
+  defp record_visibility(player) do
+    if Metrics.enabled?(), do: Metrics.record(:"aesir.visibility.entities", nearby_count(player))
+  end
+
+  defp nearby_count(player) do
+    self_count = if MapSet.member?(player.visible_players, player.character_id), do: 1, else: 0
+
+    MapSet.size(player.visible_players) - self_count + MapSet.size(player.visible_mobs) +
+      MapSet.size(player.visible_homunculi) + MapSet.size(player.visible_pets) +
+      MapSet.size(player.visible_npcs) + MapSet.size(player.visible_shops) +
+      MapSet.size(player.visible_warps) + MapSet.size(player.visible_items) +
+      MapSet.size(player.visible_skill_units)
   end
 
   defp update_skill_unit_visibility(game_state) do

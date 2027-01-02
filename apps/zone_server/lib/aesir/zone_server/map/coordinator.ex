@@ -571,14 +571,7 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
 
     state =
       if has_observers do
-        {deliveries, recently_stopped} =
-          flush_snapshots(state.map_name, state.recently_stopped, ServerTick.now())
-
-        Enum.each(deliveries, fn {pid, chunks} ->
-          Enum.each(chunks, &PlayerSession.send_packet(pid, &1))
-        end)
-
-        %{state | recently_stopped: recently_stopped}
+        deliver_snapshots(state)
       else
         # Nobody is observing: keep the dirty set from accumulating while mobs
         # finish their walks, but skip snapshot building entirely.
@@ -638,6 +631,26 @@ defmodule Aesir.ZoneServer.Map.Coordinator do
   end
 
   defp delete_expired_pet(%GroundItem{}), do: :ok
+
+  defp deliver_snapshots(state) do
+    started = if Metrics.enabled?(), do: System.monotonic_time()
+
+    {deliveries, recently_stopped} =
+      flush_snapshots(state.map_name, state.recently_stopped, ServerTick.now())
+
+    chunks_sent =
+      Enum.reduce(deliveries, 0, fn {pid, chunks}, total ->
+        Enum.each(chunks, &PlayerSession.send_packet(pid, &1))
+        total + length(chunks)
+      end)
+
+    if started do
+      Metrics.elapsed(:"aesir.snapshot.flush.duration", started)
+      Metrics.record(:"aesir.snapshot.flush.chunks", chunks_sent)
+    end
+
+    %{state | recently_stopped: recently_stopped}
+  end
 
   @doc """
   Computes the per-observer delta-snapshot deliveries for one flush.

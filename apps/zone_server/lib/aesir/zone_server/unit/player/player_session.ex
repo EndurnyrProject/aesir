@@ -1510,6 +1510,11 @@ defmodule Aesir.ZoneServer.Unit.Player.PlayerSession do
     {:noreply, NpcInteractionHandler.script_ended(state)}
   end
 
+  def handle_info({:initial_snapshot, connection, ref}, state) when is_pid(connection) do
+    if state.connection_pid == connection, do: send(connection, {:initial_snapshot, :finish, ref})
+    {:noreply, state}
+  end
+
   # A frame of a script running in its own process, already routed, or one of
   # this session's own while its client is on the way to another node.
   @impl true

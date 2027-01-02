@@ -111,6 +111,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
   end
 
   def handle_map_loaded(%{connection_pid: connection_pid} = state) do
+    snapshot =
+      if state.game_state.pending_map_load == :login and connection_pid != self() and
+           Metrics.enabled?() do
+        ref = make_ref()
+        send(connection_pid, {:initial_snapshot, :start, ref})
+        ref
+      end
+
     Knowledge.login(state.game_state)
     {:noreply, state} = StatsManager.handle_recalculate_stats(state)
     game_state = state.game_state
@@ -176,6 +184,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.MapLoadHandler do
     |> tap(fn
       {:noreply, %{game_state: %{pending_map_load: nil}}}
       when game_state.pending_map_load == :login ->
+        # The visibility pass queues spawn casts back to this session. Finish behind them.
+        if snapshot, do: send(self(), {:initial_snapshot, connection_pid, snapshot})
         Metrics.entry(:world_entry, :success)
 
       _ ->

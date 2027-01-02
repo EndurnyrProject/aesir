@@ -27,6 +27,7 @@ defmodule Aesir.Commons.Network.QuicConnection do
   require Logger
 
   alias Aesir.Commons.InterServer.PubSub
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.Network.QuinnetCodec
   alias Aesir.Commons.Network.WebTransportSession
   alias Aesir.Net.Envelope
@@ -60,6 +61,7 @@ defmodule Aesir.Commons.Network.QuicConnection do
       field :stream_buffers, %{integer() => binary()}, default: %{}
       field :out_streams, %{atom() => integer()}, default: %{}
       field :out_seq, non_neg_integer(), default: 0
+      field :initial_snapshot, {reference(), integer(), non_neg_integer()}
       field :client_id, non_neg_integer()
       field :account_id, non_neg_integer()
       field :session_monitor_ref, reference()
@@ -179,6 +181,19 @@ defmodule Aesir.Commons.Network.QuicConnection do
   def handle_info(:close_detached, %State{detached?: true} = state),
     do: {:stop, :normal, %State{state | close_reason: "redirect_timeout"}}
 
+  def handle_info({:initial_snapshot, :start, ref}, %State{} = state) do
+    {:noreply, %State{state | initial_snapshot: {ref, System.monotonic_time(), 0}}}
+  end
+
+  def handle_info(
+        {:initial_snapshot, :finish, ref},
+        %State{initial_snapshot: {ref, start, bytes}} = state
+      ) do
+    Metrics.elapsed(:"aesir.snapshot.initial.duration", start)
+    Metrics.record(:"aesir.snapshot.initial.bytes", bytes)
+    {:noreply, %State{state | initial_snapshot: nil}}
+  end
+
   def handle_info({:send, channel, {_tag, _message} = response}, %State{} = state) do
     {:noreply, send_response(state, channel, response)}
   end
@@ -297,11 +312,20 @@ defmodule Aesir.Commons.Network.QuicConnection do
 
   @spec send_response(State.t(), QuinnetCodec.channel(), response()) :: State.t()
   defp send_response(%State{} = state, channel, {tag, message}) do
-    {:ok, iodata, _size} = Envelope.encode(%Envelope{seq: state.out_seq, body: {tag, message}})
+    {:ok, iodata, size} = Envelope.encode(%Envelope{seq: state.out_seq, body: {tag, message}})
     payload = IO.iodata_to_binary(iodata)
-    state = %State{state | out_seq: state.out_seq + 1}
+
+    state = %State{
+      state
+      | out_seq: state.out_seq + 1,
+        initial_snapshot: add_bytes(state.initial_snapshot, size)
+    }
+
     send_on_channel(state, channel, payload)
   end
+
+  defp add_bytes(nil, _size), do: nil
+  defp add_bytes({ref, start, bytes}, size), do: {ref, start, bytes + size}
 
   @spec send_on_channel(State.t(), QuinnetCodec.channel(), binary()) :: State.t()
   defp send_on_channel(%State{} = state, :snapshots, payload) do

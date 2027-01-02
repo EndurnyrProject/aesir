@@ -29,6 +29,8 @@ defmodule Aesir.Commons.Metrics do
     :"aesir.input.wait",
     :"aesir.input.handler",
     :"aesir.broadcast.duration",
+    :"aesir.snapshot.initial.duration",
+    :"aesir.snapshot.flush.duration",
     :"aesir.pathfinding.duration",
     :"aesir.mob.ai.duration",
     :"aesir.map.recovery",
@@ -37,7 +39,12 @@ defmodule Aesir.Commons.Metrics do
     :"aesir.save.wait",
     :"aesir.timer.lateness"
   ]
-  @histograms [:"aesir.broadcast.recipients" | @durations]
+  @counts [
+    :"aesir.broadcast.recipients",
+    :"aesir.visibility.entities",
+    :"aesir.snapshot.flush.chunks"
+  ]
+  @histograms @counts ++ @durations ++ [:"aesir.snapshot.initial.bytes"]
   @query [:aesir, :repo, :query]
   @timings [queue_time: :"aesir.db.queue.duration", query_time: :"aesir.db.query.duration"]
   @seconds System.convert_time_unit(1, :second, :native)
@@ -56,9 +63,18 @@ defmodule Aesir.Commons.Metrics do
 
       for name <- @counters, do: :otel_meter.create_counter(meter, name, %{})
 
-      :otel_meter.create_histogram(meter, :"aesir.broadcast.recipients", %{
+      for name <- @counts do
+        :otel_meter.create_histogram(meter, name, %{
+          advisory_params: %{
+            explicit_bucket_boundaries: [0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024]
+          }
+        })
+      end
+
+      :otel_meter.create_histogram(meter, :"aesir.snapshot.initial.bytes", %{
+        unit: :By,
         advisory_params: %{
-          explicit_bucket_boundaries: [0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024]
+          explicit_bucket_boundaries: Enum.map(9..20, &Integer.pow(2, &1))
         }
       })
 

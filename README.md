@@ -124,6 +124,22 @@ missing samples do not mean zero latency. Durations use the server clock only.
   **Timer lateness** to distinguish slow work from a late start. Only scheduled
   ticks on awake maps and mobs contribute lateness, not the scheduled interval.
 
+### World snapshots and visibility
+
+- **Initial snapshot duration** and **Initial snapshot bytes** measure the login
+  burst at the connection, from the map-loaded acknowledgement through the
+  queued spawn messages. Bytes count encoded Protobuf envelopes, even if a send
+  fails. The window can include interleaved traffic. It excludes later updates,
+  repeated acknowledgements, warps and client rendering time.
+- **Nearby entities** samples each visibility refresh, not each player equally.
+  It counts other players, mobs, companions, NPCs, shops, warps, ground items
+  and skill groups in view. Compare it with fan-out when a crowded area slows.
+- **Map flush duration** covers draining changes, building delta snapshots and
+  dispatching chunks to player sessions. **Chunks per flush** counts all
+  recipients' chunks. Observed maps can flush zero chunks; maps without
+  observers skip this work. Compare duration with the active interval (100 ms
+  by default), not the network latency.
+
 ### Network diagnostics
 
 Compare native QUIC and browser WebTransport on the same node in Grafana.
