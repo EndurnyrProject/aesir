@@ -25,6 +25,8 @@ defmodule Aesir.Commons.Metrics do
     :"aesir.guild.invitations",
     :"aesir.guild.alliances",
     :"aesir.guild.levels",
+    :"aesir.woe.sieges",
+    :"aesir.woe.emperium_breaks",
     :"aesir.zeny.amount",
     :"aesir.zeny.operations",
     :"aesir.trade.outcomes",
@@ -227,8 +229,10 @@ defmodule Aesir.Commons.Metrics do
   @spec enabled?() :: boolean()
   def enabled?, do: Application.get_env(:opentelemetry_experimental, :readers, []) != []
 
-  @doc "Registers a local observation sampled by the reader, skipping missing values."
-  @spec gauge(atom(), (-> number() | nil), map()) :: term()
+  @typep observation :: number() | [{number(), map()}] | nil
+
+  @doc "Samples a local value or several labeled values together, skipping missing observations."
+  @spec gauge(atom(), (-> observation()), map()) :: term()
   def gauge(name, measure, opts \\ %{}) do
     :otel_meter.create_observable_gauge(
       :opentelemetry_experimental.get_meter(),
@@ -240,10 +244,11 @@ defmodule Aesir.Commons.Metrics do
   end
 
   @doc false
-  @spec observe((-> number() | nil)) :: [{number(), map()}]
+  @spec observe((-> observation())) :: [{number(), map()}]
   def observe(measure) do
     case measure.() do
       nil -> []
+      values when is_list(values) -> values
       value -> [{value, %{}}]
     end
   end

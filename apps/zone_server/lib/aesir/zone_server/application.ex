@@ -13,6 +13,7 @@ defmodule Aesir.ZoneServer.Application do
   alias Aesir.ZoneServer.Config.Network, as: NetworkConfig
   alias Aesir.ZoneServer.Config.ServerInfo, as: ServerInfoConfig
   alias Aesir.ZoneServer.Map.MapManager
+  alias Aesir.ZoneServer.Mmo.Woe.Server, as: WoeServer
   alias Aesir.ZoneServer.Unit.Player.PlayerSupervisor
 
   @test Mix.env() == :test
@@ -67,6 +68,7 @@ defmodule Aesir.ZoneServer.Application do
     |> tap(fn
       {:ok, _pid} ->
         Metrics.observe_sessions(&PlayerSupervisor.census/0)
+        WoeServer.observe_metrics()
         ip = NetworkConfig.bind_ip()
         port = NetworkConfig.port()
 

@@ -38,6 +38,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Server do
   require Logger
 
   alias Aesir.Commons.GameMode
+  alias Aesir.Commons.Metrics
   alias Aesir.ZoneServer.Announcement
   alias Aesir.ZoneServer.Announcement.Flags
   alias Aesir.ZoneServer.Config
@@ -62,6 +63,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Server do
   alias Aesir.ZoneServer.Unit.Mob.MobSupervisor
   alias Aesir.ZoneServer.Unit.Player.PlayerSession
   alias Aesir.ZoneServer.Unit.Player.PlayerState
+  alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
   @emperium_mob_id 1288
@@ -110,6 +112,37 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Server do
     GenServer.call(via_name(), :active?)
   end
 
+  @doc "Registers per-node siege state and concurrent castle participation with the metrics reader."
+  @spec observe_metrics() :: :ok
+  def observe_metrics do
+    if Metrics.enabled?() do
+      Metrics.gauge(:"aesir.woe.active", &siege_status/0)
+      Metrics.gauge(:"aesir.woe.participants", &participation/0)
+    end
+
+    :ok
+  end
+
+  defp siege_status, do: if(MapFlags.agit?(), do: 1, else: 0)
+
+  defp participation do
+    castles = if MapFlags.agit?(), do: local_castles(), else: []
+
+    {accounts, guilds} =
+      for castle <- castles,
+          CastleStore.get(castle.id).siege_active?,
+          id <- SpatialIndex.get_players_on_map(castle.map),
+          {account, guild} <- [UnitRegistry.player_affiliation(id, castle.map)],
+          reduce: {MapSet.new(), MapSet.new()} do
+        {accounts, guilds} -> {MapSet.put(accounts, account), MapSet.put(guilds, guild)}
+      end
+
+    [
+      {MapSet.size(accounts), %{kind: "accounts"}},
+      {MapSet.size(MapSet.delete(guilds, 0)), %{kind: "guilds"}}
+    ]
+  end
+
   @impl true
   def init(:ok) do
     :ok = Lifecycle.subscribe()
@@ -136,6 +169,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Server do
         MapFlags.set_agit(true)
         arm_all_castles()
         announce_woe("WoE has begun")
+        Metrics.record(:"aesir.woe.sieges", 1, %{event: "started"})
         %{state | active?: true}
       end
 
@@ -151,6 +185,7 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Server do
         disarm_all_castles()
         announce_woe("WoE has ended")
         announce_owners()
+        Metrics.record(:"aesir.woe.sieges", 1, %{event: "ended"})
         %{state | active?: false, respawn_timers: %{}}
       else
         state
@@ -370,6 +405,8 @@ defmodule Aesir.ZoneServer.Mmo.Woe.Server do
 
     case CastleStore.claim_break(castle.id, unit_id, guild_id) do
       {:ok, castle_state} ->
+        outcome = if guild_id, do: "captured", else: "retained"
+        Metrics.record(:"aesir.woe.emperium_breaks", 1, %{outcome: outcome})
         {:noreply, settle_break(castle, guild_id, previous_owner, castle_state, state)}
 
       {:error, _reason} ->

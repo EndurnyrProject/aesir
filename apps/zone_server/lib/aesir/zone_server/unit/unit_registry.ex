@@ -528,6 +528,17 @@ defmodule Aesir.ZoneServer.Unit.UnitRegistry do
     :ok
   end
 
+  @doc "Reads a loaded player's account and guild on this map without copying the player state."
+  @spec player_affiliation(unit_id(), String.t()) :: {pos_integer(), non_neg_integer()} | nil
+  def player_affiliation(id, map) do
+    fields = %{map_name: map, pending_map_load: nil, account_id: :"$1", guild_id: :"$2"}
+
+    case :ets.match(table_for(:unit_registry), {{:player, id}, PlayerState, fields, :_}) do
+      [[account, guild]] when is_integer(account) and account > 0 -> {account, guild}
+      _ -> nil
+    end
+  end
+
   @doc "Checks a player's job without copying inventory and equipment into the hit resolver."
   @spec player_job_id(integer()) :: non_neg_integer() | nil
   def player_job_id(id) do

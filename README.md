@@ -202,6 +202,18 @@ per guild. Switching to hostility or disbanding also breaks alliances.
 **Guild levels gained** counts every level gained, even when one EXP contribution
 advances several levels.
 
+**War of Emperium** shows the actual siege window on each zone node (`1` active,
+`0` inactive). A start or end counts once per node, not once per castle. Do not
+sum these transitions across nodes to count sieges. **Emperium breaks** counts
+only claims accepted for the current live Emperium. `captured` means the castle
+changed hands in the running game, not that its asynchronous save finished.
+`retained` means ownership did not change, even if the castle was unowned.
+
+**WoE participants** samples distinct accounts and guilds present on local
+castles under siege. Unguilded players count only toward accounts. These are
+concurrent counts, not unique attendance over the whole siege. Brief visits
+can fall between samples, and the same guild can be present on several nodes.
+
 Zeny amounts and operation counts use the change in balance. Compare sources
 and sinks for NPC shops, scripts (including service fees), skill casts,
 refinement, death penalties and vending tax. Keep `admin` adjustments separate.
