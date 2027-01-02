@@ -1,10 +1,11 @@
 defmodule Aesir.Commons.Metrics do
   @moduledoc """
-  Node-local OpenTelemetry instruments. Game code emits entry events without
+  Node-local OpenTelemetry instruments. Aesir emits telemetry events without
   knowing whether export is enabled or where the reader sends measurements.
   """
 
   @entry [:aesir, :entry]
+  @network [:aesir, :network]
   @zone [:aesir, :zone, :measurement]
   @counters [
     :"aesir.input.deferred",
@@ -44,6 +45,10 @@ defmodule Aesir.Commons.Metrics do
       meter = :opentelemetry_experimental.get_meter()
 
       :otel_meter.create_counter(meter, :"aesir.entry.outcomes", %{})
+      :otel_meter.create_counter(meter, :"aesir.network.connections", %{})
+      :otel_meter.create_counter(meter, :"aesir.network.errors", %{})
+      :otel_meter.create_counter(meter, :"aesir.network.messages", %{})
+      :otel_meter.create_counter(meter, :"aesir.network.payload_bytes", %{unit: :By})
 
       for name <- @counters, do: :otel_meter.create_counter(meter, name, %{})
 
@@ -79,7 +84,7 @@ defmodule Aesir.Commons.Metrics do
 
       :telemetry.attach_many(
         __MODULE__,
-        [@entry, @query, @zone],
+        [@entry, @network, @query, @zone],
         &__MODULE__.handle_event/4,
         meter
       )
@@ -120,6 +125,19 @@ defmodule Aesir.Commons.Metrics do
       stage: Atom.to_string(stage),
       outcome: Atom.to_string(outcome)
     })
+  end
+
+  def handle_event(@network, %{bytes: bytes}, attrs, meter) do
+    :otel_counter.add(%{}, meter, :"aesir.network.messages", 1, attrs)
+    :otel_counter.add(%{}, meter, :"aesir.network.payload_bytes", bytes, attrs)
+  end
+
+  def handle_event(@network, %{connections: count}, attrs, meter) do
+    :otel_counter.add(%{}, meter, :"aesir.network.connections", count, attrs)
+  end
+
+  def handle_event(@network, %{errors: count}, attrs, meter) do
+    :otel_counter.add(%{}, meter, :"aesir.network.errors", count, attrs)
   end
 
   def handle_event(@query, measurements, _metadata, meter) do

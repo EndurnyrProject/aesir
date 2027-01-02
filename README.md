@@ -107,6 +107,23 @@ missing samples do not mean zero latency. Durations use the server clock only.
   Initial starts and remote takeovers are not local recoveries. Check retries
   and running units when there are no recovery samples.
 
+### Network diagnostics
+
+Compare native QUIC and browser WebTransport on the same node in Grafana.
+
+- **Connection starts and stops/s** counts connection owner processes, not
+  successful handshakes or unique players. Stops show the observed reason.
+  A killed process can miss cleanup, so don't subtract these rates to infer
+  open connections.
+- **Network messages/s** and **Network payload bytes/s** count complete Protobuf
+  envelopes decoded with a body (`in`) or accepted by the transport (`out`).
+  They exclude framing, the client ID handshake and retransmissions. An accepted
+  send doesn't confirm client delivery.
+- **Network errors/s** separates malformed frames and envelopes, unsupported
+  datagrams, stream open failures and refused writes. `send_queue_full` means
+  the transport couldn't accept a write. Compare it with outbound volume and
+  disconnects before attributing lag to the simulation.
+
 ### Gameplay and economy
 
 [Gameplay and economy](http://127.0.0.1:3000/d/aesir-gameplay) shows per-minute

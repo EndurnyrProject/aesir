@@ -28,6 +28,7 @@ defmodule Aesir.Commons.Network.QuicConnection do
 
   alias Aesir.Commons.InterServer.PubSub
   alias Aesir.Commons.Network.QuinnetCodec
+  alias Aesir.Commons.Network.WebTransportSession
   alias Aesir.Net.Envelope
 
   @type response :: {atom(), struct()}
@@ -63,6 +64,7 @@ defmodule Aesir.Commons.Network.QuicConnection do
       field :account_id, non_neg_integer()
       field :session_monitor_ref, reference()
       field :detached?, boolean(), default: false
+      field :close_reason, String.t(), default: "other"
     end
   end
 
@@ -79,6 +81,7 @@ defmodule Aesir.Commons.Network.QuicConnection do
     }
 
     Process.monitor(state.conn)
+    network(state, %{connections: 1}, %{event: "started"})
     {:ok, state}
   end
 
@@ -95,7 +98,8 @@ defmodule Aesir.Commons.Network.QuicConnection do
 
       {:error, reason} ->
         Logger.warning("QuicConnection closing stream #{sid}: #{inspect(reason)}")
-        {:stop, :normal, state}
+        cause = if match?({:handler, _}, reason), do: "handler_error", else: "protocol_error"
+        {:stop, :normal, %State{state | close_reason: cause}}
     end
   end
 
@@ -117,9 +121,12 @@ defmodule Aesir.Commons.Network.QuicConnection do
         end
 
       {:ok, _channel_id, _payload} ->
+        network_error(state, "unsupported_datagram")
         {:noreply, state}
 
       {:error, :empty_datagram} ->
+        # WebTransport primes its router with an empty datagram.
+        if state.transport != WebTransportSession, do: network_error(state, "empty_datagram")
         {:noreply, state}
     end
   end
@@ -131,12 +138,12 @@ defmodule Aesir.Commons.Network.QuicConnection do
 
   def handle_info({:quic, conn, {:closed, reason}}, %State{conn: conn} = state) do
     Logger.debug("QuicConnection closed: #{inspect(reason)}")
-    {:stop, :normal, state}
+    {:stop, :normal, %State{state | close_reason: "closed"}}
   end
 
   def handle_info({:quic, conn, {:transport_error, code, reason}}, %State{conn: conn} = state) do
     Logger.warning("QuicConnection transport error #{inspect(code)}: #{inspect(reason)}")
-    {:stop, :normal, state}
+    {:stop, :normal, %State{state | close_reason: "transport_error"}}
   end
 
   def handle_info({:quic, conn, _event}, %State{conn: conn} = state) do
@@ -144,7 +151,7 @@ defmodule Aesir.Commons.Network.QuicConnection do
   end
 
   def handle_info({:DOWN, _ref, :process, conn, _reason}, %State{conn: conn} = state) do
-    {:stop, :normal, state}
+    {:stop, :normal, %State{state | close_reason: "connection_down"}}
   end
 
   def handle_info(
@@ -152,7 +159,7 @@ defmodule Aesir.Commons.Network.QuicConnection do
         %State{session_monitor_ref: ref} = state
       ) do
     Logger.debug("QuicConnection closing: player session ended (#{inspect(reason)})")
-    {:stop, :normal, state}
+    {:stop, :normal, %State{state | close_reason: "session_down"}}
   end
 
   def handle_info(:session_moved, %State{detached?: false} = state) do
@@ -169,7 +176,8 @@ defmodule Aesir.Commons.Network.QuicConnection do
      }}
   end
 
-  def handle_info(:close_detached, %State{detached?: true} = state), do: {:stop, :normal, state}
+  def handle_info(:close_detached, %State{detached?: true} = state),
+    do: {:stop, :normal, %State{state | close_reason: "redirect_timeout"}}
 
   def handle_info({:send, channel, {_tag, _message} = response}, %State{} = state) do
     {:noreply, send_response(state, channel, response)}
@@ -186,7 +194,9 @@ defmodule Aesir.Commons.Network.QuicConnection do
   def handle_info(_msg, state), do: {:noreply, state}
 
   @impl GenServer
-  def terminate(_reason, %State{} = state) do
+  def terminate(reason, %State{} = state) do
+    cause = if reason == :kicked, do: "kicked", else: state.close_reason
+    network(state, %{connections: 1}, %{event: "stopped", reason: cause})
     state.transport.close(state.conn, :normal)
     :ok
   rescue
@@ -205,7 +215,8 @@ defmodule Aesir.Commons.Network.QuicConnection do
       {:more, leftover} ->
         {:ok, state, leftover}
 
-      {:error, _} = error ->
+      {:error, reason} = error ->
+        network_error(state, Atom.to_string(reason))
         error
     end
   end
@@ -217,13 +228,17 @@ defmodule Aesir.Commons.Network.QuicConnection do
 
     case Envelope.decode(payload) do
       {:ok, %Envelope{body: {_tag, message}}} ->
+        if channel == :unknown, do: network_error(state, "unknown_channel")
+        network(state, %{bytes: byte_size(payload)}, %{direction: "in"})
         apply_handler(state, channel, message)
 
       {:ok, %Envelope{body: nil}} ->
+        network_error(state, "empty_envelope")
         Logger.warning("QuicConnection: empty envelope body on #{channel}")
         {:ok, state}
 
       {:error, reason} ->
+        network_error(state, "invalid_envelope")
         {:error, {:decode, reason}}
     end
   end
@@ -291,7 +306,8 @@ defmodule Aesir.Commons.Network.QuicConnection do
   @spec send_on_channel(State.t(), QuinnetCodec.channel(), binary()) :: State.t()
   defp send_on_channel(%State{} = state, :snapshots, payload) do
     datagram = QuinnetCodec.encode_datagram(QuinnetCodec.channel_id(:snapshots), payload)
-    state.transport.send_datagram(state.conn, datagram)
+    result = state.transport.send_datagram(state.conn, datagram)
+    record_send(state, result, "datagram_send", payload)
     state
   end
 
@@ -299,10 +315,12 @@ defmodule Aesir.Commons.Network.QuicConnection do
     case out_stream(state, channel) do
       {:ok, sid, state} ->
         frame = QuinnetCodec.encode_reliable(QuinnetCodec.channel_id(channel), payload)
-        state.transport.send_data(state.conn, sid, frame, false)
+        result = state.transport.send_data(state.conn, sid, frame, false)
+        record_send(state, result, "stream_send", payload)
         state
 
       {:error, reason} ->
+        network_error(state, "stream_open")
         Logger.warning("QuicConnection failed to open #{channel} stream: #{inspect(reason)}")
         state
     end
@@ -333,19 +351,36 @@ defmodule Aesir.Commons.Network.QuicConnection do
     case state.transport.open_stream(state.conn) do
       {:ok, sid} ->
         client_id = :rand.uniform(0xFFFF_FFFF)
-
-        state.transport.send_data(
-          state.conn,
-          sid,
-          QuinnetCodec.encode_client_id(client_id),
-          false
-        )
+        frame = QuinnetCodec.encode_client_id(client_id)
+        result = state.transport.send_data(state.conn, sid, frame, false)
+        record_send(state, result, "client_id_send")
 
         %State{state | client_id: client_id}
 
       {:error, reason} ->
+        network_error(state, "client_id_open")
         Logger.warning("QuicConnection failed to send client id: #{inspect(reason)}")
         state
     end
+  end
+
+  defp record_send(state, result, operation, payload \\ nil)
+
+  defp record_send(_state, :ok, _operation, nil), do: :ok
+
+  defp record_send(state, :ok, _operation, payload),
+    do: network(state, %{bytes: byte_size(payload)}, %{direction: "out"})
+
+  defp record_send(state, {:error, :send_queue_full}, _operation, _payload),
+    do: network_error(state, "send_queue_full")
+
+  defp record_send(state, {:error, _reason}, operation, _payload),
+    do: network_error(state, operation)
+
+  defp network_error(state, reason), do: network(state, %{errors: 1}, %{reason: reason})
+
+  defp network(state, measurements, attrs) do
+    transport = if state.transport == WebTransportSession, do: "webtransport", else: "quic"
+    :telemetry.execute([:aesir, :network], measurements, Map.put(attrs, :transport, transport))
   end
 end
