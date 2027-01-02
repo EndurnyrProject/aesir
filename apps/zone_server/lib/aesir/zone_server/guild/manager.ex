@@ -30,6 +30,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
 
   alias Aesir.Commons.Cluster
   alias Aesir.Commons.Cluster.Entry
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Guild, as: GuildModel
   alias Aesir.Commons.Models.GuildActivityLog
@@ -103,6 +104,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
 
     case Repo.transaction(multi) do
       {:ok, %{guild: guild}} ->
+        record_event("created")
         master_member = Member.from_character(master_character, true, @master_index)
         finish_create(guild, [master_member], position_map(positions))
 
@@ -289,8 +291,10 @@ defmodule Aesir.ZoneServer.Guild.Manager do
     |> Repo.all()
   end
 
-  defp log_lost_relation({peer_id, "ally"}, name),
-    do: Activity.log(peer_id, :alliance_broken, %{subject: name})
+  defp log_lost_relation({peer_id, "ally"}, name) do
+    Metrics.record(:"aesir.guild.alliances", 1, %{event: "broken"})
+    Activity.log(peer_id, :alliance_broken, %{subject: name})
+  end
 
   defp log_lost_relation({peer_id, "antagonist"}, name),
     do: Activity.log(peer_id, :antagonist_removed, %{subject: name})
@@ -313,8 +317,12 @@ defmodule Aesir.ZoneServer.Guild.Manager do
 
   defp disband_reply(guild_id, state) do
     case delete_guild_cascade(guild_id) do
-      :ok -> {{:ok, state}, state}
-      {:error, reason} -> {{:error, reason}, state}
+      :ok ->
+        record_event("disbanded")
+        {{:ok, state}, state}
+
+      {:error, reason} ->
+        {{:error, reason}, state}
     end
   end
 
@@ -368,6 +376,8 @@ defmodule Aesir.ZoneServer.Guild.Manager do
     else
       case persist_member_join(state.guild_id, character) do
         :ok ->
+          record_event("joined")
+
           member = %{
             Member.from_character(character, true, @newbie_position)
             | slot: State.free_slot(state),
@@ -422,6 +432,8 @@ defmodule Aesir.ZoneServer.Guild.Manager do
       Map.has_key?(state.members, char_id) ->
         case persist_member_reset(char_id) do
           :ok ->
+            record_event("left")
+
             new_state =
               record(
                 %State{state | members: Map.delete(state.members, char_id)},
@@ -482,6 +494,8 @@ defmodule Aesir.ZoneServer.Guild.Manager do
       true ->
         case persist_expel(state.guild_id, target_char_id, reason) do
           :ok ->
+            record_event("expelled")
+
             new_state =
               record(
                 %State{state | members: Map.delete(state.members, target_char_id)},
@@ -636,6 +650,7 @@ defmodule Aesir.ZoneServer.Guild.Manager do
 
     case persist_contribution(new_state, credited) do
       :ok when levels_gained > 0 ->
+        Metrics.record(:"aesir.guild.levels", levels_gained)
         new_state = record(new_state, :level_up, %{level: level})
         {{:leveled, new_state}, new_state}
 
@@ -1112,6 +1127,8 @@ defmodule Aesir.ZoneServer.Guild.Manager do
         :ok
     end
   end
+
+  defp record_event(event), do: Metrics.record(:"aesir.guild.events", 1, %{event: event})
 
   # An activity entry is never worth failing the change it describes: a row
   # that cannot be written is logged and skipped.

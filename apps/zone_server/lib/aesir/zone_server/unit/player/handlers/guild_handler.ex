@@ -42,6 +42,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
 
   require Logger
 
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Guild, as: GuildModel
   alias Aesir.Net.GuildActionResult
@@ -346,6 +347,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
         owner: owner
       }
 
+      record_invitation("delivered")
       {:reply, :ok, %{state | pending_guild_invite: pending}}
     end
   end
@@ -412,6 +414,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
         requester_char_id: request.requester_char_id
       }
 
+      Metrics.record(:"aesir.guild.alliances", 1, %{event: "requested"})
       {:reply, :ok, %{state | pending_alliance_request: pending}}
     else
       {:error, _reason} = error -> {:reply, error, state}
@@ -456,6 +459,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
   def refuse_pending(state), do: state |> refuse_invite() |> refuse_alliance_request()
 
   defp refuse_invite(%{pending_guild_invite: %{} = invite} = state) do
+    record_invitation("cleared")
     notify_asker(invite.inviter_char_id, "invite_result", {:error, :invite_declined})
     %{state | pending_guild_invite: nil}
   end
@@ -656,7 +660,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
     })
   end
 
+  defp record_invitation(event),
+    do: Metrics.record(:"aesir.guild.invitations", 1, %{event: event})
+
   defp resolve_invite(false, invite, state) do
+    record_invitation("declined")
     notify_asker(invite.inviter_char_id, "invite_result", {:error, :invite_declined})
     ack_result(state, "invite_response", :ok)
   end
@@ -673,6 +681,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
         )
       end
 
+    record_invitation(if match?({:ok, _}, result), do: "accepted", else: "join_failed")
     inviter = invite.inviter_char_id
 
     case result do
@@ -694,6 +703,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.GuildHandler do
 
   defp decline_alliance(request) do
     with :ok <- require_still_asking(request) do
+      Metrics.record(:"aesir.guild.alliances", 1, %{event: "declined"})
       requester = request.requester_char_id
       notify_asker(requester, "alliance_result", {:error, :alliance_declined})
     end

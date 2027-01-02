@@ -171,8 +171,52 @@
       }]
     },
     {
+      "id": 17, "type": "timeseries", "title": "Guild changes per minute",
+      "gridPos": {"x": 0, "y": 64, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_guild_events[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{event}}"
+      }]
+    },
+    {
+      "id": 18, "type": "timeseries", "title": "Guild invitations per minute",
+      "gridPos": {"x": 12, "y": 64, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_guild_invitations[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{event}}"
+      }]
+    },
+    {
+      "id": 19, "type": "timeseries", "title": "Guild alliances per minute",
+      "gridPos": {"x": 0, "y": 72, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_guild_alliances[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{event}}"
+      }]
+    },
+    {
+      "id": 20, "type": "timeseries", "title": "Guild levels gained per minute",
+      "gridPos": {"x": 12, "y": 72, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "targets": [{
+        "refId": "A",
+        "expr": "60 * rate(aesir_guild_levels[$__rate_interval])",
+        "legendFormat": "{{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}}"
+      }]
+    },
+    {
       "id": 14, "type": "stat", "title": "Totals since node startup",
-      "gridPos": {"x": 0, "y": 64, "w": 24, "h": 18},
+      "gridPos": {"x": 0, "y": 80, "w": 24, "h": 22},
       "datasource": {"type": "prometheus", "uid": "aesir-prometheus"},
       "options": {"textMode": "value_and_name", "graphMode": "none"},
       "targets": [
@@ -190,7 +234,11 @@
         {"refId": "L", "expr": "aesir_vending_units", "instant": true, "range": false, "legendFormat": "Vending units sold · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}}"},
         {"refId": "M", "expr": "aesir_vending_zeny", "instant": true, "range": false, "legendFormat": "Vending gross Zeny · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}}"},
         {"refId": "N", "expr": "aesir_party_events", "instant": true, "range": false, "legendFormat": "Party changes · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{event}}"},
-        {"refId": "O", "expr": "aesir_party_invitations", "instant": true, "range": false, "legendFormat": "Party invitations · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{event}}"}
+        {"refId": "O", "expr": "aesir_party_invitations", "instant": true, "range": false, "legendFormat": "Party invitations · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{event}}"},
+        {"refId": "P", "expr": "aesir_guild_events", "instant": true, "range": false, "legendFormat": "Guild changes · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{event}}"},
+        {"refId": "Q", "expr": "aesir_guild_invitations", "instant": true, "range": false, "legendFormat": "Guild invitations · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{event}}"},
+        {"refId": "R", "expr": "aesir_guild_alliances", "instant": true, "range": false, "legendFormat": "Guild alliances · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}} / {{event}}"},
+        {"refId": "S", "expr": "aesir_guild_levels", "instant": true, "range": false, "legendFormat": "Guild levels gained · {{aesir_cluster}} / {{aesir_game_mode}} / {{service_instance_id}}"}
       ]
     }
   ]

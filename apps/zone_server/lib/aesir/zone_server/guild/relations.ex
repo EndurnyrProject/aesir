@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Guild.Relations do
 
   import Ecto.Query
 
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Guild, as: GuildModel
   alias Aesir.Commons.Models.GuildRelation
@@ -78,7 +79,7 @@ defmodule Aesir.ZoneServer.Guild.Relations do
         insert_relation(a, b, "ally", guilds[b].name)
         insert_relation(b, a, "ally", guilds[a].name)
         log_pair(guilds, a, b, :alliance_formed)
-        :ok
+        :formed
       end
     end)
   end
@@ -111,10 +112,11 @@ defmodule Aesir.ZoneServer.Guild.Relations do
     write([a, b], fn guilds ->
       with :ok <- refuse(a == b, :same_guild),
            :ok <- refuse(relation_kind(a, b) == "antagonist", :already_antagonist),
-           :ok <- clear_ally_if_present(guilds, a, b),
+           change when change in [:ok, :broken] <- clear_ally_if_present(guilds, a, b),
            :ok <- refuse(count_kind(a, "antagonist") >= @antagonist_limit, :antagonist_limit) do
         insert_relation(a, b, "antagonist", guilds[b].name)
         log(a, :antagonist_declared, guilds[b].name)
+        change
       end
     end)
   end
@@ -226,6 +228,7 @@ defmodule Aesir.ZoneServer.Guild.Relations do
     delete_relation(a, b, "ally")
     delete_relation(b, a, "ally")
     log_pair(guilds, a, b, :alliance_broken)
+    :broken
   end
 
   # Drops `guild_id`'s antagonist declaration against `other_guild_id`, if it
@@ -304,7 +307,11 @@ defmodule Aesir.ZoneServer.Guild.Relations do
 
   defp write(ids, fun) do
     case Repo.transaction(fn -> run_locked(ids, fun) end) do
-      {:ok, :ok} ->
+      {:ok, change} ->
+        # Count the pair once, after a possible antagonist conversion has committed.
+        if change != :ok,
+          do: Metrics.record(:"aesir.guild.alliances", 1, %{event: Atom.to_string(change)})
+
         Enum.each(ids, &refresh_entry/1)
         :ok
 
@@ -315,8 +322,8 @@ defmodule Aesir.ZoneServer.Guild.Relations do
 
   defp run_locked(ids, fun) do
     with {:ok, guilds} <- lock_guilds(ids),
-         :ok <- fun.(guilds) do
-      :ok
+         change when change in [:ok, :formed, :broken] <- fun.(guilds) do
+      change
     else
       {:error, reason} -> Repo.rollback(reason)
     end

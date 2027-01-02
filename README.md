@@ -191,6 +191,17 @@ Requests rejected before delivery are excluded. Compare invitations and joins
 across the cluster: the invitee and the party owner can run on different nodes.
 Membership alone does not mean players were active together.
 
+**Guild changes** counts creations, joins, departures, expulsions and disbands.
+A master leaving counts as one disband. **Guild invitations** follows delivered
+invitations through acceptance, decline, clearing on departure or a failed join.
+Unlike a party invitation, a reply naming another guild leaves the offer pending.
+
+**Guild alliances** counts delivered requests, declines (including automatic
+refusals), and alliances formed or broken. Each alliance counts once, not once
+per guild. Switching to hostility or disbanding also breaks alliances.
+**Guild levels gained** counts every level gained, even when one EXP contribution
+advances several levels.
+
 Zeny amounts and operation counts use the change in balance. Compare sources
 and sinks for NPC shops, scripts (including service fees), skill casts,
 refinement, death penalties and vending tax. Keep `admin` adjustments separate.
