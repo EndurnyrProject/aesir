@@ -12,6 +12,7 @@ defmodule Aesir.ZoneServer.Mmo.Skills.Acolyte.AlCrucisTest do
   alias Aesir.ZoneServer.Unit.SpatialIndex
   alias Aesir.ZoneServer.Unit.UnitRegistry
 
+  setup {Aesir.TestEtsSetup, :setup_ets_tables}
   setup :set_mimic_from_context
   setup :verify_on_exit!
 

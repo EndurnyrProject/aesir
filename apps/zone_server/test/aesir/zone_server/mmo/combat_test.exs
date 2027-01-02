@@ -150,6 +150,8 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
   end
 
   describe "execute_attack/4 committed action" do
+    setup :setup_ets_tables
+
     test "dispatches after validation and rebuilds the attacker after owner recalculation" do
       target = combatant(2001, :mob)
       target_state = living_mob_state(target, 150, 150)
@@ -188,6 +190,8 @@ defmodule Aesir.ZoneServer.Mmo.CombatTest do
   end
 
   describe "execute_attack/3 persistent hit-rate bonus" do
+    setup :setup_ets_tables
+
     test "normal attacks publish the attacker's multiplicative hit-rate bonus" do
       target = combatant(2001, :mob)
       target_state = living_mob_state(target, 150, 150)
