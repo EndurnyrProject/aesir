@@ -157,6 +157,22 @@ Compare native QUIC and browser WebTransport on the same node in Grafana.
   the transport couldn't accept a write. Compare it with outbound volume and
   disconnects before attributing lag to the simulation.
 
+### NPC scripts
+
+- **NPC script wall time** includes dialog waits and scripted sleeps, not just
+  CPU work. Compare player-attached callbacks with detached events separately.
+  **NPC script samples/s** counts callbacks that ended, including cancellations
+  and errors. A task killed at its deadline may have no duration sample.
+- **NPC script errors/s** separates crashes from scripts that halted with an
+  error. Normal script endings, cancelled dialogs and commands that report a
+  failure but keep running are not errors here.
+- **NPC script timeouts/s** distinguishes an idle dialog (`dialog_idle`), a
+  session that never took ownership (`hold`) and an event that exceeded the
+  dispatcher's deadline (`awaited_event`, including `OnInit`).
+- **NPC event queue activity/s** shows busy players filling the first or last
+  slot, drops when both are full, and releases for delayed execution. A released
+  event can queue again, so these rates do not count unique events.
+
 ### Gameplay and economy
 
 [Gameplay and economy](http://127.0.0.1:3000/d/aesir-gameplay) shows per-minute

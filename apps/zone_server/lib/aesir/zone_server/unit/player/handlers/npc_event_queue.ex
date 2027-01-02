@@ -20,6 +20,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
 
   require Logger
 
+  alias Aesir.Commons.Metrics
   alias Aesir.ZoneServer.Npc.Events, as: NpcEvents
   alias Aesir.ZoneServer.Npc.Placement
   alias Aesir.ZoneServer.Npc.Registry, as: NpcRegistry
@@ -65,8 +66,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
 
     if length(queue) < @max_queued do
       event = {gid, label, npc_pid || NpcSession.ensure_started(gid)}
+      record_queue(if queue == [], do: "first_slot", else: "last_slot")
       Map.put(state, :npc_event_queue, queue ++ [event])
     else
+      record_queue("dropped")
       Logger.warning("npc event queue full, dropping #{inspect(label)} for gid #{gid}")
       state
     end
@@ -85,6 +88,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
       [{gid, label, npc_pid} | rest] ->
         event = {:run_queued_event, gid, label, npc_pid}
         SessionTimers.send_after({:npc, event}, @dequeue_delay_ms)
+        record_queue("released")
         Map.put(state, :npc_event_queue, rest)
     end
   end
@@ -191,6 +195,8 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.NpcEventQueue do
         false
     end
   end
+
+  defp record_queue(event), do: Metrics.record(:"aesir.npc.event_queue", 1, %{event: event})
 
   defp queue(state), do: Map.get(state, :npc_event_queue, [])
 end

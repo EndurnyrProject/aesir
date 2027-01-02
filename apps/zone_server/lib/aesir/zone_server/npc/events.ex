@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Npc.Events do
 
   require Logger
 
+  alias Aesir.Commons.Metrics
   alias Aesir.ZoneServer.Map.Owner
   alias Aesir.ZoneServer.Npc.Placement, as: NpcPlacement
   alias Aesir.ZoneServer.Npc.Registry
@@ -430,26 +431,19 @@ defmodule Aesir.ZoneServer.Npc.Events do
       "npc #{label}: gid #{inspect(gid)} did not finish within #{timeout}ms, abandoning"
     )
 
+    Metrics.record(:"aesir.npc.script.timeouts", 1, %{kind: "awaited_event"})
     Task.shutdown(task, :brutal_kill)
   end
 
-  # Runs the handler with nothing swallowed: an exception, exit, or throw is
-  # logged with the {module, label, reason} that caused it, then propagated
-  # faithfully so the task still dies with its original reason — only the log
-  # line is new, not the crash behavior. The one exception is the script
-  # termination protocol: `{:script_end, ctx}` is a transpiled `close`/`end`
-  # unwinding cleanly, not a crash, so it resolves to the final ctx.
+  # Log failures with their event context, preserving the task's original exit reason.
   @spec run_detached(module(), String.t(), Ctx.t()) :: any()
   defp run_detached(module, label, ctx) do
-    module.on_event(label, ctx)
+    Interaction.run_entry(ctx, :detached, &module.on_event(label, &1))
   rescue
     reason ->
       log_crash(module, label, reason)
       reraise reason, __STACKTRACE__
   catch
-    :throw, {:script_end, %Ctx{} = ctx} ->
-      ctx
-
     :exit, reason ->
       log_crash(module, label, reason)
       exit(reason)

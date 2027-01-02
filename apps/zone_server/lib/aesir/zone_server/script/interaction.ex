@@ -40,6 +40,7 @@ defmodule Aesir.ZoneServer.Script.Interaction do
   passes the script's requests and packets on.
   """
 
+  alias Aesir.Commons.Metrics
   alias Aesir.ZoneServer.Script.Ctx
   alias Aesir.ZoneServer.Script.Dsl
 
@@ -107,7 +108,7 @@ defmodule Aesir.ZoneServer.Script.Interaction do
         session_ref: session_ref
     }
 
-    if held?(ctx), do: ctx |> run_entry(entry_fn) |> auto_close()
+    if held?(ctx), do: ctx |> run_entry(:attached, entry_fn) |> auto_close()
 
     exit(:normal)
   end
@@ -120,17 +121,52 @@ defmodule Aesir.ZoneServer.Script.Interaction do
       :script_held -> true
       {:DOWN, ^session_ref, :process, _pid, _reason} -> false
     after
-      @hold_timeout_ms -> false
+      @hold_timeout_ms ->
+        Metrics.record(:"aesir.npc.script.timeouts", 1, %{kind: "hold"})
+        false
     end
   end
 
-  # Transpiled scripts end `close`/`end` by throwing `{:script_end, ctx}`;
-  # generated entry points catch it themselves, but a hand-written `on_talk`
-  # calling a transpiled global function (`Functions.*.call/2`) lets it unwind
-  # to here. Catching it makes that a clean end instead of a {:nocatch, _}
-  # crash, and hands auto_close the ctx the script terminated with.
-  @spec run_entry(Ctx.t(), entry_fn()) :: term()
-  defp run_entry(ctx, entry_fn) do
+  @doc "Runs one callback, timing NPC wall time including dialog waits and sleeps."
+  @spec run_entry(Ctx.t(), :attached | :detached, entry_fn()) :: term()
+  def run_entry(%Ctx{source: {:npc, _}} = ctx, kind, entry_fn) do
+    if Metrics.enabled?() do
+      measure(ctx, Atom.to_string(kind), entry_fn)
+    else
+      invoke(ctx, entry_fn)
+    end
+  end
+
+  def run_entry(%Ctx{} = ctx, _kind, entry_fn), do: invoke(ctx, entry_fn)
+
+  defp measure(ctx, kind, entry_fn) do
+    start = System.monotonic_time()
+
+    try do
+      result = invoke(ctx, entry_fn)
+
+      if halted?(result),
+        do: Metrics.record(:"aesir.npc.script.errors", 1, %{kind: kind, reason: "halt"})
+
+      result
+    catch
+      :exit, :normal ->
+        exit(:normal)
+
+      class, reason ->
+        Metrics.record(:"aesir.npc.script.errors", 1, %{kind: kind, reason: "crash"})
+        :erlang.raise(class, reason, __STACKTRACE__)
+    after
+      Metrics.elapsed(:"aesir.npc.script.duration", start, %{kind: kind})
+    end
+  end
+
+  defp halted?(%Ctx{status: {:error, _}}), do: true
+  defp halted?({%Ctx{status: {:error, _}}, _}), do: true
+  defp halted?(_), do: false
+
+  # A script's close/end unwinds with its final context, not a crash.
+  defp invoke(ctx, entry_fn) do
     entry_fn.(ctx)
   catch
     :throw, {:script_end, %Ctx{} = ctx} -> ctx

@@ -10,6 +10,9 @@ defmodule Aesir.Commons.Metrics do
   @counters [
     :"aesir.input.deferred",
     :"aesir.map.events",
+    :"aesir.npc.script.errors",
+    :"aesir.npc.script.timeouts",
+    :"aesir.npc.event_queue",
     :"aesir.mob.defeats",
     :"aesir.player.deaths",
     :"aesir.player.revivals",
@@ -33,6 +36,7 @@ defmodule Aesir.Commons.Metrics do
     :"aesir.snapshot.flush.duration",
     :"aesir.pathfinding.duration",
     :"aesir.mob.ai.duration",
+    :"aesir.npc.script.duration",
     :"aesir.map.recovery",
     :"aesir.handoff.duration",
     :"aesir.save.duration",

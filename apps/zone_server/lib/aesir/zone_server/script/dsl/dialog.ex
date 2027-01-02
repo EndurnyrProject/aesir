@@ -11,6 +11,7 @@ defmodule Aesir.ZoneServer.Script.Dsl.Dialog do
 
   require Logger
 
+  alias Aesir.Commons.Metrics
   alias Aesir.Net.Cutin
   alias Aesir.Net.NpcDialog
   alias Aesir.Net.NpcInteract
@@ -269,7 +270,11 @@ defmodule Aesir.ZoneServer.Script.Dsl.Dialog do
       # Exit :normal (not a custom reason) so the abandoned-window cleanup
       # doesn't spam the supervisor's task-terminated error log. The session
       # clears the lock on the monitor :DOWN regardless of reason.
-      dialog_idle_timeout() -> abandon(ctx)
+      dialog_idle_timeout() ->
+        if match?({:npc, _}, ctx.source),
+          do: Metrics.record(:"aesir.npc.script.timeouts", 1, %{kind: "dialog_idle"})
+
+        abandon(ctx)
     end
   end
 
