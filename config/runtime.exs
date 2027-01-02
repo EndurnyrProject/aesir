@@ -83,6 +83,8 @@ readers =
       []
   end
 
+role = System.get_env("AESIR_SERVER_ROLE", "combined")
+
 config :opentelemetry,
   processors: [],
   traces_exporter: :none,
@@ -92,9 +94,9 @@ config :opentelemetry,
     "service.instance.id" =>
       if(Node.alive?(),
         do: Atom.to_string(node()),
-        else: "#{:inet.gethostname() |> elem(1)}-#{System.pid()}"
+        else: "#{role}@#{:inet.gethostname() |> elem(1)}"
       ),
-    "aesir.role" => System.get_env("AESIR_SERVER_ROLE", "combined"),
+    "aesir.role" => role,
     "aesir.cluster" => System.get_env("CLUSTER_ID", "default"),
     "aesir.game_mode" => System.get_env("AESIR_DB_MODE", "pre_renewal")
   }

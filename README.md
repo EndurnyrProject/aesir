@@ -85,10 +85,18 @@ without `/v1/metrics`. Supply `OTEL_EXPORTER_OTLP_HEADERS` through your secret
 manager in `key=value` format. Set `OTEL_METRIC_EXPORT_INTERVAL` in milliseconds
 (default `15000`). Use `OTEL_SERVICE_NAME` to override `aesir` and
 `OTEL_RESOURCE_ATTRIBUTES` for per-node overrides, for example
-`service.instance.id=zone-2,aesir.role=zone`. Keep instance IDs unique. By default
-Aesir uses the node name or hostname and PID, `CLUSTER_ID` and `AESIR_DB_MODE`.
+`service.instance.id=zone-2,aesir.role=zone`. By default Aesir uses the distributed
+node name or, on an unnamed VM, `role@hostname`. Assign a stable, distinct ID to
+each replica if several VMs share a role and hostname, or hostnames change on
+restart. Otherwise their counters can collide or create new series on restart.
 The script sets `AESIR_SERVER_ROLE` to `account`, `char` or `zone`; a shared VM
 defaults to `combined`.
+
+The bundled collector keeps only service name, instance ID, role, cluster
+(`CLUSTER_ID`) and game mode (`AESIR_DB_MODE`) as resource labels. Configure
+similar filtering at your receiver for direct managed exports. Aesir drops
+undeclared measurement labels and groups unexpected values under `other` before
+aggregation. Add new categories to `Aesir.Commons.Metrics`, never raw IDs.
 
 ### Diagnosing zone lag
 
@@ -175,9 +183,11 @@ Compare native QUIC and browser WebTransport on the same node in Grafana.
 
 ### Gameplay and economy
 
-[Gameplay and economy](http://127.0.0.1:3000/d/aesir-gameplay) shows per-minute
-rates and totals since node startup. MVP defeats are a separate category, not
-an extra kill. Captures and immediate monster rebirths are excluded. EXP is
+[Gameplay and economy](http://127.0.0.1:3000/d/aesir-gameplay) groups activity by
+cluster and game mode. Rates are computed per node before summing. Totals combine
+current counters since each node started, so they can fall after restarts.
+MVP defeats are a separate category, not an extra kill. Captures and immediate
+monster rebirths are excluded. EXP is
 what players actually gained after tax, bonuses and caps, or lost on death.
 
 **Combat hits** counts positive HP losses from an attacker, not attempted
@@ -214,17 +224,19 @@ per guild. Switching to hostility or disbanding also breaks alliances.
 **Guild levels gained** counts every level gained, even when one EXP contribution
 advances several levels.
 
-**War of Emperium** shows the actual siege window on each zone node (`1` active,
-`0` inactive). A start or end counts once per node, not once per castle. Do not
-sum these transitions across nodes to count sieges. **Emperium breaks** counts
-only claims accepted for the current live Emperium. `captured` means the castle
+**War of Emperium** shows `1` when any reporting zone is in siege. Each node
+records starts and ends independently, so the dashboard shows the highest
+per-node transition rate and count, not a sum or an exact siege history.
+**Emperium breaks** counts only claims accepted for the current live Emperium.
+`captured` means the castle
 changed hands in the running game, not that its asynchronous save finished.
 `retained` means ownership did not change, even if the castle was unowned.
 
-**WoE participants** samples distinct accounts and guilds present on local
-castles under siege. Unguilded players count only toward accounts. These are
-concurrent counts, not unique attendance over the whole siege. Brief visits
-can fall between samples, and the same guild can be present on several nodes.
+**WoE participants** sums local account counts across zones and shows the largest
+number of distinct guilds on any one zone. This is a lower bound on cluster-wide
+guilds because the same guild can be present on several nodes. Unguilded players
+count only toward accounts. These are concurrent samples, not unique attendance
+over the whole siege. Brief visits can fall between samples.
 
 Zeny amounts and operation counts use the change in balance. Compare sources
 and sinks for NPC shops, scripts (including service fees), skill casts,

@@ -7,59 +7,98 @@ defmodule Aesir.Commons.Metrics do
   @entry [:aesir, :entry]
   @network [:aesir, :network]
   @zone [:aesir, :zone, :measurement]
-  @counters [
-    :"aesir.input.deferred",
-    :"aesir.map.events",
-    :"aesir.npc.script.errors",
-    :"aesir.npc.script.timeouts",
-    :"aesir.npc.event_queue",
-    :"aesir.combat.hits",
-    :"aesir.combat.damage",
-    :"aesir.mob.defeats",
-    :"aesir.player.kills",
-    :"aesir.player.deaths",
-    :"aesir.player.revivals",
-    :"aesir.player.experience",
-    :"aesir.player.levels",
-    :"aesir.player.jobs",
-    :"aesir.party.events",
-    :"aesir.party.invitations",
-    :"aesir.guild.events",
-    :"aesir.guild.invitations",
-    :"aesir.guild.alliances",
-    :"aesir.guild.levels",
-    :"aesir.woe.sieges",
-    :"aesir.woe.emperium_breaks",
-    :"aesir.zeny.amount",
-    :"aesir.zeny.operations",
-    :"aesir.trade.outcomes",
-    :"aesir.trade.zeny",
-    :"aesir.vending.sales",
-    :"aesir.vending.units",
-    :"aesir.vending.zeny"
+
+  @input [family: ~w(movement action skill other)]
+  @context ~w(pve pvp woe)
+  @damage [context: @context, target: ~w(player mob homunculus)]
+  @zeny [
+    reason: ~w(npc_shop script admin refine death vending_tax skill),
+    direction: ~w(source sink)
   ]
-  @durations [
-    :"aesir.input.queue",
-    :"aesir.input.wait",
-    :"aesir.input.handler",
-    :"aesir.broadcast.duration",
-    :"aesir.snapshot.initial.duration",
-    :"aesir.snapshot.flush.duration",
-    :"aesir.pathfinding.duration",
-    :"aesir.mob.ai.duration",
-    :"aesir.npc.script.duration",
-    :"aesir.map.recovery",
-    :"aesir.handoff.duration",
-    :"aesir.save.duration",
-    :"aesir.save.wait",
-    :"aesir.timer.lateness"
-  ]
+  @scripts ~w(attached detached)
+  @counters %{
+    "aesir.input.deferred": @input,
+    "aesir.map.events": [event: ~w(down retry prepare_failed start_failed)],
+    "aesir.npc.script.errors": [kind: @scripts, reason: ~w(halt crash)],
+    "aesir.npc.script.timeouts": [kind: ~w(hold dialog_idle awaited_event)],
+    "aesir.npc.event_queue": [event: ~w(first_slot last_slot dropped released)],
+    "aesir.combat.hits": @damage,
+    "aesir.combat.damage": @damage,
+    "aesir.mob.defeats": [context: @context, kind: ~w(mvp regular)],
+    "aesir.player.kills": [context: @context, target: ~w(player mob)],
+    "aesir.player.deaths": [context: @context, cause: ~w(self player mob homunculus other)],
+    "aesir.player.revivals": [kind: ~w(resurrection respawn)],
+    "aesir.player.experience": [track: ~w(base job), direction: ~w(gain loss)],
+    "aesir.player.levels": [track: ~w(base job)],
+    "aesir.player.jobs": [],
+    "aesir.party.events": [event: ~w(created disbanded joined left kicked leader_changed)],
+    "aesir.party.invitations": [
+      event: ~w(delivered mismatched cleared declined accepted join_failed)
+    ],
+    "aesir.guild.events": [event: ~w(created disbanded joined left expelled)],
+    "aesir.guild.invitations": [event: ~w(delivered cleared declined accepted join_failed)],
+    "aesir.guild.alliances": [event: ~w(requested declined formed broken)],
+    "aesir.guild.levels": [],
+    "aesir.woe.sieges": [event: ~w(started ended)],
+    "aesir.woe.emperium_breaks": [outcome: ~w(captured retained)],
+    "aesir.zeny.amount": @zeny,
+    "aesir.zeny.operations": @zeny,
+    "aesir.trade.outcomes": [outcome: ~w(completed failed cancelled)],
+    "aesir.trade.zeny": [],
+    "aesir.vending.sales": [],
+    "aesir.vending.units": [],
+    "aesir.vending.zeny": []
+  }
+  @durations %{
+    "aesir.input.queue": @input,
+    "aesir.input.wait": @input,
+    "aesir.input.handler": @input,
+    "aesir.broadcast.duration": [],
+    "aesir.snapshot.initial.duration": [],
+    "aesir.snapshot.flush.duration": [],
+    "aesir.pathfinding.duration": [
+      outcome: ~w(success invalid_start invalid_goal goal_not_walkable no_path)
+    ],
+    "aesir.mob.ai.duration": [kind: ~w(mob_dispatch mob_lazy mob_hard)],
+    "aesir.npc.script.duration": [kind: @scripts],
+    "aesir.map.recovery": [],
+    "aesir.handoff.duration": [outcome: ~w(confirmed deadline kicked taken_over failed)],
+    "aesir.save.duration": [outcome: ~w(success error interrupted)],
+    "aesir.save.wait": [],
+    "aesir.timer.lateness": [kind: ~w(movement combat mob_dispatch mob_lazy)]
+  }
+  @transport ~w(quic webtransport)
+  @shared_labels %{
+    "aesir.entry.outcomes": [
+      stage: ~w(login character_select zone_auth world_entry),
+      outcome: ~w(success rejected error)
+    ],
+    "aesir.network.messages": [transport: @transport, direction: ~w(in out)],
+    "aesir.network.connections": [
+      transport: @transport,
+      event: ~w(started stopped),
+      reason: ~w(
+                handler_error protocol_error closed transport_error connection_down
+                session_down redirect_timeout kicked other
+              )
+    ],
+    "aesir.network.errors": [
+      transport: @transport,
+      reason: ~w(
+                unsupported_datagram empty_datagram frame_too_large invalid_frame unknown_channel
+                empty_envelope invalid_envelope stream_open client_id_open datagram_send stream_send
+                client_id_send send_queue_full
+              )
+    ],
+    "aesir.woe.participants": [kind: ~w(accounts guilds)]
+  }
+  @labels @shared_labels |> Map.merge(@counters) |> Map.merge(@durations)
   @counts [
     :"aesir.broadcast.recipients",
     :"aesir.visibility.entities",
     :"aesir.snapshot.flush.chunks"
   ]
-  @histograms @counts ++ @durations ++ [:"aesir.snapshot.initial.bytes"]
+  @histograms @counts ++ Map.keys(@durations) ++ [:"aesir.snapshot.initial.bytes"]
   @query [:aesir, :repo, :query]
   @timings [queue_time: :"aesir.db.queue.duration", query_time: :"aesir.db.query.duration"]
   @seconds System.convert_time_unit(1, :second, :native)
@@ -76,7 +115,7 @@ defmodule Aesir.Commons.Metrics do
       :otel_meter.create_counter(meter, :"aesir.network.messages", %{})
       :otel_meter.create_counter(meter, :"aesir.network.payload_bytes", %{unit: :By})
 
-      for name <- @counters, do: :otel_meter.create_counter(meter, name, %{})
+      for name <- Map.keys(@counters), do: :otel_meter.create_counter(meter, name, %{})
 
       for name <- @counts do
         :otel_meter.create_histogram(meter, name, %{
@@ -93,28 +132,10 @@ defmodule Aesir.Commons.Metrics do
         }
       })
 
-      for name <- Keyword.values(@timings) ++ @durations do
+      for name <- Keyword.values(@timings) ++ Map.keys(@durations) do
         :otel_meter.create_histogram(meter, name, %{
           unit: :s,
-          advisory_params: %{
-            explicit_bucket_boundaries: [
-              0.0001,
-              0.0005,
-              0.001,
-              0.005,
-              0.01,
-              0.05,
-              0.1,
-              0.5,
-              1,
-              5,
-              10,
-              30,
-              60,
-              120,
-              300
-            ]
-          }
+          advisory_params: %{explicit_bucket_boundaries: duration_bounds(name)}
         })
       end
 
@@ -133,6 +154,23 @@ defmodule Aesir.Commons.Metrics do
 
     :ok
   end
+
+  defp duration_bounds(name) when name in [:"aesir.npc.script.duration", :"aesir.map.recovery"],
+    do: [0.001, 0.01, 0.1, 0.5, 1, 5, 10, 30, 120, 300]
+
+  defp duration_bounds(name)
+       when name in [
+              :"aesir.handoff.duration",
+              :"aesir.save.duration",
+              :"aesir.save.wait",
+              :"aesir.snapshot.initial.duration",
+              :"aesir.db.queue.duration",
+              :"aesir.db.query.duration"
+            ],
+       do: [0.0005, 0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5, 30]
+
+  defp duration_bounds(_name),
+    do: [0.0001, 0.0005, 0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5]
 
   @doc """
   Observes the local sessions, including those still loading the map, and apart
@@ -161,24 +199,22 @@ defmodule Aesir.Commons.Metrics do
 
   @doc false
   @spec handle_event([atom()], map(), map(), :otel_meter.t()) :: term()
-  def handle_event(@entry, %{count: count}, %{stage: stage, outcome: outcome}, meter) do
-    :otel_counter.add(%{}, meter, :"aesir.entry.outcomes", count, %{
-      stage: Atom.to_string(stage),
-      outcome: Atom.to_string(outcome)
-    })
+  def handle_event(@entry, %{count: count}, attrs, meter) do
+    add(meter, :"aesir.entry.outcomes", count, attrs)
   end
 
   def handle_event(@network, %{bytes: bytes}, attrs, meter) do
+    attrs = labels(:"aesir.network.messages", attrs)
     :otel_counter.add(%{}, meter, :"aesir.network.messages", 1, attrs)
     :otel_counter.add(%{}, meter, :"aesir.network.payload_bytes", bytes, attrs)
   end
 
   def handle_event(@network, %{connections: count}, attrs, meter) do
-    :otel_counter.add(%{}, meter, :"aesir.network.connections", count, attrs)
+    add(meter, :"aesir.network.connections", count, attrs)
   end
 
   def handle_event(@network, %{errors: count}, attrs, meter) do
-    :otel_counter.add(%{}, meter, :"aesir.network.errors", count, attrs)
+    add(meter, :"aesir.network.errors", count, attrs)
   end
 
   def handle_event(@query, measurements, _metadata, meter) do
@@ -188,16 +224,30 @@ defmodule Aesir.Commons.Metrics do
   end
 
   def handle_event(@zone, %{name: name, value: value}, attrs, meter) when name in @histograms do
-    :otel_histogram.record(%{}, meter, name, value, attrs)
+    :otel_histogram.record(%{}, meter, name, value, labels(name, attrs))
   end
 
-  def handle_event(@zone, %{name: name, value: value}, attrs, meter) when name in @counters do
-    :otel_counter.add(%{}, meter, name, value, attrs)
+  def handle_event(@zone, %{name: name, value: value}, attrs, meter)
+      when is_map_key(@counters, name) do
+    add(meter, name, value, attrs)
+  end
+
+  defp add(meter, name, value, attrs) do
+    :otel_counter.add(%{}, meter, name, value, labels(name, attrs))
+  end
+
+  # Bound the series before the SDK allocates cumulative state for each attribute set.
+  defp labels(name, attrs) do
+    for {key, allowed} <- Map.get(@labels, name, []), is_map_key(attrs, key), into: %{} do
+      value = Map.fetch!(attrs, key)
+      value = if is_atom(value), do: Atom.to_string(value), else: value
+      {key, if(value in allowed, do: value, else: "other")}
+    end
   end
 
   @doc "Emits a bounded zone measurement. Durations are in seconds."
   @spec record(atom(), number(), map()) :: :ok
-  def record(name, value, attrs \\ %{}) when name in @histograms or name in @counters do
+  def record(name, value, attrs \\ %{}) when name in @histograms or is_map_key(@counters, name) do
     :telemetry.execute(@zone, %{name: name, value: value}, attrs)
   end
 
@@ -241,18 +291,23 @@ defmodule Aesir.Commons.Metrics do
       :opentelemetry_experimental.get_meter(),
       name,
       &__MODULE__.observe/1,
-      measure,
+      {name, measure},
       opts
     )
   end
 
   @doc false
-  @spec observe((-> observation())) :: [{number(), map()}]
-  def observe(measure) do
+  @spec observe({atom(), (-> observation())}) :: [{number(), map()}]
+  def observe({name, measure}) do
     case measure.() do
-      nil -> []
-      values when is_list(values) -> values
-      value -> [{value, %{}}]
+      nil ->
+        []
+
+      values when is_list(values) ->
+        for {value, attrs} <- values, do: {value, labels(name, attrs)}
+
+      value ->
+        [{value, %{}}]
     end
   end
 end
