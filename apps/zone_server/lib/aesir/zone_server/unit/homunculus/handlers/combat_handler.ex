@@ -9,6 +9,7 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
 
   alias Aesir.Commons.Models.Homunculus
   alias Aesir.Net.UnitHp
+  alias Aesir.ZoneServer.CombatMetrics
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Mmo.Combat.AutoAttack
   alias Aesir.ZoneServer.Mmo.Combat.DamageApplication
@@ -432,6 +433,14 @@ defmodule Aesir.ZoneServer.Unit.Homunculus.Handlers.CombatHandler do
   end
 
   defp notify_statuses(homunculus, damage, hp_after, hit_info, attacker) do
+    CombatMetrics.damage(
+      homunculus.map_name,
+      :homunculus,
+      homunculus.owner_character_id,
+      attacker,
+      damage
+    )
+
     StatusInterpreter.on_damage(
       :homunculus,
       homunculus.world_gid,

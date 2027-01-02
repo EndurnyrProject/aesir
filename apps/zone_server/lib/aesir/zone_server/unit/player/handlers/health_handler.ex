@@ -27,6 +27,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
   alias Aesir.Net.Resurrect
   alias Aesir.Net.UnitDespawn
   alias Aesir.ZoneServer.CharacterPersistence
+  alias Aesir.ZoneServer.CombatMetrics
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Constants.DespawnReason
   alias Aesir.ZoneServer.Map.MapFlags
@@ -171,6 +172,14 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
         max_hp: max_hp,
         attacker: normalize_attacker(attacker_id)
       })
+
+    CombatMetrics.damage(
+      game_state.map_name,
+      :player,
+      char_id,
+      damage_info.attacker,
+      damage_info.damage
+    )
 
     StatusInterpreter.on_damage(:player, char_id, damage_info)
 
@@ -1103,21 +1112,13 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.HealthHandler do
     Logger.info("Player #{game_state.character_id} died (killed by #{inspect(attacker_id)})")
     state = pay_death(attacker_id, state)
 
-    Metrics.record(:"aesir.player.deaths", 1, %{
-      cause: death_cause(attacker_id, game_state.character_id)
-    })
+    CombatMetrics.player_death(game_state.map_name, game_state.character_id, attacker_id)
 
     case RevivalHandler.held_kaizel(state.game_state) do
       nil -> {:noreply, leave_corpse(state)}
       kaizel -> {:noreply, RevivalHandler.kaizel(state, kaizel, dealt_at)}
     end
   end
-
-  defp death_cause({:player, id}, id), do: "self"
-  defp death_cause({:player, _}, _), do: "player"
-  defp death_cause({:mob, _}, _), do: "mob"
-  defp death_cause({:homunculus, _}, _), do: "homunculus"
-  defp death_cause(_, _), do: "other"
 
   # What a death costs, whether or not Kaizel answers it.
   defp pay_death(attacker_id, %{game_state: %{map_name: map_name}} = state) do

@@ -180,6 +180,18 @@ rates and totals since node startup. MVP defeats are a separate category, not
 an extra kill. Captures and immediate monster rebirths are excluded. EXP is
 what players actually gained after tax, bonuses and caps, or lost on death.
 
+**Combat hits** counts positive HP losses from an attacker, not attempted
+attacks or animation strikes. **HP damage** excludes overkill. Both exclude
+unsourced costs and damage between units controlled by the same player.
+**Player kills** counts final blows attributed to players, including their
+summons and Homunculi. Filter `target` to `player` for player-on-player kills.
+Kills overlap the death and defeat counts; do not add them together.
+
+Combat uses the target's location at settlement. An active castle siege takes
+priority (`woe`). Outside a siege, opposing player-controlled sides count as
+`pvp`, even without PvP scoring. Everything else counts as `pve`; check the
+player death cause to distinguish self-inflicted and unattributed deaths.
+
 **Party changes** counts persisted creations, joins, departures, kicks,
 leadership changes and disbands. A leader leaving counts as one disband,
 not a departure for each member. Rebuilding an existing party is not creation.

@@ -6,7 +6,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   """
 
   alias Aesir.Commons.GameMode
-  alias Aesir.Commons.Metrics
+  alias Aesir.ZoneServer.CombatMetrics
   alias Aesir.ZoneServer.Config
   alias Aesir.ZoneServer.Constants.DespawnReason
   alias Aesir.ZoneServer.Map.Coordinator
@@ -121,6 +121,8 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
     current_time = System.system_time(:second)
     attacker_ref = typed_attacker(attacker)
     reward_owner_id = reward_owner_id(attacker_ref)
+    hp_lost = state.hp - updated_mob.hp
+    CombatMetrics.damage(state.map_name, :mob, state.owner_player_id, attacker_ref, hp_lost)
 
     if is_integer(state.owner_player_id) do
       tank = {{:mob, state.instance_id}, state.owner_player_id}
@@ -473,9 +475,10 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
   # Capture also despawns a mob, but has no kill credit.
   defp record_defeat(nil, _mob), do: :ok
 
-  defp record_defeat(_credit, mob) do
+  defp record_defeat(credit, state) do
+    mob = state.mob_data
     kind = if mob.mvp_exp > 0 or mob.mvp_drops != [], do: "mvp", else: "regular"
-    Metrics.record(:"aesir.mob.defeats", 1, %{kind: kind})
+    CombatMetrics.mob_defeat(state.map_name, state.owner_player_id, credit.character_id, kind)
   end
 
   defp kill_credit(attacker_ref, reward_owner_id) do
@@ -624,7 +627,7 @@ defmodule Aesir.ZoneServer.Unit.Mob.Handlers.CombatHandler do
       )
 
       Lifecycle.publish_death(:mob, state.instance_id, state.map_name, kill_credit)
-      record_defeat(kill_credit, state.mob_data)
+      record_defeat(kill_credit, state)
     else
       SpawnView.notify_rebirth(updated_state)
     end

@@ -539,6 +539,23 @@ defmodule Aesir.ZoneServer.Unit.UnitRegistry do
     end
   end
 
+  @doc "Finds the player behind a typed attacker without copying a summon or Homunculus snapshot."
+  @spec controlling_player(unit_key() | nil) :: pos_integer() | nil
+  def controlling_player({:player, id}) when is_integer(id) and id > 0, do: id
+  def controlling_player({:mob, _} = ref), do: live_owner(ref, :owner_player_id)
+  def controlling_player({:homunculus, _} = ref), do: live_owner(ref, :owner_character_id)
+  def controlling_player(_other), do: nil
+
+  defp live_owner(ref, field) do
+    case :ets.match(table_for(:unit_registry), {ref, :_, %{field => :"$1"}, :"$2"}) do
+      [[id, pid]] when is_integer(id) and id > 0 and is_pid(pid) and node(pid) == node() ->
+        if Process.alive?(pid), do: id
+
+      _ ->
+        nil
+    end
+  end
+
   @doc "Checks a player's job without copying inventory and equipment into the hit resolver."
   @spec player_job_id(integer()) :: non_neg_integer() | nil
   def player_job_id(id) do
