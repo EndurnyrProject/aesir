@@ -19,6 +19,8 @@ defmodule Aesir.Commons.Metrics do
     :"aesir.player.experience",
     :"aesir.player.levels",
     :"aesir.player.jobs",
+    :"aesir.party.events",
+    :"aesir.party.invitations",
     :"aesir.zeny.amount",
     :"aesir.zeny.operations",
     :"aesir.trade.outcomes",

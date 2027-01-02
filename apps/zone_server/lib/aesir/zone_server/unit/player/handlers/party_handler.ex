@@ -31,6 +31,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
 
   require Logger
 
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.Models.Character
   alias Aesir.Net.PartyActionResult
   alias Aesir.Net.PartyCreateRequest
@@ -134,8 +135,12 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
     state = %{state | pending_party_invite: nil}
 
     case invite do
-      %{party_id: ^party_id} -> resolve_invite(accept, invite, state)
-      _none -> ack_result(state, "invite_response", {:error, :not_member})
+      %{party_id: ^party_id} ->
+        resolve_invite(accept, invite, state)
+
+      _other ->
+        if invite, do: record_invitation("mismatched")
+        ack_result(state, "invite_response", {:error, :not_member})
     end
   end
 
@@ -235,6 +240,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
         owner: owner
       }
 
+      record_invitation("delivered")
       {:reply, :ok, %{state | pending_party_invite: pending}}
     end
   end
@@ -242,6 +248,7 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
   @doc "Turns down the pending invite, if any, for a player leaving its map."
   @spec refuse_invite(SessionState.t()) :: SessionState.t()
   def refuse_invite(%{pending_party_invite: %{} = invite} = state) do
+    record_invitation("cleared")
     notify_declined(invite, state)
     %{state | pending_party_invite: nil}
   end
@@ -316,7 +323,11 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
     })
   end
 
+  defp record_invitation(event),
+    do: Metrics.record(:"aesir.party.invitations", 1, %{event: event})
+
   defp resolve_invite(false, invite, state) do
+    record_invitation("declined")
     notify_declined(invite, state)
     ack_result(state, "invite_response", :ok)
   end
@@ -328,7 +339,10 @@ defmodule Aesir.ZoneServer.Unit.Player.Handlers.PartyHandler do
         PartyManager.add_member(invite.party_id, character, invite.owner)
       end
 
-    if match?({:ok, _party}, result) or
+    joined = match?({:ok, _party}, result)
+    record_invitation(if joined, do: "accepted", else: "join_failed")
+
+    if joined or
          result in [{:error, :party_full}, {:error, :same_account}],
        do: notify_inviter(invite, state, result)
 

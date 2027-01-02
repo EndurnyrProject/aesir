@@ -180,6 +180,17 @@ rates and totals since node startup. MVP defeats are a separate category, not
 an extra kill. Captures and immediate monster rebirths are excluded. EXP is
 what players actually gained after tax, bonuses and caps, or lost on death.
 
+**Party changes** counts persisted creations, joins, departures, kicks,
+leadership changes and disbands. A leader leaving counts as one disband,
+not a departure for each member. Rebuilding an existing party is not creation.
+
+**Party invitations** counts offers delivered to the invitee's session and
+what happened to them: accepted after joining, declined, cleared on warp or
+logout, answered for a different party (`mismatched`), or `join_failed`.
+Requests rejected before delivery are excluded. Compare invitations and joins
+across the cluster: the invitee and the party owner can run on different nodes.
+Membership alone does not mean players were active together.
+
 Zeny amounts and operation counts use the change in balance. Compare sources
 and sinks for NPC shops, scripts (including service fees), skill casts,
 refinement, death penalties and vending tax. Keep `admin` adjustments separate.

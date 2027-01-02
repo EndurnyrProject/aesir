@@ -17,6 +17,7 @@ defmodule Aesir.ZoneServer.Party.Manager do
 
   alias Aesir.Commons.Cluster
   alias Aesir.Commons.Cluster.Entry
+  alias Aesir.Commons.Metrics
   alias Aesir.Commons.Models.Character
   alias Aesir.Commons.Models.Party
   alias Aesir.Repo
@@ -56,6 +57,7 @@ defmodule Aesir.ZoneServer.Party.Manager do
 
     case Repo.transaction(multi) do
       {:ok, %{party: party}} ->
+        record_event("created")
         leader_member = Member.from_character(leader_character, true)
 
         finish_create(party, [leader_member])
@@ -194,8 +196,12 @@ defmodule Aesir.ZoneServer.Party.Manager do
 
   defp disband_reply(party_id, state) do
     case delete_party_and_reset_members(party_id) do
-      :ok -> {{:ok, state}, state}
-      {:error, reason} -> {{:error, reason}, state}
+      :ok ->
+        record_event("disbanded")
+        {{:ok, state}, state}
+
+      {:error, reason} ->
+        {{:error, reason}, state}
     end
   end
 
@@ -244,6 +250,7 @@ defmodule Aesir.ZoneServer.Party.Manager do
       true ->
         case persist_add_member(state.party_id, character) do
           :ok ->
+            record_event("joined")
             new_state = put_member(state, character)
             {{:ok, new_state}, new_state}
 
@@ -296,13 +303,13 @@ defmodule Aesir.ZoneServer.Party.Manager do
   @spec remove_member(non_neg_integer(), non_neg_integer()) ::
           :ok | {:ok, State.t()} | {:error, :not_member | persist_error()}
   def remove_member(party_id, char_id) do
-    case mutate(party_id, &remove_member_reply(char_id, &1)) do
+    case mutate(party_id, &remove_member_reply(char_id, &1, "left")) do
       {:disband, reason} -> disband(party_id, reason)
       other -> other
     end
   end
 
-  defp remove_member_reply(char_id, %State{} = state) do
+  defp remove_member_reply(char_id, %State{} = state, event) do
     cond do
       char_id == state.leader_char_id ->
         {{:disband, "leader_left"}, state}
@@ -310,6 +317,7 @@ defmodule Aesir.ZoneServer.Party.Manager do
       Map.has_key?(state.members, char_id) ->
         case persist_remove_member(char_id) do
           :ok ->
+            record_event(event)
             new_state = %State{state | members: Map.delete(state.members, char_id)}
             {{:ok, new_state}, new_state}
 
@@ -355,7 +363,7 @@ defmodule Aesir.ZoneServer.Party.Manager do
     if state.leader_char_id != requester_char_id do
       {{:error, :not_leader}, state}
     else
-      remove_member_reply(target_char_id, state)
+      remove_member_reply(target_char_id, state, "kicked")
     end
   end
 
@@ -385,6 +393,7 @@ defmodule Aesir.ZoneServer.Party.Manager do
       true ->
         case persist_party(state.party_id, %{leader_char_id: target_char_id}) do
           :ok ->
+            record_leader_change(state.leader_char_id, target_char_id)
             new_state = %State{state | leader_char_id: target_char_id}
             {{:ok, new_state}, new_state}
 
@@ -605,6 +614,11 @@ defmodule Aesir.ZoneServer.Party.Manager do
         end
     end
   end
+
+  defp record_leader_change(id, id), do: :ok
+  defp record_leader_change(_previous, _current), do: record_event("leader_changed")
+
+  defp record_event(event), do: Metrics.record(:"aesir.party.events", 1, %{event: event})
 
   # A change is announced to the members it found: the one it removes still hears
   # it, and the one it adds gets the roster when its own session attaches.
